@@ -52,12 +52,15 @@ app.Use(async (ctx, next) =>
     try { await next(); }
     catch (NpgsqlException) {ctx.Response.StatusCode = 503;}
 });
+using var assemblyStream = File.OpenRead(typeof(Program).Assembly.Location);
+var buildHash = Convert.ToHexString(SHA256.HashData(assemblyStream));
+assemblyStream.Close();
 app.MapGet("/health", async () =>
 {
     if (db is null) return Results.StatusCode(503);
     await using var command = db.CreateCommand("SELECT count(*) FROM astatradon.accounts WHERE false");
     await command.ExecuteScalarAsync();
-    return Results.Ok(new { status = "ready" });
+    return Results.Ok(new { status = "ready", buildHash });
 });
 app.MapPost("/auth/register", async (RegisterRequest r, CancellationToken ct) =>
 {
@@ -198,5 +201,6 @@ async Task<bool> SendConfirmation(string address,string token,string code,Cancel
 record Confirmation(string Token,string? Code);
 
 public partial class Program { }
+
 
 

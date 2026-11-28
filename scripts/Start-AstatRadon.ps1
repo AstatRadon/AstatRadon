@@ -1,4 +1,4 @@
-param([switch] $TestMail)
+param([switch] $TestMail, [switch] $ServerOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $services = Join-Path $root '.tools/services'
@@ -48,18 +48,61 @@ if ($LASTEXITCODE) {
     & dotnet dev-certs https --trust
     if ($LASTEXITCODE) { throw 'Windows HTTPS trust is required for the desktop client' }
 }
-try { $ready = (Invoke-RestMethod "$env:PublicOrigin/health" -TimeoutSec 2).status -eq 'ready' } catch { $ready=$false }
-if (!$ready) {
-    $server = Start-Process dotnet -ArgumentList ('"' + $dll + '"') -WindowStyle Hidden -PassThru
-    foreach ($attempt in 1..20) {
-        Start-Sleep -Milliseconds 300
-        if ($server.HasExited) { throw 'Server startup failed. Check port 7043.' }
-        try { $ready = (Invoke-RestMethod "$env:PublicOrigin/health" -TimeoutSec 1).status -eq 'ready' } catch { }
-        if ($ready) {break}
+$expected=(Get-FileHash -LiteralPath $dll).Hash
+$releaseRoot=Join-Path $services 'server-releases'
+$runDir=Join-Path $releaseRoot $expected
+$runDll=Join-Path $runDir 'AstatRadon.Server.dll'
+function Test-CurrentBackend {
+    try {
+        $health=Invoke-RestMethod "$env:PublicOrigin/health" -TimeoutSec 2
+        return $health.status -eq 'ready' -and $health.buildHash -eq $expected
+    } catch { return $false }
+}
+$mutex=New-Object Threading.Mutex($false,'Local\AstatRadon-Backend-7043')
+$held=$false
+try {
+    try { $held=$mutex.WaitOne(15000) } catch [Threading.AbandonedMutexException] { $held=$true }
+    if (!$held) {throw 'Another backend update is in progress.'}
+    if (!(Test-CurrentBackend)) {
+        New-Item -ItemType Directory -Force $runDir | Out-Null
+        Copy-Item (Join-Path (Split-Path $dll) '*') $runDir -Recurse -Force
+        $owners=@(Get-NetTCPConnection -State Listen -LocalPort 7043 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
+        $hostPath=(Get-Command dotnet.exe).Source
+        foreach ($ownerId in $owners) {
+            $process=Get-Process -Id $ownerId -ErrorAction Stop
+            $null=$process.Handle
+            $info=Get-CimInstance Win32_Process -Filter "ProcessId=$ownerId"
+            $owner=Invoke-CimMethod -InputObject $info -MethodName GetOwnerSid
+            $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+            $legacy=Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'
+            $argsPattern='^\s*"?'+[regex]::Escape($hostPath)+'"?\s+"?([^"]+?\.dll)"?\s*$'
+            if ($owners.Count -ne 1 -or $owner.Sid -ne $sid -or $info.ExecutablePath -ne $hostPath -or $info.CommandLine -notmatch $argsPattern) {
+                throw 'Port 7043 belongs to an unrecognized process.'
+            }
+            $activeDll=$Matches[1]
+            $stagedPattern='^'+[regex]::Escape($releaseRoot)+'\\[A-F0-9]{64}\\AstatRadon\.Server\.dll$'
+            if ($activeDll -notin @($legacy,$dll) -and $activeDll -notmatch $stagedPattern) {
+                throw 'Port 7043 belongs to a different application.'
+            }
+            $process.Kill()
+            if (!$process.WaitForExit(5000)) {throw 'Backend did not stop in time.'}
+        }
+        $server=Start-Process $hostPath -ArgumentList ('"'+$runDll+'"') -WindowStyle Hidden -PassThru
+        $ready=$false
+        foreach ($attempt in 1..20) {
+            if ($server.HasExited) {throw 'Updated backend failed to start.'}
+            if (Test-CurrentBackend) {$ready=$true; break}
+            Start-Sleep -Milliseconds 250
+        }
+        if (!$ready) {throw 'Updated backend did not become ready.'}
     }
-    if (!$ready) { throw 'Server did not become ready' }
+} finally {
+    if ($held) {$mutex.ReleaseMutex()}
+    $mutex.Dispose()
 }
 Remove-Item Env:Smtp__Password,Env:ConnectionStrings__Accounts
+if ($ServerOnly) { return }
 $desktop=Join-Path $root "artifacts/owner-profile/desktop"
 Start-Process (Join-Path $desktop "AstatRadon.Desktop.exe") -WorkingDirectory $desktop
+
 
