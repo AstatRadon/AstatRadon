@@ -3,7 +3,8 @@ using System.Drawing;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Net;
+using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -29,61 +30,165 @@ internal sealed class Startup : Form
         Application.Run(window);
         return Environment.ExitCode;
     }
+    readonly Stopwatch elapsed = new Stopwatch();
+    readonly Timer animation = new Timer { Interval = 16 };
+    readonly Button details = new Button();
+    bool opening, expanded;
+    const int IntroMs = 15000;
+    const int FadeMs = 950;
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd,int command);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,uint flags);
+
     Startup(bool inspection)
     {
         inspect = inspection;
         Text = "AstatRadon · Загрузка";
-        BackColor = Color.FromArgb(16,16,20);
+        BackColor = Color.FromArgb(8,8,12);
         ForeColor = Color.WhiteSmoke;
-        Font = new Font("Consolas", 10);
-        StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(680, 470);
-        MinimumSize = new Size(580, 420);
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        var title = new Label { Text="ASTATRADON", ForeColor=Orange, Font=new Font("Segoe UI",20,FontStyle.Bold), AutoSize=true, Location=new Point(18,12) };
-        status.SetBounds(20,56,620,25);
-        status.Text = "> Проверка запуска";
-        log.SetBounds(16,85,648,319);
-        log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        log.View = View.Details;
+        Font = new Font("Consolas",10);
+        FormBorderStyle=FormBorderStyle.None;
+        StartPosition=FormStartPosition.Manual;
+        Bounds=Screen.FromPoint(Cursor.Position).Bounds;
+        TopMost=true;
+        KeyPreview=true;
+        DoubleBuffered=true;
+        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+
+        log.View=View.Details;
         log.HeaderStyle=ColumnHeaderStyle.None;
         log.BorderStyle=BorderStyle.None;
-        log.BackColor=Color.FromArgb(21,21,27);
-        log.ForeColor=ForeColor;
-        log.FullRowSelect=true;
-        log.Columns.Add("Компонент",410);
-        log.Columns.Add("Состояние",205);
-        log.Resize += delegate { log.Columns[0].Width=Math.Max(230,log.ClientSize.Width-218); };
-        proceed.Text="Открыть приложение";
-        proceed.SetBounds(425,419,238,33);
-        proceed.Anchor=AnchorStyles.Bottom | AnchorStyles.Right;
-        proceed.BackColor=Color.FromArgb(47,40,40);
-        proceed.FlatStyle=FlatStyle.Flat;
-        proceed.Enabled=false;
-        proceed.Click += delegate { OpenDesktop(); };
-        Controls.AddRange(new Control[]{title,status,log,proceed});
-        Shown += async delegate {
+        log.BackColor=BackColor;
+        log.ForeColor=Color.FromArgb(180,180,191);
+        log.Columns.Add("Компонент");
+        log.Columns.Add("Состояние");
+        status.Text="> Проверка запуска";
+        status.ForeColor=Color.FromArgb(150,150,167);
+        details.Text="Журнал";
+        details.Click+=delegate {expanded=!expanded; LayoutIntro();};
+        proceed.Text="Открыть локально";
+        proceed.Visible=false;
+        proceed.Click+=async delegate {await OpenDesktop();};
+        foreach(var button in new[]{details,proceed}) {
+            button.FlatStyle=FlatStyle.Flat;
+            button.FlatAppearance.BorderSize=0;
+            button.BackColor=BackColor;
+            button.ForeColor=Color.FromArgb(190,190,201);
+        }
+        Controls.AddRange(new Control[]{status,log,details,proceed});
+        Resize+=delegate {LayoutIntro();};
+        LayoutIntro();
+        KeyDown+=delegate(object sender,KeyEventArgs e) {if(e.KeyCode==Keys.Escape && !opening) Close();};
+        animation.Tick+=delegate {Invalidate();};
+        FormClosed+=delegate {animation.Dispose();};
+        Shown+=async delegate {
+            elapsed.Start(); animation.Start();
             try {
-                bool online = await Task.Run((Func<bool>)Check);
-                if (IsDisposed) return;
+                bool online=await Task.Run((Func<bool>)Check);
+                if(IsDisposed) return;
                 status.Text=online && localReady ? "> Готово" : "> Проверка завершена с ошибками";
-                proceed.Enabled=localReady;
-                if (inspect) { Environment.ExitCode=online && localReady ? 0 : 1; Close(); }
-                else if (online && localReady) { await Task.Delay(550); if (!IsDisposed) OpenDesktop(); }
+                if(inspect) { Environment.ExitCode=online && localReady?0:1; Close(); return; }
+                if(online && localReady) {
+                    await Task.Delay(Math.Max(0,11500-(int)elapsed.ElapsedMilliseconds));
+                    if(!IsDisposed) await OpenDesktop();
+                } else {
+                    expanded=true; LayoutIntro(); proceed.Visible=localReady;
+                }
             } catch(Exception e) {
                 if(IsDisposed) return;
-                status.Text="> Ошибка запуска";
-                Row("Проверка",e.GetBaseException().Message,Red);
-                if(inspect) {Environment.ExitCode=1; Close();}
+                status.Text="> Ошибка запуска"; Row("Проверка",e.GetBaseException().Message,Red);
+                if(inspect) {Environment.ExitCode=1;Close();}
             }
         };
     }
-    void OpenDesktop()
+    void LayoutIntro()
     {
+        int w=Math.Min(650,Math.Max(180,ClientSize.Width-48));
+        int x=(ClientSize.Width-w)/2;
+        int h=expanded?Math.Max(70,ClientSize.Height/3):Math.Min(76,ClientSize.Height/6);
+        int y=ClientSize.Height-h-54;
+        log.SetBounds(x,y,w,h);
+        log.Columns[0].Width=Math.Max(100,(int)(w*.65));
+        log.Columns[1].Width=Math.Max(80,w-log.Columns[0].Width-24);
+        status.SetBounds(x,y-31,w-116,25);
+        details.SetBounds(x+w-110,y-34,110,26);
+        details.Text=expanded?"Свернуть":"Журнал";
+        proceed.SetBounds(x+w-210,y+h+3,210,32);
+        if(log.Items.Count>0) log.Items[log.Items.Count-1].EnsureVisible();
+    }
+    static double Ease(double t) { t=Math.Max(0,Math.Min(1,t)); return t*t*(3-2*t); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        var g=e.Graphics;
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        double t=elapsed.Elapsed.TotalSeconds;
+        float cx=ClientSize.Width/2f, cy=ClientSize.Height*(expanded?.29f:.42f);
+        float size=Math.Max(25,Math.Min(70,ClientSize.Width*.064f));
+        using(var font=new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel))
+        using(var format=(StringFormat)StringFormat.GenericTypographic.Clone()) {
+            const string name="AstatRadon";
+            float tracking=(float)(1+7*(1-Ease(t/2.4)));
+            var widths=name.Select(ch=>g.MeasureString(ch.ToString(),font,1000,format).Width).ToArray();
+            float x=cx-(widths.Sum()+tracking*(name.Length-1))/2;
+            for(int i=0;i<name.Length;i++) {
+                double reveal=Ease((t-.18-i*.085)/.85);
+                var baseColor=i<5?Color.FromArgb(246,246,248):Orange;
+                using(var ink=new SolidBrush(Color.FromArgb((int)(255*reveal),baseColor)))
+                    g.DrawString(name[i].ToString(),font,ink,x,cy-size/2+(float)(12*(1-reveal)),format);
+                x+=widths[i]+tracking;
+            }
+        }
+        float length=Math.Min(242,ClientSize.Width*.36f);
+        float top=cy+size*.88f;
+        using(var rail=new Pen(Color.FromArgb(44,44,53),2))
+        using(var light=new Pen(Orange,2)) {
+            g.DrawLine(rail,cx-length/2,top,cx+length/2,top);
+            g.DrawLine(light,cx-length/2,top,cx-length/2+length*(float)Math.Min(1,t/15),top);
+        }
+    }
+    async Task OpenDesktop()
+    {
+        if(opening) return;
+        opening=true; proceed.Enabled=false;
         try {
-            Process.Start(new ProcessStartInfo(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe")) {WorkingDirectory=DesktopPath});
-            Close();
-        } catch(Exception e) {Row("Клиент",e.Message,Red);}
+            using(var app=Process.Start(new ProcessStartInfo(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe")) {WorkingDirectory=DesktopPath})) {
+                var wait=Stopwatch.StartNew();
+                IntPtr hwnd;
+                while(true) {
+                    app.Refresh(); hwnd=app.MainWindowHandle;
+                    if(app.HasExited) throw new InvalidOperationException("Клиент завершил работу при запуске.");
+                    if(hwnd!=IntPtr.Zero && IsWindowVisible(hwnd) && app.Responding) break;
+                    if(wait.ElapsedMilliseconds>20000) throw new TimeoutException("Окно клиента не готово.");
+                    await Task.Delay(50);
+                    if(IsDisposed) return;
+                }
+                var screen=Screen.FromControl(this);
+                if(Screen.FromHandle(hwnd).DeviceName!=screen.DeviceName)
+                    SetWindowPos(hwnd,IntPtr.Zero,screen.Bounds.X+20,screen.Bounds.Y+20,0,0,0x11);
+                ShowWindow(hwnd,3);
+                SetForegroundWindow(hwnd);
+                SetWindowPos(Handle,new IntPtr(-1),0,0,0,0,0x13);
+                await Task.Delay(Math.Max(0,IntroMs-FadeMs-(int)elapsed.ElapsedMilliseconds));
+                if(IsDisposed) return;
+                var fade=Stopwatch.StartNew();
+                while(fade.ElapsedMilliseconds<FadeMs) {
+                    Opacity=1-Ease(fade.Elapsed.TotalMilliseconds/FadeMs);
+                    await Task.Delay(16);
+                    if(IsDisposed) return;
+                }
+                Opacity=0;
+                SetForegroundWindow(hwnd);
+                Close();
+            }
+        } catch(Exception e) {
+            if(IsDisposed) return;
+            Opacity=1; opening=false; expanded=true; LayoutIntro();
+            status.Text="> Ошибка запуска"; Row("Клиент",e.Message,Red);
+            proceed.Visible=true; proceed.Enabled=true;
+        }
     }
     void Row(string label,string value,Color color)
     {
@@ -155,4 +260,5 @@ internal sealed class Startup : Form
         return started && pg && tools;
     }
 }
+
 
