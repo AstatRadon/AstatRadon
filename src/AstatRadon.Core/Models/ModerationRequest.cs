@@ -1,0 +1,3 @@
+namespace AstatRadon.Core.Models;
+
+public sealed record ModerationRequest(string UserName, string Action, string Reason, int? DurationMinutes = null);

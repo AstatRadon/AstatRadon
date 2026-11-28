@@ -1,0 +1,3 @@
+namespace AstatRadon.Core.Models;
+
+public sealed record LoginRequest(string Email, string Password, string? DeviceId = null, string? DeviceName = null);

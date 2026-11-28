@@ -1,0 +1,261 @@
+using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using AstatRadon.Core.Models;
+
+namespace AstatRadon.Infrastructure.Networking;
+
+public sealed class AccountClient(HttpClient client)
+{
+	private string deviceId = "";
+
+	private string deviceName = "Устройство Windows";
+
+	private Uri? apiBaseAddress;
+
+	public SessionResponse? Session { get; private set; }
+
+	public void SetDeviceIdentity(string id, string name)
+	{
+		deviceId = id;
+		deviceName = name;
+	}
+
+	public void Configure(string url)
+	{
+		if (!Uri.TryCreate(url, UriKind.Absolute, out Uri result) || result.Scheme != "https" || !string.IsNullOrEmpty(result.UserInfo))
+		{
+			throw new ArgumentException("Адрес API должен использовать HTTPS.");
+		}
+		apiBaseAddress = new Uri(result.AbsoluteUri.TrimEnd('/') + "/");
+	}
+
+	public void Restore(SessionResponse? session)
+	{
+		Session = session;
+	}
+
+	public async Task RegisterAsync(RegisterRequest request, CancellationToken ct = default(CancellationToken))
+	{
+		using (await PostAsync("auth/register", request, ct))
+		{
+		}
+	}
+
+	public async Task LoginAsync(LoginRequest request, CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await PostAsync("auth/login", request with
+		{
+			DeviceId = deviceId,
+			DeviceName = deviceName
+		}, ct);
+		Session = (await response.Content.ReadFromJsonAsync<SessionResponse>(ct)) ?? throw new InvalidOperationException("Некорректный ответ сервера.");
+	}
+
+	public async Task RefreshAsync(CancellationToken ct = default(CancellationToken))
+	{
+		if ((object)Session == null)
+		{
+			return;
+		}
+		using HttpResponseMessage response = await PostAsync("auth/refresh", new TokenRequest(Session.RefreshToken), ct);
+		Session = await response.Content.ReadFromJsonAsync<SessionResponse>(ct);
+	}
+
+	public async Task LogoutAsync(CancellationToken ct = default(CancellationToken))
+	{
+		if ((object)Session == null)
+		{
+			return;
+		}
+		using (await PostAsync("auth/logout", new TokenRequest(Session.RefreshToken), ct))
+		{
+			Session = null;
+		}
+	}
+
+	public async Task RequestResetAsync(string email, CancellationToken ct = default(CancellationToken))
+	{
+		using (await PostAsync("auth/forgot", new EmailRequest(email), ct))
+		{
+		}
+	}
+
+	public async Task ResendAsync(string email, CancellationToken ct = default(CancellationToken))
+	{
+		using (await PostAsync("auth/resend", new EmailRequest(email), ct))
+		{
+		}
+	}
+
+	public async Task<IReadOnlyList<SessionInfo>> SessionsAsync(CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/sessions", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<SessionInfo>>(ct)) ?? new List<SessionInfo>();
+	}
+
+	public async Task RenameAsync(string name, CancellationToken ct = default(CancellationToken))
+	{
+		using (await AuthorizedAsync(HttpMethod.Post, "account/rename", JsonContent.Create(new RenameRequest(name)), ct))
+		{
+		}
+	}
+
+	public async Task ChangePasswordAsync(string current, string replacement, CancellationToken ct = default(CancellationToken))
+	{
+		using (await AuthorizedAsync(HttpMethod.Post, "account/change-password", JsonContent.Create(new ChangePasswordRequest(current, replacement)), ct))
+		{
+			Session = null;
+		}
+	}
+
+	public async Task ChangeEmailAsync(string email, string password, CancellationToken ct = default(CancellationToken))
+	{
+		using (await AuthorizedAsync(HttpMethod.Post, "account/change-email", JsonContent.Create(new ChangeEmailRequest(email, password)), ct))
+		{
+		}
+	}
+
+	public async Task DeleteAccountAsync(string password, string confirmation, CancellationToken ct = default(CancellationToken))
+	{
+		using (await AuthorizedAsync(HttpMethod.Post, "account/delete", JsonContent.Create(new DeleteAccountRequest(password, confirmation)), ct))
+		{
+			Session = null;
+		}
+	}
+
+	public async Task RevokeSessionAsync(SessionInfo session, CancellationToken ct = default(CancellationToken))
+	{
+		using (await AuthorizedAsync(HttpMethod.Post, "account/revoke-session", JsonContent.Create(new RevokeSessionRequest(session.Family)), ct))
+		{
+			if (session.IsCurrent)
+			{
+				Session = null;
+			}
+		}
+	}
+
+	public async Task RevokeAllAsync(CancellationToken ct = default(CancellationToken))
+	{
+		using (await AuthorizedAsync(HttpMethod.Post, "account/revoke-all", null, ct))
+		{
+			Session = null;
+		}
+	}
+
+	public async Task<ProfileResponse> ProfileAsync(CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/profile", null, ct);
+		return await response.Content.ReadFromJsonAsync<ProfileResponse>(ct);
+	}
+
+	public async Task<IReadOnlyList<AdminUserInfo>> SearchUsersAsync(string query, CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/users?query=" + Uri.EscapeDataString(query), null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<AdminUserInfo>>(ct)) ?? new List<AdminUserInfo>();
+	}
+
+	public async Task AssignRoleAsync(string userName, string role, CancellationToken ct = default(CancellationToken))
+	{
+		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/roles", JsonContent.Create(new AssignRoleRequest(userName, role)), ct))
+		{
+		}
+	}
+
+	public async Task<AdminUserInfo> RenameManagedUserAsync(string userName, string newUserName, CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, "account/admin/profile/rename", JsonContent.Create(new AdminRenameRequest(userName, newUserName)), ct);
+		return await response.Content.ReadFromJsonAsync<AdminUserInfo>(ct);
+	}
+
+	public async Task<AdminUserInfo> ModerateUserAsync(ModerationRequest request, CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, "account/admin/moderation", JsonContent.Create(request), ct);
+		return await response.Content.ReadFromJsonAsync<AdminUserInfo>(ct);
+	}
+
+	private async Task<HttpResponseMessage> AuthorizedAsync(HttpMethod method, string path, HttpContent? content, CancellationToken ct)
+	{
+		using HttpRequestMessage request = new HttpRequestMessage(method, CreateRequestUri(path))
+		{
+			Content = content
+		};
+		if ((object)Session == null)
+		{
+			throw new InvalidOperationException("Сначала войдите в аккаунт.");
+		}
+		if (Session.ExpiresAt <= DateTimeOffset.UtcNow.AddSeconds(30.0))
+		{
+			await RefreshAsync(ct);
+		}
+		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Session.AccessToken);
+		HttpResponseMessage response = await client.SendAsync(request, ct);
+		try
+		{
+			await CheckAsync(response, ct);
+			return response;
+		}
+		catch
+		{
+			response.Dispose();
+			throw;
+		}
+	}
+
+	private Uri CreateRequestUri(string path)
+	{
+		return new Uri(apiBaseAddress ?? throw new InvalidOperationException("Задайте HTTPS-адрес backend в настройках."), path);
+	}
+
+	private async Task<HttpResponseMessage> PostAsync<T>(string path, T body, CancellationToken ct)
+	{
+		HttpResponseMessage response = await client.PostAsJsonAsync(CreateRequestUri(path), body, ct);
+		try
+		{
+			await CheckAsync(response, ct);
+			return response;
+		}
+		catch
+		{
+			response.Dispose();
+			throw;
+		}
+	}
+
+	private static async Task CheckAsync(HttpResponseMessage response, CancellationToken ct)
+	{
+		if (response.IsSuccessStatusCode)
+		{
+			return;
+		}
+		string message = response.StatusCode switch
+		{
+			HttpStatusCode.Unauthorized => "Вход не выполнен. Проверьте данные и подтверждение почты.", 
+			HttpStatusCode.Forbidden => "Недостаточно прав для этого действия.", 
+			HttpStatusCode.TooManyRequests => "Слишком много запросов. Повторите позже.", 
+			HttpStatusCode.ServiceUnavailable => "Сервис временно недоступен или не настроен.", 
+			_ => "Не удалось выполнить запрос. Проверьте введённые данные.", 
+		};
+		if (response.StatusCode == HttpStatusCode.Locked)
+		{
+			try
+			{
+				ModerationResponse moderationResponse = await response.Content.ReadFromJsonAsync<ModerationResponse>(ct);
+				if (!string.IsNullOrWhiteSpace(moderationResponse?.Message))
+				{
+					message = moderationResponse.Message;
+				}
+			}
+			catch (JsonException)
+			{
+			}
+		}
+		throw new AccountApiException(response.StatusCode, message);
+	}
+}
