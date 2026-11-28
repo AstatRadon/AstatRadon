@@ -30,6 +30,7 @@ if (args.Contains("--migrate"))
             password_hash text NOT NULL, confirmed boolean NOT NULL DEFAULT false,
             confirmation bytea, valid_until timestamptz, sent_at timestamptz,
             created_at timestamptz NOT NULL DEFAULT now());
+        ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS code_hash bytea, ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
         CREATE UNIQUE INDEX IF NOT EXISTS accounts_email ON astatradon.accounts(lower(email));
         CREATE UNIQUE INDEX IF NOT EXISTS accounts_name ON astatradon.accounts(lower(name));
         CREATE TABLE IF NOT EXISTS astatradon.sessions (
@@ -63,15 +64,16 @@ app.MapPost("/auth/register", async (RegisterRequest r, CancellationToken ct) =>
     if (db is null) return Results.StatusCode(503);
     var id = Guid.NewGuid();
     var token = Token();
+    var code = NewCode();
     await using var conn = await db.OpenConnectionAsync(ct);
     await using var tx = await conn.BeginTransactionAsync(ct);
     await using var insert = new NpgsqlCommand("""
-        INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmation,valid_until,sent_at)
-        VALUES ($1,$2,$3,$4,$5,now()+interval '30 minutes',now()) ON CONFLICT DO NOTHING
+        INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmation,code_hash,valid_until,sent_at)
+        VALUES ($1,$2,$3,$4,$5,$6,now()+interval '10 minutes',now()) ON CONFLICT DO NOTHING
         """,conn,tx);
-    Add(insert,id,r.UserName,r.Email.Trim(),hasher.HashPassword(r.Email,r.Password),Digest(token));
+    Add(insert,id,r.UserName,r.Email.Trim(),hasher.HashPassword(r.Email,r.Password),Digest(token),Digest(token+code));
     if (await insert.ExecuteNonQueryAsync(ct) == 0) return Results.Accepted();
-    if (!await SendConfirmation(r.Email.Trim(),token,ct)) return Results.StatusCode(503);
+    if (!await SendConfirmation(r.Email.Trim(),token,code,ct)) return Results.StatusCode(503);
     await tx.CommitAsync(ct);
     return Results.Accepted();
 });
@@ -80,17 +82,44 @@ app.MapGet("/confirm", (HttpContext ctx) => {
     ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
     return Results.Content("""
         <!doctype html><html lang="ru"><meta charset="utf-8"><title>AstatRadon</title>
-        <h1>Подтверждение почты AstatRadon</h1><button>Подтвердить адрес</button><p></p>
+        <h1>Подтверждение почты AstatRadon</h1><label>Код из письма <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label><button>Подтвердить адрес</button><p></p>
         <script>const token=location.hash.slice(1);history.replaceState(null,"",location.pathname);
-        document.querySelector("button").onclick=async()=>{const r=await fetch("/auth/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})});document.querySelector("p").textContent=r.ok?"Почта подтверждена. Вернитесь в приложение.":"Ссылка недействительна или истекла.";};</script></html>
+        document.querySelector("button").onclick=async()=>{const r=await fetch("/auth/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,code:document.getElementById("code").value})});document.querySelector("p").textContent=r.ok?"Почта подтверждена. Вернитесь в приложение.":"Ссылка недействительна или истекла.";};</script></html>
         ""","text/html; charset=utf-8");
 });
 app.MapPost("/auth/confirm", async (Confirmation r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     if (r.Token?.Length != 43) return Results.BadRequest();
-    await using var cmd=db.CreateCommand("UPDATE astatradon.accounts SET confirmed=true,confirmation=NULL,valid_until=NULL WHERE confirmation=$1 AND valid_until>now()");
-    Add(cmd,Digest(r.Token));
-    return await cmd.ExecuteNonQueryAsync(ct)==1 ? Results.NoContent() : Results.BadRequest();
+    await using var cmd=db.CreateCommand("""
+        UPDATE astatradon.accounts SET
+          attempts=attempts+1,
+          confirmed=(code_hash IS NULL OR code_hash=$2),
+          confirmation=CASE WHEN code_hash IS NULL OR code_hash=$2 THEN NULL ELSE confirmation END,
+          code_hash=CASE WHEN code_hash=$2 THEN NULL ELSE code_hash END
+        WHERE confirmation=$1 AND valid_until>now() AND attempts<5 AND NOT confirmed
+        RETURNING confirmed
+        """);
+    Add(cmd,Digest(r.Token),Digest(r.Token+(r.Code?.Length==6?r.Code:"")));
+    return await cmd.ExecuteScalarAsync(ct) is true ? Results.NoContent() : Results.BadRequest();
+});
+app.MapPost("/auth/resend", async (EmailRequest r,CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    if (string.IsNullOrWhiteSpace(r.Email)) return Results.BadRequest();
+    var token=Token();
+    var code=NewCode();
+    await using var conn=await db.OpenConnectionAsync(ct);
+    await using var tx=await conn.BeginTransactionAsync(ct);
+    await using var cmd=new NpgsqlCommand("""
+        UPDATE astatradon.accounts SET confirmation=$1,code_hash=$2,attempts=0,
+          valid_until=now()+interval '10 minutes',sent_at=now()
+        WHERE lower(email)=lower($3) AND NOT confirmed AND sent_at<now()-interval '1 minute'
+        RETURNING email
+        """,conn,tx);
+    Add(cmd,Digest(token),Digest(token+code),r.Email.Trim());
+    if (await cmd.ExecuteScalarAsync(ct) is string address && !await SendConfirmation(address,token,code,ct))
+        return Results.StatusCode(503);
+    await tx.CommitAsync(ct);
+    return Results.Accepted();
 });
 app.MapPost("/auth/login", async (LoginRequest r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
@@ -136,13 +165,14 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
 });
 await app.RunAsync();
 
+static string NewCode() => RandomNumberGenerator.GetInt32(1_000_000).ToString("D6",System.Globalization.CultureInfo.InvariantCulture);
 static string Token() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
 static byte[] Digest(string token) => SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token));
 static void Add(NpgsqlCommand cmd,params object[] values)
 {
     foreach (var value in values) cmd.Parameters.Add(new NpgsqlParameter {Value=value});
 }
-async Task<bool> SendConfirmation(string address,string token,CancellationToken ct)
+async Task<bool> SendConfirmation(string address,string token,string code,CancellationToken ct)
 {
     var host=cfg["Smtp:Host"];
     if (string.IsNullOrWhiteSpace(host) || !Uri.TryCreate(cfg["PublicOrigin"],UriKind.Absolute,out var origin) || origin.Scheme!="https" ||
@@ -151,7 +181,7 @@ async Task<bool> SendConfirmation(string address,string token,CancellationToken 
     message.From.Add(from);
     message.To.Add(MailboxAddress.Parse(address));
     message.Subject="Подтвердите почту AstatRadon";
-    message.Body=new TextPart("plain"){Text="Для подтверждения откройте ссылку в течение 30 минут: "+new Uri(origin,"/confirm#"+token)};
+    message.Body=new TextPart("plain"){Text="Ваш одноразовый код: "+code+"\nВведите его в течение 10 минут на странице: "+new Uri(origin,"/confirm#"+token)};
     try {
         using var smtp=new SmtpClient {Timeout=10000};
         var local=app.Environment.IsDevelopment() && host is "127.0.0.1" or "localhost" or "::1";
@@ -162,6 +192,7 @@ async Task<bool> SendConfirmation(string address,string token,CancellationToken 
         return true;
     } catch (Exception ex) when (ex is not OperationCanceledException) {return false;}
 }
-record Confirmation(string Token);
+record Confirmation(string Token,string? Code);
 
 public partial class Program { }
+
