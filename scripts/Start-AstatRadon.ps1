@@ -1,4 +1,4 @@
-param([switch] $TestMail, [switch] $ServerOnly)
+﻿param([switch] $TestMail, [switch] $ServerOnly, [switch] $Graphical)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $services = Join-Path $root '.tools/services'
@@ -25,8 +25,25 @@ if ($TestMail) {
     $env:ASPNETCORE_ENVIRONMENT='Production'
     $credentialPath = Join-Path $services 'gmail-credential.xml'
     if (!(Test-Path $credentialPath)) {
+        if ($Graphical) {
+            Add-Type -AssemblyName System.Windows.Forms
+            $dialog=New-Object Windows.Forms.Form
+            $dialog.Text="AstatRadon — настройка Gmail"
+            $dialog.Width=440; $dialog.Height=240; $dialog.StartPosition="CenterScreen"
+            $emailLabel=New-Object Windows.Forms.Label; $emailLabel.Text="Адрес отправителя Gmail"; $emailLabel.SetBounds(16,12,370,22)
+            $emailBox=New-Object Windows.Forms.TextBox; $emailBox.SetBounds(16,38,380,26)
+            $passLabel=New-Object Windows.Forms.Label; $passLabel.Text="Пароль приложения Google"; $passLabel.SetBounds(16,76,370,22)
+            $passBox=New-Object Windows.Forms.TextBox; $passBox.UseSystemPasswordChar=$true; $passBox.SetBounds(16,102,380,26)
+            $ok=New-Object Windows.Forms.Button; $ok.Text="Сохранить"; $ok.SetBounds(275,148,120,30); $ok.DialogResult="OK"
+            $dialog.Controls.AddRange(@($emailLabel,$emailBox,$passLabel,$passBox,$ok)); $dialog.AcceptButton=$ok
+            try {
+                if ($dialog.ShowDialog() -ne "OK" -or !$emailBox.Text.Trim() -or !$passBox.Text) {throw "Gmail setup cancelled"}
+                $address=$emailBox.Text.Trim(); $password=ConvertTo-SecureString $passBox.Text -AsPlainText -Force
+            } finally { $dialog.Dispose() }
+        } else {
         $address = (Read-Host 'Gmail sender address').Trim()
         $password = Read-Host 'Google app password' -AsSecureString
+        }
         [pscredential]::new($address,$password) | Export-Clixml $credentialPath
     }
     $gmail = Import-Clixml $credentialPath
@@ -104,5 +121,6 @@ Remove-Item Env:Smtp__Password,Env:ConnectionStrings__Accounts
 if ($ServerOnly) { return }
 $desktop=Join-Path $root "artifacts/owner-profile/desktop"
 Start-Process (Join-Path $desktop "AstatRadon.Desktop.exe") -WorkingDirectory $desktop
+
 
 
