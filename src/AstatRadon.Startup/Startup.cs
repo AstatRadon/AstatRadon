@@ -14,6 +14,7 @@ internal sealed class Startup : Form
 {
     readonly string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\.."));
     readonly ListView log = new ListView();
+    readonly System.Collections.Generic.List<ListViewItem> history = new System.Collections.Generic.List<ListViewItem>();
     readonly Label status = new Label();
     readonly Button proceed = new Button();
     readonly bool inspect;
@@ -115,7 +116,12 @@ internal sealed class Startup : Form
         details.SetBounds(x+w-110,y-34,110,26);
         details.Text=expanded?"Свернуть":"Журнал";
         proceed.SetBounds(x+w-210,y+h+3,210,32);
-        if(log.Items.Count>0) log.Items[log.Items.Count-1].EnsureVisible();
+        log.BeginUpdate();
+        log.Scrollable=expanded;
+        log.Items.Clear();
+        log.Items.AddRange((expanded ? history.AsEnumerable() : history.Skip(Math.Max(0,history.Count-3))).ToArray());
+        log.EndUpdate();
+        if(expanded && log.Items.Count>0) log.Items[log.Items.Count-1].EnsureVisible();
     }
     static double Ease(double t) { t=Math.Max(0,Math.Min(1,t)); return t*t*(3-2*t); }
     protected override void OnPaint(PaintEventArgs e)
@@ -133,20 +139,14 @@ internal sealed class Startup : Form
             float tracking=(float)(1+7*(1-Ease(t/2.4)));
             var widths=name.Select(ch=>g.MeasureString(ch.ToString(),font,1000,format).Width).ToArray();
             float x=cx-(widths.Sum()+tracking*(name.Length-1))/2;
+            double pulse=.60+.40*Math.Cos(2*Math.PI*Math.Max(0,t-1.8)/2.0);
             for(int i=0;i<name.Length;i++) {
                 double reveal=Ease((t-.18-i*.085)/.85);
                 var baseColor=i<5?Color.FromArgb(246,246,248):Orange;
-                using(var ink=new SolidBrush(Color.FromArgb((int)(255*reveal),baseColor)))
+                using(var ink=new SolidBrush(Color.FromArgb((int)(255*reveal*pulse),baseColor)))
                     g.DrawString(name[i].ToString(),font,ink,x,cy-size/2+(float)(12*(1-reveal)),format);
                 x+=widths[i]+tracking;
             }
-        }
-        float length=Math.Min(242,ClientSize.Width*.36f);
-        float top=cy+size*.88f;
-        using(var rail=new Pen(Color.FromArgb(44,44,53),2))
-        using(var light=new Pen(Orange,2)) {
-            g.DrawLine(rail,cx-length/2,top,cx+length/2,top);
-            g.DrawLine(light,cx-length/2,top,cx-length/2+length*(float)Math.Min(1,t/15),top);
         }
     }
     async Task OpenDesktop()
@@ -195,8 +195,10 @@ internal sealed class Startup : Form
         if(InvokeRequired) {Invoke(new Action<string,string,Color>(Row),label,value,color);return;}
         var item=new ListViewItem(label) { UseItemStyleForSubItems=false };
         item.SubItems.Add(value).ForeColor=color;
+        history.Add(item);
+        if(!expanded && log.Items.Count==3) log.Items.RemoveAt(0);
         log.Items.Add(item);
-        item.EnsureVisible();
+        if(expanded) item.EnsureVisible();
         if(inspect) File.AppendAllText(Path.Combine(root,@"artifacts\startup\inspection.log"),label+" — "+value+Environment.NewLine);
     }
     bool Report(string name,bool ok,string success,string failure)
@@ -260,5 +262,6 @@ internal sealed class Startup : Form
         return started && pg && tools;
     }
 }
+
 
 
