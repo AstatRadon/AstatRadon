@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Threading.RateLimiting;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Validation;
+using AstatRadon.Server.Security;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.AspNetCore.Identity;
@@ -16,6 +17,9 @@ builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.W
 var app = builder.Build();
 var connection = cfg.GetConnectionString("Accounts");
 await using var db = string.IsNullOrWhiteSpace(connection) ? null : NpgsqlDataSource.Create(connection);
+var configuredOwnerId = Guid.TryParse(cfg["OwnerBootstrap:AccountId"], out var parsedOwnerId)
+    ? parsedOwnerId
+    : (Guid?)null;
 var hasher = new PasswordHasher<string>();
 using var throttle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
     RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "local",
@@ -33,6 +37,23 @@ if (args.Contains("--migrate"))
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS code_hash bytea, ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'Member'
             CHECK (role IN ('Owner','Admin','Moderator','Analyst','Member','Guest'));
+        CREATE SEQUENCE IF NOT EXISTS astatradon.public_id_seq
+            AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 100000000000000 NO CYCLE;
+        ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS public_id bigint;
+        ALTER TABLE astatradon.accounts ALTER COLUMN public_id
+            SET DEFAULT nextval('astatradon.public_id_seq');
+        WITH missing_ids AS (
+            SELECT id, nextval('astatradon.public_id_seq') AS public_id
+            FROM astatradon.accounts WHERE public_id IS NULL ORDER BY created_at, id
+        )
+        UPDATE astatradon.accounts AS account
+        SET public_id = missing_ids.public_id
+        FROM missing_ids WHERE account.id = missing_ids.id;
+        SELECT setval('astatradon.public_id_seq',
+            GREATEST(COALESCE((SELECT max(public_id) FROM astatradon.accounts), 0), 1),
+            EXISTS (SELECT 1 FROM astatradon.accounts));
+        ALTER TABLE astatradon.accounts ALTER COLUMN public_id SET NOT NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS accounts_public_id ON astatradon.accounts(public_id);
         CREATE UNIQUE INDEX IF NOT EXISTS accounts_one_owner ON astatradon.accounts(role) WHERE role='Owner';
         CREATE UNIQUE INDEX IF NOT EXISTS accounts_email ON astatradon.accounts(lower(email));
         CREATE UNIQUE INDEX IF NOT EXISTS accounts_name ON astatradon.accounts(lower(name));
@@ -42,6 +63,18 @@ if (args.Contains("--migrate"))
             expires timestamptz NOT NULL, refresh_until timestamptz NOT NULL);
         """);
     await migration.ExecuteNonQueryAsync();
+    if (configuredOwnerId is Guid ownerId)
+    {
+        await using var assignOwner = db.CreateCommand("""
+            UPDATE astatradon.accounts
+            SET role = 'Owner'
+            WHERE id = $1 AND confirmed
+              AND NOT EXISTS (SELECT 1 FROM astatradon.accounts WHERE role = 'Owner' AND id <> $1)
+            """);
+        assignOwner.Parameters.AddWithValue(ownerId);
+        if (await assignOwner.ExecuteNonQueryAsync() != 1)
+            throw new InvalidOperationException("The configured Owner must be a confirmed account, and only one Owner is allowed.");
+    }
     return;
 }
 app.Use(async (ctx, next) =>
@@ -163,11 +196,11 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     var auth=ctx.Request.Headers.Authorization.ToString();
     if (!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase) || auth.Length!=50) return Results.Unauthorized();
-    await using var cmd=db.CreateCommand("SELECT a.id,a.name,a.email,a.created_at,a.role FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed");
+    await using var cmd=db.CreateCommand("SELECT a.id,a.name,a.email,a.created_at,a.role,a.public_id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed");
     Add(cmd,Digest(auth[7..]));
     await using var reader=await cmd.ExecuteReaderAsync(ct);
     if (!await reader.ReadAsync(ct)) return Results.Unauthorized();
-    return Results.Ok(new ProfileResponse(reader.GetGuid(0).ToString(),reader.GetString(1),reader.GetString(2),true,"BASIC",reader.GetDateTime(3),[reader.GetString(4)]));
+    return Results.Ok(new ProfileResponse(reader.GetGuid(0).ToString(),reader.GetString(1),reader.GetString(2),true,"BASIC",reader.GetDateTime(3),[reader.GetString(4)],AstatId:reader.GetInt64(5)));
 });
 await app.RunAsync();
 
@@ -201,6 +234,7 @@ async Task<bool> SendConfirmation(string address,string token,string code,Cancel
 record Confirmation(string Token,string? Code);
 
 public partial class Program { }
+
 
 
 
