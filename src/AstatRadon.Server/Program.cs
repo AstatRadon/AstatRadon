@@ -61,6 +61,15 @@ if (args.Contains("--migrate"))
             access bytea PRIMARY KEY, refresh bytea UNIQUE NOT NULL,
             account uuid REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             expires timestamptz NOT NULL, refresh_until timestamptz NOT NULL);
+        CREATE TABLE IF NOT EXISTS astatradon.role_audit (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            actor uuid NOT NULL REFERENCES astatradon.accounts(id),
+            target uuid NOT NULL REFERENCES astatradon.accounts(id),
+            action text NOT NULL,
+            reason text NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS role_audit_target_created
+            ON astatradon.role_audit(target, created_at DESC);
         """);
     await migration.ExecuteNonQueryAsync();
     if (configuredOwnerId is Guid ownerId)
@@ -201,6 +210,68 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
     await using var reader=await cmd.ExecuteReaderAsync(ct);
     if (!await reader.ReadAsync(ct)) return Results.Unauthorized();
     return Results.Ok(new ProfileResponse(reader.GetGuid(0).ToString(),reader.GetString(1),reader.GetString(2),true,"BASIC",reader.GetDateTime(3),[reader.GetString(4)],AstatId:reader.GetInt64(5)));
+});
+app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var authorization = ctx.Request.Headers.Authorization.ToString();
+    if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
+        return Results.Unauthorized();
+    if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Length > 32 ||
+        string.IsNullOrWhiteSpace(request.Role)) return Results.BadRequest();
+
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    Guid actorId;
+    string actorRole;
+    await using (var actor = new NpgsqlCommand("""
+        SELECT a.id, a.role
+        FROM astatradon.accounts a
+        JOIN astatradon.sessions s ON s.account = a.id
+        WHERE s.access = $1 AND s.expires > now() AND a.confirmed
+        FOR UPDATE OF a
+        """, connection, transaction))
+    {
+        Add(actor, Digest(authorization[7..]));
+        await using var reader = await actor.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.Unauthorized();
+        actorId = reader.GetGuid(0);
+        actorRole = reader.GetString(1);
+    }
+
+    Guid targetId;
+    string targetRole;
+    await using (var target = new NpgsqlCommand("""
+        SELECT id, role FROM astatradon.accounts
+        WHERE lower(name) = lower($1) AND confirmed
+        FOR UPDATE
+        """, connection, transaction))
+    {
+        Add(target, request.UserName.Trim());
+        await using var reader = await target.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.NotFound();
+        targetId = reader.GetGuid(0);
+        targetRole = reader.GetString(1);
+    }
+
+    if (actorId == targetId || !RoleHierarchy.CanAssign(actorRole, targetRole, request.Role))
+        return Results.Forbid();
+
+    await using (var update = new NpgsqlCommand(
+        "UPDATE astatradon.accounts SET role = $1 WHERE id = $2", connection, transaction))
+    {
+        Add(update, request.Role, targetId);
+        await update.ExecuteNonQueryAsync(ct);
+    }
+    await using (var audit = new NpgsqlCommand("""
+        INSERT INTO astatradon.role_audit(actor, target, action, reason)
+        VALUES ($1, $2, 'role_changed', 'Role changed through account administration API')
+        """, connection, transaction))
+    {
+        Add(audit, actorId, targetId);
+        await audit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    return Results.NoContent();
 });
 await app.RunAsync();
 
