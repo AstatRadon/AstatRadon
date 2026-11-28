@@ -164,3 +164,4 @@ async Task<bool> SendConfirmation(string address,string token,CancellationToken 
 }
 record Confirmation(string Token);
 
+public partial class Program { }
