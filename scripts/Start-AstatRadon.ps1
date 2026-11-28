@@ -36,7 +36,7 @@ if ($TestMail) {
     $env:Smtp__Password=$gmail.GetNetworkCredential().Password.Replace(' ','')
     $env:Smtp__From=$gmail.UserName
 }
-$dll=Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'
+$dll=Join-Path $root 'artifacts/owner-profile/server/AstatRadon.Server.dll'
 & dotnet $dll --migrate
 if ($LASTEXITCODE) { throw 'Database migration failed' }
 if ($TestMail) {
@@ -60,6 +60,6 @@ if (!$ready) {
     if (!$ready) { throw 'Server did not become ready' }
 }
 Remove-Item Env:Smtp__Password,Env:ConnectionStrings__Accounts
-$desktop=[Environment]::GetFolderPath('DesktopDirectory')
-Start-Process (Join-Path $desktop 'AstatRadon/AstatRadon.Desktop.exe') -WorkingDirectory (Join-Path $desktop 'AstatRadon')
+$desktop=Join-Path $root "artifacts/owner-profile/desktop"
+Start-Process (Join-Path $desktop "AstatRadon.Desktop.exe") -WorkingDirectory $desktop
 

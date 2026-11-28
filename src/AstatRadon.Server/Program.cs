@@ -31,6 +31,9 @@ if (args.Contains("--migrate"))
             confirmation bytea, valid_until timestamptz, sent_at timestamptz,
             created_at timestamptz NOT NULL DEFAULT now());
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS code_hash bytea, ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
+        ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'Member'
+            CHECK (role IN ('Owner','Admin','Moderator','Analyst','Member','Guest'));
+        CREATE UNIQUE INDEX IF NOT EXISTS accounts_one_owner ON astatradon.accounts(role) WHERE role='Owner';
         CREATE UNIQUE INDEX IF NOT EXISTS accounts_email ON astatradon.accounts(lower(email));
         CREATE UNIQUE INDEX IF NOT EXISTS accounts_name ON astatradon.accounts(lower(name));
         CREATE TABLE IF NOT EXISTS astatradon.sessions (
@@ -157,11 +160,11 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     var auth=ctx.Request.Headers.Authorization.ToString();
     if (!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase) || auth.Length!=50) return Results.Unauthorized();
-    await using var cmd=db.CreateCommand("SELECT a.id,a.name,a.email,a.created_at FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed");
+    await using var cmd=db.CreateCommand("SELECT a.id,a.name,a.email,a.created_at,a.role FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed");
     Add(cmd,Digest(auth[7..]));
     await using var reader=await cmd.ExecuteReaderAsync(ct);
     if (!await reader.ReadAsync(ct)) return Results.Unauthorized();
-    return Results.Ok(new ProfileResponse(reader.GetGuid(0).ToString(),reader.GetString(1),reader.GetString(2),true,"BASIC",reader.GetDateTime(3),["Member"]));
+    return Results.Ok(new ProfileResponse(reader.GetGuid(0).ToString(),reader.GetString(1),reader.GetString(2),true,"BASIC",reader.GetDateTime(3),[reader.GetString(4)]));
 });
 await app.RunAsync();
 
@@ -195,4 +198,5 @@ async Task<bool> SendConfirmation(string address,string token,string code,Cancel
 record Confirmation(string Token,string? Code);
 
 public partial class Program { }
+
 
