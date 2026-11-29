@@ -1,4 +1,6 @@
 using System.Net.Http.Json;
+using System.Globalization;
+using System.IO;
 using System.Text.Json;
 using AstatRadon.Infrastructure.Networking;
 
@@ -16,6 +18,37 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<MessageDto>> GetMessagesAsync(string channel, string roleFilter, long? before = null, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<MessageDto>>($"community/channels/{Uri.EscapeDataString(channel)}/messages?roleFilter={Uri.EscapeDataString(roleFilter)}" +
             (before is null ? "" : $"&before={before.Value}"), ct);
+
+    public async Task ListenForMessageEventsAsync(string channel, Action<long> onMessage, CancellationToken ct = default)
+    {
+        var failures = 0;
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var path = $"community/channels/{Uri.EscapeDataString(channel)}/events";
+                using var response = await account.SendAuthorizedStreamingAsync(HttpMethod.Get, path, ct);
+                using var stream = await response.Content.ReadAsStreamAsync(ct);
+                using var reader = new StreamReader(stream);
+                failures = 0;
+                string? line;
+                while ((line = await reader.ReadLineAsync(ct)) is not null)
+                {
+                    if (line.StartsWith("data:", StringComparison.Ordinal) &&
+                        long.TryParse(line.AsSpan(5).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var messageId))
+                        onMessage(messageId);
+                }
+                if (!ct.IsCancellationRequested) throw new EndOfStreamException("Nexus realtime connection closed.");
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+            catch
+            {
+                failures = Math.Min(failures + 1, 5);
+                var delaySeconds = Math.Min(30, 2 * (1 << (failures - 1)));
+                await Task.Delay(TimeSpan.FromSeconds(delaySeconds), ct);
+            }
+        }
+    }
 
     public Task<IReadOnlyList<MessageDto>> SearchMessagesAsync(string query, string channel, string roleFilter = "all", CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<MessageDto>>($"community/search?q={Uri.EscapeDataString(query)}&channel={Uri.EscapeDataString(channel)}&roleFilter={Uri.EscapeDataString(roleFilter)}", ct);

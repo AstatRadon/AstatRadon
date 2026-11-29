@@ -167,6 +167,17 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return AuthorizedAsync(method, relativePath, content, ct);
 	}
 
+	public Task<HttpResponseMessage> SendAuthorizedStreamingAsync(HttpMethod method, string relativePath, CancellationToken ct = default)
+	{
+		if (string.IsNullOrWhiteSpace(relativePath) || relativePath.StartsWith('/') ||
+			Uri.TryCreate(relativePath, UriKind.Absolute, out _) || relativePath.Contains("..", StringComparison.Ordinal) ||
+		relativePath.Contains('\\'))
+		{
+			throw new ArgumentException("Укажите относительный путь API.", nameof(relativePath));
+		}
+		return AuthorizedAsync(method, relativePath, null, ct, HttpCompletionOption.ResponseHeadersRead);
+	}
+
 	public async Task<PlatformSettingsResponse?> GetPlatformSettingsAsync(CancellationToken ct = default(CancellationToken))
 	{
 		using HttpResponseMessage response = await client.GetAsync(CreateRequestUri("platform/settings"), ct);
@@ -220,7 +231,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		throw new InvalidOperationException("Учетная запись обновлена, но не вернулась из поиска.");
 	}
 
-	private async Task<HttpResponseMessage> AuthorizedAsync(HttpMethod method, string path, HttpContent? content, CancellationToken ct)
+	private async Task<HttpResponseMessage> AuthorizedAsync(HttpMethod method, string path, HttpContent? content, CancellationToken ct, HttpCompletionOption completionOption = HttpCompletionOption.ResponseContentRead)
 	{
 		using HttpRequestMessage request = new HttpRequestMessage(method, CreateRequestUri(path))
 		{
@@ -235,7 +246,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 			await RefreshAsync(ct);
 		}
 		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Session.AccessToken);
-		HttpResponseMessage response = await client.SendAsync(request, ct);
+		HttpResponseMessage response = await client.SendAsync(request, completionOption, ct);
 		try
 		{
 			await CheckAsync(response, ct);

@@ -332,3 +332,9 @@ Continue the remaining ASTAT Intelligence Evolution items using the existing API
 - Desktop now consumes the existing `GET /account/admin/moderation/queue` endpoint and renders the active moderation cases in native WinUI. Selecting a case opens the existing user lookup/action flow; server-side permission checks and audit logging remain the source of authority.
 - Desktop/API, Website and server-preparation package hashes are recorded in `CHANGELOG.md`. The local Desktop shortcut and existing taskbar link target 0.4.43.
 - Build completed. No test suites, screen interaction, production migration or deployment were performed. The remaining work continues through the original Intelligence Evolution scope; release gates are not implementation completion.
+
+## 0.4.45 · native Nexus real-time candidate
+
+- Added authenticated per-channel SSE notifications to the shared API. Native Desktop reloads server-authoritative history on message create/edit/delete/pin events, reconnects with bounded backoff, and keeps periodic polling as a fallback. Events contain message IDs only.
+- Desktop/API build completed. Website and server release candidates are prepared locally; hashes and runbook are in `CHANGELOG.md` and `docs/PRODUCTION_RELEASE_0.4.45.md`. Desktop shortcut and taskbar target 0.4.45.
+- No tests/screens or production changes. Real-time events become available to users only after the matching server release passes its integration and approval gates.

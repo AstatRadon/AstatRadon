@@ -94,3 +94,12 @@ API можно остановить командой `systemctl disable --now as
 - Server preparation ZIP: `artifacts/AstatRadon-Server-Release-0.4.43-preparation.zip`, SHA-256 `840C0855F3D263EDFC77B987233B8D63796F09C70784A033989D028D0AEE647B`.
 - All artifacts are local candidates. Automated tests and screen interaction were not used; production was not contacted or modified. Isolated API/schema verification and explicit release approval are still required before deployment.
 
+
+## Локальный кандидат 0.4.45 · 2026-11-29
+
+- Desktop Nexus получает авторизованные SSE invalidation-события по каналам; ответ содержит только ID сообщений. История перечитывается из API, есть переподключение и 30-секундный fallback.
+- Desktop/API archive SHA-256: `0D1DF2B6B6D5DF02D94F6FE123C0FF2AA30AB76EB454956FEC937F61BFEDD130`.
+- Website candidate SHA-256: `57BA69F0B0C81CB97C889491FB60B0BBF76A4AA16F98B57E3F8476DB1226ED0C`.
+- Server preparation ZIP SHA-256: `662AB32BD8492602EB3B43FE729DCC575A4C3BA7B5236B7DB606D400622F111D`.
+- Пакет локальный; production не подключался и не обновлялся. Тесты/экран не использовались.
+

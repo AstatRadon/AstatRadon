@@ -285,6 +285,37 @@ internal static class CommunityEndpoints
                 astatId=rd.GetInt64(7), role=rd.GetString(8), own=rd.GetBoolean(9),avatar=rd.IsDBNull(10)?null:rd.GetString(10) });
             return Results.Ok(rows);
         });
+        app.MapGet("/community/channels/{channel}/events", async (HttpContext ctx, string channel, CommunityEventBroker events, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
+            var actorRole = EffectiveRole(actor.Value.Id, actor.Value.Role, ownerAccountId);
+            if (!await CanRead(db, channel, actorRole, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+            ctx.Response.StatusCode = StatusCodes.Status200OK;
+            ctx.Response.ContentType = "text/event-stream; charset=utf-8";
+            ctx.Response.Headers.CacheControl = "no-store";
+            ctx.Response.Headers["X-Accel-Buffering"] = "no";
+            using var subscription = events.Subscribe(channel);
+            await ctx.Response.WriteAsync("retry: 5000\n\n", ct);
+            await ctx.Response.Body.FlushAsync(ct);
+            while (!ct.IsCancellationRequested)
+            {
+                using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                wait.CancelAfter(TimeSpan.FromSeconds(15));
+                try
+                {
+                    var messageId = await subscription.Reader.ReadAsync(wait.Token);
+                    await ctx.Response.WriteAsync($"event: message\ndata: {messageId}\n\n", ct);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    await ctx.Response.WriteAsync(": keepalive\n\n", ct);
+                }
+                await ctx.Response.Body.FlushAsync(ct);
+            }
+            return Results.Empty;
+        });
         app.MapPost("/community/channels/{channel}/messages", async (HttpContext ctx, string channel, MessageRequest request, CancellationToken ct) =>
         {
             if (db is null) return Results.StatusCode(503);
@@ -307,15 +338,15 @@ internal static class CommunityEndpoints
             await using var insert=new NpgsqlCommand("INSERT INTO astatradon.chat_messages(channel,author,reply_to,body) VALUES($1,$2,$3,$4) RETURNING id,created_at",connection,transaction);
             insert.Parameters.AddWithValue(channel);insert.Parameters.AddWithValue(actor.Value.Id);insert.Parameters.AddWithValue((object?)request.ReplyTo??DBNull.Value);insert.Parameters.AddWithValue(request.Body.Trim());
             await using var reader=await insert.ExecuteReaderAsync(ct);await reader.ReadAsync(ct);var id=reader.GetInt64(0);var created=reader.GetDateTime(1);await reader.CloseAsync();
-            await transaction.CommitAsync(ct); return Results.Created($"/community/messages/{id}",new {id,createdAt=created});
+            await transaction.CommitAsync(ct); app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id); return Results.Created($"/community/messages/{id}",new {id,createdAt=created});
         });
         app.MapPut("/community/messages/{id:long}", async (HttpContext ctx,long id,MessageRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(request.Body is null||request.Body.Trim().Length is <1 or >4000)return Results.BadRequest();
-            await using var cmd=db.CreateCommand("UPDATE astatradon.chat_messages SET body=$1,edited_at=now() WHERE id=$2 AND author=$3 AND deleted_at IS NULL");
+            await using var cmd=db.CreateCommand("UPDATE astatradon.chat_messages SET body=$1,edited_at=now() WHERE id=$2 AND author=$3 AND deleted_at IS NULL RETURNING channel");
             cmd.Parameters.AddWithValue(request.Body.Trim());cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);
-            return await cmd.ExecuteNonQueryAsync(ct)==1?Results.NoContent():Results.StatusCode(StatusCodes.Status403Forbidden);
+            var channel=(string?)await cmd.ExecuteScalarAsync(ct);if(channel is null)return Results.StatusCode(StatusCodes.Status403Forbidden);app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);return Results.NoContent();
         });
         app.MapDelete("/community/messages/{id:long}", async (HttpContext ctx,long id,string? reason,CancellationToken ct)=>
         {
@@ -327,13 +358,13 @@ internal static class CommunityEndpoints
             if(author!=actor.Value.Id&&Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
             await using(var del=new NpgsqlCommand("UPDATE astatradon.chat_messages SET deleted_at=now(),body='[удалено]' WHERE id=$1",connection,tx)){del.Parameters.AddWithValue(id);await del.ExecuteNonQueryAsync(ct);}
             if(author!=actor.Value.Id){await using var audit=new NpgsqlCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,$2,'chat_message_deleted',$3)",connection,tx);audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue(author);audit.Parameters.AddWithValue(Reason(reason));await audit.ExecuteNonQueryAsync(ct);}
-            await tx.CommitAsync(ct);return Results.NoContent();
+            await tx.CommitAsync(ct);app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);return Results.NoContent();
         });
         app.MapPost("/community/messages/{id:long}/pin", async(HttpContext ctx,long id,PinRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
-            await using var cmd=db.CreateCommand("UPDATE astatradon.chat_messages SET pinned=$1 WHERE id=$2 AND deleted_at IS NULL");cmd.Parameters.AddWithValue(request.Pinned);cmd.Parameters.AddWithValue(id);
-            return await cmd.ExecuteNonQueryAsync(ct)==1?Results.NoContent():Results.NotFound();
+            await using var cmd=db.CreateCommand("UPDATE astatradon.chat_messages SET pinned=$1 WHERE id=$2 AND deleted_at IS NULL RETURNING channel");cmd.Parameters.AddWithValue(request.Pinned);cmd.Parameters.AddWithValue(id);
+            var channel=(string?)await cmd.ExecuteScalarAsync(ct);if(channel is null)return Results.NotFound();app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);return Results.NoContent();
         });
         app.MapPost("/community/messages/{id:long}/reports", async(HttpContext ctx,long id,ReportRequest request,CancellationToken ct)=>
         {

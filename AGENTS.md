@@ -91,5 +91,6 @@ Owner задаётся через защищённый серверный пар
 - Server package rtifacts/AstatRadon-Server-Release-0.4.41-preparation.zip is local only. Candidate API routes include /profiles/ privacy projection; inspect the live TLS config and create verified backups before any production change. No production connection or deployment was made.
 
 
-- Current local-only candidate is 0.4.43. The native Desktop Moderation queue and the Control Center queue use the shared role-protected API; candidate package hashes are in CHANGELOG.md. Keep implementing the original Intelligence Evolution scope. Do not deploy before isolated checks, live-state backup/rollback and explicit owner approval.
+- Current local-only candidate is 0.4.45. Desktop Nexus uses authorized per-channel SSE invalidation events with automatic reconnect and periodic fallback polling; Desktop and Control Center Moderation use the shared role-protected API. Candidate package hashes are in CHANGELOG.md. Keep implementing the original Intelligence Evolution scope. Do not deploy before isolated checks, live-state backup/rollback and explicit owner approval.
+
 

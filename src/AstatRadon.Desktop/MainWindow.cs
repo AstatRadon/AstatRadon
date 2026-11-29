@@ -50,6 +50,7 @@ public sealed class MainWindow : Window
     private long? replyId;
     private string? requestedProfile;
     private DispatcherQueueTimer? refreshTimer;
+    private CancellationTokenSource? nexusEventsCts;
     private DispatcherQueueTimer? constellationTimer;
     private Grid? shellRoot;
     private Grid? shellHeader;
@@ -112,7 +113,7 @@ public sealed class MainWindow : Window
         Grid.SetColumn(context, 2); Grid.SetRow(context, 0); root.Children.Add(context);
         Grid.SetColumn(status, 1); Grid.SetRow(status, 1); root.Children.Add(status);
         Content = root; RenderPage();
-        refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(5); refreshTimer.Tick += async (_, _) => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); }; refreshTimer.Start();
+        refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += async (_, _) => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); }; refreshTimer.Start();
     }
 
     public async Task InitializeWorkspaceAsync()
@@ -152,6 +153,7 @@ public sealed class MainWindow : Window
 
     private void RenderPage()
     {
+        if (page != "Nexus") { nexusEventsCts?.Cancel(); nexusEventsCts?.Dispose(); nexusEventsCts = null; }
         pageHeading.Text = "ASTATRADON  /  " + page.ToUpperInvariant();
         accountIdentity.Text = "ACCOUNT  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  OWNER" : ""));
         contextSession.Text = !vm.HasProfileAccount ? "Требуется вход" : vm.UserName + " • " + vm.ProfileRoleName;
@@ -717,10 +719,29 @@ public sealed class MainWindow : Window
             var channels = await api.GetChannelsAsync(); box.Items.Clear();
             foreach (var c in channels) box.Items.Add(new ComboBoxItem { Content = c.Title, Tag = c.Slug });
             var index = channels.ToList().FindIndex(c => c.Slug == channel); box.SelectedIndex = Math.Max(0, index);
-            box.SelectionChanged += async (_, _) => { channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); };
+            box.SelectionChanged += async (_, _) => { channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); StartNexusEventStream(); };
             await LoadMessages(false);
+            StartNexusEventStream();
         }
         catch (Exception ex) { status.Text = "Nexus недоступен: " + Explain(ex); }
+    }
+
+    private void StartNexusEventStream()
+    {
+        nexusEventsCts?.Cancel();
+        nexusEventsCts?.Dispose();
+        var cancellation = new CancellationTokenSource();
+        nexusEventsCts = cancellation;
+        var selectedChannel = channel;
+        var dispatcher = DispatcherQueue.GetForCurrentThread();
+        _ = api.ListenForMessageEventsAsync(selectedChannel, messageId =>
+        {
+            dispatcher.TryEnqueue(() =>
+            {
+                if (page == "Nexus" && !nexusSearchActive && channel == selectedChannel)
+                    _ = LoadMessages(false, preserveHistory: true);
+            });
+        }, cancellation.Token);
     }
 
     private async Task BuildForumAsync()
@@ -785,7 +806,7 @@ public sealed class MainWindow : Window
             }
             messageList.Sort((left, right) => { var order = right.CreatedAt.CompareTo(left.CreatedAt); return order != 0 ? order : right.Id.CompareTo(left.Id); });
             RenderMessages();
-            if (preserveHistory) { nexusReconnectFailures = 0; if (refreshTimer is not null) refreshTimer.Interval = TimeSpan.FromSeconds(5); }
+            if (preserveHistory) { nexusReconnectFailures = 0; if (refreshTimer is not null) refreshTimer.Interval = TimeSpan.FromSeconds(30); }
             status.Text = $"Nexus • #{channel} • {messageList.Count} сообщений • синхронизировано";
         }
         catch (Exception ex)
@@ -793,7 +814,7 @@ public sealed class MainWindow : Window
             if (preserveHistory)
             {
                 nexusReconnectFailures = Math.Min(nexusReconnectFailures + 1, 4);
-                var seconds = Math.Min(30, 5 * (1 << (nexusReconnectFailures - 1)));
+                var seconds = Math.Min(120, 30 * (1 << Math.Min(nexusReconnectFailures - 1, 2)));
                 if (refreshTimer is not null) refreshTimer.Interval = TimeSpan.FromSeconds(seconds);
                 status.Text = $"Nexus не синхронизирован · повтор через {seconds} с · {Explain(ex)}";
             }

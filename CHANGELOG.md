@@ -426,3 +426,11 @@
 - Native WinUI now loads the shared, role-protected moderation queue and shows active blocks, suspensions, chat restrictions, review flags and warnings with reason and ASTAT ID. “Открыть действия” leads to the existing server-authorized user moderation controls; the server remains authoritative and audit-logs mutations.
 - Desktop/API archive `artifacts/AstatRadon-0.4.43-win-x64.zip`, SHA-256 `F5EA671A803D0EDBC8EC86110EFDDC2DED8F7D79D1148E5FB8D3E84F9DE52A88`; Website candidate `artifacts/AstatRadon-Website-0.4.43-candidate.zip`, SHA-256 `F08C57429645A925C5EC2BFF08724E84A33B89EF977525F2A817D65181645C6F`; server preparation bundle `artifacts/AstatRadon-Server-Release-0.4.43-preparation.zip`, SHA-256 `840C0855F3D263EDFC77B987233B8D63796F09C70784A033989D028D0AEE647B`.
 - Desktop release build completed; Desktop shortcut and taskbar target the 0.4.43 launcher. Tests and screen interaction were not performed. No production migration, publication or deployment was performed.
+
+## 0.4.45 · native Nexus push candidate · local only
+
+- Added an authenticated Server-Sent Events stream for each authorized Nexus channel. It emits message invalidations only; the desktop reloads the canonical role-filtered message history from the existing API. New messages, edits, deletes and pin changes notify connected clients.
+- The stream sends keepalives, disables Nginx response buffering with `X-Accel-Buffering: no`, reconnects with bounded exponential backoff, and the desktop retains a 30-second polling fallback for recovery and missed events.
+- Desktop/API archive `artifacts/AstatRadon-0.4.45-win-x64.zip`, SHA-256 `0D1DF2B6B6D5DF02D94F6FE123C0FF2AA30AB76EB454956FEC937F61BFEDD130`; Website candidate `artifacts/AstatRadon-Website-0.4.45-candidate.zip`, SHA-256 `57BA69F0B0C81CB97C889491FB60B0BBF76A4AA16F98B57E3F8476DB1226ED0C`; server preparation bundle `artifacts/AstatRadon-Server-Release-0.4.45-preparation.zip`, SHA-256 `662AB32BD8492602EB3B43FE729DCC575A4C3BA7B5236B7DB606D400622F111D`.
+- Desktop and API release builds completed. Existing Desktop shortcut and taskbar pin target 0.4.45. Tests and screen interaction were not run. Production was not contacted or changed; the current production API therefore does not yet expose this local SSE route.
+

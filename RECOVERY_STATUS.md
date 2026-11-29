@@ -132,3 +132,6 @@ Control Center has a separate role-gated Moderation queue backed by an audited A
 ## Resume · local 0.4.43
 The native WinUI app now displays the same server-backed Moderation queue as Control Center and opens the existing permission-checked actions for a selected ASTAT ID. Desktop/API, Website and server-preparation candidates are recorded in CHANGELOG.md; the server bundle SHA-256 is `840C0855F3D263EDFC77B987233B8D63796F09C70784A033989D028D0AEE647B`. The shortcut and existing taskbar link target the 0.4.43 launcher. Tests/screens and production changes were not performed. Continue with remaining Intelligence Evolution implementation; deployment gates stay separate.
 
+
+## Resume · local 0.4.45
+Nexus now has a role-checked SSE event stream backed by the existing API and database. The WinUI client reconnects automatically and uses 30-second polling as fallback. Local Desktop, Website and API candidates are recorded in CHANGELOG.md; shortcuts now point to 0.4.45. Production is unchanged, so the event stream is not yet live there. Continue the remaining original requirements; release gates remain pending.
