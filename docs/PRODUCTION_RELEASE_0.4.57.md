@@ -6,7 +6,7 @@ This is a preparation document only. Do not run it until isolated API/database v
 
 On 2026-11-29, a read-only SSH inspection found the API service active as `astatradon-api.service` (user `astatradon`) with `WorkingDirectory=/opt/astatradon/current`, resolving at that time to `/opt/astatradon/releases/api-20261129-community`. Nginx and PostgreSQL were active. The configured website root is `/srv/astatradon/current`, resolving at that time to `/srv/astatradon/releases/site-20261129-017`; Nginx proxies the API to `127.0.0.1:7043`.
 
-Existing dated backup folders were present under `/srv/astatradon/backups`, including prior account database dumps. Their database coverage, freshness, permissions, and checksums have not been verified; they do not satisfy the fresh backup gate below. Re-read all targets immediately before any approved deployment.
+On 2026-11-29 23:14 UTC, a fresh root-only snapshot was created at `/srv/astatradon/backups/release-prep-0.4.57-20261129T231432Z`. It contains compressed copies of the actual current website and API release directories, the Nginx vhost, the PostgreSQL custom-format account database dump, and the exact active symlink targets. The directory is mode `700`; its files are mode `600`. `sha256sum -c SHA256SUMS` returned `OK` for all six files. Re-read all targets immediately before any approved deployment because production may change after the snapshot.
 
 ## Candidate inputs
 

@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Production preparation checkpoint · 2026-11-29
+
+- Created root-only recovery snapshot `/srv/astatradon/backups/release-prep-0.4.57-20261129T231432Z` with the exact current site/API release trees, Nginx vhost, PostgreSQL account dump, and active symlink targets. Directory mode `700`; files mode `600`; all six SHA-256 entries verified successfully. Production symlinks, services, site, and database were not changed.
+- Continue implementing the remaining Desktop and Website requirements. Isolated integration verification and approval are still required before production deployment.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.31
 
 - Desktop Nexus polling now merges live results without deleting older loaded history, updates existing messages, pauses during search, reports disconnects, and backs off retries to 30 seconds. Server message ordering is chronological so the ID cursor remains consistent for older-page loading.
