@@ -32,14 +32,14 @@ Owner задаётся через защищённый серверный пар
 ## Intelligence Evolution checkpoint · 2026-11-29
 - Website source adds fixed-source NVD, CISA KEV, Cloudflare DoH, RIPEstat and privacy-filtered RDAP public intelligence views; sensitive inputs remain local, and map results must not imply personal geolocation.
 
-- Latest local Desktop draft is 0.3.9 (`artifacts/AstatRadon-0.3.9-win-x64.zip`). Website and WinUI Academy share three simulation-only CTF challenges with server-verified 100/250/500 XP difficulty awards and idempotent completion storage. API test script was updated but not run. Production schema/API have not been released.
+- Latest local Desktop draft is 0.4.4 (`artifacts/AstatRadon-0.4.4-win-x64.zip`). Website and WinUI Academy share three simulation-only CTF challenges with server-verified 100/250/500 XP difficulty awards and idempotent completion storage. API test script was updated but not run. Production schema/API have not been released.
 - Previous local Desktop draft 0.3.8 introduced the Rank scale (100 XP/level), Recruit–Legend tiers, lesson/quiz awards, idempotent XP history and leaderboard. Its one-time migration normalizes earlier course XP. Production does not yet have these routes/migrations.
 - Previous local Desktop draft 0.3.6 adds on-demand NIST NVD CVE lookup over HTTPS.
 - Previous local Desktop draft 0.3.5 includes offline URL inspection, pasted security-header and cookie checks, and bounded JPEG EXIF metadata reading (GPS coordinates withheld), in addition to 0.3.4 local tools.
 - Previous local Desktop draft 0.3.4 contained local DNS resolution, machine/process inventory, bounded regex, timestamp conversion, file metadata/signature inspection and SHA-256 hashing. Existing archive and user data are preserved.
 - Desktop Community views live in the native WinUI 3 app; keep using the shared `AccountClient`, backend routes, and existing SQLite local store.
 - `scripts/Build-PortableRelease.ps1` now publishes `src/AstatRadon.Desktop` as a self-contained win-x64 client and writes a package-specific dependency manifest. Never copy the decompiled client over this source-built client.
-- Release 0.3.9 is the current local draft package only. Do not upload the ZIP or publish the site until the production release gate is met.
+- Release 0.4.4 is the current local draft package only. Do not upload the ZIP or publish the site until the production release gate is met.
 - The 0.4.4 package adds native RDAP, Certificate Transparency, CISA KEV and clearer local Case Manager/Research Notes catalog access; package SHA-256 `15D7D7FEC0204950EFB1600E673D215D5CD787EA2B24CEEA922970E9E42E79E0`. Website source commits remain separate; `dist/` and production are unchanged.
 - The production Nexus 500 was traced to `Results.Forbid()` without registered authentication services; role visibility was also inverted. Both are fixed in source and covered by `scripts/Test-CommunityApi.ps1` on isolated local PostgreSQL. Production remains on its old release until the production gate is met.
 - Owner-only platform/news operations and the Owner channel bypass check both the Owner role and persistent account UUID. Support ticket/message storage and endpoints use the existing PostgreSQL accounts; regular accounts can read only their tickets, while staff role checks and Audit Logs protect queue operations.
@@ -49,6 +49,7 @@ Owner задаётся через защищённый серверный пар
 - Website preview work may use `node scripts/Preview-Website.mjs`; it binds to `127.0.0.1` only. Source changes belong in the nested website repository and must not be copied to `dist` until release preparation is approved and verified.
 - Academy starter material is deliberately local-only: browser progress is not XP, server achievements or account synchronization. Keep those labels clear until backed by authenticated APIs and additive migrations.
 - Browser-only tools must keep sensitive inputs local. Routes that need backend data must use current authenticated APIs, and unavailable data stays `Unknown`, `API Required`, or `Planned`.
+
 
 
 
