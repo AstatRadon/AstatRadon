@@ -4,6 +4,7 @@ Updated: 2026-11-29
 
 ## Latest local checkpoint · 2026-11-29
 
+- Public System Status now queries `/api/health`, which verifies database connectivity but returns only a generic ready state. The integration suite now contains 55 passing checks.
 - Added a published-only PostgreSQL Release catalog and Owner-only release publish/withdraw; added Owner-managed Roadmap items with statuses, priorities and audit records.
 - Expanded existing HTTPS Control Center with Academy progress lookup, audited manual achievements, Support queue, release/roadmap editors and Nexus/Forum report triage.
 - Public Roadmap and Releases pages load backend data and show truthful empty/error states. Latest isolated PostgreSQL API suite: 54/54 pass. Relevant JS parses and local page preview returned 200.
@@ -15,7 +16,7 @@ Updated: 2026-11-29
 - Added server-persisted XP, levels, idempotent course completion, unlockable achievements, privacy-gated public progression, and Owner-only audited manual awards. Added achievement privacy to profile settings.
 - Added private Support text attachments (`.txt`, `.log`, `.csv`, `.json`, max 128 KiB), server-side UTF-8 validation and SHA-256, ticket ownership checks, native file upload/download, and website upload/download.
 - Configured test-only rate limit override; production default remains 30 requests/minute. Isolated PostgreSQL API integration: 36/36 checks pass, including attachment round-trip and cross-account denial, Academy XP/achievement awards, profile privacy, and owner-only moderation.
-- Built native Desktop Release and `artifacts/AstatRadon-0.3.1-win-x64.zip` (SHA-256 `36AB79BCCB8CAC2CCACE91340A320F725D69EB4BF49C8CFB345BD163AE6EFBF5`), including the updated API and Control Center. Desktop shortcut and existing taskbar link target this package.
+- Built native Desktop Release and `artifacts/AstatRadon-0.3.2-win-x64.zip` (SHA-256 `B429F13EECE9C5BAC7623995BC3CE19A223A7D41F5329A76F74FB4721C9A4107`). Desktop shortcut and existing taskbar link point to this package.
 - No production site, VPS service or production database has been changed. The production backend still needs the tested additive migration and deployment before these newly added API features work for live accounts.
 
 ## Current checkpoint

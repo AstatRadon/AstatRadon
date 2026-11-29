@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29 · Safe public health check · 0.3.2 draft
+
+- Added `/api/health` with a real PostgreSQL connectivity check and no build/environment details for the public System Status page.
+- Isolated API suite: 55 checks pass; production remains unchanged.
+
 ## 2026-11-29 · Releases, Roadmap and Control Center · 0.3.1 draft
 
 - Added shared PostgreSQL Release catalog and Owner-only publication/withdrawal; added Owner-managed Roadmap items and audit records.

@@ -267,6 +267,13 @@ app.MapGet("/health", async () =>
     await command.ExecuteScalarAsync();
     return Results.Ok(new { status = "ready", buildHash });
 });
+app.MapGet("/api/health", async () =>
+{
+    if (db is null) return Results.StatusCode(503);
+    await using var command=db.CreateCommand("SELECT 1");
+    await command.ExecuteScalarAsync();
+    return Results.Ok(new { status="ready" });
+});
 app.MapPost("/auth/register", async (RegisterRequest r, CancellationToken ct) =>
 {
     if (!r.AcceptedTerms || r.Email is null || r.UserName is null || r.Password is null) return Results.BadRequest();

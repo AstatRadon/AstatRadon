@@ -66,6 +66,9 @@ try {
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
 
+    $safeHealth=Invoke-RestMethod ($base+'api/health') -SkipCertificateCheck
+    if($safeHealth.status -ne 'ready' -or $safeHealth.PSObject.Properties.Name -contains 'buildHash'){throw 'Public health check did not report readiness safely.'};Write-Output 'PASS public API health and information minimization'
+
     $channels=Invoke-WebRequest ($base+'community/channels') -SkipCertificateCheck -Headers $headers
     Assert-Status $channels 200 'Nexus channel list'
     $parsedChannels=@($channels.Content|ConvertFrom-Json)
