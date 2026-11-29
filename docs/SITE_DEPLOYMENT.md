@@ -239,3 +239,4 @@ API можно остановить командой `systemctl disable --now as
 - Website SHA-256: `28EC638B9A2598B88EB107E1FE0149808088280D37855C45CFF103090499B383`.
 - Server preparation ZIP SHA-256: `FA04B164A0645B72F81D860CE9105557421EE99BCB6FC0BE35775D72334EEE66`.
 - Локальные кандидаты; production не изменялся.
+

@@ -2,6 +2,12 @@
 
 Updated: 2026-11-30
 
+## Latest local candidate · 0.4.64 · scheduled maintenance health overlay
+
+- Active scheduled Maintenance records overlay the corresponding component in public health snapshots; an actual Outage retains priority. Existing public planned-work separation and Owner audited cancellation remain in place. No database migration.
+- Candidate packages are recorded in CHANGELOG.md and docs/SITE_DEPLOYMENT.md. The Desktop shortcut points to 0.4.64; taskbar pin still requires manual Windows UI.
+- Builds and package preparation completed. Tests and runtime/API verification were not run; production remains unchanged. Continue remaining original Desktop and Website requirements and integration/release gates.
+
 ## Latest local candidate · 0.4.63 · planned maintenance status view
 
 - System Status separates future, unresolved Maintenance entries as scheduled work; Control Center labels them and supports audited cancellation. Uses the existing status schema and endpoints, with no migration.
@@ -405,3 +411,4 @@ The Website workspace refreshes the visible channel's shared history every 30 se
 ## 0.4.52 · Desktop release integrity check
 
 The native Releases page can select a downloaded artifact and compare its size and streaming SHA-256 to the existing release catalog. Constant-time hash comparison is used. The result explains that a hash comparison is not a publisher-signature check, and automatic installation remains disabled. Portable archive hash and current shortcut targets are in CHANGELOG.md. Build completed; no tests/screens or production changes.
+

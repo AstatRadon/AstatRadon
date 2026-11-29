@@ -759,7 +759,7 @@ async Task<(string Name, string Status, string Message)[]> CollectPublicHealthAs
     }
     var email = await GetSmtpHealthAsync(ct);
     var routes = await GetPublicRouteHealthAsync(ct);
-    return new (string Name, string Status, string Message)[]
+    var components = new (string Name, string Status, string Message)[]
     {
         routes[0],
         ("API", apiState, "Публичный health endpoint отвечает."),
@@ -769,6 +769,27 @@ async Task<(string Name, string Status, string Message)[]> CollectPublicHealthAs
         ("Email Service", email.State, email.Message),
         routes[1]
     };
+    if (db is not null)
+    {
+        try
+        {
+            var scheduled = new Dictionary<string, string>(StringComparer.Ordinal);
+            await using var maintenance = db.CreateCommand("SELECT component,title FROM astatradon.status_incidents WHERE status='Maintenance' AND starts_at<=now() AND (ends_at IS NULL OR ends_at>now()) AND resolved_at IS NULL ORDER BY starts_at DESC LIMIT 100");
+            await using var reader = await maintenance.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) if (!scheduled.ContainsKey(reader.GetString(0))) scheduled[reader.GetString(0)] = reader.GetString(1);
+            components = components.Select(component =>
+            {
+                if (!scheduled.TryGetValue(component.Name, out var title)) return component;
+                var detail = $"Плановые работы: {title}.";
+                return component.Status == "Outage"
+                    ? (component.Name, component.Status, component.Message + " " + detail)
+                    : (component.Name, "Maintenance", detail);
+            }).ToArray();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { /* Health checks remain available if the optional incident schema is absent. */ }
+    }
+    return components;
 }
 async Task StorePublicHealthAsync((string Name, string Status, string Message)[] components, CancellationToken ct)
 {

@@ -553,3 +553,10 @@
 - Community workspace now listens to the same authenticated per-channel SSE stream as native Desktop. It uses the existing short-lived access token and refresh API, cancels the prior channel stream on navigation, and reloads messages from the shared backend.
 - Desktop/API archive SHA-256 `BDC026586C5540234FF11FA2B86595C020811A9C839E1863BC75CF46D4C3FCDE`; Website candidate SHA-256 `28EC638B9A2598B88EB107E1FE0149808088280D37855C45CFF103090499B383`; server-preparation ZIP SHA-256 `FA04B164A0645B72F81D860CE9105557421EE99BCB6FC0BE35775D72334EEE66`.
 - Release build completed. Tests/screens and production changes were not performed; burst coalescing and fallback refresh followed in 0.4.48/0.4.51.
+## 2026-11-30 · Scheduled maintenance health overlay · 0.4.64 local only
+
+- Active scheduled Maintenance is now reflected in public component health snapshots; a measured Outage remains visible and takes priority. The status page separates future work from incidents, and Owner cancellation remains audited. No database migration.
+- Desktop/API archive SHA-256 `15AAB975B39739DA31B9D17419FA2539FD45B68548A6402293E8AA98FD45D6D3`; Website candidate SHA-256 `7F27F7BAEE1BC3B879FC55DBC329AF5C0FE58382394603FFA8FC0DF531390EA3`; server-preparation ZIP SHA-256 `3199D7A3788DB60C19E7517C9286BE0EDEFDBC5560C946561D9E2C32AFCF8FD6`.
+- Local candidates packaged; no tests, runtime verification or production changes. Desktop shortcut targets 0.4.64; taskbar pin requires a manual Windows UI action.
+
+
