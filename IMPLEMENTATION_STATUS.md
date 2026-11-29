@@ -320,5 +320,5 @@ Continue the remaining ASTAT Intelligence Evolution items using the existing API
 
 - Added the missing candidate Nginx proxy for `/profiles/` with `no-store` and `nosniff` so the opt-in profile projection reaches the shared API.
 - Added `scripts/Prepare-ServerRelease.ps1` to assemble matching API/site candidate files, candidate Nginx routes and per-file checksums. It excludes PDBs and refuses sensitive-looking credentials, keys or database dumps. It does not connect to production.
-- Local server release-preparation package: `artifacts/AstatRadon-Server-Release-0.4.41-preparation.zip`, SHA-256 `927A8E84DBD45B72B26E4125C94F3B26BA58267ADC0F1B86B81FF0F5822561AC`.
+- Local server release-preparation package: `artifacts/AstatRadon-Server-Release-0.4.41-preparation.zip`, SHA-256 `B586A7D62C2850483A312D66B64E751C580DA828D1B02D27A152D65443E15190`.
 - Isolated integration, exact VPS backup and explicit production approval remain mandatory before deployment.

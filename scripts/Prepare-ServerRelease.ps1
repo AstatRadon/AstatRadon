@@ -21,6 +21,8 @@ $siteDestination=Join-Path $stage 'site'
 Expand-Archive -LiteralPath $siteArchive -DestinationPath $siteDestination -Force
 New-Item -ItemType Directory -Path (Join-Path $stage 'nginx') | Out-Null
 Copy-Item -LiteralPath $routeSource -Destination (Join-Path $stage 'nginx/astatradon-api-routes.conf')
+$releaseGuide=Join-Path $root "docs/PRODUCTION_RELEASE_$Version.md"
+if(Test-Path -LiteralPath $releaseGuide){Copy-Item -LiteralPath $releaseGuide -Destination (Join-Path $stage 'DEPLOYMENT-GUIDE.md')}
 $forbidden=Get-ChildItem -LiteralPath $stage -Force -Recurse | Where-Object {
     $_.Name -in '.git','.codex','.env' -or $_.Extension.ToLowerInvariant() -in '.ppk','.pem','.key','.pfx','.p12','.dump' -or $_.Name -match '(?i)credential|secret|token'
 }
