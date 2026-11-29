@@ -24,6 +24,7 @@ builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.W
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
 builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient("PublicStatusCheck",client=>{client.Timeout=TimeSpan.FromSeconds(5);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon-Status/1.0");}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
 builder.Services.AddHttpClient("NvdIntel",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.6 public-intelligence-client");});
 builder.Services.AddHttpClient("CisaKev",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.6 public-intelligence-client");});
 builder.Services.AddHttpClient("CertTransparency",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.6 public-intelligence-client");});
@@ -294,6 +295,11 @@ if (args.Contains("--migrate"))
             course text NOT NULL, score integer NOT NULL CHECK(score BETWEEN 0 AND 100),
             completed_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(account,course));
         CREATE INDEX IF NOT EXISTS academy_completions_account ON astatradon.academy_completions(account,completed_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.academy_catalog (
+            singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+            content jsonb NOT NULL CHECK(jsonb_typeof(content)='array'),
+            updated_by uuid REFERENCES astatradon.accounts(id),
+            updated_at timestamptz NOT NULL DEFAULT now());
         CREATE TABLE IF NOT EXISTS astatradon.academy_ctf_completions (
             account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             challenge text NOT NULL CHECK(length(challenge) BETWEEN 1 AND 80),
@@ -508,6 +514,63 @@ app.MapGet("/api/health", async () =>
 var smtpHealthLock = new SemaphoreSlim(1, 1);
 var smtpHealthUpdatedAt = DateTimeOffset.MinValue;
 var smtpHealthState = "Unknown";
+var routeHealthLock = new SemaphoreSlim(1, 1);
+var routeHealthUpdatedAt = DateTimeOffset.MinValue;
+var routeHealthSnapshot = new (string Name, string Status, string Message)[]
+{
+    ("Website", "Unknown", "Проверка сайта ещё не выполнялась."),
+    ("Downloads", "Unknown", "Проверка release manifest ещё не выполнялась.")
+};
+async Task<(string Name, string Status, string Message)[]> GetPublicRouteHealthAsync(CancellationToken ct)
+{
+    if (DateTimeOffset.UtcNow - routeHealthUpdatedAt < TimeSpan.FromMinutes(1)) return routeHealthSnapshot;
+    await routeHealthLock.WaitAsync(ct);
+    try
+    {
+        if (DateTimeOffset.UtcNow - routeHealthUpdatedAt < TimeSpan.FromMinutes(1)) return routeHealthSnapshot;
+        var website = (Name: "Website", Status: "Degraded", Message: "Публичный сайт не прошёл проверку.");
+        var downloads = (Name: "Downloads", Status: "Degraded", Message: "Release manifest не прошёл проверку.");
+        if (Uri.TryCreate(cfg["PublicOrigin"], UriKind.Absolute, out var origin) && origin.Scheme == Uri.UriSchemeHttps &&
+            string.IsNullOrEmpty(origin.UserInfo) && string.IsNullOrEmpty(origin.Query) && string.IsNullOrEmpty(origin.Fragment))
+        {
+            var client = app.Services.GetRequiredService<IHttpClientFactory>().CreateClient("PublicStatusCheck");
+            try
+            {
+                using var response = await client.GetAsync(new Uri(origin, "/"), HttpCompletionOption.ResponseHeadersRead, ct);
+                website = response.IsSuccessStatusCode
+                    ? ("Website", "Operational", "Публичная главная страница отвечает по HTTPS.")
+                    : ("Website", (int)response.StatusCode >= 500 ? "Outage" : "Degraded", "Публичная главная страница вернула ошибку.");
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch { website = ("Website", "Outage", "Публичная главная страница не отвечает."); }
+            try
+            {
+                using var response = await client.GetAsync(new Uri(origin, "/download/release.json"), HttpCompletionOption.ResponseHeadersRead, ct);
+                if (response.IsSuccessStatusCode)
+                {
+                    var bytes = await ReadBoundedResponseAsync(response.Content, 256 * 1024, ct);
+                    if (bytes is not null)
+                    {
+                        using var manifest = JsonDocument.Parse(bytes);
+                        var root = manifest.RootElement;
+                        var versionName = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.String ? version.GetString() : null;
+                        var valid = !string.IsNullOrWhiteSpace(versionName) && root.TryGetProperty("parts", out var parts) && parts.ValueKind == JsonValueKind.Array && parts.GetArrayLength() > 0;
+                        downloads = valid
+                            ? ("Downloads", "Operational", $"Release manifest {versionName} доступен.")
+                            : ("Downloads", "Degraded", "Release manifest имеет неверный формат.");
+                    }
+                }
+                else downloads = ("Downloads", (int)response.StatusCode >= 500 ? "Outage" : "Degraded", "Release manifest недоступен.");
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch { downloads = ("Downloads", "Outage", "Release manifest не отвечает или имеет неверный формат."); }
+        }
+        routeHealthSnapshot = [website, downloads];
+        routeHealthUpdatedAt = DateTimeOffset.UtcNow;
+        return routeHealthSnapshot;
+    }
+    finally { routeHealthLock.Release(); }
+}
 async Task<(string State, string Message)> GetSmtpHealthAsync(CancellationToken ct)
 {
     if (DateTimeOffset.UtcNow - smtpHealthUpdatedAt < TimeSpan.FromMinutes(1))
@@ -576,13 +639,16 @@ async Task<(string Name, string Status, string Message)[]> CollectPublicHealthAs
         catch { databaseState = "Outage"; authState = "Outage"; communityState = "Outage"; }
     }
     var email = await GetSmtpHealthAsync(ct);
+    var routes = await GetPublicRouteHealthAsync(ct);
     return new (string Name, string Status, string Message)[]
     {
+        routes[0],
         ("API", apiState, "Публичный health endpoint отвечает."),
         ("Authentication", authState, authState == "Operational" ? "Хранилища аккаунтов и сессий доступны." : "Служба авторизации требует внимания."),
         ("Community", communityState, communityState == "Operational" ? "Хранилища Community доступны." : "Служба Community требует внимания."),
         ("Database", databaseState, databaseState == "Operational" ? "Проверка соединения с базой завершилась успешно." : "База данных временно недоступна."),
-        ("Email Service", email.State, email.Message)
+        ("Email Service", email.State, email.Message),
+        routes[1]
     };
 }
 async Task StorePublicHealthAsync((string Name, string Status, string Message)[] components, CancellationToken ct)

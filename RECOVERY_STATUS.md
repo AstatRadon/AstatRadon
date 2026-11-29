@@ -77,3 +77,29 @@
 - Portable 0.1.7 is published on the main site; active static release /srv/astatradon/releases/site-20261129-017. The compatibility /api/ proxy is in Nginx; its pre-change configuration is in the backup folder under 
 ginx-site-before-api-alias-*.
 
+
+## Текущая точка · Status 0.4.33 · 2026-11-29
+
+Health backend now checks HTTPS Website and download manifest and stores their samples in the existing 30-day history. Local release candidates 0.4.33 built; Desktop shortcut and taskbar pin target the new launcher. Automated tests and screen interaction were not run per instruction. Production was not changed; deployment remains gated on integration and live verification.
+
+## Текущая точка · Control Center health 0.4.34 · 2026-11-29
+
+Панель владельца показывает детальные состояния тех же компонентов, что и публичный Status endpoint; если маршрут на текущем сервере отсутствует, отображает явное сообщение. Сборки Desktop/API и Website-кандидат завершены; ярлыки обновлены. Тестовые наборы и экран не использовались; production не менялся.
+
+## Текущая точка · Academy editor 0.4.35 · 2026-11-29
+
+Control Center получил Owner-only JSON-редактор учебной программы. Каталог хранится в общей PostgreSQL базе и используется сайтом и Desktop; quiz-ответы удалены из публичного файла и проверяются на сервере перед начислением XP. Собраны версии 0.4.35, ярлыки обновлены. Тесты и экран не использовались; production не менялся.
+
+## Текущая точка · Academy 0.4.36 · 2026-11-29
+
+Owner-only редактор и общий каталог курсов собраны в кандидатах 0.4.36; ответы не выдаются публичным клиентам, проверка перед XP выполняется backend. Сохранены все девять обязательных ID курсов. Ярлыки указывают на новую сборку. Тесты и экран не использовались; production не менялся.
+
+
+## Resume · local 0.4.37
+Support ticket assignment is available in the local Desktop/site candidate using the shared API. The candidate archives are recorded in CHANGELOG.md. Production remains unchanged. Continue remaining P0/P1 implementation; no test/screen use requested. Isolated API/migration verification and production approval are still required before deployment.
+
+
+
+## Resume · local 0.4.38
+Public profile activity is now opt-in and read-only from Forum topics/replies. Candidate hashes are in CHANGELOG.md. Continue remaining Intelligence Evolution implementation using existing API/schema. Production has not been changed; isolated integration and explicit release approval remain required.
+

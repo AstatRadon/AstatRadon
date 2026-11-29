@@ -341,3 +341,41 @@
 - No tests, screen interaction, production migration or deployment.
 
 - Public identity URLs now accept `/u/{username}` through the staged Nginx rewrite and existing profile renderer. Forum author links use the canonical path; legacy `/profile/?username=` remains supported.
+
+## 0.4.33 · local Status candidate
+
+- Status health now checks the configured HTTPS homepage and bounded release manifest from the backend. Their five-minute samples are saved to the existing 30-day history alongside API, Authentication, Community, Database and Email Service. Website UI avoids duplicate cards and uses browser checks only as fallback.
+- Desktop/API archive SHA-256 `E1C57CD1A8CF826C4D544B8FE1E8C8B7FB264210EC5F824DAD8E511772923935`; Website candidate SHA-256 `6FD71EA2C9ECDEDAD8034AA1ED4BA14A2C4F9320ADB0AFD1E5A6F574DB58E271`. Builds completed. Shortcut and current taskbar pin target the 0.4.33 launcher.
+- No tests/screens, production migration or deployment. Production remains unchanged.
+
+## 0.4.34 · local Control Center health candidate
+
+- Control Center System Health now displays the same backend-reported component states as the public Status view, with text-safe rendering and a clear unavailable state if `/status/health` is not routed on the active server. The existing API/database/build summary remains.
+- Desktop/API SHA-256 `B00235B226172253DBAA63B1CCFDEA5C4D8063F9220E95EEC28B99D4C1DAF35C`; Website candidate SHA-256 `19E804909CCA0EBED94141EDEF6344AA9D05E07DF31FC07B1572799D0BF6F969`. Builds completed; shortcut and taskbar target the 0.4.34 launcher.
+- No tests/screens or production deployment.
+
+## 0.4.35 · local Academy catalog candidate
+
+- Added the Owner-only audited Academy JSON editor and additive PostgreSQL shared catalog. Website and Desktop read the same backend catalog; answer indexes are omitted from public content and checked server-side before completion/XP. Course IDs are stable for local progress migration.
+- Nginx candidate routes cover public catalog/quiz verification and Owner-only catalog management.
+- Desktop/API archive SHA-256 `48CF62EB7B7FCAB9BD80441299EC9E9B3B0ECCB3C9746F80A6DEC2701647AF1D`; Website candidate SHA-256 `A3F8F4DEEE07F95A8D05029641BD30FC06B5130A6C76DCDE2727DE113438FC8D`. Builds completed; shortcut and taskbar pin target 0.4.35.
+- No tests/screens, production migration or deployment.
+
+## 0.4.36 · shared Academy release candidate
+
+- Preserves every required Academy course ID in server validation, supports additive courses, and sends `no-store`/`nosniff` headers for catalog content.
+- Desktop/API archive SHA-256 `E893308E7B2F9D6B0ECAE4E1F1BA075BEA6949F85C1716A20FD7520A0A21E625`; Website candidate SHA-256 `870BF95F436DE5CB8ACE210DDB9F2CD9A03338826539C4D0F2DB1F25A7984C3E`. Builds completed; shortcuts target 0.4.36.
+- Tests/screens and production migration/deployment were not performed.
+
+## 0.4.37 · Support assignment · локальный кандидат
+
+- В native WinUI и web Control Center добавлены выбор и снятие ответственного для тикета, изменение приоритета и показ текущего ответственного сотрудникам поддержки.
+- API выдаёт список только подтверждённых Moderator/Admin/Owner, проверяет назначение на сервере, записывает изменения в audit log и уведомляет назначенного сотрудника, прежнего ответственного и владельца тикета.
+- Desktop/API archive SHA-256 `5499CCB85681BD9C10FDBD9117962B20031DC43DF6D07BC756C768907A8CCFC2`; Website candidate SHA-256 `7D80F4B7C68EC4F803F8A39919A9247FB2419E82FCA5E08C472755F272423D1F`. Desktop shortcut and existing taskbar pin target 0.4.37.
+- No tests/screen interaction or production migration/deployment. Production remains unchanged; new API routes still need isolated verification and release gate.
+
+## 0.4.38 · privacy-controlled public profile activity · local candidate
+
+- Website public profiles now show up to 20 authored, non-deleted Forum topics/replies only when the profile owner enables `activity` visibility. The response contains titles, categories, dates and topic IDs; no post bodies, private email, IP or chat-channel content is exposed. Website and Desktop privacy editors can enable/disable the field.
+- Desktop/API archive SHA-256 `9EFBE0D2258B08C9D8397E92CBEFEA49715502997AD02AB0C8B88915C806CAD7`; Website candidate SHA-256 `E4EBDCEBD8871B41560118E0E184D3AF101E3BE7F5DF41B3F3EAC931C86695EE`. Desktop shortcut and taskbar pin now target 0.4.38.
+- Release build completed. Test suites and screen use were not performed. No production changes; public profile API change must pass the existing isolated release gate before production deployment.

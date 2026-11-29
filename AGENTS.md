@@ -73,3 +73,11 @@ Owner задаётся через защищённый серверный пар
 - 0.4.11 build47 brings Website Forum categories, tags, ratings, quote replies and moderation controls into native Desktop using the same backend records. Desktop SHA-256 `24045E660C9EE16E3FE4B18C0EAD73A2721797A1E46E1E0D63D4BEB8848AA71D`; website candidate SHA-256 `E2A3B4B47B1C48EE87ACB8614AA07EFB82E451BF79C4FFA65F2C00449D8B2907`.
 
 - Website candidate preserves the canonical public profile URL `/u/{username}` via a constrained Nginx internal rewrite to the existing profile page. Old query-string profile links remain supported.
+
+- Latest local candidate: Desktop/API 0.4.33 at `artifacts/AstatRadon-0.4.33-win-x64.zip` and Website at `artifacts/AstatRadon-Website-0.4.33-candidate.zip`. Status probes now include the public homepage and a bounded release manifest; production remains unchanged.
+
+- Current local candidates: Desktop/API 0.4.34 (`artifacts/AstatRadon-0.4.34-win-x64.zip`) and Website 0.4.34 (`artifacts/AstatRadon-Website-0.4.34-candidate.zip`). Control Center health now uses the shared `/status/health` component states. Production is unchanged.
+
+- Latest local Desktop/API candidate is 0.4.35 (`artifacts/AstatRadon-0.4.35-win-x64.zip`); Website candidate is `artifacts/AstatRadon-Website-0.4.35-candidate.zip`. Academy authoring now uses the shared audited server catalog and does not expose quiz answers publicly. Production remains unchanged.
+
+- Latest local Desktop/API package 0.4.36 (`artifacts/AstatRadon-0.4.36-win-x64.zip`) and Website candidate `artifacts/AstatRadon-Website-0.4.36-candidate.zip` include the shared audited Academy catalog. Production is unchanged.

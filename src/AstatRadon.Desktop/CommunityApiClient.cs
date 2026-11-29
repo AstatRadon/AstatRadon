@@ -65,6 +65,9 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<SupportTicketDto>> GetTicketsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<SupportTicketDto>>("support/tickets", ct);
 
+    public Task<IReadOnlyList<SupportAssigneeDto>> GetSupportAssigneesAsync(CancellationToken ct=default) =>
+        GetAsync<IReadOnlyList<SupportAssigneeDto>>("account/admin/support/assignees",ct);
+
     public Task<IReadOnlyList<SupportNotificationDto>> GetSupportNotificationsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<SupportNotificationDto>>("account/notifications", ct);
 
@@ -89,11 +92,17 @@ public sealed class CommunityApiClient(AccountClient account)
         return await response.Content.ReadAsByteArrayAsync(ct);
     }
 
-    public Task UpdateTicketAsync(long id, string status, string priority, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Put, $"account/admin/support/tickets/{id}", new { status, priority }, ct);
+    public Task UpdateTicketAsync(long id, string status, string priority, Guid? assignee=null,bool clearAssignee=false,CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"account/admin/support/tickets/{id}", new { status, priority, assignee, clearAssignee }, ct);
 
     public Task<ProgressionDto> GetProgressionAsync(CancellationToken ct = default) =>
         GetAsync<ProgressionDto>("account/progression", ct);
+
+    public Task<JsonElement> GetAcademyCatalogAsync(CancellationToken ct = default) =>
+        GetAsync<JsonElement>("academy/catalog", ct);
+
+    public Task<AcademyQuizCheckDto> CheckAcademyAnswerAsync(string courseId,int answerIndex,CancellationToken ct=default) =>
+        PostAsync<AcademyQuizCheckDto>("academy/quiz/check",new{courseId,answerIndex},ct);
 
     public Task<IReadOnlyList<ProgressionEventDto>> GetProgressionHistoryAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ProgressionEventDto>>("account/progression/history", ct);
@@ -142,7 +151,8 @@ public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOff
 public sealed record NewsDto(long Id, string Title, string Summary, string Body, string Category, string? ImageUrl, string? AppVersion, DateTimeOffset CreatedAt, string Author, long AstatId, bool Pinned, bool Read);
 public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility, string? BannerData,long? Xp=null,int? Level=null,AchievementDto[]? Achievements=null,string? Rank=null);
 public sealed record ModerationReportDto(long Id, long MessageId, string Reason, DateTimeOffset CreatedAt, string Reporter, long ReporterAstatId, string Channel, string Body);
-public sealed record SupportTicketDto(long Id,string Category,string Subject,string Status,string Priority,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Owner,long OwnerAstatId,long Messages);
+public sealed record SupportTicketDto(long Id,string Category,string Subject,string Status,string Priority,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Owner,long OwnerAstatId,long Messages,Guid? AssigneeId=null,string? Assignee=null);
+public sealed record SupportAssigneeDto(Guid Id,string Username,long AstatId,string Role);
 public sealed record SupportNotificationDto(long Id,long TicketId,string Summary,DateTimeOffset CreatedAt,string Subject);
 public sealed record CreatedSupportTicketDto(long Id);
 public sealed record SupportMessageDto(long Id,string Body,DateTimeOffset CreatedAt,string Sender,long SenderAstatId,string Role,long? AttachmentId=null,string? AttachmentName=null);
@@ -151,6 +161,7 @@ public sealed record ProgressionDto(long Xp,int Level,IReadOnlyList<AchievementD
 public sealed record AchievementDto(string Code,string Title,string Description,string Rarity,DateTimeOffset EarnedAt);
 public sealed record CourseCompletionDto(string CourseId,int Score,DateTimeOffset CompletedAt);
 public sealed record CourseCompletionResultDto(bool AlreadyCompleted,int XpAdded,long? Xp,int? Level,string[]? NewAchievements,string? Rank=null,int? XpToNextLevel=null);
+public sealed record AcademyQuizCheckDto(bool Correct);
 public sealed record CtfSubmissionResultDto(bool AlreadyCompleted,int XpAdded,string Difficulty,long? Xp,int? Level,string? Rank=null,int? XpToNextLevel=null);
 public sealed record ProgressionEventDto(string Source,int Xp,DateTimeOffset CreatedAt);
 public sealed record RankEntryDto(int Place,string Username,long AstatId,long Xp,int Level,string Rank);

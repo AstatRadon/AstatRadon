@@ -919,8 +919,8 @@ public sealed class MainWindow : Window
         var systems = await Prompt("Операционные системы через запятую", string.Join(", ", p.OperatingSystems ?? [])); var interests = await Prompt("Профессиональные интересы через запятую", string.Join(", ", p.Interests ?? []));
         var github = await Prompt("Личный GitHub URL", p.Github); var experience = await Prompt("Опыт", p.Experience);
         var visibility = p.Visibility?.ToDictionary(k => k.Key, v => v.Value) ?? new Dictionary<string, bool>();
-        var publicKeys = await Prompt("Приватность: перечислите через запятую публичные поля: about, specialization, skills, languages, operatingSystems, interests, github, experience, avatar, banner, achievements", string.Join(", ", visibility.Where(x => x.Value).Select(x => x.Key)));
-        foreach (var key in new[] { "about", "specialization", "skills", "languages", "operatingSystems", "interests", "github", "experience", "avatar", "banner", "achievements" }) visibility[key] = Split(publicKeys).Contains(key, StringComparer.OrdinalIgnoreCase);
+        var publicKeys = await Prompt("Приватность: перечислите через запятую публичные поля: about, specialization, skills, languages, operatingSystems, interests, github, experience, avatar, banner, achievements, activity", string.Join(", ", visibility.Where(x => x.Value).Select(x => x.Key)));
+        foreach (var key in new[] { "about", "specialization", "skills", "languages", "operatingSystems", "interests", "github", "experience", "avatar", "banner", "achievements", "activity" }) visibility[key] = Split(publicKeys).Contains(key, StringComparer.OrdinalIgnoreCase);
         try { await api.UpdateProfileAsync(new ProfileWriteRequest(display, about, spec, Split(skills), Split(languages), Split(systems), Split(interests), github, experience, p.AvatarData, visibility, p.BannerData)); RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); }
     }
     private async Task UpdateProfileImageAsync(PublicProfileDto p, bool banner)
@@ -1984,7 +1984,13 @@ try {
         {
             var path = Path.Combine(AppContext.BaseDirectory, "Academy", "courses.json");
             if (!File.Exists(path)) { Card("Academy недоступна", "В поставке не найден каталог курсов."); return; }
-            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+            var catalogJson = await File.ReadAllTextAsync(path);
+            if (vm.HasProfileAccount)
+            {
+                try { catalogJson = (await api.GetAcademyCatalogAsync()).GetRawText(); }
+                catch { /* Keep the bundled lesson text when the shared catalog route is unavailable. */ }
+            }
+            using var document = JsonDocument.Parse(catalogJson);
             var courses = document.RootElement.EnumerateArray().Select((course, index) => (Course: course.Clone(), Index: index)).ToArray();
             var local = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
             var saved = await local.GetSettingAsync("academy:completed-v2") ?? "";
@@ -2061,7 +2067,7 @@ try {
         }
         Card("Проверка знаний", course.GetProperty("q").GetString() ?? "Выберите верный ответ.");
         var answers = course.GetProperty("a").EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
-        var correct = course.GetProperty("correct").GetInt32();
+        int? selectedAnswer = null;
         var result = new TextBlock { Foreground = Brush("#32D583"), Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         Button finish = null!;
@@ -2072,7 +2078,8 @@ try {
             {
                 try
                 {
-                    var response = await api.CompleteCourseAsync(courseId, correct);
+                    if (selectedAnswer is not int answer) { syncMessage = "Выберите и подтвердите правильный ответ."; return; }
+                    var response = await api.CompleteCourseAsync(courseId, answer);
                     syncMessage = response.AlreadyCompleted ? "Курс уже учтён сервером." : response.XpAdded == 75 ? $"Урок +25 XP, тест +50 XP · {response.Rank} · уровень {response.Level}." : $"Сервер записал {response.XpAdded} XP · уровень {response.Level}.";
                     serverCompleted.Add(courseId);
                 }
@@ -2086,12 +2093,22 @@ try {
         for (var i = 0; i < answers.Length; i++)
         {
             var answerIndex = i;
-            actions.Children.Add(Button(answers[i], () =>
+            var choice = Button(answers[i], async () =>
             {
-                result.Text = answerIndex == correct ? "Верно. Теперь сохраните прогресс этого курса." : "Пока неверно. Перечитайте раздел и попробуйте ещё раз.";
-                result.Foreground = Brush(answerIndex == correct ? "#32D583" : "#FF5364");
-                finish.IsEnabled = answerIndex == correct && !serverCompleted.Contains(courseId);
-            }));
+                if (!vm.HasProfileAccount) { result.Text = "Войдите в подтверждённый аккаунт, чтобы проверить ответ и сохранить прогресс."; result.Foreground = Brush("#FFB020"); return; }
+                foreach (var button in actions.Children.OfType<Button>()) button.IsEnabled = false;
+                try
+                {
+                    var verdict = await api.CheckAcademyAnswerAsync(courseId, answerIndex);
+                    selectedAnswer = verdict.Correct ? answerIndex : null;
+                    result.Text = verdict.Correct ? "Верно. Теперь сохраните прогресс этого курса." : "Пока неверно. Перечитайте раздел и попробуйте ещё раз.";
+                    result.Foreground = Brush(verdict.Correct ? "#32D583" : "#FF5364");
+                    finish.IsEnabled = verdict.Correct && !serverCompleted.Contains(courseId);
+                }
+                catch (Exception ex) { result.Text = "Проверка ответа недоступна: " + Explain(ex); result.Foreground = Brush("#FFB020"); }
+                finally { foreach (var button in actions.Children.OfType<Button>()) button.IsEnabled = true; }
+            });
+            actions.Children.Add(choice);
         }
         body.Children.Add(actions); body.Children.Add(finish); body.Children.Add(result);
     }
@@ -2157,6 +2174,7 @@ try {
                 card.Children.Add(new TextBlock { Text = $"#{ticket.Id}  •  {ticket.Status}  •  {ticket.Priority}", Foreground = Brush("#FF7040") });
                 card.Children.Add(new TextBlock { Text = ticket.Subject, FontSize = 18, Foreground = Brush("#E9EBF2") });
                 card.Children.Add(new TextBlock { Text = $"{ticket.Category} · обновлено {ticket.UpdatedAt.ToLocalTime():g} · сообщений {ticket.Messages}", Foreground = Brush("#9299AA") });
+                if(vm.IsOwner||vm.CanManageRoles||vm.ProfileRoleName.Contains("модератор",StringComparison.OrdinalIgnoreCase))card.Children.Add(new TextBlock{Text=ticket.Assignee is null?"Ответственный: не назначен":"Ответственный: "+ticket.Assignee,Foreground=Brush("#9299AA")});
                 card.Children.Add(Button("Открыть переписку", async () => await OpenSupportTicketAsync(ticket)));
                 body.Children.Add(card);
             }
@@ -2189,8 +2207,17 @@ try {
             {
                 var states = new ComboBox { SelectedItem = ticket.Status, MinWidth = 200 };
                 foreach (var state in new[] { "Open", "In Progress", "Waiting for User", "Resolved", "Closed" }) states.Items.Add(state);
-                states.SelectedItem = ticket.Status; panel.Children.Add(states);
-                panel.Children.Add(Button("Сохранить статус", async () => { await api.UpdateTicketAsync(ticket.Id, states.SelectedItem?.ToString() ?? ticket.Status, ticket.Priority); page = "Support"; RenderPage(); }));
+                states.SelectedItem = ticket.Status; panel.Children.Add(new TextBlock{Text="Статус",Foreground=Brush("#9299AA")});panel.Children.Add(states);
+                var priorities=new ComboBox{MinWidth=200};foreach(var priority in new[]{"Low","Normal","High","Urgent"})priorities.Items.Add(priority);priorities.SelectedItem=ticket.Priority;panel.Children.Add(new TextBlock{Text="Приоритет",Foreground=Brush("#9299AA")});panel.Children.Add(priorities);
+                var assignees=new ComboBox{MinWidth=300};assignees.Items.Add(new ComboBoxItem{Content="Без изменений",Tag="keep"});assignees.Items.Add(new ComboBoxItem{Content="Снять ответственного",Tag="clear"});
+                try
+                {
+                    foreach(var candidate in await api.GetSupportAssigneesAsync())assignees.Items.Add(new ComboBoxItem{Content=$"{candidate.Username} · #{candidate.AstatId:D15} · {candidate.Role}",Tag=candidate.Id});
+                    if(ticket.AssigneeId is Guid current){var selected=assignees.Items.OfType<ComboBoxItem>().FirstOrDefault(x=>x.Tag is Guid id&&id==current);if(selected is not null)assignees.SelectedItem=selected;}
+                }
+                catch(Exception ex){status.Text="Список ответственных недоступен: "+Explain(ex);}
+                if(assignees.SelectedItem is null)assignees.SelectedIndex=0;panel.Children.Add(new TextBlock{Text="Ответственный сотрудник",Foreground=Brush("#9299AA")});panel.Children.Add(assignees);
+                panel.Children.Add(Button("Сохранить статус, приоритет и назначение", async () => { var choice=assignees.SelectedItem as ComboBoxItem;var mode=choice?.Tag as string;var assigned=choice?.Tag is Guid chosen?chosen:(Guid?)null;await api.UpdateTicketAsync(ticket.Id,states.SelectedItem?.ToString()??ticket.Status,priorities.SelectedItem?.ToString()??ticket.Priority,assigned,string.Equals(mode,"clear",StringComparison.Ordinal)); page="Support";RenderPage(); }));
             }
             var dialog = new ContentDialog { Title = "Обращение в поддержку", Content = new ScrollViewer { Content = panel, MaxHeight = 620 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
             await dialog.ShowAsync();
