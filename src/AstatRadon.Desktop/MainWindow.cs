@@ -893,6 +893,11 @@ public sealed class MainWindow : Window
             var astatId = $"#{p.AstatId:D15}"; Card("ASTAT ID", astatId);
             if (p.Level is int level) Card("ASTAT Rank", $"{p.Rank ?? "Recruit"} · уровень {level} · {p.Xp ?? 0} XP");
             if (p.Achievements is { Length: > 0 }) foreach (var badge in p.Achievements) Card($"⬡ {badge.Title} · {badge.Rarity}", badge.Description);
+            if (p.Activity is { Length: > 0 })
+            {
+                Card("Публичная активность форума", $"Владелец профиля разрешил показывать последние {p.Activity.Length} активных тем и ответов.");
+                foreach (var item in p.Activity.Take(20)) Card($"{item.Kind} · {item.Category} · {item.CreatedAt.ToLocalTime():d}", item.Title);
+            }
             body.Children.Add(Button("Копировать ASTAT ID", () => { var data = new DataPackage(); data.SetText(astatId); Clipboard.SetContent(data); status.Text = "ASTAT ID скопирован"; }));
             if (!string.IsNullOrWhiteSpace(p.Specialization)) Card("Специализация", p.Specialization);
             if (!string.IsNullOrWhiteSpace(p.About)) Card("О себе", p.About);

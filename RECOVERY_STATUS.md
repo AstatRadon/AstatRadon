@@ -103,3 +103,8 @@ Support ticket assignment is available in the local Desktop/site candidate using
 ## Resume · local 0.4.38
 Public profile activity is now opt-in and read-only from Forum topics/replies. Candidate hashes are in CHANGELOG.md. Continue remaining Intelligence Evolution implementation using existing API/schema. Production has not been changed; isolated integration and explicit release approval remain required.
 
+
+
+## Resume · local 0.4.39
+Native Identity now displays activity only when the profile owner has enabled it. Candidate hashes are in CHANGELOG.md; local Desktop shortcuts target 0.4.39. No production publish has occurred.
+

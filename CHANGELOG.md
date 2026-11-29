@@ -379,3 +379,9 @@
 - Website public profiles now show up to 20 authored, non-deleted Forum topics/replies only when the profile owner enables `activity` visibility. The response contains titles, categories, dates and topic IDs; no post bodies, private email, IP or chat-channel content is exposed. Website and Desktop privacy editors can enable/disable the field.
 - Desktop/API archive SHA-256 `9EFBE0D2258B08C9D8397E92CBEFEA49715502997AD02AB0C8B88915C806CAD7`; Website candidate SHA-256 `E4EBDCEBD8871B41560118E0E184D3AF101E3BE7F5DF41B3F3EAC931C86695EE`. Desktop shortcut and taskbar pin now target 0.4.38.
 - Release build completed. Test suites and screen use were not performed. No production changes; public profile API change must pass the existing isolated release gate before production deployment.
+
+## 0.4.39 · Desktop Identity activity · local candidate
+
+- Native Identity now renders the same opt-in public Forum activity returned by the shared profile API, matching Website public profiles. The privacy control is available in both editors; unavailable/disabled activity is not fabricated.
+- Desktop/API archive SHA-256 `F1DBF2848BAE0E058539E40BC16B8DAA267A9AB0B5DE0BB632618B5BEC258980`; Website candidate SHA-256 `28E86C70903FC490A5329FB47332F6590422C893807AC5F7E041D30BAF6B9148`. Desktop shortcut/taskbar now target 0.4.39.
+- Release build completed. Tests and screen interaction were not performed. Production remains unchanged; the new profile projection still needs isolated API verification before deployment.
