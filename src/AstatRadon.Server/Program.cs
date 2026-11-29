@@ -31,6 +31,8 @@ builder.Services.AddHttpClient("NvdIntel",client=>{client.Timeout=TimeSpan.FromS
 builder.Services.AddHttpClient("CisaKev",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);});
 builder.Services.AddHttpClient("CertTransparency",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);});
 builder.Services.AddHttpClient("AbuseCh",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
+builder.Services.AddHttpClient("IanaRdapBootstrap",client=>{client.Timeout=TimeSpan.FromSeconds(8);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
+builder.Services.AddHttpClient("RdapRegistry",client=>{client.Timeout=TimeSpan.FromSeconds(8);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);client.DefaultRequestHeaders.Accept.ParseAdd("application/rdap+json");client.DefaultRequestHeaders.Accept.ParseAdd("application/json");}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
 var app = builder.Build();
 var connection = cfg.GetConnectionString("Accounts");
 await using var db = string.IsNullOrWhiteSpace(connection) ? null : NpgsqlDataSource.Create(connection);
@@ -58,6 +60,38 @@ static bool IsPublicIocHost(string host)
     if(address.AddressFamily==AddressFamily.InterNetworkV6){var b=address.GetAddressBytes();return (b[0]&0xFE)!=0xFC&&!(b[0]==0x20&&b[1]==0x01&&b[2]==0x0D&&b[3]==0xB8);}
     var v4=address.GetAddressBytes();
     return v4[0]!=0&&v4[0]!=10&&v4[0]!=127&&v4[0]<224&&!(v4[0]==169&&v4[1]==254)&&!(v4[0]==172&&v4[1] is >=16 and <=31)&&!(v4[0]==192&&v4[1]==168)&&!(v4[0]==100&&v4[1] is >=64 and <=127)&&!(v4[0]==192&&v4[1]==0&&v4[2] is 0 or 2)&&!(v4[0]==198&&v4[1] is 18 or 19)&&!(v4[0]==198&&v4[1]==51&&v4[2]==100)&&!(v4[0]==203&&v4[1]==0&&v4[2]==113);
+}
+static bool AddressInPrefix(IPAddress address, string cidr, out int prefixLength)
+{
+    prefixLength = -1;
+    var slash = cidr.IndexOf('/');
+    if (slash <= 0 || !IPAddress.TryParse(cidr[..slash], out var network) || !int.TryParse(cidr[(slash + 1)..], out prefixLength)) return false;
+    if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+    if (network.IsIPv4MappedToIPv6) network = network.MapToIPv4();
+    var candidate = address.GetAddressBytes();
+    var range = network.GetAddressBytes();
+    if (candidate.Length != range.Length || prefixLength < 0 || prefixLength > candidate.Length * 8) return false;
+    var wholeBytes = prefixLength / 8;
+    for (var i = 0; i < wholeBytes; i++) if (candidate[i] != range[i]) return false;
+    var remainingBits = prefixLength % 8;
+    if (remainingBits == 0) return true;
+    var mask = (byte)(0xFF << (8 - remainingBits));
+    return (candidate[wholeBytes] & mask) == (range[wholeBytes] & mask);
+}
+static bool IsPublicRdapAddress(IPAddress address)
+{
+    if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+    if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) || address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6Multicast) return false;
+    if (address.AddressFamily == AddressFamily.InterNetworkV6)
+    {
+        var b = address.GetAddressBytes();
+        if ((b[0] & 0xE0) != 0x20) return false; // Global-unicast 2000::/3 only.
+        return !(b[0] == 0x20 && b[1] == 0x01 && (b[2] <= 0x01 || (b[2] == 0x0D && b[3] == 0xB8) || (b[2] == 0x00 && b[3] == 0x02) || (b[2] == 0x00 && (b[3] & 0xF0) == 0x20)))
+            && !(b[0] == 0x20 && b[1] == 0x02); // Exclude Teredo, documentation, benchmarking, ORCHID and 6to4.
+    }
+    if (address.AddressFamily != AddressFamily.InterNetwork) return false;
+    string[] nonPublic = ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4"];
+    return !nonPublic.Any(prefix => AddressInPrefix(address, prefix, out _));
 }
 var configuredOwnerId = Guid.TryParse(cfg["OwnerBootstrap:AccountId"], out var parsedOwnerId)
     ? parsedOwnerId
@@ -434,6 +468,87 @@ app.MapPost("/intel/urlhaus", async (JsonElement input, IMemoryCache cache, IHtt
     catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Results.StatusCode(504); }
     catch (HttpRequestException) { return Results.StatusCode(503); }
     catch (JsonException) { return Results.StatusCode(502); }
+});
+app.MapPost("/intel/registration-country", async (HttpContext context, JsonElement input, IMemoryCache cache, IHttpClientFactory clients, CancellationToken ct) =>
+{
+    var value = input.TryGetProperty("address", out var node) && node.ValueKind == JsonValueKind.String ? node.GetString()?.Trim() ?? "" : "";
+    if (value.Length > 64 || !IPAddress.TryParse(value.Trim('[', ']'), out var address) || !IsPublicRdapAddress(address))
+        return Results.BadRequest(new { state = "invalid", message = "Укажите публичный глобально маршрутизируемый IPv4 или IPv6 адрес. Домены и специальные диапазоны не принимаются." });
+    if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+    value = address.ToString();
+    using var lease = await throttle.AcquireAsync(context, 1, ct);
+    if (!lease.IsAcquired) return Results.Json(new { state = "rate_limited", message = "Лимит запросов к реестру исчерпан; повторите позже." }, statusCode: 429);
+    var cacheKey = "rdap-country:" + Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)));
+    if (cache.TryGetValue<JsonElement>(cacheKey, out var saved)) return Results.Ok(saved);
+    var family = address.AddressFamily == AddressFamily.InterNetwork ? "ipv4" : "ipv6";
+    var bootstrapKey = "rdap-bootstrap:" + family;
+    List<(string[] Prefixes, string[] Urls)>? services = cache.Get<List<(string[] Prefixes, string[] Urls)>>(bootstrapKey);
+    if (services is null)
+    {
+        try
+        {
+            using var bootstrapResponse = await clients.CreateClient("IanaRdapBootstrap").GetAsync($"https://data.iana.org/rdap/{family}.json", HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!bootstrapResponse.IsSuccessStatusCode) return Results.Json(new { state = "unavailable", message = "Реестр IANA временно недоступен." }, statusCode: 503);
+            var bootstrapBytes = await ReadBoundedResponseAsync(bootstrapResponse.Content, 1_000_000, ct);
+            if (bootstrapBytes is null) return Results.Json(new { state = "unavailable", message = "Ответ IANA превысил допустимый размер." }, statusCode: 502);
+            using var bootstrap = JsonDocument.Parse(bootstrapBytes, new JsonDocumentOptions { MaxDepth = 16 });
+            services = [];
+            if (bootstrap.RootElement.TryGetProperty("services", out var serviceNodes) && serviceNodes.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in serviceNodes.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Array || item.GetArrayLength() != 2 || item[0].ValueKind != JsonValueKind.Array || item[1].ValueKind != JsonValueKind.Array) continue;
+                    var prefixes = item[0].EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length <= 64).ToArray();
+                    var urls = item[1].EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => Uri.TryCreate(x, UriKind.Absolute, out var endpoint) && endpoint.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(endpoint.UserInfo) && string.IsNullOrEmpty(endpoint.Query) && string.IsNullOrEmpty(endpoint.Fragment)).ToArray();
+                    if (prefixes.Length > 0 && urls.Length > 0) services.Add((prefixes, urls));
+                }
+            }
+            if (services.Count == 0) return Results.Json(new { state = "unavailable", message = "В ответе IANA не найдено RDAP-служб для этого адресного семейства." }, statusCode: 502);
+            cache.Set(bootstrapKey, services, TimeSpan.FromHours(24));
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Results.Json(new { state = "unavailable", message = "Истёк срок ожидания ответа IANA." }, statusCode: 504); }
+        catch (HttpRequestException) { return Results.Json(new { state = "unavailable", message = "Реестр IANA временно недоступен." }, statusCode: 503); }
+        catch (JsonException) { return Results.Json(new { state = "unavailable", message = "Реестр IANA вернул некорректные данные." }, statusCode: 502); }
+    }
+    string[]? selectedUrls = null;
+    var bestPrefix = -1;
+    foreach (var service in services)
+        foreach (var prefix in service.Prefixes)
+            if (AddressInPrefix(address, prefix, out var bits) && bits > bestPrefix) { bestPrefix = bits; selectedUrls = service.Urls; }
+    if (selectedUrls is null) return Results.Json(new { state = "unavailable", message = "IANA не указала RDAP-сервер для этого адреса." }, statusCode: 503);
+    var allowedHosts = selectedUrls.Select(x => new Uri(x).IdnHost).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    var baseUrl = selectedUrls.FirstOrDefault(x => new Uri(x).IdnHost.Length <= 253);
+    if (baseUrl is null) return Results.Json(new { state = "unavailable", message = "Для адреса не найден допустимый HTTPS RDAP-сервер." }, statusCode: 503);
+    var current = new Uri(baseUrl.TrimEnd('/') + "/ip/" + Uri.EscapeDataString(value), UriKind.Absolute);
+    try
+    {
+        for (var redirect = 0; redirect <= 2; redirect++)
+        {
+            if (current.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(current.UserInfo) || !allowedHosts.Contains(current.IdnHost)) return Results.Json(new { state = "unavailable", message = "RDAP перенаправил запрос на непроверенный сервер." }, statusCode: 502);
+            using var request = new HttpRequestMessage(HttpMethod.Get, current);
+            using var response = await clients.CreateClient("RdapRegistry").SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if ((int)response.StatusCode is >= 300 and < 400)
+            {
+                if (response.Headers.Location is null || redirect == 2) return Results.Json(new { state = "unavailable", message = "RDAP вернул некорректное перенаправление." }, statusCode: 502);
+                current = response.Headers.Location.IsAbsoluteUri ? response.Headers.Location : new Uri(current, response.Headers.Location);
+                continue;
+            }
+            if (!response.IsSuccessStatusCode) return Results.Json(new { state = "unavailable", message = "Авторитетный RDAP-реестр временно не вернул данные." }, statusCode: response.StatusCode == HttpStatusCode.TooManyRequests ? 429 : 503);
+            var body = await ReadBoundedResponseAsync(response.Content, 512_000, ct);
+            if (body is null) return Results.Json(new { state = "unavailable", message = "Ответ RDAP превысил допустимый размер." }, statusCode: 502);
+            using var registration = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 32 });
+            var country = registration.RootElement.TryGetProperty("country", out var countryNode) && countryNode.ValueKind == JsonValueKind.String ? countryNode.GetString()?.Trim().ToUpperInvariant() : null;
+            if (country is null || !Regex.IsMatch(country, "^[A-Z]{2}$", RegexOptions.CultureInvariant))
+                return Results.Ok(JsonSerializer.SerializeToElement(new { state = "unknown", address = value, message = "Реестр не опубликовал ISO-код страны регистрации для этого диапазона." }));
+            var result = JsonSerializer.SerializeToElement(new { state = "ready", address = value, countryCode = country, source = "Authoritative RIR RDAP registration record", sourceUrl = current.AbsoluteUri });
+            cache.Set(cacheKey, result, TimeSpan.FromHours(12));
+            return Results.Ok(result);
+        }
+        return Results.Json(new { state = "unavailable", message = "Не удалось получить ответ от RDAP." }, statusCode: 502);
+    }
+    catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Results.Json(new { state = "unavailable", message = "Истёк срок ожидания ответа RDAP." }, statusCode: 504); }
+    catch (HttpRequestException) { return Results.Json(new { state = "unavailable", message = "Авторитетный RDAP-реестр временно недоступен." }, statusCode: 503); }
+    catch (JsonException) { return Results.Json(new { state = "unavailable", message = "Авторитетный RDAP-реестр вернул некорректные данные." }, statusCode: 502); }
 });
 app.MapGet("/intel/cve",async(string? q,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {

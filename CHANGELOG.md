@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-30 · RDAP hardening and release candidate · 0.4.60 local only
+
+- Tightened the IANA RDAP bootstrap and redirect validation: HTTPS URLs with credentials, query strings or fragments are rejected; redirects must remain on bootstrap-listed HTTPS hosts and cannot contain userinfo.
+- Rebuilt the WinUI Desktop/API package, Website candidate and server-preparation bundle from the current source. Desktop/API archive SHA-256 `F549877F1F0F1FFAC82879D17D2BF4709173ABF7002DD7CBE199593E5B4D9235`; Website candidate SHA-256 `701C1A0CD50B476D41E0D23115C0306CF2705E425CD71F29B5F78DAD60C9F8EC`; final server-preparation ZIP SHA-256 `855912C26B5BE8A53F5CA086447BEE1E8979500E2BEB467AC75A3CA39BCFA30D`.
+- Desktop/API publish and all three packaging steps completed. No tests, UI or runtime/API verification were run; production was not contacted or changed. Desktop shortcut now points at the 0.4.60 launcher; Windows did not expose the taskbar pin action, so the existing pin could not be updated without manual UI interaction.
+
+## 2026-11-29 · Consent-based RDAP registration-country map · 0.4.59 local candidate
+
+- Added `POST /intel/registration-country`: public IPv4/IPv6 literals only, IANA bootstrap selection, HTTPS RDAP host allow-listing, bounded responses, rate limiting and 12-hour cache. Response returns only the address, valid country code and RDAP source URL; contact details are not exposed.
+- The Website sends an IP only after the user checks a visible consent box. Natural Earth maps the RDAP registration country to a country label point. The UI states that this is the range's registry country, not a precise server or threat-actor location. Unavailable or unmappable data produces no marker.
+- Desktop/API archive SHA-256: `607929F17181BAEBB41338CD6D5E406F57BD7E3DC165E9249375A56F6FF3B0C1`.
+- Website candidate SHA-256: `BC8368DF160715DF84E5322E7FD6B4292DE9522D5316E3F30ED98B86D39AA76E`.
+- Server preparation ZIP SHA-256: `5773F29573BBA717063E577B387122D04243871EAD867C5107A3BCC855D3686F`.
+- Desktop/API compilation and candidate packaging succeeded. Automated tests, browser screen and production deployment were not performed; API runtime, RDAP interoperability and user consent flow remain unverified.
+
 ## 2026-11-29 · Intelligence World Map · 0.4.58 local candidate
 
 - Added a built-in Natural Earth country-outline layer, responsive zoom controls, and a keyboard-accessible marker/detail interface to the public Intelligence page. Markers require validated coordinates and an HTTPS geodata reference from a provider response.

@@ -1,6 +1,11 @@
 # ASTATRADON — INTELLIGENCE EVOLUTION
 
-Updated: 2026-11-29
+Updated: 2026-11-30
+
+## Latest local candidate · 0.4.60 · RDAP country mapping hardening
+
+- Candidate packages: Desktop/API `artifacts/AstatRadon-0.4.60-win-x64.zip` (SHA-256 `F549877F1F0F1FFAC82879D17D2BF4709173ABF7002DD7CBE199593E5B4D9235`), Website `artifacts/AstatRadon-Website-0.4.60-candidate.zip` (SHA-256 `701C1A0CD50B476D41E0D23115C0306CF2705E425CD71F29B5F78DAD60C9F8EC`), and server prep `artifacts/AstatRadon-Server-Release-0.4.60-preparation.zip` (SHA-256 `855912C26B5BE8A53F5CA086447BEE1E8979500E2BEB467AC75A3CA39BCFA30D`).
+- Hardened RDAP bootstrap and redirect URL validation. Candidate compilation and packaging completed. Tests, UI and runtime/API verification were not run; production remains unchanged. Isolated API and consent-flow verification remain release gates.
 
 ## Latest source checkpoint · 0.4.58 · Intelligence World Map
 

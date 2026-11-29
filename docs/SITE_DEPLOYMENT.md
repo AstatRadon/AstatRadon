@@ -1,5 +1,21 @@
 # Публикация основного сайта
 
+## Локальный кандидат 0.4.60 · 2026-11-30
+
+- Ужесточена проверка HTTPS URL IANA RDAP bootstrap и перенаправлений: запрещены userinfo, query и fragment; redirect разрешён только к HTTPS-хостам, перечисленным в выбранном IANA bootstrap.
+- Desktop/API SHA-256: `F549877F1F0F1FFAC82879D17D2BF4709173ABF7002DD7CBE199593E5B4D9235`.
+- Website SHA-256: `701C1A0CD50B476D41E0D23115C0306CF2705E425CD71F29B5F78DAD60C9F8EC`.
+- Server preparation ZIP SHA-256: `855912C26B5BE8A53F5CA086447BEE1E8979500E2BEB467AC75A3CA39BCFA30D`.
+- Локальные кандидаты подготовлены; integration/runtime проверки и публикация не выполнялись. Перед VPS обновлением нужны изолированная проверка, свежая резервная копия и отдельное согласование.
+
+## Локальный кандидат 0.4.59 · 2026-11-29
+
+- Добавлен явный consent-gated запрос страны регистрации публичного IP через IANA bootstrap и authoritative RIR RDAP. Карта использует точку Natural Earth для кода страны и сообщает, что это страна регистрации, а не точное место сервера или оператора угроз.
+- Desktop/API SHA-256: `607929F17181BAEBB41338CD6D5E406F57BD7E3DC165E9249375A56F6FF3B0C1`.
+- Website SHA-256: `BC8368DF160715DF84E5322E7FD6B4292DE9522D5316E3F30ED98B86D39AA76E`.
+- Server preparation ZIP SHA-256: `5773F29573BBA717063E577B387122D04243871EAD867C5107A3BCC855D3686F`.
+- Локальный кандидат; API runtime и consent flow не проверялись, production не изменялся.
+
 ## Локальный кандидат 0.4.58 · 2026-11-29
 
 - Добавлены Natural Earth basemap, controls масштаба и доступная панель геонаблюдений; координаты отображаются только при наличии bounded lat/lon и HTTPS provenance от источника. Текущие CISA KEV, NIST NVD, URLhaus и ThreatFox геоданные не возвращают, поэтому маркеры не выдумываются.

@@ -16,3 +16,9 @@ The local Website candidate is not the production site. Do not deploy the backen
 ## RIPEstat routing lookup
 
 Desktop accepts a public IPv4/IPv6 address and queries the fixed RIPE NCC Network Info endpoint. It returns the announced prefix and ASN when RIPE RIS has routing data, with a short timeout and 2 MiB response limit. The query contains the entered public IP. Results describe routing observations and must not be interpreted as a person's location or attribution. Reference: https://stat.ripe.net/docs/data-api/api-endpoints/network-info.html.
+
+## Explicit RDAP registration-country lookup
+
+`POST /intel/registration-country` accepts only a public, globally routable IPv4 or IPv6 literal. It rejects hostnames and special-use ranges, selects an authoritative RDAP endpoint through the matching IANA bootstrap file, follows at most two HTTPS redirects to hosts listed for that RDAP service, caps the response at 512 KiB, and caches successful records for 12 hours. Responses expose the requested IP, a valid two-letter registration-country code, and the RDAP record URL; RDAP contact details are not returned.
+
+The Website requires the user to check an explicit consent box before sending the address to IANA and the selected Regional Internet Registry. Natural Earth supplies a cartographic country label point for the returned country code. This represents the registry's country field only; it is not a precise endpoint location or the location of an operator. If RDAP has no valid country code or Natural Earth has no matching country point, no marker is drawn. This endpoint has no database migration and uses the existing `/intel/` Nginx proxy route.
