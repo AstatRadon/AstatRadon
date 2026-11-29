@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · Native Forum participant profiles · 0.4.54
+
+- In native Forum topic cards and discussion replies, author names are now interactive and open the shared ASTAT Identity card. The 15-digit ASTAT ID remains visible beside each author, using the existing privacy-aware profile endpoint.
+- Desktop/API archive SHA-256 `53C45450F6E496ADEB2F5849429BE84C3675A2C0C3E8CFDD9D9D27D529C2406C`; Website candidate SHA-256 `76487DB2728F9FC9BAAC41EF93F977F0823CB9E42AEC9A9D51B440D293ED8EE8`; server-preparation ZIP SHA-256 `11DE26F95ED004D93A2C5582AEF6EC988A41A9BDF3C154E9C7150EC4F5A0E651`.
+- Desktop shortcut and existing taskbar pin target 0.4.54. Release candidates built; tests/screens were not run. Read-only VPS layout and backup caveats are in `docs/PRODUCTION_RELEASE_0.4.54.md`; production remains unchanged.
+
 ## 2026-11-29 · Website release integrity check · 0.4.53
 
 - Website Releases now lets users select a downloaded package and verify the published size and SHA-256 locally in the browser. Files are never uploaded. The UI explains that matching a catalog hash verifies integrity against that catalog but does not authenticate the publisher. Files over 256 MiB are directed to Desktop verification to avoid large browser memory allocations.

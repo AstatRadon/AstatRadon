@@ -156,3 +156,6 @@ Native Releases can verify a selected downloaded artifact against its published 
 
 ## Resume · local 0.4.53
 Website Releases now verifies selected downloads locally using the catalog size and SHA-256, with a 256 MiB browser memory cap and clear distinction from publisher-signature verification. Desktop/API archive hash: `D95C93742D49458DF6E461A7C92CF293E7A699EFD18BF05C63BFFEB678C8AC66`; Website candidate hash: `816951522AEC0A1636D288C07B05C1AD030D2142804983A01128276220B41479`. Desktop and taskbar shortcuts target 0.4.53. Builds completed; tests/screen review and production deployment were not performed.
+
+## Resume · local 0.4.54
+Native Forum topic and reply authors now open ASTAT Identity and show the stable ASTAT ID. Desktop/API, Website, and server-preparation package hashes are recorded in CHANGELOG.md. Desktop/taskbar shortcuts target 0.4.54. Builds completed; tests/screens were not used. VPS was inspected read-only; deployment remains gated.
