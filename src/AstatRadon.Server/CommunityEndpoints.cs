@@ -278,6 +278,14 @@ internal static class CommunityEndpoints
             var publicXp=show("achievements")?rd.GetInt64(16):(long?)null;var publicLevel=publicXp is long value?1+(int)(value/100):(int?)null;
             return Results.Ok(new {username=rd.GetString(0),astatId=rd.GetInt64(1),role=rd.GetString(2),createdAt=createdAt,displayName=rd.IsDBNull(4)?null:rd.GetString(4),about=optional(5,"about"),specialization=optional(6,"specialization"),skills=json(7,"skills"),languages=json(8,"languages"),operatingSystems=json(9,"operatingSystems"),interests=json(10,"interests"),github=optional(11,"github"),experience=optional(12,"experience"),avatarData=show("avatar")&&!rd.IsDBNull(13)?rd.GetString(13):null,visibility=visibility.RootElement.Clone(),bannerData=show("banner")&&!rd.IsDBNull(15)?rd.GetString(15):null,xp=publicXp,level=publicLevel,rank=publicLevel is int level?RankForLevel(level):null,achievements=show("achievements")?publicAchievements:null});
         });
+        app.MapGet("/dispatch/public",async(CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);
+            await using var cmd=db.CreateCommand("SELECT n.id,n.title,n.summary,n.category,n.image_url,n.created_at,a.name,n.pinned FROM astatradon.news n JOIN astatradon.accounts a ON a.id=n.author WHERE n.deleted_at IS NULL ORDER BY n.pinned DESC,n.created_at DESC LIMIT 8");
+            await using var rd=await cmd.ExecuteReaderAsync(ct);var items=new List<object>();
+            while(await rd.ReadAsync(ct))items.Add(new{id=rd.GetInt64(0),title=rd.GetString(1),summary=rd.GetString(2),category=rd.GetString(3),imageUrl=rd.IsDBNull(4)?null:rd.GetString(4),createdAt=rd.GetDateTime(5),author=rd.GetString(6),pinned=rd.GetBoolean(7)});
+            return Results.Ok(items);
+        });
         app.MapGet("/dispatch",async(HttpContext ctx,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();

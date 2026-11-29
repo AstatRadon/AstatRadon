@@ -1,13 +1,13 @@
 # Changelog
 
-## 2026-11-29 · Native + Website Intelligence feeds · 0.4.5 draft
+## 2026-11-29 · Native + Website Intelligence feeds · 0.4.6 draft
 
 - Added local-first browser tools for DNS over HTTPS (Cloudflare), public IP routing/ASN intelligence (RIPEstat), privacy-filtered RDAP domain lookup, best-effort fixed-host Certificate Transparency search (DNS names only), and NIST NVD CVE search through a fixed-host backend proxy.
 - Added a separate Intelligence Map feed combining NIST NVD and official CISA KEV, with source and severity filters, bounded search, cache/status indicators, and no inferred geolocation.
 - Added native WinUI RDAP, crt.sh Certificate Transparency, and CISA KEV lookups; personal contact fields are excluded and CT output is restricted to DNS names matching the queried domain.
 - Case Manager and Research Notes now route to the existing local SQLite-backed Investigations workspace from Arsenal.
 - Public profiles display server-earned achievements with distinct SVG hex badges and rarity colors.
-- Built `artifacts/AstatRadon-0.4.5-win-x64.zip`, SHA-256 `6FFCF7BE1B0A69F0E0769D93EFA5C31143FADE32338E1CB144A45B1B28555388`; updated the one Desktop shortcut and existing taskbar pin. Build succeeded; no tests or UI checks were run. `dist/` and production were not changed. Prepared website candidate archive SHA-256 `4383AA76E0CE978E61C2E0531D6A2FB9D6F4AC03227C653EC3C425A609D876CD`; no live deployment.
+- Public NVD, CISA, crt.sh and RDAP responses now have hard streaming byte limits even when upstream omits Content-Length. Added a local Evidence Vault that preserves a bounded file copy and records its SHA-256 in existing local case storage, with a verifier that compares saved copies against those recorded hashes and restricts reads to the vault directory. Added an offline Link Graph, a manually dated Timeline Builder, and a local Entity Manager over existing investigation notes; these do not transmit notes or infer event time. Added bounded four-probe Ping, IPv4 traceroute (20-hop maximum), and an explicit-port TCP audit with a per-run authorization confirmation and bounded concurrency to native Network Security. Added Windows Credential Locker fields for local URLhaus/ThreatFox Auth-Keys and native IOC queries against both official APIs; API keys never enter website/account storage. Added scoped HTTP header inspection, TLS certificate review and a combined HTTPS configuration audit using the existing two-line authorized-host boundary. Gateway now opens without the app side panels, migrates the legacy `astatradon.control` API address to `astatradon.online` while preserving other local settings and shows an animated constellation with a saved reduced-motion setting. Added a Plans view that reports the absence of a backend billing catalog without inventing prices or suggesting unsupported payment flows. Prepared the 0.4.6 portable (`747FB0CA9725041C9CDEB0622DFDD0112A1AC1C46921496C6D1F939ADC58F3FA`) and website (`D7CCCC638C9CD00F5F35CA2E8E0FB958118211B34FDC40ECC7E0EAC5E4B5F8FC`) candidates locally; the existing Desktop and taskbar shortcuts point to build40. No tests or UI checks were run. Production remains untouched.
 
 ## 2026-11-29 · Isolated CTF challenges · 0.3.9 draft
 
@@ -205,3 +205,11 @@
 
 
 
+
+## 0.4.6 · Intelligence Map continuation
+
+- Added existing-backend fixed-source IOC routes for URLhaus and ThreatFox with server-only API-key configuration, exact-match IOC search, response bounds, short caching, and truthful `API Required` states.
+- Added a native-source Website `/intelligence/` route for IOC lookup, source configuration status, public CVE filters, and the existing local evidence graph; `/map/` redirects to the canonical path.
+- Added an unauthenticated, read-only `/dispatch/public` projection for latest published news and connected the homepage to real dispatch/roadmap data when the backend exposes it.
+- Updated the Nginx candidate route snippet and documented required server environment-variable names. No key values were added to source.
+- No production publication or deployment was performed. No user data or migrations were applied. Local build41 SHA-256: `99033FFDBCD210277C916D0003D643A4BF3BFE820E368C727ACB5FC38C7A9012`; Website candidate SHA-256: `F2D8BD7B64E5EB64AB9E4D285EC936E28340E81428D63C63FAAF96B60CED293B`.

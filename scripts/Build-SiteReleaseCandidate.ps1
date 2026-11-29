@@ -1,4 +1,4 @@
-param([string]$Version='0.4.5',[string]$Archive="artifacts/AstatRadon-$Version-win-x64.zip",[int]$ChunkSize=12582912,[switch]$Force)
+param([string]$Version='0.4.6',[string]$Archive="artifacts/AstatRadon-$Version-win-x64.zip",[int]$ChunkSize=12582912,[switch]$Force)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $archivePath=Join-Path $root $Archive
@@ -37,4 +37,5 @@ Get-FileHash -LiteralPath $candidateArchive -Algorithm SHA256|Select-Object Algo
 Write-Output "App archive: $($file.FullName) ($($file.Length) bytes, SHA-256 $hash)"
 Write-Output "Site candidate: $candidate"
 Write-Output "Chunks: $($parts.Count)"
+
 

@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -22,12 +24,38 @@ builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.W
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
 builder.Services.AddMemoryCache();
-builder.Services.AddHttpClient("NvdIntel",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.3 public-intelligence-client");});
-builder.Services.AddHttpClient("CisaKev",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.3 public-intelligence-client");});
-builder.Services.AddHttpClient("CertTransparency",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.3 public-intelligence-client");});
+builder.Services.AddHttpClient("NvdIntel",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.6 public-intelligence-client");});
+builder.Services.AddHttpClient("CisaKev",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.6 public-intelligence-client");});
+builder.Services.AddHttpClient("CertTransparency",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.6 public-intelligence-client");});
+builder.Services.AddHttpClient("AbuseCh",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.6 public-intelligence-client");}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
 var app = builder.Build();
 var connection = cfg.GetConnectionString("Accounts");
 await using var db = string.IsNullOrWhiteSpace(connection) ? null : NpgsqlDataSource.Create(connection);
+static async Task<byte[]?> ReadBoundedResponseAsync(HttpContent content, int maxBytes, CancellationToken ct)
+{
+    if (content.Headers.ContentLength is long length && length > maxBytes) return null;
+    await using var source = await content.ReadAsStreamAsync(ct);
+    using var buffer = new MemoryStream(Math.Min(maxBytes, content.Headers.ContentLength is long size ? checked((int)size) : 32 * 1024));
+    var chunk = new byte[32 * 1024];
+    while (true)
+    {
+        var read = await source.ReadAsync(chunk.AsMemory(), ct);
+        if (read == 0) return buffer.ToArray();
+        if (buffer.Length + read > maxBytes) return null;
+        await buffer.WriteAsync(chunk.AsMemory(0, read), ct);
+    }
+}
+static bool IsPublicIocHost(string host)
+{
+    var normalized=host.Trim('[',']').TrimEnd('.').ToLowerInvariant();
+    if(normalized is "localhost" or "local"||new[]{".localhost",".local",".internal",".test",".invalid",".example"}.Any(suffix=>normalized.EndsWith(suffix,StringComparison.Ordinal))||!normalized.Contains('.'))return false;
+    if(!IPAddress.TryParse(normalized,out var address))return Uri.CheckHostName(normalized)==UriHostNameType.Dns;
+    if(address.IsIPv4MappedToIPv6)address=address.MapToIPv4();
+    if(IPAddress.IsLoopback(address)||address.IsIPv6LinkLocal||address.IsIPv6SiteLocal||address.IsIPv6Multicast||address.Equals(IPAddress.Any)||address.Equals(IPAddress.IPv6Any))return false;
+    if(address.AddressFamily==AddressFamily.InterNetworkV6){var b=address.GetAddressBytes();return (b[0]&0xFE)!=0xFC&&!(b[0]==0x20&&b[1]==0x01&&b[2]==0x0D&&b[3]==0xB8);}
+    var v4=address.GetAddressBytes();
+    return v4[0]!=0&&v4[0]!=10&&v4[0]!=127&&v4[0]<224&&!(v4[0]==169&&v4[1]==254)&&!(v4[0]==172&&v4[1] is >=16 and <=31)&&!(v4[0]==192&&v4[1]==168)&&!(v4[0]==100&&v4[1] is >=64 and <=127)&&!(v4[0]==192&&v4[1]==0&&v4[2] is 0 or 2)&&!(v4[0]==198&&v4[1] is 18 or 19)&&!(v4[0]==198&&v4[1]==51&&v4[2]==100)&&!(v4[0]==203&&v4[1]==0&&v4[2]==113);
+}
 var configuredOwnerId = Guid.TryParse(cfg["OwnerBootstrap:AccountId"], out var parsedOwnerId)
     ? parsedOwnerId
     : (Guid?)null;
@@ -298,6 +326,80 @@ app.Use(async (ctx, next) =>
 app.UseDefaultFiles();
 app.UseStaticFiles();
 CommunityEndpoints.Map(app, db, ownerAccountId);
+app.MapGet("/intel/providers", () => Results.Ok(new
+{
+    updatedAt = DateTimeOffset.UtcNow,
+    providers = new[]
+    {
+        new { id = "ThreatFox", state = string.IsNullOrWhiteSpace(cfg["ThreatFeeds:ThreatFoxAuthKey"]) ? "api_required" : "ready" },
+        new { id = "URLhaus", state = string.IsNullOrWhiteSpace(cfg["ThreatFeeds:UrlhausAuthKey"]) ? "api_required" : "ready" }
+    }
+}));
+app.MapPost("/intel/threatfox", async (JsonElement input, IMemoryCache cache, IHttpClientFactory clients, CancellationToken ct) =>
+{
+    var value = input.TryGetProperty("ioc", out var node) && node.ValueKind == JsonValueKind.String ? node.GetString()?.Trim() ?? "" : "";
+    if (value.Length is < 3 or > 255 || value.Any(char.IsControl) || value.Contains(' ')) return Results.BadRequest(new { message = "Укажите один IOC длиной 3–255 символов." });
+    var authKey = cfg["ThreatFeeds:ThreatFoxAuthKey"];
+    if (string.IsNullOrWhiteSpace(authKey)) return Results.Json(new { source = "ThreatFox", state = "api_required", message = "API Required · настройте ThreatFeeds:ThreatFoxAuthKey на сервере." }, statusCode: 503);
+    var cacheKey = "threatfox:" + Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value.ToLowerInvariant())));
+    if (cache.TryGetValue<JsonElement>(cacheKey, out var cached)) return Results.Ok(cached);
+    try
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://threatfox-api.abuse.ch/api/v1/") { Content = JsonContent.Create(new { query = "search_ioc", search_term = value, exact_match = true }) };
+        request.Headers.TryAddWithoutValidation("Auth-Key", authKey);
+        using var response = await clients.CreateClient("AbuseCh").SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!response.IsSuccessStatusCode) return Results.StatusCode(response.StatusCode == HttpStatusCode.TooManyRequests ? 429 : 503);
+        var body = await ReadBoundedResponseAsync(response.Content, 2_000_000, ct); if (body is null) return Results.StatusCode(502);
+        using var json = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 32 });
+        var rows = new List<object>();
+        if (json.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+            foreach (var item in data.EnumerateArray().Take(30))
+            {
+                string? Read(string name) => item.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? (v.GetString() is { Length: > 500 } s ? s[..500] : v.GetString()) : null;
+                rows.Add(new { ioc = Read("ioc"), iocType = Read("ioc_type"), malware = Read("malware"), threatType = Read("threat_type"), confidence = item.TryGetProperty("confidence_level", out var confidence) && confidence.TryGetInt32(out var c) ? c : (int?)null, firstSeen = Read("first_seen_utc"), lastSeen = Read("last_seen_utc"), reference = Read("reference"), tags = item.TryGetProperty("tags", out var tags) && tags.ValueKind == JsonValueKind.Array ? tags.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()).Take(20).ToArray() : Array.Empty<string?>() });
+            }
+        var payload = JsonSerializer.SerializeToElement(new { source = "ThreatFox", state = "ready", query = value, updatedAt = DateTimeOffset.UtcNow, results = rows });
+        cache.Set(cacheKey, payload, TimeSpan.FromMinutes(5)); return Results.Ok(payload);
+    }
+    catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Results.StatusCode(504); }
+    catch (HttpRequestException) { return Results.StatusCode(503); }
+    catch (JsonException) { return Results.StatusCode(502); }
+});
+app.MapPost("/intel/urlhaus", async (JsonElement input, IMemoryCache cache, IHttpClientFactory clients, CancellationToken ct) =>
+{
+    var value = input.TryGetProperty("ioc", out var node) && node.ValueKind == JsonValueKind.String ? node.GetString()?.Trim() ?? "" : "";
+    if (value.Length is < 3 or > 2048 || value.Any(char.IsControl)) return Results.BadRequest(new { message = "Укажите один URL или SHA-256." });
+    var isHash = Regex.IsMatch(value, "^[a-fA-F0-9]{64}$", RegexOptions.CultureInvariant);
+    string endpoint; HttpContent content;
+    if (isHash) { endpoint = "https://urlhaus-api.abuse.ch/v1/payload/"; content = new FormUrlEncodedContent(new Dictionary<string, string> { ["sha256_hash"] = value.ToLowerInvariant() }); }
+    else
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var target) || target.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(target.UserInfo) || !string.IsNullOrEmpty(target.Fragment) || !IsPublicIocHost(target.Host)) return Results.BadRequest(new { message = "Укажите публичный HTTP(S) URL без учётных данных и fragment." });
+        endpoint = "https://urlhaus-api.abuse.ch/v1/url/"; content = new FormUrlEncodedContent(new Dictionary<string, string> { ["url"] = target.AbsoluteUri });
+    }
+    var authKey = cfg["ThreatFeeds:UrlhausAuthKey"];
+    if (string.IsNullOrWhiteSpace(authKey)) { content.Dispose(); return Results.Json(new { source = "URLhaus", state = "api_required", message = "API Required · настройте ThreatFeeds:UrlhausAuthKey на сервере." }, statusCode: 503); }
+    var cacheKey = "urlhaus:" + Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value.ToLowerInvariant())));
+    if (cache.TryGetValue<JsonElement>(cacheKey, out var cached)) { content.Dispose(); return Results.Ok(cached); }
+    try
+    {
+        using (content)
+        using (var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = content })
+        {
+            request.Headers.TryAddWithoutValidation("Auth-Key", authKey);
+            using var response = await clients.CreateClient("AbuseCh").SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.IsSuccessStatusCode) return Results.StatusCode(response.StatusCode == HttpStatusCode.TooManyRequests ? 429 : 503);
+            var body = await ReadBoundedResponseAsync(response.Content, 2_000_000, ct); if (body is null) return Results.StatusCode(502);
+            using var json = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 32 }); var root = json.RootElement;
+            string? Read(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? (v.GetString() is { Length: > 500 } s ? s[..500] : v.GetString()) : null;
+            var payload = JsonSerializer.SerializeToElement(new { source = "URLhaus", state = "ready", query = value, queryStatus = Read("query_status"), url = Read("url"), urlStatus = Read("url_status"), host = Read("host"), dateAdded = Read("date_added"), threat = Read("threat"), tags = root.TryGetProperty("tags", out var tags) && tags.ValueKind == JsonValueKind.Array ? tags.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()).Take(20).ToArray() : Array.Empty<string?>(), payloadHash = root.TryGetProperty("payload", out var payloadNode) && payloadNode.ValueKind == JsonValueKind.Object && payloadNode.TryGetProperty("response", out var hashNode) ? hashNode.GetString() : null, updatedAt = DateTimeOffset.UtcNow });
+            cache.Set(cacheKey, payload, TimeSpan.FromMinutes(5)); return Results.Ok(payload);
+        }
+    }
+    catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Results.StatusCode(504); }
+    catch (HttpRequestException) { return Results.StatusCode(503); }
+    catch (JsonException) { return Results.StatusCode(502); }
+});
 app.MapGet("/intel/cve",async(string? q,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
     var query=(q??"").Trim();if(query.Length>120||query.Any(char.IsControl))return Results.BadRequest(new{message="CVE query must be at most 120 characters."});
@@ -305,10 +407,9 @@ app.MapGet("/intel/cve",async(string? q,IMemoryCache cache,IHttpClientFactory cl
     var parameter=query.Length==0?"resultsPerPage=12":Regex.IsMatch(query,"^CVE-\\d{4}-\\d{4,}$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)?"cveId="+Uri.EscapeDataString(query.ToUpperInvariant()):"keywordSearch="+Uri.EscapeDataString(query)+"&resultsPerPage=8";
     try
     {
-        using var response=await clients.CreateClient("NvdIntel").GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?"+parameter,ct);
+        using var response=await clients.CreateClient("NvdIntel").GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?"+parameter,HttpCompletionOption.ResponseHeadersRead,ct);
         if((int)response.StatusCode==429)return Results.StatusCode(429);if(!response.IsSuccessStatusCode)return Results.StatusCode(503);
-        if(response.Content.Headers.ContentLength is >2_000_000)return Results.StatusCode(502);
-        await using var stream=await response.Content.ReadAsStreamAsync(ct);using var json=await JsonDocument.ParseAsync(stream,new JsonDocumentOptions{MaxDepth=48},ct);
+        var body=await ReadBoundedResponseAsync(response.Content,2_000_000,ct);if(body is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=48});
         var results=new List<object>();if(json.RootElement.TryGetProperty("vulnerabilities",out var vulnerabilities))foreach(var item in vulnerabilities.EnumerateArray().Take(12))
         {
             if(!item.TryGetProperty("cve",out var cve))continue;var id=cve.TryGetProperty("id",out var idNode)?idNode.GetString():null;
@@ -325,10 +426,9 @@ app.MapGet("/intel/kev",async(string? q,IMemoryCache cache,IHttpClientFactory cl
     var query=(q??"").Trim();if(query.Length>120||query.Any(char.IsControl))return Results.BadRequest(new{message="Search query must be at most 120 characters."});var key="cisa:kev:"+(query.Length==0?"latest":query.ToUpperInvariant());if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
     try
     {
-        using var response=await clients.CreateClient("CisaKev").GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",ct);
+        using var response=await clients.CreateClient("CisaKev").GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",HttpCompletionOption.ResponseHeadersRead,ct);
         if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==System.Net.HttpStatusCode.TooManyRequests?429:503);
-        if(response.Content.Headers.ContentLength is >5_000_000)return Results.StatusCode(502);
-        await using var stream=await response.Content.ReadAsStreamAsync(ct);using var json=await JsonDocument.ParseAsync(stream,new JsonDocumentOptions{MaxDepth=32},ct);
+        var body=await ReadBoundedResponseAsync(response.Content,5_000_000,ct);if(body is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=32});
         if(!json.RootElement.TryGetProperty("vulnerabilities",out var records)||records.ValueKind!=JsonValueKind.Array)return Results.StatusCode(502);
         var results=records.EnumerateArray().Select(item=>new
         {
@@ -349,9 +449,9 @@ app.MapGet("/intel/kev",async(string? q,IMemoryCache cache,IHttpClientFactory cl
     var key="ct:"+host;if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
     try
     {
-        var query=Uri.EscapeDataString("%."+host);using var response=await clients.CreateClient("CertTransparency").GetAsync("https://crt.sh/?q="+query+"&output=json",ct);
-        if(response.StatusCode==System.Net.HttpStatusCode.TooManyRequests)return Results.StatusCode(429);if(!response.IsSuccessStatusCode)return Results.StatusCode(503);if(response.Content.Headers.ContentLength is >2_000_000)return Results.StatusCode(502);
-        await using var stream=await response.Content.ReadAsStreamAsync(ct);using var json=await JsonDocument.ParseAsync(stream,new JsonDocumentOptions{MaxDepth=24},ct);if(json.RootElement.ValueKind!=JsonValueKind.Array)return Results.StatusCode(502);
+        var query=Uri.EscapeDataString("%."+host);using var response=await clients.CreateClient("CertTransparency").GetAsync("https://crt.sh/?q="+query+"&output=json",HttpCompletionOption.ResponseHeadersRead,ct);
+        if(response.StatusCode==System.Net.HttpStatusCode.TooManyRequests)return Results.StatusCode(429);if(!response.IsSuccessStatusCode)return Results.StatusCode(503);
+        var body=await ReadBoundedResponseAsync(response.Content,2_000_000,ct);if(body is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=24});if(json.RootElement.ValueKind!=JsonValueKind.Array)return Results.StatusCode(502);
         var rows=json.RootElement.EnumerateArray().Select(item=>
         {
             string? Read(JsonElement row,string name)=>row.TryGetProperty(name,out var node)&&node.ValueKind==JsonValueKind.String?node.GetString():null;
@@ -1089,6 +1189,7 @@ async Task<bool> SendPasswordReset(string address,string token,string code,Cance
 record Confirmation(string Token,string? Code);
 
 public partial class Program { }
+
 
 
 
