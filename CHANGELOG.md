@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29 · Confirmed Forum contribution XP · 0.4.16 draft
+
+- Forum topics now award the existing author 25 XP after three distinct confirmed accounts mark the topic helpful. Self-helpful votes do not count; the unique xp_events key prevents repeat awards and a five-award daily cap limits farming. Vote update and XP insertion are transactional. Built Desktop rtifacts/AstatRadon-0.4.16-win-x64.zip (SHA-256 `4B4717C5F87754A7A201DE6704EE88DB697C49329EED934F6424A61A68B9F9DC`) and Website candidate rtifacts/AstatRadon-Website-0.4.16-candidate.zip (SHA-256 `49174F89CDF15A75684168715CB73EF7662020221A817476608ADCEAEA7EA5DC`). Shortcut/taskbar pin target build52. Release build succeeded; tests/UI not run, production unchanged.
+
+
 ## 2026-11-29 · Public Source Verification in Desktop · 0.4.15 draft
 
 - Implemented the native Source Verification tool: one explicit HTTPS GET to a public host, an allowlisted response-header summary and certificate metadata; response body is not read and redirects are not followed. DNS is resolved first, all returned addresses must be public, then the connection is pinned to the checked address to prevent rebinding. The existing per-run authorization confirmation is required and the tool is rate-limited. Built Desktop rtifacts/AstatRadon-0.4.15-win-x64.zip (SHA-256 `EA9A55C7935331FD28314E1C734B17EE2AFF639FA1320D9CAFFEBECFC48A1D41`) and Website candidate rtifacts/AstatRadon-Website-0.4.15-candidate.zip (SHA-256 `11B89D84A8310E1CCAD99DFEDDBCA44709F7B37AB3D50382AD932ABE963F629D`). Shortcut and taskbar pin target build51. Build succeeded; tests/UI not run. Production unchanged.

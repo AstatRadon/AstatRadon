@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.16
+
+- Forum helpful votes now award the topic author 25 XP once the topic receives three positive votes from distinct confirmed accounts. Self-votes cannot trigger a reward. The unique existing XP-ledger event key and transactional award prevent duplicate XP; rewards are capped at five per account in a rolling 24-hour period. No schema migration was needed.
+- Built Desktop `artifacts/AstatRadon-0.4.16-win-x64.zip` (SHA-256 `4B4717C5F87754A7A201DE6704EE88DB697C49329EED934F6424A61A68B9F9DC`) and Website candidate `artifacts/AstatRadon-Website-0.4.16-candidate.zip` (SHA-256 `49174F89CDF15A75684168715CB73EF7662020221A817476608ADCEAEA7EA5DC`). Shortcut and taskbar pin target build52. Release build succeeded; tests/UI were not run per instruction.
+- Migration and integration checks still must run on an isolated test database/server before any production deployment.
 ## Latest local checkpoint · 2026-11-29 · 0.4.15
 
 - Native Arsenal Source Verification now performs a single HTTPS GET to an explicitly authorized public host. It reports TLS certificate metadata and presence of selected security headers; the response body is never read and redirects are disabled. It resolves DNS first, rejects the request if any result is non-public, and pins the socket connection to the validated IP. Request pacing and a 10-second client timeout are enforced.

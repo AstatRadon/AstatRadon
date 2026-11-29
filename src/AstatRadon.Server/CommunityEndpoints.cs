@@ -73,7 +73,33 @@ internal static class CommunityEndpoints
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(request.Helpful is null){await using var remove=db.CreateCommand("DELETE FROM astatradon.forum_votes WHERE topic=$1 AND account=$2");remove.Parameters.AddWithValue(id);remove.Parameters.AddWithValue(actor.Value.Id);await remove.ExecuteNonQueryAsync(ct);return Results.NoContent();}
-            await using var vote=db.CreateCommand("INSERT INTO astatradon.forum_votes(topic,account,helpful) SELECT id,$2,$3 FROM astatradon.forum_topics WHERE id=$1 AND deleted_at IS NULL ON CONFLICT(topic,account) DO UPDATE SET helpful=EXCLUDED.helpful,created_at=now()");vote.Parameters.AddWithValue(id);vote.Parameters.AddWithValue(actor.Value.Id);vote.Parameters.AddWithValue(request.Helpful.Value);return await vote.ExecuteNonQueryAsync(ct)>0?Results.NoContent():Results.NotFound();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            await using(var vote=connection.CreateCommand())
+            {
+                vote.Transaction=tx;vote.CommandText="INSERT INTO astatradon.forum_votes(topic,account,helpful) SELECT t.id,$2,$3 FROM astatradon.forum_topics t WHERE t.id=$1 AND t.deleted_at IS NULL AND (t.author<>$2 OR NOT $3) ON CONFLICT(topic,account) DO UPDATE SET helpful=EXCLUDED.helpful,created_at=now()";
+                vote.Parameters.AddWithValue(id);vote.Parameters.AddWithValue(actor.Value.Id);vote.Parameters.AddWithValue(request.Helpful.Value);
+                if(await vote.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();
+            }
+            if(request.Helpful.Value)
+            {
+                await using var award=connection.CreateCommand();award.Transaction=tx;award.CommandText="""
+                    INSERT INTO astatradon.xp_events(account,event_key,source,amount)
+                    SELECT t.author,'forum-helpful:'||t.id::text,'forum_helpful',25
+                    FROM astatradon.forum_topics t
+                    WHERE t.id=$1 AND t.deleted_at IS NULL AND t.author<>$2
+                      AND (SELECT count(*) FROM astatradon.forum_votes v JOIN astatradon.accounts voter ON voter.id=v.account
+                           WHERE v.topic=t.id AND v.helpful AND voter.confirmed AND voter.deleted_at IS NULL)>=3
+                      AND (SELECT count(*) FROM astatradon.xp_events x
+                           WHERE x.account=t.author AND x.source='forum_helpful' AND x.created_at>now()-interval '24 hours')<5
+                    ON CONFLICT(account,event_key) DO NOTHING
+                    RETURNING account
+                    """;award.Parameters.AddWithValue(id);award.Parameters.AddWithValue(actor.Value.Id);
+                if(await award.ExecuteScalarAsync(ct) is Guid authorId)
+                {
+                    await using var addXp=connection.CreateCommand();addXp.Transaction=tx;addXp.CommandText="UPDATE astatradon.accounts SET xp=xp+25 WHERE id=$1";addXp.Parameters.AddWithValue(authorId);await addXp.ExecuteNonQueryAsync(ct);
+                }
+            }
+            await tx.CommitAsync(ct);return Results.NoContent();
         });
         app.MapGet("/forum/topics/{id:long}/posts",async(HttpContext ctx,long id,CancellationToken ct)=>
         {
