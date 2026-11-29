@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29 · Native user moderation · 0.4.24 draft
+
+- WinUI Moderation now searches the shared user directory and presents server-backed role and account state, warning/suspend/block/mute controls, unblocking and session revocation. Role assignment is shown to Owner/Admin; all authorization remains enforced by the existing API.
+- Built Desktop `artifacts/AstatRadon-0.4.24-win-x64.zip` (SHA-256 `FB58CAFC08A6066D6539CEB2844ADFF8C4E035E37FE204A5EA875BEBCDB92590`) and Website candidate `artifacts/AstatRadon-Website-0.4.24-candidate.zip` (SHA-256 `3930CE1081326C1C7470E06D0C481EF34CFAB9BAF13D255C68824C44EF1763CE`). Desktop shortcut and existing taskbar pin target build60. Release build succeeded; no tests or screen review; production unchanged.
+
 ## 2026-11-29 · Role-aware Nexus search · 0.4.23 draft
 
 - Nexus search now applies the active role filter on the server and returns the same role/avatar/ownership/pin/reply fields used by native message cards. The website Community source now provides all eight requested filters and applies the same filter while searching. The homepage footer loads actual public platform contacts from `/platform/settings` and links documentation. Desktop build59 succeeded: `artifacts/AstatRadon-0.4.23-win-x64.zip` SHA-256 `3F4E8557CBFB2C49194B52D055B1071BDD2920C1EF5F353487F1D4F9CE3A13D2`; website candidate `artifacts/AstatRadon-Website-0.4.23-candidate.zip` SHA-256 `8FC577E299BDE6DA20818FD771CB97FEC13A7E828CCADB3119749D7036F9E2DE`. Shortcut and taskbar pin target build59. Tests and screen review were not run; production unchanged.

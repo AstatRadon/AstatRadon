@@ -2,6 +2,12 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.24
+
+- Added a native WinUI user directory to Moderation with server-backed account state, ASTAT ID, warning, suspension, block, mute, unmute/unblock, session revocation and role assignment controls. Role assignment is only presented to Owner/Admin; the API remains authoritative and audits administrative actions.
+- Built Desktop `artifacts/AstatRadon-0.4.24-win-x64.zip` (SHA-256 `FB58CAFC08A6066D6539CEB2844ADFF8C4E035E37FE204A5EA875BEBCDB92590`) and Website candidate `artifacts/AstatRadon-Website-0.4.24-candidate.zip` (SHA-256 `3930CE1081326C1C7470E06D0C481EF34CFAB9BAF13D255C68824C44EF1763CE`). The single Desktop shortcut and existing taskbar pin target build60.
+- Release build succeeded. No tests/screen review were performed. Production is unchanged. Isolated migration/API verification and rollback-ready deployment preparation remain open.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.23
 
 - Fixed Nexus message search so its server query applies the selected role filter and returns the complete message DTO (reply/edit time, pin, owner, role, ASTAT ID, privacy-filtered avatar). Desktop and web Community search now use the same role selection, including Admin + Moderator, all staff and Member.

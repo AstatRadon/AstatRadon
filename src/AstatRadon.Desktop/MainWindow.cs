@@ -210,7 +210,7 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
-        const string currentVersion = "0.4.23";
+        const string currentVersion = "0.4.24";
         Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
@@ -1858,8 +1858,50 @@ try {
             var reports=await api.GetReportsAsync();foreach(var r in reports){Card($"Жалоба чата #{r.Id} • #{r.MessageId} • {r.Channel}",$"Причина: {r.Reason}\n{r.Body}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу чата",async()=>{var reason=await Prompt("Решение модератора","Проверено");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ResolveChatReportAsync(r.Id,reason);page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
             var forumReports=await api.GetForumReportsAsync();foreach(var r in forumReports){Card($"Форум • жалоба #{r.Id} • тема #{r.TopicId}",$"{r.Title}\nПричина: {r.Reason}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу",async()=>{try{await api.ResolveForumReportAsync(r.Id,"Reviewed in Desktop moderation");page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
             if(reports.Count==0&&forumReports.Count==0)Card("Очередь пуста","Новых жалоб нет.");
+            await BuildUserModerationAsync();
         }
         catch (Exception ex) { Card("Модерация недоступна", Safe(ex.Message)); }
+    }
+
+    private async Task BuildUserModerationAsync()
+    {
+        Card("Каталог пользователей","Поиск по username, email, ASTAT ID или UUID. Каждое изменение разрешает или отклоняет backend.");
+        var query=new TextBox{Width=340,PlaceholderText="Username, ASTAT ID или UUID"};var results=new StackPanel{Spacing=8};
+        async Task Search()
+        {
+            var term=query.Text.Trim();if(term.Length<2){status.Text="Введите минимум два символа для поиска.";return;}
+            try
+            {
+                var users=await account.SearchUsersAsync(term);results.Children.Clear();
+                if(users.Count==0){results.Children.Add(new TextBlock{Text="Пользователи не найдены.",Foreground=Brush("#9299AA")});return;}
+                foreach(var user in users)
+                {
+                    var card=new StackPanel{Background=Brush("#111218"),Padding=new Thickness(12),Spacing=7};
+                    card.Children.Add(new TextBlock{Text=$"{user.UserName} · #{user.AstatId:D15} · {user.RoleSummary}",Foreground=Brush("#FF7040"),FontSize=16});
+                    card.Children.Add(new TextBlock{Text=$"{user.Email}{(user.EmailConfirmed?"":" · email не подтверждён")} · {user.ModerationStatus} · {user.WarningSummary}",Foreground=Brush("#C1C5CF"),TextWrapping=TextWrapping.Wrap});
+                    if(user.IsBlocked&&!string.IsNullOrWhiteSpace(user.BlockReason))card.Children.Add(new TextBlock{Text="Причина блокировки: "+user.BlockReason,Foreground=Brush("#F04438"),TextWrapping=TextWrapping.Wrap});
+                    if(user.ReviewRequired&&!string.IsNullOrWhiteSpace(user.ReviewReason))card.Children.Add(new TextBlock{Text="Требуется проверка: "+user.ReviewReason,Foreground=Brush("#FBBF24"),TextWrapping=TextWrapping.Wrap});
+                    var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};var action=new ComboBox{Width=190,SelectedIndex=0};
+                    foreach(var item in new[]{("Предупредить","warn"),("Временная блокировка","suspend"),("Постоянная блокировка","block"),("Ограничить сообщения","mute"),("Снять ограничение","unmute"),("Снять блокировку","unblock"),("Отозвать сессии","revoke_sessions")})action.Items.Add(new ComboBoxItem{Content=item.Item1,Tag=item.Item2});
+                    var duration=new TextBox{Width=80,Text="60",PlaceholderText="Минут"};var reason=new TextBox{Width=200,PlaceholderText="Причина, обязательна",MaxLength=500};row.Children.Add(action);row.Children.Add(duration);row.Children.Add(reason);
+                    row.Children.Add(Button("Применить",async()=>
+                    {
+                        var why=reason.Text.Trim();if(why.Length<3){status.Text="Укажите причину (не менее 3 символов).";return;}
+                        var selected=(action.SelectedItem as ComboBoxItem)?.Tag?.ToString()??"warn";int? minutes=null;
+                        if(selected is "suspend" or "mute"){if(!int.TryParse(duration.Text,out var parsed)||parsed<1||parsed>(selected=="mute"?43200:525600)){status.Text="Срок должен быть от 1 минуты до максимума API.";return;}minutes=parsed;}
+                        try{await account.ModerateUserAsync(new ModerationRequest(user.UserName,selected,why,minutes));status.Text="Действие применено и записано в Audit Logs.";await Search();}catch(Exception ex){status.Text="Модерация: "+Explain(ex);}
+                    }));
+                    if(vm.IsOwner||vm.CanManageRoles)
+                    {
+                        var role=new ComboBox{Width=145,PlaceholderText="Назначить роль"};foreach(var value in new[]{"Admin","Moderator","Analyst","Member","Guest"})role.Items.Add(value);role.SelectedIndex=3;row.Children.Add(role);
+                        row.Children.Add(Button("Назначить",async()=>{try{await account.AssignRoleAsync(user.UserName,role.SelectedItem?.ToString()??"Member");status.Text="Роль изменена и записана в аудит.";await Search();}catch(Exception ex){status.Text="Смена роли: "+Explain(ex);}}));
+                    }
+                    card.Children.Add(row);results.Children.Add(card);
+                }
+            }
+            catch(Exception ex){results.Children.Clear();results.Children.Add(new TextBlock{Text="Поиск пользователей: "+Explain(ex),Foreground=Brush("#F04438"),TextWrapping=TextWrapping.Wrap});}
+        }
+        var toolbar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};toolbar.Children.Add(query);toolbar.Children.Add(Button("Найти",async()=>await Search()));body.Children.Add(toolbar);body.Children.Add(results);
     }
 
     private async Task BuildAcademyAsync()
