@@ -209,6 +209,21 @@ public sealed class MainWindow : Window
     private void BuildGateway()
     {
         Card("ASTAT GATEWAY · ВХОД", "Войдите или создайте аккаунт. Имя пользователя закрепляется за ASTAT ID.");
+        Card("API endpoint", vm.ApiUrl+"\nИспользуйте официальный astatradon.online. Вход отправляет email и пароль на указанный сервер.");
+        body.Children.Add(Button("Настроить API адрес", async () =>
+        {
+            var value=await Prompt("HTTPS адрес API",vm.ApiUrl);
+            if(value is null)return;
+            try
+            {
+                if(!Uri.TryCreate(value.Trim(),UriKind.Absolute,out var parsed)||parsed.Scheme!="https"||!string.IsNullOrEmpty(parsed.UserInfo)||!string.IsNullOrEmpty(parsed.Query)||!string.IsNullOrEmpty(parsed.Fragment)||!(parsed.IdnHost.Equals("astatradon.online",StringComparison.OrdinalIgnoreCase)||parsed.IdnHost.EndsWith(".astatradon.online",StringComparison.OrdinalIgnoreCase)||parsed.IsLoopback))
+                    throw new ArgumentException("Разрешён только HTTPS astatradon.online, его поддомен или localhost для разработки.");
+                account.Configure(value.Trim());vm.ApiUrl=value.Trim().TrimEnd('/')+"/";
+                await App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>().SetSettingAsync("api",vm.ApiUrl);
+                status.Text="API адрес сохранён на этом устройстве";RenderPage();
+            }
+            catch(Exception ex){status.Text="API адрес не изменён: "+Safe(ex.Message);}
+        }));
         var modes = new ComboBox { Width = 260, SelectedIndex = 0 };
         foreach (var mode in new[] { "Вход", "Регистрация", "Восстановление" }) modes.Items.Add(mode);
         body.Children.Add(modes);

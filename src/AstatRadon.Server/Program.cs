@@ -251,6 +251,36 @@ app.MapPost("/auth/resend", async (EmailRequest r,CancellationToken ct) => {
     await tx.CommitAsync(ct);
     return Results.Accepted();
 });
+app.MapPost("/auth/forgot", async (EmailRequest request,CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    if (string.IsNullOrWhiteSpace(request.Email) || request.Email.Length > 254) return Results.BadRequest();
+    Guid? accountId=null; string? address=null; string? token=null; string? code=null;
+    await using (var connection=await db.OpenConnectionAsync(ct))
+    await using (var transaction=await connection.BeginTransactionAsync(ct))
+    {
+        await using (var find=new NpgsqlCommand("SELECT id,email FROM astatradon.accounts WHERE lower(email)=lower($1) AND confirmed AND deleted_at IS NULL",connection,transaction))
+        {
+            Add(find,request.Email.Trim()); await using var reader=await find.ExecuteReaderAsync(ct);
+            if(await reader.ReadAsync(ct)){accountId=reader.GetGuid(0);address=reader.GetString(1);}
+        }
+        if(accountId is Guid id)
+        {
+            await using var cooling=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.password_resets WHERE account=$1 AND created_at>now()-interval '1 minute')",connection,transaction);
+            Add(cooling,id);
+            if((bool)(await cooling.ExecuteScalarAsync(ct)??false)){await transaction.CommitAsync(ct);return Results.Accepted();}
+            token=Token();code=NewCode();
+            await using(var clear=new NpgsqlCommand("DELETE FROM astatradon.password_resets WHERE account=$1",connection,transaction)){Add(clear,id);await clear.ExecuteNonQueryAsync(ct);}
+            await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.password_resets(account,token_hash,code_hash,expires) VALUES($1,$2,$3,now()+interval '10 minutes')",connection,transaction)){Add(insert,id,Digest(token),Digest(token+code));await insert.ExecuteNonQueryAsync(ct);}
+        }
+        await transaction.CommitAsync(ct);
+    }
+    if(accountId is not null && !await SendPasswordReset(address!,token!,code!,ct) && token is not null)
+    {
+        await using var cleanup=db.CreateCommand("DELETE FROM astatradon.password_resets WHERE token_hash=$1");
+        Add(cleanup,Digest(token));await cleanup.ExecuteNonQueryAsync(ct);
+    }
+    return Results.Accepted();
+});
 app.MapPost("/auth/login", async (LoginRequest r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     if (string.IsNullOrEmpty(r.Email) || string.IsNullOrEmpty(r.Password) || r.Password.Length>256) return Results.Unauthorized();

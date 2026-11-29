@@ -8,6 +8,7 @@ Updated: 2026-11-29
 
 - Added the native WinUI 3 project to `AstatRadon.sln` and built it with the current Core, Application, Infrastructure, and Server projects.
 - Restored the existing Gateway login, registration, password recovery, API base URL, DPAPI session vault, and common account client.
+- Added the missing public `POST /auth/forgot` route that queues a one-time password reset to the confirmed account email while returning the same response for unknown addresses; the Gateway now exposes HTTPS API base configuration before login so a stale route can be corrected.
 - Nexus now reads and writes existing server channels/messages, supports the requested role filters, search, replies, edit/delete/pin/report, profile opening, periodic refresh, and older-history requests.
 - Dispatch now reads shared backend news, shows category/search filters, pinned/unread state and image URLs, and provides Owner create/edit/delete controls. Server remains authoritative for Owner writes.
 - Identity reads and edits currently supported profile fields, respects field visibility on public reads, shows/copies stable ASTAT ID, and never offers username or ID editing.
@@ -20,7 +21,7 @@ Updated: 2026-11-29
 - Built local win-x64 draft `artifacts/AstatRadon-0.2.2-win-x64.zip` from the source WinUI project. The desktop shortcut and taskbar now point to this new build; prior release folders were preserved.
 - Interactive packaged launch restored the existing session. Dispatch and Identity loaded from the live backend; local Investigations and Arsenal controls loaded in the same EXE.
 - Live Nexus channel enumeration fails with HTTP 500 on production. Do not work around by changing the production database; inspect isolated test backend/server logs and fix source first.
-- `dotnet build AstatRadon.sln --no-restore -c Release`: succeeded after banner API/UI changes, 0 errors (532 existing/decompiled warnings). Smoke: 5/5. ServerChecks: 5/5. JavaScript `node --check`: passed for website pages and utilities.
+- `dotnet build AstatRadon.sln --no-restore -c Release`: succeeded after banner/Gateway/recovery API changes, 0 errors (532 existing/decompiled warnings). Smoke: 5/5. ServerChecks: 6/6 including the Gateway password-reset route. JavaScript `node --check`: passed for website pages and utilities.
 - Ran the additive banner migration on the isolated local PostgreSQL test database only; no production schema was touched.
 - The launcher inspection reports missing PostgreSQL 18/local server scripts in this portable draft. This does not block the cloud-backed app login, but the splash currently shows those optional local services as unavailable.
 

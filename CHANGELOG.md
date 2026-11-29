@@ -17,6 +17,8 @@
 - Started a loopback-only static preview helper. Homepage and six source routes return HTTP 200, all website JavaScript passes `node --check`, all eight lessons are present, and encoded traversal returns 404.
 - Website source is still unpublished; existing `dist` and live VPS remain untouched. Next work is backend diagnosis and additive shared-data APIs, followed by integration checks.
 - Added an optional profile banner through an additive server migration, privacy-gated public serialization, bounded image file selection in native Identity, and website banner rendering. The migration was applied only to the isolated local PostgreSQL test database; Release build succeeds with zero errors.
+- Restored the missing self-service password-reset request route used by the existing Gateway flow, with one-minute per-account throttling, hashed short-lived codes, generic responses for unknown email addresses, and mail delivery through the configured existing SMTP service. Gateway now allows correcting its HTTPS API base before sign-in.
+- Verification rerun after the Gateway changes: full Release solution build 0 errors (532 existing/decompiled warnings), Smoke 5/5, ServerChecks 6/6, and `node --check` for every website JavaScript file.
 
 ## 2026-11-28
 

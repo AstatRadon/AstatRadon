@@ -22,6 +22,7 @@ internal static class ServerChecks
         await Expect(HttpStatusCode.BadRequest, () => client.RegisterAsync(registration with { AcceptedTerms = false }));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.RegisterAsync(registration));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.LoginAsync(new LoginRequest(registration.Email, registration.Password)));
+        await Expect(HttpStatusCode.ServiceUnavailable, () => client.RequestResetAsync(registration.Email));
         if (client.Session is not null) throw new InvalidOperationException("Unexpected session");
         Console.WriteLine("PASS rejected login leaves client signed out");
     }
