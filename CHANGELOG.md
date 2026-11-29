@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29 · Community Identity banner · 0.4.26 Website candidate
+
+- Added banner upload and editing to the existing web Identity form, honoring the server's 1.4 MB image cap and existing visibility controls. The workspace preview displays a privacy-filtered public banner. Website candidate SHA-256: 8AF023240E1BB4521402001CFEDC57D98FBED31368FB33BE5A9538E50C559481.
+- No tests or screen review per current direction. Production unchanged.
+
 ## 2026-11-29 · Forensics catalog alignment · 0.4.26 draft
 
 - Added a dedicated local File Inspector entry under Digital Forensics and mapped Log Analyzer to the bounded local log reader. Existing local file processing is reused; file contents stay on device.

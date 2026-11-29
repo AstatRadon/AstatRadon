@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.26 Website Identity
+
+- Added synchronized banner upload/editing to Community Identity, validated images at 1.4 MB client-side (server validation remains authoritative), included banner privacy and displayed public banners in the workspace profile card. Website candidate regenerated; SHA-256 8AF023240E1BB4521402001CFEDC57D98FBED31368FB33BE5A9538E50C559481.
+- Implementation checkpoint only. No tests or screen review. Production unchanged; the rest of the staged intelligence work and required integration/release gates remain open.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.26
 
 - Filled the missing Digital Forensics catalog entry with the existing local File Inspector and connected Log Analyzer to the actual bounded local log reader. Files remain local.
