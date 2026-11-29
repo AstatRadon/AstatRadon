@@ -65,3 +65,10 @@ API можно остановить командой `systemctl disable --now as
 - The candidate overlays `sites/astatradon/src` on the local `dist` snapshot while retaining the existing `/control/` and `/workspace/` routes; it does not alter `dist`.
 - Production has not been switched. The current Nginx configuration does not proxy `/intel/`, `/forum/topics`, `/rank/`, `/academy/complete`, `/academy/ctf/`, `/releases`, `/roadmap/items`, `/status/incidents`, `/status/health`, `/status/health/history`, or `/support/tickets`; apply `docs/nginx/astatradon-api-routes.conf` to the TLS server block along with the matching API release before publishing.
 - Existing `/srv/astatradon/current` is `site-20261129-017`, and `/opt/astatradon/current` is `api-20261129-community`. Keep these targets and the existing Control Center/Community routes available for rollback.
+
+## Подготовка локального релиза 0.4.41 · 2026-11-29
+
+- Собран пакет подготовки `artifacts/AstatRadon-Server-Release-0.4.41-preparation.zip`, SHA-256 `927A8E84DBD45B72B26E4125C94F3B26BA58267ADC0F1B86B81FF0F5822561AC`.
+- В распакованной папке лежат новый API publish output, сайт-кандидат 0.4.41, candidate Nginx routes и `release-manifest.json` с per-file SHA-256. Секреты и дамп БД не включаются; упаковщик отказывается добавлять PPK/PEM/ключи/дампы и файлы с именами credential/secret/token.
+- Добавлен отдельный proxy route `/profiles/` для privacy-aware публичных профилей. Перед включением вставить candidate routes в существующий TLS server block, предварительно сверив каждое совпадающее `location` с активной конфигурацией.
+- Этот пакет подготовлен локально. Production VPS, Nginx, API и PostgreSQL не подключались и не изменялись. Сначала нужна изолированная миграция/API проверка, root-only backup текущего сайта/API/Nginx/PostgreSQL, план отката и отдельное подтверждение владельца на production переключение.

@@ -87,3 +87,6 @@ Owner задаётся через защищённый серверный пар
 
 - Local-only candidate advanced to Desktop/API 0.4.41. Owner Dispatch mutations are audited transactionally. No tests/screen or production deployment were performed; verify on an isolated backend before release.
 
+
+- Server package rtifacts/AstatRadon-Server-Release-0.4.41-preparation.zip is local only. Candidate API routes include /profiles/ privacy projection; inspect the live TLS config and create verified backups before any production change. No production connection or deployment was made.
+

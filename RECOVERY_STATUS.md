@@ -118,3 +118,8 @@ Profile responses now send no-store/nosniff. Latest local candidates are listed 
 ## Resume · local 0.4.41
 Owner Dispatch create/edit/delete is now transactionally audited. Root docs track the current source state. Continue remaining Intelligence Evolution scope; isolated migration/API verification, backup/rollback and production approval remain separate release gates.
 
+
+
+## Resume · local deployment prep 0.4.41
+A local-only API/site deployment-preparation package is available. It includes Nginx /profiles/ proxy route and checksums, excludes secret-looking files, and has not contacted production. Remaining release gates: isolated backend/database verification, exact current VPS backups, rollback rehearsal and separate owner approval.
+
