@@ -144,3 +144,6 @@ Website Nexus now receives shared authenticated SSE invalidations alongside nati
 
 ## Resume · local 0.4.49
 Removed the stale Desktop Releases version and stamped selected release versions into Desktop/API assembly metadata; the packaged Desktop assembly reports 0.4.49.0. Candidate package hashes are in CHANGELOG.md; shortcut/taskbar link target 0.4.49. Production remains unchanged.
+
+## Resume · local 0.4.50
+Updated Desktop and server public-source HTTP User-Agent values to carry the stamped release version, removing stale hard-coded versions. Candidate hashes are in CHANGELOG.md; shortcuts target 0.4.50. Production remains unchanged.

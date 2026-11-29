@@ -1,4 +1,4 @@
-param([string]$Version='0.4.6',[string]$LauncherVersion='auth-root-20261129-01')
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[string]$LauncherVersion='auth-root-20261129-01')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-build62/AstatRadon"

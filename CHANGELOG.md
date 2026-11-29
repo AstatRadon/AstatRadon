@@ -453,3 +453,10 @@
 - Desktop Releases now reads the installed version from the WinUI assembly metadata instead of the stale hard-coded 0.4.26 value. The portable build script stamps the requested semantic version into Desktop and API assembly/file/informational metadata.
 - Published assembly metadata reads `0.4.49.0`. Desktop/API archive SHA-256 `87FA69AEABD4EC53D24FB1F3333BA0FF10BC5A1D349C5967303BCECAA6D5B2FF`; Website candidate SHA-256 `CBA65070147993E95990607AFE22D16D50AA9822BF3F89A5B5FC0D9EF84F0CF1`; server-preparation ZIP SHA-256 `93C739759C55528CF56779C6111A7BDC92A3148BD864D24DF48516AE8438131A`.
 - Release build completed; shortcut/taskbar pin target 0.4.49. Tests/screens and production deployment were not performed.
+
+## 0.4.50 · current-version public-source requests · local candidate
+
+- Desktop and API public-intelligence HTTP User-Agent values now use the assembly version stamped by the release packager instead of stale hard-coded 0.4.6–0.4.24 strings. This applies to RIPEstat, RDAP/CT, CISA KEV, NVD, ThreatFox and URLhaus clients.
+- Desktop/API archive SHA-256 `699599A28F9541C2756AB344F5FC164BF262D6A524A99E6D11A6C8265703C4CA`; Website candidate SHA-256 `CD539C0F2D0EBD56145A4472EC243D1FD1F07DDD4CCF9E8B1718975383377E6E`; server-preparation package SHA-256 `8217E842BEA8FF088069E601F979507B6F940B4E3F255A9BF0015B6AD5F09573`.
+- Release build completed; shortcuts target 0.4.50. Tests/screens and production deployment were not performed.
+`Build-PortableRelease.ps1` now requires an explicit semantic version, preventing accidental fallback to the obsolete 0.4.6 package number.

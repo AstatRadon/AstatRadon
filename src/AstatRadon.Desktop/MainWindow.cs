@@ -33,6 +33,7 @@ namespace AstatRadon.Desktop;
 
 public sealed class MainWindow : Window
 {
+    private static string ProductUserAgent => $"AstatRadon/{typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "dev"}";
     private static readonly SemaphoreSlim AbuseChRequestGate = new(1, 1);
     private static DateTimeOffset lastAbuseChRequest = DateTimeOffset.MinValue;
     private static readonly SemaphoreSlim SourceVerificationGate = new(1, 1);
@@ -1575,7 +1576,7 @@ try {
         var value=input.Trim();
         if(!IPAddress.TryParse(value,out var address)||!IsPublicLookupHost(address.ToString()))throw new ArgumentException("Введите публичный IPv4 или IPv6 адрес; локальные и зарезервированные диапазоны не отправляются.");
         using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(10)};
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.9 public-intelligence-client");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " public-intelligence-client");
         var url="https://stat.ripe.net/data/network-info/data.json?resource="+Uri.EscapeDataString(address.ToString());
         using var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead);
         if(!response.IsSuccessStatusCode)throw new HttpRequestException("RIPEstat временно недоступен (HTTP "+(int)response.StatusCode+").");
@@ -1600,7 +1601,7 @@ try {
         var value=input.Trim();if(value.StartsWith("AS",StringComparison.OrdinalIgnoreCase))value=value[2..];
         if(!Regex.IsMatch(value,"^[0-9]{1,10}$",RegexOptions.CultureInvariant)||!uint.TryParse(value,out var asn)||asn is 0 or >4294967294)
             throw new ArgumentException("Введите номер автономной системы от AS1 до AS4294967294.");
-        using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(10)};client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.24 public-intelligence-client");
+        using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(10)};client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " public-intelligence-client");
         var url="https://stat.ripe.net/data/as-overview/data.json?resource=AS"+asn.ToString(System.Globalization.CultureInfo.InvariantCulture);
         using var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead);
         if(!response.IsSuccessStatusCode)throw new HttpRequestException("RIPEstat временно недоступен (HTTP "+(int)response.StatusCode+").");
@@ -1626,7 +1627,7 @@ try {
 
     private static async Task<string> SearchCertificatesAsync(string input)
     {
-        var host=ValidatePublicDomain(input);using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(12)};client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.6 public-intelligence-client");
+        var host=ValidatePublicDomain(input);using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(12)};client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " public-intelligence-client");
         var query=Uri.EscapeDataString("%."+host);using var response=await client.GetAsync("https://crt.sh/?q="+query+"&output=json",HttpCompletionOption.ResponseHeadersRead);if(!response.IsSuccessStatusCode)throw new HttpRequestException("Certificate Transparency временно недоступен (HTTP "+(int)response.StatusCode+").");using var doc=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000));var lines=new List<string>();
         foreach(var item in doc.RootElement.EnumerateArray().Take(200))
         {
@@ -1639,7 +1640,7 @@ try {
     private static async Task<string> SearchCisaKevAsync(string input)
     {
         var query=input.Trim();if(query.Length>120||query.Any(char.IsControl))throw new ArgumentException("Поиск ограничен 120 символами.");
-        using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(15)};client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.6 public-intelligence-client");
+        using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(15)};client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " public-intelligence-client");
         using var response=await client.GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",HttpCompletionOption.ResponseHeadersRead);if(!response.IsSuccessStatusCode)throw new HttpRequestException("Каталог CISA KEV недоступен (HTTP "+(int)response.StatusCode+").");using var json=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,5_000_000));if(!json.RootElement.TryGetProperty("vulnerabilities",out var rows))return "CISA KEV не вернул записи.";
         static string Read(JsonElement item,string name)=>item.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?value.GetString()??"":"";
         var results=rows.EnumerateArray().Where(x=>query.Length==0||new[]{"cveID","vendorProject","product","vulnerabilityName","shortDescription"}.Any(field=>Read(x,field).Contains(query,StringComparison.OrdinalIgnoreCase))).OrderByDescending(x=>Read(x,"dateAdded"),StringComparer.Ordinal).Take(25).Select(x=>$"{Read(x,"cveID")} · {Read(x,"dateAdded")} · {Read(x,"vendorProject")} / {Read(x,"product")}{Environment.NewLine}{Read(x,"shortDescription")}{Environment.NewLine}Ransomware campaign: {Read(x,"knownRansomwareCampaignUse")} · remediation due: {Read(x,"dueDate")}").ToArray();
@@ -1654,7 +1655,7 @@ try {
         var body = JsonSerializer.Serialize(new { query = "search_ioc", search_term = query, exact_match = true });
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://threatfox-api.abuse.ch/api/v1/");
         request.Headers.Add("Auth-Key", key);
-        request.Headers.UserAgent.ParseAdd("AstatRadon/0.4.6 (ThreatFox IOC lookup)");
+        request.Headers.UserAgent.ParseAdd(ProductUserAgent + " (ThreatFox IOC lookup)");
         request.Content = new StringContent(body, Encoding.UTF8, "application/json");
         var (code, bytes) = await SendAbuseChAsync(request);
         if (code is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new InvalidOperationException("ThreatFox отклонил ключ. Проверьте сохранённый Auth-Key.");
@@ -1689,7 +1690,7 @@ try {
         }
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
         request.Headers.Add("Auth-Key", key);
-        request.Headers.UserAgent.ParseAdd("AstatRadon/0.4.6 (URLhaus IOC lookup)");
+        request.Headers.UserAgent.ParseAdd(ProductUserAgent + " (URLhaus IOC lookup)");
         request.Content = new FormUrlEncodedContent(new Dictionary<string, string> { [field] = value });
         var (code, bytes) = await SendAbuseChAsync(request);
         if (code is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new InvalidOperationException("URLhaus отклонил ключ. Проверьте сохранённый Auth-Key.");
@@ -1740,7 +1741,7 @@ try {
         var query = input.Trim();
         if (query.Length is < 3 or > 120 || query.Any(char.IsControl)) throw new ArgumentException("Введите CVE ID или поисковую фразу длиной 3–120 символов.");
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.6 (NVD public CVE lookup)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " (NVD public CVE lookup)");
         var parameter = Regex.IsMatch(query, "^CVE-\\d{4}-\\d{4,}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
             ? "cveId=" + Uri.EscapeDataString(query.ToUpperInvariant())
             : "keywordSearch=" + Uri.EscapeDataString(query) + "&resultsPerPage=8";

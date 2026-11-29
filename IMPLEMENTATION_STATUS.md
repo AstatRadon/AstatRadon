@@ -350,3 +350,7 @@ Website and native Desktop now consume the same authenticated per-channel SSE ev
 ## 0.4.49 · truthful Desktop release version
 
 Desktop now derives the displayed release version from its assembly; the release packager stamps Desktop/API assembly metadata from the selected version. Packaged Desktop metadata is 0.4.49.0. Candidate hashes are in CHANGELOG.md; shortcuts point to 0.4.49. Build completed; no tests/screens or production changes.
+
+## 0.4.50 · versioned public-source requests
+
+Public-intelligence HTTP clients in Desktop/API identify themselves using the actual release version from assembly metadata. Desktop/API and companion candidates built; hashes are in CHANGELOG.md. Desktop shortcuts target 0.4.50. No tests/screens or production changes.

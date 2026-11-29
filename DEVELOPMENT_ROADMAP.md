@@ -33,3 +33,6 @@ Website Nexus синхронизирован с Desktop через общий а
 
 
 Desktop Releases now displays its assembly version; build outputs carry the selected version in assembly metadata. Local candidate: 0.4.49.
+
+
+Внешние HTTP-запросы Desktop/API используют версию из текущего релиза, а не устаревшие статические строки. Кандидат 0.4.50.
