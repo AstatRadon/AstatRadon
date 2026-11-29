@@ -68,6 +68,12 @@ try {
 
     $safeHealth=Invoke-RestMethod ($base+'api/health') -SkipCertificateCheck
     if($safeHealth.status -ne 'ready' -or $safeHealth.PSObject.Properties.Name -contains 'buildHash'){throw 'Public health check did not report readiness safely.'};Write-Output 'PASS public API health and information minimization'
+    $incidents=Invoke-RestMethod ($base+'status/incidents') -SkipCertificateCheck
+    if(@($incidents).Count -ne 0){throw 'Fixture database unexpectedly contains status incidents.'};Write-Output 'PASS status history is backend-backed'
+    $incidentWrite=Invoke-WebRequest ($base+'account/admin/status/incidents') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{component='API';status='Maintenance';title='Fixture';message='Test';startsAt=$null;endsAt=$null}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $incidentWrite 403 'Status incident management Owner-only'
+    $incidentResolve=Invoke-WebRequest ($base+'account/admin/status/incidents/1/resolve') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $incidentResolve 403 'Status incident resolution Owner-only'
 
     $channels=Invoke-WebRequest ($base+'community/channels') -SkipCertificateCheck -Headers $headers
     Assert-Status $channels 200 'Nexus channel list'

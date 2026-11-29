@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · Status incident history · 0.3.3 draft
+
+- Added shared public incident/maintenance history backed by PostgreSQL. Owner can publish and resolve incident records from the existing Control Center; each action enters Audit Logs.
+- Public System Status now renders real active and recent incident entries. API permissions verified; integration suite: 57 checks pass.
+- Production remains unchanged.
+
 ## 2026-11-29 · Safe public health check · 0.3.2 draft
 
 - Added `/api/health` with a real PostgreSQL connectivity check and no build/environment details for the public System Status page.

@@ -116,6 +116,19 @@ internal static class CommunityEndpoints
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);await using var cmd=db.CreateCommand("UPDATE astatradon.releases SET withdrawn_at=now() WHERE id=$1 AND withdrawn_at IS NULL");cmd.Parameters.AddWithValue(id);return await cmd.ExecuteNonQueryAsync(ct)==1?Results.NoContent():Results.NotFound();
         });
+        app.MapGet("/status/incidents",async(CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);await using var cmd=db.CreateCommand("SELECT id,component,status,title,message,starts_at,ends_at,created_at,resolved_at FROM astatradon.status_incidents ORDER BY starts_at DESC LIMIT 100");await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),component=rd.GetString(1),status=rd.GetString(2),title=rd.GetString(3),message=rd.GetString(4),startsAt=rd.GetDateTime(5),endsAt=rd.IsDBNull(6)?(DateTime?)null:rd.GetDateTime(6),createdAt=rd.GetDateTime(7),resolvedAt=rd.IsDBNull(8)?(DateTime?)null:rd.GetDateTime(8)});return Results.Ok(rows);
+        });
+        app.MapPost("/account/admin/status/incidents",async(HttpContext ctx,StatusIncidentRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);if(!ValidIncident(request))return Results.BadRequest();var starts=request.StartsAt??DateTimeOffset.UtcNow;
+            await using var cmd=db.CreateCommand("INSERT INTO astatradon.status_incidents(component,status,title,message,starts_at,ends_at,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id");cmd.Parameters.AddWithValue(request.Component);cmd.Parameters.AddWithValue(request.Status);cmd.Parameters.AddWithValue(request.Title!.Trim());cmd.Parameters.AddWithValue(request.Message!.Trim());cmd.Parameters.AddWithValue(starts);cmd.Parameters.AddWithValue((object?)request.EndsAt??DBNull.Value);cmd.Parameters.AddWithValue(actor.Value.Id);var id=(long)(await cmd.ExecuteScalarAsync(ct))!;await Audit(db,actor.Value.Id,$"incident:{id}","status.incident_created",request.Title.Trim(),ct);return Results.Created($"/status/incidents/{id}",new{id});
+        });
+        app.MapPut("/account/admin/status/incidents/{id:long}/resolve",async(HttpContext ctx,long id,StatusIncidentResolveRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();await using var cmd=db.CreateCommand("UPDATE astatradon.status_incidents SET resolved_by=$2,resolved_at=now() WHERE id=$1 AND resolved_at IS NULL");cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();await Audit(db,actor.Value.Id,$"incident:{id}","status.incident_resolved",request.Reason!.Trim(),ct);return Results.NoContent();
+        });
         app.MapGet("/community/channels", async (HttpContext ctx, CancellationToken ct) =>
         {
             if (db is null) return Results.StatusCode(503);
@@ -473,6 +486,7 @@ internal static class CommunityEndpoints
     private static bool OptionalLength(string? value,int max)=>value is null||value.Length<=max;
     private static bool ValidRoadmap(RoadmapWriteRequest r)=>r.Title?.Trim().Length is >=3 and <=140&&r.Description?.Trim().Length is >=1 and <=2000&&r.Category?.Trim().Length is >=2 and <=50&&new[]{"Planned","In Development","Testing","Released"}.Contains(r.Status,StringComparer.Ordinal)&&new[]{"Low","Normal","High"}.Contains(r.Priority,StringComparer.Ordinal);
     private static bool ValidRelease(ReleaseWriteRequest r)=>r.Version?.Trim().Length is >=1 and <=40&&new[]{"Stable","Beta"}.Contains(r.Channel,StringComparer.Ordinal)&&r.Title?.Trim().Length is >=3 and <=140&&r.Notes?.Trim().Length is >=1 and <=8000&&SafeReleaseUrl(r.DownloadUrl)&&r.Sha256 is not null&&System.Text.RegularExpressions.Regex.IsMatch(r.Sha256,"^[A-Fa-f0-9]{64}$")&&r.SizeBytes is >0 and <=4294967296&&r.MinOs?.Trim().Length is >=1 and <=80;
+    private static bool ValidIncident(StatusIncidentRequest r)=>new[]{"Website","Authentication","API","Community","Database","Email Service","Downloads","Platform"}.Contains(r.Component,StringComparer.Ordinal)&&new[]{"Operational","Degraded","Maintenance","Outage"}.Contains(r.Status,StringComparer.Ordinal)&&r.Title?.Trim().Length is >=3 and <=140&&r.Message?.Trim().Length is >=1 and <=2000&&(r.StartsAt is null||r.EndsAt is null||r.EndsAt>r.StartsAt);
     private static bool SafeReleaseUrl(string? value)=>value is not null&&((Uri.TryCreate(value,UriKind.Absolute,out var u)&&u.Scheme=="https"&&string.IsNullOrEmpty(u.UserInfo))||(value.StartsWith("/download/",StringComparison.Ordinal)&&!value.Contains("..")&&!value.Contains('\\')));
     private static async Task Audit(NpgsqlDataSource db,Guid actor,string target,string action,string reason,CancellationToken ct){await using var cmd=db.CreateCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,$2,$3)");cmd.Parameters.AddWithValue(actor);cmd.Parameters.AddWithValue(action);cmd.Parameters.AddWithValue($"{target} · {reason}");await cmd.ExecuteNonQueryAsync(ct);}
     private static string? Clean(string? value)=>string.IsNullOrWhiteSpace(value)?null:value.Trim();
@@ -509,3 +523,5 @@ internal sealed record ForumModerationRequest(bool Pinned,bool Locked,bool Delet
 internal sealed record ForumResolveRequest(string? Reason);
 internal sealed record RoadmapWriteRequest(string? Title,string? Description,string? Category,string Status,string Priority);
 internal sealed record ReleaseWriteRequest(string? Version,string Channel,string? Title,string? Notes,string? DownloadUrl,string? Sha256,long SizeBytes,string? MinOs);
+internal sealed record StatusIncidentRequest(string Component,string Status,string? Title,string? Message,DateTimeOffset? StartsAt,DateTimeOffset? EndsAt);
+internal sealed record StatusIncidentResolveRequest(string? Reason);

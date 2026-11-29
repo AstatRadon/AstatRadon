@@ -219,6 +219,14 @@ if (args.Contains("--migrate"))
             sha256 text NOT NULL CHECK(sha256 ~ '^[A-Fa-f0-9]{64}$'), size_bytes bigint NOT NULL CHECK(size_bytes BETWEEN 1 AND 4294967296),
             min_os text NOT NULL CHECK(length(min_os) BETWEEN 1 AND 80), published_at timestamptz, withdrawn_at timestamptz,
             created_by uuid NOT NULL REFERENCES astatradon.accounts(id), created_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS astatradon.status_incidents (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, component text NOT NULL CHECK(component IN ('Website','Authentication','API','Community','Database','Email Service','Downloads','Platform')),
+            status text NOT NULL CHECK(status IN ('Operational','Degraded','Maintenance','Outage')),
+            title text NOT NULL CHECK(length(title) BETWEEN 3 AND 140), message text NOT NULL CHECK(length(message) BETWEEN 1 AND 2000),
+            starts_at timestamptz NOT NULL DEFAULT now(), ends_at timestamptz,
+            created_by uuid NOT NULL REFERENCES astatradon.accounts(id), created_at timestamptz NOT NULL DEFAULT now(),
+            resolved_by uuid REFERENCES astatradon.accounts(id), resolved_at timestamptz);
+        CREATE INDEX IF NOT EXISTS status_incidents_created ON astatradon.status_incidents(created_at DESC);
         CREATE TABLE IF NOT EXISTS astatradon.academy_completions (
             account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             course text NOT NULL, score integer NOT NULL CHECK(score BETWEEN 0 AND 100),
