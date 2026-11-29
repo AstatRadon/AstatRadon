@@ -207,7 +207,7 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
-        const string currentVersion = "0.4.9";
+        const string currentVersion = "0.4.10";
         Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
@@ -924,26 +924,26 @@ public sealed class MainWindow : Window
         var authorization = new CheckBox { Content = "Подтверждаю, что владею целью или имею явное разрешение на сетевую проверку", Foreground = Brush("#FBBF24"), Visibility = Visibility.Collapsed };
         body.Children.Add(authorization);
         var output = new TextBox { PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; body.Children.Add(output);
-        Card("Внешние IOC-источники", "При запросе выбранный индикатор передаётся URLhaus или ThreatFox. Не отправляйте внутренние адреса, секреты или данные, которыми нельзя делиться с провайдером.");
+        Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");
         var urlhausReady = HasCredential(CredentialResource("URLhaus"));
         var threatFoxReady = HasCredential(CredentialResource("ThreatFox"));
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
         {
-            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · локальный анализ", "recon.ip", "Установлено"), ("ASN Lookup", null, "Coming Soon"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh (best effort)", "cert.search", "Установлено · CT"), ("Public Profile Research", null, "Coming Soon"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
+            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · RIPEstat routing", "ripe.ip", "Установлено · публичный RIPEstat"), ("ASN Lookup · RIPEstat", "ripe.ip", "Установлено · публичный RIPEstat"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh (best effort)", "cert.search", "Установлено · CT"), ("Public Profile Research", null, "Coming Soon"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
             ["Digital Investigations"] = [("Case Manager · локально", "case.manager", "Установлено · локально"), ("Evidence Vault · локально", "evidence.vault", "Установлено · локально"), ("Link Graph · локальные заметки", "link.graph", "Установлено · локально"), ("Timeline Builder · локально", "timeline.local", "Установлено · локально"), ("Entity Manager · локально", "entities.local", "Установлено · локально"), ("Research Notes · локально", "research.notes", "Установлено · локально"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
-            ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit · explicit ports", "port.audit", "Установлено · только по разрешению"), ("Ping Monitor · 4 пробы", "ping.monitor", "Установлено · локально"), ("Traceroute · до 20 переходов", "network.trace", "Установлено · локально"), ("Service Inspector", null, "Coming Soon")],
+            ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit · explicit ports", "port.audit", "Установлено · только по разрешению"), ("Service Inspector · banner read only", "service.inspect", "Установлено · явное разрешение"), ("Ping Monitor · 4 пробы", "ping.monitor", "Установлено · локально"), ("Traceroute · до 20 переходов", "network.trace", "Установлено · локально")],
             ["Web Security"] = [("HTTP Inspector · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Security Headers", "headers.inspect", "Установлено · ручной ввод"), ("TLS Inspector · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Cookie Analyzer", "cookies.inspect", "Установлено · ручной ввод"), ("URL Analyzer", "url.inspect", "Установлено"), ("Web Configuration Audit", "web.audit", "Установлено · с разрешением")],
             ["Digital Forensics"] = [("File Hash Analyzer · SHA-256", "file.hash", "Установлено"), ("File Signature Inspector", "file.signature", "Установлено"), ("EXIF Inspector · JPEG", "file.exif", "Установлено"), ("Log Analyzer", "analyze", "Установлено"), ("Evidence Verification · Vault", "evidence.verify", "Установлено · локально")],
             ["Threat Intelligence"] = [("IOC Lookup · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("IP Reputation · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Domain Reputation · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("URL Reputation · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Hash Reputation · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("CVE Explorer · NVD", "cve.search", "Установлено · NVD"), ("Threat Feed Viewer · CISA KEV", "kev.feed", "Установлено · CISA")],
             ["Cryptography"] = [("Password Generator · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Base64 Encode", "base64.encode", "Установлено"), ("Base64 Decode", "base64.decode", "Установлено"), ("UUID Generator", "uuid", "Установлено"), ("Encoding Inspector", "utf8", "Установлено")],
-            ["System Security"] = [("System Information", "system.info", "Установлено"), ("Process Inspector", "system.processes", "Установлено"), ("Local Security Audit", null, "Coming Soon"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs", null, "Coming Soon")],
+            ["System Security"] = [("System Information", "system.info", "Установлено"), ("Process Inspector", "system.processes", "Установлено"), ("Local Security Audit", null, "Coming Soon"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs · выбранный локальный файл", "logs.file", "Установлено · локально")],
             ["Developer Utilities"] = [("JSON Formatter", "json.pretty", "Установлено"), ("XML Formatter", "xml.pretty", "Установлено"), ("Regex Tester", "regex.test", "Установлено"), ("Timestamp Converter", "timestamp.convert", "Установлено"), ("Code Templates", "code.template", "Установлено"), ("Text Analyzer", "analyze", "Установлено"), ("URL Encode", "url.encode", "Установлено"), ("URL Decode", "url.decode", "Установлено")]
         };
         var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         var favorites = new HashSet<string>((await localStore.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
         var recent = (await localStore.GetSettingAsync("arsenal:recent") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
         string Key((string Label, string? Id, string State) item) => (category.SelectedItem?.ToString() ?? "OSINT Intelligence") + "::" + item.Label;
-        bool RequiresAuthorization(string? id) => id is "port.audit" or "http.inspect" or "tls.inspect" or "web.audit" or "ping.monitor" or "network.trace";
+        bool RequiresAuthorization(string? id) => id is "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or "web.audit" or "ping.monitor" or "network.trace";
         Button? favoriteButton = null;
         favoriteButton = Button("☆ Избранное", async () =>
         {
@@ -975,7 +975,10 @@ public sealed class MainWindow : Window
                     "tls.inspect" => "Hostname цели и тот же разрешённый hostname, по одной строке",
                     "web.audit" => "Hostname цели и тот же разрешённый hostname, по одной строке",
                     "port.audit" => "Hostname/IP, затем явный список TCP-портов через запятую",
+                    "service.inspect" => "Hostname/IP, затем явный список TCP-портов (максимум 16); сетевой payload не отправляется",
                     "ping.monitor" or "network.trace" => "Один IP-адрес или hostname, на проверку которого есть разрешение",
+                    "ripe.ip" => "Публичный IP-адрес; он будет отправлен в RIPEstat",
+                    "logs.file" => "Выберите локальный .log, .txt или .csv до 5 МиБ; строки не загружаются в сеть",
                     _ => "Входные данные"
                 };
                 if (favoriteButton is not null) favoriteButton.Content = favorites.Contains(Key(tuple)) ? "★ В избранном" : "☆ Избранное";
@@ -1020,10 +1023,21 @@ public sealed class MainWindow : Window
                         _ => $"Имя: {file.Name}\nРасширение: {fileInfo.Extension}\nРазмер: {fileInfo.Length:N0} байт\nСоздан: {fileInfo.CreationTimeUtc:O}\nИзменён: {fileInfo.LastWriteTimeUtc:O}\nSHA-256: {hash}"
                     };
                 }
+                else if (entry.Item2 == "logs.file")
+                {
+                    var picker = new FileOpenPicker(); foreach (var extension in new[] { ".log", ".txt", ".csv" }) picker.FileTypeFilter.Add(extension);
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this)); var file = await picker.PickSingleFileAsync(); if (file is null) return;
+                    var info = new FileInfo(file.Path); if (info.Length > 5L * 1024 * 1024) throw new InvalidDataException("Лимит локального журнала — 5 МиБ.");
+                    var text = await File.ReadAllTextAsync(file.Path); var lines = text.Split('\n');
+                    static int Count(string source, string pattern) => Regex.Matches(source, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250)).Count;
+                    output.Text = $"Локальный журнал: {file.Name}\nСтрок: {lines.Length:N0}\nРазмер: {info.Length:N0} байт\nCritical/Fatal: {Count(text, @"\b(critical|fatal|emergency|alert)\b")}\nErrors: {Count(text, @"\b(error|err|failed|failure)\b")}\nWarnings: {Count(text, @"\b(warn|warning)\b")}\nПустых строк: {lines.Count(string.IsNullOrWhiteSpace):N0}\nАнализ выполнялся локально. Содержимое и отдельные строки не показаны и не отправлены.";
+                }
                 else if (entry.Item2 == "cve.search")
                     output.Text = await SearchNvdAsync(input.Text);
                 else if (entry.Item2 == "rdap.lookup")
                     output.Text = await SearchRdapAsync(input.Text);
+                else if (entry.Item2 == "ripe.ip")
+                    output.Text = await SearchRipeNetworkAsync(input.Text);
                 else if (entry.Item2 == "cert.search")
                     output.Text = await SearchCertificatesAsync(input.Text);
                 else if (entry.Item2 == "kev.feed")
@@ -1038,6 +1052,8 @@ public sealed class MainWindow : Window
                     output.Text = await TraceRouteAsync(input.Text);
                 else if (entry.Item2 == "port.audit")
                     output.Text = await AuthorizedPortAuditAsync(input.Text);
+                else if (entry.Item2 == "service.inspect")
+                    output.Text = await InspectAuthorizedServicesAsync(input.Text);
                 else if (entry.Item2 == "http.inspect")
                     output.Text = await App.Services.GetRequiredService<AuthorizedHttpHeaderChecker>().InspectAsync(input.Text);
                 else if (entry.Item2 == "tls.inspect")
@@ -1060,7 +1076,7 @@ public sealed class MainWindow : Window
                 }
                 var key = Key(entry); recent.Remove(key); recent.Insert(0, key); if (recent.Count > 20) recent.RemoveRange(20, recent.Count - 20);
                 await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent));
-                status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
+                status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "service.inspect" => "Готово · только явные порты", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
             }
             catch (Exception ex) { status.Text = "Ошибка: " + Safe(ex.Message); }
         }));
@@ -1173,6 +1189,35 @@ public sealed class MainWindow : Window
         return $"Ограниченный TCP-аудит · {host} ({address}) · {ports.Length} указанных портов · запросы ограничены до 4 одновременно\n" + string.Join("\n", results);
     }
 
+    private static async Task<string> InspectAuthorizedServicesAsync(string input)
+    {
+        var lines=input.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
+        if(lines.Length!=2)throw new ArgumentException("Первая строка — hostname/IP, вторая — явные TCP-порты через запятую.");
+        var host=lines[0];if(host.Length>253||host.Any(char.IsWhiteSpace))throw new ArgumentException("Некорректный hostname/IP.");
+        var ports=lines[1].Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x=>int.TryParse(x,out var n)?n:0).Distinct().ToArray();
+        if(ports.Length is <1 or >16||ports.Any(p=>p is <1 or >65535))throw new ArgumentException("Укажите от 1 до 16 явных TCP-портов.");
+        IPAddress[] addresses=IPAddress.TryParse(host,out var parsed)?[parsed]:await Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(4));
+        var address=addresses.FirstOrDefault(x=>x.AddressFamily==AddressFamily.InterNetwork)??addresses.FirstOrDefault()??throw new InvalidOperationException("Имя не разрешилось в IP-адрес.");
+        var gate=new SemaphoreSlim(4,4);
+        var results=await Task.WhenAll(ports.Order().Select(async port=>
+        {
+            await gate.WaitAsync();
+            try
+            {
+                using var client=new TcpClient(address.AddressFamily);await client.ConnectAsync(address,port).WaitAsync(TimeSpan.FromMilliseconds(900));
+                using var timeout=new CancellationTokenSource(TimeSpan.FromMilliseconds(900));var buffer=new byte[512];
+                try{var read=await client.GetStream().ReadAsync(buffer.AsMemory(),timeout.Token);if(read==0)return $"TCP/{port}: соединено; сервер не прислал приветствие.";var banner=Encoding.ASCII.GetString(buffer,0,read);banner=new string(banner.Where(c=>c=='\t'||c=='\r'||c=='\n'||c>=32&&c<=126).Take(220).ToArray()).Trim();return $"TCP/{port}: соединено; начальный баннер: {(banner.Length==0?"нечитаемый/пустой":banner)}";}
+                catch(OperationCanceledException){return $"TCP/{port}: соединено; баннер не получен за 900 мс.";}
+                catch(IOException){return $"TCP/{port}: соединено; баннер недоступен.";}
+            }
+            catch(TimeoutException){return $"TCP/{port}: тайм-аут/фильтрация.";}
+            catch(SocketException ex){return $"TCP/{port}: {(ex.SocketErrorCode==SocketError.ConnectionRefused?"закрыт":"недоступен · "+ex.SocketErrorCode)}";}
+            finally{gate.Release();}
+        }));
+        gate.Dispose();
+        return $"Service Inspector · {host} ({address}) · только явные порты · сетевые данные не отправлялись; выполнены TCP connect/read · проверка подтверждена владельцем/оператором\n"+string.Join("\n",results);
+    }
+
     private static string RunRegexTest(string input)
     {
         var separator = input.IndexOf('\n');
@@ -1227,6 +1272,31 @@ public sealed class MainWindow : Window
         var host=input.Trim().TrimEnd('.').ToLowerInvariant();
         if(host.Length>253||!host.Contains('.')||IPAddress.TryParse(host,out _)||host.Split('.').Last().Length<2||Regex.IsMatch(host,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||host.Split('.').Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)))throw new ArgumentException("Введите корректный публичный домен.");
         return host;
+    }
+
+    private static async Task<string> SearchRipeNetworkAsync(string input)
+    {
+        var value=input.Trim();
+        if(!IPAddress.TryParse(value,out var address)||!IsPublicLookupHost(address.ToString()))throw new ArgumentException("Введите публичный IPv4 или IPv6 адрес; локальные и зарезервированные диапазоны не отправляются.");
+        using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(10)};
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.9 public-intelligence-client");
+        var url="https://stat.ripe.net/data/network-info/data.json?resource="+Uri.EscapeDataString(address.ToString());
+        using var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead);
+        if(!response.IsSuccessStatusCode)throw new HttpRequestException("RIPEstat временно недоступен (HTTP "+(int)response.StatusCode+").");
+        using var document=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000));var root=document.RootElement;
+        var status=root.TryGetProperty("status",out var statusNode)&&statusNode.ValueKind==JsonValueKind.String?statusNode.GetString():null;
+        if(status is not null&&!string.Equals(status,"ok",StringComparison.OrdinalIgnoreCase))throw new HttpRequestException("RIPEstat сообщил, что сетевые данные сейчас недоступны.");
+        if(!root.TryGetProperty("data",out var data)||data.ValueKind!=JsonValueKind.Object)throw new InvalidDataException("RIPEstat вернул неполный ответ.");
+        var prefix=data.TryGetProperty("prefix",out var prefixNode)&&prefixNode.ValueKind==JsonValueKind.String?prefixNode.GetString():null;
+        var asns=new List<string>();
+        if(data.TryGetProperty("asns",out var asnNodes)&&asnNodes.ValueKind==JsonValueKind.Array)
+            foreach(var item in asnNodes.EnumerateArray().Take(16))
+            {
+                string? number=item.ValueKind==JsonValueKind.Number?item.ToString():item.ValueKind==JsonValueKind.String?item.GetString():item.ValueKind==JsonValueKind.Object&&item.TryGetProperty("asn",out var n)?n.ToString():null;
+                string? holder=item.ValueKind==JsonValueKind.Object&&item.TryGetProperty("holder",out var h)&&h.ValueKind==JsonValueKind.String?h.GetString():null;
+                if(!string.IsNullOrWhiteSpace(number))asns.Add("AS"+number+(string.IsNullOrWhiteSpace(holder)?"":" · "+holder[..Math.Min(holder.Length,160)]));
+            }
+        return $"Источник: RIPEstat · RIS routing data\nЗапрошенный IP: {address}\nОбъявленный префикс: {prefix??"не найден"}\nASN: {(asns.Count==0?"не найден":string.Join("; ",asns))}\nЭто сведения о маршрутизации, не геолокация и не атрибуция владельца адреса. Запрос отправлен RIPEstat.";
     }
 
     private static async Task<string> SearchRdapAsync(string input)

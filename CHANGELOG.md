@@ -233,3 +233,10 @@
 - Release catalog now supports Stable, Beta and Experimental in the backend migration and Owner Control Center. Website can filter channels. Native WinUI adds a release page that lists real published metadata, checks whether a newer Stable exists, shows SHA-256 and opens HTTPS downloads; no automatic installation occurs before signed-package verification exists.
 - Desktop: `artifacts/AstatRadon-0.4.9-win-x64.zip`, SHA-256 `520E7C1150EC21BE82421CBC38A4929A7DA9DD3AAE58FCE17672EE2F28567F7D`. Website: `artifacts/AstatRadon-Website-0.4.9-candidate.zip`, SHA-256 `7E72DFF09A788BAA6DD64B537B9575E6D3FC28C587BADCE2BBA6F6D8C4C49F77`. Build45 completed; the one Desktop shortcut and current taskbar pin target this launcher.
 - No tests, screen interaction, database migration or production publication were performed.
+
+## 0.4.10 · local candidate
+
+- Native OSINT adds IP prefix/announcing ASN lookup via RIPEstat Network Info. The app validates public IPv4/IPv6 targets, bounds response size, returns only prefix/ASN fields, and explicitly labels the result as routing evidence rather than geolocation or attribution. See [RIPE NCC Network Info](https://stat.ripe.net/docs/data-api/api-endpoints/network-info.html).
+- Native System Security adds local `.log`, `.txt`, and `.csv` severity counts (5 MiB cap; no log lines displayed or uploaded). Network Security adds an explicit-port service inspector that requires per-run authorization and reads at most a small greeting without sending protocol payloads.
+- Desktop `artifacts/AstatRadon-0.4.10-win-x64.zip`, SHA-256 `25C1A27C567D886FC163AD470A1D4C8ACF523860B498DAC040F25FC1C7D02AFA`; website candidate `artifacts/AstatRadon-Website-0.4.10-candidate.zip`, SHA-256 `8FB0775AB21B79EBB189AC3FCCACFC0C714119FFFFE86AE922DAD77609AE4EE2`. Build46 completed; Desktop shortcut and taskbar pin target the new launcher.
+- No tests, screen interaction or production deployment.
