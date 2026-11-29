@@ -108,6 +108,26 @@ try {
     $forgot=Invoke-WebRequest ($base+'auth/forgot') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body '{"email":"no-such-account@example.test"}'
     Assert-Status $forgot 202 'Password recovery generic response'
 
+    $forumTopic=Invoke-RestMethod ($base+'forum/topics') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='Research';title='Forum integration '+$suffix;body='Fixture topic body'}|ConvertTo-Json)
+    if(!$forumTopic.id){throw 'Forum topic create returned no id.'};Write-Output 'PASS forum topic creation'
+    $forumList=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $headers
+    if(!(@($forumList)|Where-Object {$_.id -eq $forumTopic.id -and $_.own})){throw 'Forum topic missing from own filtered list.'};Write-Output 'PASS forum topic search and list'
+    $forumOther=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $otherHeaders
+    if(!(@($forumOther)|Where-Object {$_.id -eq $forumTopic.id -and $_.author -eq $username})){throw 'Shared forum topic was not visible to other members.'};Write-Output 'PASS shared forum topic visibility'
+    $forumReply=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/posts') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body='Member response fixture'}|ConvertTo-Json)
+    Assert-Status $forumReply 201 'Forum reply create'
+    $forumSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)
+    Assert-Status $forumSubscribe 204 'Forum topic subscription'
+    $forumReport=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/reports') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='fixture report'}|ConvertTo-Json)
+    Assert-Status $forumReport 202 'Forum report submission'
+    $forumReportId=($forumReport.Content|ConvertFrom-Json).id
+    $forumQueue=Invoke-WebRequest ($base+'account/admin/forum/reports') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $forumQueue 403 'Forum report queue role enforcement'
+    $forumResolveDenied=Invoke-WebRequest ($base+'account/admin/forum/reports/'+$forumReportId) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $forumResolveDenied 403 'Forum report resolution role enforcement'
+    $forumModDenied=Invoke-WebRequest ($base+'account/admin/forum/topics/'+$forumTopic.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{pinned=$false;locked=$true;deleted=$false;reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $forumModDenied 403 'Forum moderation role enforcement'
+
     $ticket=Invoke-RestMethod ($base+'support/tickets') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='Technical';subject='Integration support fixture '+$suffix;body='Initial support message'}|ConvertTo-Json)
     if(!$ticket.id){throw 'Support ticket create returned no id.'};Write-Output 'PASS support ticket create'
     $ticketList=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $headers
@@ -162,6 +182,6 @@ try {
 finally {
     if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
-    try {Invoke-Sql "DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
+    try {Invoke-Sql "DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
     Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute -ErrorAction SilentlyContinue
 }

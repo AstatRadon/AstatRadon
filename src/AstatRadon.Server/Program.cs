@@ -187,6 +187,26 @@ if (args.Contains("--migrate"))
             sha256 bytea NOT NULL CHECK(octet_length(sha256)=32),
             content bytea NOT NULL CHECK(octet_length(content) BETWEEN 1 AND 131072),
             created_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS astatradon.forum_topics (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, author uuid NOT NULL REFERENCES astatradon.accounts(id),
+            category text NOT NULL CHECK(category IN ('Research','Questions','Tools','Security','Community')),
+            title text NOT NULL CHECK(length(title) BETWEEN 4 AND 140), body text NOT NULL CHECK(length(body) BETWEEN 1 AND 12000),
+            pinned boolean NOT NULL DEFAULT false, locked boolean NOT NULL DEFAULT false, deleted_at timestamptz,
+            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS astatradon.forum_posts (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, topic bigint NOT NULL REFERENCES astatradon.forum_topics(id) ON DELETE CASCADE,
+            author uuid NOT NULL REFERENCES astatradon.accounts(id), body text NOT NULL CHECK(length(body) BETWEEN 1 AND 8000),
+            deleted_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), edited_at timestamptz);
+        CREATE INDEX IF NOT EXISTS forum_topics_updated_idx ON astatradon.forum_topics(pinned DESC,updated_at DESC) WHERE deleted_at IS NULL;
+        CREATE INDEX IF NOT EXISTS forum_posts_topic_idx ON astatradon.forum_posts(topic,created_at) WHERE deleted_at IS NULL;
+        CREATE TABLE IF NOT EXISTS astatradon.forum_subscriptions (
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            topic bigint NOT NULL REFERENCES astatradon.forum_topics(id) ON DELETE CASCADE, created_at timestamptz NOT NULL DEFAULT now(),
+            PRIMARY KEY(account,topic));
+        CREATE TABLE IF NOT EXISTS astatradon.forum_reports (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, reporter uuid NOT NULL REFERENCES astatradon.accounts(id),
+            topic bigint NOT NULL REFERENCES astatradon.forum_topics(id) ON DELETE CASCADE, reason text NOT NULL CHECK(length(reason) BETWEEN 3 AND 500),
+            created_at timestamptz NOT NULL DEFAULT now(), resolved_by uuid REFERENCES astatradon.accounts(id), resolved_at timestamptz);
         CREATE TABLE IF NOT EXISTS astatradon.academy_completions (
             account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             course text NOT NULL, score integer NOT NULL CHECK(score BETWEEN 0 AND 100),

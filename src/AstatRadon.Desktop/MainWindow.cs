@@ -23,7 +23,7 @@ namespace AstatRadon.Desktop;
 
 public sealed class MainWindow : Window
 {
-    private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Nexus", "Dispatch", "Identity", "Academy", "Achievements", "Plans", "Support", "GitHub", "Settings", "Moderation"];
+    private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Nexus", "Forum", "Dispatch", "Identity", "Academy", "Achievements", "Plans", "Support", "GitHub", "Settings", "Moderation"];
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
     private readonly CommunityApiClient api;
@@ -114,6 +114,7 @@ public sealed class MainWindow : Window
         switch (page)
         {
             case "Nexus": if (RequireAccount()) BuildNexus(); break;
+            case "Forum": if (RequireAccount()) _ = BuildForumAsync(); break;
             case "Dispatch": if (RequireAccount()) _ = BuildDispatchAsync(); break;
             case "Identity": if (RequireAccount()) _ = BuildIdentityAsync(); break;
             case "Arsenal": _ = BuildArsenalAsync(); break;
@@ -311,6 +312,45 @@ public sealed class MainWindow : Window
             await LoadMessages(false);
         }
         catch (Exception ex) { status.Text = "Nexus недоступен: " + Explain(ex); }
+    }
+
+    private async Task BuildForumAsync()
+    {
+        Card("ASTAT Forum", "Общие темы, ответы, поиск и подписки связаны с тем же аккаунтом и PostgreSQL, что и сайт.");
+        var query=new TextBox{Width=260,PlaceholderText="Поиск по темам"};var category=new ComboBox{Width=190,PlaceholderText="Все категории"};var results=new StackPanel{Spacing=8};
+        foreach(var value in new[]{"Все категории","Research","Questions","Tools","Security","Community"})category.Items.Add(value);category.SelectedIndex=0;
+        var toolbar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};toolbar.Children.Add(query);toolbar.Children.Add(category);toolbar.Children.Add(Button("Обновить",async()=>await LoadTopics()));toolbar.Children.Add(Button("Новая тема",async()=>await CreateTopic()));body.Children.Add(toolbar);body.Children.Add(results);
+        async Task LoadTopics()
+        {
+            results.Children.Clear();try
+            {
+                var selectedCategory=category.SelectedItem?.ToString();var rows=await api.GetForumTopicsAsync(query.Text,selectedCategory=="Все категории"?null:selectedCategory);
+                foreach(var topic in rows)
+                {
+                    var card=new StackPanel{Spacing=5};var summary=new TextBlock{Text=$"{(topic.Pinned?"◆ ":"")}{topic.Category} · {topic.Author} · #{topic.AstatId:D15} · {topic.Replies} ответов · {topic.UpdatedAt.LocalDateTime:g}",Foreground=Brush("#9A9EAA"),TextWrapping=TextWrapping.Wrap};
+                    card.Children.Add(new TextBlock{Text=topic.Title,FontSize=17,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Foreground=Brush("#F2F4F8"),TextWrapping=TextWrapping.Wrap});card.Children.Add(summary);card.Children.Add(new TextBlock{Text=topic.Body,Foreground=Brush("#C1C5CF"),TextWrapping=TextWrapping.Wrap,MaxLines=4});
+                    card.Children.Add(Button("Открыть тему",async()=>await OpenTopic(topic,card)));results.Children.Add(new Border{Child=card,Background=Brush("#111217"),BorderBrush=Brush("#292B35"),BorderThickness=new Thickness(1),Padding=new Thickness(14)});
+                }
+                if(rows.Count==0)Card("Темы не найдены","Создайте первую тему или измените фильтр.");
+            }
+            catch(Exception ex){Card("Форум пока недоступен",Safe(ex.Message));}
+        }
+        async Task CreateTopic()
+        {
+            var selectedCategory=await Prompt("Категория: Research, Questions, Tools, Security или Community","Research");if(selectedCategory is null)return;
+            var title=await Prompt("Заголовок темы","");if(string.IsNullOrWhiteSpace(title))return;var text=await Prompt("Текст темы","");if(string.IsNullOrWhiteSpace(text))return;
+            try{await api.CreateForumTopicAsync(selectedCategory,title,text);await LoadTopics();}catch(Exception ex){Card("Не удалось создать тему",Safe(ex.Message));}
+        }
+        async Task OpenTopic(ForumTopicDto topic,StackPanel card)
+        {
+            card.Children.Add(new TextBlock{Text="Ответы",FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Foreground=Brush("#FF7548")});
+            try{foreach(var post in await api.GetForumPostsAsync(topic.Id))card.Children.Add(new TextBlock{Text=$"{post.Author} · #{post.AstatId:D15} · {post.CreatedAt.LocalDateTime:g}\n{post.Body}",TextWrapping=TextWrapping.Wrap,Foreground=Brush("#D5D8E0")});}catch{}
+            card.Children.Add(Button(topic.Subscribed?"Отписаться":"Следить за темой",async()=>{try{await api.SubscribeForumTopicAsync(topic.Id,!topic.Subscribed);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
+            if(!topic.Locked)card.Children.Add(Button("Ответить",async()=>{var text=await Prompt("Ответ","");if(string.IsNullOrWhiteSpace(text))return;try{await api.PostForumReplyAsync(topic.Id,text);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
+            card.Children.Add(Button("Пожаловаться",async()=>{var reason=await Prompt("Причина жалобы","");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ReportForumTopicAsync(topic.Id,reason);status.Text="Жалоба отправлена модераторам.";}catch(Exception ex){status.Text=Safe(ex.Message);}}));
+            if(vm.IsOwner||vm.CanManageRoles||vm.ProfileRoleName.Contains("модератор",StringComparison.OrdinalIgnoreCase))card.Children.Add(Button(topic.Locked?"Открыть тему":"Закрыть тему",async()=>{try{await api.ModerateForumTopicAsync(topic.Id,topic.Pinned,!topic.Locked,false,"Moderation from Desktop");await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
+        }
+        query.TextChanged+=async(_,_)=>await LoadTopics();category.SelectionChanged+=async(_,_)=>await LoadTopics();await LoadTopics();
     }
 
     private async Task LoadMessages(bool older)
@@ -586,7 +626,12 @@ public sealed class MainWindow : Window
     private async Task BuildModerationAsync()
     {
         if (!vm.IsOwner && !vm.CanManageRoles && !vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) { Card("Доступ ограничен", "Очередь модерации доступна ролям Moderator, Admin и Owner."); return; }
-        try { var reports = await api.GetReportsAsync(); foreach (var r in reports) Card($"Жалоба #{r.Id} • #{r.MessageId} • #{r.Channel}", $"Причина: {r.Reason}\n{r.Body}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}"); if (reports.Count == 0) Card("Очередь пуста", "Новых жалоб нет."); }
+        try
+        {
+            var reports=await api.GetReportsAsync();foreach(var r in reports)Card($"Жалоба чата #{r.Id} • #{r.MessageId} • {r.Channel}",$"Причина: {r.Reason}\n{r.Body}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");
+            var forumReports=await api.GetForumReportsAsync();foreach(var r in forumReports){Card($"Форум • жалоба #{r.Id} • тема #{r.TopicId}",$"{r.Title}\nПричина: {r.Reason}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу",async()=>{try{await api.ResolveForumReportAsync(r.Id,"Reviewed in Desktop moderation");page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
+            if(reports.Count==0&&forumReports.Count==0)Card("Очередь пуста","Новых жалоб нет.");
+        }
         catch (Exception ex) { Card("Модерация недоступна", Safe(ex.Message)); }
     }
 

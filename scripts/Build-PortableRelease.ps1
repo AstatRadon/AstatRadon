@@ -1,7 +1,7 @@
-param([string]$Version='0.2.9',[string]$LauncherVersion='auth-root-20261129-01')
+param([string]$Version='0.3.0',[string]$LauncherVersion='auth-root-20261129-01')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
-$package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-build09/AstatRadon"
+$package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-build10c/AstatRadon"
 if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
 New-Item -ItemType Directory -Path $package -Force | Out-Null
 $desktopTarget=Join-Path $package 'artifacts/owner-profile/desktop'
@@ -53,6 +53,6 @@ AstatRadon $Version · Intelligence Desktop
 Чтобы обновиться, распакуйте новый архив в отдельную папку и запустите AstatRadon.exe.
 "@ | Set-Content -LiteralPath (Join-Path $package 'README-START.txt') -Encoding utf8
 $archive=Join-Path $root "artifacts/AstatRadon-$Version-win-x64.zip"
-Compress-Archive -Path (Join-Path $package '*') -DestinationPath $archive -CompressionLevel Optimal
+Compress-Archive -Path (Join-Path $package '*') -DestinationPath $archive -CompressionLevel Optimal -Force
 Get-FileHash -LiteralPath $archive -Algorithm SHA256 | Select-Object Algorithm,Hash,Path
 

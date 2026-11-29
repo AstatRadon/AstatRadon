@@ -34,6 +34,60 @@ internal static class CommunityEndpoints
 
     public static void Map(WebApplication app, NpgsqlDataSource? db, Guid? ownerAccountId)
     {
+        app.MapGet("/forum/topics", async (HttpContext ctx,string? q,string? category,int? limit,CancellationToken ct) =>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            if(category is not null&&!new[]{"Research","Questions","Tools","Security","Community"}.Contains(category,StringComparer.Ordinal))return Results.BadRequest();
+            var query=string.IsNullOrWhiteSpace(q)?null:q.Trim();if(query?.Length>100)return Results.BadRequest();var take=Math.Clamp(limit??30,1,50);
+            await using var cmd=db.CreateCommand("""
+                SELECT t.id,t.category,t.title,t.body,t.pinned,t.locked,t.created_at,t.updated_at,a.name,a.public_id,a.role,
+                (SELECT count(*) FROM astatradon.forum_posts p WHERE p.topic=t.id AND p.deleted_at IS NULL),
+                EXISTS(SELECT 1 FROM astatradon.forum_subscriptions fs WHERE fs.topic=t.id AND fs.account=$1),t.author=$1
+                FROM astatradon.forum_topics t JOIN astatradon.accounts a ON a.id=t.author
+                WHERE t.deleted_at IS NULL AND ($2::text IS NULL OR t.category=$2) AND ($3::text IS NULL OR t.title ILIKE '%'||$3||'%' OR t.body ILIKE '%'||$3||'%')
+                ORDER BY t.pinned DESC,t.updated_at DESC LIMIT $4
+                """);
+            cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue((object?)category??DBNull.Value);cmd.Parameters.AddWithValue((object?)query??DBNull.Value);cmd.Parameters.AddWithValue(take);
+            await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),category=rd.GetString(1),title=rd.GetString(2),body=rd.GetString(3),pinned=rd.GetBoolean(4),locked=rd.GetBoolean(5),createdAt=rd.GetDateTime(6),updatedAt=rd.GetDateTime(7),author=rd.GetString(8),astatId=rd.GetInt64(9),role=rd.GetString(10),replies=rd.GetInt64(11),subscribed=rd.GetBoolean(12),own=rd.GetBoolean(13)});return Results.Ok(rows);
+        });
+        app.MapPost("/forum/topics",async(HttpContext ctx,ForumTopicRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(request.Title?.Trim().Length is <4 or >140||request.Body?.Trim().Length is <1 or >12000||!new[]{"Research","Questions","Tools","Security","Community"}.Contains(request.Category,StringComparer.Ordinal))return Results.BadRequest();
+            await using var cmd=db.CreateCommand("INSERT INTO astatradon.forum_topics(author,category,title,body) VALUES($1,$2,$3,$4) RETURNING id");cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Category);cmd.Parameters.AddWithValue(request.Title!.Trim());cmd.Parameters.AddWithValue(request.Body!.Trim());var id=(long)(await cmd.ExecuteScalarAsync(ct))!;return Results.Created($"/forum/topics/{id}",new{id});
+        });
+        app.MapGet("/forum/topics/{id:long}/posts",async(HttpContext ctx,long id,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            await using var cmd=db.CreateCommand("SELECT p.id,p.body,p.created_at,p.edited_at,a.name,a.public_id,a.role,p.author=$2 FROM astatradon.forum_posts p JOIN astatradon.accounts a ON a.id=p.author JOIN astatradon.forum_topics t ON t.id=p.topic WHERE p.topic=$1 AND p.deleted_at IS NULL AND t.deleted_at IS NULL ORDER BY p.created_at LIMIT 200");cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),body=rd.GetString(1),createdAt=rd.GetDateTime(2),editedAt=rd.IsDBNull(3)?(DateTime?)null:rd.GetDateTime(3),author=rd.GetString(4),astatId=rd.GetInt64(5),role=rd.GetString(6),own=rd.GetBoolean(7)});return rows.Count==0?Results.NotFound():Results.Ok(rows);
+        });
+        app.MapPost("/forum/topics/{id:long}/posts",async(HttpContext ctx,long id,ForumPostRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(request.Body?.Trim().Length is <1 or >8000)return Results.BadRequest();
+            await using var cmd=db.CreateCommand("INSERT INTO astatradon.forum_posts(topic,author,body) SELECT t.id,$2,$3 FROM astatradon.forum_topics t WHERE t.id=$1 AND t.deleted_at IS NULL AND NOT t.locked RETURNING id");cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Body!.Trim());var newId=await cmd.ExecuteScalarAsync(ct);if(newId is null)return Results.Conflict();await using var touch=db.CreateCommand("UPDATE astatradon.forum_topics SET updated_at=now() WHERE id=$1");touch.Parameters.AddWithValue(id);await touch.ExecuteNonQueryAsync(ct);return Results.Created($"/forum/topics/{id}/posts",new{id=Convert.ToInt64(newId)});
+        });
+        app.MapPut("/forum/topics/{id:long}/subscription",async(HttpContext ctx,long id,ForumSubscriptionRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();await using var cmd=db.CreateCommand(request.Subscribed?"INSERT INTO astatradon.forum_subscriptions(account,topic) SELECT $1,id FROM astatradon.forum_topics WHERE id=$2 AND deleted_at IS NULL ON CONFLICT DO NOTHING":"DELETE FROM astatradon.forum_subscriptions WHERE account=$1 AND topic=$2");cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(id);var count=await cmd.ExecuteNonQueryAsync(ct);return count==0&&!request.Subscribed?Results.NotFound():Results.NoContent();
+        });
+        app.MapPost("/forum/topics/{id:long}/reports",async(HttpContext ctx,long id,ForumReportRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();await using var cmd=db.CreateCommand("INSERT INTO astatradon.forum_reports(reporter,topic,reason) SELECT $1,id,$3 FROM astatradon.forum_topics WHERE id=$2 AND deleted_at IS NULL RETURNING id");cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(request.Reason!.Trim());var report=await cmd.ExecuteScalarAsync(ct);return report is null?Results.NotFound():Results.Accepted(value:new{id=Convert.ToInt64(report)});
+        });
+        app.MapGet("/account/admin/forum/reports",async(HttpContext ctx,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(403);
+            await using var cmd=db.CreateCommand("SELECT r.id,r.topic,t.title,r.reason,r.created_at,a.name,a.public_id FROM astatradon.forum_reports r JOIN astatradon.forum_topics t ON t.id=r.topic JOIN astatradon.accounts a ON a.id=r.reporter WHERE r.resolved_at IS NULL ORDER BY r.created_at LIMIT 100");await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),topicId=rd.GetInt64(1),title=rd.GetString(2),reason=rd.GetString(3),createdAt=rd.GetDateTime(4),reporter=rd.GetString(5),reporterAstatId=rd.GetInt64(6)});return Results.Ok(rows);
+        });
+        app.MapPut("/account/admin/forum/reports/{id:long}",async(HttpContext ctx,long id,ForumResolveRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(403);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);await using var cmd=connection.CreateCommand();cmd.CommandText="UPDATE astatradon.forum_reports SET resolved_by=$2,resolved_at=now() WHERE id=$1 AND resolved_at IS NULL";cmd.Transaction=tx;cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();await using var audit=connection.CreateCommand();audit.CommandText="INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,'forum.report_resolved',$2)";audit.Transaction=tx;audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"report:{id} · {request.Reason!.Trim()}");await audit.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);return Results.NoContent();
+        });
+        app.MapPut("/account/admin/forum/topics/{id:long}",async(HttpContext ctx,long id,ForumModerationRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(403);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);await using var cmd=connection.CreateCommand();cmd.CommandText="UPDATE astatradon.forum_topics SET pinned=$2,locked=$3,deleted_at=CASE WHEN $4 THEN now() ELSE deleted_at END,updated_at=now() WHERE id=$1 AND deleted_at IS NULL";cmd.Transaction=tx;cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(request.Pinned);cmd.Parameters.AddWithValue(request.Locked);cmd.Parameters.AddWithValue(request.Deleted);if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();await using var audit=connection.CreateCommand();audit.CommandText="INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,'forum.moderate',$2)";audit.Transaction=tx;audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"topic:{id} · {request.Reason!.Trim()}");await audit.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);return Results.NoContent();
+        });
         app.MapGet("/community/channels", async (HttpContext ctx, CancellationToken ct) =>
         {
             if (db is null) return Results.StatusCode(503);
@@ -410,3 +464,9 @@ internal sealed record SupportAttachmentRequest(string? FileName,string? Content
 internal sealed record SupportTicketStatusRequest(string Status,string Priority,Guid? Assignee=null);
 internal sealed record AcademyCompletionRequest(string? CourseId,int AnswerIndex);
 internal sealed record ManualAchievementRequest(string? Code,string? Reason);
+internal sealed record ForumTopicRequest(string Category,string? Title,string? Body);
+internal sealed record ForumPostRequest(string? Body);
+internal sealed record ForumSubscriptionRequest(bool Subscribed);
+internal sealed record ForumReportRequest(string? Reason);
+internal sealed record ForumModerationRequest(bool Pinned,bool Locked,bool Deleted,string? Reason);
+internal sealed record ForumResolveRequest(string? Reason);

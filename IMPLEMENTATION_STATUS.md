@@ -5,11 +5,13 @@ Updated: 2026-11-29
 ## Latest local checkpoint · 2026-11-29
 
 - Arsenal Password Generator now calls the existing cryptographic random generator, validates lengths 8–128, and no longer mislabels random-byte output as a password.
+- Added shared PostgreSQL Forum topics/replies, filtered search, subscriptions, reports, moderator locking/pinning/soft delete with audit logging; exposed the same data in the website and native Desktop.
+- Added Forum integration checks for cross-account visibility, search, replies, subscriptions, reports, staff review and role authorization (49 total API checks pass).
 - Extended the shared Academy from eight to nine authored courses. Website and WinUI read the same `courses.json` and, when authenticated, synchronize completion with the shared account API.
 - Added server-persisted XP, levels, idempotent course completion, unlockable achievements, privacy-gated public progression, and Owner-only audited manual awards. Added achievement privacy to profile settings.
 - Added private Support text attachments (`.txt`, `.log`, `.csv`, `.json`, max 128 KiB), server-side UTF-8 validation and SHA-256, ticket ownership checks, native file upload/download, and website upload/download.
 - Configured test-only rate limit override; production default remains 30 requests/minute. Isolated PostgreSQL API integration: 36/36 checks pass, including attachment round-trip and cross-account denial, Academy XP/achievement awards, profile privacy, and owner-only moderation.
-- Built native Desktop Release and portable `artifacts/AstatRadon-0.2.9-win-x64.zip` (SHA-256 `61EFF62A8A0487D2E77BFC35EF1BC8977C4B0FC5FD8C9A44CB90C0B60CA34978`). Desktop shortcut and existing taskbar link are updated to build 0.2.9.
+- Built native Desktop Release and portable `artifacts/AstatRadon-0.3.0-win-x64.zip` (SHA-256 `6FBA5126E4A3B93A247BE9B4BADDB07F16D8B44F5A72A41A2F969D76C25E3297`) in `artifacts/portable-community-0-3-0-build10c/AstatRadon`. Desktop shortcut and existing taskbar link target this package.
 - No production site, VPS service or production database has been changed. The production backend still needs the tested additive migration and deployment before these newly added API features work for live accounts.
 
 ## Current checkpoint
