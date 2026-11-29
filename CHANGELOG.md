@@ -7,7 +7,7 @@
 - Added native WinUI RDAP, crt.sh Certificate Transparency, and CISA KEV lookups; personal contact fields are excluded and CT output is restricted to DNS names matching the queried domain.
 - Case Manager and Research Notes now route to the existing local SQLite-backed Investigations workspace from Arsenal.
 - Public profiles display server-earned achievements with distinct SVG hex badges and rarity colors.
-- Built `artifacts/AstatRadon-0.4.4-win-x64.zip`, SHA-256 `15D7D7FEC0204950EFB1600E673D215D5CD787EA2B24CEEA922970E9E42E79E0`; updated the one Desktop shortcut and existing taskbar pin. Build succeeded; no tests or UI checks were run. `dist/` and production were not changed.
+- Built `artifacts/AstatRadon-0.4.4-win-x64.zip`, SHA-256 `15D7D7FEC0204950EFB1600E673D215D5CD787EA2B24CEEA922970E9E42E79E0`; updated the one Desktop shortcut and existing taskbar pin. Build succeeded; no tests or UI checks were run. `dist/` and production were not changed. Prepared website candidate archive SHA-256 `AFAC5378695562020957D463356D552F6ADFDDC219C672E6C52D7134DA42595D`; no live deployment.
 
 ## 2026-11-29 · Isolated CTF challenges · 0.3.9 draft
 
@@ -189,6 +189,7 @@
 
 - Fixed Gateway API base URL to match the production reverse proxy: auth uses /auth/; only health uses /api/health.
 - Rebuilt the launcher, regenerated the portable release and website download manifest.
+
 
 
 
