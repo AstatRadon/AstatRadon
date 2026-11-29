@@ -19,7 +19,7 @@ Owner задаётся через защищённый серверный пар
 
 ## Community & Intelligence
 
-- The current local Intelligence Evolution Desktop draft is 0.4.21 build57 in `artifacts/AstatRadon-0.4.21-win-x64.zip`; the website candidate is `artifacts/AstatRadon-Website-0.4.21-candidate.zip`. Production remains separate.
+- The current local Intelligence Evolution Desktop draft is 0.4.22 build58 in `artifacts/AstatRadon-0.4.22-win-x64.zip`; the website candidate is `artifacts/AstatRadon-Website-0.4.22-candidate.zip`. Production remains separate.
 - Nexus, Dispatch, Identity and Arsenal are served from `src/AstatRadon.Server/wwwroot/workspace` and opened from Gateway at `/workspace/`.
 - Native WinUI Desktop implementation lives in `src/AstatRadon.Desktop`; keep Gateway authentication/session, Core ToolEngine and AccountClient as the client boundary. Desktop Community calls must use `AccountClient.SendAuthorizedAsync` and existing server routes.
 - Preserve ASTAT ID and username as server-owned identity fields. Do not add a normal profile endpoint that changes username or ID. Owner write permissions must remain enforced by persistent server identity/role, not client-side name checks.

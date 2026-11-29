@@ -2,6 +2,12 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.22
+
+- Expanded the Control Center with Owner-only incident publishing/resolution using the existing System Status endpoints, a secure administrative release inventory/withdrawal route, and release withdrawal controls. Release withdrawal and Roadmap deletion are recorded in Audit Logs.
+- Built Desktop `artifacts/AstatRadon-0.4.22-win-x64.zip` (SHA-256 `B0F30DC40AC4695AB4FC9E7592162A151EA70DAE83E2ADB2371F3793C40AAB0A`) and Website candidate `artifacts/AstatRadon-Website-0.4.22-candidate.zip` (SHA-256 `77875451C6B2C2F2A953A6002DCE066670F641641847EBF5AE50A1F5237F0A87`). Desktop shortcut and existing taskbar pin now target build58.
+- Build succeeded. Tests and screen inspection were not run. Production was not changed. Remaining: isolated migration/API integration and complete verification before any production update; then prepare rollback and obtain deployment approval.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.21
 
 - Added account-scoped unread Support notifications for ticket creation, replies/attachments and status changes. Desktop Support and the website Support page consume the same API; users can only read their own notifications. PostgreSQL change is additive/idempotent.

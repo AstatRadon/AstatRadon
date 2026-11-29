@@ -151,6 +151,11 @@ internal static class CommunityEndpoints
         {
             if(db is null)return Results.StatusCode(503);await using var cmd=db.CreateCommand("SELECT version,channel,title,notes,download_url,sha256,size_bytes,min_os,published_at FROM astatradon.releases WHERE published_at IS NOT NULL AND withdrawn_at IS NULL ORDER BY published_at DESC LIMIT 100");await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{version=rd.GetString(0),channel=rd.GetString(1),title=rd.GetString(2),notes=rd.GetString(3),downloadUrl=rd.GetString(4),sha256=rd.GetString(5),sizeBytes=rd.GetInt64(6),minOs=rd.GetString(7),publishedAt=rd.GetDateTime(8)});return Results.Ok(rows);
         });
+        app.MapGet("/account/admin/releases",async(HttpContext ctx,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);
+            await using var cmd=db.CreateCommand("SELECT id,version,channel,title,notes,download_url,sha256,size_bytes,min_os,published_at,withdrawn_at FROM astatradon.releases ORDER BY published_at DESC NULLS LAST,id DESC LIMIT 200");await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),version=rd.GetString(1),channel=rd.GetString(2),title=rd.GetString(3),notes=rd.GetString(4),downloadUrl=rd.GetString(5),sha256=rd.GetString(6),sizeBytes=rd.GetInt64(7),minOs=rd.GetString(8),publishedAt=rd.IsDBNull(9)?(DateTime?)null:rd.GetDateTime(9),withdrawnAt=rd.IsDBNull(10)?(DateTime?)null:rd.GetDateTime(10)});return Results.Ok(rows);
+        });
         app.MapGet("/roadmap/items",async(string? status,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);if(status is not null&&!new[]{"Planned","In Development","Testing","Released"}.Contains(status,StringComparer.Ordinal))return Results.BadRequest();await using var cmd=db.CreateCommand("SELECT id,title,description,category,status,priority,updated_at FROM astatradon.roadmap_items WHERE deleted_at IS NULL AND ($1::text IS NULL OR status=$1) ORDER BY array_position(ARRAY['In Development','Testing','Planned','Released'],status),priority DESC,updated_at DESC LIMIT 200");cmd.Parameters.AddWithValue((object?)status??DBNull.Value);await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),title=rd.GetString(1),description=rd.GetString(2),category=rd.GetString(3),status=rd.GetString(4),priority=rd.GetString(5),updatedAt=rd.GetDateTime(6)});return Results.Ok(rows);
@@ -165,7 +170,7 @@ internal static class CommunityEndpoints
         });
         app.MapDelete("/account/admin/roadmap/{id:long}",async(HttpContext ctx,long id,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);await using var cmd=db.CreateCommand("UPDATE astatradon.roadmap_items SET deleted_at=now(),updated_by=$2 WHERE id=$1 AND deleted_at IS NULL");cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);return await cmd.ExecuteNonQueryAsync(ct)==1?Results.NoContent():Results.NotFound();
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);await using var cmd=db.CreateCommand("UPDATE astatradon.roadmap_items SET deleted_at=now(),updated_by=$2 WHERE id=$1 AND deleted_at IS NULL RETURNING title");cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);var title=(string?)await cmd.ExecuteScalarAsync(ct);if(title is null)return Results.NotFound();await Audit(db,actor.Value.Id,$"roadmap:{id}","roadmap.deleted",title,ct);return Results.NoContent();
         });
         app.MapPost("/account/admin/releases",async(HttpContext ctx,ReleaseWriteRequest request,CancellationToken ct)=>
         {
@@ -173,7 +178,7 @@ internal static class CommunityEndpoints
         });
         app.MapDelete("/account/admin/releases/{id:long}",async(HttpContext ctx,long id,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);await using var cmd=db.CreateCommand("UPDATE astatradon.releases SET withdrawn_at=now() WHERE id=$1 AND withdrawn_at IS NULL");cmd.Parameters.AddWithValue(id);return await cmd.ExecuteNonQueryAsync(ct)==1?Results.NoContent():Results.NotFound();
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);await using var cmd=db.CreateCommand("UPDATE astatradon.releases SET withdrawn_at=now() WHERE id=$1 AND withdrawn_at IS NULL RETURNING version");cmd.Parameters.AddWithValue(id);var version=(string?)await cmd.ExecuteScalarAsync(ct);if(version is null)return Results.NotFound();await Audit(db,actor.Value.Id,$"release:{id}","release.withdrawn",version,ct);return Results.NoContent();
         });
         app.MapGet("/status/incidents",async(CancellationToken ct)=>
         {
