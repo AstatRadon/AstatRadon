@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-29 · System Status health and history · 0.4.30
+
+- Added safe server-side checks for account/session schema, Community schema, database connectivity and SMTP connect/authenticate. The API records five-minute sampled states for 30 days in an additive table; the public status page renders measured states and a per-day sample history without treating missing samples as uptime. Added health routes to the proposed Nginx config. Built API/Desktop and website candidates; production unchanged and tests were not run.
+
 ## 2026-11-29 · Native Identity media removal · 0.4.29
 
 - Added Owner-of-profile avatar and banner removal controls to WinUI Identity. The confirmation dialog precedes an update through the existing profile endpoint, preserving the other media and privacy settings. Desktop SHA-256 D4CBA41C3F48BD53AAF97F790C4E5312E180EC833BF25475E18A133BA77FBB09; Website candidate SHA-256 117C8F74B6ECEF1B16CD6136EFB6A5458485B844385135B0CB82AC0D5B81AC10. Shortcut/taskbar pin target build62.

@@ -283,6 +283,12 @@ if (args.Contains("--migrate"))
             created_by uuid NOT NULL REFERENCES astatradon.accounts(id), created_at timestamptz NOT NULL DEFAULT now(),
             resolved_by uuid REFERENCES astatradon.accounts(id), resolved_at timestamptz);
         CREATE INDEX IF NOT EXISTS status_incidents_created ON astatradon.status_incidents(created_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.status_health_history (
+            bucket_start timestamptz NOT NULL,
+            component text NOT NULL,
+            status text NOT NULL CHECK(status IN ('Operational','Degraded','Maintenance','Outage','Unknown')),
+            PRIMARY KEY(bucket_start,component));
+        CREATE INDEX IF NOT EXISTS status_health_history_bucket ON astatradon.status_health_history(bucket_start DESC);
         CREATE TABLE IF NOT EXISTS astatradon.academy_completions (
             account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             course text NOT NULL, score integer NOT NULL CHECK(score BETWEEN 0 AND 100),
@@ -498,6 +504,121 @@ app.MapGet("/api/health", async () =>
     await using var command=db.CreateCommand("SELECT 1");
     await command.ExecuteScalarAsync();
     return Results.Ok(new { status="ready" });
+});
+var smtpHealthLock = new SemaphoreSlim(1, 1);
+var smtpHealthUpdatedAt = DateTimeOffset.MinValue;
+var smtpHealthState = "Unknown";
+async Task<(string State, string Message)> GetSmtpHealthAsync(CancellationToken ct)
+{
+    if (DateTimeOffset.UtcNow - smtpHealthUpdatedAt < TimeSpan.FromMinutes(1))
+        return (smtpHealthState, smtpHealthState == "Operational" ? "SMTP-соединение и аутентификация доступны." : "Почтовый транспорт временно недоступен или не настроен.");
+    await smtpHealthLock.WaitAsync(ct);
+    try
+    {
+        if (DateTimeOffset.UtcNow - smtpHealthUpdatedAt < TimeSpan.FromMinutes(1))
+            return (smtpHealthState, smtpHealthState == "Operational" ? "SMTP-соединение и аутентификация доступны." : "Почтовый транспорт временно недоступен или не настроен.");
+        var host = cfg["Smtp:Host"];
+        var port = cfg.GetValue("Smtp:Port", 587);
+        var username = cfg["Smtp:Username"];
+        var password = cfg["Smtp:Password"];
+        if (string.IsNullOrWhiteSpace(host) || !Uri.TryCreate(cfg["PublicOrigin"], UriKind.Absolute, out var origin) || origin.Scheme != "https" ||
+            !MailboxAddress.TryParse(cfg["Smtp:From"], out _) || (!string.IsNullOrWhiteSpace(username) && string.IsNullOrWhiteSpace(password)))
+        {
+            smtpHealthState = "Degraded";
+        }
+        else
+        {
+            smtpHealthState = "Operational";
+            try
+            {
+                using var smtp = new SmtpClient { Timeout = 4000 };
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(4));
+                var local = app.Environment.IsDevelopment() && host is "127.0.0.1" or "localhost" or "::1";
+                await smtp.ConnectAsync(host, port, local ? SecureSocketOptions.None : port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls, timeout.Token);
+                if (!string.IsNullOrWhiteSpace(username))
+                {
+                    try { await smtp.AuthenticateAsync(username, password!, timeout.Token); }
+                    catch (MailKit.Security.AuthenticationException) { smtpHealthState = "Degraded"; }
+                }
+                if (smtpHealthState != "Degraded") smtpHealthState = "Operational";
+                if (smtp.IsConnected) await smtp.DisconnectAsync(true, CancellationToken.None);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch { smtpHealthState = "Outage"; }
+        }
+        smtpHealthUpdatedAt = DateTimeOffset.UtcNow;
+        return (smtpHealthState, smtpHealthState == "Operational" ? "SMTP-соединение и аутентификация доступны." : "Почтовый транспорт временно недоступен или не настроен.");
+    }
+    finally { smtpHealthLock.Release(); }
+}
+async Task<(string Name, string Status, string Message)[]> CollectPublicHealthAsync(CancellationToken ct)
+{
+    var apiState = "Operational";
+    var databaseState = db is null ? "Outage" : "Operational";
+    var authState = db is null ? "Outage" : "Operational";
+    var communityState = db is null ? "Outage" : "Operational";
+    if (db is not null)
+    {
+        try
+        {
+            await using var command = db.CreateCommand("SELECT 1");
+            await command.ExecuteScalarAsync(ct);
+            await using var schema = db.CreateCommand("SELECT to_regclass('astatradon.accounts') IS NOT NULL AND to_regclass('astatradon.sessions') IS NOT NULL, to_regclass('astatradon.chat_channels') IS NOT NULL AND to_regclass('astatradon.chat_messages') IS NOT NULL");
+            await using var reader = await schema.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                authState = reader.GetBoolean(0) ? "Operational" : "Degraded";
+                communityState = reader.GetBoolean(1) ? "Operational" : "Degraded";
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch { databaseState = "Outage"; authState = "Outage"; communityState = "Outage"; }
+    }
+    var email = await GetSmtpHealthAsync(ct);
+    return new (string Name, string Status, string Message)[]
+    {
+        ("API", apiState, "Публичный health endpoint отвечает."),
+        ("Authentication", authState, authState == "Operational" ? "Хранилища аккаунтов и сессий доступны." : "Служба авторизации требует внимания."),
+        ("Community", communityState, communityState == "Operational" ? "Хранилища Community доступны." : "Служба Community требует внимания."),
+        ("Database", databaseState, databaseState == "Operational" ? "Проверка соединения с базой завершилась успешно." : "База данных временно недоступна."),
+        ("Email Service", email.State, email.Message)
+    };
+}
+async Task StorePublicHealthAsync((string Name, string Status, string Message)[] components, CancellationToken ct)
+{
+    if (db is null) return;
+    try
+    {
+        foreach (var component in components)
+        {
+            await using var sample = db.CreateCommand("INSERT INTO astatradon.status_health_history(bucket_start,component,status) VALUES(date_bin('5 minutes',now(),'2000-01-01 00:00:00+00'::timestamptz),$1,$2) ON CONFLICT(bucket_start,component) DO UPDATE SET status=excluded.status");
+            sample.Parameters.AddWithValue(component.Name);
+            sample.Parameters.AddWithValue(component.Status);
+            await sample.ExecuteNonQueryAsync(ct);
+        }
+        await using var cleanup = db.CreateCommand("DELETE FROM astatradon.status_health_history WHERE bucket_start < now()-interval '30 days'");
+        await cleanup.ExecuteNonQueryAsync(ct);
+    }
+    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+    catch { /* Status reporting must remain available if history storage is unavailable. */ }
+}
+app.MapGet("/status/health", async (CancellationToken ct) =>
+{
+    var components = await CollectPublicHealthAsync(ct);
+    await StorePublicHealthAsync(components, ct);
+    return Results.Ok(new { checkedAt = DateTimeOffset.UtcNow, components = components.Select(x => new { name = x.Name, status = x.Status, message = x.Message }) });
+});
+app.MapGet("/status/health/history", async (int? days, CancellationToken ct) =>
+{
+    if (db is null) return Results.StatusCode(503);
+    var range = Math.Clamp(days ?? 30, 1, 30);
+    await using var command = db.CreateCommand("SELECT component,status,bucket_start FROM astatradon.status_health_history WHERE bucket_start >= now()-($1*interval '1 day') ORDER BY bucket_start DESC,component LIMIT 50000");
+    command.Parameters.AddWithValue(range);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var rows = new List<object>();
+    while (await reader.ReadAsync(ct)) rows.Add(new { component = reader.GetString(0), status = reader.GetString(1), checkedAt = reader.GetFieldValue<DateTimeOffset>(2) });
+    return Results.Ok(new { days = range, samples = rows });
 });
 app.MapPost("/auth/register", async (RegisterRequest r, CancellationToken ct) =>
 {
@@ -1112,6 +1233,22 @@ app.MapPut("/account/admin/platform-settings", async (HttpContext ctx, PlatformS
     { Add(audit,actor.Value.Id,"Updated official fields: "+string.Join(", ",changed)); await audit.ExecuteNonQueryAsync(ct); }
     await transaction.CommitAsync(ct);
     return Results.NoContent();
+});
+var monitorStop = app.Lifetime.ApplicationStopping;
+_ = Task.Run(async () =>
+{
+    while (!monitorStop.IsCancellationRequested)
+    {
+        try
+        {
+            var snapshot = await CollectPublicHealthAsync(monitorStop);
+            await StorePublicHealthAsync(snapshot, monitorStop);
+        }
+        catch (OperationCanceledException) when (monitorStop.IsCancellationRequested) { break; }
+        catch { }
+        try { await Task.Delay(TimeSpan.FromMinutes(5), monitorStop); }
+        catch (OperationCanceledException) when (monitorStop.IsCancellationRequested) { break; }
+    }
 });
 await app.RunAsync();
 

@@ -60,8 +60,8 @@ API можно остановить командой `systemctl disable --now as
 
 ## Local intelligence release candidate
 
-- Portable Beta candidate: `artifacts/AstatRadon-0.4.6-win-x64.zip`.
-- Preserved static release candidate: `artifacts/AstatRadon-Website-0.4.6-candidate.zip`.
+- Portable Beta candidate: `artifacts/AstatRadon-0.4.30-win-x64.zip`.
+- Preserved static release candidate: `artifacts/AstatRadon-Website-0.4.30-candidate.zip`.
 - The candidate overlays `sites/astatradon/src` on the local `dist` snapshot while retaining the existing `/control/` and `/workspace/` routes; it does not alter `dist`.
-- Production has not been switched. The current Nginx configuration does not proxy `/intel/`, `/forum/topics`, `/rank/`, `/academy/complete`, `/academy/ctf/`, `/releases`, `/roadmap/items`, `/status/incidents`, or `/support/tickets`; apply `docs/nginx/astatradon-api-routes.conf` to the TLS server block along with the matching API release before publishing.
+- Production has not been switched. The current Nginx configuration does not proxy `/intel/`, `/forum/topics`, `/rank/`, `/academy/complete`, `/academy/ctf/`, `/releases`, `/roadmap/items`, `/status/incidents`, `/status/health`, `/status/health/history`, or `/support/tickets`; apply `docs/nginx/astatradon-api-routes.conf` to the TLS server block along with the matching API release before publishing.
 - Existing `/srv/astatradon/current` is `site-20261129-017`, and `/opt/astatradon/current` is `api-20261129-community`. Keep these targets and the existing Control Center/Community routes available for rollback.

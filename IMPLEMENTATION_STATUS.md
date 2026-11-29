@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.30
+
+- Added public component health checks for API, account/session schema, Community schema, database connectivity, and SMTP connection/authentication. A server-side five-minute collector stores 30 days of sampled statuses in an additive table; the public page displays health measurements and existing incidents without internal host/configuration details. Added proposed Nginx routes; production configuration is unchanged.
+- Built Desktop/API package SHA-256 52A8D2ACE8E0221042EF65A152E259DDA5680CF19B6CB63E64F4B676D604B931 and Website candidate SHA-256 21F2F88E98CD267AE8CA72F1BAE947DB3530EF6361C3E4E40A5C416ACA786DDE. Desktop shortcut/taskbar pin target build62. Build succeeded; no tests/screen review per instruction. Isolated migration/API verification remains an open release gate.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.29
 
 - Native WinUI Identity now includes confirmed removal actions for the account avatar and banner, using the shared profile API and preserving the other image. Built Desktop ZIP SHA-256 D4CBA41C3F48BD53AAF97F790C4E5312E180EC833BF25475E18A133BA77FBB09; Website candidate SHA-256 117C8F74B6ECEF1B16CD6136EFB6A5458485B844385135B0CB82AC0D5B81AC10. Desktop shortcut and existing taskbar pin target build62.
