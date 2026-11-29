@@ -156,6 +156,17 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<ProfileResponse>(ct);
 	}
 
+	public Task<HttpResponseMessage> SendAuthorizedAsync(HttpMethod method, string relativePath, HttpContent? content = null, CancellationToken ct = default)
+	{
+		if (string.IsNullOrWhiteSpace(relativePath) || relativePath.StartsWith('/') ||
+			Uri.TryCreate(relativePath, UriKind.Absolute, out _) || relativePath.Contains("..", StringComparison.Ordinal) ||
+			relativePath.Contains('\\'))
+		{
+			throw new ArgumentException("Укажите относительный путь API.", nameof(relativePath));
+		}
+		return AuthorizedAsync(method, relativePath, content, ct);
+	}
+
 	public async Task<PlatformSettingsResponse?> GetPlatformSettingsAsync(CancellationToken ct = default(CancellationToken))
 	{
 		using HttpResponseMessage response = await client.GetAsync(CreateRequestUri("platform/settings"), ct);

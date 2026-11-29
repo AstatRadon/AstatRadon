@@ -40,7 +40,7 @@ internal static class CommunityEndpoints
                   AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[]))
                 ORDER BY m.pinned DESC,m.created_at DESC LIMIT 100
                 """);
-            var roleFilterRoles=roleFilter switch { null or "all"=>Array.Empty<string>(),"Owner"=>new[]{"Owner"},"Admin"=>new[]{"Admin"},"Moderator"=>new[]{"Moderator"},"AdminModerator"=>new[]{"Admin","Moderator"},"Analyst"=>new[]{"Analyst"},_=>null };
+            var roleFilterRoles=roleFilter switch { null or "all"=>Array.Empty<string>(),"Owner"=>new[]{"Owner"},"Admin"=>new[]{"Admin"},"Moderator"=>new[]{"Moderator"},"AdminModerator"=>new[]{"Admin","Moderator"},"AdminGroup"=>new[]{"Owner","Admin","Moderator"},"Analyst"=>new[]{"Analyst"},"Member"=>new[]{"Member"},_=>null };
             if(roleFilterRoles is null)return Results.BadRequest();
             cmd.Parameters.AddWithValue(channel); cmd.Parameters.AddWithValue((object?)before ?? DBNull.Value); cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(roleFilterRoles);
             await using var rd=await cmd.ExecuteReaderAsync(ct); var rows=new List<object>();

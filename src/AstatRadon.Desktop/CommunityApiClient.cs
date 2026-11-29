@@ -1,0 +1,79 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using AstatRadon.Infrastructure.Networking;
+
+namespace AstatRadon.Desktop;
+
+public sealed class CommunityApiClient(AccountClient account)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+
+    public Task<IReadOnlyList<ChannelDto>> GetChannelsAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ChannelDto>>("community/channels", ct);
+
+    public Task<IReadOnlyList<MessageDto>> GetMessagesAsync(string channel, string roleFilter, long? before = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<MessageDto>>($"community/channels/{Uri.EscapeDataString(channel)}/messages?roleFilter={Uri.EscapeDataString(roleFilter)}" +
+            (before is null ? "" : $"&before={before.Value}"), ct);
+
+    public Task<IReadOnlyList<MessageDto>> SearchMessagesAsync(string query, string channel, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<MessageDto>>($"community/search?q={Uri.EscapeDataString(query)}&channel={Uri.EscapeDataString(channel)}", ct);
+
+    public Task SendMessageAsync(string channel, string body, long? replyTo = null, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"community/channels/{Uri.EscapeDataString(channel)}/messages", new MessageWriteRequest(body, replyTo), ct);
+
+    public Task EditMessageAsync(long id, string body, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"community/messages/{id}", new MessageWriteRequest(body), ct);
+
+    public Task DeleteMessageAsync(long id, string reason, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"community/messages/{id}?reason={Uri.EscapeDataString(reason)}", null, ct);
+
+    public Task PinMessageAsync(long id, bool pinned, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"community/messages/{id}/pin", new { pinned }, ct);
+
+    public Task ReportMessageAsync(long id, string reason, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"community/messages/{id}/reports", new { reason }, ct);
+
+    public Task<PublicProfileDto> GetProfileAsync(string username, CancellationToken ct = default) =>
+        GetAsync<PublicProfileDto>($"profiles/{Uri.EscapeDataString(username)}", ct);
+
+    public Task UpdateProfileAsync(ProfileWriteRequest request, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, "account/profile", request, ct);
+
+    public Task<IReadOnlyList<NewsDto>> GetNewsAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<NewsDto>>("dispatch", ct);
+
+    public Task MarkNewsReadAsync(long id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"dispatch/{id}/read", new { }, ct);
+
+    public Task CreateNewsAsync(NewsWriteRequest request, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "account/admin/news", request, ct);
+
+    public Task UpdateNewsAsync(long id, NewsWriteRequest request, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"account/admin/news/{id}", request, ct);
+
+    public Task DeleteNewsAsync(long id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"account/admin/news/{id}", null, ct);
+
+    public Task<IReadOnlyList<ModerationReportDto>> GetReportsAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ModerationReportDto>>("account/admin/community/reports", ct);
+
+    private async Task<T> GetAsync<T>(string path, CancellationToken ct)
+    {
+        using var response = await account.SendAuthorizedAsync(HttpMethod.Get, path, ct: ct);
+        return await response.Content.ReadFromJsonAsync<T>(Json, ct) ?? throw new InvalidDataException("Пустой ответ сервера.");
+    }
+
+    private async Task SendAsync(HttpMethod method, string path, object? data, CancellationToken ct)
+    {
+        using var response = await account.SendAuthorizedAsync(method, path, data is null ? null : JsonContent.Create(data, options: Json), ct);
+    }
+}
+
+public sealed record ChannelDto(string Slug, string Title, string PostMode);
+public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool Pinned, string Author, long AstatId, string Role, bool Own, string? Avatar);
+public sealed record NewsDto(long Id, string Title, string Summary, string Body, string Category, string? ImageUrl, string? AppVersion, DateTimeOffset CreatedAt, string Author, long AstatId, bool Pinned, bool Read);
+public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility);
+public sealed record ModerationReportDto(long Id, long MessageId, string Reason, DateTimeOffset CreatedAt, string Reporter, long ReporterAstatId, string Channel, string Body);
+public sealed record MessageWriteRequest(string Body, long? ReplyTo = null);
+public sealed record NewsWriteRequest(string Title, string Summary, string Body, string Category, string? ImageUrl = null, string? AppVersion = null, bool Pinned = false);
+public sealed record ProfileWriteRequest(string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? GitHubUrl, string? Experience, string? AvatarData, Dictionary<string, bool> Visibility);
