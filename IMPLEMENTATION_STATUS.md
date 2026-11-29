@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.28
+
+- API URL normalization applies immediately in the Settings dialog and on startup: the official host's legacy /api suffix is saved as the root route. HTTP 404 now explains that the API route/base address must be corrected. Desktop ZIP SHA-256 15A303E52C90280CDD5CA2B6D5CA21452F9203D17F3BDC62D71459F73383F78A; website candidate SHA-256 93598B65C39EDE7C6CDEBA08E3D2EBE97E10997F9613BFA0C48349A0DD1ECC29. Desktop shortcut and existing taskbar pin target build62.
+- Release builds succeeded. No test suites or screen review per instruction. Production unchanged; remaining implementation and release gates are open.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.27
 
 - Startup now migrates the saved official API URL ending in `/api` to the root route, avoiding stale `/api/auth/...` requests; HTTP 404 now reports a route/address-specific error. Built Desktop ZIP SHA-256 `C4CAE6227FBB69727904CE9DB90164CDBF8CDAF94AE4D2437EA9AD5C3BD6527E`; Desktop shortcut and existing taskbar pin point to build62. Website release candidate SHA-256 `4FBE79BC475CF97F659FAEA7ED18DA8CB7F11E41F511B831B68FD9826D35376E`.

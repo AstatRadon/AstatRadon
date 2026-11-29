@@ -532,7 +532,10 @@ public sealed class MainWindow : Window
             {
                 if(!Uri.TryCreate(value.Trim(),UriKind.Absolute,out var parsed)||parsed.Scheme!="https"||!string.IsNullOrEmpty(parsed.UserInfo)||!string.IsNullOrEmpty(parsed.Query)||!string.IsNullOrEmpty(parsed.Fragment)||!(parsed.IdnHost.Equals("astatradon.online",StringComparison.OrdinalIgnoreCase)||parsed.IdnHost.EndsWith(".astatradon.online",StringComparison.OrdinalIgnoreCase)||parsed.IsLoopback))
                     throw new ArgumentException("Разрешён только HTTPS astatradon.online, его поддомен или localhost для разработки.");
-                account.Configure(value.Trim());vm.ApiUrl=value.Trim().TrimEnd('/')+"/";
+                var normalizedApi = value.Trim();
+                if ((parsed.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || parsed.IdnHost.EndsWith(".astatradon.online", StringComparison.OrdinalIgnoreCase)) && parsed.AbsolutePath.TrimEnd('/').Equals("/api", StringComparison.OrdinalIgnoreCase))
+                    normalizedApi = parsed.GetLeftPart(UriPartial.Authority) + "/";
+                account.Configure(normalizedApi);vm.ApiUrl=normalizedApi.TrimEnd('/')+"/";
                 await App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>().SetSettingAsync("api",vm.ApiUrl);
                 status.Text="API адрес сохранён на этом устройстве";RenderPage();
             }

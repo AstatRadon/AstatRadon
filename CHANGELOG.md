@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · API address normalization · 0.4.28
+
+- API address entered in Settings and the saved setting both normalize the official host's legacy /api suffix to the live root route. HTTP 404 now gives an actionable endpoint message. Desktop SHA-256: 15A303E52C90280CDD5CA2B6D5CA21452F9203D17F3BDC62D71459F73383F78A; Website candidate SHA-256: 93598B65C39EDE7C6CDEBA08E3D2EBE97E10997F9613BFA0C48349A0DD1ECC29. Shortcut/taskbar pin target build62.
+- Release builds succeeded; tests/screen review not run; production unchanged.
+
+
 ## 2026-11-29 · API route recovery · 0.4.27
 
 - The saved official API endpoint ending in /api is normalized to the domain root on startup so existing account sessions use the current /auth/... routes. HTTP 404 errors now identify the missing route/address issue. Desktop ZIP SHA-256: C4CAE6227FBB69727904CE9DB90164CDBF8CDAF94AE4D2437EA9AD5C3BD6527E. Website candidate SHA-256: 4FBE79BC475CF97F659FAEA7ED18DA8CB7F11E41F511B831B68FD9826D35376E. Shortcut and existing taskbar pin target build62.
