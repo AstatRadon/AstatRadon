@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-11-29 · Intelligence Evolution local checkpoint
+
+- Switched portable packaging to publish the native self-contained WinUI 3 x64 client from source; created local draft `artifacts/AstatRadon-0.2.2-win-x64.zip` with a manifest matching its actual package files.
+- Added the guest path to local Arsenal tools and local Investigations notes/cases using the existing SQLite store.
+- Added persistent Arsenal favorites and recent-tool filters without sending local data to the server.
+- Reworked the public-site source hero for ASTAT Intelligence Network and added draft `/tools/`, `/status/`, and `/roadmap/` pages. Browser tools operate locally; health checks show only published real checks, while hidden components remain Unknown.
+- Verified native Gateway/session restore, Dispatch, Identity, local Investigations and Arsenal in the packaged app. Nexus exposes a live backend blocker: `/community/channels` returns HTTP 500.
+- Verification: Release solution build succeeded (0 errors, 269 existing/decompiled warnings); Smoke 5/5; ServerChecks 5/5; website JavaScript syntax checks passed.
+- Not deployed: the site drafts are source-only; production website and VPS remain unchanged. Nexus server-side failure and remaining Academy, support, forum, achievements, release administration, and website data-backed sections stay open.
+
+## 2026-11-29 · Website source evolution
+
+- Expanded the existing home page with a live 78-node constellation canvas, reduced-motion behavior, a native client preview, nine Arsenal categories, a transparent Intelligence Map connection state, Academy, Roadmap and draft-release labeling.
+- Added `/academy/` with eight original safety-focused introductory lessons, one isolated log-analysis exercise, quizzes, and local progress storage. It does not award server XP or imply account sync.
+- Started a loopback-only static preview helper. Homepage and six source routes return HTTP 200, all website JavaScript passes `node --check`, all eight lessons are present, and encoded traversal returns 404.
+- Website source is still unpublished; existing `dist` and live VPS remain untouched. Next work is backend diagnosis and additive shared-data APIs, followed by integration checks.
+- Added an optional profile banner through an additive server migration, privacy-gated public serialization, bounded image file selection in native Identity, and website banner rendering. The migration was applied only to the isolated local PostgreSQL test database; Release build succeeds with zero errors.
+
 ## 2026-11-28
 
 - Проверены и сохранены portable-архивы.

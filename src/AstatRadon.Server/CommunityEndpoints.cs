@@ -118,29 +118,29 @@ internal static class CommunityEndpoints
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(!ValidProfile(request))return Results.BadRequest(new{message="Некорректные поля профиля."});
             await using var cmd=db.CreateCommand("""
-                INSERT INTO astatradon.profiles(account,display_name,about,specialization,skills,languages,operating_systems,interests,github_url,experience,avatar_data,visibility,updated_at)
-                VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11,$12::jsonb,now())
+                INSERT INTO astatradon.profiles(account,display_name,about,specialization,skills,languages,operating_systems,interests,github_url,experience,avatar_data,banner_data,visibility,updated_at)
+                VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13::jsonb,now())
                 ON CONFLICT(account) DO UPDATE SET display_name=excluded.display_name,about=excluded.about,specialization=excluded.specialization,
                 skills=excluded.skills,languages=excluded.languages,operating_systems=excluded.operating_systems,interests=excluded.interests,
-                github_url=excluded.github_url,experience=excluded.experience,avatar_data=excluded.avatar_data,visibility=excluded.visibility,updated_at=now()
+                github_url=excluded.github_url,experience=excluded.experience,avatar_data=excluded.avatar_data,banner_data=excluded.banner_data,visibility=excluded.visibility,updated_at=now()
                 """);
             cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue((object?)Clean(request.DisplayName)??DBNull.Value);cmd.Parameters.AddWithValue((object?)Clean(request.About)??DBNull.Value);
             cmd.Parameters.AddWithValue((object?)Clean(request.Specialization)??DBNull.Value);cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Skills??[]));cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Languages??[]));
             cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.OperatingSystems??[]));cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Interests??[]));cmd.Parameters.AddWithValue((object?)request.GitHubUrl??DBNull.Value);
-            cmd.Parameters.AddWithValue((object?)Clean(request.Experience)??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.AvatarData??DBNull.Value);cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Visibility??new Dictionary<string,bool>()));
+            cmd.Parameters.AddWithValue((object?)Clean(request.Experience)??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.AvatarData??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.BannerData??DBNull.Value);cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Visibility??new Dictionary<string,bool>()));
             await cmd.ExecuteNonQueryAsync(ct);return Results.NoContent();
         });
         app.MapGet("/profiles/{username}",async(string username,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);
             await using var cmd=db.CreateCommand("""
-                SELECT a.name,a.public_id,a.role,a.created_at,p.display_name,p.about,p.specialization,p.skills,p.languages,p.operating_systems,p.interests,p.github_url,p.experience,p.avatar_data,p.visibility
+                SELECT a.name,a.public_id,a.role,a.created_at,p.display_name,p.about,p.specialization,p.skills,p.languages,p.operating_systems,p.interests,p.github_url,p.experience,p.avatar_data,p.visibility,p.banner_data
                 FROM astatradon.accounts a LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE lower(a.name)=lower($1) AND a.confirmed AND a.deleted_at IS NULL
                 """);cmd.Parameters.AddWithValue(username);await using var rd=await cmd.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();
             using var visibility=JsonDocument.Parse(rd.IsDBNull(14)?"{}":rd.GetString(14));bool show(string key)=>visibility.RootElement.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.True;
             string? optional(int index,string key)=>show(key)&&!rd.IsDBNull(index)?rd.GetString(index):null;
             JsonElement? json(int index,string key)=>show(key)&&!rd.IsDBNull(index)?JsonDocument.Parse(rd.GetString(index)).RootElement.Clone():null;
-            return Results.Ok(new {username=rd.GetString(0),astatId=rd.GetInt64(1),role=rd.GetString(2),createdAt=rd.GetDateTime(3),displayName=rd.IsDBNull(4)?null:rd.GetString(4),about=optional(5,"about"),specialization=optional(6,"specialization"),skills=json(7,"skills"),languages=json(8,"languages"),operatingSystems=json(9,"operatingSystems"),interests=json(10,"interests"),github=optional(11,"github"),experience=optional(12,"experience"),avatarData=show("avatar")&&!rd.IsDBNull(13)?rd.GetString(13):null,visibility=visibility.RootElement.Clone()});
+            return Results.Ok(new {username=rd.GetString(0),astatId=rd.GetInt64(1),role=rd.GetString(2),createdAt=rd.GetDateTime(3),displayName=rd.IsDBNull(4)?null:rd.GetString(4),about=optional(5,"about"),specialization=optional(6,"specialization"),skills=json(7,"skills"),languages=json(8,"languages"),operatingSystems=json(9,"operatingSystems"),interests=json(10,"interests"),github=optional(11,"github"),experience=optional(12,"experience"),avatarData=show("avatar")&&!rd.IsDBNull(13)?rd.GetString(13):null,visibility=visibility.RootElement.Clone(),bannerData=show("banner")&&!rd.IsDBNull(15)?rd.GetString(15):null});
         });
         app.MapGet("/dispatch",async(HttpContext ctx,CancellationToken ct)=>
         {
@@ -176,7 +176,22 @@ internal static class CommunityEndpoints
     private static bool SafeGitHub(string? value)=>string.IsNullOrWhiteSpace(value)||(Uri.TryCreate(value,UriKind.Absolute,out var u)&&u.Scheme=="https"&&u.Host.Equals("github.com",StringComparison.OrdinalIgnoreCase)&&string.IsNullOrEmpty(u.UserInfo)&&string.IsNullOrEmpty(u.Query)&&string.IsNullOrEmpty(u.Fragment)&&u.AbsolutePath.Split('/',StringSplitOptions.RemoveEmptyEntries).Length>=2);
     private static bool ValidProfile(ProfileUpdateRequest p)=>OptionalLength(p.DisplayName,60)&&OptionalLength(p.About,500)&&OptionalLength(p.Specialization,100)&&OptionalLength(p.Experience,80)&&OptionalLength(p.GitHubUrl,300)&&SafeGitHub(p.GitHubUrl)&&
         (p.Skills??[]).Length<=30&&(p.Languages??[]).Length<=30&&(p.OperatingSystems??[]).Length<=20&&(p.Interests??[]).Length<=30&&(p.Skills??[]).Concat(p.Languages??[]).Concat(p.OperatingSystems??[]).Concat(p.Interests??[]).All(s=>s is not null&&s.Length<=60&&!s.Any(char.IsControl))&&
-        (p.AvatarData is null||p.AvatarData.Length<=512_000&&(p.AvatarData.StartsWith("data:image/png;base64,")||p.AvatarData.StartsWith("data:image/jpeg;base64,")||p.AvatarData.StartsWith("data:image/webp;base64,")));
+        ValidImageData(p.AvatarData,512_000)&&ValidImageData(p.BannerData,1_400_000);
+    private static bool ValidImageData(string? value,int max)
+    {
+        if (value is null) return true;
+        var comma=value.IndexOf(',');if(value.Length>max||comma<0)return false;
+        var header=value[..comma];var encoded=value[(comma+1)..];var bytes=new byte[(encoded.Length*3)/4];
+        if(!Convert.TryFromBase64String(encoded,bytes,out var written))return false;
+        var data=bytes.AsSpan(0,written);
+        return header switch
+        {
+            "data:image/png;base64"=>data.Length>=8&&data[..8].SequenceEqual(new byte[]{137,80,78,71,13,10,26,10}),
+            "data:image/jpeg;base64"=>data.Length>=3&&data[0]==255&&data[1]==216&&data[2]==255,
+            "data:image/webp;base64"=>data.Length>=12&&data[..4].SequenceEqual("RIFF"u8)&&data[8..12].SequenceEqual("WEBP"u8),
+            _=>false
+        };
+    }
     private static bool OptionalLength(string? value,int max)=>value is null||value.Length<=max;
     private static string? Clean(string? value)=>string.IsNullOrWhiteSpace(value)?null:value.Trim();
     private static string Reason(string? reason)=>string.IsNullOrWhiteSpace(reason)?"Community policy enforcement":reason.Trim()[..Math.Min(500,reason.Trim().Length)];
@@ -195,4 +210,4 @@ internal sealed record PinRequest(bool Pinned);
 internal sealed record ReportRequest(string? Reason);
 internal sealed record NewsRequest(string? Title,string? Summary,string? Body,string Category,string? ImageUrl,string? AppVersion,bool Pinned=false);
 internal sealed record ChannelPolicyRequest(string? PostMode,string[]? AllowedRoles);
-internal sealed record ProfileUpdateRequest(string? DisplayName,string? About,string? Specialization,string[]? Skills,string[]? Languages,string[]? OperatingSystems,string[]? Interests,string? GitHubUrl,string? Experience,string? AvatarData,Dictionary<string,bool>? Visibility);
+internal sealed record ProfileUpdateRequest(string? DisplayName,string? About,string? Specialization,string[]? Skills,string[]? Languages,string[]? OperatingSystems,string[]? Interests,string? GitHubUrl,string? Experience,string? AvatarData,Dictionary<string,bool>? Visibility,string? BannerData=null);

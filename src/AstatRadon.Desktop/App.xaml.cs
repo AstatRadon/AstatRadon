@@ -25,7 +25,7 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
         services.AddLogging(builder => builder.AddProvider(new SafeLogProvider(Path.Combine(DataDirectory, "events.log"))));
         services.AddSingleton(new LocalStore(Path.Combine(DataDirectory, "local.db")));
         services.AddHttpClient<GitHubClient>(client => client.Timeout = TimeSpan.FromSeconds(20));
-        services.AddHttpClient<AccountClient>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton(_ => new AccountClient(new HttpClient { Timeout = TimeSpan.FromSeconds(20) }));
         services.AddSingleton(new AuthorizedHttpHeaderChecker(new HttpClient(new HttpClientHandler
         {
             AllowAutoRedirect = false,

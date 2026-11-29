@@ -28,3 +28,14 @@ Owner задаётся через защищённый серверный пар
 - Keep news writes Owner-only and channel policies server-enforced. Render user content as text; do not add HTML execution.
 - Do not add external threat results without a configured source; use `API Required` or `Coming Soon` instead.
 - Feature tests are not to be run unless the owner asks. Release builds are required to produce artifacts.
+
+## Intelligence Evolution checkpoint · 2026-11-29
+
+- Desktop Community views live in the native WinUI 3 app; keep using the shared `AccountClient`, backend routes, and existing SQLite local store.
+- `scripts/Build-PortableRelease.ps1` now publishes `src/AstatRadon.Desktop` as a self-contained win-x64 client and writes a package-specific dependency manifest. Never copy the decompiled client over this source-built client.
+- Release 0.2.2 is a local draft package only. The desktop shortcut and taskbar pin target that build; do not upload the ZIP or publish the site until the owner separately approves the production release.
+- The live `/community/channels` route currently returns HTTP 500. Reproduce and repair on the isolated test backend, then ask before deploying a server fix.
+- The public website source remains in `sites/astatradon/src`; existing `dist` files and production content are not overwritten by the new page drafts.
+- Website preview work may use `node scripts/Preview-Website.mjs`; it binds to `127.0.0.1` only. Source changes belong in the nested website repository and must not be copied to `dist` until release preparation is approved and verified.
+- Academy starter material is deliberately local-only: browser progress is not XP, server achievements or account synchronization. Keep those labels clear until backed by authenticated APIs and additive migrations.
+- Browser-only tools must keep sensitive inputs local. Routes that need backend data must use current authenticated APIs, and unavailable data stays `Unknown`, `API Required`, or `Planned`.
