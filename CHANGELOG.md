@@ -5,6 +5,7 @@
 - Added PostgreSQL backed Forum topics, replies, search, subscriptions, user reports and moderator actions with Audit Logs.
 - Connected the same Forum to the website and native Desktop through the shared API.
 - Added isolated PostgreSQL integration coverage (49/49 API checks pass); production remains unchanged.
+- Added a browser-local Intelligence Map for user-supplied entities and evidence links.
 
 ## 2026-11-29 · Shared progression and support attachments · 0.2.9 draft
 

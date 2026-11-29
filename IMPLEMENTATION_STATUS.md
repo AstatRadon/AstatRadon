@@ -7,6 +7,7 @@ Updated: 2026-11-29
 - Arsenal Password Generator now calls the existing cryptographic random generator, validates lengths 8–128, and no longer mislabels random-byte output as a password.
 - Added shared PostgreSQL Forum topics/replies, filtered search, subscriptions, reports, moderator locking/pinning/soft delete with audit logging; exposed the same data in the website and native Desktop.
 - Added Forum integration checks for cross-account visibility, search, replies, subscriptions, reports, staff review and role authorization (49 total API checks pass).
+- Added `/map/` as a local-first evidence relationship graph with user-entered entities, source/date/confidence fields, JSON import/export and no network data collection.
 - Extended the shared Academy from eight to nine authored courses. Website and WinUI read the same `courses.json` and, when authenticated, synchronize completion with the shared account API.
 - Added server-persisted XP, levels, idempotent course completion, unlockable achievements, privacy-gated public progression, and Owner-only audited manual awards. Added achievement privacy to profile settings.
 - Added private Support text attachments (`.txt`, `.log`, `.csv`, `.json`, max 128 KiB), server-side UTF-8 validation and SHA-256, ticket ownership checks, native file upload/download, and website upload/download.
