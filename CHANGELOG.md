@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29 · Local Windows Security Audit · 0.4.13 draft
+
+- Replaced the native Arsenal Local Security Audit placeholder with a read-only check of Microsoft Defender status and Windows Firewall profiles using built-in Windows PowerShell. The command is static, runs hidden, has a 10-second limit and 16 KiB output bound; it reports unavailable checks instead of assuming protection is active. Built rtifacts/AstatRadon-0.4.13-win-x64.zip (SHA-256 `C3FCC358DE252DA4D569DFCA61D15D718A94C6E239BACE1218141DC0A010ED4B`) and Website candidate rtifacts/AstatRadon-Website-0.4.13-candidate.zip (SHA-256 `5D3F7005371F863B6D9B9F8B741CEA6B846A6153FEB84FBCDF4DF21EF596FADA`). Desktop shortcut and existing taskbar pin point to build49. Release build completed; no tests or screen inspection were performed. Production and owner-managed dist/ were not changed.
+
+
 ## 2026-11-29 · Intelligence Evolution checkpoint · 0.4.12 draft
 
 - Desktop release catalog now compares every published Stable release by semantic version, so a newer version is not missed when publication timestamps arrive out of order. Built `artifacts/AstatRadon-0.4.12-win-x64.zip` (SHA-256 `8D250B56C8B4C7C05D880467520B3D61238384C901D760A36CC6700C3A2622C0`) and website candidate `artifacts/AstatRadon-Website-0.4.12-candidate.zip` (SHA-256 `780E8C63D21C6F2745D29818DFE5677F0C8CEF3841BFFF4289BE65E5F90CD565`). The Desktop shortcut and existing taskbar pin now target build48. Release build succeeded with existing recovered-source warnings. No tests, GUI checks, or production changes were performed.

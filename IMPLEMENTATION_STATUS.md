@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.13
+
+- Implemented Desktop Arsenal `Local Security Audit · Defender + Firewall`: fixed, hidden, read-only PowerShell query with a 10-second timeout and 16 KiB output cap. It returns current Defender and active Firewall profile properties or reports that the operating-system provider is unavailable.
+- Built Desktop `artifacts/AstatRadon-0.4.13-win-x64.zip` (SHA-256 `C3FCC358DE252DA4D569DFCA61D15D718A94C6E239BACE1218141DC0A010ED4B`) and Website candidate `artifacts/AstatRadon-Website-0.4.13-candidate.zip` (SHA-256 `5D3F7005371F863B6D9B9F8B741CEA6B846A6153FEB84FBCDF4DF21EF596FADA`). Shortcut and taskbar pin target build49. Release build completed; tests/UI were not run per instruction.
+- Remaining release blockers remain: test isolated PostgreSQL migration and API integration, configure optional provider credentials, update production Nginx routes, then verify before any deployment. No production changes were made.
 ## Latest local checkpoint · 2026-11-29 · 0.4.12
 
 - Packaged Desktop `artifacts/AstatRadon-0.4.12-win-x64.zip` (SHA-256 `8D250B56C8B4C7C05D880467520B3D61238384C901D760A36CC6700C3A2622C0`) and Website candidate `artifacts/AstatRadon-Website-0.4.12-candidate.zip` (SHA-256 `780E8C63D21C6F2745D29818DFE5677F0C8CEF3841BFFF4289BE65E5F90CD565`). Desktop release selection now compares all Stable versions by semantic version. Desktop shortcut and existing taskbar pin target build48.

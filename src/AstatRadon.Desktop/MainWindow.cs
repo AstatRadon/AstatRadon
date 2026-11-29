@@ -207,7 +207,7 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
-        const string currentVersion = "0.4.12";
+        const string currentVersion = "0.4.13";
         Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
@@ -948,7 +948,7 @@ public sealed class MainWindow : Window
             ["Digital Forensics"] = [("File Hash Analyzer · SHA-256", "file.hash", "Установлено"), ("File Signature Inspector", "file.signature", "Установлено"), ("EXIF Inspector · JPEG", "file.exif", "Установлено"), ("Log Analyzer", "analyze", "Установлено"), ("Evidence Verification · Vault", "evidence.verify", "Установлено · локально")],
             ["Threat Intelligence"] = [("IOC Lookup · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("IP Reputation · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Domain Reputation · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("URL Reputation · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Hash Reputation · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("CVE Explorer · NVD", "cve.search", "Установлено · NVD"), ("Threat Feed Viewer · CISA KEV", "kev.feed", "Установлено · CISA")],
             ["Cryptography"] = [("Password Generator · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Base64 Encode", "base64.encode", "Установлено"), ("Base64 Decode", "base64.decode", "Установлено"), ("UUID Generator", "uuid", "Установлено"), ("Encoding Inspector", "utf8", "Установлено")],
-            ["System Security"] = [("System Information", "system.info", "Установлено"), ("Process Inspector", "system.processes", "Установлено"), ("Local Security Audit", null, "Coming Soon"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs · выбранный локальный файл", "logs.file", "Установлено · локально")],
+            ["System Security"] = [("System Information", "system.info", "Установлено"), ("Process Inspector", "system.processes", "Установлено"), ("Local Security Audit · Defender + Firewall", "system.security.audit", "Установлено · локально, только чтение"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs · выбранный локальный файл", "logs.file", "Установлено · локально")],
             ["Developer Utilities"] = [("JSON Formatter", "json.pretty", "Установлено"), ("XML Formatter", "xml.pretty", "Установлено"), ("Regex Tester", "regex.test", "Установлено"), ("Timestamp Converter", "timestamp.convert", "Установлено"), ("Code Templates", "code.template", "Установлено"), ("Text Analyzer", "analyze", "Установлено"), ("URL Encode", "url.encode", "Установлено"), ("URL Decode", "url.decode", "Установлено")]
         };
         var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
@@ -1058,6 +1058,8 @@ public sealed class MainWindow : Window
                     output.Text = await SearchThreatFoxAsync(input.Text);
                 else if (entry.Item2 == "urlhaus.lookup")
                     output.Text = await SearchUrlhausAsync(input.Text);
+                else if (entry.Item2 == "system.security.audit")
+                    output.Text = await RunWindowsSecurityAuditAsync();
                 else if (entry.Item2 == "ping.monitor")
                     output.Text = await PingMonitorAsync(input.Text);
                 else if (entry.Item2 == "network.trace")
@@ -1112,6 +1114,85 @@ public sealed class MainWindow : Window
         "cookies.inspect" => InspectCookies(input),
         _ => throw new ArgumentException("Неизвестный локальный инструмент.")
     };
+
+    private static async Task<string> RunWindowsSecurityAuditAsync()
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Проверка состояния Windows доступна только в Windows.");
+        var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!File.Exists(powershell)) throw new FileNotFoundException("Windows PowerShell не найден; состояние защиты не проверено.");
+
+        const string script = @"
+$ErrorActionPreference = 'Stop'
+$defenderAvailable = $false
+$defender = $null
+try {
+  $d = Get-MpComputerStatus -ErrorAction Stop
+  $defenderAvailable = $true
+  $defender = [ordered]@{
+    antivirusEnabled = [bool]$d.AntivirusEnabled
+    realTimeProtectionEnabled = [bool]$d.RealTimeProtectionEnabled
+    signaturesUpdated = [bool]$d.AntivirusSignatureVersion
+    signatureUpdatedAt = if ($d.AntivirusSignatureLastUpdated) { $d.AntivirusSignatureLastUpdated.ToUniversalTime().ToString('o') } else { $null }
+  }
+} catch { }
+$firewallAvailable = $false
+$firewall = @()
+try {
+  $firewall = @(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop | Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction)
+  $firewallAvailable = $firewall.Count -gt 0
+} catch { }
+[ordered]@{ defenderAvailable = $defenderAvailable; defender = $defender; firewallAvailable = $firewallAvailable; firewall = $firewall } | ConvertTo-Json -Depth 4 -Compress
+";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var start = new ProcessStartInfo
+        {
+            FileName = powershell,
+            Arguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + encoded,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        using var process = new Process { StartInfo = start };
+        if (!process.Start()) throw new InvalidOperationException("Не удалось запустить локальную проверку Windows Security.");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch { }
+            throw new TimeoutException("Проверка Defender и Firewall превысила 10 секунд; результат не готов.");
+        }
+        var json = await process.StandardOutput.ReadToEndAsync();
+        _ = await process.StandardError.ReadToEndAsync();
+        if (json.Length is 0 or > 16_384) throw new InvalidDataException("Windows Security вернул пустой или слишком большой ответ.");
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        static bool Flag(JsonElement item, string name) => item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+        var lines = new List<string> { "Локальная проверка Windows Security · только чтение", "Данные не отправлялись в сеть." };
+        var defenderAvailable = Flag(root, "defenderAvailable");
+        lines.Add(defenderAvailable ? "Microsoft Defender:" : "Microsoft Defender: состояние недоступно (модуль или разрешение Windows отсутствует).");
+        if (defenderAvailable && root.TryGetProperty("defender", out var defender) && defender.ValueKind == JsonValueKind.Object)
+        {
+            lines.Add($"  Антивирус активен: {(Flag(defender, "antivirusEnabled") ? "да" : "нет")}");
+            lines.Add($"  Защита в реальном времени: {(Flag(defender, "realTimeProtectionEnabled") ? "да" : "нет")}");
+            var updatedAt = defender.TryGetProperty("signatureUpdatedAt", out var updated) && updated.ValueKind == JsonValueKind.String ? updated.GetString() : null;
+            lines.Add($"  Обновление сигнатур: {(Flag(defender, "signaturesUpdated") ? "версия доступна" : "нет данных")}{(string.IsNullOrWhiteSpace(updatedAt) ? "" : " · " + updatedAt)}");
+        }
+        if (Flag(root, "firewallAvailable") && root.TryGetProperty("firewall", out var profiles) && profiles.ValueKind == JsonValueKind.Array)
+        {
+            lines.Add("Профили Windows Firewall:");
+            foreach (var profile in profiles.EnumerateArray())
+            {
+                var name = profile.TryGetProperty("Name", out var n) ? n.GetString() : "unknown";
+                var enabled = Flag(profile, "Enabled");
+                var inbound = profile.TryGetProperty("DefaultInboundAction", out var i) ? i.ToString() : "unknown";
+                var outbound = profile.TryGetProperty("DefaultOutboundAction", out var o) ? o.ToString() : "unknown";
+                lines.Add($"  {name}: {(enabled ? "включён" : "выключен")} · входящие по умолчанию: {inbound} · исходящие: {outbound}");
+            }
+        }
+        else lines.Add("Windows Firewall: состояние профилей недоступно.");
+        return string.Join(Environment.NewLine, lines);
+    }
 
     private static async Task<string> PingMonitorAsync(string input)
     {
