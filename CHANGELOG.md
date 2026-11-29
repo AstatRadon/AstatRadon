@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-11-29 · Moderation report resolution UI · 0.4.19 draft
+
+- Promoted the existing Control Center asset set from the preserved deployment tree into tracked website source, without changing `dist/`. The candidate now renders chat and Forum reports together, supports closing each with a moderator decision, refreshes the queue and reports audit visibility. Built Desktop `artifacts/AstatRadon-0.4.19-win-x64.zip` (SHA-256 `E45097327EA05B4C85E379564395F2B4FD9D13A1A30FE82106D68A878447B47F`) and Website candidate `artifacts/AstatRadon-Website-0.4.19-candidate.zip` (SHA-256 `72224C3D86BAD3214A977FE4BB851A419C1E754D674784901FBAE1D38C3943AD`). Shortcut/taskbar pin target build55. Release build completed; no tests or screen review; production unchanged.
 ## 2026-11-29 · Chat report resolution · 0.4.18 draft
 
 - Added additive fields to preserve chat-report resolution state and moderator decision. Moderator/Admin/Owner can resolve an open chat report with a reason; the API uses the existing role hierarchy, stores resolver/time/decision, and writes the resolution to Audit Logs. Desktop moderation now includes a close action; the queue omits resolved reports. Built Desktop `artifacts/AstatRadon-0.4.18-win-x64.zip` (SHA-256 `35FDE24EADE0A4C0CE9FEDF28E7F25BCA5812FA838F655E99A40450E15FA6C63`) and Website candidate `artifacts/AstatRadon-Website-0.4.18-candidate.zip` (SHA-256 `77E4E385F6C695AC9EBAEEC612D765438679E478F92671E29F87052C464A69F0`). Shortcut/taskbar pin target build54. Build succeeded; no tests or screen review; production unchanged.
