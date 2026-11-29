@@ -183,7 +183,12 @@ Public-source consumers now use `ResponseHeadersRead` and enforce hard streaming
 
 ## Resume point
 
-### Current local candidate · 0.4.55
+### Current local candidate · 0.4.56
+
+- Website Achievements now renders distinct accessible SVG marks for all ten server-defined achievement codes; awarding and catalog data still come from the shared API.
+- Desktop/API, Website, and server-preparation artifacts were built for 0.4.56; desktop/taskbar shortcut targets were updated. No test suites or GUI checks were run. Production remains unchanged.
+
+### Previous local candidate · 0.4.55
 
 - Native Identity now has a single scrollable profile editor with labeled fields and independent visibility switches. Username and ASTAT ID remain immutable, and writes go through the existing backend profile API.
 - Desktop/API, Website, and server-preparation artifacts were built for 0.4.55; shortcut targets were updated. No test suites or GUI checks were run. Production remains unchanged.
@@ -199,7 +204,7 @@ Public-source consumers now use `ResponseHeadersRead` and enforce hard streaming
 - Native Desktop and Website Releases support selecting a downloaded artifact and comparing its size and SHA-256 to the existing public catalog. Desktop uses streaming SHA-256 and fixed-time comparison; Website runs Web Crypto locally, never uploads files, and caps inputs at 256 MiB. Both UIs explain that this does not verify publisher signatures. Automatic installation remains disabled.
 - Desktop/API 0.4.53 and Website 0.4.53 candidates were built. Desktop and the existing taskbar pin target the new package. Tests, screen review, and production deployment were not performed.
 
-Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest local candidates are Desktop/API and Website 0.4.55. Remaining work includes unfinished integrations and release gates: isolated schema/API verification, fresh verified backups and rollback rehearsal. VPS layout has been read-only inspected. No production deployment without required approval. No GUI/screen or test suites used per instruction. Production remains unchanged.
+Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest local candidates are Desktop/API and Website 0.4.56. Remaining work includes unfinished integrations and release gates: isolated schema/API verification, fresh verified backups and rollback rehearsal. VPS layout has been read-only inspected. No production deployment without required approval. No GUI/screen or test suites used per instruction. Production remains unchanged.
 
 
 

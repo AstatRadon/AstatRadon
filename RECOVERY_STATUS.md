@@ -162,3 +162,6 @@ Native Forum topic and reply authors now open ASTAT Identity and show the stable
 
 ## Resume · local 0.4.55
 Native Identity now edits profile fields and per-field visibility in one dialog instead of sequential prompts. Username/ASTAT ID remain immutable; updates use the existing shared API. Desktop/API, Website, and server-preparation candidates are recorded in CHANGELOG.md; shortcuts target 0.4.55. Build completed; tests/screens and production deployment were not performed.
+
+## Resume · local 0.4.56
+The Website Achievements catalog now draws a unique, accessible SVG mark for each of the ten server catalog achievement codes, within the existing technological hexagon and rarity palette. Desktop/API, Website, and server-preparation hashes are in CHANGELOG.md; shortcuts target 0.4.56. Build completed; tests/screens were not used. Production remains unchanged.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · Unique SVG Achievement badges · 0.4.56
+
+- Replaced the shared initials badge art in the Website Achievements catalog with individual SVG marks for all ten server catalog codes: trace, network, code, shield, ghost, early access, bug, investigation, veteran, and founder. Hexagon silhouette, rarity color, accessible SVG labels and the authoritative server catalog remain in place.
+- Desktop/API archive SHA-256 `F7BD1ADA0A6F59DFAA7E1C934861778BD9B5FAE57C33682AA7FF1E41C45D89B8`; Website candidate SHA-256 `C1FC6893EA3FF9F64DD01BC6C1ABC72C1FB88A19F565C4FF77ABB0F1409888B2`; server-preparation ZIP SHA-256 `D65C678D8E0C5AC6764CEBD9F1D717F51B7CEEED9E237D2BF0F70950B9061149`.
+- Desktop and taskbar shortcuts target 0.4.56. Build completed; tests/screens were not run. Production remains unchanged.
+
 ## 2026-11-29 · Native Identity profile editor · 0.4.55
 
 - Replaced sequential profile prompts and comma-separated privacy input with one scrollable native Identity editor. Profile data uses labeled fields; visibility is controlled per field with explicit switches. Username and ASTAT ID are displayed as immutable account identifiers. Updates continue through the existing privacy-aware profile API.

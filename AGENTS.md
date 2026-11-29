@@ -91,7 +91,7 @@ Owner задаётся через защищённый серверный пар
 - Server package rtifacts/AstatRadon-Server-Release-0.4.41-preparation.zip is local only. Candidate API routes include /profiles/ privacy projection; inspect the live TLS config and create verified backups before any production change. No production connection or deployment was made.
 
 
-- Current local-only candidates are Desktop/API and Website 0.4.55. Native Identity has a single editor with per-field privacy toggles; username and ASTAT ID remain immutable. Native Forum author names open the shared privacy-aware Identity card. Both Releases pages verify downloaded artifacts against catalog size and SHA-256. Hashes and shortcut targets are in CHANGELOG.md. Continue implementing the original scope. Do not deploy before isolated checks, live-state backup/rollback and explicit owner approval.
+- Current local-only candidates are Desktop/API and Website 0.4.56. Website Achievements uses distinct accessible SVG marks for every server catalog badge. Native Identity has one editor with per-field privacy toggles and immutable username/ASTAT ID; native Forum authors open the shared Identity card. Both Releases pages verify downloaded artifacts against catalog size and SHA-256. Hashes and shortcut targets are in CHANGELOG.md. Continue the original scope; no production deploy before isolated checks, live-state backup/rollback and explicit owner approval.
 
 
 
