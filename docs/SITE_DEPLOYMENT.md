@@ -7,9 +7,15 @@
 - Домен: `astatradon.online` и `www.astatradon.online`.
 - Nginx serving root: `/srv/astatradon/current`.
 - Каждый релиз хранится отдельно в `/srv/astatradon/releases/`.
-- Текущий сайт: `/srv/astatradon/releases/site-20261129-download`.
+- Текущий сайт: `/srv/astatradon/releases/site-20261129-control`.
 - Предыдущий сайт: `/srv/astatradon/releases/site-20261128-231322`.
 - Резервная копия конфигурации до переключения на стабильный root: `/srv/astatradon/backups/astatradon.online.nginx-before-download-update`.
+- Backup перед Control Center: `/srv/astatradon/backups/control-before-20261129/` (старый Nginx config и target симлинка).
+- Защищённый backup PostgreSQL: `/srv/astatradon/backups/control-before-20261129/astatradon_accounts.dump` (root-only).
+- Текущий API: `/opt/astatradon/releases/api-20261129-control`, стабильная ссылка `/opt/astatradon/current`.
+- PostgreSQL 18 работает локально на VPS; API запускается как `astatradon-api.service` на `127.0.0.1:7043`.
+- Секреты хранятся только в `/etc/astatradon/api.env` с правами root-only.
+- База `astatradon_accounts` содержит аккаунт `_RoMaNtIk_` с ролью Owner и ASTAT ID `1`; сессии с компьютера разработчика не переносились.
 
 ## Проверка сайта перед выкладкой
 
@@ -29,4 +35,25 @@ mv -Tf /srv/astatradon/current.rollback /srv/astatradon/current
 curl -fsS https://astatradon.online/ -o /dev/null
 ```
 
-Control Center API, PostgreSQL и миграции пока не развёрнуты на VPS. Наличие статических файлов панели не является работающим административным входом.
+## Проверка опубликованной панели
+
+- `https://astatradon.online/control/` отдаёт страницу панели.
+- `/api/health` возвращает `status: ready` от API и PostgreSQL.
+- `/account/admin/overview` без авторизации возвращает HTTP 401.
+- Сервис и логи: `systemctl status astatradon-api`, `journalctl -u astatradon-api`.
+- PostgreSQL слушает только локально; API не опубликован отдельным внешним портом.
+
+Исходящий TCP-доступ с VPS к `smtp.gmail.com:587` и `:465` истекает по тайм-ауту. До разблокировки исходящего SMTP портом VPS регистрация и отправка кодов по email не работают; SMTP-аутентификация не завершилась, тестовое письмо не отправлялось. После изменения сетевых правил проверить соединение и регистрацию без вывода или фиксации SMTP-секрета.
+
+## Откат API и панели
+
+Вернуть старый статический сайт, который не содержит Control Center:
+
+```bash
+cp -a /srv/astatradon/backups/control-before-20261129/nginx-site.conf /etc/nginx/sites-available/astatradon.online
+nginx -t && systemctl reload nginx
+ln -sfn /srv/astatradon/releases/site-20261129-download /srv/astatradon/current.rollback
+mv -Tf /srv/astatradon/current.rollback /srv/astatradon/current
+```
+
+API можно остановить командой `systemctl disable --now astatradon-api`. Секретный env-файл и базу не удалять при откате сайта.

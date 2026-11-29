@@ -6,6 +6,7 @@ using AstatRadon.Server.Security;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.WebUtilities;
 using MimeKit;
 using Npgsql;
@@ -14,6 +15,8 @@ var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
 builder.WebHost.UseUrls(cfg["urls"] ?? "https://localhost:7043");
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
 var app = builder.Build();
 var connection = cfg.GetConnectionString("Accounts");
 await using var db = string.IsNullOrWhiteSpace(connection) ? null : NpgsqlDataSource.Create(connection);
@@ -121,6 +124,7 @@ if (args.Contains("--migrate"))
     }
     return;
 }
+app.UseForwardedHeaders();
 app.Use(async (ctx, next) =>
 {
     if (!ctx.Request.IsHttps) {ctx.Response.StatusCode = 400; return;}
