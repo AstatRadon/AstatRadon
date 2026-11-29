@@ -567,3 +567,10 @@
 - Local candidates packaged; no tests, screen or runtime verification; production unchanged. Desktop shortcut targets 0.4.65; taskbar pin requires manual Windows UI action.
 
 
+## 2026-11-30 · Native System Status history · 0.4.66 local only
+
+- Native System Status now lists up to five newest saved component measurements from the public seven-day history endpoint. The UI labels them as samples and does not infer uptime percentages.
+- Desktop/API archive SHA-256 `6B508F1E96F305162515FA72ABF3CF9E0BD85EBEAB4437C6E96E52D719D18455`; Website candidate SHA-256 `71DA59EF33DA6AC8A3B25DE0EB2B54A3AFC056930F2590472F67C5433944D1F0`; server-preparation ZIP SHA-256 `5A6A100DAD591E41881DD542A6E58C32A7AC4FD81E9FF285E87A0473F3B6CA35`.
+- Local candidates packaged; no tests or runtime verification; production unchanged. Desktop shortcut targets 0.4.66; taskbar pin requires manual Windows UI action.
+
+

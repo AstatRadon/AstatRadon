@@ -2,6 +2,12 @@
 
 Updated: 2026-11-30
 
+## Latest local candidate · 0.4.66 · native health history
+
+- Desktop now displays up to five latest saved public health samples per component from the existing seven-day history route. They are explicitly not represented as uptime percentages.
+- Desktop/API, Website and server prep hashes are in CHANGELOG.md and docs/SITE_DEPLOYMENT.md. Desktop shortcut targets 0.4.66; Windows taskbar pin remains a manual step.
+- Release builds completed. Tests/runtime verification were not run; production unchanged. Remaining Intelligence Evolution integration and release gates are open.
+
 ## Latest local candidate · 0.4.65 · native public status and roadmap
 
 - Native Desktop now reads published Roadmap entries and public component health from the existing API, so these pages share website data. No routes or schema were added.
@@ -417,5 +423,6 @@ The Website workspace refreshes the visible channel's shared history every 30 se
 ## 0.4.52 · Desktop release integrity check
 
 The native Releases page can select a downloaded artifact and compare its size and streaming SHA-256 to the existing release catalog. Constant-time hash comparison is used. The result explains that a hash comparison is not a publisher-signature check, and automatic installation remains disabled. Portable archive hash and current shortcut targets are in CHANGELOG.md. Build completed; no tests/screens or production changes.
+
 
 

@@ -18,6 +18,9 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<JsonElement> GetPublicSystemHealthAsync(CancellationToken ct = default) =>
         GetAsync<JsonElement>("status/health", ct);
 
+    public Task<JsonElement> GetPublicSystemHealthHistoryAsync(int days = 7, CancellationToken ct = default) =>
+        GetAsync<JsonElement>($"status/health/history?days={Math.Clamp(days, 1, 30)}", ct);
+
     public Task<IReadOnlyList<ChannelDto>> GetChannelsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ChannelDto>>("community/channels", ct);
 

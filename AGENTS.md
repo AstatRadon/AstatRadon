@@ -99,3 +99,10 @@ Owner задаётся через защищённый серверный пар
 
 
 
+
+
+## Intelligence Evolution checkpoint · 2026-11-30 · 0.4.66
+- Local Desktop candidates 0.4.65 add native Roadmap and System Status views over existing public API routes; 0.4.66 adds recent saved health samples without deriving uptime metrics. Matching site/server-preparation packages are local candidates only.
+- 0.4.64 public health snapshots reflect active scheduled maintenance but preserve Outage priority. Schema and old user data are unchanged.
+- No tests, UI review, migration or runtime API verification were run by instruction. Production remains unchanged and gated. Desktop startup shortcut is updated to 0.4.66; taskbar pin requires manual Windows UI action.
+

@@ -356,6 +356,36 @@ public sealed class MainWindow : Window
                 panel.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(message) ? "Подробности не опубликованы." : message, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#CDD1DC") });
                 body.Children.Add(panel);
             }
+
+            Card("Сохранённая история", "Последние сохранённые измерения за 7 дней. Это выборка проверок, не расчёт uptime.");
+            try
+            {
+                var history = await api.GetPublicSystemHealthHistoryAsync(7);
+                if (!history.TryGetProperty("samples", out var samples) || samples.ValueKind != JsonValueKind.Array || samples.GetArrayLength() == 0)
+                {
+                    Card("История накапливается", "За выбранный период сервер ещё не сохранил измерения.");
+                    return;
+                }
+                var entries = samples.EnumerateArray()
+                    .Where(x => x.TryGetProperty("component", out var componentName) && componentName.ValueKind == JsonValueKind.String &&
+                                x.TryGetProperty("status", out var sampleState) && sampleState.ValueKind == JsonValueKind.String &&
+                                x.TryGetProperty("checkedAt", out var sampleDate) && sampleDate.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(sampleDate.GetString(), out _))
+                    .Select(x => new
+                    {
+                        Component = x.GetProperty("component").GetString()!,
+                        State = x.GetProperty("status").GetString()!,
+                        At = DateTimeOffset.Parse(x.GetProperty("checkedAt").GetString()!)
+                    })
+                    .GroupBy(x => x.Component, StringComparer.Ordinal)
+                    .OrderBy(x => x.Key, StringComparer.Ordinal);
+                foreach (var componentHistory in entries)
+                {
+                    var lines = componentHistory.OrderByDescending(x => x.At).Take(5)
+                        .Select(x => $"{x.At.ToLocalTime():g} · {x.State}");
+                    Card(componentHistory.Key, string.Join("\n", lines));
+                }
+            }
+            catch (Exception ex) { Card("История проверок недоступна", Explain(ex)); }
         }
         catch (Exception ex) { Card("Статус платформы недоступен", Explain(ex)); }
     }
