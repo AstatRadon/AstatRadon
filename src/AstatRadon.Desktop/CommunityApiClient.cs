@@ -59,6 +59,9 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<ModerationReportDto>> GetReportsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ModerationReportDto>>("account/admin/community/reports", ct);
 
+    public Task<IReadOnlyList<ModerationQueueItemDto>> GetModerationQueueAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ModerationQueueItemDto>>("account/admin/moderation/queue", ct);
+
     public Task ResolveChatReportAsync(long id, string reason, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Put, $"account/admin/community/reports/{id}", new { reason }, ct);
 
@@ -152,6 +155,7 @@ public sealed record NewsDto(long Id, string Title, string Summary, string Body,
 public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility, string? BannerData,long? Xp=null,int? Level=null,AchievementDto[]? Achievements=null,string? Rank=null,ProfileActivityDto[]? Activity=null);
 public sealed record ProfileActivityDto(string Kind,string Title,string Category,DateTimeOffset CreatedAt,long TopicId);
 public sealed record ModerationReportDto(long Id, long MessageId, string Reason, DateTimeOffset CreatedAt, string Reporter, long ReporterAstatId, string Channel, string Body);
+public sealed record ModerationQueueItemDto(string Name,long AstatId,string Role,bool Blocked,DateTimeOffset? SuspendedUntil,DateTimeOffset? MutedUntil,bool ReviewRequired,string? ReviewReason,int WarningCount,string? LatestWarning);
 public sealed record SupportTicketDto(long Id,string Category,string Subject,string Status,string Priority,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Owner,long OwnerAstatId,long Messages,Guid? AssigneeId=null,string? Assignee=null);
 public sealed record SupportAssigneeDto(Guid Id,string Username,long AstatId,string Role);
 public sealed record SupportNotificationDto(long Id,long TicketId,string Summary,DateTimeOffset CreatedAt,string Subject);

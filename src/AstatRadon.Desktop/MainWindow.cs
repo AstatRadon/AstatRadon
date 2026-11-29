@@ -1980,6 +1980,21 @@ try {
             }
             catch(Exception ex){results.Children.Clear();results.Children.Add(new TextBlock{Text="Поиск пользователей: "+Explain(ex),Foreground=Brush("#F04438"),TextWrapping=TextWrapping.Wrap});}
         }
+        Card("Активная очередь", "Подтверждённые аккаунты с блокировками, ограничениями чата, проверками или предупреждениями.");
+        try
+        {
+            var queue=await api.GetModerationQueueAsync();
+            if(queue.Count==0)Card("Очередь пуста","Активных случаев модерации нет.");
+            foreach(var item in queue)
+            {
+                var state=new List<string>();if(item.Blocked)state.Add("Постоянная блокировка");if(item.SuspendedUntil is DateTimeOffset suspended)state.Add("Блокировка до "+suspended.ToLocalTime().ToString("g"));if(item.MutedUntil is DateTimeOffset muted)state.Add("Мут до "+muted.ToLocalTime().ToString("g"));if(item.ReviewRequired)state.Add("Требуется проверка");if(item.WarningCount>0)state.Add("Предупреждений: "+item.WarningCount);
+                var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Margin=new Thickness(0,4,0,4)};
+                row.Children.Add(new TextBlock{Text=$"{item.Name} · #{item.AstatId:D15} · {item.Role} · {string.Join("; ",state)}",Foreground=Brush("#C1C5CF"),TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});
+                if(!string.IsNullOrWhiteSpace(item.ReviewReason??item.LatestWarning))row.Children.Add(new TextBlock{Text=item.ReviewReason??item.LatestWarning,Foreground=Brush("#FBBF24"),TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});
+                row.Children.Add(Button("Открыть действия",async()=>{query.Text=item.Name;await Search();}));body.Children.Add(row);
+            }
+        }
+        catch(Exception ex){Card("Очередь недоступна",Explain(ex));}
         var toolbar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};toolbar.Children.Add(query);toolbar.Children.Add(Button("Найти",async()=>await Search()));body.Children.Add(toolbar);body.Children.Add(results);
     }
 

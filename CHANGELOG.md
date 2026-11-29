@@ -420,3 +420,9 @@
 - Added `GET /account/admin/moderation/queue`, which requires Moderator+ and returns `no-store`; available actions are additionally constrained by the UI, while the existing server moderation endpoint remains authoritative and writes audit records.
 - Added the exact Nginx candidate route. Desktop/API archive SHA-256 `87299754E91F22B9C25FF87D3B6838200572313808ED6CC15065266D839D8774`; Website candidate SHA-256 `0F5691084A5CDE5C3A69CB58748A0579417B54B7912F116FA053DCD93F2B272E`; server preparation bundle SHA-256 `8645357AED74453C4279D5CB912A860A9298AC1C1339080F5F179DE9A5DE11F4`.
 - Release build completed. Tests/screens were not run per instruction. Shortcuts target 0.4.42; production remains unchanged.
+
+## 0.4.43 · native Moderation queue · local candidate
+
+- Native WinUI now loads the shared, role-protected moderation queue and shows active blocks, suspensions, chat restrictions, review flags and warnings with reason and ASTAT ID. “Открыть действия” leads to the existing server-authorized user moderation controls; the server remains authoritative and audit-logs mutations.
+- Desktop/API archive `artifacts/AstatRadon-0.4.43-win-x64.zip`, SHA-256 `F5EA671A803D0EDBC8EC86110EFDDC2DED8F7D79D1148E5FB8D3E84F9DE52A88`; Website candidate `artifacts/AstatRadon-Website-0.4.43-candidate.zip`, SHA-256 `F08C57429645A925C5EC2BFF08724E84A33B89EF977525F2A817D65181645C6F`; server preparation bundle `artifacts/AstatRadon-Server-Release-0.4.43-preparation.zip`, SHA-256 `840C0855F3D263EDFC77B987233B8D63796F09C70784A033989D028D0AEE647B`.
+- Desktop release build completed; Desktop shortcut and taskbar target the 0.4.43 launcher. Tests and screen interaction were not performed. No production migration, publication or deployment was performed.

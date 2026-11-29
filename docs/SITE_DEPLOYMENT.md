@@ -86,3 +86,11 @@ API можно остановить командой `systemctl disable --now as
 - Nginx candidate includes exact route /account/admin/moderation/queue. Подготовительный bundle: rtifacts/AstatRadon-Server-Release-0.4.42-preparation.zip, SHA-256 8645357AED74453C4279D5CB912A860A9298AC1C1339080F5F179DE9A5DE11F4.
 - Candidate remains local. Production was not contacted or updated.
 
+## Локальный кандидат 0.4.43 · 2026-11-29
+
+- Native Desktop queue Moderation is backed by the existing `/account/admin/moderation/queue` API and opens the current permission-checked moderation controls by ASTAT ID.
+- Desktop/API archive SHA-256: `F5EA671A803D0EDBC8EC86110EFDDC2DED8F7D79D1148E5FB8D3E84F9DE52A88`.
+- Website candidate SHA-256: `F08C57429645A925C5EC2BFF08724E84A33B89EF977525F2A817D65181645C6F`.
+- Server preparation ZIP: `artifacts/AstatRadon-Server-Release-0.4.43-preparation.zip`, SHA-256 `840C0855F3D263EDFC77B987233B8D63796F09C70784A033989D028D0AEE647B`.
+- All artifacts are local candidates. Automated tests and screen interaction were not used; production was not contacted or modified. Isolated API/schema verification and explicit release approval are still required before deployment.
+

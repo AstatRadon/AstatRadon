@@ -128,3 +128,7 @@ A local-only API/site deployment-preparation package is available. It includes N
 ## Resume · local 0.4.42
 Control Center has a separate role-gated Moderation queue backed by an audited API action path. Candidate checksums are in CHANGELOG.md. Production is untouched; isolated migration/API verification and owner approval remain release gates.
 
+
+## Resume · local 0.4.43
+The native WinUI app now displays the same server-backed Moderation queue as Control Center and opens the existing permission-checked actions for a selected ASTAT ID. Desktop/API, Website and server-preparation candidates are recorded in CHANGELOG.md; the server bundle SHA-256 is `840C0855F3D263EDFC77B987233B8D63796F09C70784A033989D028D0AEE647B`. The shortcut and existing taskbar link target the 0.4.43 launcher. Tests/screens and production changes were not performed. Continue with remaining Intelligence Evolution implementation; deployment gates stay separate.
+

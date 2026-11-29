@@ -326,3 +326,9 @@ Continue the remaining ASTAT Intelligence Evolution items using the existing API
 - Added `GET /account/admin/moderation/queue`, which requires Moderator+ and returns `no-store`; available actions are additionally constrained by the UI, while the existing server moderation endpoint remains authoritative and writes audit records.
 - Added the exact Nginx candidate route. Desktop/API archive SHA-256 `87299754E91F22B9C25FF87D3B6838200572313808ED6CC15065266D839D8774`; Website candidate SHA-256 `0F5691084A5CDE5C3A69CB58748A0579417B54B7912F116FA053DCD93F2B272E`; server preparation bundle SHA-256 `8645357AED74453C4279D5CB912A860A9298AC1C1339080F5F179DE9A5DE11F4`.
 - Release build completed. Tests/screens were not run per instruction. Shortcuts target 0.4.42; production remains unchanged.
+
+## 0.4.43 · native Moderation queue · local candidate
+
+- Desktop now consumes the existing `GET /account/admin/moderation/queue` endpoint and renders the active moderation cases in native WinUI. Selecting a case opens the existing user lookup/action flow; server-side permission checks and audit logging remain the source of authority.
+- Desktop/API, Website and server-preparation package hashes are recorded in `CHANGELOG.md`. The local Desktop shortcut and existing taskbar link target 0.4.43.
+- Build completed. No test suites, screen interaction, production migration or deployment were performed. The remaining work continues through the original Intelligence Evolution scope; release gates are not implementation completion.
