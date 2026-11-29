@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · API route recovery · 0.4.27
+
+- The saved official API endpoint ending in /api is normalized to the domain root on startup so existing account sessions use the current /auth/... routes. HTTP 404 errors now identify the missing route/address issue. Desktop ZIP SHA-256: C4CAE6227FBB69727904CE9DB90164CDBF8CDAF94AE4D2437EA9AD5C3BD6527E. Website candidate SHA-256: 4FBE79BC475CF97F659FAEA7ED18DA8CB7F11E41F511B831B68FD9826D35376E. Shortcut and existing taskbar pin target build62.
+- Build succeeded. No tests/screen review; production unchanged.
+
+
 ## 2026-11-29 · Community Identity banner · 0.4.26 Website candidate
 
 - Added banner upload and editing to the existing web Identity form, honoring the server's 1.4 MB image cap and existing visibility controls. The workspace preview displays a privacy-filtered public banner. Website candidate SHA-256: 8AF023240E1BB4521402001CFEDC57D98FBED31368FB33BE5A9538E50C559481.

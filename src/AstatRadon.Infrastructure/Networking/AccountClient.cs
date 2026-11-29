@@ -278,6 +278,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		{
 			HttpStatusCode.Unauthorized => "Вход не выполнен. Проверьте данные и подтверждение почты.", 
 			HttpStatusCode.Forbidden => "Недостаточно прав для этого действия.", 
+		HttpStatusCode.NotFound => "Сервер вернул HTTP 404: маршрут API не найден. Проверьте адрес API в настройках; для AstatRadon используется https://astatradon.online/.",
 			HttpStatusCode.TooManyRequests => "Слишком много запросов. Повторите позже.", 
 			HttpStatusCode.ServiceUnavailable => "Сервис временно недоступен или не настроен.", 
 			_ => "Не удалось выполнить запрос. Проверьте введённые данные.", 

@@ -127,6 +127,14 @@ public sealed class MainWindow : Window
                 await localStore.SetSettingAsync("api", vm.ApiUrl);
                 status.Text = "Сохранённый адрес API astatradon.control обновлён на официальный astatradon.online";
             }
+            else if (Uri.TryCreate(vm.ApiUrl, UriKind.Absolute, out configuredApi) &&
+                     (configuredApi.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || configuredApi.IdnHost.EndsWith(".astatradon.online", StringComparison.OrdinalIgnoreCase)) &&
+                     configuredApi.AbsolutePath.TrimEnd('/').Equals("/api", StringComparison.OrdinalIgnoreCase))
+            {
+                vm.ApiUrl = $"{configuredApi.GetLeftPart(UriPartial.Authority)}/";
+                await localStore.SetSettingAsync("api", vm.ApiUrl);
+                status.Text = "Устаревший префикс /api удалён: API доступен на официальном корневом адресе";
+            }
             if (string.IsNullOrWhiteSpace(vm.ApiUrl))
             {
                 vm.ApiUrl = "https://astatradon.online/";

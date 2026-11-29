@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.27
+
+- Startup now migrates the saved official API URL ending in `/api` to the root route, avoiding stale `/api/auth/...` requests; HTTP 404 now reports a route/address-specific error. Built Desktop ZIP SHA-256 `C4CAE6227FBB69727904CE9DB90164CDBF8CDAF94AE4D2437EA9AD5C3BD6527E`; Desktop shortcut and existing taskbar pin point to build62. Website release candidate SHA-256 `4FBE79BC475CF97F659FAEA7ED18DA8CB7F11E41F511B831B68FD9826D35376E`.
+- Build succeeded. No test suite or screen review per instruction. Production unchanged; remaining staged items and isolated integration verification/release gates remain open.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.26 Website Identity
 
 - Added synchronized banner upload/editing to Community Identity, validated images at 1.4 MB client-side (server validation remains authoritative), included banner privacy and displayed public banners in the workspace profile card. Website candidate regenerated; SHA-256 8AF023240E1BB4521402001CFEDC57D98FBED31368FB33BE5A9538E50C559481.
