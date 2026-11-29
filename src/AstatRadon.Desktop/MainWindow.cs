@@ -542,7 +542,7 @@ public sealed class MainWindow : Window
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
         {
             ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · локальный анализ", "recon.ip", "Установлено"), ("ASN Lookup", null, "Coming Soon"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh", "cert.search", "Установлено · CT"), ("Public Profile Research", null, "Coming Soon"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
-            ["Digital Investigations"] = [("Case Manager", null, "Coming Soon"), ("Evidence Vault", null, "Coming Soon"), ("Link Graph", null, "Coming Soon"), ("Timeline Builder", null, "Coming Soon"), ("Entity Manager", null, "Coming Soon"), ("Research Notes", null, "Coming Soon"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
+            ["Digital Investigations"] = [("Case Manager · локально", "case.manager", "Установлено · локально"), ("Evidence Vault", null, "Coming Soon"), ("Link Graph", null, "Coming Soon"), ("Timeline Builder", null, "Coming Soon"), ("Entity Manager", null, "Coming Soon"), ("Research Notes · локально", "research.notes", "Установлено · локально"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
             ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit", null, "Coming Soon"), ("Ping Monitor", null, "Coming Soon"), ("Traceroute", null, "Coming Soon"), ("Service Inspector", null, "Coming Soon")],
             ["Web Security"] = [("HTTP Inspector", null, "Coming Soon"), ("Security Headers", "headers.inspect", "Установлено · ручной ввод"), ("TLS Inspector", null, "Coming Soon"), ("Cookie Analyzer", "cookies.inspect", "Установлено · ручной ввод"), ("URL Analyzer", "url.inspect", "Установлено"), ("Web Configuration Audit", null, "Coming Soon")],
             ["Digital Forensics"] = [("File Hash Analyzer · SHA-256", "file.hash", "Установлено"), ("File Signature Inspector", "file.signature", "Установлено"), ("EXIF Inspector · JPEG", "file.exif", "Установлено"), ("Log Analyzer", "analyze", "Установлено"), ("Evidence Verification", "file.hash", "Установлено")],
@@ -588,6 +588,7 @@ public sealed class MainWindow : Window
         {
             if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) { status.Text = "Выберите инструмент из каталога."; return; }
             if (entry.Item2 is null) { status.Text = "Этот инструмент пока обозначен как " + (entry.Item3 == "API Required" ? "API Required." : "Coming Soon."); return; }
+            if (entry.Item2 is "case.manager" or "research.notes") { page = "Investigations"; RenderPage(); status.Text = "Открыты локальные кейсы и исследовательские заметки."; return; }
             try
             {
                 if (entry.Item2 == "password.generate")
@@ -1147,6 +1148,7 @@ public sealed class MainWindow : Window
         return await dialog.ShowAsync() == ContentDialogResult.Primary ? box.Text : null;
     }
 }
+
 
 
 
