@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · NVD CVE lookup · 0.3.6 draft
+
+- Added on-demand CVE ID and keyword lookup through the official NIST NVD CVE API; displays up to eight records with source links. Requests are HTTPS-only, time-bounded, and include no account/session data.
+- Built the self-contained Windows x64 draft. Desktop shortcut and existing taskbar pin target 0.3.6. ZIP SHA-256: `961CE60114B60954D000A7DC423A803D872D2624A9D0A91A4DDD02CE6804F6D1`.
+- Production site, API and database remain unchanged.
+
 ## 2026-11-29 · Native Web and EXIF utilities · 0.3.5 draft
 
 - Added local URL parsing (query values hidden), pasted HTTP security-header review, and Set-Cookie flag analysis (cookie value hidden); these tools make no network requests.

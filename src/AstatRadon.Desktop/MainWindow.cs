@@ -546,7 +546,7 @@ public sealed class MainWindow : Window
             ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit", null, "Coming Soon"), ("Ping Monitor", null, "Coming Soon"), ("Traceroute", null, "Coming Soon"), ("Service Inspector", null, "Coming Soon")],
             ["Web Security"] = [("HTTP Inspector", null, "Coming Soon"), ("Security Headers", "headers.inspect", "Установлено · ручной ввод"), ("TLS Inspector", null, "Coming Soon"), ("Cookie Analyzer", "cookies.inspect", "Установлено · ручной ввод"), ("URL Analyzer", "url.inspect", "Установлено"), ("Web Configuration Audit", null, "Coming Soon")],
             ["Digital Forensics"] = [("File Hash Analyzer · SHA-256", "file.hash", "Установлено"), ("File Signature Inspector", "file.signature", "Установлено"), ("EXIF Inspector · JPEG", "file.exif", "Установлено"), ("Log Analyzer", "analyze", "Установлено"), ("Evidence Verification", "file.hash", "Установлено")],
-            ["Threat Intelligence"] = [("IOC Lookup", null, "API Required"), ("IP Reputation", null, "API Required"), ("Domain Reputation", null, "API Required"), ("URL Reputation", null, "API Required"), ("Hash Reputation", null, "API Required"), ("CVE Explorer", null, "API Required"), ("Threat Feed Viewer", null, "API Required")],
+            ["Threat Intelligence"] = [("IOC Lookup", null, "API Required"), ("IP Reputation", null, "API Required"), ("Domain Reputation", null, "API Required"), ("URL Reputation", null, "API Required"), ("Hash Reputation", null, "API Required"), ("CVE Explorer · NVD", "cve.search", "Установлено · NVD"), ("Threat Feed Viewer", null, "API Required")],
             ["Cryptography"] = [("Password Generator · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Base64 Encode", "base64.encode", "Установлено"), ("Base64 Decode", "base64.decode", "Установлено"), ("UUID Generator", "uuid", "Установлено"), ("Encoding Inspector", "utf8", "Установлено")],
             ["System Security"] = [("System Information", "system.info", "Установлено"), ("Process Inspector", "system.processes", "Установлено"), ("Local Security Audit", null, "Coming Soon"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs", null, "Coming Soon")],
             ["Developer Utilities"] = [("JSON Formatter", "json.pretty", "Установлено"), ("XML Formatter", "xml.pretty", "Установлено"), ("Regex Tester", "regex.test", "Установлено"), ("Timestamp Converter", "timestamp.convert", "Установлено"), ("Code Templates", "code.template", "Установлено"), ("Text Analyzer", "analyze", "Установлено"), ("URL Encode", "url.encode", "Установлено"), ("URL Decode", "url.decode", "Установлено")]
@@ -610,6 +610,8 @@ public sealed class MainWindow : Window
                         _ => $"Имя: {file.Name}\nРасширение: {fileInfo.Extension}\nРазмер: {fileInfo.Length:N0} байт\nСоздан: {fileInfo.CreationTimeUtc:O}\nИзменён: {fileInfo.LastWriteTimeUtc:O}\nSHA-256: {hash}"
                     };
                 }
+                else if (entry.Item2 == "cve.search")
+                    output.Text = await SearchNvdAsync(input.Text);
                 else if (entry.Item2 is "system.info" or "system.processes" or "regex.test" or "timestamp.convert" or "dns.lookup" or "url.inspect" or "headers.inspect" or "cookies.inspect")
                     output.Text = await Task.Run(() => RunLocalArsenal(entry.Item2, input.Text));
                 else
@@ -676,6 +678,39 @@ public sealed class MainWindow : Window
         if (!Uri.TryCreate(input.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) throw new ArgumentException("Введите полный URL с протоколом http:// или https://.");
         var queryKeys = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(q => Uri.UnescapeDataString(q.Split('=', 2)[0])).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         return $"Схема: {uri.Scheme}\nХост: {uri.IdnHost}\nПорт: {uri.Port}\nПуть: {uri.AbsolutePath}\nПараметров запроса: {queryKeys.Length}\nИмена параметров: {(queryKeys.Length == 0 ? "нет" : string.Join(", ", queryKeys))}\nФрагмент: {(string.IsNullOrEmpty(uri.Fragment) ? "нет" : "присутствует")}\nУчетные данные в URL: {(string.IsNullOrEmpty(uri.UserInfo) ? "нет" : "есть — скрыты")}\nСетевой запрос не выполнялся; значения query не раскрываются.";
+    }
+
+    private static async Task<string> SearchNvdAsync(string input)
+    {
+        var query = input.Trim();
+        if (query.Length is < 3 or > 120 || query.Any(char.IsControl)) throw new ArgumentException("Введите CVE ID или поисковую фразу длиной 3–120 символов.");
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.3.5 (NVD public CVE lookup)");
+        var parameter = Regex.IsMatch(query, "^CVE-\\d{4}-\\d{4,}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            ? "cveId=" + Uri.EscapeDataString(query.ToUpperInvariant())
+            : "keywordSearch=" + Uri.EscapeDataString(query) + "&resultsPerPage=8";
+        using var response = await client.GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?" + parameter);
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync();
+        using var json = await JsonDocument.ParseAsync(stream, new JsonDocumentOptions { MaxDepth = 48 });
+        if (!json.RootElement.TryGetProperty("vulnerabilities", out var vulnerabilities)) return "NVD не вернул список уязвимостей.";
+        var results = new List<string>();
+        foreach (var item in vulnerabilities.EnumerateArray().Take(8))
+        {
+            if (!item.TryGetProperty("cve", out var cve)) continue;
+            var id = cve.TryGetProperty("id", out var idNode) ? idNode.GetString() : "неизвестно";
+            string? description = null;
+            if (cve.TryGetProperty("descriptions", out var descriptions) && descriptions.ValueKind == JsonValueKind.Array)
+            {
+                var values = descriptions.EnumerateArray().ToArray();
+                var english = values.FirstOrDefault(x => x.TryGetProperty("lang", out var lang) && lang.GetString() == "en");
+                var selected = english.ValueKind == JsonValueKind.Object ? english : values.FirstOrDefault(x => x.ValueKind == JsonValueKind.Object);
+                if (selected.ValueKind == JsonValueKind.Object && selected.TryGetProperty("value", out var text)) description = text.GetString();
+            }
+            var published = cve.TryGetProperty("published", out var date) ? date.GetString() : "";
+            results.Add($"{id} · опубликовано {published}\n{description ?? "Описание недоступно."}\nhttps://nvd.nist.gov/vuln/detail/{id}");
+        }
+        return results.Count == 0 ? "Совпадений нет. Источник: NIST National Vulnerability Database (NVD)." : $"Источник: NIST NVD · результатов в ответе: {results.Count}\n\n" + string.Join("\n\n", results);
     }
 
     private static string InspectHeaders(string input)

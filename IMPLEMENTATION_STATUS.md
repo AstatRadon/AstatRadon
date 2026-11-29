@@ -4,6 +4,7 @@ Updated: 2026-11-29
 
 ## Latest local checkpoint · 2026-11-29
 
+- Native Threat Intelligence now searches CVE IDs or keywords against the official NIST NVD API on demand, returning up to eight linked records over HTTPS; no account/session data is sent. Built `artifacts/AstatRadon-0.3.6-win-x64.zip`, SHA-256 `961CE60114B60954D000A7DC423A803D872D2624A9D0A91A4DDD02CE6804F6D1`; Desktop shortcut and taskbar pin target 0.3.6. Release build succeeded with pre-existing recovered-source warnings. No GUI was launched.
 - Native Arsenal now includes offline URL parsing, manual HTTP security-header review, Set-Cookie flag analysis with values withheld, and a bounded local JPEG EXIF reader (GPS coordinates withheld). Built `artifacts/AstatRadon-0.3.5-win-x64.zip`, SHA-256 `9D25DAF25DF1B8D524FB3A553E4C0D4A66AE327273F7E715DBF15B47B4603139`; Desktop and existing taskbar shortcut target 0.3.5. Build completed with existing recovered-code warnings; no GUI was launched or visually inspected.
 - Native Arsenal now runs DNS lookup, system inventory, local process listing, timeout-bounded regex, timestamp conversion, file metadata/signature inspection and SHA-256 hashing. File processing is limited to 100 MiB. Built `artifacts/AstatRadon-0.3.4-win-x64.zip`, SHA-256 `2083BB5E0ECA7A8679AFEF7780434B61412A1CD68864643688ADC31F7FB55DAF`; the single Desktop shortcut and existing taskbar pin target the new launcher. Build completed with existing recovered-source nullable/deprecation warnings; no interactive screen inspection or GUI launch was performed.
 - Added public PostgreSQL-backed incident and maintenance history; Owner can publish/resolve entries from Control Center and both actions are audit logged. The public status page now renders active and recent resolved entries. Latest API suite: 57/57 pass.
@@ -70,4 +71,4 @@ Updated: 2026-11-29
 
 ## Resume point
 
-Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native draft is 0.3.5 with offline Web Security and JPEG EXIF utilities. Continue implementing remaining Desktop/API requirements, then advance remaining website/integration items. Production site/API/database remain unchanged and deployment stays gated by backup, rollback preparation and the release gate.
+Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native draft is 0.3.6 with an official NVD CVE lookup integrated into Arsenal. Continue implementing the remaining Desktop and website/API requirements; production site/API/database remain unchanged and deployment remains behind the release gate.
