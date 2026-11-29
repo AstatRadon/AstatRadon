@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Threading.RateLimiting;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Validation;
 using AstatRadon.Server.Security;
@@ -9,6 +11,7 @@ using MailKit.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Caching.Memory;
 using MimeKit;
 using Npgsql;
 
@@ -18,6 +21,8 @@ builder.WebHost.UseUrls(cfg["urls"] ?? "https://localhost:7043");
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient("NvdIntel",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.3.9 public-intelligence-client");});
 var app = builder.Build();
 var connection = cfg.GetConnectionString("Accounts");
 await using var db = string.IsNullOrWhiteSpace(connection) ? null : NpgsqlDataSource.Create(connection);
@@ -291,6 +296,28 @@ app.Use(async (ctx, next) =>
 app.UseDefaultFiles();
 app.UseStaticFiles();
 CommunityEndpoints.Map(app, db, ownerAccountId);
+app.MapGet("/intel/cve",async(string? q,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+{
+    var query=(q??"").Trim();if(query.Length>120||query.Any(char.IsControl))return Results.BadRequest(new{message="CVE query must be at most 120 characters."});
+    var key="nvd:"+(query.Length==0?"latest":query.ToUpperInvariant());if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
+    var parameter=query.Length==0?"resultsPerPage=12":Regex.IsMatch(query,"^CVE-\\d{4}-\\d{4,}$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)?"cveId="+Uri.EscapeDataString(query.ToUpperInvariant()):"keywordSearch="+Uri.EscapeDataString(query)+"&resultsPerPage=8";
+    try
+    {
+        using var response=await clients.CreateClient("NvdIntel").GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?"+parameter,ct);
+        if((int)response.StatusCode==429)return Results.StatusCode(429);if(!response.IsSuccessStatusCode)return Results.StatusCode(503);
+        if(response.Content.Headers.ContentLength is >2_000_000)return Results.StatusCode(502);
+        await using var stream=await response.Content.ReadAsStreamAsync(ct);using var json=await JsonDocument.ParseAsync(stream,new JsonDocumentOptions{MaxDepth=48},ct);
+        var results=new List<object>();if(json.RootElement.TryGetProperty("vulnerabilities",out var vulnerabilities))foreach(var item in vulnerabilities.EnumerateArray().Take(12))
+        {
+            if(!item.TryGetProperty("cve",out var cve))continue;var id=cve.TryGetProperty("id",out var idNode)?idNode.GetString():null;
+            string? description=null;if(cve.TryGetProperty("descriptions",out var descriptions)&&descriptions.ValueKind==JsonValueKind.Array){var values=descriptions.EnumerateArray().ToArray();var selected=values.FirstOrDefault(x=>x.TryGetProperty("lang",out var lang)&&lang.GetString()=="en");if(selected.ValueKind!=JsonValueKind.Object)selected=values.FirstOrDefault(x=>x.ValueKind==JsonValueKind.Object);if(selected.ValueKind==JsonValueKind.Object&&selected.TryGetProperty("value",out var value))description=value.GetString();}
+            string? severity=null;double? score=null;if(cve.TryGetProperty("metrics",out var metrics))foreach(var metricName in new[]{"cvssMetricV40","cvssMetricV31","cvssMetricV30","cvssMetricV2"})if(metrics.TryGetProperty(metricName,out var metricRows)&&metricRows.ValueKind==JsonValueKind.Array&&metricRows.GetArrayLength()>0&&metricRows[0].TryGetProperty("cvssData",out var cvss)){if(cvss.TryGetProperty("baseScore",out var scoreNode)&&scoreNode.TryGetDouble(out var scoreValue))score=scoreValue;if(cvss.TryGetProperty("baseSeverity",out var severityNode))severity=severityNode.GetString();break;}
+            results.Add(new{id,published=cve.TryGetProperty("published",out var published)?published.GetString():null,description,score,severity,url=id is null?null:"https://nvd.nist.gov/vuln/detail/"+id});
+        }
+        var payload=JsonSerializer.SerializeToElement(new{source="NIST NVD",query,totalResults=json.RootElement.TryGetProperty("totalResults",out var total)?total.GetInt32():results.Count,updatedAt=DateTimeOffset.UtcNow,results});cache.Set(key,payload,new MemoryCacheEntryOptions{AbsoluteExpirationRelativeToNow=TimeSpan.FromMinutes(10),Size=1});return Results.Ok(payload);
+    }
+    catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
+});
 using var assemblyStream = File.OpenRead(typeof(Program).Assembly.Location);
 var buildHash = Convert.ToHexString(SHA256.HashData(assemblyStream));
 assemblyStream.Close();

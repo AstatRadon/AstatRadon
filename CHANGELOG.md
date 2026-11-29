@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · Website Intelligence feeds · 0.4.0 draft
+
+- Added local-first browser tools for DNS over HTTPS (Cloudflare), public IP routing/ASN intelligence (RIPEstat), and NIST NVD CVE search through a fixed-host backend proxy.
+- Added a separate NVD CVE feed on Intelligence Map with search, severity filtering, cache/status indicators, and no inferred geolocation.
+- No `dist/` files or production site were changed. No tests or UI checks were run.
+
 ## 2026-11-29 · Isolated CTF challenges · 0.3.9 draft
 
 - Added three simulation-only challenges (Easy/Medium/Hard) using RFC example IPs and embedded text artifacts, with server-verified answers and one-time awards of 100/250/500 XP.
@@ -180,4 +186,6 @@
 
 - Fixed Gateway API base URL to match the production reverse proxy: auth uses /auth/; only health uses /api/health.
 - Rebuilt the launcher, regenerated the portable release and website download manifest.
+
+
 

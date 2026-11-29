@@ -30,6 +30,7 @@ Owner задаётся через защищённый серверный пар
 - Run feature tests when the owner or task specification requests verification. Release builds are required to produce artifacts.
 
 ## Intelligence Evolution checkpoint · 2026-11-29
+- Website source adds fixed-source NVD, Cloudflare DoH and RIPEstat public intelligence views; sensitive inputs remain local, and map results must not imply personal geolocation.
 
 - Latest local Desktop draft is 0.3.9 (`artifacts/AstatRadon-0.3.9-win-x64.zip`). Website and WinUI Academy share three simulation-only CTF challenges with server-verified 100/250/500 XP difficulty awards and idempotent completion storage. API test script was updated but not run. Production schema/API have not been released.
 - Previous local Desktop draft 0.3.8 introduced the Rank scale (100 XP/level), Recruit–Legend tiers, lesson/quiz awards, idempotent XP history and leaderboard. Its one-time migration normalizes earlier course XP. Production does not yet have these routes/migrations.
@@ -47,3 +48,4 @@ Owner задаётся через защищённый серверный пар
 - Website preview work may use `node scripts/Preview-Website.mjs`; it binds to `127.0.0.1` only. Source changes belong in the nested website repository and must not be copied to `dist` until release preparation is approved and verified.
 - Academy starter material is deliberately local-only: browser progress is not XP, server achievements or account synchronization. Keep those labels clear until backed by authenticated APIs and additive migrations.
 - Browser-only tools must keep sensitive inputs local. Routes that need backend data must use current authenticated APIs, and unavailable data stays `Unknown`, `API Required`, or `Planned`.
+
