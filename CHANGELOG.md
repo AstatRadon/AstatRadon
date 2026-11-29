@@ -4,6 +4,8 @@
 
 - Website Releases now lets users select a downloaded package and verify the published size and SHA-256 locally in the browser. Files are never uploaded. The UI explains that matching a catalog hash verifies integrity against that catalog but does not authenticate the publisher. Files over 256 MiB are directed to Desktop verification to avoid large browser memory allocations.
 - Desktop/API archive SHA-256 `D95C93742D49458DF6E461A7C92CF293E7A699EFD18BF05C63BFFEB678C8AC66`; Website candidate SHA-256 `816951522AEC0A1636D288C07B05C1AD030D2142804983A01128276220B41479`.
+- Server preparation bundle SHA-256 `BA99EDB81FDF1DF91407851A034E80D24A0DFB6B4DE4A731FDF6BCC809BB69A3`; it includes a version-specific rollback guide and per-file manifests.
+- A read-only SSH snapshot confirmed the current live API/site symlink layout and active services; the observed targets and the unverified state of historical backups are documented in `docs/PRODUCTION_RELEASE_0.4.53.md`. No server files were changed.
 - Desktop shortcut and existing taskbar pin now target 0.4.53. Both release candidates were built; no tests or screen review were run. Production remains unchanged.
 
 ## 2026-11-29 · Desktop release integrity check · 0.4.52
