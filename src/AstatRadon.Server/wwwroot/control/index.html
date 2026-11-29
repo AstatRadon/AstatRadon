@@ -25,8 +25,8 @@
         <button class="nav-item active" data-view="overview"><span>◫</span>Overview</button>
         <button class="nav-item" data-view="users"><span>◎</span>Users</button>
         <button class="nav-item" data-view="users"><span>⊘</span>Moderation</button>
-        <button class="nav-item" data-view="community" disabled><span>⌘</span>Community <i>СЛЕДУЮЩИЙ ЭТАП</i></button>
-        <button class="nav-item" data-view="newsroom" disabled><span>▤</span>Newsroom <i>СЛЕДУЮЩИЙ ЭТАП</i></button>
+        <button class="nav-item" data-view="community"><span>⌘</span>Community</button>
+        <button class="nav-item" data-view="newsroom"><span>▤</span>Newsroom</button>
         <button class="nav-item" data-view="settings" hidden><span>⚙</span>Platform Settings</button>
         <button class="nav-item" data-view="audit"><span>≡</span>Audit Logs</button>
         <button class="nav-item" data-view="health"><span>⌁</span>System Health</button>
@@ -53,6 +53,16 @@
         <section id="view-health" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">SERVICE STATUS</p><h1>System Health</h1><p>Проверка доступности серверного API и базы данных.</p></div><button id="refresh-health" class="button secondary">↻ Проверить</button></div>
           <div class="panel"><div class="health-grid"><span>API</span><b id="health-api">Проверка…</b><span>PostgreSQL</span><b id="health-db">Проверка…</b><span>Сборка API</span><code id="health-build">—</code></div></div>
+        </section>
+        <section id="view-community" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">ASTAT NEXUS / MODERATION</p><h1>Community</h1><p>Настройки каналов, режим публикации и очередь жалоб. Доступ проверяет backend.</p></div><button id="refresh-community" class="button secondary">↻ Обновить</button></div>
+          <div class="panel"><div class="panel-head"><div><p class="eyebrow">CHANNEL ACCESS</p><h2>Режим публикации</h2></div></div><div id="channel-policies" class="settings-form"><div class="empty">Загрузка каналов…</div></div></div>
+          <div class="panel table-panel"><div class="panel-head"><div><p class="eyebrow">USER REPORTS</p><h2>Жалобы на сообщения</h2></div></div><div id="community-reports"><div class="empty">Загрузка очереди…</div></div></div>
+        </section>
+        <section id="view-newsroom" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">ASTAT DISPATCH / OWNER ONLY</p><h1>Newsroom</h1><p>Публиковать, изменять и удалять официальные новости может только Owner.</p></div><button id="news-new" class="button primary">Новая новость</button></div>
+          <form id="news-editor" class="panel settings-form hidden"><input name="id" type="hidden"><label>Заголовок<input name="title" maxlength="180" required></label><label>Краткое описание<input name="summary" maxlength="500" required></label><label>Категория<select name="category"><option>Platform Update</option><option>Security Advisory</option><option>Announcement</option><option>New Tools</option><option>Maintenance</option><option>Research</option></select></label><label>Содержание<textarea name="body" maxlength="20000" rows="8" required></textarea></label><label>Изображение URL HTTPS<input name="imageUrl" type="url"></label><label>Версия приложения<input name="appVersion" maxlength="40"></label><label><input name="pinned" type="checkbox"> Закрепить публикацию</label><button class="button primary">Сохранить</button><button id="news-cancel" type="button" class="button secondary">Отмена</button><p id="news-message" class="message" role="status"></p></form>
+          <div id="news-list" class="panel table-panel"><div class="empty">Загрузка публикаций…</div></div>
         </section>
         <section id="view-settings" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / PUBLIC METADATA</p><h1>Platform Settings</h1><p>Эти контакты будут передаваться клиенту и показываться пользователям.</p></div></div>

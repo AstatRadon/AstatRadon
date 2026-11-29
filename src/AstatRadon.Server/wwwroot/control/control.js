@@ -39,9 +39,12 @@ function showApp(data) {
   $('#identity').textContent = `${data.currentUser} · ${data.currentRole}`;
   document.querySelector('[data-view="audit"]').hidden = data.currentRole === 'Moderator';
   document.querySelector('[data-view="settings"]').hidden = data.currentRole !== 'Owner';
+  document.querySelector('[data-view="newsroom"]').hidden = data.currentRole !== 'Owner';
+  document.querySelector('[data-view="community"]').hidden = !['Owner','Admin','Moderator'].includes(data.currentRole);
   renderOverview(data);
   if (data.currentRole !== 'Moderator') loadAudit().catch((e) => notify(e.message, true));
   if (data.currentRole === 'Owner') loadSettings().catch((e) => notify(e.message, true));
+  if (data.currentRole === 'Owner') loadNewsroom().catch((e) => notify(e.message, true));
 }
 
 function renderOverview(data) {
@@ -75,7 +78,46 @@ document.querySelectorAll('.nav-item[data-view]').forEach((button) => button.add
   if (button.dataset.view === 'audit') loadAudit().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'health') loadHealth().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'settings') loadSettings().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'community') loadCommunity().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'newsroom') loadNewsroom().catch((e) => notify(e.message, true));
 }));
+
+async function loadCommunity() {
+  const channels = await api('/community/channels');
+  const root = $('#channel-policies'); root.replaceChildren();
+  if (dataRole() === 'Moderator') {
+    const note = document.createElement('p'); note.textContent = 'Модератор может просматривать жалобы, но изменять режим публикации может только Admin или Owner.'; root.append(note);
+  } else for (const channel of channels) {
+    const row = document.createElement('div'); row.className = 'settings-footer';
+    const name = document.createElement('b'); name.textContent = channel.title;
+    const select = document.createElement('select');
+    for (const [value,label] of [['Everyone','Все участники'],['Admin','Только администрация'],['Moderator','Модераторы и выше'],['Selected','Выбранные роли']]) {
+      const option = document.createElement('option'); option.value = value; option.textContent = label; option.selected = channel.postMode === value; select.append(option);
+    }
+    const roles = document.createElement('input'); roles.placeholder = 'Роли через запятую: Analyst, Member'; roles.value = '';
+    roles.hidden = channel.postMode !== 'Selected'; select.onchange = () => roles.hidden = select.value !== 'Selected';
+    const save = document.createElement('button'); save.className = 'button secondary'; save.textContent = 'Сохранить';
+    save.onclick = async () => { try { await api(`/account/admin/community/channels/${encodeURIComponent(channel.slug)}`, {method:'PUT', body:JSON.stringify({postMode:select.value,allowedRoles:roles.value.split(',').map(x=>x.trim()).filter(Boolean)})}); notify(`Права канала ${channel.title} обновлены`); } catch(e) { notify(e.message,true); } };
+    row.append(name,select,roles,save); root.append(row);
+  }
+  const reports = await api('/account/admin/community/reports'); const list = $('#community-reports'); list.replaceChildren();
+  if (!reports.length) { const empty=document.createElement('div'); empty.className='empty'; empty.textContent='Новых жалоб нет.'; list.append(empty); return; }
+  for (const report of reports) { const card=document.createElement('article'); card.className='user-row'; const info=document.createElement('div');
+    const title=document.createElement('strong'); title.textContent=`#${report.messageId} · ${report.channel} · ${report.reporter} · #${String(report.reporterAstatId).padStart(15,'0')}`;
+    const body=document.createElement('p'); body.textContent=report.body; const reason=document.createElement('small'); reason.textContent=`Причина: ${report.reason} · ${new Date(report.createdAt).toLocaleString()}`; info.append(title,body,reason);
+    const remove=document.createElement('button'); remove.className='button secondary'; remove.textContent='Удалить сообщение'; remove.onclick=async()=>{const reasonText=prompt('Причина модераторского удаления',report.reason);if(!reasonText)return;try{await api(`/community/messages/${report.messageId}?reason=${encodeURIComponent(reasonText)}`,{method:'DELETE'});notify('Сообщение удалено и записано в аудит');await loadCommunity()}catch(e){notify(e.message,true)}}; card.append(info,remove);list.append(card); }
+}
+function dataRole(){return $('#identity').textContent.split(' · ').at(-1)}
+async function loadNewsroom() {
+  const rows=await api('/dispatch'),root=$('#news-list');root.replaceChildren();
+  if(!rows.length){const e=document.createElement('div');e.className='empty';e.textContent='Публикаций пока нет.';root.append(e);return}
+  for(const n of rows){const row=document.createElement('article');row.className='user-row';const details=document.createElement('div');const title=document.createElement('strong');title.textContent=`${n.pinned?'◆ ':''}${n.title}`;const meta=document.createElement('small');meta.textContent=`${n.category} · ${n.author} · ${new Date(n.createdAt).toLocaleString()} · ${n.read?'прочитано':'непрочитано'}`;const summary=document.createElement('p');summary.textContent=n.summary;details.append(title,meta,summary);
+    const edit=document.createElement('button');edit.className='button secondary';edit.textContent='Изменить';edit.onclick=()=>{const f=$('#news-editor');f.reset();f.classList.remove('hidden');for(const k of ['id','title','summary','category','body','imageUrl','appVersion'])if(f.elements[k])f.elements[k].value=k==='id'?n.id:(n[k]||'');f.elements.pinned.checked=n.pinned;f.scrollIntoView({behavior:'smooth'})};
+    const del=document.createElement('button');del.className='button quiet';del.textContent='Удалить';del.onclick=async()=>{if(!confirm(`Удалить новость «${n.title}»?`))return;try{await api(`/account/admin/news/${n.id}`,{method:'DELETE'});notify('Новость удалена');await loadNewsroom()}catch(e){notify(e.message,true)}};row.append(details,edit,del);root.append(row)}
+}
+$('#news-new').addEventListener('click',()=>{const f=$('#news-editor');f.reset();f.classList.remove('hidden');f.scrollIntoView({behavior:'smooth'})});
+$('#news-cancel').addEventListener('click',()=>$('#news-editor').classList.add('hidden'));
+$('#news-editor').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=new FormData(f),id=d.get('id');const request={title:d.get('title'),summary:d.get('summary'),category:d.get('category'),body:d.get('body'),imageUrl:d.get('imageUrl')||null,appVersion:d.get('appVersion')||null,pinned:d.has('pinned')};try{await api(id?`/account/admin/news/${id}`:'/account/admin/news',{method:id?'PUT':'POST',body:JSON.stringify(request)});f.classList.add('hidden');notify('Публикация сохранена');await loadNewsroom()}catch(error){$('#news-message').textContent=error.message}});
 
 $('#refresh-overview').addEventListener('click', async () => {
   try { renderOverview(await api('/account/admin/overview')); notify('Сводка обновлена.'); }

@@ -16,3 +16,12 @@ AstatRadon — локальное рабочее пространство инф
 
 Owner задаётся через защищённый серверный параметр OwnerBootstrap__AccountId, содержащий UUID подтверждённого аккаунта. Никогда не добавляйте его в конфигурационный файл репозитория. Публичный AstatId — BIGINT, он не заменяет UUID и не используется для авторизации.
 
+
+## Community & Intelligence
+
+- The current roadmap implementation is the portable 0.1.6 package in `artifacts/AstatRadon-0.1.6-win-x64.zip`.
+- Nexus, Dispatch, Identity and Arsenal are served from `src/AstatRadon.Server/wwwroot/workspace` and opened from Gateway at `/workspace/`.
+- PostgreSQL Community schema is additive and is applied with the server's `--migrate` command. Back up production database, API/site releases and Nginx configuration before deploying.
+- Keep news writes Owner-only and channel policies server-enforced. Render user content as text; do not add HTML execution.
+- Do not add external threat results without a configured source; use `API Required` or `Coming Soon` instead.
+- Feature tests are not to be run unless the owner asks. Release builds are required to produce artifacts.

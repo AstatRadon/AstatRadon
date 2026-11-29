@@ -36,3 +36,29 @@
 - После изменения входящего правила UpCloud Firewall SMTP TLS/auth на 587 и 465 проходит успешно; UFW на VPS продолжает ограничивать входящий доступ. Реальное письмо не отправлялось.
 - Сквозная тестовая регистрация вернула HTTP 202 после принятия письма SMTP; тестовая запись удалена из PostgreSQL, секреты и код подтверждения не сохранялись.
 
+- В Application добавлен GatewayViewModel и контракты аккаунта/защищённого хранилища сессий: вход, регистрация, повторное письмо, восстановление пароля, выход и проверка профиля перед авторизованным состоянием.
+- AccountClient реализует контракт Gateway. Release-сборка решения прошла без ошибок; UI Gateway и анимация фоновой сетки ожидают восстановления исходников WinUI Desktop/XAML.- Полноэкранный запускатель теперь после заставки открывает ASTAT Gateway: вход, регистрация, resend подтверждения и восстановление пароля через production API.
+- Вход проверяет профиль с сервера; remember-сессия передаётся основной сборке совместимым DPAPI-файлом, адрес API сохраняется в LocalStore. Добавлены 64 анимированных узла и оранжевое свечение.
+- Release-сборка и публикация запускателя прошли без ошибок; старый бинарник сохранён, ярлык AstatRadon обновлён. Закрепление панели задач Windows требует ручного действия.
+## 2026-11-29 · Community & Intelligence 0.1.6
+
+- Added authenticated ASTAT Nexus channels, persistent messages, role-based publishing controls, filtered channel views, replies, editing, moderation delete/pin, search and report queue.
+- Added Owner-only ASTAT Dispatch news CRUD with categories, pins and unread receipts.
+- Added privacy-aware Identity profiles, public D15 ASTAT cards, non-editable usernames/IDs and server-side profile validation.
+- Added the browser Community & Intelligence workspace reachable from ASTAT Gateway and the public site.
+- Added ASTAT Arsenal catalog with eight categories, search, local favorites/recent history, safe local operations and explicit `API Required` / `Coming Soon` availability.
+- Added additive PostgreSQL migration and production API routes; current VPS releases were switched after site/API/Nginx/PostgreSQL backups.
+- Built and published a side-by-side Windows launcher, updated the sole desktop shortcut, and prepared/downloaded portable 0.1.6 with SHA-256 chunk metadata.
+- No feature tests were run per owner instruction. Desktop UI source remains unavailable; new community pages are web-based and launched from Gateway.
+
+## 2026-11-29 · Gateway API route fix 0.1.7
+
+- Fixed the Gateway API base URL to match the production Nginx routes: authentication is served from /auth/, while only the health endpoint uses /api/health.
+- Published a new portable package and updated the website download manifest.
+
+
+## 2026-11-29 · Gateway API route fix 0.1.7
+
+- Fixed Gateway API base URL to match the production reverse proxy: auth uses /auth/; only health uses /api/health.
+- Rebuilt the launcher, regenerated the portable release and website download manifest.
+

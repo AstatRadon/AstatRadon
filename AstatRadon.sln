@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AstatRadon.Server", "src\As
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AstatRadon.ServerChecks", "tests\AstatRadon.ServerChecks\AstatRadon.ServerChecks.csproj", "{01EDF1A9-DABD-4339-8D05-0837CF45E8CF}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AstatRadon.Startup", "src\AstatRadon.Startup\AstatRadon.Startup.csproj", "{E2F90910-071E-4CF5-861C-85C199349981}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -101,6 +103,18 @@ Global
 		{01EDF1A9-DABD-4339-8D05-0837CF45E8CF}.Release|x64.Build.0 = Release|Any CPU
 		{01EDF1A9-DABD-4339-8D05-0837CF45E8CF}.Release|x86.ActiveCfg = Release|Any CPU
 		{01EDF1A9-DABD-4339-8D05-0837CF45E8CF}.Release|x86.Build.0 = Release|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Debug|x64.Build.0 = Debug|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Debug|x86.Build.0 = Debug|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Release|x64.ActiveCfg = Release|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Release|x64.Build.0 = Release|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Release|x86.ActiveCfg = Release|Any CPU
+		{E2F90910-071E-4CF5-861C-85C199349981}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -112,5 +126,6 @@ Global
 		{3BD55C0A-DE61-4168-BC61-C5AEEEA42329} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{B426243B-D120-43B8-BAED-B330E9A9822E} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{01EDF1A9-DABD-4339-8D05-0837CF45E8CF} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{E2F90910-071E-4CF5-861C-85C199349981} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

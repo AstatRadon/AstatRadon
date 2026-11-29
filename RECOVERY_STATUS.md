@@ -25,5 +25,55 @@
 - В ASTAT Control Center добавлена Owner-only форма Platform Settings. Поля пусты и показывают «Не указано», пока владелец сам их не настроит.
 - Сборка и локальная публикация сервера прошли без ошибок; PostgreSQL-миграция и production-развёртывание не выполнялись. В исходниках WinUI нет восстановленной оболочки/страниц для отображения контактов, поэтому подключён API-клиент, а отображение в разделах приложения будет привязано при реализации Gateway и профилей.
 - По постоянному разрешению владельца обновлён основной сайт `astatradon.online`; ZIP собирается из 8 частей с проверкой размера и SHA-256. Затем опубликованы Control Center `/control/`, ASP.NET API, PostgreSQL 18 и systemd-служба. У `_RoMaNtIk_` восстановлена подтверждённая роль Owner, ASTAT ID `1`; сессии не переносились. API доступен только через Nginx HTTPS proxy на localhost. Проверены публичные health/API, HTML панели, защищённый 401 и SMTP endpoint reachability.
-- Nginx и предыдущие релизы сохранены в `/srv/astatradon/backups/control-before-20261129/`, `/srv/astatradon/releases/site-20261129-download` и `/srv/astatradon/releases/site-20261128-231322`; активный сайт — `/srv/astatradon/releases/site-20261129-control`, API — `/opt/astatradon/releases/api-20261129-control`. Владелец выставил UpCloud incoming default на Accept; UFW на VPS остаётся default deny с разрешениями 22/80/443. Gmail SMTP TLS/auth на 587/465 успешны. Сквозная тестовая регистрация получила HTTP 202 после передачи письма Gmail; временная запись удалена, получение в inbox не проверялось. SMTP-секрет находится только в root-only `/etc/astatradon/api.env`.
+- Nginx и предыдущие релизы сохранены в `/srv/astatradon/backups/control-before-20261129/`, `/srv/astatradon/releases/site-20261129-download` и `/srv/astatradon/releases/site-20261128-231322`; предыдущие релизы — `/srv/astatradon/releases/site-20261129-control` и `/opt/astatradon/releases/api-20261129-control`; новый Community API — `/opt/astatradon/releases/api-20261129-community`, активный сайт с portable 0.1.6 — `/srv/astatradon/releases/site-20261129-portable`. Владелец выставил UpCloud incoming default на Accept; UFW на VPS остаётся default deny с разрешениями 22/80/443. Gmail SMTP TLS/auth на 587/465 успешны. Сквозная тестовая регистрация получила HTTP 202 после передачи письма Gmail; временная запись удалена; владелец позднее подтвердил доставку письма и успешную активацию ссылки. SMTP-секрет находится только в root-only `/etc/astatradon/api.env`.
+
+
+## Этап 5 — ASTAT Gateway (основной входной поток реализован)
+
+- Из-за отсутствия исходников WinUI Desktop Gateway встроен в сохранённый полноэкранный запускатель, который уже использовался desktop-ярлыком. После 15-секундной заставки он показывает один и тот же экран без закрытия окна: вход, регистрация, повтор письма подтверждения, восстановление пароля.
+- API использует `https://astatradon.online/api/` и существующий `AccountClient`. После входа загружается серверный профиль и проверяется EmailConfirmed. Новая сессия записывается в `%LOCALAPPDATA%/AstatRadon/session.dat` в DPAPI CurrentUser — в формате, совместимом с бинарным Desktop-клиентом; `api` записывается в его LocalStore. Подтверждённая remember-сессия автоматически обновляется и проверяется при следующем старте.
+- После авторизации запускается прежняя WinUI-сборка, затем заставка плавно исчезает. Фон Gateway — 64 анимированных узла, максимум 3 связи на узел, мягкое оранжевое свечение и тонкие метки; таймер останавливается при сворачивании окна. Режим `--gateway-only` нужен для локального осмотра экрана без сетевого входа.
+- Визуально проверены заставка и Gateway, переключение вкладок «Регистрация» и «Восстановление». Тестовый осмотр не отправлял login/register запросы и не использовал пароль аккаунта.
+- `dotnet build AstatRadon.sln -c Release` и публикация `scripts/Build-Startup.ps1` прошли: 0 ошибок, 3 предупреждения nullable в прежнем коде запуска. Сохранена предыдущая версия `artifacts/startup/AstatRadon.pre-gateway.exe`. Ярлык `Desktop/AstatRadon.lnk` обновлён и указывает на новый `artifacts/startup/AstatRadon.exe`; устаревшие ярлыки проекта очищены.
+- Windows не предоставил автоматическое действие закрепления taskbar. Новый ярлык готов; владельцу нужно нажать правой кнопкой по `AstatRadon.lnk` на рабочем столе → «Показать дополнительные параметры» → «Закрепить на панели задач».
+- Ограничение: оболочка WinUI поставляется только бинарником. Выход из неё пока возвращает на её обычную страницу входа, а прямой запуск `AstatRadon.Desktop.exe` обходит экран запуска; защищённые API всё равно требуют действующую серверную сессию. Полный возврат logout в Gateway и принудительная блокировка локальной оболочки потребуют восстановления исходников Desktop/XAML.
+## Community & Intelligence · portable 0.1.6
+
+- ASTAT Nexus: six persisted PostgreSQL channels, role-filtered reads, role-based publishing policies, text-only messages, replies, own-message edits/deletes, moderation deletion, pinning, search, author ID/avatar/role, reports and moderator queue. API uses the existing HTTPS session and per-IP limiter.
+- ASTAT Dispatch: categorized news, pinning, per-account read receipts. Every write route requires `Owner`; authorship is the server actor, not a client-supplied identity.
+- ASTAT Identity: profile fields and per-field visibility stored separately from account credentials. Username and public ID are not writable. Public profile responses exclude email, session, IP and other account secrets. The public ID is rendered D15 and can be copied.
+- ASTAT Arsenal: eight categorized tool groups with search, favorites and recent operations. Local hash, file metadata/signature, text, JSON, URL, password and UUID operations run in the browser. RDAP and DNS use named public services; unrelated external checks remain `API Required` or `Coming Soon`.
+- ASTAT Control Center gained Owner-only Newsroom, per-channel publishing policies, and moderation report queue. Main site links to `/workspace/`.
+- Additive PostgreSQL schema was applied on the VPS. New immutable releases are `/srv/astatradon/releases/site-20261129-community` and `/opt/astatradon/releases/api-20261129-community`; current symlinks point to these releases. Previous release and database/config backups are in `/srv/astatradon/backups/community-before-20261129/`.
+- `/workspace/` now serves the Community & Intelligence UI. Nginx proxies `/community`, `/dispatch` and `/profiles` to the API. API service restarted successfully after migration.
+- Portable `AstatRadon-0.1.6-win-x64.zip` includes the Gateway launcher, original WinUI client and start instructions. Download metadata and SHA-256 chunk manifest were regenerated. No local session, database or SMTP secret is included.
+- Windows launcher was published side-by-side under `artifacts/startup/releases/community-20261129-01`; existing app process remained open. Desktop shortcut now targets this release. Windows did not expose an automatic taskbar pin action; manual pin remains necessary.
+- No automated or manual feature tests were run per owner instruction. Release builds and the server-side schema migration were performed to produce/deploy the implementation. Production HTTP flows remain untested in this turn.
+
+## Текущая точка — Community & Intelligence 0.1.6
+
+Выполнены все 12 этапов дорожной карты. Gateway и прежний WinUI-клиент сохранены; из Gateway открывается браузерный Community & Intelligence. Сайт и API задеплоены отдельными immutable-релизами после резервной копии PostgreSQL, API, сайта и Nginx. Миграция таблиц Community завершилась. На Windows собран новый side-by-side запускатель и portable ZIP 0.1.6; единственный ярлык обновлён. Автоматические/ручные функциональные тесты по просьбе владельца не запускались; production HTTP flows в этой итерации не проверялись.
+
+Ограничения: исходные XAML-страницы отсутствуют; прямой запуск старого `AstatRadon.Desktop.exe` минует Gateway. Инструменты, которым нужен локальный агент, API-ключ или полноценная локальная evidence-база, показываются как Coming Soon/API Required. Taskbar pin Windows не закрепил автоматически.
+
+Точка отката production: `/srv/astatradon/backups/community-before-20261129/`; прежние symlink releases сохранены. Актуальные release paths записаны выше.
+
+
+## Gateway route correction · 0.1.7
+
+- Fixed PublicApi in Gateway.cs from /api/ to the domain root, matching production reverse proxy routing.
+- Published a side-by-side startup release rtifacts/startup/releases/auth-root-20261129-01; desktop shortcut now targets it.
+- Current API returns 200 at /api/health and recognizes /auth/login at the domain root.
+
+
+## Gateway route correction · 0.1.7
+
+- Fixed PublicApi in Gateway.cs from /api/ to the domain root, matching production reverse proxy routes.
+- Published side-by-side startup release rtifacts/startup/releases/auth-root-20261129-01; desktop shortcut and taskbar pin now point to the updated launcher.
+- /api/health responds HTTP 200; /auth/login reaches the authentication handler instead of returning Nginx 404.
+- Portable package SHA-256: 7740584b5733fa25f6a11912166e34789ab11ae7a419d4baaebe75f582689891.
+
+
+- Portable 0.1.7 is published on the main site; active static release /srv/astatradon/releases/site-20261129-017. The compatibility /api/ proxy is in Nginx; its pre-change configuration is in the backup folder under 
+ginx-site-before-api-alias-*.
 

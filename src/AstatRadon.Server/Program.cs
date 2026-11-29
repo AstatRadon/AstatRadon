@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Validation;
 using AstatRadon.Server.Security;
+using AstatRadon.Server;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.AspNetCore.Identity;
@@ -108,6 +109,44 @@ if (args.Contains("--migrate"))
             updated_by uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,
             updated_at timestamptz NOT NULL DEFAULT now());
         INSERT INTO astatradon.platform_settings(singleton) VALUES (true) ON CONFLICT(singleton) DO NOTHING;
+        CREATE TABLE IF NOT EXISTS astatradon.profiles (
+            account uuid PRIMARY KEY REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            display_name text, about text, specialization text, skills jsonb NOT NULL DEFAULT '[]',
+            languages jsonb NOT NULL DEFAULT '[]', operating_systems jsonb NOT NULL DEFAULT '[]',
+            interests jsonb NOT NULL DEFAULT '[]', github_url text, experience text, avatar_data text,
+            visibility jsonb NOT NULL DEFAULT '{"about":true,"specialization":true,"skills":true,"languages":true,"operatingSystems":true,"interests":true,"github":true,"experience":true,"avatar":true}'::jsonb,
+            updated_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS astatradon.chat_channels (
+            slug text PRIMARY KEY, title text NOT NULL, access_role text NOT NULL DEFAULT 'Member',
+            post_mode text NOT NULL DEFAULT 'Everyone' CHECK (post_mode IN ('Everyone','Admin','Moderator','Selected')),
+            allowed_roles text[] NOT NULL DEFAULT ARRAY[]::text[], created_at timestamptz NOT NULL DEFAULT now());
+        ALTER TABLE astatradon.chat_channels ADD COLUMN IF NOT EXISTS allowed_roles text[] NOT NULL DEFAULT ARRAY[]::text[];
+        INSERT INTO astatradon.chat_channels(slug,title,access_role,post_mode) VALUES
+            ('general','General','Member','Everyone'),('osint','OSINT','Member','Everyone'),
+            ('cybersecurity','Cybersecurity','Member','Everyone'),('development','Development','Member','Everyone'),
+            ('help-desk','Help Desk','Member','Everyone'),('staff','Staff','Moderator','Moderator')
+            ON CONFLICT(slug) DO NOTHING;
+        CREATE TABLE IF NOT EXISTS astatradon.chat_messages (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, channel text NOT NULL REFERENCES astatradon.chat_channels(slug),
+            author uuid NOT NULL REFERENCES astatradon.accounts(id), reply_to bigint REFERENCES astatradon.chat_messages(id) ON DELETE SET NULL,
+            body text NOT NULL CHECK (length(body) BETWEEN 1 AND 4000), created_at timestamptz NOT NULL DEFAULT now(),
+            edited_at timestamptz, deleted_at timestamptz, pinned boolean NOT NULL DEFAULT false);
+        CREATE INDEX IF NOT EXISTS chat_messages_channel_created ON astatradon.chat_messages(channel,created_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.chat_reports (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, message bigint NOT NULL REFERENCES astatradon.chat_messages(id) ON DELETE CASCADE,
+            reporter uuid NOT NULL REFERENCES astatradon.accounts(id), reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+            UNIQUE(message,reporter));
+        CREATE TABLE IF NOT EXISTS astatradon.news (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, title text NOT NULL CHECK(length(title) BETWEEN 1 AND 180),
+            summary text NOT NULL CHECK(length(summary) BETWEEN 1 AND 500), body text NOT NULL CHECK(length(body) BETWEEN 1 AND 20000),
+            category text NOT NULL CHECK(category IN ('Platform Update','Security Advisory','Announcement','New Tools','Maintenance','Research')),
+            image_url text, app_version text, author uuid NOT NULL REFERENCES astatradon.accounts(id), pinned boolean NOT NULL DEFAULT false,
+            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz);
+        CREATE INDEX IF NOT EXISTS news_created ON astatradon.news(created_at DESC) WHERE deleted_at IS NULL;
+        CREATE TABLE IF NOT EXISTS astatradon.news_reads (
+            news bigint NOT NULL REFERENCES astatradon.news(id) ON DELETE CASCADE,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            read_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(news,account));
         """);
     await migration.ExecuteNonQueryAsync();
     if (configuredOwnerId is Guid ownerId)
@@ -135,6 +174,7 @@ app.Use(async (ctx, next) =>
 });
 app.UseDefaultFiles();
 app.UseStaticFiles();
+CommunityEndpoints.Map(app, db);
 using var assemblyStream = File.OpenRead(typeof(Program).Assembly.Location);
 var buildHash = Convert.ToHexString(SHA256.HashData(assemblyStream));
 assemblyStream.Close();

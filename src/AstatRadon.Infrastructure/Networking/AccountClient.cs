@@ -7,11 +7,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AstatRadon.Application.Authentication;
 using AstatRadon.Core.Models;
 
 namespace AstatRadon.Infrastructure.Networking;
 
-public sealed class AccountClient(HttpClient client)
+public sealed class AccountClient(HttpClient client) : IAccountGateway
 {
 	private string deviceId = "";
 

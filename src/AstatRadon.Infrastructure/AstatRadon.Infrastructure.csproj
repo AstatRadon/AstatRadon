@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../AstatRadon.Application/AstatRadon.Application.csproj" />
     <ProjectReference Include="../AstatRadon.Core/AstatRadon.Core.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
   </ItemGroup>
