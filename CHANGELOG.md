@@ -1,9 +1,10 @@
 # Changelog
 
-## 2026-11-29 · Shared progression and support attachments · 0.2.8 draft
+## 2026-11-29 · Shared progression and support attachments · 0.2.9 draft
 
 - Added server-backed Academy XP, levels, validated completion, achievements and achievement privacy, shared by website and Desktop.
 - Added safe private text attachments to Support in the API, native app and website.
+- Connected the Arsenal Password Generator to the existing cryptographically secure generator with bounded length input.
 - Verified 36 API integration checks against isolated PostgreSQL; Desktop Release build succeeded (0 errors); packaged portable x64 draft and updated the existing shortcut and taskbar link.
 - Production remains unchanged; deployment is gated on production backup/rollback preparation, verification and owner approval.
 

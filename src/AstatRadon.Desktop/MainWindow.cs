@@ -502,7 +502,7 @@ public sealed class MainWindow : Window
             ["Web Security"] = [("HTTP Inspector", null, "Coming Soon"), ("Security Headers", null, "Coming Soon"), ("TLS Inspector", null, "Coming Soon"), ("Cookie Analyzer", null, "Coming Soon"), ("URL Analyzer", null, "Coming Soon"), ("Web Configuration Audit", null, "Coming Soon")],
             ["Digital Forensics"] = [("File Hash Analyzer · SHA-256", "sha256", "Установлено"), ("File Signature Inspector", null, "Coming Soon"), ("EXIF Inspector", null, "Coming Soon"), ("Log Analyzer", "analyze", "Установлено"), ("Evidence Verification", "sha512", "Установлено")],
             ["Threat Intelligence"] = [("IOC Lookup", null, "API Required"), ("IP Reputation", null, "API Required"), ("Domain Reputation", null, "API Required"), ("URL Reputation", null, "API Required"), ("Hash Reputation", null, "API Required"), ("CVE Explorer", null, "API Required"), ("Threat Feed Viewer", null, "API Required")],
-            ["Cryptography"] = [("Password Generator", "bytes", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Base64 Encode", "base64.encode", "Установлено"), ("Base64 Decode", "base64.decode", "Установлено"), ("UUID Generator", "uuid", "Установлено"), ("Encoding Inspector", "utf8", "Установлено")],
+            ["Cryptography"] = [("Password Generator · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Base64 Encode", "base64.encode", "Установлено"), ("Base64 Decode", "base64.decode", "Установлено"), ("UUID Generator", "uuid", "Установлено"), ("Encoding Inspector", "utf8", "Установлено")],
             ["System Security"] = [("System Information", null, "Coming Soon"), ("Process Inspector", null, "Coming Soon"), ("Local Security Audit", null, "Coming Soon"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs", null, "Coming Soon")],
             ["Developer Utilities"] = [("JSON Formatter", "json.pretty", "Установлено"), ("XML Formatter", "xml.pretty", "Установлено"), ("Regex Tester", null, "Coming Soon"), ("Timestamp Converter", null, "Coming Soon"), ("Code Templates", "code.template", "Установлено"), ("Text Analyzer", "analyze", "Установлено"), ("URL Encode", "url.encode", "Установлено"), ("URL Decode", "url.decode", "Установлено")]
         };
@@ -545,8 +545,17 @@ public sealed class MainWindow : Window
             if (entry.Item2 is null) { status.Text = "Этот инструмент пока обозначен как " + (entry.Item3 == "API Required" ? "API Required." : "Coming Soon."); return; }
             try
             {
-                var source = entry.Item2 == "bytes" && string.IsNullOrWhiteSpace(input.Text) ? "32" : input.Text;
-                output.Text = await Task.Run(() => ToolEngine.Execute(entry.Item2, source));
+                if (entry.Item2 == "password.generate")
+                {
+                    var lengthText = await Prompt("Длина пароля (8–128)", string.IsNullOrWhiteSpace(input.Text) ? "24" : input.Text.Trim());
+                    if (!int.TryParse(lengthText, out var length) || length is < 8 or > 128) throw new ArgumentException("Введите целую длину от 8 до 128 символов.");
+                    output.Text = PasswordGenerator.Generate(new PasswordOptions(length, Count: 1))[0];
+                }
+                else
+                {
+                    var source = entry.Item2 == "bytes" && string.IsNullOrWhiteSpace(input.Text) ? "32" : input.Text;
+                    output.Text = await Task.Run(() => ToolEngine.Execute(entry.Item2, source));
+                }
                 var key = Key(entry); recent.Remove(key); recent.Insert(0, key); if (recent.Count > 20) recent.RemoveRange(20, recent.Count - 20);
                 await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent));
                 status.Text = "Готово • результат рассчитан существующим локальным ядром";
