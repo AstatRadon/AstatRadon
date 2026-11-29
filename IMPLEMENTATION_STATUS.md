@@ -2,6 +2,12 @@
 
 Updated: 2026-11-30
 
+## Latest local candidate · 0.4.67 · unauthenticated public reads
+
+- Added a validated unauthenticated HTTPS GET method to AccountClient. Desktop Roadmap and System Status use public routes without requiring a user session; private APIs still require the authorized path.
+- Candidate hashes are recorded in CHANGELOG.md and docs/SITE_DEPLOYMENT.md. Desktop shortcut targets 0.4.67; Windows taskbar pin remains a manual step.
+- Release builds completed. No tests/runtime verification or production update. Remaining scope and release gates stay open.
+
 ## Latest local candidate · 0.4.66 · native health history
 
 - Desktop now displays up to five latest saved public health samples per component from the existing seven-day history route. They are explicitly not represented as uptime percentages.
@@ -423,6 +429,7 @@ The Website workspace refreshes the visible channel's shared history every 30 se
 ## 0.4.52 · Desktop release integrity check
 
 The native Releases page can select a downloaded artifact and compare its size and streaming SHA-256 to the existing release catalog. Constant-time hash comparison is used. The result explains that a hash comparison is not a publisher-signature check, and automatic installation remains disabled. Portable archive hash and current shortcut targets are in CHANGELOG.md. Build completed; no tests/screens or production changes.
+
 
 
 

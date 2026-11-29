@@ -106,3 +106,7 @@ Owner задаётся через защищённый серверный пар
 - 0.4.64 public health snapshots reflect active scheduled maintenance but preserve Outage priority. Schema and old user data are unchanged.
 - No tests, UI review, migration or runtime API verification were run by instruction. Production remains unchanged and gated. Desktop startup shortcut is updated to 0.4.66; taskbar pin requires manual Windows UI action.
 
+
+## Desktop public endpoints · 0.4.67
+- Public roadmap and health views use AccountClient.GetPublicAsync, which permits only validated relative paths and never attaches a bearer token. Keep private calls on SendAuthorizedAsync.
+

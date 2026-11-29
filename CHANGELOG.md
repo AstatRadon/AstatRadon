@@ -574,3 +574,10 @@
 - Local candidates packaged; no tests or runtime verification; production unchanged. Desktop shortcut targets 0.4.66; taskbar pin requires manual Windows UI action.
 
 
+## 2026-11-30 · Public Desktop data without sign-in · 0.4.67 local only
+
+- Added a distinct HTTPS public GET helper with path validation. Roadmap, System Status and saved history use it so public views work without creating an account session; protected calls remain on the authorized API path.
+- Desktop/API archive SHA-256 `0EB7AE64A021606EFFC751BCC9D764BBEAFA106CEF733D640CDAAE736D6129CC`; Website candidate SHA-256 `F2C7401418351571CF3CCDD05706028FFA3A446EB4C33EC09535345346B4E129`; server-preparation ZIP SHA-256 `C82E8628238DFAB0AB8861F52B25B9787A4B93D1BF7B8455A1DB8B48D07D5BFE`.
+- Local candidates packaged; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.67; taskbar pin requires manual Windows UI action.
+
+

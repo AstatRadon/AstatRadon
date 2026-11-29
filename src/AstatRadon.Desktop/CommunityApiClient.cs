@@ -13,13 +13,13 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<JsonElement>> GetPublicReleasesAsync(CancellationToken ct = default) => account.GetPublicReleasesAsync(ct);
 
     public Task<JsonElement> GetRoadmapAsync(CancellationToken ct = default) =>
-        GetAsync<JsonElement>("roadmap/items", ct);
+        account.GetPublicAsync<JsonElement>("roadmap/items", ct);
 
     public Task<JsonElement> GetPublicSystemHealthAsync(CancellationToken ct = default) =>
-        GetAsync<JsonElement>("status/health", ct);
+        account.GetPublicAsync<JsonElement>("status/health", ct);
 
     public Task<JsonElement> GetPublicSystemHealthHistoryAsync(int days = 7, CancellationToken ct = default) =>
-        GetAsync<JsonElement>($"status/health/history?days={Math.Clamp(days, 1, 30)}", ct);
+        account.GetPublicAsync<JsonElement>($"status/health/history?days={Math.Clamp(days, 1, 30)}", ct);
 
     public Task<IReadOnlyList<ChannelDto>> GetChannelsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ChannelDto>>("community/channels", ct);
