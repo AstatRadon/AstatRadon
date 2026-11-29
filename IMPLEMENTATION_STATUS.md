@@ -2,6 +2,12 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.25
+
+- Added a real RIPEstat AS Overview query for ASN input in Desktop and Web Arsenal. It reports public holder and RIPE RIS announcement state, clearly scoped as registry/routing context. Reference: https://stat.ripe.net/docs/data-api/api-endpoints/as-overview.
+- Built Desktop `artifacts/AstatRadon-0.4.25-win-x64.zip` (SHA-256 `63AC158EDA6104F3CB7C6F53B63C294FCCE9E2AAE307E3E0EFBA0F0AAA35F4DA`) and Website candidate `artifacts/AstatRadon-Website-0.4.25-candidate.zip` (SHA-256 `7DEC2E2106A8486626B3FB1672DB93C49A33F1418DC668C288ABD1FCA88260BD`). The single Desktop shortcut and existing taskbar pin target build61.
+- Release build succeeded. No tests/screen inspection run. Production unchanged; isolated database/API verification remains a prerequisite to publication.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.24
 
 - Added a native WinUI user directory to Moderation with server-backed account state, ASTAT ID, warning, suspension, block, mute, unmute/unblock, session revocation and role assignment controls. Role assignment is only presented to Owner/Admin; the API remains authoritative and audits administrative actions.

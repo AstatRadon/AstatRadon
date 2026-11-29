@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29 · RIPEstat ASN lookup · 0.4.25 draft
+
+- Replaced the misleading Desktop ASN Lookup alias with a real AS-number query to RIPEstat AS Overview; added the same function to the browser Arsenal. Results disclose registry holder/announcement observations and avoid interpreting them as IP ownership or geolocation. This endpoint is documented by [RIPE NCC](https://stat.ripe.net/docs/data-api/api-endpoints/as-overview).
+- Built Desktop `artifacts/AstatRadon-0.4.25-win-x64.zip` (SHA-256 `63AC158EDA6104F3CB7C6F53B63C294FCCE9E2AAE307E3E0EFBA0F0AAA35F4DA`) and Website candidate `artifacts/AstatRadon-Website-0.4.25-candidate.zip` (SHA-256 `7DEC2E2106A8486626B3FB1672DB93C49A33F1418DC668C288ABD1FCA88260BD`). Shortcut and taskbar pin target build61. Build succeeded; no tests/screen review; production unchanged.
+
 ## 2026-11-29 · Native user moderation · 0.4.24 draft
 
 - WinUI Moderation now searches the shared user directory and presents server-backed role and account state, warning/suspend/block/mute controls, unblocking and session revocation. Role assignment is shown to Owner/Admin; all authorization remains enforced by the existing API.

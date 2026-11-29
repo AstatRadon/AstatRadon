@@ -210,7 +210,7 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
-        const string currentVersion = "0.4.24";
+        const string currentVersion = "0.4.25";
         Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
@@ -944,7 +944,7 @@ public sealed class MainWindow : Window
         var threatFoxReady = HasCredential(CredentialResource("ThreatFox"));
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
         {
-            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · RIPEstat routing", "ripe.ip", "Установлено · публичный RIPEstat"), ("ASN Lookup · RIPEstat", "ripe.ip", "Установлено · публичный RIPEstat"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh (best effort)", "cert.search", "Установлено · CT"), ("Public Profile Research · точное имя", "profile.lookup", "Установлено · публичные поля"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification · HTTPS / TLS / headers", "source.verify", "Установлено · публичный хост")],
+            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · RIPEstat routing", "ripe.ip", "Установлено · публичный RIPEstat"), ("ASN Lookup · RIPEstat AS Overview", "ripe.asn", "Установлено · публичный RIPEstat"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh (best effort)", "cert.search", "Установлено · CT"), ("Public Profile Research · точное имя", "profile.lookup", "Установлено · публичные поля"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification · HTTPS / TLS / headers", "source.verify", "Установлено · публичный хост")],
             ["Digital Investigations"] = [("Case Manager · локально", "case.manager", "Установлено · локально"), ("Evidence Vault · локально", "evidence.vault", "Установлено · локально"), ("Link Graph · локальные заметки", "link.graph", "Установлено · локально"), ("Timeline Builder · локально", "timeline.local", "Установлено · локально"), ("Entity Manager · локально", "entities.local", "Установлено · локально"), ("Research Notes · локально", "research.notes", "Установлено · локально"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
             ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit · explicit ports", "port.audit", "Установлено · только по разрешению"), ("Service Inspector · banner read only", "service.inspect", "Установлено · явное разрешение"), ("Ping Monitor · 4 пробы", "ping.monitor", "Установлено · локально"), ("Traceroute · до 20 переходов", "network.trace", "Установлено · локально")],
             ["Web Security"] = [("HTTP Inspector · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Security Headers", "headers.inspect", "Установлено · ручной ввод"), ("TLS Inspector · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Cookie Analyzer", "cookies.inspect", "Установлено · ручной ввод"), ("URL Analyzer", "url.inspect", "Установлено"), ("Web Configuration Audit", "web.audit", "Установлено · с разрешением")],
@@ -993,6 +993,7 @@ public sealed class MainWindow : Window
                     "service.inspect" => "Hostname/IP, затем явный список TCP-портов (максимум 16); сетевой payload не отправляется",
                     "ping.monitor" or "network.trace" => "Один IP-адрес или hostname, на проверку которого есть разрешение",
                     "ripe.ip" => "Публичный IP-адрес; он будет отправлен в RIPEstat",
+                    "ripe.asn" => "Номер публичной AS, например AS3333; запрос RIPEstat покажет holder и статус объявления",
                     "profile.lookup" => "Точный username AstatRadon; проверяется только публичный профиль",
                     "source.verify" => "HTTPS URL и точное имя публичного hostname, по одной строке; один GET без чтения содержимого",
                     "logs.file" => "Выберите локальный .log, .txt или .csv до 5 МиБ; строки не загружаются в сеть",
@@ -1055,6 +1056,8 @@ public sealed class MainWindow : Window
                     output.Text = await SearchRdapAsync(input.Text);
                 else if (entry.Item2 == "ripe.ip")
                     output.Text = await SearchRipeNetworkAsync(input.Text);
+                else if (entry.Item2 == "ripe.asn")
+                    output.Text = await SearchRipeAsnAsync(input.Text);
                 else if (entry.Item2 == "cert.search")
                     output.Text = await SearchCertificatesAsync(input.Text);
                 else if (entry.Item2 == "kev.feed")
@@ -1099,7 +1102,7 @@ public sealed class MainWindow : Window
                 }
                 var key = Key(entry); recent.Remove(key); recent.Insert(0, key); if (recent.Count > 20) recent.RemoveRange(20, recent.Count - 20);
                 await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent));
-                status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "service.inspect" => "Готово · только явные порты", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
+                status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
             }
             catch (Exception ex) { status.Text = "Ошибка: " + Safe(ex.Message); }
         }));
@@ -1511,6 +1514,24 @@ try {
                 if(!string.IsNullOrWhiteSpace(number))asns.Add("AS"+number+(string.IsNullOrWhiteSpace(holder)?"":" · "+holder[..Math.Min(holder.Length,160)]));
             }
         return $"Источник: RIPEstat · RIS routing data\nЗапрошенный IP: {address}\nОбъявленный префикс: {prefix??"не найден"}\nASN: {(asns.Count==0?"не найден":string.Join("; ",asns))}\nЭто сведения о маршрутизации, не геолокация и не атрибуция владельца адреса. Запрос отправлен RIPEstat.";
+    }
+
+    private static async Task<string> SearchRipeAsnAsync(string input)
+    {
+        var value=input.Trim();if(value.StartsWith("AS",StringComparison.OrdinalIgnoreCase))value=value[2..];
+        if(!Regex.IsMatch(value,"^[0-9]{1,10}$",RegexOptions.CultureInvariant)||!uint.TryParse(value,out var asn)||asn is 0 or >4294967294)
+            throw new ArgumentException("Введите номер автономной системы от AS1 до AS4294967294.");
+        using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(10)};client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.24 public-intelligence-client");
+        var url="https://stat.ripe.net/data/as-overview/data.json?resource=AS"+asn.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        using var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead);
+        if(!response.IsSuccessStatusCode)throw new HttpRequestException("RIPEstat временно недоступен (HTTP "+(int)response.StatusCode+").");
+        using var document=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000));var root=document.RootElement;
+        if(!root.TryGetProperty("status",out var status)||status.GetString()!="ok"||!root.TryGetProperty("data",out var data)||data.ValueKind!=JsonValueKind.Object)
+            throw new HttpRequestException("RIPEstat не вернул обзор автономной системы.");
+        var resource=data.TryGetProperty("resource",out var resourceNode)&&resourceNode.ValueKind==JsonValueKind.String?resourceNode.GetString():"AS"+asn;
+        var holder=data.TryGetProperty("holder",out var holderNode)&&holderNode.ValueKind==JsonValueKind.String?holderNode.GetString():null;
+        var announced=data.TryGetProperty("announced",out var announcedNode)&&announcedNode.ValueKind is JsonValueKind.True or JsonValueKind.False?announcedNode.GetBoolean():false;
+        return $"Источник: RIPEstat · AS Overview\nЗапрошено: AS{asn}\nРесурс: {resource}\nДержатель в публичном реестре: {holder??"не указан"}\nОбъявляет префиксы в RIPE RIS: {(announced?"да":"нет/не наблюдалось")}\nЗначения отражают публичный реестр и видимость маршрута; они не устанавливают местоположение или владельца конкретного IP.";
     }
 
     private static async Task<string> SearchRdapAsync(string input)
