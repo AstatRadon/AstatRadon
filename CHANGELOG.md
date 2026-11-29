@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29 · Public Profile Research in Desktop · 0.4.14 draft
+
+- Replaced the native Arsenal Public Profile Research placeholder with exact-username lookup through the existing public profile endpoint. The result uses the API's privacy-filtered fields and shows server-earned public progression only; it does not enumerate accounts or edit profile data. Built rtifacts/AstatRadon-0.4.14-win-x64.zip (SHA-256 `700A6395F8E81F180FEECC01DBB7B99D9E4528E97307E64D5C767DEE2B26D934`) and Website candidate rtifacts/AstatRadon-Website-0.4.14-candidate.zip (SHA-256 `755DD9DA102BCCAFAF41A96119724CDCA813A3DE08F25A9550B3DF5D9C9E7F9B`). Shortcut and taskbar pin target build50. Build succeeded; tests and screen inspection were not performed. Production unchanged.
+
+
 ## 2026-11-29 · Local Windows Security Audit · 0.4.13 draft
 
 - Replaced the native Arsenal Local Security Audit placeholder with a read-only check of Microsoft Defender status and Windows Firewall profiles using built-in Windows PowerShell. The command is static, runs hidden, has a 10-second limit and 16 KiB output bound; it reports unavailable checks instead of assuming protection is active. Built rtifacts/AstatRadon-0.4.13-win-x64.zip (SHA-256 `C3FCC358DE252DA4D569DFCA61D15D718A94C6E239BACE1218141DC0A010ED4B`) and Website candidate rtifacts/AstatRadon-Website-0.4.13-candidate.zip (SHA-256 `5D3F7005371F863B6D9B9F8B741CEA6B846A6153FEB84FBCDF4DF21EF596FADA`). Desktop shortcut and existing taskbar pin point to build49. Release build completed; no tests or screen inspection were performed. Production and owner-managed dist/ were not changed.

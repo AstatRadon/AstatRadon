@@ -207,7 +207,7 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
-        const string currentVersion = "0.4.13";
+        const string currentVersion = "0.4.14";
         Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
@@ -941,7 +941,7 @@ public sealed class MainWindow : Window
         var threatFoxReady = HasCredential(CredentialResource("ThreatFox"));
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
         {
-            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · RIPEstat routing", "ripe.ip", "Установлено · публичный RIPEstat"), ("ASN Lookup · RIPEstat", "ripe.ip", "Установлено · публичный RIPEstat"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh (best effort)", "cert.search", "Установлено · CT"), ("Public Profile Research", null, "Coming Soon"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
+            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · RIPEstat routing", "ripe.ip", "Установлено · публичный RIPEstat"), ("ASN Lookup · RIPEstat", "ripe.ip", "Установлено · публичный RIPEstat"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh (best effort)", "cert.search", "Установлено · CT"), ("Public Profile Research · точное имя", "profile.lookup", "Установлено · публичные поля"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
             ["Digital Investigations"] = [("Case Manager · локально", "case.manager", "Установлено · локально"), ("Evidence Vault · локально", "evidence.vault", "Установлено · локально"), ("Link Graph · локальные заметки", "link.graph", "Установлено · локально"), ("Timeline Builder · локально", "timeline.local", "Установлено · локально"), ("Entity Manager · локально", "entities.local", "Установлено · локально"), ("Research Notes · локально", "research.notes", "Установлено · локально"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
             ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit · explicit ports", "port.audit", "Установлено · только по разрешению"), ("Service Inspector · banner read only", "service.inspect", "Установлено · явное разрешение"), ("Ping Monitor · 4 пробы", "ping.monitor", "Установлено · локально"), ("Traceroute · до 20 переходов", "network.trace", "Установлено · локально")],
             ["Web Security"] = [("HTTP Inspector · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Security Headers", "headers.inspect", "Установлено · ручной ввод"), ("TLS Inspector · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Cookie Analyzer", "cookies.inspect", "Установлено · ручной ввод"), ("URL Analyzer", "url.inspect", "Установлено"), ("Web Configuration Audit", "web.audit", "Установлено · с разрешением")],
@@ -990,6 +990,7 @@ public sealed class MainWindow : Window
                     "service.inspect" => "Hostname/IP, затем явный список TCP-портов (максимум 16); сетевой payload не отправляется",
                     "ping.monitor" or "network.trace" => "Один IP-адрес или hostname, на проверку которого есть разрешение",
                     "ripe.ip" => "Публичный IP-адрес; он будет отправлен в RIPEstat",
+                    "profile.lookup" => "Точный username AstatRadon; проверяется только публичный профиль",
                     "logs.file" => "Выберите локальный .log, .txt или .csv до 5 МиБ; строки не загружаются в сеть",
                     _ => "Входные данные"
                 };
@@ -1060,6 +1061,8 @@ public sealed class MainWindow : Window
                     output.Text = await SearchUrlhausAsync(input.Text);
                 else if (entry.Item2 == "system.security.audit")
                     output.Text = await RunWindowsSecurityAuditAsync();
+                else if (entry.Item2 == "profile.lookup")
+                    output.Text = await ReadPublicProfileAsync(input.Text);
                 else if (entry.Item2 == "ping.monitor")
                     output.Text = await PingMonitorAsync(input.Text);
                 else if (entry.Item2 == "network.trace")
@@ -1191,6 +1194,44 @@ try {
             }
         }
         else lines.Add("Windows Firewall: состояние профилей недоступно.");
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private async Task<string> ReadPublicProfileAsync(string input)
+    {
+        var username = input.Trim();
+        if (username.Length is < 1 or > 40 || !Regex.IsMatch(username, @"\A[A-Za-z0-9_.-]+\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)))
+            throw new ArgumentException("Введите точный username (1–40 символов: буквы, цифры, точка, дефис или подчёркивание).");
+        var profile = await api.GetProfileAsync(username);
+        var lines = new List<string>
+        {
+            "Публичный профиль AstatRadon · серверные настройки приватности соблюдены",
+            $"Имя: {profile.DisplayName ?? profile.Username}",
+            $"Username: {profile.Username}",
+            $"ASTAT ID: #{profile.AstatId:D15}",
+            $"Роль: {profile.Role}",
+            $"Регистрация: {profile.CreatedAt.ToLocalTime():yyyy-MM-dd}"
+        };
+        static void Add(List<string> target, string label, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) target.Add($"{label}: {value}");
+        }
+        Add(lines, "О себе", profile.About);
+        Add(lines, "Специализация", profile.Specialization);
+        Add(lines, "Навыки", profile.Skills is { Length: > 0 } skills ? string.Join(", ", skills) : null);
+        Add(lines, "Языки программирования", profile.Languages is { Length: > 0 } languages ? string.Join(", ", languages) : null);
+        Add(lines, "Операционные системы", profile.OperatingSystems is { Length: > 0 } systems ? string.Join(", ", systems) : null);
+        Add(lines, "Интересы", profile.Interests is { Length: > 0 } interests ? string.Join(", ", interests) : null);
+        Add(lines, "GitHub", profile.Github);
+        Add(lines, "Опыт", profile.Experience);
+        if (profile.Level is int level) lines.Add($"Уровень: {level}{(profile.Rank is null ? "" : " · " + profile.Rank)}");
+        if (profile.Achievements is { Length: > 0 } achievements)
+        {
+            lines.Add("Публичные серверные достижения:");
+            lines.AddRange(achievements.Take(20).Select(item => $"  • {item.Title} · {item.Rarity}"));
+        }
+        if (!string.IsNullOrWhiteSpace(profile.AvatarData)) lines.Add("Публичный аватар: доступен");
+        if (!string.IsNullOrWhiteSpace(profile.BannerData)) lines.Add("Публичный баннер: доступен");
         return string.Join(Environment.NewLine, lines);
     }
 

@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.14
+
+- Desktop Arsenal Public Profile Research now queries the existing `/profiles/{username}` endpoint for one exact username. The result is rendered from backend privacy-filtered fields and public server-earned progression. No search/enumeration or profile mutation was added.
+- Packaged Desktop `artifacts/AstatRadon-0.4.14-win-x64.zip` (SHA-256 `700A6395F8E81F180FEECC01DBB7B99D9E4528E97307E64D5C767DEE2B26D934`) and website candidate `artifacts/AstatRadon-Website-0.4.14-candidate.zip` (SHA-256 `755DD9DA102BCCAFAF41A96119724CDCA813A3DE08F25A9550B3DF5D9C9E7F9B`). Desktop shortcut and taskbar pin point to build50. Release build succeeded; tests/UI not run per instruction.
+- Website deployment and backend integration remain gated on isolated migration/API verification; production is unchanged.
 ## Latest local checkpoint · 2026-11-29 · 0.4.13
 
 - Implemented Desktop Arsenal `Local Security Audit · Defender + Firewall`: fixed, hidden, read-only PowerShell query with a 10-second timeout and 16 KiB output cap. It returns current Defender and active Firewall profile properties or reports that the operating-system provider is unavailable.
