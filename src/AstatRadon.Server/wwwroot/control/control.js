@@ -2,6 +2,10 @@ let accessToken = null;
 let refreshToken = null;
 const $ = (selector) => document.querySelector(selector);
 const login = $('#login'), app = $('#app'), toast = $('#toast');
+if (location.protocol === 'file:') {
+  $('#file-notice').classList.remove('hidden');
+  $('#login-form button[type="submit"]').disabled = true;
+}
 
 function notify(message, error = false) {
   toast.textContent = message;

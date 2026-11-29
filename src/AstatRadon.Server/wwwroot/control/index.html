@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08080c"><title>ASTAT Control Center</title>
-  <link rel="stylesheet" href="/control/control.css">
+  <link rel="stylesheet" href="control.css">
 </head>
 <body>
   <main id="login" class="login-wrap">
@@ -13,6 +13,7 @@
       <label>Email<input name="email" type="email" autocomplete="username" required maxlength="254"></label>
       <label>Пароль<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
       <button class="button primary" type="submit">Войти <span>→</span></button><p id="login-error" class="message" role="status"></p>
+      <p id="file-notice" class="file-notice hidden">Открыт локальный HTML-файл. Это только предпросмотр. Для входа откройте Control Center через HTTPS-адрес сервера.</p>
       <small class="muted">Доступ только для подтверждённых Admin и Owner.</small>
     </form>
   </main>
@@ -70,6 +71,6 @@
       </div>
     </section>
   </div>
-  <script src="/control/control.js" defer></script>
+  <script src="control.js" defer></script>
 </body>
 </html>
