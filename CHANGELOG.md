@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29 · Public Source Verification in Desktop · 0.4.15 draft
+
+- Implemented the native Source Verification tool: one explicit HTTPS GET to a public host, an allowlisted response-header summary and certificate metadata; response body is not read and redirects are not followed. DNS is resolved first, all returned addresses must be public, then the connection is pinned to the checked address to prevent rebinding. The existing per-run authorization confirmation is required and the tool is rate-limited. Built Desktop rtifacts/AstatRadon-0.4.15-win-x64.zip (SHA-256 `EA9A55C7935331FD28314E1C734B17EE2AFF639FA1320D9CAFFEBECFC48A1D41`) and Website candidate rtifacts/AstatRadon-Website-0.4.15-candidate.zip (SHA-256 `11B89D84A8310E1CCAD99DFEDDBCA44709F7B37AB3D50382AD932ABE963F629D`). Shortcut and taskbar pin target build51. Build succeeded; tests/UI not run. Production unchanged.
+
+
 ## 2026-11-29 · Public Profile Research in Desktop · 0.4.14 draft
 
 - Replaced the native Arsenal Public Profile Research placeholder with exact-username lookup through the existing public profile endpoint. The result uses the API's privacy-filtered fields and shows server-earned public progression only; it does not enumerate accounts or edit profile data. Built rtifacts/AstatRadon-0.4.14-win-x64.zip (SHA-256 `700A6395F8E81F180FEECC01DBB7B99D9E4528E97307E64D5C767DEE2B26D934`) and Website candidate rtifacts/AstatRadon-Website-0.4.14-candidate.zip (SHA-256 `755DD9DA102BCCAFAF41A96119724CDCA813A3DE08F25A9550B3DF5D9C9E7F9B`). Shortcut and taskbar pin target build50. Build succeeded; tests and screen inspection were not performed. Production unchanged.

@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.15
+
+- Native Arsenal Source Verification now performs a single HTTPS GET to an explicitly authorized public host. It reports TLS certificate metadata and presence of selected security headers; the response body is never read and redirects are disabled. It resolves DNS first, rejects the request if any result is non-public, and pins the socket connection to the validated IP. Request pacing and a 10-second client timeout are enforced.
+- Built `artifacts/AstatRadon-0.4.15-win-x64.zip` (SHA-256 `EA9A55C7935331FD28314E1C734B17EE2AFF639FA1320D9CAFFEBECFC48A1D41`) and website candidate `artifacts/AstatRadon-Website-0.4.15-candidate.zip` (SHA-256 `11B89D84A8310E1CCAD99DFEDDBCA44709F7B37AB3D50382AD932ABE963F629D`). Shortcut and taskbar pin target build51. Release build succeeded; tests/UI not run per instruction.
+- Production remains unchanged; required isolated migration and API checks are still a release gate.
 ## Latest local checkpoint · 2026-11-29 · 0.4.14
 
 - Desktop Arsenal Public Profile Research now queries the existing `/profiles/{username}` endpoint for one exact username. The result is rendered from backend privacy-filtered fields and public server-earned progression. No search/enumeration or profile mutation was added.

@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.NetworkInformation;
+using System.Net.Security;
 using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using AstatRadon.Desktop.ViewModels;
@@ -34,6 +35,8 @@ public sealed class MainWindow : Window
 {
     private static readonly SemaphoreSlim AbuseChRequestGate = new(1, 1);
     private static DateTimeOffset lastAbuseChRequest = DateTimeOffset.MinValue;
+    private static readonly SemaphoreSlim SourceVerificationGate = new(1, 1);
+    private static DateTimeOffset lastSourceVerification = DateTimeOffset.MinValue;
     private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Nexus", "Forum", "Dispatch", "Identity", "Academy", "Achievements", "Releases", "Plans", "Support", "GitHub", "Settings", "Moderation"];
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
@@ -207,7 +210,7 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
-        const string currentVersion = "0.4.14";
+        const string currentVersion = "0.4.15";
         Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
@@ -941,7 +944,7 @@ public sealed class MainWindow : Window
         var threatFoxReady = HasCredential(CredentialResource("ThreatFox"));
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
         {
-            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · RIPEstat routing", "ripe.ip", "Установлено · публичный RIPEstat"), ("ASN Lookup · RIPEstat", "ripe.ip", "Установлено · публичный RIPEstat"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh (best effort)", "cert.search", "Установлено · CT"), ("Public Profile Research · точное имя", "profile.lookup", "Установлено · публичные поля"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
+            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · RIPEstat routing", "ripe.ip", "Установлено · публичный RIPEstat"), ("ASN Lookup · RIPEstat", "ripe.ip", "Установлено · публичный RIPEstat"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh (best effort)", "cert.search", "Установлено · CT"), ("Public Profile Research · точное имя", "profile.lookup", "Установлено · публичные поля"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification · HTTPS / TLS / headers", "source.verify", "Установлено · публичный хост")],
             ["Digital Investigations"] = [("Case Manager · локально", "case.manager", "Установлено · локально"), ("Evidence Vault · локально", "evidence.vault", "Установлено · локально"), ("Link Graph · локальные заметки", "link.graph", "Установлено · локально"), ("Timeline Builder · локально", "timeline.local", "Установлено · локально"), ("Entity Manager · локально", "entities.local", "Установлено · локально"), ("Research Notes · локально", "research.notes", "Установлено · локально"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
             ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit · explicit ports", "port.audit", "Установлено · только по разрешению"), ("Service Inspector · banner read only", "service.inspect", "Установлено · явное разрешение"), ("Ping Monitor · 4 пробы", "ping.monitor", "Установлено · локально"), ("Traceroute · до 20 переходов", "network.trace", "Установлено · локально")],
             ["Web Security"] = [("HTTP Inspector · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Security Headers", "headers.inspect", "Установлено · ручной ввод"), ("TLS Inspector · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Cookie Analyzer", "cookies.inspect", "Установлено · ручной ввод"), ("URL Analyzer", "url.inspect", "Установлено"), ("Web Configuration Audit", "web.audit", "Установлено · с разрешением")],
@@ -955,7 +958,7 @@ public sealed class MainWindow : Window
         var favorites = new HashSet<string>((await localStore.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
         var recent = (await localStore.GetSettingAsync("arsenal:recent") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
         string Key((string Label, string? Id, string State) item) => (category.SelectedItem?.ToString() ?? "OSINT Intelligence") + "::" + item.Label;
-        bool RequiresAuthorization(string? id) => id is "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or "web.audit" or "ping.monitor" or "network.trace";
+        bool RequiresAuthorization(string? id) => id is "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or "web.audit" or "source.verify" or "ping.monitor" or "network.trace";
         Button? favoriteButton = null;
         favoriteButton = Button("☆ Избранное", async () =>
         {
@@ -991,6 +994,7 @@ public sealed class MainWindow : Window
                     "ping.monitor" or "network.trace" => "Один IP-адрес или hostname, на проверку которого есть разрешение",
                     "ripe.ip" => "Публичный IP-адрес; он будет отправлен в RIPEstat",
                     "profile.lookup" => "Точный username AstatRadon; проверяется только публичный профиль",
+                    "source.verify" => "HTTPS URL и точное имя публичного hostname, по одной строке; один GET без чтения содержимого",
                     "logs.file" => "Выберите локальный .log, .txt или .csv до 5 МиБ; строки не загружаются в сеть",
                     _ => "Входные данные"
                 };
@@ -1063,6 +1067,8 @@ public sealed class MainWindow : Window
                     output.Text = await RunWindowsSecurityAuditAsync();
                 else if (entry.Item2 == "profile.lookup")
                     output.Text = await ReadPublicProfileAsync(input.Text);
+                else if (entry.Item2 == "source.verify")
+                    output.Text = await VerifyPublicSourceAsync(input.Text);
                 else if (entry.Item2 == "ping.monitor")
                     output.Text = await PingMonitorAsync(input.Text);
                 else if (entry.Item2 == "network.trace")
@@ -1233,6 +1239,80 @@ try {
         if (!string.IsNullOrWhiteSpace(profile.AvatarData)) lines.Add("Публичный аватар: доступен");
         if (!string.IsNullOrWhiteSpace(profile.BannerData)) lines.Add("Публичный баннер: доступен");
         return string.Join(Environment.NewLine, lines);
+    }
+
+    private static async Task<string> VerifyPublicSourceAsync(string input)
+    {
+        var rows = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (rows.Length != 2 || !Uri.TryCreate(rows[0], UriKind.Absolute, out var uri)
+            || uri.Scheme != Uri.UriSchemeHttps || uri.Port != 443 || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Fragment)
+            || !string.Equals(uri.IdnHost.TrimEnd('.'), rows[1].Trim().TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Укажите HTTPS URL на порту 443 и точный hostname на второй строке. Учётные данные и фрагменты URL запрещены.");
+        if (!IsPublicLookupHost(uri.IdnHost)) throw new ArgumentException("Source Verification разрешает только публичные DNS-хосты и публичные IP-адреса.");
+
+        await SourceVerificationGate.WaitAsync();
+        try
+        {
+            var delay = TimeSpan.FromSeconds(3) - (DateTimeOffset.UtcNow - lastSourceVerification);
+            if (delay > TimeSpan.Zero) await Task.Delay(delay);
+            lastSourceVerification = DateTimeOffset.UtcNow;
+
+            IPAddress[] addresses = IPAddress.TryParse(uri.IdnHost, out var literal)
+                ? [literal]
+                : await Dns.GetHostAddressesAsync(uri.IdnHost).WaitAsync(TimeSpan.FromSeconds(4));
+            if (addresses.Length == 0 || addresses.Any(address => !IsPublicLookupHost(address.ToString())))
+                throw new InvalidOperationException("DNS вернул частный, локальный или зарезервированный адрес. Запрос отменён.");
+            var pinnedAddress = addresses[0];
+
+            string? certSubject = null, certIssuer = null, certFingerprint = null, certExpiry = null;
+            using var handler = new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(5) };
+            handler.ConnectCallback = async (context, cancellationToken) =>
+            {
+                if (context.DnsEndPoint.Port != 443) throw new InvalidOperationException("Разрешено соединение только с HTTPS-портом 443.");
+                var socket = new TcpClient(pinnedAddress.AddressFamily) { NoDelay = true };
+                try
+                {
+                    await socket.ConnectAsync(pinnedAddress, 443, cancellationToken);
+                    return socket.GetStream();
+                }
+                catch { socket.Dispose(); throw; }
+            };
+            handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
+            {
+                if (certificate is not null)
+                {
+                    using var parsed = new System.Security.Cryptography.X509Certificates.X509Certificate2(certificate);
+                    certSubject = parsed.Subject;
+                    certIssuer = parsed.Issuer;
+                    certFingerprint = parsed.GetCertHashString(HashAlgorithmName.SHA256);
+                    certExpiry = parsed.NotAfter.ToUniversalTime().ToString("O");
+                }
+                return errors == SslPolicyErrors.None;
+            };
+            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.UserAgent.ParseAdd("AstatRadon-Source-Verification/1.0");
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            var headers = new[] { "Strict-Transport-Security", "Content-Security-Policy", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy" }
+                .Select(name => new { name, present = response.Headers.Contains(name) || response.Content.Headers.Contains(name) });
+            return JsonSerializer.Serialize(new
+            {
+                source = uri.GetLeftPart(UriPartial.Authority),
+                resolvedAddress = pinnedAddress.ToString(),
+                dnsAddressesChecked = addresses.Length,
+                tlsCertificateTrusted = certFingerprint is not null,
+                certificateSubject = certSubject,
+                certificateIssuer = certIssuer,
+                certificateSha256 = certFingerprint,
+                certificateExpiresUtc = certExpiry,
+                httpStatus = (int)response.StatusCode,
+                redirectFollowed = false,
+                securityHeaders = headers,
+                responseBodyRead = false,
+                notice = "Одна проверка публичного источника. HTTP-тело не загружалось. Сертификат и заголовки не подтверждают достоверность содержания или репутацию владельца домена."
+            }, new JsonSerializerOptions { WriteIndented = true });
+        }
+        finally { SourceVerificationGate.Release(); }
     }
 
     private static async Task<string> PingMonitorAsync(string input)
