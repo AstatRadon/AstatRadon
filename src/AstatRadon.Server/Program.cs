@@ -37,6 +37,7 @@ if (args.Contains("--migrate"))
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS code_hash bytea, ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'Member'
             CHECK (role IN ('Owner','Admin','Moderator','Analyst','Member','Guest'));
+        ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
         CREATE SEQUENCE IF NOT EXISTS astatradon.public_id_seq
             AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 100000000000000 NO CYCLE;
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS public_id bigint;
@@ -70,6 +71,31 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS role_audit_target_created
             ON astatradon.role_audit(target, created_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.admin_audit (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            actor uuid NOT NULL REFERENCES astatradon.accounts(id),
+            target uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,
+            action text NOT NULL,
+            reason text NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS admin_audit_target_created
+            ON astatradon.admin_audit(target, created_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.moderation_state (
+            account uuid PRIMARY KEY REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            blocked boolean NOT NULL DEFAULT false,
+            block_reason text,
+            suspended_until timestamptz,
+            muted_until timestamptz,
+            review_required boolean NOT NULL DEFAULT false,
+            review_reason text);
+        CREATE TABLE IF NOT EXISTS astatradon.password_resets (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            token_hash bytea NOT NULL UNIQUE,
+            code_hash bytea NOT NULL,
+            attempts integer NOT NULL DEFAULT 0,
+            expires timestamptz NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now());
         """);
     await migration.ExecuteNonQueryAsync();
     if (configuredOwnerId is Guid ownerId)
@@ -94,6 +120,8 @@ app.Use(async (ctx, next) =>
     try { await next(); }
     catch (NpgsqlException) {ctx.Response.StatusCode = 503;}
 });
+app.UseDefaultFiles();
+app.UseStaticFiles();
 using var assemblyStream = File.OpenRead(typeof(Program).Assembly.Location);
 var buildHash = Convert.ToHexString(SHA256.HashData(assemblyStream));
 assemblyStream.Close();
@@ -172,7 +200,12 @@ app.MapPost("/auth/resend", async (EmailRequest r,CancellationToken ct) => {
 app.MapPost("/auth/login", async (LoginRequest r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     if (string.IsNullOrEmpty(r.Email) || string.IsNullOrEmpty(r.Password) || r.Password.Length>256) return Results.Unauthorized();
-    await using var cmd=db.CreateCommand("SELECT id,password_hash FROM astatradon.accounts WHERE lower(email)=lower($1) AND confirmed");
+    await using var cmd=db.CreateCommand("""
+        SELECT a.id,a.password_hash FROM astatradon.accounts a
+        WHERE lower(a.email)=lower($1) AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state m
+                          WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        """);
     Add(cmd,r.Email.Trim());
     await using var reader=await cmd.ExecuteReaderAsync(ct);
     if (!await reader.ReadAsync(ct) || hasher.VerifyHashedPassword(r.Email,reader.GetString(1),r.Password)==PasswordVerificationResult.Failed)
@@ -189,7 +222,13 @@ app.MapPost("/auth/refresh", async (TokenRequest r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     if (r.Token?.Length!=43) return Results.Unauthorized();
     var session=new SessionResponse(Token(),Token(),DateTimeOffset.UtcNow.AddMinutes(15));
-    await using var cmd=db.CreateCommand("UPDATE astatradon.sessions SET access=$1,refresh=$2,expires=$3 WHERE refresh=$4 AND refresh_until>now()");
+    await using var cmd=db.CreateCommand("""
+        UPDATE astatradon.sessions s SET access=$1,refresh=$2,expires=$3
+        FROM astatradon.accounts a
+        WHERE s.account=a.id AND s.refresh=$4 AND s.refresh_until>now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state m
+                          WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        """);
     Add(cmd,Digest(session.AccessToken),Digest(session.RefreshToken),session.ExpiresAt,Digest(r.Token));
     return await cmd.ExecuteNonQueryAsync(ct)==1 ? Results.Ok(session) : Results.Unauthorized();
 });
@@ -205,7 +244,7 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     var auth=ctx.Request.Headers.Authorization.ToString();
     if (!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase) || auth.Length!=50) return Results.Unauthorized();
-    await using var cmd=db.CreateCommand("SELECT a.id,a.name,a.email,a.created_at,a.role,a.public_id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed");
+    await using var cmd=db.CreateCommand("SELECT a.id,a.name,a.email,a.created_at,a.role,a.public_id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))");
     Add(cmd,Digest(auth[7..]));
     await using var reader=await cmd.ExecuteReaderAsync(ct);
     if (!await reader.ReadAsync(ct)) return Results.Unauthorized();
@@ -227,7 +266,9 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
         SELECT a.id, a.role
         FROM astatradon.accounts a
         JOIN astatradon.sessions s ON s.account = a.id
-        WHERE s.access = $1 AND s.expires > now() AND a.confirmed
+        WHERE s.access = $1 AND s.expires > now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state m
+                          WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
         FOR UPDATE OF a
         """, connection, transaction))
     {
@@ -237,6 +278,7 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
         actorId = reader.GetGuid(0);
         actorRole = reader.GetString(1);
     }
+    if (RoleHierarchy.Rank(actorRole) < RoleHierarchy.Rank("Admin")) return Results.Forbid();
 
     Guid targetId;
     string targetRole;
@@ -263,17 +305,389 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
         await update.ExecuteNonQueryAsync(ct);
     }
     await using (var audit = new NpgsqlCommand("""
-        INSERT INTO astatradon.role_audit(actor, target, action, reason)
-        VALUES ($1, $2, 'role_changed', 'Role changed through account administration API')
+        INSERT INTO astatradon.admin_audit(actor, target, action, reason)
+        VALUES ($1, $2, 'role_changed', $3)
         """, connection, transaction))
     {
-        Add(audit, actorId, targetId);
+        var reason = string.IsNullOrWhiteSpace(request.Reason)
+            ? "Role changed through account administration API"
+            : request.Reason.Trim();
+        if (reason.Length > 500) reason = reason[..500];
+        Add(audit, actorId, targetId, reason);
         await audit.ExecuteNonQueryAsync(ct);
     }
     await transaction.CommitAsync(ct);
     return Results.NoContent();
 });
+app.MapPost("/account/admin/moderation", async (HttpContext ctx, ModerationRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var action = request.Action?.Trim().ToLowerInvariant();
+    var reason = request.Reason?.Trim();
+    var allowedActions = new HashSet<string>(StringComparer.Ordinal) { "warn", "block", "unblock", "suspend", "mute", "unmute", "revoke_sessions" };
+    if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Length > 32 ||
+        string.IsNullOrWhiteSpace(reason) || reason.Length > 500 || action is null || !allowedActions.Contains(action))
+        return Results.BadRequest();
+    if (action is "suspend" or "mute" && (request.DurationMinutes is null || request.DurationMinutes < 1 ||
+        request.DurationMinutes > (action == "mute" ? 43200 : 525600))) return Results.BadRequest();
+
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    Guid actorId;
+    string actorRole;
+    await using (var actor = new NpgsqlCommand("""
+        SELECT a.id, a.role FROM astatradon.accounts a
+        JOIN astatradon.sessions s ON s.account=a.id
+        WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state m
+                          WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        FOR UPDATE OF a
+        """, connection, transaction))
+    {
+        var authorization = ctx.Request.Headers.Authorization.ToString();
+        if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
+            return Results.Unauthorized();
+        Add(actor, Digest(authorization[7..]));
+        await using var reader = await actor.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.Unauthorized();
+        actorId = reader.GetGuid(0); actorRole = reader.GetString(1);
+    }
+    Guid targetId;
+    string targetRole;
+    await using (var target = new NpgsqlCommand("""
+        SELECT id, role FROM astatradon.accounts WHERE lower(name)=lower($1) AND deleted_at IS NULL FOR UPDATE
+        """, connection, transaction))
+    {
+        Add(target, request.UserName.Trim());
+        await using var reader = await target.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.NotFound();
+        targetId = reader.GetGuid(0); targetRole = reader.GetString(1);
+    }
+    var moderator = actorRole == "Moderator" && RoleHierarchy.Rank(targetRole) <= RoleHierarchy.Rank("Member");
+    var administrator = RoleHierarchy.Rank(actorRole) >= RoleHierarchy.Rank("Admin") &&
+                        RoleHierarchy.Rank(actorRole) > RoleHierarchy.Rank(targetRole);
+    if (actorId == targetId || targetRole == "Owner" || !(moderator || administrator)) return Results.Forbid();
+
+    if (action == "block")
+    {
+        await using var command = new NpgsqlCommand("""
+            INSERT INTO astatradon.moderation_state(account,blocked,block_reason)
+            VALUES ($1,true,$2) ON CONFLICT(account) DO UPDATE SET blocked=true,block_reason=EXCLUDED.block_reason
+            """, connection, transaction);
+        Add(command, targetId, reason); await command.ExecuteNonQueryAsync(ct);
+    }
+    else if (action == "unblock")
+    {
+        await using var command = new NpgsqlCommand("""
+            INSERT INTO astatradon.moderation_state(account,blocked)
+            VALUES ($1,false) ON CONFLICT(account) DO UPDATE SET blocked=false,block_reason=NULL
+            """, connection, transaction);
+        Add(command, targetId); await command.ExecuteNonQueryAsync(ct);
+    }
+    else if (action is "suspend" or "mute")
+    {
+        var column = action == "suspend" ? "suspended_until" : "muted_until";
+        await using var command = new NpgsqlCommand($"""
+            INSERT INTO astatradon.moderation_state(account,{column})
+            VALUES ($1,now()+($2 * interval '1 minute'))
+            ON CONFLICT(account) DO UPDATE SET {column}=EXCLUDED.{column}
+            """, connection, transaction);
+        Add(command, targetId, request.DurationMinutes!.Value); await command.ExecuteNonQueryAsync(ct);
+    }
+    else if (action == "unmute")
+    {
+        await using var command = new NpgsqlCommand("""
+            INSERT INTO astatradon.moderation_state(account,muted_until)
+            VALUES ($1,NULL) ON CONFLICT(account) DO UPDATE SET muted_until=NULL
+            """, connection, transaction);
+        Add(command, targetId); await command.ExecuteNonQueryAsync(ct);
+    }
+    else if (action == "revoke_sessions")
+    {
+        await using var command = new NpgsqlCommand("DELETE FROM astatradon.sessions WHERE account=$1", connection, transaction);
+        Add(command, targetId); await command.ExecuteNonQueryAsync(ct);
+    }
+
+    await using (var audit = new NpgsqlCommand("""
+        INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES ($1,$2,$3,$4)
+        """, connection, transaction))
+    {
+        Add(audit, actorId, targetId, action, reason); await audit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    return Results.NoContent();
+});
+app.MapPost("/account/admin/reset", async (HttpContext ctx, AdminResetRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var reason = request.Reason?.Trim();
+    if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Length > 32 ||
+        string.IsNullOrWhiteSpace(reason) || reason.Length > 500) return Results.BadRequest();
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    var actor = await ReadLockedActor(connection, transaction, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.Forbid();
+    Guid targetId; string email; string targetRole;
+    await using (var target = new NpgsqlCommand("""
+        SELECT id,email,role FROM astatradon.accounts
+        WHERE lower(name)=lower($1) AND confirmed AND deleted_at IS NULL FOR UPDATE
+        """, connection, transaction))
+    {
+        Add(target, request.UserName.Trim());
+        await using var reader = await target.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.NotFound();
+        targetId=reader.GetGuid(0); email=reader.GetString(1); targetRole=reader.GetString(2);
+    }
+    if (actor.Value.Id == targetId || targetRole == "Owner" ||
+        RoleHierarchy.Rank(actor.Value.Role) <= RoleHierarchy.Rank(targetRole)) return Results.Forbid();
+    await using (var rateCheck = new NpgsqlCommand("""
+        SELECT count(*) FROM astatradon.admin_audit
+        WHERE target=$1 AND action='password_reset_started' AND created_at>now()-interval '1 hour'
+        """,connection,transaction))
+    {
+        Add(rateCheck,targetId);
+        if (Convert.ToInt64(await rateCheck.ExecuteScalarAsync(ct),System.Globalization.CultureInfo.InvariantCulture) >= 3)
+            return Results.StatusCode(429);
+    }
+    var token = Token(); var code = NewCode();
+    await using (var clear = new NpgsqlCommand("DELETE FROM astatradon.password_resets WHERE account=$1", connection, transaction))
+    { Add(clear,targetId); await clear.ExecuteNonQueryAsync(ct); }
+    await using (var reset = new NpgsqlCommand("""
+        INSERT INTO astatradon.password_resets(account,token_hash,code_hash,expires)
+        VALUES ($1,$2,$3,now()+interval '10 minutes')
+        """, connection, transaction))
+    { Add(reset,targetId,Digest(token),Digest(token+code)); await reset.ExecuteNonQueryAsync(ct); }
+    await using (var audit = new NpgsqlCommand("""
+        INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES ($1,$2,'password_reset_started',$3)
+        """, connection, transaction))
+    { Add(audit,actor.Value.Id,targetId,reason); await audit.ExecuteNonQueryAsync(ct); }
+    await transaction.CommitAsync(ct);
+    if (!await SendPasswordReset(email,token,code,ct))
+    {
+        await using var cleanup = db.CreateCommand("DELETE FROM astatradon.password_resets WHERE token_hash=$1");
+        Add(cleanup,Digest(token)); await cleanup.ExecuteNonQueryAsync(ct);
+        return Results.StatusCode(503);
+    }
+    return Results.Accepted();
+});
+app.MapPost("/account/admin/delete", async (HttpContext ctx, AdminDeleteRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var reason = request.Reason?.Trim();
+    if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Length > 32 ||
+        !string.Equals(request.UserName,request.Confirmation,StringComparison.Ordinal) ||
+        string.IsNullOrWhiteSpace(reason) || reason.Length > 500) return Results.BadRequest();
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    var actor = await ReadLockedActor(connection, transaction, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.Forbid();
+    Guid targetId; string targetRole;
+    await using (var target = new NpgsqlCommand("""
+        SELECT id,role FROM astatradon.accounts
+        WHERE lower(name)=lower($1) AND deleted_at IS NULL FOR UPDATE
+        """, connection, transaction))
+    {
+        Add(target,request.UserName.Trim());
+        await using var reader=await target.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.NotFound();
+        targetId=reader.GetGuid(0); targetRole=reader.GetString(1);
+    }
+    if (actor.Value.Id==targetId || targetRole=="Owner" ||
+        RoleHierarchy.Rank(actor.Value.Role)<=RoleHierarchy.Rank(targetRole)) return Results.Forbid();
+    var anonymizedName="deleted-"+targetId.ToString("N");
+    var anonymizedEmail=$"deleted+{targetId:N}@invalid.astatradon.local";
+    await using (var audit = new NpgsqlCommand("""
+        INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES ($1,$2,'account_deleted',$3)
+        """,connection,transaction))
+    { Add(audit,actor.Value.Id,targetId,reason); await audit.ExecuteNonQueryAsync(ct); }
+    await using (var update = new NpgsqlCommand("""
+        UPDATE astatradon.accounts SET name=$1,email=$2,password_hash=$3,confirmed=false,
+          confirmation=NULL,code_hash=NULL,deleted_at=now() WHERE id=$4
+        """,connection,transaction))
+    { Add(update,anonymizedName,anonymizedEmail,hasher.HashPassword(anonymizedEmail,Token()),targetId); await update.ExecuteNonQueryAsync(ct); }
+    await using (var sessions = new NpgsqlCommand("DELETE FROM astatradon.sessions WHERE account=$1",connection,transaction))
+    { Add(sessions,targetId); await sessions.ExecuteNonQueryAsync(ct); }
+    await transaction.CommitAsync(ct);
+    return Results.NoContent();
+});
+app.MapPost("/auth/reset", async (ResetPasswordRequest request,CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    if (request.Token?.Length!=43 || request.Code?.Length!=6 || string.IsNullOrEmpty(request.Password) || request.Password.Length>256)
+        return Results.BadRequest();
+    try { AccountValidation.ValidateNewPassword(request.Password); }
+    catch (ArgumentException) { return Results.BadRequest(); }
+    await using var connection=await db.OpenConnectionAsync(ct);
+    await using var transaction=await connection.BeginTransactionAsync(ct);
+    long resetId; Guid accountId; byte[] codeHash; string email;
+    await using (var read=new NpgsqlCommand("""
+        SELECT r.id,r.account,r.code_hash,a.email,r.attempts FROM astatradon.password_resets r
+        JOIN astatradon.accounts a ON a.id=r.account
+        WHERE r.token_hash=$1 AND r.expires>now() AND r.attempts<5 AND a.deleted_at IS NULL
+        FOR UPDATE OF r
+        """,connection,transaction))
+    {
+        Add(read,Digest(request.Token)); await using var reader=await read.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.BadRequest();
+        resetId=reader.GetInt64(0); accountId=reader.GetGuid(1); codeHash=(byte[])reader[2]; email=reader.GetString(3);
+    }
+    if (!CryptographicOperations.FixedTimeEquals(codeHash,Digest(request.Token+request.Code)))
+    {
+        await using var fail=new NpgsqlCommand("UPDATE astatradon.password_resets SET attempts=attempts+1 WHERE id=$1",connection,transaction);
+        Add(fail,resetId); await fail.ExecuteNonQueryAsync(ct); await transaction.CommitAsync(ct); return Results.BadRequest();
+    }
+    await using (var update=new NpgsqlCommand("UPDATE astatradon.accounts SET password_hash=$1 WHERE id=$2",connection,transaction))
+    { Add(update,hasher.HashPassword(email,request.Password),accountId); await update.ExecuteNonQueryAsync(ct); }
+    await using (var sessions=new NpgsqlCommand("DELETE FROM astatradon.sessions WHERE account=$1",connection,transaction))
+    { Add(sessions,accountId); await sessions.ExecuteNonQueryAsync(ct); }
+    await using (var consume=new NpgsqlCommand("DELETE FROM astatradon.password_resets WHERE id=$1",connection,transaction))
+    { Add(consume,resetId); await consume.ExecuteNonQueryAsync(ct); }
+    await transaction.CommitAsync(ct);
+    return Results.NoContent();
+});
+app.MapGet("/account/admin/history", async (HttpContext ctx, string userName, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator") || string.IsNullOrWhiteSpace(userName)) return Results.Forbid();
+    var moderatorView = actor.Value.Role == "Moderator";
+    await using var command = db.CreateCommand(moderatorView ? """
+        SELECT action, reason, created_at FROM astatradon.admin_audit
+        WHERE target=(SELECT id FROM astatradon.accounts WHERE lower(name)=lower($1) AND deleted_at IS NULL)
+          AND action IN ('warn','block','unblock','suspend','mute','unmute')
+        ORDER BY created_at DESC LIMIT 100
+        """ : """
+        SELECT action, reason, created_at FROM astatradon.admin_audit
+        WHERE target=(SELECT id FROM astatradon.accounts WHERE lower(name)=lower($1) AND deleted_at IS NULL)
+        UNION ALL
+        SELECT action, reason, created_at FROM astatradon.role_audit
+        WHERE target=(SELECT id FROM astatradon.accounts WHERE lower(name)=lower($1) AND deleted_at IS NULL)
+        ORDER BY created_at DESC LIMIT 100
+        """);
+    Add(command, userName.Trim());
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var entries = new List<object>();
+    while (await reader.ReadAsync(ct)) entries.Add(new { action=reader.GetString(0), reason=reader.GetString(1), createdAt=reader.GetDateTime(2) });
+    return Results.Ok(entries);
+});
+app.MapGet("/account/admin/overview", async (HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator")) return Results.Forbid();
+    await using var command = db.CreateCommand("""
+        SELECT count(*)::bigint,
+               count(*) FILTER (WHERE confirmed)::bigint,
+               count(*) FILTER (WHERE created_at >= now() - interval '7 days')::bigint,
+               (SELECT count(*)::bigint FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account
+                WHERE s.expires > now() AND a.deleted_at IS NULL)
+        FROM astatradon.accounts WHERE deleted_at IS NULL
+        """);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    await reader.ReadAsync(ct);
+    return Results.Ok(new {
+        totalUsers = reader.GetInt64(0), confirmedUsers = reader.GetInt64(1),
+        newUsersLast7Days = reader.GetInt64(2), activeSessions = reader.GetInt64(3),
+        currentUser = actor.Value.Name, currentRole = actor.Value.Role, buildHash,
+        serverTime = DateTimeOffset.UtcNow
+    });
+});
+app.MapGet("/account/admin/users", async (HttpContext ctx, string? query, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator")) return Results.Forbid();
+    var term = query?.Trim();
+    if (string.IsNullOrEmpty(term) || term.Length > 128) return Results.BadRequest();
+    await using var command = db.CreateCommand("""
+        SELECT a.id, a.public_id, a.name, a.email, a.confirmed, a.role, a.created_at,
+               COALESCE(m.blocked,false), m.block_reason, m.suspended_until, m.muted_until,
+               COALESCE(m.review_required,false), m.review_reason,
+               (SELECT count(*)::int FROM astatradon.admin_audit au WHERE au.target=a.id AND au.action='warn')
+        FROM astatradon.accounts a
+        LEFT JOIN astatradon.moderation_state m ON m.account=a.id
+        WHERE a.deleted_at IS NULL AND (position(lower($1) in lower(a.name)) > 0
+           OR position(lower($1) in lower(a.email)) > 0
+           OR a.public_id::text = $1 OR a.id::text = $1)
+        ORDER BY a.created_at DESC
+        LIMIT 50
+        """);
+    Add(command, term);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var users = new List<object>();
+    while (await reader.ReadAsync(ct)) users.Add(new AdminUserInfo(
+        reader.GetString(2), reader.GetString(3), reader.GetBoolean(4), [reader.GetString(5)],
+        CreatedAt: reader.GetDateTime(6), IsBlocked: reader.GetBoolean(7),
+        BlockReason: reader.IsDBNull(8) ? null : reader.GetString(8),
+        SuspendedUntil: reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
+        MutedUntil: reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
+        ReviewRequired: reader.GetBoolean(11), ReviewReason: reader.IsDBNull(12) ? null : reader.GetString(12),
+        WarningCount: reader.GetInt32(13), AstatId: reader.GetInt64(1), AccountId: reader.GetGuid(0)));
+    return Results.Ok(users);
+});
+app.MapGet("/account/admin/audit", async (HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.Forbid();
+    await using var command = db.CreateCommand("""
+        SELECT audit.id, actor.name, target.name, audit.action, audit.reason, audit.created_at
+        FROM astatradon.admin_audit audit
+        JOIN astatradon.accounts actor ON actor.id = audit.actor
+        LEFT JOIN astatradon.accounts target ON target.id = audit.target
+        UNION ALL
+        SELECT audit.id, actor.name, target.name, audit.action, audit.reason, audit.created_at
+        FROM astatradon.role_audit audit
+        JOIN astatradon.accounts actor ON actor.id = audit.actor
+        LEFT JOIN astatradon.accounts target ON target.id = audit.target
+        ORDER BY created_at DESC, id DESC
+        LIMIT 100
+        """);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var entries = new List<object>();
+    while (await reader.ReadAsync(ct)) entries.Add(new {
+        id = reader.GetInt64(0), actor = reader.GetString(1), target = reader.IsDBNull(2) ? "Удалённый аккаунт" : reader.GetString(2),
+        action = reader.GetString(3), reason = reader.GetString(4), createdAt = reader.GetDateTime(5)
+    });
+    return Results.Ok(entries);
+});
 await app.RunAsync();
+
+static async Task<(Guid Id, string Name, string Role)?> ReadAdminActor(
+    NpgsqlDataSource dataSource, HttpContext context, CancellationToken ct)
+{
+    var authorization = context.Request.Headers.Authorization.ToString();
+    if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
+        return null;
+    await using var command = dataSource.CreateCommand("""
+        SELECT a.id, a.name, a.role
+        FROM astatradon.accounts a
+        JOIN astatradon.sessions s ON s.account = a.id
+        WHERE s.access = $1 AND s.expires > now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state m
+                          WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        """);
+    Add(command, Digest(authorization[7..]));
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    return await reader.ReadAsync(ct) ? (reader.GetGuid(0), reader.GetString(1), reader.GetString(2)) : null;
+}
+
+static async Task<(Guid Id, string Name, string Role)?> ReadLockedActor(
+    NpgsqlConnection connection, NpgsqlTransaction transaction, HttpContext context, CancellationToken ct)
+{
+    var authorization = context.Request.Headers.Authorization.ToString();
+    if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
+        return null;
+    await using var command = new NpgsqlCommand("""
+        SELECT a.id,a.name,a.role FROM astatradon.accounts a
+        JOIN astatradon.sessions s ON s.account=a.id
+        WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state m
+                          WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        FOR UPDATE OF a
+        """,connection,transaction);
+    Add(command,Digest(authorization[7..]));
+    await using var reader=await command.ExecuteReaderAsync(ct);
+    return await reader.ReadAsync(ct)?(reader.GetGuid(0),reader.GetString(1),reader.GetString(2)):null;
+}
 
 static string NewCode() => RandomNumberGenerator.GetInt32(1_000_000).ToString("D6",System.Globalization.CultureInfo.InvariantCulture);
 static string Token() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
@@ -301,6 +715,24 @@ async Task<bool> SendConfirmation(string address,string token,string code,Cancel
         await smtp.SendAsync(message,ct);
         return true;
     } catch (Exception ex) when (ex is not OperationCanceledException) {return false;}
+}
+async Task<bool> SendPasswordReset(string address,string token,string code,CancellationToken ct)
+{
+    var host=cfg["Smtp:Host"];
+    if (string.IsNullOrWhiteSpace(host) || !Uri.TryCreate(cfg["PublicOrigin"],UriKind.Absolute,out var origin) || origin.Scheme!="https" ||
+        !MailboxAddress.TryParse(cfg["Smtp:From"],out var from)) return false;
+    var message=new MimeMessage(); message.From.Add(from); message.To.Add(MailboxAddress.Parse(address));
+    message.Subject="Сброс пароля AstatRadon";
+    message.Body=new TextPart("plain"){Text="Для смены пароля откройте ссылку и введите одноразовый код из этого письма: "+
+        new Uri(origin,"/reset#"+token)+"\nКод действует 10 минут: "+code+"\nЕсли вы не запрашивали смену пароля, проигнорируйте письмо."};
+    try {
+        using var smtp=new SmtpClient {Timeout=10000};
+        var local=app.Environment.IsDevelopment() && host is "127.0.0.1" or "localhost" or "::1";
+        var port=cfg.GetValue("Smtp:Port",587);
+        await smtp.ConnectAsync(host,port,local?SecureSocketOptions.None:port==465?SecureSocketOptions.SslOnConnect:SecureSocketOptions.StartTls,ct);
+        if (cfg["Smtp:Username"] is { Length: > 0 } user) await smtp.AuthenticateAsync(user,cfg["Smtp:Password"] ?? "",ct);
+        await smtp.SendAsync(message,ct); return true;
+    } catch (Exception ex) when (ex is not OperationCanceledException) { return false; }
 }
 record Confirmation(string Token,string? Code);
 

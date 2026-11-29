@@ -176,8 +176,15 @@ public sealed class AccountClient(HttpClient client)
 
 	public async Task<AdminUserInfo> ModerateUserAsync(ModerationRequest request, CancellationToken ct = default(CancellationToken))
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, "account/admin/moderation", JsonContent.Create(request), ct);
-		return await response.Content.ReadFromJsonAsync<AdminUserInfo>(ct);
+		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/moderation", JsonContent.Create(request), ct))
+		{
+		}
+		IReadOnlyList<AdminUserInfo> users = await SearchUsersAsync(request.UserName, ct);
+		foreach (AdminUserInfo user in users)
+		{
+			if (string.Equals(user.UserName, request.UserName, StringComparison.OrdinalIgnoreCase)) return user;
+		}
+		throw new InvalidOperationException("Учетная запись обновлена, но не вернулась из поиска.");
 	}
 
 	private async Task<HttpResponseMessage> AuthorizedAsync(HttpMethod method, string path, HttpContent? content, CancellationToken ct)

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace AstatRadon.Core.Models;
 
-public sealed record AdminUserInfo(string UserName, string Email, bool EmailConfirmed, IReadOnlyList<string> Roles, string Plan = "Basic", DateTimeOffset CreatedAt = default(DateTimeOffset), bool IsBlocked = false, string? BlockReason = null, DateTimeOffset? SuspendedUntil = null, DateTimeOffset? MutedUntil = null, bool ReviewRequired = false, string? ReviewReason = null, int WarningCount = 0, IReadOnlyList<ModerationNotice>? ModerationNotices = null)
+public sealed record AdminUserInfo(string UserName, string Email, bool EmailConfirmed, IReadOnlyList<string> Roles, string Plan = "Basic", DateTimeOffset CreatedAt = default(DateTimeOffset), bool IsBlocked = false, string? BlockReason = null, DateTimeOffset? SuspendedUntil = null, DateTimeOffset? MutedUntil = null, bool ReviewRequired = false, string? ReviewReason = null, int WarningCount = 0, IReadOnlyList<ModerationNotice>? ModerationNotices = null, long AstatId = 0, Guid AccountId = default)
 {
 	public string RoleSummary
 	{
