@@ -261,6 +261,8 @@ if (args.Contains("--migrate"))
             sha256 text NOT NULL CHECK(sha256 ~ '^[A-Fa-f0-9]{64}$'), size_bytes bigint NOT NULL CHECK(size_bytes BETWEEN 1 AND 4294967296),
             min_os text NOT NULL CHECK(length(min_os) BETWEEN 1 AND 80), published_at timestamptz, withdrawn_at timestamptz,
             created_by uuid NOT NULL REFERENCES astatradon.accounts(id), created_at timestamptz NOT NULL DEFAULT now());
+        ALTER TABLE astatradon.releases DROP CONSTRAINT IF EXISTS releases_channel_check;
+        ALTER TABLE astatradon.releases ADD CONSTRAINT releases_channel_check CHECK(channel IN ('Stable','Beta','Experimental'));
         CREATE TABLE IF NOT EXISTS astatradon.status_incidents (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, component text NOT NULL CHECK(component IN ('Website','Authentication','API','Community','Database','Email Service','Downloads','Platform')),
             status text NOT NULL CHECK(status IN ('Operational','Degraded','Maintenance','Outage')),

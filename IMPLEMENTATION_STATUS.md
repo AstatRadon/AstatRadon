@@ -121,3 +121,10 @@ Continue the remaining ASTAT Intelligence Evolution items using the existing API
 - Forum uses shared PostgreSQL records, nine named categories, legacy category reads, tags, per-account usefulness votes, quote replies, bounded safe Markdown, subscriptions/reports and existing staff moderation endpoints. Achievement catalog reads the existing server catalog; awards remain server-granted.
 - Additive migration creates the topic-tag column and vote table; production migration was not applied. No tests/screen used. Production remains unchanged.
 - Remaining plan items should continue in focused slices. ThreatFox/URLhaus are still API Required until server keys are provisioned.
+
+
+## Current local candidate · 0.4.9 build45 · 2026-11-29
+
+- Added release channel Experimental to the additive schema constraint and Owner Control Center. Website `/releases/` filters Stable/Beta/Experimental. Native WinUI `Releases` page fetches the existing public release API, compares current `0.4.9` against the latest published Stable, lists release metadata and offers HTTPS links after displaying SHA-256. Auto-install remains disabled absent signed-package verification.
+- Desktop ZIP `artifacts/AstatRadon-0.4.9-win-x64.zip` SHA-256 `520E7C1150EC21BE82421CBC38A4929A7DA9DD3AAE58FCE17672EE2F28567F7D`. Website candidate `artifacts/AstatRadon-Website-0.4.9-candidate.zip` SHA-256 `7E72DFF09A788BAA6DD64B537B9575E6D3FC28C587BADCE2BBA6F6D8C4C49F77`. The shortcut and existing taskbar pin target build45.
+- Package build succeeded. Tests and screen interaction remain intentionally unrun. Production DB/backend/site unchanged; release migration remains unapplied there.

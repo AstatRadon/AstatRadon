@@ -8,6 +8,8 @@ public sealed class CommunityApiClient(AccountClient account)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
 
+    public Task<IReadOnlyList<JsonElement>> GetPublicReleasesAsync(CancellationToken ct = default) => account.GetPublicReleasesAsync(ct);
+
     public Task<IReadOnlyList<ChannelDto>> GetChannelsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ChannelDto>>("community/channels", ct);
 

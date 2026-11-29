@@ -174,6 +174,13 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<PlatformSettingsResponse>(ct);
 	}
 
+	public async Task<IReadOnlyList<JsonElement>> GetPublicReleasesAsync(CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await client.GetAsync(CreateRequestUri("releases"), ct);
+		response.EnsureSuccessStatusCode();
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
 	public async Task UpdatePlatformSettingsAsync(PlatformSettingsRequest settings, CancellationToken ct = default(CancellationToken))
 	{
 		using (await AuthorizedAsync(HttpMethod.Put, "account/admin/platform-settings", JsonContent.Create(settings), ct))

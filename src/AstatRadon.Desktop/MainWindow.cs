@@ -34,7 +34,7 @@ public sealed class MainWindow : Window
 {
     private static readonly SemaphoreSlim AbuseChRequestGate = new(1, 1);
     private static DateTimeOffset lastAbuseChRequest = DateTimeOffset.MinValue;
-    private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Nexus", "Forum", "Dispatch", "Identity", "Academy", "Achievements", "Plans", "Support", "GitHub", "Settings", "Moderation"];
+    private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Nexus", "Forum", "Dispatch", "Identity", "Academy", "Achievements", "Releases", "Plans", "Support", "GitHub", "Settings", "Moderation"];
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
     private readonly CommunityApiClient api;
@@ -184,6 +184,7 @@ public sealed class MainWindow : Window
             case "Investigations": _ = BuildInvestigationsAsync(); break;
             case "Academy": _ = BuildAcademyAsync(); break;
             case "Achievements": if (RequireAccount()) _ = BuildAchievementsAsync(); break;
+            case "Releases": _ = BuildReleasesAsync(); break;
             case "Plans": BuildPlans(); break;
             case "Support": if (RequireAccount()) _ = BuildSupportAsync(); break;
             case "GitHub": _ = BuildGitHubAsync(); break;
@@ -202,6 +203,37 @@ public sealed class MainWindow : Window
     private void BuildComingSoon(string title, string text)
     {
         Card(title, text); Card("Статус", "Coming Soon · функция пока не подключена.");
+    }
+
+    private async Task BuildReleasesAsync()
+    {
+        const string currentVersion = "0.4.9";
+        Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
+        body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
+        try
+        {
+            var releases = await api.GetPublicReleasesAsync();
+            if (releases.Count == 0) { Card("Нет опубликованных релизов", "Backend не вернул опубликованные версии. Никакие тестовые или вымышленные записи не показаны."); return; }
+            var stable = releases.FirstOrDefault(x => x.TryGetProperty("channel", out var c) && c.GetString() == "Stable");
+            var latestStable = stable.ValueKind == JsonValueKind.Object && stable.TryGetProperty("version", out var stableVersion) ? stableVersion.GetString() : null;
+            var updateAvailable = Version.TryParse(currentVersion, out var current) && Version.TryParse(latestStable, out var latest) && latest > current;
+            Card(updateAvailable ? "Доступно стабильное обновление" : "Проверка завершена", updateAvailable ? $"Опубликована версия {latestStable}. Скачайте её и сверьте SHA-256 перед заменой приложения." : latestStable is null ? "Стабильная версия ещё не опубликована." : $"Установленная версия {currentVersion}; последняя Stable: {latestStable}.");
+            foreach (var release in releases)
+            {
+                static string Read(JsonElement item, string key) => item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                var version = Read(release, "version"); var channel = Read(release, "channel"); var title = Read(release, "title"); var notes = Read(release, "notes"); var hash = Read(release, "sha256"); var minOs = Read(release, "minOs");
+                var size = release.TryGetProperty("sizeBytes", out var bytes) && bytes.TryGetInt64(out var length) ? $"{length / 1048576d:F1} MiB" : "размер недоступен";
+                var date = "дата не указана";
+                if (release.TryGetProperty("publishedAt", out var published) && published.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(published.GetString(), out var parsed)) date = parsed.ToLocalTime().ToString("g");
+                Card($"{channel} · {version} · {title}", $"{notes}\nWindows · {minOs} · {size}\nОпубликовано: {date}\nSHA-256: {hash}");
+                if (release.TryGetProperty("downloadUrl", out var download) && download.ValueKind == JsonValueKind.String && Uri.TryCreate(download.GetString(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+                {
+                    var releaseUri = uri;
+                    body.Children.Add(Button("Скачать выпуск", async () => await Windows.System.Launcher.LaunchUriAsync(releaseUri)));
+                }
+            }
+        }
+        catch (Exception ex) { Card("Каталог релизов недоступен", Explain(ex)); }
     }
 
     private void BuildPlans()

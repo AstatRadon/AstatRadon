@@ -227,3 +227,9 @@
 - Added additive PostgreSQL columns/table for tags and votes and migration logic that retains existing topic rows. Added `/achievements/catalog` and an SVG hexagon achievement catalogue page at `/achievements/`; award granting remains tied to existing server events and audited Owner tools.
 - Desktop archive: `artifacts/AstatRadon-0.4.8-win-x64.zip`, SHA-256 `F9EBF9EAEBA66094516BBA9635DDB9D4702703271C44CC36B2C67CD99C683F07`. Website candidate: `artifacts/AstatRadon-Website-0.4.8-candidate.zip`, SHA-256 `F1D03B5E20F8E8F724D89361FC367E6D97B20B3141BDD99A4F7C33221A536E9F`. Build43 succeeded; the Desktop shortcut and current taskbar pin point to the build43 launcher.
 - Production and user data were not changed. Tests and screen interaction were not run.
+
+## 0.4.9 · local candidate
+
+- Release catalog now supports Stable, Beta and Experimental in the backend migration and Owner Control Center. Website can filter channels. Native WinUI adds a release page that lists real published metadata, checks whether a newer Stable exists, shows SHA-256 and opens HTTPS downloads; no automatic installation occurs before signed-package verification exists.
+- Desktop: `artifacts/AstatRadon-0.4.9-win-x64.zip`, SHA-256 `520E7C1150EC21BE82421CBC38A4929A7DA9DD3AAE58FCE17672EE2F28567F7D`. Website: `artifacts/AstatRadon-Website-0.4.9-candidate.zip`, SHA-256 `7E72DFF09A788BAA6DD64B537B9575E6D3FC28C587BADCE2BBA6F6D8C4C49F77`. Build45 completed; the one Desktop shortcut and current taskbar pin target this launcher.
+- No tests, screen interaction, database migration or production publication were performed.
