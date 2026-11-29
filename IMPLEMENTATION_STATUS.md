@@ -2,6 +2,13 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.23
+
+- Fixed Nexus message search so its server query applies the selected role filter and returns the complete message DTO (reply/edit time, pin, owner, role, ASTAT ID, privacy-filtered avatar). Desktop and web Community search now use the same role selection, including Admin + Moderator, all staff and Member.
+- Promoted existing Community static assets from the preserved `dist/workspace` into tracked `src/workspace`; candidate generation overlays source while leaving `dist/` untouched.
+- Built Desktop `artifacts/AstatRadon-0.4.23-win-x64.zip` (SHA-256 `3F4E8557CBFB2C49194B52D055B1071BDD2920C1EF5F353487F1D4F9CE3A13D2`) and Website candidate `artifacts/AstatRadon-Website-0.4.23-candidate.zip` (SHA-256 `7B81879F0D351F0403B57180DFC900969CC1892AACB67734D1BF2CC20CCD325F`). Desktop shortcut and existing taskbar pin target build59.
+- Release build succeeded. No test suites or screen inspection were run. Production is unchanged. Remaining end-state requirements and the migration/integration/deployment gates are still open; see the original Intelligence Evolution brief.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.22
 
 - Expanded the Control Center with Owner-only incident publishing/resolution using the existing System Status endpoints, a secure administrative release inventory/withdrawal route, and release withdrawal controls. Release withdrawal and Roadmap deletion are recorded in Audit Logs.

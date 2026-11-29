@@ -210,7 +210,7 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
-        const string currentVersion = "0.4.22";
+        const string currentVersion = "0.4.23";
         Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
@@ -796,7 +796,7 @@ public sealed class MainWindow : Window
     private async Task SearchMessages(string query)
     {
         if (string.IsNullOrWhiteSpace(query)) { await LoadMessages(false); return; }
-        try { var results = await api.SearchMessagesAsync(query, channel); messageList.Clear(); messageList.AddRange(results); RenderMessages(); status.Text = $"Результаты поиска: {results.Count}"; }
+        try { var results = await api.SearchMessagesAsync(query, channel, roleFilter); messageList.Clear(); messageList.AddRange(results); RenderMessages(); status.Text = $"Результаты поиска: {results.Count}"; }
         catch (Exception ex) { status.Text = Safe(ex.Message); }
     }
 

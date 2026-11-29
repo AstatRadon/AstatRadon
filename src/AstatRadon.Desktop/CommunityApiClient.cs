@@ -17,8 +17,8 @@ public sealed class CommunityApiClient(AccountClient account)
         GetAsync<IReadOnlyList<MessageDto>>($"community/channels/{Uri.EscapeDataString(channel)}/messages?roleFilter={Uri.EscapeDataString(roleFilter)}" +
             (before is null ? "" : $"&before={before.Value}"), ct);
 
-    public Task<IReadOnlyList<MessageDto>> SearchMessagesAsync(string query, string channel, CancellationToken ct = default) =>
-        GetAsync<IReadOnlyList<MessageDto>>($"community/search?q={Uri.EscapeDataString(query)}&channel={Uri.EscapeDataString(channel)}", ct);
+    public Task<IReadOnlyList<MessageDto>> SearchMessagesAsync(string query, string channel, string roleFilter = "all", CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<MessageDto>>($"community/search?q={Uri.EscapeDataString(query)}&channel={Uri.EscapeDataString(channel)}&roleFilter={Uri.EscapeDataString(roleFilter)}", ct);
 
     public Task SendMessageAsync(string channel, string body, long? replyTo = null, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"community/channels/{Uri.EscapeDataString(channel)}/messages", new MessageWriteRequest(body, replyTo), ct);
