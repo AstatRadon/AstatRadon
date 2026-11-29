@@ -82,11 +82,11 @@ Owner задаётся через защищённый серверный пар
 
 - Latest local Desktop/API package 0.4.36 (`artifacts/AstatRadon-0.4.36-win-x64.zip`) and Website candidate `artifacts/AstatRadon-Website-0.4.36-candidate.zip` include the shared audited Academy catalog. Production is unchanged.
 
-- Current local-only release: Desktop/API 0.4.40 (rtifacts/AstatRadon-0.4.40-win-x64.zip); Website 0.4.40 (rtifacts/AstatRadon-Website-0.4.40-candidate.zip). Latest changes include opt-in public Forum activity and non-cacheable profile responses. Do not publish production until isolated integration checks, backup/rollback preparation and explicit owner release approval. No GUI/screen interaction; tests were not run by instruction.
+- Current local-only release: Desktop/API 0.4.40 (rtifacts/AstatRadon-0.4.40-win-x64.zip); Website 0.4.40 (rtifacts/AstatRadon-Website-0.4.40-candidate.zip). Latest changes include opt-in public Forum activity and non-cacheable profile responses. Do not publish production until isolated integration checks, backup/rollback preparation and explicit owner release approval. No GUI/screen interaction; tests were not run by instruction.
 
 
 - Local-only candidate advanced to Desktop/API 0.4.41. Owner Dispatch mutations are audited transactionally. No tests/screen or production deployment were performed; verify on an isolated backend before release.
 
 
-- Server package rtifacts/AstatRadon-Server-Release-0.4.41-preparation.zip is local only. Candidate API routes include /profiles/ privacy projection; inspect the live TLS config and create verified backups before any production change. No production connection or deployment was made.
+- Server package rtifacts/AstatRadon-Server-Release-0.4.41-preparation.zip is local only. Candidate API routes include /profiles/ privacy projection; inspect the live TLS config and create verified backups before any production change. No production connection or deployment was made.
 
