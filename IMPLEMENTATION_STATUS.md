@@ -2,6 +2,12 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.26
+
+- Filled the missing Digital Forensics catalog entry with the existing local File Inspector and connected Log Analyzer to the actual bounded local log reader. Files remain local.
+- Built Desktop `artifacts/AstatRadon-0.4.26-win-x64.zip` (SHA-256 `346833E7FF7986E11BB68B8A1A2CE3C9777F71C86A2CBD867B5D2EF9F7730C24`) and Website candidate `artifacts/AstatRadon-Website-0.4.26-candidate.zip` (SHA-256 `BAD38D4421CBBE76BD4A92A35A1DC63E7CB2A67CDF903C6A51A36D49582DD0F2`). Shortcut and existing taskbar pin target build62.
+- Release build succeeded. No test suites or screen inspection were run. Production unchanged; migration/API integration and production release gates remain open.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.25
 
 - Added a real RIPEstat AS Overview query for ASN input in Desktop and Web Arsenal. It reports public holder and RIPE RIS announcement state, clearly scoped as registry/routing context. Reference: https://stat.ripe.net/docs/data-api/api-endpoints/as-overview.
