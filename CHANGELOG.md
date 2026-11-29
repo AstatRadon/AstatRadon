@@ -388,3 +388,9 @@
 
 - Website 0.4.39 privacy defaults: optional profile fields now start private for new profiles; existing explicit visibility choices are preserved. Updated candidate SHA-256: 680F12765901E39FF82E5A66F1C87CE14A6E165628BDE00911C42E3B2B34D64F.
 
+
+## 0.4.40 · privacy-safe profile responses · local candidate
+
+- The public profile API now sends `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` on profile responses, including unavailable-backend responses. This complements opt-in field visibility and reduces stale exposure through intermediaries.
+- Desktop/API archive SHA-256 `ED7E4385887ED36DAF750155FE3BA58D873420B7C753C743152D197F7A25A826`; Website candidate SHA-256 `2AF68505EE7E2E2EF7F648EDC8BE852A879C3F53BFC39945D3DB14CD5B5EF880`. Desktop shortcut/taskbar target 0.4.40.
+- Build completed. Test suites/screens were not used. Production remains unchanged; isolated API verification and production release approval remain required.

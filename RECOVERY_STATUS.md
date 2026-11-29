@@ -108,3 +108,8 @@ Public profile activity is now opt-in and read-only from Forum topics/replies. C
 ## Resume · local 0.4.39
 Native Identity now displays activity only when the profile owner has enabled it. Candidate hashes are in CHANGELOG.md; local Desktop shortcuts target 0.4.39. No production publish has occurred.
 
+
+
+## Resume · local 0.4.40
+Profile responses now send no-store/nosniff. Latest local candidates are listed in CHANGELOG.md. Continue remaining implementation; no production deployment was made.
+

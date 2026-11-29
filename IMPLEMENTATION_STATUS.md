@@ -302,3 +302,9 @@ Continue the remaining ASTAT Intelligence Evolution items using the existing API
 - Native Identity now renders the same opt-in public Forum activity returned by the shared profile API, matching Website public profiles. The privacy control is available in both editors; unavailable/disabled activity is not fabricated.
 - Desktop/API archive SHA-256 `F1DBF2848BAE0E058539E40BC16B8DAA267A9AB0B5DE0BB632618B5BEC258980`; Website candidate SHA-256 `680F12765901E39FF82E5A66F1C87CE14A6E165628BDE00911C42E3B2B34D64F`. Desktop shortcut/taskbar now target 0.4.39.
 - Release build completed. Tests and screen interaction were not performed. Production remains unchanged; the new profile projection still needs isolated API verification before deployment.
+
+## 0.4.40 · privacy-safe profile responses · local candidate
+
+- The public profile API now sends `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` on profile responses, including unavailable-backend responses. This complements opt-in field visibility and reduces stale exposure through intermediaries.
+- Desktop/API archive SHA-256 `ED7E4385887ED36DAF750155FE3BA58D873420B7C753C743152D197F7A25A826`; Website candidate SHA-256 `2AF68505EE7E2E2EF7F648EDC8BE852A879C3F53BFC39945D3DB14CD5B5EF880`. Desktop shortcut/taskbar target 0.4.40.
+- Build completed. Test suites/screens were not used. Production remains unchanged; isolated API verification and production release approval remain required.

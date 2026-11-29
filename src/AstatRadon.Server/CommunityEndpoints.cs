@@ -370,8 +370,9 @@ internal static class CommunityEndpoints
             cmd.Parameters.AddWithValue((object?)Clean(request.Experience)??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.AvatarData??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.BannerData??DBNull.Value);cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Visibility??new Dictionary<string,bool>()));
             await cmd.ExecuteNonQueryAsync(ct);return Results.NoContent();
         });
-        app.MapGet("/profiles/{username}",async(string username,CancellationToken ct)=>
+        app.MapGet("/profiles/{username}",async(string username,HttpContext ctx,CancellationToken ct)=>
         {
+            ctx.Response.Headers.CacheControl="no-store";ctx.Response.Headers.XContentTypeOptions="nosniff";
             if(db is null)return Results.StatusCode(503);
             await using var cmd=db.CreateCommand("""
                 SELECT a.name,a.public_id,a.role,a.created_at,p.display_name,p.about,p.specialization,p.skills,p.languages,p.operating_systems,p.interests,p.github_url,p.experience,p.avatar_data,p.visibility,p.banner_data,a.xp,
