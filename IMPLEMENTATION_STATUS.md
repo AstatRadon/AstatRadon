@@ -2,6 +2,12 @@
 
 Updated: 2026-11-30
 
+## Latest local candidate · 0.4.65 · native public status and roadmap
+
+- Native Desktop now reads published Roadmap entries and public component health from the existing API, so these pages share website data. No routes or schema were added.
+- Desktop/API, Website and server prep candidate hashes are in CHANGELOG.md and docs/SITE_DEPLOYMENT.md. Desktop shortcut points to 0.4.65; taskbar pin still requires manual Windows UI.
+- Release builds and packages completed. No tests/runtime verification; production unchanged. Continue remaining original Desktop and Website scope plus integration release gates.
+
 ## Latest local candidate · 0.4.64 · scheduled maintenance health overlay
 
 - Active scheduled Maintenance records overlay the corresponding component in public health snapshots; an actual Outage retains priority. Existing public planned-work separation and Owner audited cancellation remain in place. No database migration.
@@ -411,4 +417,5 @@ The Website workspace refreshes the visible channel's shared history every 30 se
 ## 0.4.52 · Desktop release integrity check
 
 The native Releases page can select a downloaded artifact and compare its size and streaming SHA-256 to the existing release catalog. Constant-time hash comparison is used. The result explains that a hash comparison is not a publisher-signature check, and automatic installation remains disabled. Portable archive hash and current shortcut targets are in CHANGELOG.md. Build completed; no tests/screens or production changes.
+
 

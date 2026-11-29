@@ -38,7 +38,7 @@ public sealed class MainWindow : Window
     private static DateTimeOffset lastAbuseChRequest = DateTimeOffset.MinValue;
     private static readonly SemaphoreSlim SourceVerificationGate = new(1, 1);
     private static DateTimeOffset lastSourceVerification = DateTimeOffset.MinValue;
-    private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Nexus", "Forum", "Dispatch", "Identity", "Academy", "Achievements", "Releases", "Plans", "Support", "GitHub", "Settings", "Moderation"];
+    private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Nexus", "Forum", "Dispatch", "Identity", "Academy", "Achievements", "Releases", "Roadmap", "System Status", "Plans", "Support", "GitHub", "Settings", "Moderation"];
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
     private readonly CommunityApiClient api;
@@ -201,6 +201,8 @@ public sealed class MainWindow : Window
             case "Academy": _ = BuildAcademyAsync(); break;
             case "Achievements": if (RequireAccount()) _ = BuildAchievementsAsync(); break;
             case "Releases": _ = BuildReleasesAsync(); break;
+            case "Roadmap": _ = BuildRoadmapAsync(); break;
+            case "System Status": _ = BuildSystemStatusAsync(); break;
             case "Plans": BuildPlans(); break;
             case "Support": if (RequireAccount()) _ = BuildSupportAsync(); break;
             case "GitHub": _ = BuildGitHubAsync(); break;
@@ -290,6 +292,72 @@ public sealed class MainWindow : Window
             }
         }
         catch (Exception ex) { Card("Каталог релизов недоступен", Explain(ex)); }
+    }
+
+    private async Task BuildRoadmapAsync()
+    {
+        Card("ASTAT Roadmap", "Опубликованные этапы общей платформы. Состояние загружается из того же backend, что и сайт.");
+        body.Children.Add(Button("Обновить", () => { page = "Roadmap"; RenderPage(); }));
+        try
+        {
+            var rows = await api.GetRoadmapAsync();
+            if (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() == 0)
+            {
+                Card("Пунктов пока нет", "Backend не опубликовал элементы Roadmap.");
+                return;
+            }
+            foreach (var item in rows.EnumerateArray())
+            {
+                static string Read(JsonElement row, string key) => row.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                var title = Read(item, "title");
+                var description = Read(item, "description");
+                var status = Read(item, "status");
+                var category = Read(item, "category");
+                var priority = Read(item, "priority");
+                var updated = item.TryGetProperty("updatedAt", out var date) && date.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(date.GetString(), out var parsed)
+                    ? parsed.ToLocalTime().ToString("g") : "дата обновления недоступна";
+                Card($"{title} · {status}", $"{category} · Приоритет: {priority} · Обновлено: {updated}\n{description}");
+            }
+        }
+        catch (Exception ex) { Card("Roadmap временно недоступен", Explain(ex)); }
+    }
+
+    private async Task BuildSystemStatusAsync()
+    {
+        Card("ASTAT System Status", "Актуальные измерения backend. Статус Maintenance отражает запланированные работы; Outage всегда остаётся видимым.");
+        body.Children.Add(Button("Обновить", () => { page = "System Status"; RenderPage(); }));
+        try
+        {
+            var response = await api.GetPublicSystemHealthAsync();
+            var checkedAt = response.TryGetProperty("checkedAt", out var checkedNode) && checkedNode.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(checkedNode.GetString(), out var checkedDate)
+                ? checkedDate.ToLocalTime().ToString("g") : "время проверки недоступно";
+            Card("Последний снимок", checkedAt);
+            if (!response.TryGetProperty("components", out var components) || components.ValueKind != JsonValueKind.Array || components.GetArrayLength() == 0)
+            {
+                Card("Компоненты не перечислены", "Health API не вернул измерения.");
+                return;
+            }
+            foreach (var component in components.EnumerateArray())
+            {
+                static string Read(JsonElement row, string key) => row.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                var name = Read(component, "name");
+                var state = Read(component, "status");
+                var message = Read(component, "message");
+                var color = state switch
+                {
+                    "Operational" => "#32D583",
+                    "Maintenance" => "#FFB020",
+                    "Degraded" => "#FF7040",
+                    "Outage" => "#FF4D5E",
+                    _ => "#9999AA"
+                };
+                var panel = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(16), Spacing = 7, Margin = new Thickness(0, 5, 0, 8) };
+                panel.Children.Add(new TextBlock { Text = $"{name} · {state}", FontSize = 17, Foreground = Brush(color) });
+                panel.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(message) ? "Подробности не опубликованы." : message, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#CDD1DC") });
+                body.Children.Add(panel);
+            }
+        }
+        catch (Exception ex) { Card("Статус платформы недоступен", Explain(ex)); }
     }
 
     private void BuildPlans()

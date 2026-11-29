@@ -560,3 +560,10 @@
 - Local candidates packaged; no tests, runtime verification or production changes. Desktop shortcut targets 0.4.64; taskbar pin requires a manual Windows UI action.
 
 
+## 2026-11-30 · Native Roadmap and System Status · 0.4.65 local only
+
+- Added native WinUI Roadmap and System Status views. They consume the existing public API routes and display shared published data; component states use distinct status colors. No new backend routes or schema changes.
+- Desktop/API archive SHA-256 `273E58382417EA062EDDB90B02148D3DDE5BBA0476F332A5E9DB8476F13C0F8A`; Website candidate SHA-256 `BAC22AF253E9EECD022AB47B5A15A687CD7E53A12F098EEBDE1D4A4348A7AB49`; server-preparation ZIP SHA-256 `66CCFC9BF8E82E6140124BD64CD765C78A1E5338C3EC371E9400AE7EB60438DF`.
+- Local candidates packaged; no tests, screen or runtime verification; production unchanged. Desktop shortcut targets 0.4.65; taskbar pin requires manual Windows UI action.
+
+

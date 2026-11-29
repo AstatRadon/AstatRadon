@@ -240,3 +240,4 @@ API можно остановить командой `systemctl disable --now as
 - Server preparation ZIP SHA-256: `FA04B164A0645B72F81D860CE9105557421EE99BCB6FC0BE35775D72334EEE66`.
 - Локальные кандидаты; production не изменялся.
 
+
