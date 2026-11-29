@@ -123,3 +123,8 @@ Owner Dispatch create/edit/delete is now transactionally audited. Root docs trac
 ## Resume · local deployment prep 0.4.41
 A local-only API/site deployment-preparation package is available. It includes Nginx /profiles/ proxy route and checksums, excludes secret-looking files, and has not contacted production. Remaining release gates: isolated backend/database verification, exact current VPS backups, rollback rehearsal and separate owner approval.
 
+
+
+## Resume · local 0.4.42
+Control Center has a separate role-gated Moderation queue backed by an audited API action path. Candidate checksums are in CHANGELOG.md. Production is untouched; isolated migration/API verification and owner approval remain release gates.
+

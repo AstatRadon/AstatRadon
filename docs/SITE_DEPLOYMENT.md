@@ -78,3 +78,11 @@ API можно остановить командой `systemctl disable --now as
 
 - release-manifest.json перечисляет SHA-256 и размеры всех файлов API и сайта, а также SHA-256 Nginx snippet. Финальный bundle SHA-256: 8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285.
 
+
+
+## Локальный кандидат Control Center 0.4.42
+
+- Добавлена отдельная очередь Moderation для ролей Moderator+, без email/UUID в списке; сервер повторно проверяет права и audit-логирует действия.
+- Nginx candidate includes exact route /account/admin/moderation/queue. Подготовительный bundle: rtifacts/AstatRadon-Server-Release-0.4.42-preparation.zip, SHA-256 8645357AED74453C4279D5CB912A860A9298AC1C1339080F5F179DE9A5DE11F4.
+- Candidate remains local. Production was not contacted or updated.
+

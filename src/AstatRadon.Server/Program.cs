@@ -903,6 +903,32 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
     await transaction.CommitAsync(ct);
     return Results.NoContent();
 });
+app.MapGet("/account/admin/moderation/queue",async(HttpContext ctx,CancellationToken ct)=>
+{
+    if(db is null)return Results.StatusCode(503);
+    var actor=await ReadAdminActor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(RoleHierarchy.Rank(actor.Value.Role)<RoleHierarchy.Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var command=db.CreateCommand("""
+        SELECT a.name,a.public_id,a.role,COALESCE(m.blocked,false),
+               CASE WHEN m.suspended_until>now() THEN m.suspended_until END,
+               CASE WHEN m.muted_until>now() THEN m.muted_until END,
+               COALESCE(m.review_required,false),m.review_reason,COALESCE(w.warning_count,0),w.latest_warning
+        FROM astatradon.accounts a
+        LEFT JOIN astatradon.moderation_state m ON m.account=a.id
+        LEFT JOIN LATERAL (
+            SELECT count(*)::int AS warning_count,
+                   (SELECT au2.reason FROM astatradon.admin_audit au2 WHERE au2.target=a.id AND au2.action='warn' ORDER BY au2.created_at DESC LIMIT 1) AS latest_warning
+            FROM astatradon.admin_audit au WHERE au.target=a.id AND au.action='warn'
+        ) w ON true
+        WHERE a.confirmed AND a.deleted_at IS NULL
+          AND (COALESCE(m.blocked,false) OR m.suspended_until>now() OR m.muted_until>now() OR COALESCE(m.review_required,false) OR COALESCE(w.warning_count,0)>0)
+        ORDER BY COALESCE(m.blocked,false) DESC,(m.suspended_until>now()) DESC,(m.muted_until>now()) DESC,COALESCE(w.warning_count,0) DESC,a.name
+        LIMIT 100
+        """);
+    await using var reader=await command.ExecuteReaderAsync(ct);var items=new List<object>();
+    while(await reader.ReadAsync(ct))items.Add(new{name=reader.GetString(0),astatId=reader.GetInt64(1),role=reader.GetString(2),blocked=reader.GetBoolean(3),suspendedUntil=reader.IsDBNull(4)?(DateTimeOffset?)null:reader.GetFieldValue<DateTimeOffset>(4),mutedUntil=reader.IsDBNull(5)?(DateTimeOffset?)null:reader.GetFieldValue<DateTimeOffset>(5),reviewRequired=reader.GetBoolean(6),reviewReason=reader.IsDBNull(7)?null:reader.GetString(7),warningCount=reader.GetInt32(8),latestWarning=reader.IsDBNull(9)?null:reader.GetString(9)});
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(items);
+});
 app.MapPost("/account/admin/moderation", async (HttpContext ctx, ModerationRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     var action = request.Action?.Trim().ToLowerInvariant();

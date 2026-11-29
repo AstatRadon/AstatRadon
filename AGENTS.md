@@ -90,3 +90,6 @@ Owner задаётся через защищённый серверный пар
 
 - Server package rtifacts/AstatRadon-Server-Release-0.4.41-preparation.zip is local only. Candidate API routes include /profiles/ privacy projection; inspect the live TLS config and create verified backups before any production change. No production connection or deployment was made.
 
+
+- Current local-only candidate is 0.4.42. Control Center Moderation queue and its API route are included. Candidate package hashes are in CHANGELOG.md. Do not deploy before isolated checks, live-state backup/rollback and explicit owner approval.
+

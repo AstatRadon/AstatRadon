@@ -413,3 +413,10 @@
 
 - Release manifest now includes per-file SHA-256/size for the complete API and Website trees plus the Nginx snippet. Final preparation bundle SHA-256: 8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285.
 
+
+## 0.4.42 · live Moderation queue · local candidate
+
+- Added a distinct Control Center Moderation view with a role-filtered queue of confirmed accounts that have active blocks, suspensions, chat restrictions, review flags or warnings. The queue omits email and UUID, displays the account ASTAT ID and relevant status/reason, and limits results to 100.
+- Added `GET /account/admin/moderation/queue`, which requires Moderator+ and returns `no-store`; available actions are additionally constrained by the UI, while the existing server moderation endpoint remains authoritative and writes audit records.
+- Added the exact Nginx candidate route. Desktop/API archive SHA-256 `87299754E91F22B9C25FF87D3B6838200572313808ED6CC15065266D839D8774`; Website candidate SHA-256 `0F5691084A5CDE5C3A69CB58748A0579417B54B7912F116FA053DCD93F2B272E`; server preparation bundle SHA-256 `8645357AED74453C4279D5CB912A860A9298AC1C1339080F5F179DE9A5DE11F4`.
+- Release build completed. Tests/screens were not run per instruction. Shortcuts target 0.4.42; production remains unchanged.
