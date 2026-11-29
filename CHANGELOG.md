@@ -244,5 +244,7 @@
 ## 0.4.11 · local candidate
 
 - Native Forum now uses the nine current categories, shared tags and per-account helpful ratings, supports quote replies, and exposes pin/lock/delete controls for authorized staff through the existing audited backend.
-- Desktop archive `artifacts/AstatRadon-0.4.11-win-x64.zip`, SHA-256 `24045E660C9EE16E3FE4B18C0EAD73A2721797A1E46E1E0D63D4BEB8848AA71D`; website candidate `artifacts/AstatRadon-Website-0.4.11-candidate.zip`, SHA-256 `D86563D4066BB20B435CC00B8B5FC1025A37AE47D1D843002D0D94A8C0C40CC9`. Build47 completed; the one Desktop shortcut and existing taskbar pin target the build47 launcher.
+- Desktop archive `artifacts/AstatRadon-0.4.11-win-x64.zip`, SHA-256 `24045E660C9EE16E3FE4B18C0EAD73A2721797A1E46E1E0D63D4BEB8848AA71D`; website candidate `artifacts/AstatRadon-Website-0.4.11-candidate.zip`, SHA-256 `E2A3B4B47B1C48EE87ACB8614AA07EFB82E451BF79C4FFA65F2C00449D8B2907`. Build47 completed; the one Desktop shortcut and existing taskbar pin target the build47 launcher.
 - No tests, screen interaction, production migration or deployment.
+
+- Public identity URLs now accept `/u/{username}` through the staged Nginx rewrite and existing profile renderer. Forum author links use the canonical path; legacy `/profile/?username=` remains supported.

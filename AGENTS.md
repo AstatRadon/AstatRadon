@@ -70,4 +70,6 @@ Owner задаётся через защищённый серверный пар
 
 - 0.4.10 build46 adds a RIPEstat IP/prefix/ASN lookup, local-only bounded log summary, and an explicitly authorized banner-only TCP service inspector. App SHA-256 `25C1A27C567D886FC163AD470A1D4C8ACF523860B498DAC040F25FC1C7D02AFA`; website candidate SHA-256 `8FB0775AB21B79EBB189AC3FCCACFC0C714119FFFFE86AE922DAD77609AE4EE2`. Source disclosure: the queried public IP is sent to RIPEstat; no geolocation or attribution is produced.
 
-- 0.4.11 build47 brings Website Forum categories, tags, ratings, quote replies and moderation controls into native Desktop using the same backend records. Desktop SHA-256 `24045E660C9EE16E3FE4B18C0EAD73A2721797A1E46E1E0D63D4BEB8848AA71D`; website candidate SHA-256 `D86563D4066BB20B435CC00B8B5FC1025A37AE47D1D843002D0D94A8C0C40CC9`.
+- 0.4.11 build47 brings Website Forum categories, tags, ratings, quote replies and moderation controls into native Desktop using the same backend records. Desktop SHA-256 `24045E660C9EE16E3FE4B18C0EAD73A2721797A1E46E1E0D63D4BEB8848AA71D`; website candidate SHA-256 `E2A3B4B47B1C48EE87ACB8614AA07EFB82E451BF79C4FFA65F2C00449D8B2907`.
+
+- Website candidate preserves the canonical public profile URL `/u/{username}` via a constrained Nginx internal rewrite to the existing profile page. Old query-string profile links remain supported.

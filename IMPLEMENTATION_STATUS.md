@@ -140,5 +140,7 @@ Continue the remaining ASTAT Intelligence Evolution items using the existing API
 ## Current local candidate · 0.4.11 build47 · 2026-11-29
 
 - Native and Website Forum share the nine requested categories, topic tags, per-account votes, quote replies, subscriptions, reports and the same role-checked moderation routes. Native Desktop uses the shared account API and PostgreSQL rather than a local forum store.
-- Desktop archive SHA-256 `24045E660C9EE16E3FE4B18C0EAD73A2721797A1E46E1E0D63D4BEB8848AA71D`; Website candidate SHA-256 `D86563D4066BB20B435CC00B8B5FC1025A37AE47D1D843002D0D94A8C0C40CC9`. Build succeeded; shortcut and taskbar pin target build47.
+- Desktop archive SHA-256 `24045E660C9EE16E3FE4B18C0EAD73A2721797A1E46E1E0D63D4BEB8848AA71D`; Website candidate SHA-256 `E2A3B4B47B1C48EE87ACB8614AA07EFB82E451BF79C4FFA65F2C00449D8B2907`. Build succeeded; shortcut and taskbar pin target build47.
 - Tests/screens intentionally not used. Production remains unchanged.
+
+- Added canonical `/u/{username}` public profile routing in Website source and the candidate Nginx snippet.
