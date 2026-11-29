@@ -81,3 +81,6 @@ Owner задаётся через защищённый серверный пар
 - Latest local Desktop/API candidate is 0.4.35 (`artifacts/AstatRadon-0.4.35-win-x64.zip`); Website candidate is `artifacts/AstatRadon-Website-0.4.35-candidate.zip`. Academy authoring now uses the shared audited server catalog and does not expose quiz answers publicly. Production remains unchanged.
 
 - Latest local Desktop/API package 0.4.36 (`artifacts/AstatRadon-0.4.36-win-x64.zip`) and Website candidate `artifacts/AstatRadon-Website-0.4.36-candidate.zip` include the shared audited Academy catalog. Production is unchanged.
+
+- Current local-only release: Desktop/API 0.4.40 (rtifacts/AstatRadon-0.4.40-win-x64.zip); Website 0.4.40 (rtifacts/AstatRadon-Website-0.4.40-candidate.zip). Latest changes include opt-in public Forum activity and non-cacheable profile responses. Do not publish production until isolated integration checks, backup/rollback preparation and explicit owner release approval. No GUI/screen interaction; tests were not run by instruction.
+
