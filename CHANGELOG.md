@@ -240,3 +240,9 @@
 - Native System Security adds local `.log`, `.txt`, and `.csv` severity counts (5 MiB cap; no log lines displayed or uploaded). Network Security adds an explicit-port service inspector that requires per-run authorization and reads at most a small greeting without sending protocol payloads.
 - Desktop `artifacts/AstatRadon-0.4.10-win-x64.zip`, SHA-256 `25C1A27C567D886FC163AD470A1D4C8ACF523860B498DAC040F25FC1C7D02AFA`; website candidate `artifacts/AstatRadon-Website-0.4.10-candidate.zip`, SHA-256 `8FB0775AB21B79EBB189AC3FCCACFC0C714119FFFFE86AE922DAD77609AE4EE2`. Build46 completed; Desktop shortcut and taskbar pin target the new launcher.
 - No tests, screen interaction or production deployment.
+
+## 0.4.11 · local candidate
+
+- Native Forum now uses the nine current categories, shared tags and per-account helpful ratings, supports quote replies, and exposes pin/lock/delete controls for authorized staff through the existing audited backend.
+- Desktop archive `artifacts/AstatRadon-0.4.11-win-x64.zip`, SHA-256 `24045E660C9EE16E3FE4B18C0EAD73A2721797A1E46E1E0D63D4BEB8848AA71D`; website candidate `artifacts/AstatRadon-Website-0.4.11-candidate.zip`, SHA-256 `D86563D4066BB20B435CC00B8B5FC1025A37AE47D1D843002D0D94A8C0C40CC9`. Build47 completed; the one Desktop shortcut and existing taskbar pin target the build47 launcher.
+- No tests, screen interaction, production migration or deployment.

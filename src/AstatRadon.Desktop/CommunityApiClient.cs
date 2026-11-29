@@ -101,9 +101,10 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<ForumTopicDto>> GetForumTopicsAsync(string? query=null,string? category=null,CancellationToken ct=default) =>
         GetAsync<IReadOnlyList<ForumTopicDto>>("forum/topics?limit=50"+(string.IsNullOrWhiteSpace(query)?"":"&q="+Uri.EscapeDataString(query))+ (string.IsNullOrWhiteSpace(category)?"":"&category="+Uri.EscapeDataString(category)),ct);
     public Task<IReadOnlyList<ForumPostDto>> GetForumPostsAsync(long id,CancellationToken ct=default) => GetAsync<IReadOnlyList<ForumPostDto>>($"forum/topics/{id}/posts",ct);
-    public Task<CreatedForumTopicDto> CreateForumTopicAsync(string category,string title,string body,CancellationToken ct=default) => PostAsync<CreatedForumTopicDto>("forum/topics",new{category,title,body},ct);
+    public Task<CreatedForumTopicDto> CreateForumTopicAsync(string category,string title,string body,string[]? tags=null,CancellationToken ct=default) => PostAsync<CreatedForumTopicDto>("forum/topics",new{category,title,body,tags},ct);
     public Task PostForumReplyAsync(long id,string body,CancellationToken ct=default) => SendAsync(HttpMethod.Post,$"forum/topics/{id}/posts",new{body},ct);
     public Task SubscribeForumTopicAsync(long id,bool subscribed,CancellationToken ct=default) => SendAsync(HttpMethod.Put,$"forum/topics/{id}/subscription",new{subscribed},ct);
+    public Task VoteForumTopicAsync(long id,bool? helpful,CancellationToken ct=default) => SendAsync(HttpMethod.Put,$"forum/topics/{id}/vote",new{helpful},ct);
     public Task ReportForumTopicAsync(long id,string reason,CancellationToken ct=default) => SendAsync(HttpMethod.Post,$"forum/topics/{id}/reports",new{reason},ct);
     public Task ModerateForumTopicAsync(long id,bool pinned,bool locked,bool deleted,string reason,CancellationToken ct=default) => SendAsync(HttpMethod.Put,$"account/admin/forum/topics/{id}",new{pinned,locked,deleted,reason},ct);
     public Task<IReadOnlyList<ForumReportDto>> GetForumReportsAsync(CancellationToken ct=default) => GetAsync<IReadOnlyList<ForumReportDto>>("account/admin/forum/reports",ct);
@@ -143,7 +144,7 @@ public sealed record CourseCompletionResultDto(bool AlreadyCompleted,int XpAdded
 public sealed record CtfSubmissionResultDto(bool AlreadyCompleted,int XpAdded,string Difficulty,long? Xp,int? Level,string? Rank=null,int? XpToNextLevel=null);
 public sealed record ProgressionEventDto(string Source,int Xp,DateTimeOffset CreatedAt);
 public sealed record RankEntryDto(int Place,string Username,long AstatId,long Xp,int Level,string Rank);
-public sealed record ForumTopicDto(long Id,string Category,string Title,string Body,bool Pinned,bool Locked,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Author,long AstatId,string Role,long Replies,bool Subscribed,bool Own);
+public sealed record ForumTopicDto(long Id,string Category,string Title,string Body,bool Pinned,bool Locked,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Author,long AstatId,string Role,long Replies,bool Subscribed,bool Own,string[]? Tags=null,int Helpful=0,int NotHelpful=0,bool? MyVote=null);
 public sealed record ForumPostDto(long Id,string Body,DateTimeOffset CreatedAt,DateTimeOffset? EditedAt,string Author,long AstatId,string Role,bool Own);
 public sealed record CreatedForumTopicDto(long Id);
 public sealed record ForumReportDto(long Id,long TopicId,string Title,string Reason,DateTimeOffset CreatedAt,string Reporter,long ReporterAstatId);

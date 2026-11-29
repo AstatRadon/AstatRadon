@@ -135,3 +135,10 @@ Continue the remaining ASTAT Intelligence Evolution items using the existing API
 - Native Arsenal now offers public IP prefix/ASN lookup through RIPEstat Network Info, local log-file summary (5 MiB, no line contents uploaded/displayed), and explicitly authorized TCP greeting inspection on a maximum of 16 manually selected ports.
 - Desktop archive SHA-256 `25C1A27C567D886FC163AD470A1D4C8ACF523860B498DAC040F25FC1C7D02AFA`; Website candidate SHA-256 `8FB0775AB21B79EBB189AC3FCCACFC0C714119FFFFE86AE922DAD77609AE4EE2`. Release build succeeded. Desktop shortcut and existing taskbar pin point to build46.
 - No tests/screen were run. No production changes. Remaining network OSINT items include public profile research and source verification; remain Coming Soon until a privacy-safe implementation is defined. Service results depend on endpoints sending an unsolicited banner and may be unavailable.
+
+
+## Current local candidate · 0.4.11 build47 · 2026-11-29
+
+- Native and Website Forum share the nine requested categories, topic tags, per-account votes, quote replies, subscriptions, reports and the same role-checked moderation routes. Native Desktop uses the shared account API and PostgreSQL rather than a local forum store.
+- Desktop archive SHA-256 `24045E660C9EE16E3FE4B18C0EAD73A2721797A1E46E1E0D63D4BEB8848AA71D`; Website candidate SHA-256 `D86563D4066BB20B435CC00B8B5FC1025A37AE47D1D843002D0D94A8C0C40CC9`. Build succeeded; shortcut and taskbar pin target build47.
+- Tests/screens intentionally not used. Production remains unchanged.
