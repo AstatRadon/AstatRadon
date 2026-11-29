@@ -354,3 +354,7 @@ Desktop now derives the displayed release version from its assembly; the release
 ## 0.4.50 · versioned public-source requests
 
 Public-intelligence HTTP clients in Desktop/API identify themselves using the actual release version from assembly metadata. Desktop/API and companion candidates built; hashes are in CHANGELOG.md. Desktop shortcuts target 0.4.50. No tests/screens or production changes.
+
+## 0.4.51 · Nexus history fallback
+
+The Website workspace refreshes the visible channel's shared history every 30 seconds while SSE is connected, recovering missed events and temporary stream outages. The timer stops on logout. Candidate hashes are in CHANGELOG.md; shortcuts target 0.4.51. No tests/screens or production changes.

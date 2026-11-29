@@ -460,3 +460,9 @@
 - Desktop/API archive SHA-256 `699599A28F9541C2756AB344F5FC164BF262D6A524A99E6D11A6C8265703C4CA`; Website candidate SHA-256 `CD539C0F2D0EBD56145A4472EC243D1FD1F07DDD4CCF9E8B1718975383377E6E`; server-preparation package SHA-256 `8217E842BEA8FF088069E601F979507B6F940B4E3F255A9BF0015B6AD5F09573`.
 - Release build completed; shortcuts target 0.4.50. Tests/screens and production deployment were not performed.
 `Build-PortableRelease.ps1` now requires an explicit semantic version, preventing accidental fallback to the obsolete 0.4.6 package number.
+
+## 0.4.51 · Nexus history fallback · local candidate
+
+- Website Community now refreshes the open channel's canonical message history every 30 seconds as a recovery fallback while SSE remains the immediate update path. The timer runs only while the authenticated chat page is visible and is cleared on logout.
+- Desktop/API archive SHA-256 `C4F3535BFC09DB295560481E743822D39D0431F5BD4193AC1AB2D5AA12C2A8A5`; Website candidate SHA-256 `044AF6E7CE5EBF10BB40052C76F90B920A8FB4C65630CADF09AEE386F4C0685D`; server-preparation ZIP SHA-256 `B95BF9503568585083ECE4F5E3711CDCBC0E35375ADADA3A1F67263F3059ABA3`.
+- Build completed; Desktop shortcut/taskbar pin target 0.4.51. Tests/screens and production deployment were not performed.

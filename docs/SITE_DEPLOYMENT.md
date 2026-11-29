@@ -135,3 +135,11 @@ API можно остановить командой `systemctl disable --now as
 - Website SHA-256: `CD539C0F2D0EBD56145A4472EC243D1FD1F07DDD4CCF9E8B1718975383377E6E`.
 - Server preparation ZIP SHA-256: `8217E842BEA8FF088069E601F979507B6F940B4E3F255A9BF0015B6AD5F09573`.
 - Локальные кандидаты; тесты/экран и production не использовались.
+
+## Локальный кандидат 0.4.51 · 2026-11-29
+
+- Website Nexus перечитывает историю текущего канала раз в 30 секунд, пока чат открыт; SSE остаётся немедленным каналом обновления. Таймер отключается при выходе из учётной записи.
+- Desktop/API SHA-256: `C4F3535BFC09DB295560481E743822D39D0431F5BD4193AC1AB2D5AA12C2A8A5`.
+- Website SHA-256: `044AF6E7CE5EBF10BB40052C76F90B920A8FB4C65630CADF09AEE386F4C0685D`.
+- Server preparation ZIP SHA-256: `B95BF9503568585083ECE4F5E3711CDCBC0E35375ADADA3A1F67263F3059ABA3`.
+- Локальные кандидаты; тесты/экран и production не использовались.

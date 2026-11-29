@@ -36,3 +36,6 @@ Desktop Releases now displays its assembly version; build outputs carry the sele
 
 
 Внешние HTTP-запросы Desktop/API используют версию из текущего релиза, а не устаревшие статические строки. Кандидат 0.4.50.
+
+
+Website Nexus имеет таймер восстановления общей истории на видимой странице; при logout поток и таймер очищаются. Локальный кандидат 0.4.51.

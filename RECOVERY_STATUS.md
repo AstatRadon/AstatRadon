@@ -147,3 +147,6 @@ Removed the stale Desktop Releases version and stamped selected release versions
 
 ## Resume · local 0.4.50
 Updated Desktop and server public-source HTTP User-Agent values to carry the stamped release version, removing stale hard-coded versions. Candidate hashes are in CHANGELOG.md; shortcuts target 0.4.50. Production remains unchanged.
+
+## Resume · local 0.4.51
+Website chat now has a 30-second history recovery fallback while visible, with timer cleanup on logout. Candidate hashes are in CHANGELOG.md; shortcuts target 0.4.51. Production remains unchanged.
