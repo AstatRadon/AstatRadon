@@ -2,6 +2,12 @@
 
 Updated: 2026-11-29
 
+## Latest source checkpoint · 0.4.58 · Intelligence World Map
+
+- Website source now includes a Natural Earth world-outline basemap, zoom controls and an accessible geolocation marker/detail UI. A marker is accepted only with in-range coordinates and a named HTTPS provenance reference; the interface says points describe infrastructure, not threat actors.
+- Current CISA KEV, NIST NVD, URLhaus and ThreatFox contracts do not supply geolocation. No markers are shown. A trusted geolocation source remains required for populated points; no source is configured or simulated.
+- No test suite, screen interaction, release packaging, migration or production change was performed. The 0.4.57 candidate remains the latest packaged candidate.
+
 ## Production preparation checkpoint · 2026-11-29
 
 - Created root-only recovery snapshot `/srv/astatradon/backups/release-prep-0.4.57-20261129T231432Z` with the exact current site/API release trees, Nginx vhost, PostgreSQL account dump, and active symlink targets. Directory mode `700`; files mode `600`; all six SHA-256 entries verified successfully. Production symlinks, services, site, and database were not changed.
