@@ -461,7 +461,7 @@ public sealed class MainWindow : Window
             Card(p.DisplayName ?? p.Username, $"@{p.Username}    •    {p.Role}    •    зарегистрирован {p.CreatedAt:yyyy-MM-dd}");
             if (p.AvatarData is { Length: < 2_000_000 } avatar && avatar.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(avatar, UriKind.Absolute, out var avatarUri)) body.Children.Add(new Image { Source = new BitmapImage(avatarUri), Width = 128, Height = 128, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left });
             var astatId = $"#{p.AstatId:D15}"; Card("ASTAT ID", astatId);
-            if (p.Level is int level) Card("Уровень", $"{level} · {p.Xp ?? 0} XP");
+            if (p.Level is int level) Card("ASTAT Rank", $"{p.Rank ?? "Recruit"} · уровень {level} · {p.Xp ?? 0} XP");
             if (p.Achievements is { Length: > 0 }) foreach (var badge in p.Achievements) Card($"⬡ {badge.Title} · {badge.Rarity}", badge.Description);
             body.Children.Add(Button("Копировать ASTAT ID", () => { var data = new DataPackage(); data.SetText(astatId); Clipboard.SetContent(data); status.Text = "ASTAT ID скопирован"; }));
             if (!string.IsNullOrWhiteSpace(p.Specialization)) Card("Специализация", p.Specialization);
@@ -914,7 +914,7 @@ public sealed class MainWindow : Window
                 try
                 {
                     var response = await api.CompleteCourseAsync(courseId, correct);
-                    syncMessage = response.AlreadyCompleted ? "Курс уже учтён сервером." : $"На сервер записано {response.XpAdded} XP · уровень {response.Level}.";
+                    syncMessage = response.AlreadyCompleted ? "Курс уже учтён сервером." : response.XpAdded == 75 ? $"Урок +25 XP, тест +50 XP · {response.Rank} · уровень {response.Level}." : $"Сервер записал {response.XpAdded} XP · уровень {response.Level}.";
                     serverCompleted.Add(courseId);
                 }
                 catch (Exception ex) { syncMessage = $"Серверный прогресс недоступен ({Explain(ex)})."; }
@@ -942,7 +942,11 @@ public sealed class MainWindow : Window
         try
         {
             var progress = await api.GetProgressionAsync();
-            Card("ASTAT Achievements", $"{progress.Xp} XP · уровень {progress.Level} · подтверждённые серверные события");
+            Card("ASTAT Rank", $"{progress.Rank} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
+            try { var leaderboard = await api.GetRankLeaderboardAsync(); Card("Лидерборд", leaderboard.Count == 0 ? "Публичных записей нет." : string.Join("\n", leaderboard.Select(x => $"#{x.Place}  {x.Username} · #{x.AstatId:D15} · {x.Rank} {x.Level} · {x.Xp} XP"))); }
+            catch (Exception ex) { Card("Лидерборд", "Эта функция появится после обновления серверного API. " + Safe(ex.Message)); }
+            try { var history = await api.GetProgressionHistoryAsync(); Card("История XP", history.Count == 0 ? "Подтверждённых начислений пока нет." : string.Join("\n", history.Select(x => $"+{x.Xp} XP · {(x.Source == "academy_course" ? "Курс Academy" : x.Source)} · {x.CreatedAt.ToLocalTime():g}"))); }
+            catch (Exception ex) { Card("История XP", "Эта функция появится после обновления серверного API. " + Safe(ex.Message)); }
             foreach (var badge in progress.Achievements)
                 Card($"⬡ {badge.Title} · {badge.Rarity}", badge.Description + $"\nПолучено: {badge.EarnedAt.ToLocalTime():d}");
             if (progress.Achievements.Count == 0) Card("Достижений пока нет", "Они появятся после подтверждённого события платформы.");

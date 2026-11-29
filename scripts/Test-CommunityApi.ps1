@@ -179,22 +179,29 @@ try {
     $progress=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
     if($progress.xp -ne 0){throw 'Fixture progression did not start at zero XP.'};Write-Output 'PASS progression read'
     $course=Invoke-RestMethod ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='osint-fundamentals';answerIndex=1}|ConvertTo-Json)
-    if($course.xpAdded -ne 100 -or $course.level -ne 1 -or @($course.newAchievements) -notcontains 'investigator' -or @($course.newAchievements) -notcontains 'first_trace'){throw 'OSINT completion did not award the expected XP and achievements.'};Write-Output 'PASS verified Academy completion and awards'
+    if($course.xpAdded -ne 75 -or $course.level -ne 1 -or $course.rank -ne 'Recruit' -or @($course.newAchievements) -notcontains 'investigator' -or @($course.newAchievements) -notcontains 'first_trace'){throw 'OSINT completion did not award the expected XP and achievements.'};Write-Output 'PASS verified Academy completion and awards'
     $duplicate=Invoke-RestMethod ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='osint-fundamentals';answerIndex=1}|ConvertTo-Json)
     if(!$duplicate.alreadyCompleted -or $duplicate.xpAdded -ne 0){throw 'Duplicate course completion awarded XP more than once.'};Write-Output 'PASS idempotent Academy completion'
     $wrong=Invoke-WebRequest ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='network-security';answerIndex=1}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $wrong 400 'Academy wrong answer rejection'
     $network=Invoke-RestMethod ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='network-security';answerIndex=0}|ConvertTo-Json)
-    if($network.xpAdded -ne 100 -or @($network.newAchievements) -notcontains 'network_hunter'){throw 'Network course award was missing.'};Write-Output 'PASS Network Hunter course event'
+    if($network.xpAdded -ne 75 -or $network.level -ne 2 -or @($network.newAchievements) -notcontains 'network_hunter'){throw 'Network course award was missing.'};Write-Output 'PASS Network Hunter course event'
     $finalProgress=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
-    if($finalProgress.xp -ne 200 -or @($finalProgress.achievements).Count -ne 3 -or @($finalProgress.completions).Count -ne 2){throw 'Progression did not reflect persisted XP, course completions and achievements.'};Write-Output 'PASS synced XP, level, completion and achievement state'
+    if($finalProgress.xp -ne 150 -or $finalProgress.level -ne 2 -or $finalProgress.rank -ne 'Recruit' -or $finalProgress.xpToNextLevel -ne 50 -or @($finalProgress.achievements).Count -ne 3 -or @($finalProgress.completions).Count -ne 2){throw 'Progression did not reflect persisted XP, rank, course completions and achievements.'};Write-Output 'PASS synced XP, rank, completion and achievement state'
+    $xpHistory=Invoke-RestMethod ($base+'account/progression/history') -SkipCertificateCheck -Headers $headers
+    if(@($xpHistory).Count -ne 2 -or (@($xpHistory)|Measure-Object -Property xp -Sum).Sum -ne 150){throw 'XP history did not return the account-specific awards.'};Write-Output 'PASS private idempotent XP history'
+    $rankBoard=Invoke-RestMethod ($base+'rank/leaderboard') -SkipCertificateCheck -Headers $headers
+    if(@($rankBoard).userName -contains $username){throw 'Rank leaderboard unexpectedly returned an unapproved identity property.'}
+    if(@($rankBoard).username -notcontains $username){throw 'Rank leaderboard omitted the public account.'};Write-Output 'PASS privacy-aware Rank leaderboard'
     $publicProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
-    if($publicProfile.xp -ne 200 -or @($publicProfile.achievements).Count -ne 3 -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile progression and email privacy'
+    if($publicProfile.xp -ne 150 -or $publicProfile.level -ne 2 -or $publicProfile.rank -ne 'Recruit' -or @($publicProfile.achievements).Count -ne 3 -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile progression and email privacy'
     $privateProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{achievements=$false}}|ConvertTo-Json -Depth 6
     $savedPrivacy=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $privateProfile
     Assert-Status $savedPrivacy 204 'Profile achievements privacy save'
     $hiddenProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
     if($null -ne $hiddenProfile.xp -or $null -ne $hiddenProfile.achievements){throw 'Private achievements leaked through the public profile.'};Write-Output 'PASS profile achievement privacy enforcement'
+    $privateRank=Invoke-RestMethod ($base+'rank/leaderboard') -SkipCertificateCheck -Headers $headers
+    if(@($privateRank).username -contains $username){throw 'Private Rank entry was not removed from the leaderboard.'};Write-Output 'PASS private Rank leaderboard visibility'
     $manualAward=Invoke-WebRequest ($base+'account/admin/achievements/'+$fixtureId) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bug_hunter';reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $manualAward 403 'Manual achievement Owner-only'
 }

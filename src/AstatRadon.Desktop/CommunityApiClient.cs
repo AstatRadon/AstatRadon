@@ -84,6 +84,12 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<ProgressionDto> GetProgressionAsync(CancellationToken ct = default) =>
         GetAsync<ProgressionDto>("account/progression", ct);
 
+    public Task<IReadOnlyList<ProgressionEventDto>> GetProgressionHistoryAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ProgressionEventDto>>("account/progression/history", ct);
+
+    public Task<IReadOnlyList<RankEntryDto>> GetRankLeaderboardAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<RankEntryDto>>("rank/leaderboard", ct);
+
     public Task<CourseCompletionResultDto> CompleteCourseAsync(string courseId, int answerIndex, CancellationToken ct = default) =>
         PostAsync<CourseCompletionResultDto>("academy/complete", new { courseId, answerIndex }, ct);
 
@@ -119,16 +125,18 @@ public sealed class CommunityApiClient(AccountClient account)
 public sealed record ChannelDto(string Slug, string Title, string PostMode);
 public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool Pinned, string Author, long AstatId, string Role, bool Own, string? Avatar);
 public sealed record NewsDto(long Id, string Title, string Summary, string Body, string Category, string? ImageUrl, string? AppVersion, DateTimeOffset CreatedAt, string Author, long AstatId, bool Pinned, bool Read);
-public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility, string? BannerData,long? Xp=null,int? Level=null,AchievementDto[]? Achievements=null);
+public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility, string? BannerData,long? Xp=null,int? Level=null,AchievementDto[]? Achievements=null,string? Rank=null);
 public sealed record ModerationReportDto(long Id, long MessageId, string Reason, DateTimeOffset CreatedAt, string Reporter, long ReporterAstatId, string Channel, string Body);
 public sealed record SupportTicketDto(long Id,string Category,string Subject,string Status,string Priority,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Owner,long OwnerAstatId,long Messages);
 public sealed record CreatedSupportTicketDto(long Id);
 public sealed record SupportMessageDto(long Id,string Body,DateTimeOffset CreatedAt,string Sender,long SenderAstatId,string Role,long? AttachmentId=null,string? AttachmentName=null);
 public sealed record CreatedSupportAttachmentDto(long Id,string FileName,int Size,string Sha256);
-public sealed record ProgressionDto(long Xp,int Level,IReadOnlyList<AchievementDto> Achievements,IReadOnlyList<CourseCompletionDto> Completions);
+public sealed record ProgressionDto(long Xp,int Level,IReadOnlyList<AchievementDto> Achievements,IReadOnlyList<CourseCompletionDto> Completions,string Rank="Recruit",long XpToNextLevel=100);
 public sealed record AchievementDto(string Code,string Title,string Description,string Rarity,DateTimeOffset EarnedAt);
 public sealed record CourseCompletionDto(string CourseId,int Score,DateTimeOffset CompletedAt);
-public sealed record CourseCompletionResultDto(bool AlreadyCompleted,int XpAdded,long? Xp,int? Level,string[]? NewAchievements);
+public sealed record CourseCompletionResultDto(bool AlreadyCompleted,int XpAdded,long? Xp,int? Level,string[]? NewAchievements,string? Rank=null,int? XpToNextLevel=null);
+public sealed record ProgressionEventDto(string Source,int Xp,DateTimeOffset CreatedAt);
+public sealed record RankEntryDto(int Place,string Username,long AstatId,long Xp,int Level,string Rank);
 public sealed record ForumTopicDto(long Id,string Category,string Title,string Body,bool Pinned,bool Locked,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Author,long AstatId,string Role,long Replies,bool Subscribed,bool Own);
 public sealed record ForumPostDto(long Id,string Body,DateTimeOffset CreatedAt,DateTimeOffset? EditedAt,string Author,long AstatId,string Role,bool Own);
 public sealed record CreatedForumTopicDto(long Id);

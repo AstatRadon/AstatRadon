@@ -237,6 +237,25 @@ if (args.Contains("--migrate"))
             code text NOT NULL, actor uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,
             reason text NOT NULL, earned_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(account,code));
         CREATE INDEX IF NOT EXISTS achievements_account ON astatradon.achievements(account,earned_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.xp_events (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            event_key text NOT NULL CHECK(length(event_key) BETWEEN 1 AND 120),
+            source text NOT NULL CHECK(length(source) BETWEEN 1 AND 40),
+            amount integer NOT NULL CHECK(amount BETWEEN 1 AND 10000),
+            created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(account,event_key));
+        CREATE INDEX IF NOT EXISTS xp_events_account_created ON astatradon.xp_events(account,created_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.schema_migrations (
+            version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());
+        WITH applied AS (
+            INSERT INTO astatradon.schema_migrations(version) VALUES('rank-xp-100-v1')
+            ON CONFLICT(version) DO NOTHING RETURNING 1),
+        adjusted AS (
+            UPDATE astatradon.accounts a SET xp=GREATEST(0,a.xp-25*(SELECT count(*) FROM astatradon.academy_completions c WHERE c.account=a.id))
+            WHERE EXISTS(SELECT 1 FROM applied) RETURNING a.id)
+        INSERT INTO astatradon.xp_events(account,event_key,source,amount)
+        SELECT c.account,'academy:'||c.course,'academy_course',75 FROM astatradon.academy_completions c
+        WHERE EXISTS(SELECT 1 FROM applied) ON CONFLICT(account,event_key) DO NOTHING;
         """);
     await migration.ExecuteNonQueryAsync();
     if (configuredOwnerId is Guid ownerId)

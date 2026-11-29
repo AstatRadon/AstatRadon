@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-29 · Rank and XP ledger · 0.3.8 draft
+
+- Unified the shared Academy Rank scale: 100 XP per level, Recruit through Legend ranks, and 25 XP lesson + 50 XP verified quiz awards. Course award and completion remain transactional/idempotent.
+- Added additive XP event ledger, authenticated account history, and privacy-aware authenticated leaderboard. A one-time migration adjusts historical course XP to the new scale and backfills ledger rows without removing course completions or badges.
+- Website Academy and native Desktop show rank, level, leaderboard and XP history using the shared PostgreSQL API. Public profiles expose rank only when the user permits achievement visibility.
+- Built Windows x64 package `artifacts/AstatRadon-0.3.8-win-x64.zip`; SHA-256 `D130F73B47C8D4E0CF0E86AA226A9D0B2A6D9CF823AA377B509DEB17CA34D176`. Desktop and existing taskbar shortcuts point to 0.3.8.
+- Build succeeded with existing recovered-source warnings. Integration suite was not run for this change. Production site/API/database remain unchanged; the new routes and additive migration must be deployed before live Rank sync works.
+
 ## 2026-11-29 · NVD CVE lookup · 0.3.6 draft
 
 - Added on-demand CVE ID and keyword lookup through the official NIST NVD CVE API; displays up to eight records with source links. Requests are HTTPS-only, time-bounded, and include no account/session data.

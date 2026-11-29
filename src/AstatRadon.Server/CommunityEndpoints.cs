@@ -269,7 +269,8 @@ internal static class CommunityEndpoints
                 if(createdAt<=DateTime.UtcNow.AddDays(-365))achievements.Add(("astat_veteran",new DateTimeOffset(createdAt.ToUniversalTime()).AddDays(365)));
             }
             var publicAchievements=achievements.Where(b=>AchievementCatalog.ContainsKey(b.Code)).GroupBy(b=>b.Code,StringComparer.Ordinal).Select(g=>g.First()).OrderBy(b=>b.EarnedAt).Select(b=>new{code=b.Code,title=AchievementCatalog[b.Code].Title,description=AchievementCatalog[b.Code].Description,rarity=AchievementCatalog[b.Code].Rarity,earnedAt=b.EarnedAt}).ToArray();
-            return Results.Ok(new {username=rd.GetString(0),astatId=rd.GetInt64(1),role=rd.GetString(2),createdAt=createdAt,displayName=rd.IsDBNull(4)?null:rd.GetString(4),about=optional(5,"about"),specialization=optional(6,"specialization"),skills=json(7,"skills"),languages=json(8,"languages"),operatingSystems=json(9,"operatingSystems"),interests=json(10,"interests"),github=optional(11,"github"),experience=optional(12,"experience"),avatarData=show("avatar")&&!rd.IsDBNull(13)?rd.GetString(13):null,visibility=visibility.RootElement.Clone(),bannerData=show("banner")&&!rd.IsDBNull(15)?rd.GetString(15):null,xp=show("achievements")?rd.GetInt64(16):(long?)null,level=show("achievements")?1+(int)(rd.GetInt64(16)/500):(int?)null,achievements=show("achievements")?publicAchievements:null});
+            var publicXp=show("achievements")?rd.GetInt64(16):(long?)null;var publicLevel=publicXp is long value?1+(int)(value/100):(int?)null;
+            return Results.Ok(new {username=rd.GetString(0),astatId=rd.GetInt64(1),role=rd.GetString(2),createdAt=createdAt,displayName=rd.IsDBNull(4)?null:rd.GetString(4),about=optional(5,"about"),specialization=optional(6,"specialization"),skills=json(7,"skills"),languages=json(8,"languages"),operatingSystems=json(9,"operatingSystems"),interests=json(10,"interests"),github=optional(11,"github"),experience=optional(12,"experience"),avatarData=show("avatar")&&!rd.IsDBNull(13)?rd.GetString(13):null,visibility=visibility.RootElement.Clone(),bannerData=show("banner")&&!rd.IsDBNull(15)?rd.GetString(15):null,xp=publicXp,level=publicLevel,rank=publicLevel is int level?RankForLevel(level):null,achievements=show("achievements")?publicAchievements:null});
         });
         app.MapGet("/dispatch",async(HttpContext ctx,CancellationToken ct)=>
         {
@@ -401,7 +402,7 @@ internal static class CommunityEndpoints
         app.MapGet("/account/admin/academy/progression/{target:guid}",async(HttpContext ctx,Guid target,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);
-            await using var account=db.CreateCommand("SELECT name,public_id,created_at,xp FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL");account.Parameters.AddWithValue(target);await using var rd=await account.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();var name=rd.GetString(0);var astatId=rd.GetInt64(1);var created=rd.GetDateTime(2);var xp=rd.GetInt64(3);await rd.CloseAsync();var completions=new List<object>();await using(var courses=db.CreateCommand("SELECT course,score,completed_at FROM astatradon.academy_completions WHERE account=$1 ORDER BY completed_at DESC")){courses.Parameters.AddWithValue(target);await using var cr=await courses.ExecuteReaderAsync(ct);while(await cr.ReadAsync(ct))completions.Add(new{courseId=cr.GetString(0),score=cr.GetInt32(1),completedAt=cr.GetDateTime(2)});}var badges=new List<object>();await using(var awards=db.CreateCommand("SELECT code,reason,earned_at FROM astatradon.achievements WHERE account=$1 ORDER BY earned_at DESC")){awards.Parameters.AddWithValue(target);await using var ar=await awards.ExecuteReaderAsync(ct);while(await ar.ReadAsync(ct))badges.Add(new{code=ar.GetString(0),reason=ar.GetString(1),earnedAt=ar.GetDateTime(2)});}return Results.Ok(new{userName=name,astatId,createdAt=created,xp,level=1+(int)(xp/500),completions,achievements=badges});
+            await using var account=db.CreateCommand("SELECT name,public_id,created_at,xp FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL");account.Parameters.AddWithValue(target);await using var rd=await account.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();var name=rd.GetString(0);var astatId=rd.GetInt64(1);var created=rd.GetDateTime(2);var xp=rd.GetInt64(3);await rd.CloseAsync();var completions=new List<object>();await using(var courses=db.CreateCommand("SELECT course,score,completed_at FROM astatradon.academy_completions WHERE account=$1 ORDER BY completed_at DESC")){courses.Parameters.AddWithValue(target);await using var cr=await courses.ExecuteReaderAsync(ct);while(await cr.ReadAsync(ct))completions.Add(new{courseId=cr.GetString(0),score=cr.GetInt32(1),completedAt=cr.GetDateTime(2)});}var badges=new List<object>();await using(var awards=db.CreateCommand("SELECT code,reason,earned_at FROM astatradon.achievements WHERE account=$1 ORDER BY earned_at DESC")){awards.Parameters.AddWithValue(target);await using var ar=await awards.ExecuteReaderAsync(ct);while(await ar.ReadAsync(ct))badges.Add(new{code=ar.GetString(0),reason=ar.GetString(1),earnedAt=ar.GetDateTime(2)});}var level=LevelForXp(xp);return Results.Ok(new{userName=name,astatId,createdAt=created,xp,level,rank=RankForLevel(level),completions,achievements=badges});
         });
         app.MapGet("/account/progression", async (HttpContext ctx,CancellationToken ct)=>
         {
@@ -418,7 +419,17 @@ internal static class CommunityEndpoints
             var completions=new List<object>();
             await using(var cmd=db.CreateCommand("SELECT course,score,completed_at FROM astatradon.academy_completions WHERE account=$1 ORDER BY completed_at"))
             {cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))completions.Add(new{courseId=rd.GetString(0),score=rd.GetInt32(1),completedAt=rd.GetFieldValue<DateTimeOffset>(2)});}
-            return Results.Ok(new{xp,level=1+(int)(xp/500),achievements=badges,completions});
+            var level=LevelForXp(xp);return Results.Ok(new{xp,level,rank=RankForLevel(level),xpToNextLevel=100-(xp%100),achievements=badges,completions});
+        });
+        app.MapGet("/account/progression/history",async(HttpContext ctx,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();var events=new List<object>();
+            await using var cmd=db.CreateCommand("SELECT source,amount,created_at FROM astatradon.xp_events WHERE account=$1 ORDER BY created_at DESC,id DESC LIMIT 100");cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))events.Add(new{source=rd.GetString(0),xp=rd.GetInt32(1),createdAt=rd.GetFieldValue<DateTimeOffset>(2)});return Results.Ok(events);
+        });
+        app.MapGet("/rank/leaderboard",async(HttpContext ctx,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();var rows=new List<object>();
+            await using var cmd=db.CreateCommand("SELECT a.name,a.public_id,a.xp FROM astatradon.accounts a LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE a.confirmed AND a.deleted_at IS NULL AND COALESCE((p.visibility->>'achievements')::boolean,true) ORDER BY a.xp DESC,a.created_at ASC LIMIT 25");await using var rd=await cmd.ExecuteReaderAsync(ct);var place=0;while(await rd.ReadAsync(ct)){var xp=rd.GetInt64(2);var level=LevelForXp(xp);rows.Add(new{place=++place,username=rd.GetString(0),astatId=rd.GetInt64(1),xp,level,rank=RankForLevel(level)});}return Results.Ok(rows);
         });
         app.MapPost("/academy/complete", async (HttpContext ctx,AcademyCompletionRequest request,CancellationToken ct)=>
         {
@@ -429,8 +440,10 @@ internal static class CommunityEndpoints
             insert.Parameters.AddWithValue(actor.Value.Id);insert.Parameters.AddWithValue(request.CourseId);var created=await insert.ExecuteScalarAsync(ct);
             if(created is null){await tx.CommitAsync(ct);return Results.Ok(new{alreadyCompleted=true,xpAdded=0});}
             long xp;
-            await using(var addXp=new NpgsqlCommand("UPDATE astatradon.accounts SET xp=xp+100 WHERE id=$1 RETURNING xp",connection,tx))
+            await using(var addXp=new NpgsqlCommand("UPDATE astatradon.accounts SET xp=xp+75 WHERE id=$1 RETURNING xp",connection,tx))
             {addXp.Parameters.AddWithValue(actor.Value.Id);xp=(long)(await addXp.ExecuteScalarAsync(ct))!;}
+            await using(var eventXp=new NpgsqlCommand("INSERT INTO astatradon.xp_events(account,event_key,source,amount) VALUES($1,$2,'academy_course',75) ON CONFLICT(account,event_key) DO NOTHING",connection,tx))
+            {eventXp.Parameters.AddWithValue(actor.Value.Id);eventXp.Parameters.AddWithValue("academy:"+request.CourseId);await eventXp.ExecuteNonQueryAsync(ct);}
             var awardCodes=new List<string>();
             await using(var first=new NpgsqlCommand("INSERT INTO astatradon.achievements(account,code,reason) SELECT $1,'first_trace','Completed first Academy course' WHERE (SELECT count(*) FROM astatradon.academy_completions WHERE account=$1)=1 ON CONFLICT DO NOTHING RETURNING code",connection,tx))
             {first.Parameters.AddWithValue(actor.Value.Id);if(await first.ExecuteScalarAsync(ct) is string c)awardCodes.Add(c);}
@@ -439,7 +452,7 @@ internal static class CommunityEndpoints
                 await using var award=new NpgsqlCommand("INSERT INTO astatradon.achievements(account,code,reason) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING code",connection,tx);
                 award.Parameters.AddWithValue(actor.Value.Id);award.Parameters.AddWithValue(achievement);award.Parameters.AddWithValue("Completed Academy course "+request.CourseId);if(await award.ExecuteScalarAsync(ct) is string awarded)awardCodes.Add(awarded);
             }
-            await tx.CommitAsync(ct);return Results.Ok(new{alreadyCompleted=false,xpAdded=100,xp,level=1+(int)(xp/500),newAchievements=awardCodes});
+            var level=LevelForXp(xp);await tx.CommitAsync(ct);return Results.Ok(new{alreadyCompleted=false,xpAdded=75,lessonXp=25,quizXp=50,xp,level,rank=RankForLevel(level),xpToNextLevel=100-(xp%100),newAchievements=awardCodes});
         });
         app.MapPost("/account/admin/achievements/{target:guid}",async(HttpContext ctx,Guid target,ManualAchievementRequest request,CancellationToken ct)=>
         {
@@ -491,6 +504,8 @@ internal static class CommunityEndpoints
     private static async Task Audit(NpgsqlDataSource db,Guid actor,string target,string action,string reason,CancellationToken ct){await using var cmd=db.CreateCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,$2,$3)");cmd.Parameters.AddWithValue(actor);cmd.Parameters.AddWithValue(action);cmd.Parameters.AddWithValue($"{target} · {reason}");await cmd.ExecuteNonQueryAsync(ct);}
     private static string? Clean(string? value)=>string.IsNullOrWhiteSpace(value)?null:value.Trim();
     private static string Reason(string? reason)=>string.IsNullOrWhiteSpace(reason)?"Community policy enforcement":reason.Trim()[..Math.Min(500,reason.Trim().Length)];
+    private static int LevelForXp(long xp)=>1+(int)(Math.Max(0,xp)/100);
+    private static string RankForLevel(int level)=>level switch{<=9=>"Recruit",<=19=>"Operator",<=29=>"Analyst",<=39=>"Specialist",<=49=>"Ghost",<=74=>"Elite",<=99=>"Phantom",_=>"Legend"};
     private static int Rank(string role)=>RoleHierarchy.Rank(role);
     private static bool IsOwner(Guid accountId,string role,Guid? ownerAccountId)=>ownerAccountId==accountId&&role=="Owner";
     private static string EffectiveRole(Guid accountId,string role,Guid? ownerAccountId)=>role=="Owner"&&!IsOwner(accountId,role,ownerAccountId)?"Member":role;
