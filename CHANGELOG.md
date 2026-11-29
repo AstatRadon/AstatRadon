@@ -213,3 +213,10 @@
 - Added an unauthenticated, read-only `/dispatch/public` projection for latest published news and connected the homepage to real dispatch/roadmap data when the backend exposes it.
 - Updated the Nginx candidate route snippet and documented required server environment-variable names. No key values were added to source.
 - No production publication or deployment was performed. No user data or migrations were applied. Local build41 SHA-256: `99033FFDBCD210277C916D0003D643A4BF3BFE820E368C727ACB5FC38C7A9012`; Website candidate SHA-256: `F2D8BD7B64E5EB64AB9E4D285EC936E28340E81428D63C63FAAF96B60CED293B`.
+
+## 0.4.7 · local candidate
+
+- Carried the Intelligence Map IOC provider and homepage dispatch/Roadmap integrations into a separately versioned release. Added `/intelligence/` as the canonical page path.
+- Desktop package: `artifacts/AstatRadon-0.4.7-win-x64.zip`, SHA-256 `2D87C8D96B493E0EB3E00382668D84FC182F3AE03CD98EE4EC07899790C0CC2F`. Website candidate: `artifacts/AstatRadon-Website-0.4.7-candidate.zip`, SHA-256 `28C90CDE47FE1EBAFD71A18A4BE16D089EE8BCC5B50D0D9133D0A1668D6E3DCC`. Build42 succeeded.
+- The build40 archive was reconstructed from its preserved package folder; the new 0.4.6 build41 package is preserved under a distinct filename. The single Desktop shortcut and existing taskbar pin now target build42.
+- No tests, screen interaction or production deployment were performed.

@@ -104,3 +104,11 @@ Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native d
 ### Resume point
 
 Continue the remaining ASTAT Intelligence Evolution items using the existing API and WinUI project. Latest work is source-only and has not been packaged or deployed. Next: reconcile required website routes/features against the current source, make targeted implementations, then produce a local candidate and update the one desktop shortcut/taskbar target. Avoid GUI/screen use. Do not publish production without its release gate.
+
+
+## Current local candidate · 2026-11-29
+
+- Desktop 0.4.7 build42: `artifacts/AstatRadon-0.4.7-win-x64.zip`, SHA-256 `2D87C8D96B493E0EB3E00382668D84FC182F3AE03CD98EE4EC07899790C0CC2F`; release build completed. The Desktop shortcut and existing taskbar pin point to the build42 launcher.
+- Website 0.4.7 candidate: `artifacts/AstatRadon-Website-0.4.7-candidate.zip`, SHA-256 `28C90CDE47FE1EBAFD71A18A4BE16D089EE8BCC5B50D0D9133D0A1668D6E3DCC`. `/intelligence/` is canonical and `/map/` redirects.
+- Preserved separate 0.4.6 build41 archive: `artifacts/AstatRadon-0.4.6-build41.zip`, SHA-256 `99033FFDBCD210277C916D0003D643A4BF3BFE820E368C727ACB5FC38C7A9012`. Restored the previous build40 package archive from `artifacts/portable-community-0-4-6-build40/AstatRadon`; reconstructed ZIP SHA-256 `A71696FA354460FAE52BAAC11E8FF525CA975D71F4D6EFB8E317BB5AD28ED378`.
+- Remaining scope: continue mapping the task sections to current site/Desktop sources, implement remaining gaps, then prepare test-backend and production backup/rollback only at the release gate. ThreatFox/URLhaus stay `API Required` until server keys are provisioned. Production is unchanged. No test suite or screen was used.
