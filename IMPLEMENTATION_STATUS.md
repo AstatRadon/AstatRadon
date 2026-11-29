@@ -5,7 +5,7 @@ Updated: 2026-11-29
 ## Latest local checkpoint · 2026-11-29 · 0.4.26
 
 - Filled the missing Digital Forensics catalog entry with the existing local File Inspector and connected Log Analyzer to the actual bounded local log reader. Files remain local.
-- Built Desktop `artifacts/AstatRadon-0.4.26-win-x64.zip` (SHA-256 `346833E7FF7986E11BB68B8A1A2CE3C9777F71C86A2CBD867B5D2EF9F7730C24`) and Website candidate `artifacts/AstatRadon-Website-0.4.26-candidate.zip` (SHA-256 `BAD38D4421CBBE76BD4A92A35A1DC63E7CB2A67CDF903C6A51A36D49582DD0F2`). Shortcut and existing taskbar pin target build62.
+- Fixed the homepage status feed's empty-Roadmap early return so it still fetches public intelligence provider availability. Built Desktop `artifacts/AstatRadon-0.4.26-win-x64.zip` (SHA-256 `346833E7FF7986E11BB68B8A1A2CE3C9777F71C86A2CBD867B5D2EF9F7730C24`) and Website candidate `artifacts/AstatRadon-Website-0.4.26-candidate.zip` (SHA-256 `7D3B9EBAAD70714E8F4D283E6C34E0E6CD5B2857017125990AE27BFF4085462D`). Shortcut and existing taskbar pin target build62.
 - Release build succeeded. No test suites or screen inspection were run. Production unchanged; migration/API integration and production release gates remain open.
 
 ## Latest local checkpoint · 2026-11-29 · 0.4.25

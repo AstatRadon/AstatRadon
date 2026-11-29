@@ -3,7 +3,7 @@
 ## 2026-11-29 · Forensics catalog alignment · 0.4.26 draft
 
 - Added a dedicated local File Inspector entry under Digital Forensics and mapped Log Analyzer to the bounded local log reader. Existing local file processing is reused; file contents stay on device.
-- Built Desktop `artifacts/AstatRadon-0.4.26-win-x64.zip` (SHA-256 `346833E7FF7986E11BB68B8A1A2CE3C9777F71C86A2CBD867B5D2EF9F7730C24`) and Website candidate `artifacts/AstatRadon-Website-0.4.26-candidate.zip` (SHA-256 `BAD38D4421CBBE76BD4A92A35A1DC63E7CB2A67CDF903C6A51A36D49582DD0F2`). Shortcut and taskbar pin target build62. Release build succeeded; tests and screen review not run; production unchanged.
+- Fixed the homepage feed loader so an empty Roadmap no longer skips the separate live Intelligence Map source status. Built Desktop `artifacts/AstatRadon-0.4.26-win-x64.zip` (SHA-256 `346833E7FF7986E11BB68B8A1A2CE3C9777F71C86A2CBD867B5D2EF9F7730C24`) and Website candidate `artifacts/AstatRadon-Website-0.4.26-candidate.zip` (SHA-256 `7D3B9EBAAD70714E8F4D283E6C34E0E6CD5B2857017125990AE27BFF4085462D`). Shortcut and taskbar pin target build62. Release build succeeded; tests and screen review not run; production unchanged.
 
 ## 2026-11-29 · RIPEstat ASN lookup · 0.4.25 draft
 
