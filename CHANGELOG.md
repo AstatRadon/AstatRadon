@@ -220,3 +220,10 @@
 - Desktop package: `artifacts/AstatRadon-0.4.7-win-x64.zip`, SHA-256 `2D87C8D96B493E0EB3E00382668D84FC182F3AE03CD98EE4EC07899790C0CC2F`. Website candidate: `artifacts/AstatRadon-Website-0.4.7-candidate.zip`, SHA-256 `28C90CDE47FE1EBAFD71A18A4BE16D089EE8BCC5B50D0D9133D0A1668D6E3DCC`. Build42 succeeded.
 - The build40 archive was reconstructed from its preserved package folder; the new 0.4.6 build41 package is preserved under a distinct filename. The single Desktop shortcut and existing taskbar pin now target build42.
 - No tests, screen interaction or production deployment were performed.
+
+## 0.4.8 · local candidate
+
+- Expanded the existing shared Forum: added the nine requested categories while preserving legacy-category reads, bounded topic tags, per-account helpful/not-helpful votes, quote insertion and safe Markdown rendering that builds DOM nodes instead of interpreting HTML.
+- Added additive PostgreSQL columns/table for tags and votes and migration logic that retains existing topic rows. Added `/achievements/catalog` and an SVG hexagon achievement catalogue page at `/achievements/`; award granting remains tied to existing server events and audited Owner tools.
+- Desktop archive: `artifacts/AstatRadon-0.4.8-win-x64.zip`, SHA-256 `F9EBF9EAEBA66094516BBA9635DDB9D4702703271C44CC36B2C67CD99C683F07`. Website candidate: `artifacts/AstatRadon-Website-0.4.8-candidate.zip`, SHA-256 `F1D03B5E20F8E8F724D89361FC367E6D97B20B3141BDD99A4F7C33221A536E9F`. Build43 succeeded; the Desktop shortcut and current taskbar pin point to the build43 launcher.
+- Production and user data were not changed. Tests and screen interaction were not run.

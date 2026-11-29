@@ -11,6 +11,8 @@ internal static class CommunityEndpoints
 {
     private static readonly string[] NewsCategories = ["Platform Update", "Security Advisory", "Announcement", "New Tools", "Maintenance", "Research"];
     private static readonly string[] Roles = ["Owner", "Admin", "Moderator", "Analyst", "Member", "Guest"];
+    private static readonly string[] ForumCategories = ["General", "OSINT Research", "Red Team", "Blue Team", "Digital Forensics", "Programming", "Tool Requests", "Bug Reports", "Showcase"];
+    private static readonly string[] LegacyForumCategories = ["Research", "Questions", "Tools", "Security", "Community"];
     private static readonly IReadOnlyDictionary<string,(int Answer,string? Achievement)> Courses = new Dictionary<string,(int,string?)>(StringComparer.Ordinal)
     {
         ["osint-fundamentals"]=(1,"investigator"), ["ethical-hacking"]=(1,null), ["digital-forensics"]=(1,null),
@@ -40,26 +42,38 @@ internal static class CommunityEndpoints
 
     public static void Map(WebApplication app, NpgsqlDataSource? db, Guid? ownerAccountId)
     {
+        app.MapGet("/achievements/catalog", () => Results.Ok(AchievementCatalog.Select(item => new { code = item.Key, title = item.Value.Title, description = item.Value.Description, rarity = item.Value.Rarity }).ToArray()));
         app.MapGet("/forum/topics", async (HttpContext ctx,string? q,string? category,int? limit,CancellationToken ct) =>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-            if(category is not null&&!new[]{"Research","Questions","Tools","Security","Community"}.Contains(category,StringComparer.Ordinal))return Results.BadRequest();
+            if(category is not null&&!ForumCategories.Concat(LegacyForumCategories).Contains(category,StringComparer.Ordinal))return Results.BadRequest();
             var query=string.IsNullOrWhiteSpace(q)?null:q.Trim();if(query?.Length>100)return Results.BadRequest();var take=Math.Clamp(limit??30,1,50);
             await using var cmd=db.CreateCommand("""
                 SELECT t.id,t.category,t.title,t.body,t.pinned,t.locked,t.created_at,t.updated_at,a.name,a.public_id,a.role,
                 (SELECT count(*) FROM astatradon.forum_posts p WHERE p.topic=t.id AND p.deleted_at IS NULL),
-                EXISTS(SELECT 1 FROM astatradon.forum_subscriptions fs WHERE fs.topic=t.id AND fs.account=$1),t.author=$1
+                EXISTS(SELECT 1 FROM astatradon.forum_subscriptions fs WHERE fs.topic=t.id AND fs.account=$1),t.author=$1,t.tags,
+                (SELECT count(*)::int FROM astatradon.forum_votes v WHERE v.topic=t.id AND v.helpful),
+                (SELECT count(*)::int FROM astatradon.forum_votes v WHERE v.topic=t.id AND NOT v.helpful),
+                (SELECT v.helpful FROM astatradon.forum_votes v WHERE v.topic=t.id AND v.account=$1 LIMIT 1)
                 FROM astatradon.forum_topics t JOIN astatradon.accounts a ON a.id=t.author
                 WHERE t.deleted_at IS NULL AND ($2::text IS NULL OR t.category=$2) AND ($3::text IS NULL OR t.title ILIKE '%'||$3||'%' OR t.body ILIKE '%'||$3||'%')
                 ORDER BY t.pinned DESC,t.updated_at DESC LIMIT $4
                 """);
             cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue((object?)category??DBNull.Value);cmd.Parameters.AddWithValue((object?)query??DBNull.Value);cmd.Parameters.AddWithValue(take);
-            await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),category=rd.GetString(1),title=rd.GetString(2),body=rd.GetString(3),pinned=rd.GetBoolean(4),locked=rd.GetBoolean(5),createdAt=rd.GetDateTime(6),updatedAt=rd.GetDateTime(7),author=rd.GetString(8),astatId=rd.GetInt64(9),role=rd.GetString(10),replies=rd.GetInt64(11),subscribed=rd.GetBoolean(12),own=rd.GetBoolean(13)});return Results.Ok(rows);
+            await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),category=rd.GetString(1),title=rd.GetString(2),body=rd.GetString(3),pinned=rd.GetBoolean(4),locked=rd.GetBoolean(5),createdAt=rd.GetDateTime(6),updatedAt=rd.GetDateTime(7),author=rd.GetString(8),astatId=rd.GetInt64(9),role=rd.GetString(10),replies=rd.GetInt64(11),subscribed=rd.GetBoolean(12),own=rd.GetBoolean(13),tags=rd.GetFieldValue<string[]>(14),helpful=rd.GetInt32(15),notHelpful=rd.GetInt32(16),myVote=rd.IsDBNull(17)?(bool?)null:rd.GetBoolean(17)});return Results.Ok(rows);
         });
         app.MapPost("/forum/topics",async(HttpContext ctx,ForumTopicRequest request,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(request.Title?.Trim().Length is <4 or >140||request.Body?.Trim().Length is <1 or >12000||!new[]{"Research","Questions","Tools","Security","Community"}.Contains(request.Category,StringComparer.Ordinal))return Results.BadRequest();
-            await using var cmd=db.CreateCommand("INSERT INTO astatradon.forum_topics(author,category,title,body) VALUES($1,$2,$3,$4) RETURNING id");cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Category);cmd.Parameters.AddWithValue(request.Title!.Trim());cmd.Parameters.AddWithValue(request.Body!.Trim());var id=(long)(await cmd.ExecuteScalarAsync(ct))!;return Results.Created($"/forum/topics/{id}",new{id});
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            var tags=(request.Tags??[]).Select(x=>(x??"").Trim()).Where(x=>x.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).Take(9).ToArray();
+            if(request.Title?.Trim().Length is <4 or >140||request.Body?.Trim().Length is <1 or >12000||!ForumCategories.Contains(request.Category,StringComparer.Ordinal)||tags.Length>8||tags.Any(x=>x.Length>24||x.Any(c=>!char.IsLetterOrDigit(c)&&c is not '_' and not '-')))return Results.BadRequest();
+            await using var cmd=db.CreateCommand("INSERT INTO astatradon.forum_topics(author,category,title,body,tags) VALUES($1,$2,$3,$4,$5) RETURNING id");cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Category);cmd.Parameters.AddWithValue(request.Title!.Trim());cmd.Parameters.AddWithValue(request.Body!.Trim());cmd.Parameters.AddWithValue(tags);var id=(long)(await cmd.ExecuteScalarAsync(ct))!;return Results.Created($"/forum/topics/{id}",new{id});
+        });
+        app.MapPut("/forum/topics/{id:long}/vote",async(HttpContext ctx,long id,ForumVoteRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            if(request.Helpful is null){await using var remove=db.CreateCommand("DELETE FROM astatradon.forum_votes WHERE topic=$1 AND account=$2");remove.Parameters.AddWithValue(id);remove.Parameters.AddWithValue(actor.Value.Id);await remove.ExecuteNonQueryAsync(ct);return Results.NoContent();}
+            await using var vote=db.CreateCommand("INSERT INTO astatradon.forum_votes(topic,account,helpful) SELECT id,$2,$3 FROM astatradon.forum_topics WHERE id=$1 AND deleted_at IS NULL ON CONFLICT(topic,account) DO UPDATE SET helpful=EXCLUDED.helpful,created_at=now()");vote.Parameters.AddWithValue(id);vote.Parameters.AddWithValue(actor.Value.Id);vote.Parameters.AddWithValue(request.Helpful.Value);return await vote.ExecuteNonQueryAsync(ct)>0?Results.NoContent():Results.NotFound();
         });
         app.MapGet("/forum/topics/{id:long}/posts",async(HttpContext ctx,long id,CancellationToken ct)=>
         {
@@ -559,7 +573,8 @@ internal sealed record SupportTicketStatusRequest(string Status,string Priority,
 internal sealed record AcademyCompletionRequest(string? CourseId,int AnswerIndex);
 internal sealed record CtfSubmissionRequest(string? ChallengeId,string? Answer);
 internal sealed record ManualAchievementRequest(string? Code,string? Reason);
-internal sealed record ForumTopicRequest(string Category,string? Title,string? Body);
+internal sealed record ForumTopicRequest(string Category,string? Title,string? Body,string[]? Tags=null);
+internal sealed record ForumVoteRequest(bool? Helpful);
 internal sealed record ForumPostRequest(string? Body);
 internal sealed record ForumSubscriptionRequest(bool Subscribed);
 internal sealed record ForumReportRequest(string? Reason);

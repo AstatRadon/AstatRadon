@@ -112,3 +112,12 @@ Continue the remaining ASTAT Intelligence Evolution items using the existing API
 - Website 0.4.7 candidate: `artifacts/AstatRadon-Website-0.4.7-candidate.zip`, SHA-256 `28C90CDE47FE1EBAFD71A18A4BE16D089EE8BCC5B50D0D9133D0A1668D6E3DCC`. `/intelligence/` is canonical and `/map/` redirects.
 - Preserved separate 0.4.6 build41 archive: `artifacts/AstatRadon-0.4.6-build41.zip`, SHA-256 `99033FFDBCD210277C916D0003D643A4BF3BFE820E368C727ACB5FC38C7A9012`. Restored the previous build40 package archive from `artifacts/portable-community-0-4-6-build40/AstatRadon`; reconstructed ZIP SHA-256 `A71696FA354460FAE52BAAC11E8FF525CA975D71F4D6EFB8E317BB5AD28ED378`.
 - Remaining scope: continue mapping the task sections to current site/Desktop sources, implement remaining gaps, then prepare test-backend and production backup/rollback only at the release gate. ThreatFox/URLhaus stay `API Required` until server keys are provisioned. Production is unchanged. No test suite or screen was used.
+
+
+## Current local candidate · 0.4.8 build43 · 2026-11-29
+
+- Desktop source/package includes the current shared backend and existing native community features. Portable release build completed: `artifacts/AstatRadon-0.4.8-win-x64.zip`, SHA-256 `F9EBF9EAEBA66094516BBA9635DDB9D4702703271C44CC36B2C67CD99C683F07`. Desktop shortcut and taskbar pin target the build43 launcher.
+- Website candidate: `artifacts/AstatRadon-Website-0.4.8-candidate.zip`, SHA-256 `F1D03B5E20F8E8F724D89361FC367E6D97B20B3141BDD99A4F7C33221A536E9F`. Includes canonical `/intelligence/`, `/achievements/`, live homepage feeds when routes exist, and extended `/forum/`.
+- Forum uses shared PostgreSQL records, nine named categories, legacy category reads, tags, per-account usefulness votes, quote replies, bounded safe Markdown, subscriptions/reports and existing staff moderation endpoints. Achievement catalog reads the existing server catalog; awards remain server-granted.
+- Additive migration creates the topic-tag column and vote table; production migration was not applied. No tests/screen used. Production remains unchanged.
+- Remaining plan items should continue in focused slices. ThreatFox/URLhaus are still API Required until server keys are provisioned.

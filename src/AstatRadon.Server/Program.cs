@@ -228,6 +228,9 @@ if (args.Contains("--migrate"))
             title text NOT NULL CHECK(length(title) BETWEEN 4 AND 140), body text NOT NULL CHECK(length(body) BETWEEN 1 AND 12000),
             pinned boolean NOT NULL DEFAULT false, locked boolean NOT NULL DEFAULT false, deleted_at timestamptz,
             created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+        ALTER TABLE astatradon.forum_topics DROP CONSTRAINT IF EXISTS forum_topics_category_check;
+        ALTER TABLE astatradon.forum_topics ADD CONSTRAINT forum_topics_category_check CHECK(category IN ('General','OSINT Research','Red Team','Blue Team','Digital Forensics','Programming','Tool Requests','Bug Reports','Showcase','Research','Questions','Tools','Security','Community'));
+        ALTER TABLE astatradon.forum_topics ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}';
         CREATE TABLE IF NOT EXISTS astatradon.forum_posts (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, topic bigint NOT NULL REFERENCES astatradon.forum_topics(id) ON DELETE CASCADE,
             author uuid NOT NULL REFERENCES astatradon.accounts(id), body text NOT NULL CHECK(length(body) BETWEEN 1 AND 8000),
@@ -242,6 +245,10 @@ if (args.Contains("--migrate"))
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, reporter uuid NOT NULL REFERENCES astatradon.accounts(id),
             topic bigint NOT NULL REFERENCES astatradon.forum_topics(id) ON DELETE CASCADE, reason text NOT NULL CHECK(length(reason) BETWEEN 3 AND 500),
             created_at timestamptz NOT NULL DEFAULT now(), resolved_by uuid REFERENCES astatradon.accounts(id), resolved_at timestamptz);
+        CREATE TABLE IF NOT EXISTS astatradon.forum_votes (
+            topic bigint NOT NULL REFERENCES astatradon.forum_topics(id) ON DELETE CASCADE,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            helpful boolean NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(topic,account));
         CREATE TABLE IF NOT EXISTS astatradon.roadmap_items (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, title text NOT NULL CHECK(length(title) BETWEEN 3 AND 140),
             description text NOT NULL CHECK(length(description) BETWEEN 1 AND 2000), category text NOT NULL CHECK(length(category) BETWEEN 2 AND 50),
