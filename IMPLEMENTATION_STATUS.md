@@ -4,9 +4,9 @@ Updated: 2026-11-29
 
 ## Latest local checkpoint · 2026-11-29 · 0.4.28
 
-- Community Identity now lets users clear either avatar or banner with the existing shared profile API; leaving remove controls unchecked preserves current images. Website candidate SHA-256 AE9E7146F5C00506FA2B67D6B3191BD23AFB0EF2D1673816CB7CA0610AE1F229. Production unchanged; tests/screen review not run.
+- Community Identity now lets users clear either avatar or banner with the existing shared profile API; leaving remove controls unchecked preserves current images. Website candidate SHA-256 5DBCAD35E5C5D0626392FA1347A1E96CFC49404E7A064F0D7EF29000D6712074. Production unchanged; tests/screen review not run.
 
-- API URL normalization applies immediately in the Settings dialog and on startup: the official host's legacy /api suffix is saved as the root route. HTTP 404 now explains that the API route/base address must be corrected. Desktop ZIP SHA-256 15A303E52C90280CDD5CA2B6D5CA21452F9203D17F3BDC62D71459F73383F78A; website candidate SHA-256 AE9E7146F5C00506FA2B67D6B3191BD23AFB0EF2D1673816CB7CA0610AE1F229. Desktop shortcut and existing taskbar pin target build62.
+- API URL normalization applies immediately in the Settings dialog and on startup: the official host's legacy /api suffix is saved as the root route. HTTP 404 now explains that the API route/base address must be corrected. Desktop ZIP SHA-256 15A303E52C90280CDD5CA2B6D5CA21452F9203D17F3BDC62D71459F73383F78A; website candidate SHA-256 5DBCAD35E5C5D0626392FA1347A1E96CFC49404E7A064F0D7EF29000D6712074. Desktop shortcut and existing taskbar pin target build62.
 - Release builds succeeded. No test suites or screen review per instruction. Production unchanged; remaining implementation and release gates are open.
 
 ## Latest local checkpoint · 2026-11-29 · 0.4.27

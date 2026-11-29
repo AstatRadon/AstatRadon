@@ -1,12 +1,16 @@
 # Changelog
 
+## 2026-11-29 · Web profile upload limit · 0.4.28
+
+- Set the web banner file limit to 1 MB to account for base64 expansion within the existing server limit (1.4 MB encoded). This matches Desktop's cap and prevents uploads accepted by the picker but rejected by the API. Updated website candidate SHA-256 5DBCAD35E5C5D0626392FA1347A1E96CFC49404E7A064F0D7EF29000D6712074. No tests or screen review; production unchanged.
+
 ## 2026-11-29 · Profile image removal · 0.4.28 website candidate
 
-- Community Identity now supports clearing either the avatar or banner through the existing profile endpoint; leaving both controls off preserves current media. Candidate rebuilt; SHA-256 AE9E7146F5C00506FA2B67D6B3191BD23AFB0EF2D1673816CB7CA0610AE1F229. No tests or screen review; production unchanged.
+- Community Identity now supports clearing either the avatar or banner through the existing profile endpoint; leaving both controls off preserves current media. Candidate rebuilt; SHA-256 5DBCAD35E5C5D0626392FA1347A1E96CFC49404E7A064F0D7EF29000D6712074. No tests or screen review; production unchanged.
 
 ## 2026-11-29 · API address normalization · 0.4.28
 
-- API address entered in Settings and the saved setting both normalize the official host's legacy /api suffix to the live root route. HTTP 404 now gives an actionable endpoint message. Desktop SHA-256: 15A303E52C90280CDD5CA2B6D5CA21452F9203D17F3BDC62D71459F73383F78A; Website candidate SHA-256: AE9E7146F5C00506FA2B67D6B3191BD23AFB0EF2D1673816CB7CA0610AE1F229. Shortcut/taskbar pin target build62.
+- API address entered in Settings and the saved setting both normalize the official host's legacy /api suffix to the live root route. HTTP 404 now gives an actionable endpoint message. Desktop SHA-256: 15A303E52C90280CDD5CA2B6D5CA21452F9203D17F3BDC62D71459F73383F78A; Website candidate SHA-256: 5DBCAD35E5C5D0626392FA1347A1E96CFC49404E7A064F0D7EF29000D6712074. Shortcut/taskbar pin target build62.
 - Release builds succeeded; tests/screen review not run; production unchanged.
 
 
