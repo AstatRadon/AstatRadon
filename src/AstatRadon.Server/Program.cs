@@ -22,7 +22,8 @@ builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.W
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
 builder.Services.AddMemoryCache();
-builder.Services.AddHttpClient("NvdIntel",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.3.9 public-intelligence-client");});
+builder.Services.AddHttpClient("NvdIntel",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.0 public-intelligence-client");});
+builder.Services.AddHttpClient("CisaKev",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.1 public-intelligence-client");});
 var app = builder.Build();
 var connection = cfg.GetConnectionString("Accounts");
 await using var db = string.IsNullOrWhiteSpace(connection) ? null : NpgsqlDataSource.Create(connection);
@@ -318,7 +319,29 @@ app.MapGet("/intel/cve",async(string? q,IMemoryCache cache,IHttpClientFactory cl
     }
     catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
 });
-using var assemblyStream = File.OpenRead(typeof(Program).Assembly.Location);
+app.MapGet("/intel/kev",async(string? q,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+{
+    var query=(q??"").Trim();if(query.Length>120||query.Any(char.IsControl))return Results.BadRequest(new{message="Search query must be at most 120 characters."});var key="cisa:kev:"+(query.Length==0?"latest":query.ToUpperInvariant());if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
+    try
+    {
+        using var response=await clients.CreateClient("CisaKev").GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",ct);
+        if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==System.Net.HttpStatusCode.TooManyRequests?429:503);
+        if(response.Content.Headers.ContentLength is >5_000_000)return Results.StatusCode(502);
+        await using var stream=await response.Content.ReadAsStreamAsync(ct);using var json=await JsonDocument.ParseAsync(stream,new JsonDocumentOptions{MaxDepth=32},ct);
+        if(!json.RootElement.TryGetProperty("vulnerabilities",out var records)||records.ValueKind!=JsonValueKind.Array)return Results.StatusCode(502);
+        var results=records.EnumerateArray().Select(item=>new
+        {
+            id=Read(item,"cveID"),vendor=Read(item,"vendorProject"),product=Read(item,"product"),
+            vulnerability=Read(item,"vulnerabilityName"),published=Read(item,"dateAdded"),
+            description=Read(item,"shortDescription"),dueDate=Read(item,"dueDate"),
+            ransomware=Read(item,"knownRansomwareCampaignUse"),source="CISA KEV"
+        }).Where(x=>!string.IsNullOrWhiteSpace(x.id)).Where(x=>query.Length==0||new[]{x.id,x.vendor,x.product,x.vulnerability,x.description}.Any(value=>value?.Contains(query,StringComparison.OrdinalIgnoreCase)==true)).OrderByDescending(x=>x.published).Take(30).ToArray();
+        var payload=JsonSerializer.SerializeToElement(new{source="CISA Known Exploited Vulnerabilities Catalog",updatedAt=DateTimeOffset.UtcNow,results});
+        cache.Set(key,payload,new MemoryCacheEntryOptions{AbsoluteExpirationRelativeToNow=TimeSpan.FromHours(1),Size=1});return Results.Ok(payload);
+    }
+    catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
+    static string? Read(JsonElement item,string name)=>item.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?value.GetString():null;
+});using var assemblyStream = File.OpenRead(typeof(Program).Assembly.Location);
 var buildHash = Convert.ToHexString(SHA256.HashData(assemblyStream));
 assemblyStream.Close();
 app.MapGet("/health", async () =>
@@ -1046,6 +1069,8 @@ async Task<bool> SendPasswordReset(string address,string token,string code,Cance
 record Confirmation(string Token,string? Code);
 
 public partial class Program { }
+
+
 
 
 
