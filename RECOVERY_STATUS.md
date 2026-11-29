@@ -165,3 +165,6 @@ Native Identity now edits profile fields and per-field visibility in one dialog 
 
 ## Resume · local 0.4.56
 The Website Achievements catalog now draws a unique, accessible SVG mark for each of the ten server catalog achievement codes, within the existing technological hexagon and rarity palette. Desktop/API, Website, and server-preparation hashes are in CHANGELOG.md; shortcuts target 0.4.56. Build completed; tests/screens were not used. Production remains unchanged.
+
+## Resume · local 0.4.57
+Homepage workspace preview is interactive across seven product sections; its Arsenal panel performs JSON, SHA-256, Base64 and URL parsing locally and labels all sample content as demo. Desktop/API, Website, and server-preparation candidates are recorded in CHANGELOG.md; shortcuts target 0.4.57. Build completed, tests/screens not used; production unchanged.

@@ -1,5 +1,13 @@
 # Публикация основного сайта
 
+## Локальный кандидат 0.4.57 · 2026-11-29
+
+- Статичный homepage preview заменён интерактивными демонстрационными разделами; локальный Arsenal пример выполняет JSON, SHA-256, Base64 и разбор URL без сетевой передачи.
+- Desktop/API SHA-256: `906AB624A8EDC15E3072653769F1DDD2A59FD98636A8F43C3D7891795C85DC72`.
+- Website SHA-256: `A0A59202B21944C88BF2C51D9883C746927AB5BEC030675CA10975C6FA70D26D`.
+- Server preparation ZIP SHA-256: `85D60A191F9CC0C763ED96A2F405BA3FAC927F0B01F9AB3A3C45379BAA608D50`.
+- Local-only release candidate; tests/screens and production deployment were not performed.
+
 ## Локальный кандидат 0.4.56 · 2026-11-29
 
 - В каталоге Achievements созданы отдельные технологические SVG-значки для каждой из десяти наград серверного каталога; сохранены форма шестиугольника, цвет редкости и доступные подписи.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · Interactive homepage workspace demo · 0.4.57
+
+- Replaced the static homepage workspace mock with interactive previews for Workspace, Arsenal, Investigations, Nexus, Dispatch, Identity and Academy. Sample cards are labeled as demo examples. Arsenal runs JSON formatting, SHA-256, Base64 and URL parsing locally in the browser; input is capped and no data is sent or stored.
+- Desktop/API archive SHA-256 `906AB624A8EDC15E3072653769F1DDD2A59FD98636A8F43C3D7891795C85DC72`; Website candidate SHA-256 `A0A59202B21944C88BF2C51D9883C746927AB5BEC030675CA10975C6FA70D26D`; server-preparation ZIP SHA-256 `85D60A191F9CC0C763ED96A2F405BA3FAC927F0B01F9AB3A3C45379BAA608D50`.
+- Desktop and taskbar shortcuts target 0.4.57. Release build completed; no tests/screens were run. Production remains unchanged.
+
 ## 2026-11-29 · Unique SVG Achievement badges · 0.4.56
 
 - Replaced the shared initials badge art in the Website Achievements catalog with individual SVG marks for all ten server catalog codes: trace, network, code, shield, ghost, early access, bug, investigation, veteran, and founder. Hexagon silhouette, rarity color, accessible SVG labels and the authoritative server catalog remain in place.
