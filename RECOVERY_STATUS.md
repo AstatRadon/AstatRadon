@@ -135,3 +135,6 @@ The native WinUI app now displays the same server-backed Moderation queue as Con
 
 ## Resume · local 0.4.45
 Nexus now has a role-checked SSE event stream backed by the existing API and database. The WinUI client reconnects automatically and uses 30-second polling as fallback. Local Desktop, Website and API candidates are recorded in CHANGELOG.md; shortcuts now point to 0.4.45. Production is unchanged, so the event stream is not yet live there. Continue the remaining original requirements; release gates remain pending.
+
+## Resume · local 0.4.46
+Nexus SSE now rechecks live session/channel access on each message event and keepalive. Candidate hashes are in CHANGELOG.md; Desktop shortcut and taskbar link target 0.4.46. Production remains unchanged, and the goal continues with remaining implementation and gated release work.

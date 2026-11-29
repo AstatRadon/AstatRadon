@@ -338,3 +338,7 @@ Continue the remaining ASTAT Intelligence Evolution items using the existing API
 - Added authenticated per-channel SSE notifications to the shared API. Native Desktop reloads server-authoritative history on message create/edit/delete/pin events, reconnects with bounded backoff, and keeps periodic polling as a fallback. Events contain message IDs only.
 - Desktop/API build completed. Website and server release candidates are prepared locally; hashes and runbook are in `CHANGELOG.md` and `docs/PRODUCTION_RELEASE_0.4.45.md`. Desktop shortcut and taskbar target 0.4.45.
 - No tests/screens or production changes. Real-time events become available to users only after the matching server release passes its integration and approval gates.
+
+## 0.4.46 · session-aware Nexus stream
+
+The SSE endpoint now revalidates session and channel permissions for each event and keepalive, disconnecting revoked/downgraded accounts. Desktop/API, Website and server-preparation candidates were rebuilt; hashes are recorded in `CHANGELOG.md`. The Desktop shortcut and taskbar pin target 0.4.46. Tests/screens and production release were not performed.

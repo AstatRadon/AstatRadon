@@ -295,8 +295,14 @@ internal static class CommunityEndpoints
             ctx.Response.StatusCode = StatusCodes.Status200OK;
             ctx.Response.ContentType = "text/event-stream; charset=utf-8";
             ctx.Response.Headers.CacheControl = "no-store";
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
             ctx.Response.Headers["X-Accel-Buffering"] = "no";
             using var subscription = events.Subscribe(channel);
+            async Task<bool> SessionCanStillReadAsync()
+            {
+                var currentActor = await Actor(db, ctx, ct);
+                return currentActor is not null && await CanRead(db, channel, EffectiveRole(currentActor.Value.Id, currentActor.Value.Role, ownerAccountId), ct);
+            }
             await ctx.Response.WriteAsync("retry: 5000\n\n", ct);
             await ctx.Response.Body.FlushAsync(ct);
             while (!ct.IsCancellationRequested)
@@ -306,10 +312,12 @@ internal static class CommunityEndpoints
                 try
                 {
                     var messageId = await subscription.Reader.ReadAsync(wait.Token);
+                    if (!await SessionCanStillReadAsync()) break;
                     await ctx.Response.WriteAsync($"event: message\ndata: {messageId}\n\n", ct);
                 }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
+                    if (!await SessionCanStillReadAsync()) break;
                     await ctx.Response.WriteAsync(": keepalive\n\n", ct);
                 }
                 await ctx.Response.Body.FlushAsync(ct);

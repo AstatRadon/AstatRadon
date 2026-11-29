@@ -434,3 +434,9 @@
 - Desktop/API archive `artifacts/AstatRadon-0.4.45-win-x64.zip`, SHA-256 `0D1DF2B6B6D5DF02D94F6FE123C0FF2AA30AB76EB454956FEC937F61BFEDD130`; Website candidate `artifacts/AstatRadon-Website-0.4.45-candidate.zip`, SHA-256 `57BA69F0B0C81CB97C889491FB60B0BBF76A4AA16F98B57E3F8476DB1226ED0C`; server preparation bundle `artifacts/AstatRadon-Server-Release-0.4.45-preparation.zip`, SHA-256 `662AB32BD8492602EB3B43FE729DCC575A4C3BA7B5236B7DB606D400622F111D`.
 - Desktop and API release builds completed. Existing Desktop shortcut and taskbar pin target 0.4.45. Tests and screen interaction were not run. Production was not contacted or changed; the current production API therefore does not yet expose this local SSE route.
 
+
+## 0.4.46 · session-aware Nexus stream · local candidate
+
+- Hardened the 0.4.45 Nexus SSE stream: the backend revalidates the account session and current channel permission before delivering every message invalidation and every 15-second keepalive. Revoked or downgraded sessions are disconnected; no message bodies or private account fields are pushed.
+- Desktop/API archive SHA-256 `B2A9F0D282E548E4DFB4EA950D778C0677054511E099CF59AA13A1CD5D10998E`; Website candidate SHA-256 `9F57D8EB149F8A5CCC441B52A12241D52CD3B56FAA33CD9851B8C559743A4E72`; server-preparation package SHA-256 `92BAC34E67D9FA81B8793A5DCC482592866EFBD6AA459252E0B44ACD45A1CC37`.
+- Build completed; Desktop shortcut and taskbar pin now target 0.4.46. No tests/screens or production changes. The production API has not received this stream route.

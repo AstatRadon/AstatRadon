@@ -103,3 +103,11 @@ API можно остановить командой `systemctl disable --now as
 - Server preparation ZIP SHA-256: `662AB32BD8492602EB3B43FE729DCC575A4C3BA7B5236B7DB606D400622F111D`.
 - Пакет локальный; production не подключался и не обновлялся. Тесты/экран не использовались.
 
+
+## Локальный кандидат 0.4.46 · 2026-11-29
+
+- SSE Nexus перепроверяет действительность сессии и доступ к каналу перед отправкой событий и keepalive; прекращает поток после отзыва сессии или прав.
+- Desktop/API SHA-256: `B2A9F0D282E548E4DFB4EA950D778C0677054511E099CF59AA13A1CD5D10998E`.
+- Website candidate SHA-256: `9F57D8EB149F8A5CCC441B52A12241D52CD3B56FAA33CD9851B8C559743A4E72`.
+- Server preparation ZIP SHA-256: `92BAC34E67D9FA81B8793A5DCC482592866EFBD6AA459252E0B44ACD45A1CC37`.
+- Только локальные кандидаты; тесты/экран и production не использовались.
