@@ -5,7 +5,7 @@ Updated: 2026-11-29
 ## Latest local checkpoint · 2026-11-29 · 0.4.19
 
 - Tracked the existing Control Center HTML/CSS/JS as website source by copying from `dist/` into new `src/control/`; `dist/` itself was left untouched. The existing console now lists both chat and Forum reports, provides audited close-with-reason actions and refreshes the queue. The chat API list uses the persistent effective role and now excludes resolved reports.
-- Built Desktop `artifacts/AstatRadon-0.4.19-win-x64.zip` (SHA-256 `E45097327EA05B4C85E379564395F2B4FD9D13A1A30FE82106D68A878447B47F`) and Website candidate `artifacts/AstatRadon-Website-0.4.19-candidate.zip` (SHA-256 `72224C3D86BAD3214A977FE4BB851A419C1E754D674784901FBAE1D38C3943AD`). Shortcut/taskbar pin target build55. Build succeeded; tests and screen review were not performed.
+- Built Desktop `artifacts/AstatRadon-0.4.19-win-x64.zip` (SHA-256 `E45097327EA05B4C85E379564395F2B4FD9D13A1A30FE82106D68A878447B47F`) and Website candidate `artifacts/AstatRadon-Website-0.4.19-candidate.zip` (SHA-256 `F120B027B860AA73A228B2208F1267BE0965A70574ECA2FAAFDEBDA4370DE438`). Shortcut/taskbar pin target build55. Build succeeded; tests and screen review were not performed.
 - Production remains unchanged. The migration and API require isolated database integration before deployment.
 ## Latest local checkpoint · 2026-11-29 · 0.4.18
 
