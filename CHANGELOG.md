@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29 · Native Identity media removal · 0.4.29
+
+- Added Owner-of-profile avatar and banner removal controls to WinUI Identity. The confirmation dialog precedes an update through the existing profile endpoint, preserving the other media and privacy settings. Desktop SHA-256 D4CBA41C3F48BD53AAF97F790C4E5312E180EC833BF25475E18A133BA77FBB09; Website candidate SHA-256 117C8F74B6ECEF1B16CD6136EFB6A5458485B844385135B0CB82AC0D5B81AC10. Shortcut/taskbar pin target build62.
+- Release build succeeded. Tests/screen review not run; production unchanged.
+
 ## 2026-11-29 · Web profile upload limit · 0.4.28
 
 - Set the web banner file limit to 1 MB to account for base64 expansion within the existing server limit (1.4 MB encoded). This matches Desktop's cap and prevents uploads accepted by the picker but rejected by the API. Updated website candidate SHA-256 5DBCAD35E5C5D0626392FA1347A1E96CFC49404E7A064F0D7EF29000D6712074. No tests or screen review; production unchanged.

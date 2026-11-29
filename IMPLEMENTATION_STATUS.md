@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.29
+
+- Native WinUI Identity now includes confirmed removal actions for the account avatar and banner, using the shared profile API and preserving the other image. Built Desktop ZIP SHA-256 D4CBA41C3F48BD53AAF97F790C4E5312E180EC833BF25475E18A133BA77FBB09; Website candidate SHA-256 117C8F74B6ECEF1B16CD6136EFB6A5458485B844385135B0CB82AC0D5B81AC10. Desktop shortcut and existing taskbar pin target build62.
+- Build succeeded. No test suite or screen review; production unchanged. Remaining scope and integration/release gates remain open.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.28
 
 - Community Identity now lets users clear either avatar or banner with the existing shared profile API; leaving remove controls unchecked preserves current images. Website candidate SHA-256 5DBCAD35E5C5D0626392FA1347A1E96CFC49404E7A064F0D7EF29000D6712074. Production unchanged; tests/screen review not run.

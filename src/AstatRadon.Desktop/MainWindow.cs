@@ -882,6 +882,8 @@ public sealed class MainWindow : Window
                 var images = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 images.Children.Add(Button("Загрузить аватар", async () => await UpdateProfileImageAsync(p, false)));
                 images.Children.Add(Button("Загрузить баннер", async () => await UpdateProfileImageAsync(p, true)));
+                images.Children.Add(Button("Удалить аватар", async () => await ClearProfileImageAsync(p, false)));
+                images.Children.Add(Button("Удалить баннер", async () => await ClearProfileImageAsync(p, true)));
                 body.Children.Add(images);
             }
             if (p.Level is null && (p.Achievements is null || p.Achievements.Length == 0)) Card("Уровень и достижения", "Поля скрыты владельцем профиля или пока не подтверждены сервером.");
@@ -910,6 +912,25 @@ public sealed class MainWindow : Window
             status.Text = banner ? "Баннер профиля обновлён" : "Аватар профиля обновлён"; RenderPage();
         }
         catch (Exception ex) { status.Text = "Изображение профиля: " + Safe(ex.Message); }
+    }
+    private async Task ClearProfileImageAsync(PublicProfileDto p, bool banner)
+    {
+        var answer = await new ContentDialog
+        {
+            Title = banner ? "Удалить баннер профиля?" : "Удалить аватар профиля?",
+            Content = "Изображение будет удалено из общего профиля сайта и приложения.",
+            PrimaryButtonText = "Удалить",
+            CloseButtonText = "Отмена",
+            XamlRoot = Content.XamlRoot
+        }.ShowAsync();
+        if (answer != ContentDialogResult.Primary) return;
+        try
+        {
+            await api.UpdateProfileAsync(new ProfileWriteRequest(p.DisplayName, p.About, p.Specialization, p.Skills, p.Languages, p.OperatingSystems, p.Interests, p.Github, p.Experience, banner ? p.AvatarData : null, p.Visibility ?? new Dictionary<string, bool>(), banner ? null : p.BannerData));
+            status.Text = banner ? "Баннер удалён из общего профиля" : "Аватар удалён из общего профиля";
+            RenderPage();
+        }
+        catch (Exception ex) { status.Text = "Удаление изображения: " + Explain(ex); }
     }
     private async Task<string?> PickProfileImageAsync(int maxBytes)
     {
