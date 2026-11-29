@@ -2,7 +2,7 @@
 
 ## 2026-11-29 · Website Intelligence feeds · 0.4.1 draft
 
-- Added local-first browser tools for DNS over HTTPS (Cloudflare), public IP routing/ASN intelligence (RIPEstat), and NIST NVD CVE search through a fixed-host backend proxy.
+- Added local-first browser tools for DNS over HTTPS (Cloudflare), public IP routing/ASN intelligence (RIPEstat), privacy-filtered RDAP domain lookup, and NIST NVD CVE search through a fixed-host backend proxy.
 - Added a separate Intelligence Map feed combining NIST NVD and official CISA KEV, with source and severity filters, bounded search, cache/status indicators, and no inferred geolocation.
 - Built `artifacts/AstatRadon-0.4.1-win-x64.zip`, SHA-256 `3A2190B911F4A1DB8A9C618696E63D661947362803845991AD304124F41830C8`; updated the one Desktop shortcut and existing taskbar pin. Build succeeded; no tests or UI checks were run. `dist/` and production were not changed.
 
@@ -186,6 +186,7 @@
 
 - Fixed Gateway API base URL to match the production reverse proxy: auth uses /auth/; only health uses /api/health.
 - Rebuilt the launcher, regenerated the portable release and website download manifest.
+
 
 
 
