@@ -40,7 +40,7 @@ Owner задаётся через защищённый серверный пар
 - Desktop Community views live in the native WinUI 3 app; keep using the shared `AccountClient`, backend routes, and existing SQLite local store.
 - `scripts/Build-PortableRelease.ps1` now publishes `src/AstatRadon.Desktop` as a self-contained win-x64 client and writes a package-specific dependency manifest. Never copy the decompiled client over this source-built client.
 - Release 0.3.9 is the current local draft package only. Do not upload the ZIP or publish the site until the production release gate is met.
-- The 0.4.1 package adds CISA KEV and NIST NVD public feeds; package SHA-256 `3A2190B911F4A1DB8A9C618696E63D661947362803845991AD304124F41830C8`. Website source commits remain separate; `dist/` and production are unchanged.
+- The 0.4.3 package adds native RDAP, Certificate Transparency and CISA KEV tools; package SHA-256 `3989AAE61C364F216AAD1889D261CCE27940D44048B20B069729F3FCAEC256D7`. Website source commits remain separate; `dist/` and production are unchanged.
 - The production Nexus 500 was traced to `Results.Forbid()` without registered authentication services; role visibility was also inverted. Both are fixed in source and covered by `scripts/Test-CommunityApi.ps1` on isolated local PostgreSQL. Production remains on its old release until the production gate is met.
 - Owner-only platform/news operations and the Owner channel bypass check both the Owner role and persistent account UUID. Support ticket/message storage and endpoints use the existing PostgreSQL accounts; regular accounts can read only their tickets, while staff role checks and Audit Logs protect queue operations.
 - Native WinUI and public `/support/` now use the shared ticket routes. Website sign-in uses the existing account API and stores the short-lived session only in `sessionStorage`.
@@ -49,6 +49,8 @@ Owner задаётся через защищённый серверный пар
 - Website preview work may use `node scripts/Preview-Website.mjs`; it binds to `127.0.0.1` only. Source changes belong in the nested website repository and must not be copied to `dist` until release preparation is approved and verified.
 - Academy starter material is deliberately local-only: browser progress is not XP, server achievements or account synchronization. Keep those labels clear until backed by authenticated APIs and additive migrations.
 - Browser-only tools must keep sensitive inputs local. Routes that need backend data must use current authenticated APIs, and unavailable data stays `Unknown`, `API Required`, or `Planned`.
+
+
 
 
 

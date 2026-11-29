@@ -3,7 +3,7 @@
 Updated: 2026-11-29
 
 ## Latest local checkpoint · 2026-11-29
-- Website Arsenal includes local-first DNS/IP/CVE tools plus a privacy-filtered public RDAP domain lookup. DNS uses Cloudflare DoH after public-domain validation; IP intelligence uses RIPEstat routing/ASN data and rejects private/reserved IPv4 ranges; CVE queries use fixed-host NIST NVD and CISA KEV proxies with bounded input, timeouts, response caps, caching and rate limiting. The Intelligence Map shows NVD and CISA records separately, with severity/source filters and no inferred geolocation. Website source lives in `sites/astatradon/src`; production and `dist/` remain untouched. Desktop/server package 0.4.1 built successfully, SHA-256 `3A2190B911F4A1DB8A9C618696E63D661947362803845991AD304124F41830C8`; existing desktop and taskbar shortcuts point to it. No tests or UI checks were run per instruction.
+- Website Arsenal includes local-first DNS/IP/CVE tools plus a privacy-filtered public RDAP domain lookup. DNS uses Cloudflare DoH after public-domain validation; IP intelligence uses RIPEstat routing/ASN data and rejects private/reserved IPv4 ranges; CVE queries use fixed-host NIST NVD and CISA KEV proxies with bounded input, timeouts, response caps, caching and rate limiting. The Intelligence Map shows NVD and CISA records separately, with severity/source filters and no inferred geolocation. Website source lives in `sites/astatradon/src`; production and `dist/` remain untouched. Website browser Arsenal now also includes a crt.sh Certificate Transparency search through a fixed-host backend proxy; domain input is validated, DNS SAN names are limited to the queried domain, and contact data is omitted. Built `artifacts/AstatRadon-0.4.2-win-x64.zip`, SHA-256 `EB8D742E513567FFA6F3EB387EB0C519385DE1F9DEC39CDA0153C6522486585B`; the existing Desktop shortcut and taskbar pin target the new launcher. No tests or UI checks were run. Production site and `dist/` were not changed.; existing desktop and taskbar shortcuts point to it. No tests or UI checks were run per instruction.
 
 - Added three safe offline CTF simulations at Easy/Medium/Hard. Existing account backend validates submissions; unique completion records and transactionally inserted XP ledger events prevent repeats. Awards are 100/250/500 XP. Shared challenge JSON drives Website Academy and native WinUI. Updated the isolated API suite for CTF, Rank boundaries, XP history and privacy but did not run it. Built `artifacts/AstatRadon-0.3.9-win-x64.zip`, SHA-256 `6A60903901FCE82936A97C306667908B8EB86497A51DE23AE680C4676C15D55D`; Desktop shortcut and taskbar pin target the new launcher. Production still needs the additive CTF/XP schema and API release.
 - ASTAT Rank now follows 100 XP/level, ranks Recruit–Legend, and server-confirmed course awards of 25 XP for the lesson plus 50 XP for a correct quiz. Added an idempotent PostgreSQL XP ledger, private history endpoint and authenticated leaderboard that honors profile achievement visibility. A one-time additive migration normalizes the prior course award scale and records those completed courses in the ledger. Website Academy and native Desktop show Rank, progress, history and leaderboard. Built `artifacts/AstatRadon-0.3.8-win-x64.zip`, SHA-256 `D130F73B47C8D4E0CF0E86AA226A9D0B2A6D9CF823AA377B509DEB17CA34D176`; Desktop shortcut and existing taskbar pin target it. Release build succeeded; API integration suite was not run for the XP change. Production has not received the routes/migration.
@@ -75,6 +75,10 @@ Updated: 2026-11-29
 ## Resume point
 
 Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native draft is 0.3.9 with shared Rank and simulation-only CTF challenges. Remaining: complete any remaining Desktop/API criteria and prepare production schema/API/site release with backups and rollback. API integration tests updated but not run; no GUI/screen used. Production remains unchanged.
+
+
+
+
 
 
 

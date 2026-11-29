@@ -1,10 +1,11 @@
 # Changelog
 
-## 2026-11-29 · Website Intelligence feeds · 0.4.1 draft
+## 2026-11-29 · Native + Website Intelligence feeds · 0.4.3 draft
 
-- Added local-first browser tools for DNS over HTTPS (Cloudflare), public IP routing/ASN intelligence (RIPEstat), privacy-filtered RDAP domain lookup, and NIST NVD CVE search through a fixed-host backend proxy.
+- Added local-first browser tools for DNS over HTTPS (Cloudflare), public IP routing/ASN intelligence (RIPEstat), privacy-filtered RDAP domain lookup, fixed-host Certificate Transparency search (DNS names only), and NIST NVD CVE search through a fixed-host backend proxy.
 - Added a separate Intelligence Map feed combining NIST NVD and official CISA KEV, with source and severity filters, bounded search, cache/status indicators, and no inferred geolocation.
-- Built `artifacts/AstatRadon-0.4.1-win-x64.zip`, SHA-256 `3A2190B911F4A1DB8A9C618696E63D661947362803845991AD304124F41830C8`; updated the one Desktop shortcut and existing taskbar pin. Build succeeded; no tests or UI checks were run. `dist/` and production were not changed.
+- Added native WinUI RDAP, crt.sh Certificate Transparency, and CISA KEV lookups; personal contact fields are excluded and CT output is restricted to DNS names matching the queried domain.
+- Built `artifacts/AstatRadon-0.4.3-win-x64.zip`, SHA-256 `3989AAE61C364F216AAD1889D261CCE27940D44048B20B069729F3FCAEC256D7`; updated the one Desktop shortcut and existing taskbar pin. Build succeeded; no tests or UI checks were run. `dist/` and production were not changed.
 
 ## 2026-11-29 · Isolated CTF challenges · 0.3.9 draft
 
@@ -186,6 +187,10 @@
 
 - Fixed Gateway API base URL to match the production reverse proxy: auth uses /auth/; only health uses /api/health.
 - Rebuilt the launcher, regenerated the portable release and website download manifest.
+
+
+
+
 
 
 

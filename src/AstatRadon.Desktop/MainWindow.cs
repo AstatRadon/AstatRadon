@@ -541,12 +541,12 @@ public sealed class MainWindow : Window
         var output = new TextBox { PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; body.Children.Add(output);
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
         {
-            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · локальный анализ", "recon.ip", "Установлено"), ("ASN Lookup", null, "Coming Soon"), ("RDAP / WHOIS", null, "Coming Soon"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search", null, "API Required"), ("Public Profile Research", null, "Coming Soon"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
+            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · локальный анализ", "recon.ip", "Установлено"), ("ASN Lookup", null, "Coming Soon"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh", "cert.search", "Установлено · CT"), ("Public Profile Research", null, "Coming Soon"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
             ["Digital Investigations"] = [("Case Manager", null, "Coming Soon"), ("Evidence Vault", null, "Coming Soon"), ("Link Graph", null, "Coming Soon"), ("Timeline Builder", null, "Coming Soon"), ("Entity Manager", null, "Coming Soon"), ("Research Notes", null, "Coming Soon"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
             ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit", null, "Coming Soon"), ("Ping Monitor", null, "Coming Soon"), ("Traceroute", null, "Coming Soon"), ("Service Inspector", null, "Coming Soon")],
             ["Web Security"] = [("HTTP Inspector", null, "Coming Soon"), ("Security Headers", "headers.inspect", "Установлено · ручной ввод"), ("TLS Inspector", null, "Coming Soon"), ("Cookie Analyzer", "cookies.inspect", "Установлено · ручной ввод"), ("URL Analyzer", "url.inspect", "Установлено"), ("Web Configuration Audit", null, "Coming Soon")],
             ["Digital Forensics"] = [("File Hash Analyzer · SHA-256", "file.hash", "Установлено"), ("File Signature Inspector", "file.signature", "Установлено"), ("EXIF Inspector · JPEG", "file.exif", "Установлено"), ("Log Analyzer", "analyze", "Установлено"), ("Evidence Verification", "file.hash", "Установлено")],
-            ["Threat Intelligence"] = [("IOC Lookup", null, "API Required"), ("IP Reputation", null, "API Required"), ("Domain Reputation", null, "API Required"), ("URL Reputation", null, "API Required"), ("Hash Reputation", null, "API Required"), ("CVE Explorer · NVD", "cve.search", "Установлено · NVD"), ("Threat Feed Viewer", null, "API Required")],
+            ["Threat Intelligence"] = [("IOC Lookup", null, "API Required"), ("IP Reputation", null, "API Required"), ("Domain Reputation", null, "API Required"), ("URL Reputation", null, "API Required"), ("Hash Reputation", null, "API Required"), ("CVE Explorer · NVD", "cve.search", "Установлено · NVD"), ("Threat Feed Viewer · CISA KEV", "kev.feed", "Установлено · CISA")],
             ["Cryptography"] = [("Password Generator · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Base64 Encode", "base64.encode", "Установлено"), ("Base64 Decode", "base64.decode", "Установлено"), ("UUID Generator", "uuid", "Установлено"), ("Encoding Inspector", "utf8", "Установлено")],
             ["System Security"] = [("System Information", "system.info", "Установлено"), ("Process Inspector", "system.processes", "Установлено"), ("Local Security Audit", null, "Coming Soon"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs", null, "Coming Soon")],
             ["Developer Utilities"] = [("JSON Formatter", "json.pretty", "Установлено"), ("XML Formatter", "xml.pretty", "Установлено"), ("Regex Tester", "regex.test", "Установлено"), ("Timestamp Converter", "timestamp.convert", "Установлено"), ("Code Templates", "code.template", "Установлено"), ("Text Analyzer", "analyze", "Установлено"), ("URL Encode", "url.encode", "Установлено"), ("URL Decode", "url.decode", "Установлено")]
@@ -612,6 +612,12 @@ public sealed class MainWindow : Window
                 }
                 else if (entry.Item2 == "cve.search")
                     output.Text = await SearchNvdAsync(input.Text);
+                else if (entry.Item2 == "rdap.lookup")
+                    output.Text = await SearchRdapAsync(input.Text);
+                else if (entry.Item2 == "cert.search")
+                    output.Text = await SearchCertificatesAsync(input.Text);
+                else if (entry.Item2 == "kev.feed")
+                    output.Text = await SearchCisaKevAsync(input.Text);
                 else if (entry.Item2 is "system.info" or "system.processes" or "regex.test" or "timestamp.convert" or "dns.lookup" or "url.inspect" or "headers.inspect" or "cookies.inspect")
                     output.Text = await Task.Run(() => RunLocalArsenal(entry.Item2, input.Text));
                 else
@@ -621,7 +627,7 @@ public sealed class MainWindow : Window
                 }
                 var key = Key(entry); recent.Remove(key); recent.Insert(0, key); if (recent.Count > 20) recent.RemoveRange(20, recent.Count - 20);
                 await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent));
-                status.Text = "Готово • результат рассчитан существующим локальным ядром";
+                status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
             }
             catch (Exception ex) { status.Text = "Ошибка: " + Safe(ex.Message); }
         }));
@@ -680,6 +686,48 @@ public sealed class MainWindow : Window
         return $"Схема: {uri.Scheme}\nХост: {uri.IdnHost}\nПорт: {uri.Port}\nПуть: {uri.AbsolutePath}\nПараметров запроса: {queryKeys.Length}\nИмена параметров: {(queryKeys.Length == 0 ? "нет" : string.Join(", ", queryKeys))}\nФрагмент: {(string.IsNullOrEmpty(uri.Fragment) ? "нет" : "присутствует")}\nУчетные данные в URL: {(string.IsNullOrEmpty(uri.UserInfo) ? "нет" : "есть — скрыты")}\nСетевой запрос не выполнялся; значения query не раскрываются.";
     }
 
+    private static string ValidatePublicDomain(string input)
+    {
+        var host=input.Trim().TrimEnd('.').ToLowerInvariant();
+        if(host.Length>253||!host.Contains('.')||IPAddress.TryParse(host,out _)||host.Split('.').Last().Length<2||Regex.IsMatch(host,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||host.Split('.').Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)))throw new ArgumentException("Введите корректный публичный домен.");
+        return host;
+    }
+
+    private static async Task<string> SearchRdapAsync(string input)
+    {
+        var host=ValidatePublicDomain(input);using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(10)};client.DefaultRequestHeaders.Accept.ParseAdd("application/rdap+json");
+        using var response=await client.GetAsync("https://rdap.org/domain/"+Uri.EscapeDataString(host));if(!response.IsSuccessStatusCode)throw new HttpRequestException("RDAP временно недоступен (HTTP "+(int)response.StatusCode+").");if(response.Content.Headers.ContentLength is >2_000_000)throw new InvalidDataException("Ответ RDAP превышает 2 МиБ.");
+        var text=await response.Content.ReadAsStringAsync();if(text.Length>2_000_000)throw new InvalidDataException("Ответ RDAP превышает 2 МиБ.");using var doc=JsonDocument.Parse(text);var root=doc.RootElement;
+        static string? Read(JsonElement item,string name)=>item.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?value.GetString():null;
+        var status=root.TryGetProperty("status",out var states)&&states.ValueKind==JsonValueKind.Array?string.Join(", ",states.EnumerateArray().Select(x=>x.GetString()).Where(x=>!string.IsNullOrWhiteSpace(x))):"не указано";
+        var names=root.TryGetProperty("nameservers",out var servers)&&servers.ValueKind==JsonValueKind.Array?string.Join(Environment.NewLine,servers.EnumerateArray().Select(x=>Read(x,"ldhName")).Where(x=>!string.IsNullOrWhiteSpace(x)).Take(32)):"не указаны";
+        var events=root.TryGetProperty("events",out var eventRows)&&eventRows.ValueKind==JsonValueKind.Array?string.Join(Environment.NewLine,eventRows.EnumerateArray().Where(x=>Read(x,"eventAction") is "registration" or "expiration" or "last changed").Select(x=>$"{Read(x,"eventAction")}: {Read(x,"eventDate")}")):"не указаны";
+        return $"RDAP · {Read(root,"ldhName")??host}{Environment.NewLine}Статусы: {status}{Environment.NewLine}Nameserver:{Environment.NewLine}{names}{Environment.NewLine}События:{Environment.NewLine}{events}{Environment.NewLine}Контактные vCard-поля скрыты.";
+    }
+
+    private static async Task<string> SearchCertificatesAsync(string input)
+    {
+        var host=ValidatePublicDomain(input);using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(12)};client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.3 public-intelligence-client");
+        var query=Uri.EscapeDataString("%."+host);using var response=await client.GetAsync("https://crt.sh/?q="+query+"&output=json");if(!response.IsSuccessStatusCode)throw new HttpRequestException("Certificate Transparency временно недоступен (HTTP "+(int)response.StatusCode+").");if(response.Content.Headers.ContentLength is >2_000_000)throw new InvalidDataException("Ответ превышает 2 МиБ.");
+        var text=await response.Content.ReadAsStringAsync();if(text.Length>2_000_000)throw new InvalidDataException("Ответ превышает 2 МиБ.");using var doc=JsonDocument.Parse(text);var lines=new List<string>();
+        foreach(var item in doc.RootElement.EnumerateArray().Take(200))
+        {
+            if(!item.TryGetProperty("name_value",out var namesNode)||namesNode.ValueKind!=JsonValueKind.String)continue;
+            var names=namesNode.GetString()!.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x=>x.TrimStart('*','.').TrimEnd('.').ToLowerInvariant()).Where(name=>name.Length<=253&&(name==host||name.EndsWith("."+host,StringComparison.Ordinal))&&name.Split('.').All(label=>label.Length is >0 and <=63&&Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant))).Distinct().Take(20).ToArray();if(names.Length==0)continue;
+            var id=item.TryGetProperty("id",out var idNode)?idNode.ToString():"?";var logged=item.TryGetProperty("entry_timestamp",out var timeNode)?timeNode.ToString():"дата неизвестна";lines.Add($"#{id} · {logged}{Environment.NewLine}  "+string.Join(", ",names));if(lines.Count>=50)break;
+        }
+        return lines.Count==0?$"crt.sh: сертификатов с DNS-именами для {host} не найдено.":$"Certificate Transparency · crt.sh · {host} · показаны до 50 записей{Environment.NewLine}{Environment.NewLine}"+string.Join(Environment.NewLine,lines)+Environment.NewLine+Environment.NewLine+"Выводит только DNS-имена; персональные контактные поля исключены.";
+    }
+    private static async Task<string> SearchCisaKevAsync(string input)
+    {
+        var query=input.Trim();if(query.Length>120||query.Any(char.IsControl))throw new ArgumentException("Поиск ограничен 120 символами.");
+        using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(15)};client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon/0.4.3 public-intelligence-client");
+        using var response=await client.GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json");if(!response.IsSuccessStatusCode)throw new HttpRequestException("Каталог CISA KEV недоступен (HTTP "+(int)response.StatusCode+").");if(response.Content.Headers.ContentLength is >5_000_000)throw new InvalidDataException("Ответ CISA превышает 5 МиБ.");
+        var text=await response.Content.ReadAsStringAsync();if(text.Length>5_000_000)throw new InvalidDataException("Ответ CISA превышает 5 МиБ.");using var json=JsonDocument.Parse(text);if(!json.RootElement.TryGetProperty("vulnerabilities",out var rows))return "CISA KEV не вернул записи.";
+        static string Read(JsonElement item,string name)=>item.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?value.GetString()??"":"";
+        var results=rows.EnumerateArray().Where(x=>query.Length==0||new[]{"cveID","vendorProject","product","vulnerabilityName","shortDescription"}.Any(field=>Read(x,field).Contains(query,StringComparison.OrdinalIgnoreCase))).OrderByDescending(x=>Read(x,"dateAdded"),StringComparer.Ordinal).Take(25).Select(x=>$"{Read(x,"cveID")} · {Read(x,"dateAdded")} · {Read(x,"vendorProject")} / {Read(x,"product")}{Environment.NewLine}{Read(x,"shortDescription")}{Environment.NewLine}Ransomware campaign: {Read(x,"knownRansomwareCampaignUse")} · remediation due: {Read(x,"dueDate")}").ToArray();
+        return results.Length==0?"CISA KEV: совпадений нет.":$"CISA Known Exploited Vulnerabilities · {results.Length} записей{Environment.NewLine}{Environment.NewLine}"+string.Join(Environment.NewLine+Environment.NewLine,results);
+    }
     private static async Task<string> SearchNvdAsync(string input)
     {
         var query = input.Trim();
@@ -1099,3 +1147,6 @@ public sealed class MainWindow : Window
         return await dialog.ShowAsync() == ContentDialogResult.Primary ? box.Text : null;
     }
 }
+
+
+
