@@ -1,11 +1,14 @@
 # Changelog
 
-## 2026-11-29 · Intelligence World Map source implementation · 0.4.58
+## 2026-11-29 · Intelligence World Map · 0.4.58 local candidate
 
 - Added a built-in Natural Earth country-outline layer, responsive zoom controls, and a keyboard-accessible marker/detail interface to the public Intelligence page. Markers require validated coordinates and an HTTPS geodata reference from a provider response.
 - Existing CISA KEV, NIST NVD, URLhaus and ThreatFox feed responses currently provide no geolocation metadata; the page clearly reports that no points are available instead of fabricating locations. All map details explicitly refer to infrastructure, never threat actors.
 - Added a dependency-free Node.js shapefile-to-SVG generator and credited Natural Earth Admin-0 Countries 1:110m v5.1.1 (public domain).
-- Source change only; no release archive, tests, browser screen, database migration or production deployment in this checkpoint.
+- Desktop/API archive SHA-256: `7393F78A38FF614DAAB6846659744C367CAE7FE1C3EFEFE44FDBDB90C7B5D82E`.
+- Website candidate SHA-256: `1AEB51472083D6BBB8E6C55958D648DCED705AEA4979230BAADB41B34332F090`.
+- Server preparation ZIP SHA-256: `2241F2F9C1C6699D58B3A4666EC2036B1F1FA559C0D24B6B6492C02985B6DCBA`.
+- Desktop/API publish and packaging completed. Tests, browser screen, database migration and production deployment were not performed; production is unchanged.
 
 ## 2026-11-29 · Interactive homepage workspace demo · 0.4.57
 

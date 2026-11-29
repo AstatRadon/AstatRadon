@@ -6,7 +6,7 @@ Updated: 2026-11-29
 
 - Website source now includes a Natural Earth world-outline basemap, zoom controls and an accessible geolocation marker/detail UI. A marker is accepted only with in-range coordinates and a named HTTPS provenance reference; the interface says points describe infrastructure, not threat actors.
 - Current CISA KEV, NIST NVD, URLhaus and ThreatFox contracts do not supply geolocation. No markers are shown. A trusted geolocation source remains required for populated points; no source is configured or simulated.
-- No test suite, screen interaction, release packaging, migration or production change was performed. The 0.4.57 candidate remains the latest packaged candidate.
+- Desktop/API 0.4.58, Website 0.4.58 and server-preparation packages were built locally. Tests, browser screen and database migration were not run; no production files or services changed. A trustworthy geolocation source remains necessary before threat locations can populate the map.
 
 ## Production preparation checkpoint · 2026-11-29
 
