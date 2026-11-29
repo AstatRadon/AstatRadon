@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.17
+
+- Forum contribution XP now rejects self-voting. The threshold counts only distinct helpful voters with confirmed, non-deleted, non-blocked, non-suspended accounts. The author account is locked before checking the daily reward cap, preventing concurrent topics from bypassing the five-reward limit. Event insertion and XP balance update are transactional.
+- Built Desktop `artifacts/AstatRadon-0.4.17-win-x64.zip` (SHA-256 `D15DC90F768731F001D6DA00EA9705FAAFB2A00DA68EED374D1221A6C31DD488`) and Website candidate `artifacts/AstatRadon-Website-0.4.17-candidate.zip` (SHA-256 `3C13B2F0FA147D8CBF7EE9FC9E754BE445DDB500F54B1EFCDCEF2924E5C0284A`). Shortcut/taskbar pin target build53. Build succeeded; tests/UI not run per instruction.
+- Production remains untouched. Isolated migration/API verification still precedes any deployment.
 ## Latest local checkpoint · 2026-11-29 · 0.4.16
 
 - Forum helpful votes now award the topic author 25 XP once the topic receives three positive votes from distinct confirmed accounts. Self-votes cannot trigger a reward. The unique existing XP-ledger event key and transactional award prevent duplicate XP; rewards are capped at five per account in a rolling 24-hour period. No schema migration was needed.

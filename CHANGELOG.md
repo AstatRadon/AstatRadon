@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29 · XP award integrity · 0.4.17 draft
+
+- Tightened the Forum contribution award path: self-votes are rejected, helpful thresholds exclude the author and blocked/suspended/deleted voters, and the author account row is locked while enforcing the five-award daily limit across concurrent topics. The XP event and balance update remain in one transaction. Built Desktop rtifacts/AstatRadon-0.4.17-win-x64.zip (SHA-256 `D15DC90F768731F001D6DA00EA9705FAAFB2A00DA68EED374D1221A6C31DD488`) and Website candidate rtifacts/AstatRadon-Website-0.4.17-candidate.zip (SHA-256 `3C13B2F0FA147D8CBF7EE9FC9E754BE445DDB500F54B1EFCDCEF2924E5C0284A`). Shortcut/taskbar pin target build53. Build succeeded; tests/UI not run, production unchanged.
+
+
 ## 2026-11-29 · Confirmed Forum contribution XP · 0.4.16 draft
 
 - Forum topics now award the existing author 25 XP after three distinct confirmed accounts mark the topic helpful. Self-helpful votes do not count; the unique xp_events key prevents repeat awards and a five-award daily cap limits farming. Vote update and XP insertion are transactional. Built Desktop rtifacts/AstatRadon-0.4.16-win-x64.zip (SHA-256 `4B4717C5F87754A7A201DE6704EE88DB697C49329EED934F6424A61A68B9F9DC`) and Website candidate rtifacts/AstatRadon-Website-0.4.16-candidate.zip (SHA-256 `49174F89CDF15A75684168715CB73EF7662020221A817476608ADCEAEA7EA5DC`). Shortcut/taskbar pin target build52. Release build succeeded; tests/UI not run, production unchanged.
