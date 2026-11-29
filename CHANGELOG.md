@@ -1,13 +1,13 @@
 # Changelog
 
-## 2026-11-29 · Native + Website Intelligence feeds · 0.4.4 draft
+## 2026-11-29 · Native + Website Intelligence feeds · 0.4.5 draft
 
-- Added local-first browser tools for DNS over HTTPS (Cloudflare), public IP routing/ASN intelligence (RIPEstat), privacy-filtered RDAP domain lookup, fixed-host Certificate Transparency search (DNS names only), and NIST NVD CVE search through a fixed-host backend proxy.
+- Added local-first browser tools for DNS over HTTPS (Cloudflare), public IP routing/ASN intelligence (RIPEstat), privacy-filtered RDAP domain lookup, best-effort fixed-host Certificate Transparency search (DNS names only), and NIST NVD CVE search through a fixed-host backend proxy.
 - Added a separate Intelligence Map feed combining NIST NVD and official CISA KEV, with source and severity filters, bounded search, cache/status indicators, and no inferred geolocation.
 - Added native WinUI RDAP, crt.sh Certificate Transparency, and CISA KEV lookups; personal contact fields are excluded and CT output is restricted to DNS names matching the queried domain.
 - Case Manager and Research Notes now route to the existing local SQLite-backed Investigations workspace from Arsenal.
 - Public profiles display server-earned achievements with distinct SVG hex badges and rarity colors.
-- Built `artifacts/AstatRadon-0.4.4-win-x64.zip`, SHA-256 `15D7D7FEC0204950EFB1600E673D215D5CD787EA2B24CEEA922970E9E42E79E0`; updated the one Desktop shortcut and existing taskbar pin. Build succeeded; no tests or UI checks were run. `dist/` and production were not changed. Prepared website candidate archive SHA-256 `AFAC5378695562020957D463356D552F6ADFDDC219C672E6C52D7134DA42595D`; no live deployment.
+- Built `artifacts/AstatRadon-0.4.5-win-x64.zip`, SHA-256 `6FFCF7BE1B0A69F0E0769D93EFA5C31143FADE32338E1CB144A45B1B28555388`; updated the one Desktop shortcut and existing taskbar pin. Build succeeded; no tests or UI checks were run. `dist/` and production were not changed. Prepared website candidate archive SHA-256 `4383AA76E0CE978E61C2E0531D6A2FB9D6F4AC03227C653EC3C425A609D876CD`; no live deployment.
 
 ## 2026-11-29 · Isolated CTF challenges · 0.3.9 draft
 
@@ -189,6 +189,8 @@
 
 - Fixed Gateway API base URL to match the production reverse proxy: auth uses /auth/; only health uses /api/health.
 - Rebuilt the launcher, regenerated the portable release and website download manifest.
+
+
 
 
 

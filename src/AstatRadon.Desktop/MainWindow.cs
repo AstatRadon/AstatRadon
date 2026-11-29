@@ -541,7 +541,7 @@ public sealed class MainWindow : Window
         var output = new TextBox { PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; body.Children.Add(output);
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
         {
-            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · локальный анализ", "recon.ip", "Установлено"), ("ASN Lookup", null, "Coming Soon"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh", "cert.search", "Установлено · CT"), ("Public Profile Research", null, "Coming Soon"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
+            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · локальный анализ", "recon.ip", "Установлено"), ("ASN Lookup", null, "Coming Soon"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh (best effort)", "cert.search", "Установлено · CT"), ("Public Profile Research", null, "Coming Soon"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
             ["Digital Investigations"] = [("Case Manager · локально", "case.manager", "Установлено · локально"), ("Evidence Vault", null, "Coming Soon"), ("Link Graph", null, "Coming Soon"), ("Timeline Builder", null, "Coming Soon"), ("Entity Manager", null, "Coming Soon"), ("Research Notes · локально", "research.notes", "Установлено · локально"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
             ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit", null, "Coming Soon"), ("Ping Monitor", null, "Coming Soon"), ("Traceroute", null, "Coming Soon"), ("Service Inspector", null, "Coming Soon")],
             ["Web Security"] = [("HTTP Inspector", null, "Coming Soon"), ("Security Headers", "headers.inspect", "Установлено · ручной ввод"), ("TLS Inspector", null, "Coming Soon"), ("Cookie Analyzer", "cookies.inspect", "Установлено · ручной ввод"), ("URL Analyzer", "url.inspect", "Установлено"), ("Web Configuration Audit", null, "Coming Soon")],
@@ -1148,6 +1148,7 @@ public sealed class MainWindow : Window
         return await dialog.ShowAsync() == ContentDialogResult.Primary ? box.Text : null;
     }
 }
+
 
 
 

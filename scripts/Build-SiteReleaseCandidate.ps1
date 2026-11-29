@@ -1,4 +1,4 @@
-param([string]$Version='0.4.4',[string]$Archive="artifacts/AstatRadon-$Version-win-x64.zip",[int]$ChunkSize=12582912)
+param([string]$Version='0.4.5',[string]$Archive="artifacts/AstatRadon-$Version-win-x64.zip",[int]$ChunkSize=12582912,[switch]$Force)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $archivePath=Join-Path $root $Archive
@@ -7,7 +7,7 @@ $site=Join-Path $root 'sites/astatradon'
 $source=Join-Path $site 'src'
 $existing=Join-Path $site 'dist'
 $candidate=Join-Path $root "artifacts/site-release-candidate-$Version"
-if(Test-Path -LiteralPath $candidate){throw "Candidate already exists: $candidate"}
+if(Test-Path -LiteralPath $candidate){if(!$Force){throw "Candidate already exists: $candidate. Pass -Force to replace this generated candidate."};$artifacts=(Resolve-Path (Join-Path $root 'artifacts')).Path;$resolved=(Resolve-Path -LiteralPath $candidate).Path;if(!$resolved.StartsWith($artifacts+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Refusing to remove a path outside artifacts.'};Remove-Item -LiteralPath $resolved -Recurse -Force}
 New-Item -ItemType Directory -Path $candidate -Force|Out-Null
 # Preserve existing Control Center, Community, download assets, and other locally maintained static files.
 Get-ChildItem -LiteralPath $existing -Force|Copy-Item -Destination $candidate -Recurse -Force
@@ -15,8 +15,9 @@ Get-ChildItem -LiteralPath $existing -Force|Copy-Item -Destination $candidate -R
 Get-ChildItem -LiteralPath $source -Force|Copy-Item -Destination $candidate -Recurse -Force
 $sourceIndex=Join-Path $source 'index.html'
 $html=Get-Content -LiteralPath $sourceIndex -Raw
-$html=$html.Replace('Windows x64 · 0.1.7','Windows x64 · '+$Version+' · Beta').Replace('WINDOWS x64 · 0.1.7 · STABLE','WINDOWS x64 · '+$Version+' · BETA')
-$html=$html.Replace('Доступная для загрузки stable-версия указана в release manifest. Новый локальный draft 0.2.2 ещё не опубликован и не предлагается как проверенный релиз.','Beta-сборка '+$Version+' для раннего ознакомления. Перед установкой сохраните данные и сверяйте SHA-256 скачанного архива.')
+$html=[regex]::Replace($html,'Windows x64 · [0-9.]+ · Beta','Windows x64 · '+$Version+' · Beta')
+$html=[regex]::Replace($html,'WINDOWS x64 · [0-9.]+ · BETA','WINDOWS x64 · '+$Version+' · BETA')
+$html=[regex]::Replace($html,'Beta-сборка [0-9.]+ для раннего ознакомления\. Перед установкой сохраните данные и сверяйте SHA-256 скачанного архива\.',('Beta-сборка '+$Version+' для раннего ознакомления. Перед установкой сохраните данные и сверяйте SHA-256 скачанного архива.'))
 Set-Content -LiteralPath $sourceIndex -Value $html -NoNewline -Encoding utf8
 Set-Content -LiteralPath (Join-Path $candidate 'index.html') -Value $html -NoNewline -Encoding utf8
 $download=Join-Path $candidate 'download'
@@ -36,3 +37,4 @@ Get-FileHash -LiteralPath $candidateArchive -Algorithm SHA256|Select-Object Algo
 Write-Output "App archive: $($file.FullName) ($($file.Length) bytes, SHA-256 $hash)"
 Write-Output "Site candidate: $candidate"
 Write-Output "Chunks: $($parts.Count)"
+
