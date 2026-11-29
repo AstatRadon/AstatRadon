@@ -14,19 +14,30 @@ $env:PublicOrigin=$env:ASPNETCORE_URLS
 $env:ASPNETCORE_ENVIRONMENT='Development'
 $env:Smtp__Host='127.0.0.1';$env:Smtp__Port='11025';$env:Smtp__From='AstatRadon <test@localhost.test>'
 $env:Smtp__Username='';$env:Smtp__Password=''
-$api=$null;$fixtureId=[guid]::NewGuid().ToString()
+$env:RateLimit__RequestsPerMinute='120'
+$api=$null;$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString()
 $suffix=[guid]::NewGuid().ToString('N').Substring(0,10)
-$username='nexustest_'+$suffix;$email=$username+'@example.test'
+$username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test'
 $rng=[Security.Cryptography.RandomNumberGenerator]::Create()
-$accessBytes=New-Object byte[] 32;$refreshBytes=New-Object byte[] 32
-$rng.GetBytes($accessBytes);$rng.GetBytes($refreshBytes);$rng.Dispose()
+$accessBytes=New-Object byte[] 32;$refreshBytes=New-Object byte[] 32;$otherAccessBytes=New-Object byte[] 32;$otherRefreshBytes=New-Object byte[] 32
+$rng.GetBytes($accessBytes);$rng.GetBytes($refreshBytes);$rng.GetBytes($otherAccessBytes);$rng.GetBytes($otherRefreshBytes);$rng.Dispose()
 $access=[Convert]::ToBase64String($accessBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 $refresh=[Convert]::ToBase64String($refreshBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+$otherAccess=[Convert]::ToBase64String($otherAccessBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+$otherRefresh=[Convert]::ToBase64String($otherRefreshBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 $sha=[Security.Cryptography.SHA256]::Create()
 $accessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($access)))).Replace('-','')
 $refreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($refresh)))).Replace('-','')
+$otherAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherAccess)))).Replace('-','')
+$otherRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherRefresh)))).Replace('-','')
 $sha.Dispose()
-$seed="INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','integration-fixture',true); INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day');"
+$seed=@"
+INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','integration-fixture',true);
+INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day');
+INSERT INTO astatradon.profiles(account,visibility) VALUES('$fixtureId','{"achievements":true}'::jsonb);
+INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$otherFixtureId','$otherUsername','$otherEmail','integration-fixture',true);
+INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$otherAccessHash','hex'),decode('$otherRefreshHash','hex'),'$otherFixtureId',now()+interval '10 minutes',now()+interval '1 day');
+"@
 $apiLog=Join-Path $env:TEMP 'astatradon-community-api-test.log'
 $apiError=Join-Path $env:TEMP 'astatradon-community-api-test-error.log'
 function Invoke-Sql([string]$Sql) {
@@ -53,6 +64,7 @@ try {
     }
     if(!$ready){throw 'Source API did not become ready on its loopback test port.'}
     $headers=@{Authorization='Bearer '+$access}
+    $otherHeaders=@{Authorization='Bearer '+$otherAccess}
 
     $channels=Invoke-WebRequest ($base+'community/channels') -SkipCertificateCheck -Headers $headers
     Assert-Status $channels 200 'Nexus channel list'
@@ -100,15 +112,56 @@ try {
     if(!$ticket.id){throw 'Support ticket create returned no id.'};Write-Output 'PASS support ticket create'
     $ticketList=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $headers
     if(!(@($ticketList)|Where-Object {$_.id -eq $ticket.id -and $_.subject -like '*'+$suffix})){throw 'User ticket list did not contain its ticket.'};Write-Output 'PASS owner-only support ticket list'
+    $otherTickets=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $otherHeaders
+    if(@($otherTickets).Count -ne 0){throw 'A different member can see another account ticket.'};Write-Output 'PASS support ticket isolation between accounts'
+    $privateTicket=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/messages') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $privateTicket 404 'Other-account support thread isolation'
     $ticketMessages=Invoke-RestMethod ($base+'support/tickets/'+$ticket.id+'/messages') -SkipCertificateCheck -Headers $headers
     if(@($ticketMessages).Count -ne 1){throw 'Ticket history did not include initial message.'};Write-Output 'PASS support message history'
     $ticketReply=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/messages') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body='Follow-up support fixture'}|ConvertTo-Json)
     Assert-Status $ticketReply 201 'Support ticket reply'
+    $attachmentText='AstatRadon safe support attachment '+$suffix+"`n"
+    $attachmentBytes=[Text.Encoding]::UTF8.GetBytes($attachmentText)
+    $attachmentBody=@{fileName='diagnostic.txt';contentBase64=[Convert]::ToBase64String($attachmentBytes)}|ConvertTo-Json
+    $attachment=Invoke-RestMethod ($base+'support/tickets/'+$ticket.id+'/attachments') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $attachmentBody
+    $attachmentSha=[Security.Cryptography.SHA256]::Create();$expectedAttachmentHash=([BitConverter]::ToString($attachmentSha.ComputeHash($attachmentBytes))).Replace('-','');$attachmentSha.Dispose()
+    if($attachment.size -ne $attachmentBytes.Length -or $attachment.sha256 -ne $expectedAttachmentHash){throw 'Support attachment size/hash mismatch.'};Write-Output 'PASS safe text attachment upload and SHA-256'
+    $unsupported=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{fileName='payload.exe';contentBase64=[Convert]::ToBase64String($attachmentBytes)}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $unsupported 400 'Support executable attachment rejection'
+    $attachmentPath=Join-Path $env:TEMP ('astat-support-'+$suffix+'.txt')
+    $attachmentDownload=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments/'+$attachment.id) -SkipCertificateCheck -Headers $headers -OutFile $attachmentPath -PassThru
+    Assert-Status $attachmentDownload 200 'Support attachment download'
+    if([IO.File]::ReadAllText($attachmentPath)-ne$attachmentText){throw 'Downloaded support attachment content differs.'};Remove-Item -LiteralPath $attachmentPath;Write-Output 'PASS support attachment round-trip'
+    $privateAttachment=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments/'+$attachment.id) -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $privateAttachment 404 'Other-account attachment isolation'
     $ticketStatus=Invoke-WebRequest ($base+'account/admin/support/tickets/'+$ticket.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{status='Resolved';priority='Normal'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $ticketStatus 403 'Support status staff-only'
+
+    $progress=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
+    if($progress.xp -ne 0){throw 'Fixture progression did not start at zero XP.'};Write-Output 'PASS progression read'
+    $course=Invoke-RestMethod ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='osint-fundamentals';answerIndex=1}|ConvertTo-Json)
+    if($course.xpAdded -ne 100 -or $course.level -ne 1 -or @($course.newAchievements) -notcontains 'investigator' -or @($course.newAchievements) -notcontains 'first_trace'){throw 'OSINT completion did not award the expected XP and achievements.'};Write-Output 'PASS verified Academy completion and awards'
+    $duplicate=Invoke-RestMethod ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='osint-fundamentals';answerIndex=1}|ConvertTo-Json)
+    if(!$duplicate.alreadyCompleted -or $duplicate.xpAdded -ne 0){throw 'Duplicate course completion awarded XP more than once.'};Write-Output 'PASS idempotent Academy completion'
+    $wrong=Invoke-WebRequest ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='network-security';answerIndex=1}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $wrong 400 'Academy wrong answer rejection'
+    $network=Invoke-RestMethod ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='network-security';answerIndex=0}|ConvertTo-Json)
+    if($network.xpAdded -ne 100 -or @($network.newAchievements) -notcontains 'network_hunter'){throw 'Network course award was missing.'};Write-Output 'PASS Network Hunter course event'
+    $finalProgress=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
+    if($finalProgress.xp -ne 200 -or @($finalProgress.achievements).Count -ne 3 -or @($finalProgress.completions).Count -ne 2){throw 'Progression did not reflect persisted XP, course completions and achievements.'};Write-Output 'PASS synced XP, level, completion and achievement state'
+    $publicProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
+    if($publicProfile.xp -ne 200 -or @($publicProfile.achievements).Count -ne 3 -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile progression and email privacy'
+    $privateProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{achievements=$false}}|ConvertTo-Json -Depth 6
+    $savedPrivacy=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $privateProfile
+    Assert-Status $savedPrivacy 204 'Profile achievements privacy save'
+    $hiddenProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
+    if($null -ne $hiddenProfile.xp -or $null -ne $hiddenProfile.achievements){throw 'Private achievements leaked through the public profile.'};Write-Output 'PASS profile achievement privacy enforcement'
+    $manualAward=Invoke-WebRequest ($base+'account/admin/achievements/'+$fixtureId) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bug_hunter';reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $manualAward 403 'Manual achievement Owner-only'
 }
 finally {
     if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}
-    try {Invoke-Sql "DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.sessions WHERE account='$fixtureId'; DELETE FROM astatradon.accounts WHERE id='$fixtureId';"} catch {}
-    Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password -ErrorAction SilentlyContinue
+    if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
+    try {Invoke-Sql "DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
+    Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute -ErrorAction SilentlyContinue
 }

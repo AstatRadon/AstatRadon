@@ -39,7 +39,7 @@ ownerAccountId ??= configuredOwnerId;
 var hasher = new PasswordHasher<string>();
 using var throttle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
     RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "local",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimit:RequestsPerMinute", 30), Window = TimeSpan.FromMinutes(1) }));
 if (args.Contains("--migrate"))
 {
     if (db is null) throw new InvalidOperationException("Configure ConnectionStrings__Accounts.");
@@ -53,6 +53,7 @@ if (args.Contains("--migrate"))
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS code_hash bytea, ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'Member'
             CHECK (role IN ('Owner','Admin','Moderator','Analyst','Member','Guest'));
+        ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS xp bigint NOT NULL DEFAULT 0 CHECK(xp>=0);
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
         CREATE SEQUENCE IF NOT EXISTS astatradon.public_id_seq
             AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 100000000000000 NO CYCLE;
@@ -129,6 +130,8 @@ if (args.Contains("--migrate"))
             visibility jsonb NOT NULL DEFAULT '{"about":true,"specialization":true,"skills":true,"languages":true,"operatingSystems":true,"interests":true,"github":true,"experience":true,"avatar":true,"banner":true}'::jsonb,
             updated_at timestamptz NOT NULL DEFAULT now());
         ALTER TABLE astatradon.profiles ADD COLUMN IF NOT EXISTS banner_data text;
+        ALTER TABLE astatradon.profiles ALTER COLUMN visibility SET DEFAULT '{"about":true,"specialization":true,"skills":true,"languages":true,"operatingSystems":true,"interests":true,"github":true,"experience":true,"avatar":true,"banner":true,"achievements":true}'::jsonb;
+        UPDATE astatradon.profiles SET visibility=visibility || '{"achievements":true}'::jsonb WHERE NOT (visibility ? 'achievements');
         CREATE TABLE IF NOT EXISTS astatradon.chat_channels (
             slug text PRIMARY KEY, title text NOT NULL, access_role text NOT NULL DEFAULT 'Member',
             post_mode text NOT NULL DEFAULT 'Everyone' CHECK (post_mode IN ('Everyone','Admin','Moderator','Selected')),
@@ -177,6 +180,23 @@ if (args.Contains("--migrate"))
             body text NOT NULL CHECK(length(body) BETWEEN 1 AND 8000),
             created_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS support_messages_ticket_created ON astatradon.support_messages(ticket,created_at);
+        CREATE TABLE IF NOT EXISTS astatradon.support_attachments (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            message bigint NOT NULL UNIQUE REFERENCES astatradon.support_messages(id) ON DELETE CASCADE,
+            file_name text NOT NULL CHECK(length(file_name) BETWEEN 1 AND 100),
+            sha256 bytea NOT NULL CHECK(octet_length(sha256)=32),
+            content bytea NOT NULL CHECK(octet_length(content) BETWEEN 1 AND 131072),
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS astatradon.academy_completions (
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            course text NOT NULL, score integer NOT NULL CHECK(score BETWEEN 0 AND 100),
+            completed_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(account,course));
+        CREATE INDEX IF NOT EXISTS academy_completions_account ON astatradon.academy_completions(account,completed_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.achievements (
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            code text NOT NULL, actor uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,
+            reason text NOT NULL, earned_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(account,code));
+        CREATE INDEX IF NOT EXISTS achievements_account ON astatradon.achievements(account,earned_at DESC);
         """);
     await migration.ExecuteNonQueryAsync();
     if (configuredOwnerId is Guid ownerId)

@@ -121,7 +121,7 @@ public sealed class MainWindow : Window
             case "Модерация": if (RequireAccount()) _ = BuildModerationAsync(); break;
             case "Investigations": _ = BuildInvestigationsAsync(); break;
             case "Academy": _ = BuildAcademyAsync(); break;
-            case "Achievements": BuildComingSoon("Achievements", "Награды будут выдаваться только по подтверждённым событиям сервера."); break;
+            case "Achievements": if (RequireAccount()) _ = BuildAchievementsAsync(); break;
             case "Plans": BuildComingSoon("Plans", "Тарифы покажем после подключения единого API планов."); break;
             case "Support": if (RequireAccount()) _ = BuildSupportAsync(); break;
             case "GitHub": _ = BuildGitHubAsync(); break;
@@ -416,6 +416,8 @@ public sealed class MainWindow : Window
             Card(p.DisplayName ?? p.Username, $"@{p.Username}    •    {p.Role}    •    зарегистрирован {p.CreatedAt:yyyy-MM-dd}");
             if (p.AvatarData is { Length: < 2_000_000 } avatar && avatar.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(avatar, UriKind.Absolute, out var avatarUri)) body.Children.Add(new Image { Source = new BitmapImage(avatarUri), Width = 128, Height = 128, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left });
             var astatId = $"#{p.AstatId:D15}"; Card("ASTAT ID", astatId);
+            if (p.Level is int level) Card("Уровень", $"{level} · {p.Xp ?? 0} XP");
+            if (p.Achievements is { Length: > 0 }) foreach (var badge in p.Achievements) Card($"⬡ {badge.Title} · {badge.Rarity}", badge.Description);
             body.Children.Add(Button("Копировать ASTAT ID", () => { var data = new DataPackage(); data.SetText(astatId); Clipboard.SetContent(data); status.Text = "ASTAT ID скопирован"; }));
             if (!string.IsNullOrWhiteSpace(p.Specialization)) Card("Специализация", p.Specialization);
             if (!string.IsNullOrWhiteSpace(p.About)) Card("О себе", p.About);
@@ -428,7 +430,7 @@ public sealed class MainWindow : Window
                 images.Children.Add(Button("Загрузить баннер", async () => await UpdateProfileImageAsync(p, true)));
                 body.Children.Add(images);
             }
-            Card("Уровень, баннер и достижения", "Серверный API профиля пока не передаёт эти поля. Здесь они не подменяются вымышленными данными.");
+            if (p.Level is null && (p.Achievements is null || p.Achievements.Length == 0)) Card("Уровень и достижения", "Поля скрыты владельцем профиля или пока не подтверждены сервером.");
         }
         catch (Exception ex) { Card("Профиль не найден", Safe(ex.Message)); }
     }
@@ -440,8 +442,8 @@ public sealed class MainWindow : Window
         var systems = await Prompt("Операционные системы через запятую", string.Join(", ", p.OperatingSystems ?? [])); var interests = await Prompt("Профессиональные интересы через запятую", string.Join(", ", p.Interests ?? []));
         var github = await Prompt("Личный GitHub URL", p.Github); var experience = await Prompt("Опыт", p.Experience);
         var visibility = p.Visibility?.ToDictionary(k => k.Key, v => v.Value) ?? new Dictionary<string, bool>();
-        var publicKeys = await Prompt("Приватность: перечислите через запятую публичные поля: about, specialization, skills, languages, operatingSystems, interests, github, experience, avatar, banner", string.Join(", ", visibility.Where(x => x.Value).Select(x => x.Key)));
-        foreach (var key in new[] { "about", "specialization", "skills", "languages", "operatingSystems", "interests", "github", "experience", "avatar", "banner" }) visibility[key] = Split(publicKeys).Contains(key, StringComparer.OrdinalIgnoreCase);
+        var publicKeys = await Prompt("Приватность: перечислите через запятую публичные поля: about, specialization, skills, languages, operatingSystems, interests, github, experience, avatar, banner, achievements", string.Join(", ", visibility.Where(x => x.Value).Select(x => x.Key)));
+        foreach (var key in new[] { "about", "specialization", "skills", "languages", "operatingSystems", "interests", "github", "experience", "avatar", "banner", "achievements" }) visibility[key] = Split(publicKeys).Contains(key, StringComparer.OrdinalIgnoreCase);
         try { await api.UpdateProfileAsync(new ProfileWriteRequest(display, about, spec, Split(skills), Split(languages), Split(systems), Split(interests), github, experience, p.AvatarData, visibility, p.BannerData)); RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); }
     }
     private async Task UpdateProfileImageAsync(PublicProfileDto p, bool banner)
@@ -588,9 +590,18 @@ public sealed class MainWindow : Window
             using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
             var courses = document.RootElement.EnumerateArray().Select((course, index) => (Course: course.Clone(), Index: index)).ToArray();
             var local = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
-            var saved = await local.GetSettingAsync("academy:completed") ?? "";
-            var completed = new HashSet<int>(saved.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => int.TryParse(x, out var id) ? id : -1));
-            Card("ASTAT Academy", $"{completed.Count} из {courses.Length} курсов пройдены на этом устройстве. Серверный XP и достижения пока не подключены.");
+            var saved = await local.GetSettingAsync("academy:completed-v2") ?? "";
+            var completed = new HashSet<string>(saved.Split('\n', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+            var serverCompleted = new HashSet<string>(StringComparer.Ordinal);
+            ProgressionDto? progression = null;
+            if (vm.HasProfileAccount)
+            {
+                try { progression = await api.GetProgressionAsync(); foreach (var completion in progression.Completions) { completed.Add(completion.CourseId); serverCompleted.Add(completion.CourseId); } }
+                catch { }
+            }
+            var synced = progression is not null;
+            var progressText = synced ? $" · {progression!.Xp} XP · уровень {progression.Level}" : " · Серверный прогресс пока недоступен";
+            Card("ASTAT Academy", $"{completed.Count} из {courses.Length} курсов завершено{progressText}. Локальные отметки сохраняются на устройстве.");
             foreach (var item in courses)
             {
                 var course = item.Course;
@@ -598,17 +609,18 @@ public sealed class MainWindow : Window
                 var level = course.GetProperty("level").GetString() ?? "INTRO";
                 var summary = course.GetProperty("summary").GetString() ?? "";
                 var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(15), Spacing = 7, Margin = new Thickness(0, 4, 0, 6) };
-                card.Children.Add(new TextBlock { Text = $"{(completed.Contains(item.Index) ? "ЗАВЕРШЕНО  ·  " : "")}{level}", Foreground = Brush("#FF7040") });
+                var courseId = course.GetProperty("id").GetString() ?? item.Index.ToString();
+                card.Children.Add(new TextBlock { Text = $"{(completed.Contains(courseId) ? "ЗАВЕРШЕНО  ·  " : "")}{level}", Foreground = Brush("#FF7040") });
                 card.Children.Add(new TextBlock { Text = title, FontSize = 18, Foreground = Brush("#F1F3F8") });
                 card.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#B4BAC8") });
-                card.Children.Add(Button(completed.Contains(item.Index) ? "Повторить урок" : "Начать урок", async () => await OpenAcademyCourseAsync(course, item.Index, completed, local)));
+                card.Children.Add(Button(completed.Contains(courseId) ? "Повторить урок" : "Начать урок", async () => await OpenAcademyCourseAsync(course, courseId, completed, serverCompleted, local)));
                 body.Children.Add(card);
             }
         }
         catch (Exception ex) { Card("Academy недоступна", Safe(ex.Message)); }
     }
 
-    private async Task OpenAcademyCourseAsync(JsonElement course, int index, HashSet<int> completed, AstatRadon.Infrastructure.Persistence.LocalStore local)
+    private async Task OpenAcademyCourseAsync(JsonElement course, string courseId, HashSet<string> completed, HashSet<string> serverCompleted, AstatRadon.Infrastructure.Persistence.LocalStore local)
     {
         body.Children.Clear();
         body.Children.Add(new TextBlock { Text = "Academy / курс", FontSize = 24, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 12) });
@@ -629,10 +641,21 @@ public sealed class MainWindow : Window
         var result = new TextBlock { Foreground = Brush("#32D583"), Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         Button finish = null!;
-        finish = Button(completed.Contains(index) ? "Урок уже завершён на устройстве" : "Сохранить прогресс", async () =>
+        finish = Button(serverCompleted.Contains(courseId) ? "Урок уже учтён на сервере" : completed.Contains(courseId) ? "Синхронизировать прогресс" : "Сохранить прогресс", async () =>
         {
-            completed.Add(index); await local.SetSettingAsync("academy:completed", string.Join(",", completed.Order()));
-            result.Text = "Прогресс сохранён локально. Серверная синхронизация и XP появятся после подключения backend.";
+            string? syncMessage = null;
+            if (vm.HasProfileAccount)
+            {
+                try
+                {
+                    var response = await api.CompleteCourseAsync(courseId, correct);
+                    syncMessage = response.AlreadyCompleted ? "Курс уже учтён сервером." : $"На сервер записано {response.XpAdded} XP · уровень {response.Level}.";
+                    serverCompleted.Add(courseId);
+                }
+                catch (Exception ex) { syncMessage = $"Серверный прогресс недоступен ({Explain(ex)})."; }
+            }
+            completed.Add(courseId); await local.SetSettingAsync("academy:completed-v2", string.Join("\n", completed.Order(StringComparer.Ordinal)));
+            result.Text = (syncMessage is null ? "Войдите в аккаунт для синхронизации. " : syncMessage + " ") + "Локальная отметка сохранена на устройстве.";
             finish.IsEnabled = false;
         });
         finish.IsEnabled = false;
@@ -643,10 +666,23 @@ public sealed class MainWindow : Window
             {
                 result.Text = answerIndex == correct ? "Верно. Теперь сохраните прогресс этого курса." : "Пока неверно. Перечитайте раздел и попробуйте ещё раз.";
                 result.Foreground = Brush(answerIndex == correct ? "#32D583" : "#FF5364");
-                finish.IsEnabled = answerIndex == correct && !completed.Contains(index);
+                finish.IsEnabled = answerIndex == correct && !serverCompleted.Contains(courseId);
             }));
         }
         body.Children.Add(actions); body.Children.Add(finish); body.Children.Add(result);
+    }
+
+    private async Task BuildAchievementsAsync()
+    {
+        try
+        {
+            var progress = await api.GetProgressionAsync();
+            Card("ASTAT Achievements", $"{progress.Xp} XP · уровень {progress.Level} · подтверждённые серверные события");
+            foreach (var badge in progress.Achievements)
+                Card($"⬡ {badge.Title} · {badge.Rarity}", badge.Description + $"\nПолучено: {badge.EarnedAt.ToLocalTime():d}");
+            if (progress.Achievements.Count == 0) Card("Достижений пока нет", "Они появятся после подтверждённого события платформы.");
+        }
+        catch (Exception ex) { Card("Данные достижений недоступны", Explain(ex)); }
     }
 
     private async Task BuildSupportAsync()
@@ -698,11 +734,14 @@ public sealed class MainWindow : Window
                 var item = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(12), Spacing = 5 };
                 item.Children.Add(new TextBlock { Text = $"{message.Sender}  •  #{message.SenderAstatId:D15}  •  {message.CreatedAt.ToLocalTime():g}", Foreground = Brush("#9299AA") });
                 item.Children.Add(new TextBlock { Text = message.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#E9EBF2") }); panel.Children.Add(item);
+                if(message.AttachmentId is long attachmentId&&message.AttachmentName is string attachmentName)
+                    panel.Children.Add(Button("Скачать вложение: "+attachmentName,async()=>await DownloadSupportAttachmentAsync(ticket.Id,attachmentId,attachmentName)));
             }
             if (ticket.Status is not ("Resolved" or "Closed"))
             {
                 var reply = new TextBox { PlaceholderText = "Ответ…", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
                 panel.Children.Add(reply); panel.Children.Add(Button("Отправить ответ", async () => { await api.PostTicketMessageAsync(ticket.Id, reply.Text); await OpenSupportTicketAsync(ticket); }));
+                panel.Children.Add(Button("＋ Приложить .txt / .log / .csv / .json",async()=>await AttachSupportFileAsync(ticket)));
             }
             if (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase))
             {
@@ -715,6 +754,29 @@ public sealed class MainWindow : Window
             await dialog.ShowAsync();
         }
         catch (Exception ex) { status.Text = "Обращение: " + Explain(ex); }
+    }
+
+    private async Task AttachSupportFileAsync(SupportTicketDto ticket)
+    {
+        try
+        {
+            var picker=new FileOpenPicker();foreach(var ext in new[]{".txt",".log",".csv",".json"})picker.FileTypeFilter.Add(ext);
+            InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));var file=await picker.PickSingleFileAsync();if(file is null)return;
+            var properties=await file.GetBasicPropertiesAsync();if(properties.Size is 0 or >131072)throw new InvalidDataException("Разрешены текстовые вложения до 128 КиБ.");
+            var buffer=await FileIO.ReadBufferAsync(file);var content=new byte[checked((int)buffer.Length)];using(var reader=Windows.Storage.Streams.DataReader.FromBuffer(buffer))reader.ReadBytes(content);
+            await api.UploadTicketAttachmentAsync(ticket.Id,file.Name,content);status.Text="Вложение отправлено; сервер вычислил SHA-256.";await OpenSupportTicketAsync(ticket);
+        }
+        catch(Exception ex){status.Text="Вложение: "+Explain(ex);}
+    }
+
+    private async Task DownloadSupportAttachmentAsync(long ticketId,long attachmentId,string fileName)
+    {
+        try
+        {
+            var extension=Path.GetExtension(fileName).ToLowerInvariant();var picker=new FileSavePicker();picker.FileTypeChoices.Add("Текстовый файл",new List<string>{extension});picker.SuggestedFileName=Path.GetFileName(fileName);InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));var file=await picker.PickSaveFileAsync();if(file is null)return;
+            var content=await api.DownloadTicketAttachmentAsync(ticketId,attachmentId);await FileIO.WriteBytesAsync(file,content);status.Text="Вложение сохранено локально.";
+        }
+        catch(Exception ex){status.Text="Загрузка вложения: "+Explain(ex);}
     }
 
     private void Card(string title, string description)

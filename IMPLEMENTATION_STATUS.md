@@ -2,6 +2,15 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29
+
+- Extended the shared Academy from eight to nine authored courses. Website and WinUI read the same `courses.json` and, when authenticated, synchronize completion with the shared account API.
+- Added server-persisted XP, levels, idempotent course completion, unlockable achievements, privacy-gated public progression, and Owner-only audited manual awards. Added achievement privacy to profile settings.
+- Added private Support text attachments (`.txt`, `.log`, `.csv`, `.json`, max 128 KiB), server-side UTF-8 validation and SHA-256, ticket ownership checks, native file upload/download, and website upload/download.
+- Configured test-only rate limit override; production default remains 30 requests/minute. Isolated PostgreSQL API integration: 36/36 checks pass, including attachment round-trip and cross-account denial, Academy XP/achievement awards, profile privacy, and owner-only moderation.
+- Built native Desktop Release and portable `artifacts/AstatRadon-0.2.8-win-x64.zip` (SHA-256 `FEF546C39DAD183350C6725D0B2317ADC818354D65258EB81A41427ABF14943F`). Desktop shortcut and existing taskbar link target build 0.2.8; exactly one matching link remains in each location.
+- No production site, VPS service or production database has been changed. The production backend still needs the tested additive migration and deployment before these newly added API features work for live accounts.
+
 ## Current checkpoint
 
 ### Desktop P0
@@ -13,13 +22,13 @@ Updated: 2026-11-29
 - Dispatch now reads shared backend news, shows category/search filters, pinned/unread state and image URLs, and provides Owner create/edit/delete controls. Server remains authoritative for Owner writes.
 - Identity reads and edits currently supported profile fields, respects field visibility on public reads, shows/copies stable ASTAT ID, and never offers username or ID editing.
 - Added a privacy-aware profile banner field through an additive schema migration, with native image-file selection and guarded PNG/JPEG/WebP validation; public website and desktop display the banner only when visibility permits. Existing level/achievement fields remain API-unavailable and are not fabricated.
-- Native Academy loads the same eight authored course and sandbox lessons as the website from shared `sites/astatradon/src/academy/courses.json`; it renders material and quizzes in WinUI, and stores course completion locally without presenting it as server XP or an achievement.
+- Native Academy loads nine shared authored courses and synchronizes completion to server-backed XP and achievements when signed in; local mode remains available.
 - Official contacts are read from current platform settings; Owner can update them through the existing protected API.
 - Arsenal groups existing local ToolEngine operations into the specified categories. Unimplemented integrations are explicitly `API Required` or `Coming Soon`.
 - Moderation displays reports for authorized roles; current API only exposes report listing, so report resolution actions are not added.
 - Added a local guest route for Arsenal and a case/research-notes manager backed by the existing SQLite `notes` table.
 - Added persistent favorites/recent filtering for Arsenal via the existing SQLite settings store.
-- Built local win-x64 drafts `artifacts/AstatRadon-0.2.2-win-x64.zip`, `0.2.4`, `0.2.5` and `0.2.6` from the source WinUI project. Current single Desktop shortcut and the existing taskbar shortcut target 0.2.6; older archives were preserved.
+- Built local win-x64 drafts from the source WinUI project through `artifacts/AstatRadon-0.2.8-win-x64.zip`; the current Desktop shortcut and existing taskbar shortcut target 0.2.8; older archives were preserved.
 - Interactive launch of packaged 0.2.6 restored the existing Owner session and verified native Academy cards, course content and quiz view. No test completion was written to the user's local progress.
 - Nexus production 500 is traced from the read-only VPS journal to `Results.Forbid()` with missing `IAuthenticationService`. Source now returns explicit HTTP 403s and corrects role hierarchy (Member cannot see Moderator-only channels). Nexus + Support integration covers channel ACLs, history, messages, reports, ticket create/list/history/replies and staff-only status changes: 19/19 pass on isolated local PostgreSQL. Production still runs old backend; it was not changed.
 - News, platform settings and Owner-only channel bypass now require both the Owner role and persistent Owner UUID resolved from the database (bootstrap UUID is fallback only).
