@@ -143,3 +143,11 @@ API можно остановить командой `systemctl disable --now as
 - Website SHA-256: `044AF6E7CE5EBF10BB40052C76F90B920A8FB4C65630CADF09AEE386F4C0685D`.
 - Server preparation ZIP SHA-256: `B95BF9503568585083ECE4F5E3711CDCBC0E35375ADADA3A1F67263F3059ABA3`.
 - Локальные кандидаты; тесты/экран и production не использовались.
+
+## Локальный кандидат 0.4.47 · 2026-11-29
+
+- Веб-сообщество подписано на тот же авторизованный SSE-поток Nexus, что и Desktop; использует существующий API обновления короткоживущей сессии.
+- Desktop/API SHA-256: `BDC026586C5540234FF11FA2B86595C020811A9C839E1863BC75CF46D4C3FCDE`.
+- Website SHA-256: `28EC638B9A2598B88EB107E1FE0149808088280D37855C45CFF103090499B383`.
+- Server preparation ZIP SHA-256: `FA04B164A0645B72F81D860CE9105557421EE99BCB6FC0BE35775D72334EEE66`.
+- Локальные кандидаты; production не изменялся.

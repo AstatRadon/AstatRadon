@@ -466,3 +466,9 @@
 - Website Community now refreshes the open channel's canonical message history every 30 seconds as a recovery fallback while SSE remains the immediate update path. The timer runs only while the authenticated chat page is visible and is cleared on logout.
 - Desktop/API archive SHA-256 `C4F3535BFC09DB295560481E743822D39D0431F5BD4193AC1AB2D5AA12C2A8A5`; Website candidate SHA-256 `044AF6E7CE5EBF10BB40052C76F90B920A8FB4C65630CADF09AEE386F4C0685D`; server-preparation ZIP SHA-256 `B95BF9503568585083ECE4F5E3711CDCBC0E35375ADADA3A1F67263F3059ABA3`.
 - Build completed; Desktop shortcut/taskbar pin target 0.4.51. Tests/screens and production deployment were not performed.
+
+## 0.4.47 · Website Nexus live event stream · local candidate
+
+- Community workspace now listens to the same authenticated per-channel SSE stream as native Desktop. It uses the existing short-lived access token and refresh API, cancels the prior channel stream on navigation, and reloads messages from the shared backend.
+- Desktop/API archive SHA-256 `BDC026586C5540234FF11FA2B86595C020811A9C839E1863BC75CF46D4C3FCDE`; Website candidate SHA-256 `28EC638B9A2598B88EB107E1FE0149808088280D37855C45CFF103090499B383`; server-preparation ZIP SHA-256 `FA04B164A0645B72F81D860CE9105557421EE99BCB6FC0BE35775D72334EEE66`.
+- Release build completed. Tests/screens and production changes were not performed; burst coalescing and fallback refresh followed in 0.4.48/0.4.51.
