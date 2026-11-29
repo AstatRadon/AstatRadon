@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.31
+
+- Desktop Nexus polling now merges live results without deleting older loaded history, updates existing messages, pauses during search, reports disconnects, and backs off retries to 30 seconds. Server message ordering is chronological so the ID cursor remains consistent for older-page loading.
+- Built Desktop/API package SHA-256 8C1672993C6FEBE4724E08C863C15F7568EA155A52B2FF99F537F592998AE677; website candidate SHA-256 AA910B80C9EB4C855C2E5164AD3879384FF2EE9B94D4E7AFE8F0B883F3A9F4A5. Desktop shortcut/taskbar pin target build62. Build succeeded; tests/screen review not run. Production unchanged; API integration and release gates remain open.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.30
 
 - Added public component health checks for API, account/session schema, Community schema, database connectivity, and SMTP connection/authentication. A server-side five-minute collector stores 30 days of sampled statuses in an additive table; the public page displays health measurements and existing incidents without internal host/configuration details. Added proposed Nginx routes; production configuration is unchanged.

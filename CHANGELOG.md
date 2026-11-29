@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-29 · Nexus history and reconnect · 0.4.31
+
+- Native Desktop live polling now preserves history loaded with the older-messages control, merges server updates by ID, pauses while search results are shown and increases retry delay up to 30 seconds after failures. The shared message feed uses chronological ordering for stable ID-based pagination. Desktop SHA-256 8C1672993C6FEBE4724E08C863C15F7568EA155A52B2FF99F537F592998AE677; Website candidate SHA-256 AA910B80C9EB4C855C2E5164AD3879384FF2EE9B94D4E7AFE8F0B883F3A9F4A5. Build succeeded; tests/screen review not run; production unchanged.
+
 ## 2026-11-29 · System Status health and history · 0.4.30
 
 - Added safe server-side checks for account/session schema, Community schema, database connectivity and SMTP connect/authenticate. The API records five-minute sampled states for 30 days in an additive table; the public status page renders measured states and a per-day sample history without treating missing samples as uptime. Added health routes to the proposed Nginx config. Built API/Desktop and website candidates; production unchanged and tests were not run.
