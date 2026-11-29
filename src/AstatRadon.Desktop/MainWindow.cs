@@ -207,16 +207,21 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
-        const string currentVersion = "0.4.11";
+        const string currentVersion = "0.4.12";
         Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
         {
             var releases = await api.GetPublicReleasesAsync();
             if (releases.Count == 0) { Card("Нет опубликованных релизов", "Backend не вернул опубликованные версии. Никакие тестовые или вымышленные записи не показаны."); return; }
-            var stable = releases.FirstOrDefault(x => x.TryGetProperty("channel", out var c) && c.GetString() == "Stable");
-            var latestStable = stable.ValueKind == JsonValueKind.Object && stable.TryGetProperty("version", out var stableVersion) ? stableVersion.GetString() : null;
-            var updateAvailable = Version.TryParse(currentVersion, out var current) && Version.TryParse(latestStable, out var latest) && latest > current;
+            string? latestStable = null; Version? latestVersion = null;
+            foreach (var release in releases)
+            {
+                if (!release.TryGetProperty("channel", out var channelNode) || channelNode.GetString() != "Stable" || !release.TryGetProperty("version", out var versionNode) || versionNode.ValueKind != JsonValueKind.String) continue;
+                var candidateName = versionNode.GetString(); var normalized = candidateName?.TrimStart('v', 'V');
+                if (Version.TryParse(normalized, out var candidateVersion) && (latestVersion is null || candidateVersion > latestVersion)) { latestVersion = candidateVersion; latestStable = candidateName; }
+            }
+            var updateAvailable = Version.TryParse(currentVersion, out var current) && latestVersion is not null && latestVersion.CompareTo(current) > 0;
             Card(updateAvailable ? "Доступно стабильное обновление" : "Проверка завершена", updateAvailable ? $"Опубликована версия {latestStable}. Скачайте её и сверьте SHA-256 перед заменой приложения." : latestStable is null ? "Стабильная версия ещё не опубликована." : $"Установленная версия {currentVersion}; последняя Stable: {latestStable}.");
             foreach (var release in releases)
             {
