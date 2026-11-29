@@ -30,3 +30,6 @@ Nexus SSE проверяет сессию и доступ к каналу пер
 
 
 Website Nexus синхронизирован с Desktop через общий авторизованный SSE-поток; браузер объединяет быстрые события перед перечитыванием общей истории. Текущий локальный кандидат: 0.4.48.
+
+
+Desktop Releases now displays its assembly version; build outputs carry the selected version in assembly metadata. Local candidate: 0.4.49.

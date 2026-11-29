@@ -141,3 +141,6 @@ Nexus SSE now rechecks live session/channel access on each message event and kee
 
 ## Resume · local 0.4.48
 Website Nexus now receives shared authenticated SSE invalidations alongside native Desktop; the browser coalesces bursts before refreshing the canonical backend history. Candidate hashes are in CHANGELOG.md; Desktop shortcuts target 0.4.48. Production remains unchanged.
+
+## Resume · local 0.4.49
+Removed the stale Desktop Releases version and stamped selected release versions into Desktop/API assembly metadata; the packaged Desktop assembly reports 0.4.49.0. Candidate package hashes are in CHANGELOG.md; shortcut/taskbar link target 0.4.49. Production remains unchanged.

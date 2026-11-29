@@ -447,3 +447,9 @@
 - Website batches bursts of events for two seconds before refreshing history, reducing request pressure while keeping updates near real time.
 - Desktop/API archive SHA-256 `9E1021DA9D909BAC60ECB7F82A6397522C310146A0EC7875561D939CC1D1266B`; Website candidate SHA-256 `8DC610485546B2F0CED44C251C2BE32B40941218E28E3927CD65243F6B4C52F8`; server-preparation package SHA-256 `5A525467509375A524376C57644E95FABF22AC1194A9AB0E0013EC12072BCFD1`.
 - Build completed; Desktop shortcut/taskbar pin target 0.4.48. Tests/screens and production changes were not performed.
+
+## 0.4.49 · release version accuracy · local candidate
+
+- Desktop Releases now reads the installed version from the WinUI assembly metadata instead of the stale hard-coded 0.4.26 value. The portable build script stamps the requested semantic version into Desktop and API assembly/file/informational metadata.
+- Published assembly metadata reads `0.4.49.0`. Desktop/API archive SHA-256 `87FA69AEABD4EC53D24FB1F3333BA0FF10BC5A1D349C5967303BCECAA6D5B2FF`; Website candidate SHA-256 `CBA65070147993E95990607AFE22D16D50AA9822BF3F89A5B5FC0D9EF84F0CF1`; server-preparation ZIP SHA-256 `93C739759C55528CF56779C6111A7BDC92A3148BD864D24DF48516AE8438131A`.
+- Release build completed; shortcut/taskbar pin target 0.4.49. Tests/screens and production deployment were not performed.

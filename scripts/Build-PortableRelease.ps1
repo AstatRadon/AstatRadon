@@ -7,9 +7,10 @@ New-Item -ItemType Directory -Path $package -Force | Out-Null
 $desktopTarget=Join-Path $package 'artifacts/owner-profile/desktop'
 $serverTarget=Join-Path $package 'artifacts/owner-profile/server'
 New-Item -ItemType Directory -Path $desktopTarget,$serverTarget -Force | Out-Null
-dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 -o $desktopTarget
+$assemblyVersion="$Version.0"
+dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
 if($LASTEXITCODE){throw 'Native WinUI desktop publish failed.'}
-dotnet publish (Join-Path $root 'src/AstatRadon.Server/AstatRadon.Server.csproj') -c Release -o $serverTarget
+dotnet publish (Join-Path $root 'src/AstatRadon.Server/AstatRadon.Server.csproj') -c Release -o $serverTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
 if($LASTEXITCODE){throw 'Current source server publish failed.'}
 $startupRoot=Join-Path $root 'artifacts/startup'
 New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe') -Force | Out-Null

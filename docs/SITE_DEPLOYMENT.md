@@ -119,3 +119,11 @@ API можно остановить командой `systemctl disable --now as
 - Website SHA-256: `8DC610485546B2F0CED44C251C2BE32B40941218E28E3927CD65243F6B4C52F8`.
 - Server preparation ZIP SHA-256: `5A525467509375A524376C57644E95FABF22AC1194A9AB0E0013EC12072BCFD1`.
 - Локальные кандидаты; тесты, экран и production не использовались.
+
+## Локальный кандидат 0.4.49 · 2026-11-29
+
+- Desktop Releases выводит фактическую версию из assembly metadata; сборщик проставляет номер кандидата в Desktop и API. Metadata DLL подтверждает `0.4.49.0`.
+- Desktop/API SHA-256: `87FA69AEABD4EC53D24FB1F3333BA0FF10BC5A1D349C5967303BCECAA6D5B2FF`.
+- Website SHA-256: `CBA65070147993E95990607AFE22D16D50AA9822BF3F89A5B5FC0D9EF84F0CF1`.
+- Server preparation ZIP SHA-256: `93C739759C55528CF56779C6111A7BDC92A3148BD864D24DF48516AE8438131A`.
+- Локальные кандидаты; тесты/экран и production не использовались.

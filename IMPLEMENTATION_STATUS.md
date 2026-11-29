@@ -346,3 +346,7 @@ The SSE endpoint now revalidates session and channel permissions for each event 
 ## 0.4.48 · shared Nexus live updates
 
 Website and native Desktop now consume the same authenticated per-channel SSE event route and reload canonical shared history. Website event bursts are coalesced; session refresh and stream cancellation are tied to the existing login/channel lifecycle. Candidate hashes are in CHANGELOG.md. The Desktop shortcut and taskbar pin target 0.4.48. No tests/screens or production changes.
+
+## 0.4.49 · truthful Desktop release version
+
+Desktop now derives the displayed release version from its assembly; the release packager stamps Desktop/API assembly metadata from the selected version. Packaged Desktop metadata is 0.4.49.0. Candidate hashes are in CHANGELOG.md; shortcuts point to 0.4.49. Build completed; no tests/screens or production changes.
