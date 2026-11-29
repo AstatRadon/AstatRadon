@@ -2,10 +2,10 @@
 
 Updated: 2026-11-30
 
-## Latest local candidate · 0.4.61 · IPv6 special-range filtering
+## Latest local candidate · 0.4.62 · consistent public-address filtering
 
-- Website IP intelligence validates IPv6 literals and filters non-global and special-purpose ranges before sending a RIPEstat query. Backend RDAP address validation excludes `3fff::/20` documentation space using the IANA special-purpose registry.
-- Candidate packages: Desktop/API `artifacts/AstatRadon-0.4.61-win-x64.zip` (SHA-256 `4DA6BCADB387856ECC648C404954A522CABB75A456D070E4F210DB94D07E2F47`), Website `artifacts/AstatRadon-Website-0.4.61-candidate.zip` (SHA-256 `B4770F8130C231A39E2B7884477E57EF3AE7F65C653F4CDED0BA1F90FA7F6829`), and server prep `artifacts/AstatRadon-Server-Release-0.4.61-preparation.zip` (SHA-256 `FDE11E46C38FAF03D2CDFCCF89EC7C18A54DCAB3B8A59D60B272594A0CF04F6B`).
+- Desktop, Website and RDAP now apply consistent IPv6 public-address rules, including scope-ID rejection; IPv4 lookups also reject the special-purpose `192.88.99.0/24` range.
+- Candidate packages: Desktop/API `artifacts/AstatRadon-0.4.62-win-x64.zip` (SHA-256 `BA49707331072501C9040C5BC627D940913F17AAB9850B84056A5B074FCFCA8D`), Website `artifacts/AstatRadon-Website-0.4.62-candidate.zip` (SHA-256 `C2309DBBA8A8A1D879B3B9A537710E8E4BDC444581753220CF43E87264BF549C`), and server prep `artifacts/AstatRadon-Server-Release-0.4.62-preparation.zip` (SHA-256 `23F6F47F54645B65CFAAD77936ACAF7AA4E8443AF7E977D7FC63E8024A2DD67A`).
 - Builds and packaging completed. No tests, UI or runtime/API verification; production remains unchanged. Isolated API and consent-flow verification remain release gates.
 
 ## Latest source checkpoint · 0.4.58 · Intelligence World Map

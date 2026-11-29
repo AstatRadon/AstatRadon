@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-30 · Consistent public-address filtering · 0.4.62 local only
+
+- Native Desktop public lookups and RDAP now require global-unicast IPv6 addresses, reject IPv6 scope IDs and special ranges (`2001::/23`, Teredo, benchmarking, ORCHID, 6to4 and `3fff::/20`), and reject the IPv4 `192.88.99.0/24` special-purpose range.
+- Desktop/API archive SHA-256 `BA49707331072501C9040C5BC627D940913F17AAB9850B84056A5B074FCFCA8D`; Website candidate SHA-256 `C2309DBBA8A8A1D879B3B9A537710E8E4BDC444581753220CF43E87264BF549C`; server-preparation ZIP SHA-256 `23F6F47F54645B65CFAAD77936ACAF7AA4E8443AF7E977D7FC63E8024A2DD67A`.
+- Candidate builds completed. No tests, screen or runtime lookups; production remains unchanged. Desktop shortcut targets 0.4.62; Windows taskbar pin requires a manual UI action.
+
 ## 2026-11-30 · Global IPv6 special-range filtering · 0.4.61 local only
 
 - Website RIPEstat IP Intelligence now parses IPv6 literals and rejects non-global, documentation, benchmarking, Teredo, 6to4 and reserved special-purpose ranges before sending the query. Backend RDAP lookup also rejects the IANA documentation prefix `3fff::/20`.

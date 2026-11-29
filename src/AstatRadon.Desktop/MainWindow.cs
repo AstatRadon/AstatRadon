@@ -1814,7 +1814,10 @@ try {
         if (address.AddressFamily == AddressFamily.InterNetworkV6)
         {
             var b = address.GetAddressBytes();
-            return (b[0] & 0xFE) != 0xFC && !(b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0D && b[3] == 0xB8);
+            if (address.ScopeId != 0 || (b[0] & 0xE0) != 0x20) return false;
+            if (b[0] == 0x3F && b[1] == 0xFF && (b[2] & 0xF0) == 0x00) return false; // Documentation 3fff::/20.
+            return !(b[0] == 0x20 && b[1] == 0x01 && (b[2] <= 0x01 || (b[2] == 0x0D && b[3] == 0xB8) || (b[2] == 0x00 && b[3] == 0x02) || (b[2] == 0x00 && (b[3] & 0xF0) == 0x20)))
+                && !(b[0] == 0x20 && b[1] == 0x02); // Teredo, IETF special assignments, benchmark, ORCHID and 6to4.
         }
         var v4 = address.GetAddressBytes();
         return v4[0] != 0 && v4[0] != 10 && v4[0] != 127 && v4[0] < 224
@@ -1822,6 +1825,7 @@ try {
             && !(v4[0] == 192 && v4[1] == 168) && !(v4[0] == 100 && v4[1] is >= 64 and <= 127)
             && !(v4[0] == 192 && v4[1] == 0 && v4[2] == 0) && !(v4[0] == 192 && v4[1] == 0 && v4[2] == 2)
             && !(v4[0] == 198 && v4[1] is 18 or 19) && !(v4[0] == 198 && v4[1] == 51 && v4[2] == 100)
+            && !(v4[0] == 192 && v4[1] == 88 && v4[2] == 99)
             && !(v4[0] == 203 && v4[1] == 0 && v4[2] == 113);
     }
 

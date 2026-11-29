@@ -81,6 +81,7 @@ static bool AddressInPrefix(IPAddress address, string cidr, out int prefixLength
 static bool IsPublicRdapAddress(IPAddress address)
 {
     if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+    if (address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0) return false;
     if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) || address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6Multicast) return false;
     if (address.AddressFamily == AddressFamily.InterNetworkV6)
     {

@@ -1,5 +1,13 @@
 # Публикация основного сайта
 
+## Локальный кандидат 0.4.62 · 2026-11-30
+
+- В Desktop и RDAP выровнена классификация публичных адресов: глобальный IPv6 unicast без scope ID, исключение специальных диапазонов IANA и IPv4 `192.88.99.0/24`.
+- Desktop/API SHA-256: `BA49707331072501C9040C5BC627D940913F17AAB9850B84056A5B074FCFCA8D`.
+- Website SHA-256: `C2309DBBA8A8A1D879B3B9A537710E8E4BDC444581753220CF43E87264BF549C`.
+- Server preparation ZIP SHA-256: `23F6F47F54645B65CFAAD77936ACAF7AA4E8443AF7E977D7FC63E8024A2DD67A`.
+- Кандидат локальный. Проверки и публикация не выполнялись.
+
 ## Локальный кандидат 0.4.61 · 2026-11-30
 
 - В веб-инструменте RIPEstat IPv6 literal парсится, а не проходит по первому символу: исключены non-global, documentation, benchmarking, Teredo, 6to4 и special-purpose ranges. API RDAP дополнительно запрещает `3fff::/20`.
