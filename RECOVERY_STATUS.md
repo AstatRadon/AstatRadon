@@ -113,3 +113,8 @@ Native Identity now displays activity only when the profile owner has enabled it
 ## Resume · local 0.4.40
 Profile responses now send no-store/nosniff. Latest local candidates are listed in CHANGELOG.md. Continue remaining implementation; no production deployment was made.
 
+
+
+## Resume · local 0.4.41
+Owner Dispatch create/edit/delete is now transactionally audited. Root docs track the current source state. Continue remaining Intelligence Evolution scope; isolated migration/API verification, backup/rollback and production approval remain separate release gates.
+

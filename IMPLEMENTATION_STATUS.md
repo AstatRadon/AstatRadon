@@ -166,10 +166,11 @@ Public-source consumers now use `ResponseHeadersRead` and enforce hard streaming
 
 ### Still open in P0
 
-- Prepare the verified Nexus/API fix for production with the existing backup/rollback procedure; do not switch production without its release gate.
-- Verify Owner news CRUD on a test server without writing sample content to production.
-- Backend profile currently does not expose level or achievement fields; do not fabricate them. The new UI names these as unavailable.
-- Extend native Arsenal to use all applicable pre-existing local operations and inspect any external-operation allowlists before enabling them.
+- Native integration is implemented for Nexus, Dispatch/Owner news editor, Identity, ASTAT ID, official settings, Arsenal, Academy/Rank, Support and moderation. Current local Desktop/API package is 0.4.41; production remains on its existing deployment.
+- Owner-only news create/update/delete now writes Admin Audit Logs atomically with the news mutation. This source change has a successful release build; no isolated CRUD run was done because the current instruction prohibits checks.
+- Profile API exposes only privacy-approved fields, opt-in Forum activity, Rank/XP and earned achievements; responses use `no-store`/`nosniff`. Desktop and Website render the same shared profile data.
+- Native Arsenal maps the requested categories to existing local operations and configured public sources; search, favorites, recents, authorization prompts and API Required states are present. Unavailable provider functions remain explicit rather than returning fabricated results.
+- Remaining P0 work is release verification: test Owner news CRUD and other API changes on an isolated backend, then prepare production backup/rollback. No production switch is authorized by this task.
 
 ### P1 Website and P2 integration
 
@@ -179,13 +180,13 @@ Public-source consumers now use `ResponseHeadersRead` and enforce hard streaming
 - Browser Arsenal implements local password generation, SHA-256/SHA-512, Base64, JSON, bounded regex, URL parsing, UUID, timestamps, and basic local image metadata. DNS/IP/CVE and EXIF extraction are clearly unavailable.
 - System Status probes public API health and release manifest; it reports other components as Unknown when no safe health endpoint exists. Roadmap explicitly marks draft features Planned. Support works against local source API; public production still responds 404 for the new ticket endpoint because production was not changed.
 - Local preview at `http://127.0.0.1:8098/` returned HTTP 200 for homepage and all six routes. Verified all website JavaScript parses, homepage section markers, eight Academy courses, and traversal attempt returns 404. No browser screenshot/layout review has been made yet.
-- Remaining: verify Owner news CRUD on an isolated server, complete profile fields/privacy editor, server-backed Academy/CTF progress and XP, levels/achievements, Intelligence Map feeds, Forum, safe ticket attachments, release metadata/admin, managed Roadmap, System Status history and expanded Control Center. No duplicate account database or backend was added.
+- Remaining P1/P2 work: verify backend migrations and integration on an isolated database, reconcile current Nginx routes, prepare a backup/rollback bundle, and then await explicit approval for production deployment. API keys for optional feeds still require server configuration. No duplicate account database or backend was added.
 - P2 remains open: sync added functions only through existing backend/schema, test additive migrations/integration, prepare backup+rollback, then wait for explicit production approval.
 - No production VPS/site deployment has been made from this checkpoint. The new task's production gate requires verification and separate owner authorization.
 
 ## Resume point
 
-Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native draft is 0.3.9 with shared Rank and simulation-only CTF challenges. Remaining: complete any remaining Desktop/API criteria and prepare production schema/API/site release with backups and rollback. API integration tests updated but not run; no GUI/screen used. Production remains unchanged.
+Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native release candidate is 0.4.41 with audited Owner Dispatch mutations. Latest public profile supports opt-in activity and privacy-safe response headers. Remaining work is isolated schema/API verification and a rollback-ready production release package; no deployment without explicit approval. No GUI/screen or test suites used per instruction. Production remains unchanged.
 
 
 
@@ -308,3 +309,9 @@ Continue the remaining ASTAT Intelligence Evolution items using the existing API
 - The public profile API now sends `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` on profile responses, including unavailable-backend responses. This complements opt-in field visibility and reduces stale exposure through intermediaries.
 - Desktop/API archive SHA-256 `ED7E4385887ED36DAF750155FE3BA58D873420B7C753C743152D197F7A25A826`; Website candidate SHA-256 `2AF68505EE7E2E2EF7F648EDC8BE852A879C3F53BFC39945D3DB14CD5B5EF880`. Desktop shortcut/taskbar target 0.4.40.
 - Build completed. Test suites/screens were not used. Production remains unchanged; isolated API verification and production release approval remain required.
+
+## 0.4.41 · audited Owner Dispatch · local candidate
+
+- Owner-only Dispatch create/edit/delete now records `dispatch.created`, `dispatch.updated` and `dispatch.deleted` in the existing Admin Audit Logs. News mutations and audit entries share a PostgreSQL transaction, so failed audit writes roll back the content mutation.
+- Desktop/API archive SHA-256 `68B760D072BABDF57CAC1491F850FC2331E9AE552199B1B6AF4658C6DB44EB8C`; Website candidate SHA-256 `EB015F5E13AF3D4C2B00046E7CC31F4333BE2EB8479D939C0FA1902750693ED1`. Desktop shortcut/taskbar now target 0.4.41.
+- Release build completed. No tests/screens were run per instruction. Production remains unchanged; isolated Owner CRUD/API and migration verification remains a release prerequisite.

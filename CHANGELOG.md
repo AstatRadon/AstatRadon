@@ -394,3 +394,9 @@
 - The public profile API now sends `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` on profile responses, including unavailable-backend responses. This complements opt-in field visibility and reduces stale exposure through intermediaries.
 - Desktop/API archive SHA-256 `ED7E4385887ED36DAF750155FE3BA58D873420B7C753C743152D197F7A25A826`; Website candidate SHA-256 `2AF68505EE7E2E2EF7F648EDC8BE852A879C3F53BFC39945D3DB14CD5B5EF880`. Desktop shortcut/taskbar target 0.4.40.
 - Build completed. Test suites/screens were not used. Production remains unchanged; isolated API verification and production release approval remain required.
+
+## 0.4.41 · audited Owner Dispatch · local candidate
+
+- Owner-only Dispatch create/edit/delete now records `dispatch.created`, `dispatch.updated` and `dispatch.deleted` in the existing Admin Audit Logs. News mutations and audit entries share a PostgreSQL transaction, so failed audit writes roll back the content mutation.
+- Desktop/API archive SHA-256 `68B760D072BABDF57CAC1491F850FC2331E9AE552199B1B6AF4658C6DB44EB8C`; Website candidate SHA-256 `EB015F5E13AF3D4C2B00046E7CC31F4333BE2EB8479D939C0FA1902750693ED1`. Desktop shortcut/taskbar now target 0.4.41.
+- Release build completed. No tests/screens were run per instruction. Production remains unchanged; isolated Owner CRUD/API and migration verification remains a release prerequisite.

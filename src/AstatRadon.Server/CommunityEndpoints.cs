@@ -433,7 +433,13 @@ internal static class CommunityEndpoints
         app.MapPost("/account/admin/news",async(HttpContext ctx,NewsRequest request,CancellationToken ct)=>await SaveNews(db,ownerAccountId,ctx,request,null,ct));
         app.MapPut("/account/admin/news/{id:long}",async(HttpContext ctx,long id,NewsRequest request,CancellationToken ct)=>await SaveNews(db,ownerAccountId,ctx,request,id,ct));
         app.MapDelete("/account/admin/news/{id:long}",async(HttpContext ctx,long id,CancellationToken ct)=>
-        {if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId))return Results.StatusCode(StatusCodes.Status403Forbidden);await using var cmd=db.CreateCommand("UPDATE astatradon.news SET deleted_at=now() WHERE id=$1 AND deleted_at IS NULL");cmd.Parameters.AddWithValue(id);return await cmd.ExecuteNonQueryAsync(ct)==1?Results.NoContent():Results.NotFound();});
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            await using(var remove=connection.CreateCommand()){remove.Transaction=tx;remove.CommandText="UPDATE astatradon.news SET deleted_at=now(),updated_at=now() WHERE id=$1 AND deleted_at IS NULL";remove.Parameters.AddWithValue(id);if(await remove.ExecuteNonQueryAsync(ct)!=1)return Results.NotFound();}
+            await using(var audit=connection.CreateCommand()){audit.Transaction=tx;audit.CommandText="INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,'dispatch.deleted',$2)";audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"news:{id}");await audit.ExecuteNonQueryAsync(ct);}
+            await tx.CommitAsync(ct);return Results.NoContent();
+        });
         app.MapPut("/account/admin/community/channels/{slug}",async(HttpContext ctx,string slug,ChannelPolicyRequest request,CancellationToken ct)=>
         {if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(actor.Value.Role)<Rank("Admin"))return Results.StatusCode(StatusCodes.Status403Forbidden);
             var allowed=request.AllowedRoles??[];if(request.PostMode is not("Everyone" or "Admin" or "Moderator" or "Selected")||allowed.Any(r=>!Roles.Contains(r))||allowed.Contains("Owner"))return Results.BadRequest();
@@ -693,9 +699,22 @@ internal static class CommunityEndpoints
     {
         if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId))return Results.StatusCode(StatusCodes.Status403Forbidden);
         if(request.Title is null||request.Title.Trim().Length is <1 or >180||request.Summary is null||request.Summary.Trim().Length is <1 or >500||request.Body is null||request.Body.Trim().Length is <1 or >20000||!NewsCategories.Contains(request.Category)||!SafeHttps(request.ImageUrl)||request.AppVersion?.Length>40)return Results.BadRequest();
-        if(id is null){await using var cmd=db.CreateCommand("INSERT INTO astatradon.news(title,summary,body,category,image_url,app_version,author,pinned) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id");cmd.Parameters.AddWithValue(request.Title.Trim());cmd.Parameters.AddWithValue(request.Summary.Trim());cmd.Parameters.AddWithValue(request.Body.Trim());cmd.Parameters.AddWithValue(request.Category);cmd.Parameters.AddWithValue((object?)request.ImageUrl??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.AppVersion??DBNull.Value);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Pinned);var newId=(long)(await cmd.ExecuteScalarAsync(ct))!;return Results.Created($"/dispatch/{newId}",new{id=newId});}
-        await using(var cmd=db.CreateCommand("UPDATE astatradon.news SET title=$1,summary=$2,body=$3,category=$4,image_url=$5,app_version=$6,pinned=$7,updated_at=now() WHERE id=$8 AND deleted_at IS NULL")){cmd.Parameters.AddWithValue(request.Title.Trim());cmd.Parameters.AddWithValue(request.Summary.Trim());cmd.Parameters.AddWithValue(request.Body.Trim());cmd.Parameters.AddWithValue(request.Category);cmd.Parameters.AddWithValue((object?)request.ImageUrl??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.AppVersion??DBNull.Value);cmd.Parameters.AddWithValue(request.Pinned);cmd.Parameters.AddWithValue(id.Value);if(await cmd.ExecuteNonQueryAsync(ct)!=1)return Results.NotFound();}
-        return Results.NoContent();
+        await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);long newsId;
+        if(id is null)
+        {
+            await using var create=connection.CreateCommand();create.Transaction=tx;create.CommandText="INSERT INTO astatradon.news(title,summary,body,category,image_url,app_version,author,pinned) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id";
+            create.Parameters.AddWithValue(request.Title.Trim());create.Parameters.AddWithValue(request.Summary.Trim());create.Parameters.AddWithValue(request.Body.Trim());create.Parameters.AddWithValue(request.Category);create.Parameters.AddWithValue((object?)request.ImageUrl??DBNull.Value);create.Parameters.AddWithValue((object?)request.AppVersion??DBNull.Value);create.Parameters.AddWithValue(actor.Value.Id);create.Parameters.AddWithValue(request.Pinned);newsId=(long)(await create.ExecuteScalarAsync(ct))!;
+        }
+        else
+        {
+            newsId=id.Value;await using var update=connection.CreateCommand();update.Transaction=tx;update.CommandText="UPDATE astatradon.news SET title=$1,summary=$2,body=$3,category=$4,image_url=$5,app_version=$6,pinned=$7,updated_at=now() WHERE id=$8 AND deleted_at IS NULL";
+            update.Parameters.AddWithValue(request.Title.Trim());update.Parameters.AddWithValue(request.Summary.Trim());update.Parameters.AddWithValue(request.Body.Trim());update.Parameters.AddWithValue(request.Category);update.Parameters.AddWithValue((object?)request.ImageUrl??DBNull.Value);update.Parameters.AddWithValue((object?)request.AppVersion??DBNull.Value);update.Parameters.AddWithValue(request.Pinned);update.Parameters.AddWithValue(newsId);if(await update.ExecuteNonQueryAsync(ct)!=1)return Results.NotFound();
+        }
+        await using(var audit=connection.CreateCommand())
+        {
+            audit.Transaction=tx;audit.CommandText="INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,$2,$3)";audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue(id is null?"dispatch.created":"dispatch.updated");audit.Parameters.AddWithValue($"news:{newsId} · {request.Category} · pinned:{request.Pinned} · {request.Title.Trim()}");await audit.ExecuteNonQueryAsync(ct);
+        }
+        await tx.CommitAsync(ct);return id is null?Results.Created($"/dispatch/{newsId}",new{id=newsId}):Results.NoContent();
     }
     private static bool SafeHttps(string? value)=>string.IsNullOrWhiteSpace(value)||(Uri.TryCreate(value,UriKind.Absolute,out var u)&&u.Scheme=="https"&&string.IsNullOrEmpty(u.UserInfo));
     private static async Task<string> GetAcademyCatalogJsonAsync(NpgsqlDataSource db,CancellationToken ct)

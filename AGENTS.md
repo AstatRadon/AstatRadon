@@ -84,3 +84,6 @@ Owner задаётся через защищённый серверный пар
 
 - Current local-only release: Desktop/API 0.4.40 (rtifacts/AstatRadon-0.4.40-win-x64.zip); Website 0.4.40 (rtifacts/AstatRadon-Website-0.4.40-candidate.zip). Latest changes include opt-in public Forum activity and non-cacheable profile responses. Do not publish production until isolated integration checks, backup/rollback preparation and explicit owner release approval. No GUI/screen interaction; tests were not run by instruction.
 
+
+- Local-only candidate advanced to Desktop/API 0.4.41. Owner Dispatch mutations are audited transactionally. No tests/screen or production deployment were performed; verify on an isolated backend before release.
+
