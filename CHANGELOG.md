@@ -2,7 +2,7 @@
 
 ## 2026-11-29 · Role-aware Nexus search · 0.4.23 draft
 
-- Nexus search now applies the active role filter on the server and returns the same role/avatar/ownership/pin/reply fields used by native message cards. The website Community source now provides all eight requested filters and applies the same filter while searching. Desktop build59 succeeded: `artifacts/AstatRadon-0.4.23-win-x64.zip` SHA-256 `3F4E8557CBFB2C49194B52D055B1071BDD2920C1EF5F353487F1D4F9CE3A13D2`; website candidate `artifacts/AstatRadon-Website-0.4.23-candidate.zip` SHA-256 `7B81879F0D351F0403B57180DFC900969CC1892AACB67734D1BF2CC20CCD325F`. Shortcut and taskbar pin target build59. Tests and screen review were not run; production unchanged.
+- Nexus search now applies the active role filter on the server and returns the same role/avatar/ownership/pin/reply fields used by native message cards. The website Community source now provides all eight requested filters and applies the same filter while searching. The homepage footer loads actual public platform contacts from `/platform/settings` and links documentation. Desktop build59 succeeded: `artifacts/AstatRadon-0.4.23-win-x64.zip` SHA-256 `3F4E8557CBFB2C49194B52D055B1071BDD2920C1EF5F353487F1D4F9CE3A13D2`; website candidate `artifacts/AstatRadon-Website-0.4.23-candidate.zip` SHA-256 `8FC577E299BDE6DA20818FD771CB97FEC13A7E828CCADB3119749D7036F9E2DE`. Shortcut and taskbar pin target build59. Tests and screen review were not run; production unchanged.
 
 ## 2026-11-29 · System Status and release controls · 0.4.22 draft
 
