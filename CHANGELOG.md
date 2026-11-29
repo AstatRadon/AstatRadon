@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · Native Identity profile editor · 0.4.55
+
+- Replaced sequential profile prompts and comma-separated privacy input with one scrollable native Identity editor. Profile data uses labeled fields; visibility is controlled per field with explicit switches. Username and ASTAT ID are displayed as immutable account identifiers. Updates continue through the existing privacy-aware profile API.
+- Desktop/API archive SHA-256 `C203ABBABEF172B910E6981D5E121713AF59C89B3FF64B981561FE0C4CF4E5F9`; Website candidate SHA-256 `141226BAE79D7BE119EE8F9A5CA317F156E4E168EEE58625F17F9FBDE4DAD9D5`; server-preparation ZIP SHA-256 `859FC7A36CB8B57EDA85FFE331E2487D9800DBA5B6F7BE4003E2715809A10252`.
+- Desktop and taskbar shortcuts target 0.4.55. Build completed; tests/screens were not run. Production remains unchanged.
+
 ## 2026-11-29 · Native Forum participant profiles · 0.4.54
 
 - In native Forum topic cards and discussion replies, author names are now interactive and open the shared ASTAT Identity card. The 15-digit ASTAT ID remains visible beside each author, using the existing privacy-aware profile endpoint.

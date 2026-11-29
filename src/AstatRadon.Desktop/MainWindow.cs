@@ -976,14 +976,83 @@ public sealed class MainWindow : Window
     private async Task ShowProfile(string username) { requestedProfile = username; page = "Identity"; RenderPage(); }
     private async Task EditProfile(PublicProfileDto p)
     {
-        var display = await Prompt("Публичное имя", p.DisplayName); var about = await Prompt("О себе", p.About); var spec = await Prompt("Специализация", p.Specialization);
-        var skills = await Prompt("Навыки через запятую", string.Join(", ", p.Skills ?? [])); var languages = await Prompt("Языки программирования через запятую", string.Join(", ", p.Languages ?? []));
-        var systems = await Prompt("Операционные системы через запятую", string.Join(", ", p.OperatingSystems ?? [])); var interests = await Prompt("Профессиональные интересы через запятую", string.Join(", ", p.Interests ?? []));
-        var github = await Prompt("Личный GitHub URL", p.Github); var experience = await Prompt("Опыт", p.Experience);
         var visibility = p.Visibility?.ToDictionary(k => k.Key, v => v.Value) ?? new Dictionary<string, bool>();
-        var publicKeys = await Prompt("Приватность: перечислите через запятую публичные поля: about, specialization, skills, languages, operatingSystems, interests, github, experience, avatar, banner, achievements, activity", string.Join(", ", visibility.Where(x => x.Value).Select(x => x.Key)));
-        foreach (var key in new[] { "about", "specialization", "skills", "languages", "operatingSystems", "interests", "github", "experience", "avatar", "banner", "achievements", "activity" }) visibility[key] = Split(publicKeys).Contains(key, StringComparer.OrdinalIgnoreCase);
-        try { await api.UpdateProfileAsync(new ProfileWriteRequest(display, about, spec, Split(skills), Split(languages), Split(systems), Split(interests), github, experience, p.AvatarData, visibility, p.BannerData)); RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); }
+        var fields = new StackPanel { Spacing = 10, Margin = new Thickness(4, 2, 12, 12) };
+        fields.Children.Add(new TextBlock { Text = $"Username: {p.Username} · ASTAT ID: #{p.AstatId:D15}\nUsername и ASTAT ID изменить нельзя.", Foreground = Brush("#9299AA"), TextWrapping = TextWrapping.Wrap });
+
+        TextBox AddField(string label, string? initial, bool multiline = false)
+        {
+            var group = new StackPanel { Spacing = 4 };
+            group.Children.Add(new TextBlock { Text = label, Foreground = Brush("#B7BDCC") });
+            var editor = new TextBox { Text = initial ?? "", AcceptsReturn = multiline, TextWrapping = TextWrapping.Wrap, MinHeight = multiline ? 72 : 38 };
+            group.Children.Add(editor);
+            fields.Children.Add(group);
+            return editor;
+        }
+
+        var display = AddField("Отображаемое имя", p.DisplayName);
+        var about = AddField("О себе", p.About, true);
+        var specialization = AddField("Специализация", p.Specialization);
+        var skills = AddField("Навыки · через запятую", string.Join(", ", p.Skills ?? []));
+        var languages = AddField("Языки программирования · через запятую", string.Join(", ", p.Languages ?? []));
+        var systems = AddField("Операционные системы · через запятую", string.Join(", ", p.OperatingSystems ?? []));
+        var interests = AddField("Профессиональные интересы · через запятую", string.Join(", ", p.Interests ?? []));
+        var github = AddField("Личный GitHub URL", p.Github);
+        var experience = AddField("Опыт", p.Experience, true);
+
+        fields.Children.Add(new TextBlock { Text = "Публичная видимость", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#FF7040"), Margin = new Thickness(0, 8, 0, 0) });
+        fields.Children.Add(new TextBlock { Text = "Выберите, какие дополнительные поля будут доступны другим пользователям. Закрытые поля не передаются в публичную карточку.", Foreground = Brush("#9299AA"), TextWrapping = TextWrapping.Wrap });
+        var visibilityControls = new Dictionary<string, CheckBox>(StringComparer.Ordinal)
+        {
+            ["about"] = new() { Content = "О себе", IsChecked = visibility.GetValueOrDefault("about") },
+            ["specialization"] = new() { Content = "Специализация", IsChecked = visibility.GetValueOrDefault("specialization") },
+            ["skills"] = new() { Content = "Навыки", IsChecked = visibility.GetValueOrDefault("skills") },
+            ["languages"] = new() { Content = "Языки программирования", IsChecked = visibility.GetValueOrDefault("languages") },
+            ["operatingSystems"] = new() { Content = "Операционные системы", IsChecked = visibility.GetValueOrDefault("operatingSystems") },
+            ["interests"] = new() { Content = "Профессиональные интересы", IsChecked = visibility.GetValueOrDefault("interests") },
+            ["github"] = new() { Content = "GitHub", IsChecked = visibility.GetValueOrDefault("github") },
+            ["experience"] = new() { Content = "Опыт", IsChecked = visibility.GetValueOrDefault("experience") },
+            ["avatar"] = new() { Content = "Аватар", IsChecked = visibility.GetValueOrDefault("avatar") },
+            ["banner"] = new() { Content = "Баннер", IsChecked = visibility.GetValueOrDefault("banner") },
+            ["achievements"] = new() { Content = "Уровень и достижения", IsChecked = visibility.GetValueOrDefault("achievements") },
+            ["activity"] = new() { Content = "Публичная активность форума", IsChecked = visibility.GetValueOrDefault("activity") }
+        };
+        var visibilityGrid = new Grid { ColumnSpacing = 20, RowSpacing = 2 };
+        visibilityGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        visibilityGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var row = 0; row < 6; row++) visibilityGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var index = 0;
+        foreach (var control in visibilityControls.Values)
+        {
+            Grid.SetRow(control, index / 2);
+            Grid.SetColumn(control, index % 2);
+            visibilityGrid.Children.Add(control);
+            index++;
+        }
+        fields.Children.Add(visibilityGrid);
+
+        var dialog = new ContentDialog
+        {
+            Title = "Редактирование ASTAT Identity",
+            Content = new ScrollViewer { Content = fields, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620 },
+            PrimaryButtonText = "Сохранить профиль",
+            CloseButtonText = "Отмена",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = Content.XamlRoot
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
+        foreach (var (key, control) in visibilityControls) visibility[key] = control.IsChecked == true;
+        try
+        {
+            await api.UpdateProfileAsync(new ProfileWriteRequest(
+                display.Text, about.Text, specialization.Text, Split(skills.Text), Split(languages.Text),
+                Split(systems.Text), Split(interests.Text), github.Text, experience.Text,
+                p.AvatarData, visibility, p.BannerData));
+            status.Text = "Профиль и настройки видимости сохранены.";
+            RenderPage();
+        }
+        catch (Exception ex) { status.Text = "Профиль: " + Explain(ex); }
     }
     private async Task UpdateProfileImageAsync(PublicProfileDto p, bool banner)
     {

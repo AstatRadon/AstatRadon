@@ -159,3 +159,6 @@ Website Releases now verifies selected downloads locally using the catalog size 
 
 ## Resume · local 0.4.54
 Native Forum topic and reply authors now open ASTAT Identity and show the stable ASTAT ID. Desktop/API, Website, and server-preparation package hashes are recorded in CHANGELOG.md. Desktop/taskbar shortcuts target 0.4.54. Builds completed; tests/screens were not used. VPS was inspected read-only; deployment remains gated.
+
+## Resume · local 0.4.55
+Native Identity now edits profile fields and per-field visibility in one dialog instead of sequential prompts. Username/ASTAT ID remain immutable; updates use the existing shared API. Desktop/API, Website, and server-preparation candidates are recorded in CHANGELOG.md; shortcuts target 0.4.55. Build completed; tests/screens and production deployment were not performed.
