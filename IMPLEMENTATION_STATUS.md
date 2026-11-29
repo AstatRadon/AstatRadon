@@ -342,3 +342,7 @@ Continue the remaining ASTAT Intelligence Evolution items using the existing API
 ## 0.4.46 · session-aware Nexus stream
 
 The SSE endpoint now revalidates session and channel permissions for each event and keepalive, disconnecting revoked/downgraded accounts. Desktop/API, Website and server-preparation candidates were rebuilt; hashes are recorded in `CHANGELOG.md`. The Desktop shortcut and taskbar pin target 0.4.46. Tests/screens and production release were not performed.
+
+## 0.4.48 · shared Nexus live updates
+
+Website and native Desktop now consume the same authenticated per-channel SSE event route and reload canonical shared history. Website event bursts are coalesced; session refresh and stream cancellation are tied to the existing login/channel lifecycle. Candidate hashes are in CHANGELOG.md. The Desktop shortcut and taskbar pin target 0.4.48. No tests/screens or production changes.

@@ -111,3 +111,11 @@ API можно остановить командой `systemctl disable --now as
 - Website candidate SHA-256: `9F57D8EB149F8A5CCC441B52A12241D52CD3B56FAA33CD9851B8C559743A4E72`.
 - Server preparation ZIP SHA-256: `92BAC34E67D9FA81B8793A5DCC482592866EFBD6AA459252E0B44ACD45A1CC37`.
 - Только локальные кандидаты; тесты/экран и production не использовались.
+
+## Локальный кандидат 0.4.48 · 2026-11-29
+
+- Website Nexus теперь подписан на тот же авторизованный SSE-поток, что и Desktop; быстрые события объединяются перед перечитыванием истории из общего API.
+- Desktop/API SHA-256: `9E1021DA9D909BAC60ECB7F82A6397522C310146A0EC7875561D939CC1D1266B`.
+- Website SHA-256: `8DC610485546B2F0CED44C251C2BE32B40941218E28E3927CD65243F6B4C52F8`.
+- Server preparation ZIP SHA-256: `5A525467509375A524376C57644E95FABF22AC1194A9AB0E0013EC12072BCFD1`.
+- Локальные кандидаты; тесты, экран и production не использовались.

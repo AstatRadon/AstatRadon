@@ -440,3 +440,10 @@
 - Hardened the 0.4.45 Nexus SSE stream: the backend revalidates the account session and current channel permission before delivering every message invalidation and every 15-second keepalive. Revoked or downgraded sessions are disconnected; no message bodies or private account fields are pushed.
 - Desktop/API archive SHA-256 `B2A9F0D282E548E4DFB4EA950D778C0677054511E099CF59AA13A1CD5D10998E`; Website candidate SHA-256 `9F57D8EB149F8A5CCC441B52A12241D52CD3B56FAA33CD9851B8C559743A4E72`; server-preparation package SHA-256 `92BAC34E67D9FA81B8793A5DCC482592866EFBD6AA459252E0B44ACD45A1CC37`.
 - Build completed; Desktop shortcut and taskbar pin now target 0.4.46. No tests/screens or production changes. The production API has not received this stream route.
+
+## 0.4.48 · shared Nexus live updates · local candidate
+
+- Website Community now consumes the same authorized per-channel SSE events as native Desktop. It uses its existing short-lived session, refreshes it through the established auth API after expiry, cancels the previous stream on channel change/logout, and reloads messages from the shared backend.
+- Website batches bursts of events for two seconds before refreshing history, reducing request pressure while keeping updates near real time.
+- Desktop/API archive SHA-256 `9E1021DA9D909BAC60ECB7F82A6397522C310146A0EC7875561D939CC1D1266B`; Website candidate SHA-256 `8DC610485546B2F0CED44C251C2BE32B40941218E28E3927CD65243F6B4C52F8`; server-preparation package SHA-256 `5A525467509375A524376C57644E95FABF22AC1194A9AB0E0013EC12072BCFD1`.
+- Build completed; Desktop shortcut/taskbar pin target 0.4.48. Tests/screens and production changes were not performed.

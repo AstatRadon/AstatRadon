@@ -138,3 +138,6 @@ Nexus now has a role-checked SSE event stream backed by the existing API and dat
 
 ## Resume · local 0.4.46
 Nexus SSE now rechecks live session/channel access on each message event and keepalive. Candidate hashes are in CHANGELOG.md; Desktop shortcut and taskbar link target 0.4.46. Production remains unchanged, and the goal continues with remaining implementation and gated release work.
+
+## Resume · local 0.4.48
+Website Nexus now receives shared authenticated SSE invalidations alongside native Desktop; the browser coalesces bursts before refreshing the canonical backend history. Candidate hashes are in CHANGELOG.md; Desktop shortcuts target 0.4.48. Production remains unchanged.
