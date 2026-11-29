@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-29 · Native Web and EXIF utilities · 0.3.5 draft
+
+- Added local URL parsing (query values hidden), pasted HTTP security-header review, and Set-Cookie flag analysis (cookie value hidden); these tools make no network requests.
+- Added local JPEG EXIF reader for common camera/date/orientation fields and file-size/offset validation. GPS coordinates are withheld; the presence of GPS metadata is reported.
+- Built the self-contained Windows x64 draft. Desktop and existing taskbar shortcuts now point to 0.3.5. ZIP SHA-256: `9D25DAF25DF1B8D524FB3A553E4C0D4A66AE327273F7E715DBF15B47B4603139`.
+- Production site, API and database remain unchanged.
+
 ## 2026-11-29 · Native Arsenal local operations · 0.3.4 draft
 
 - Enabled local DNS resolution, system inventory, process list, bounded regex, Unix/ISO timestamp conversion, file metadata, file signature inspection, and SHA-256 evidence hashing in WinUI Arsenal.

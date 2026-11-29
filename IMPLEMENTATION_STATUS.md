@@ -4,6 +4,7 @@ Updated: 2026-11-29
 
 ## Latest local checkpoint · 2026-11-29
 
+- Native Arsenal now includes offline URL parsing, manual HTTP security-header review, Set-Cookie flag analysis with values withheld, and a bounded local JPEG EXIF reader (GPS coordinates withheld). Built `artifacts/AstatRadon-0.3.5-win-x64.zip`, SHA-256 `9D25DAF25DF1B8D524FB3A553E4C0D4A66AE327273F7E715DBF15B47B4603139`; Desktop and existing taskbar shortcut target 0.3.5. Build completed with existing recovered-code warnings; no GUI was launched or visually inspected.
 - Native Arsenal now runs DNS lookup, system inventory, local process listing, timeout-bounded regex, timestamp conversion, file metadata/signature inspection and SHA-256 hashing. File processing is limited to 100 MiB. Built `artifacts/AstatRadon-0.3.4-win-x64.zip`, SHA-256 `2083BB5E0ECA7A8679AFEF7780434B61412A1CD68864643688ADC31F7FB55DAF`; the single Desktop shortcut and existing taskbar pin target the new launcher. Build completed with existing recovered-source nullable/deprecation warnings; no interactive screen inspection or GUI launch was performed.
 - Added public PostgreSQL-backed incident and maintenance history; Owner can publish/resolve entries from Control Center and both actions are audit logged. The public status page now renders active and recent resolved entries. Latest API suite: 57/57 pass.
 - Public System Status now queries `/api/health`, which verifies database connectivity but returns only a generic ready state. The integration suite now contains 55 passing checks.
@@ -69,4 +70,4 @@ Updated: 2026-11-29
 
 ## Resume point
 
-Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native draft is 0.3.4 with the newly enabled local Arsenal operations and both Windows shortcuts updated. Continue implementing remaining local Desktop Arsenal tools, then advance remaining website/integration items. Production site/API/database remain unchanged and deployment stays gated by production backup, rollback preparation, verification and explicit release authorization.
+Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native draft is 0.3.5 with offline Web Security and JPEG EXIF utilities. Continue implementing remaining Desktop/API requirements, then advance remaining website/integration items. Production site/API/database remain unchanged and deployment stays gated by backup, rollback preparation and the release gate.

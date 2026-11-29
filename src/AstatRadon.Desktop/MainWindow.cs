@@ -544,8 +544,8 @@ public sealed class MainWindow : Window
             ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · локальный анализ", "recon.ip", "Установлено"), ("ASN Lookup", null, "Coming Soon"), ("RDAP / WHOIS", null, "Coming Soon"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search", null, "API Required"), ("Public Profile Research", null, "Coming Soon"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
             ["Digital Investigations"] = [("Case Manager", null, "Coming Soon"), ("Evidence Vault", null, "Coming Soon"), ("Link Graph", null, "Coming Soon"), ("Timeline Builder", null, "Coming Soon"), ("Entity Manager", null, "Coming Soon"), ("Research Notes", null, "Coming Soon"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
             ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit", null, "Coming Soon"), ("Ping Monitor", null, "Coming Soon"), ("Traceroute", null, "Coming Soon"), ("Service Inspector", null, "Coming Soon")],
-            ["Web Security"] = [("HTTP Inspector", null, "Coming Soon"), ("Security Headers", null, "Coming Soon"), ("TLS Inspector", null, "Coming Soon"), ("Cookie Analyzer", null, "Coming Soon"), ("URL Analyzer", null, "Coming Soon"), ("Web Configuration Audit", null, "Coming Soon")],
-            ["Digital Forensics"] = [("File Hash Analyzer · SHA-256", "file.hash", "Установлено"), ("File Signature Inspector", "file.signature", "Установлено"), ("EXIF Inspector", null, "Coming Soon"), ("Log Analyzer", "analyze", "Установлено"), ("Evidence Verification", "file.hash", "Установлено")],
+            ["Web Security"] = [("HTTP Inspector", null, "Coming Soon"), ("Security Headers", "headers.inspect", "Установлено · ручной ввод"), ("TLS Inspector", null, "Coming Soon"), ("Cookie Analyzer", "cookies.inspect", "Установлено · ручной ввод"), ("URL Analyzer", "url.inspect", "Установлено"), ("Web Configuration Audit", null, "Coming Soon")],
+            ["Digital Forensics"] = [("File Hash Analyzer · SHA-256", "file.hash", "Установлено"), ("File Signature Inspector", "file.signature", "Установлено"), ("EXIF Inspector · JPEG", "file.exif", "Установлено"), ("Log Analyzer", "analyze", "Установлено"), ("Evidence Verification", "file.hash", "Установлено")],
             ["Threat Intelligence"] = [("IOC Lookup", null, "API Required"), ("IP Reputation", null, "API Required"), ("Domain Reputation", null, "API Required"), ("URL Reputation", null, "API Required"), ("Hash Reputation", null, "API Required"), ("CVE Explorer", null, "API Required"), ("Threat Feed Viewer", null, "API Required")],
             ["Cryptography"] = [("Password Generator · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Base64 Encode", "base64.encode", "Установлено"), ("Base64 Decode", "base64.decode", "Установлено"), ("UUID Generator", "uuid", "Установлено"), ("Encoding Inspector", "utf8", "Установлено")],
             ["System Security"] = [("System Information", "system.info", "Установлено"), ("Process Inspector", "system.processes", "Установлено"), ("Local Security Audit", null, "Coming Soon"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs", null, "Coming Soon")],
@@ -596,7 +596,7 @@ public sealed class MainWindow : Window
                     if (!int.TryParse(lengthText, out var length) || length is < 8 or > 128) throw new ArgumentException("Введите целую длину от 8 до 128 символов.");
                     output.Text = PasswordGenerator.Generate(new PasswordOptions(length, Count: 1))[0];
                 }
-                else if (entry.Item2 is "file.inspect" or "file.hash" or "file.signature")
+                else if (entry.Item2 is "file.inspect" or "file.hash" or "file.signature" or "file.exif")
                 {
                     var picker = new FileOpenPicker(); picker.FileTypeFilter.Add("*"); InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                     var file = await picker.PickSingleFileAsync(); if (file is null) return;
@@ -606,10 +606,11 @@ public sealed class MainWindow : Window
                     {
                         "file.hash" => $"Файл: {file.Name}\nРазмер: {fileInfo.Length:N0} байт\nSHA-256: {hash}",
                         "file.signature" => InspectSignature(file.Name, data),
+                        "file.exif" => InspectJpegExif(file.Name, data),
                         _ => $"Имя: {file.Name}\nРасширение: {fileInfo.Extension}\nРазмер: {fileInfo.Length:N0} байт\nСоздан: {fileInfo.CreationTimeUtc:O}\nИзменён: {fileInfo.LastWriteTimeUtc:O}\nSHA-256: {hash}"
                     };
                 }
-                else if (entry.Item2 is "system.info" or "system.processes" or "regex.test" or "timestamp.convert" or "dns.lookup")
+                else if (entry.Item2 is "system.info" or "system.processes" or "regex.test" or "timestamp.convert" or "dns.lookup" or "url.inspect" or "headers.inspect" or "cookies.inspect")
                     output.Text = await Task.Run(() => RunLocalArsenal(entry.Item2, input.Text));
                 else
                 {
@@ -637,6 +638,9 @@ public sealed class MainWindow : Window
         "regex.test" => RunRegexTest(input),
         "timestamp.convert" => ConvertTimestamp(input),
         "dns.lookup" => LookupDns(input),
+        "url.inspect" => InspectUrl(input),
+        "headers.inspect" => InspectHeaders(input),
+        "cookies.inspect" => InspectCookies(input),
         _ => throw new ArgumentException("Неизвестный локальный инструмент.")
     };
 
@@ -665,6 +669,96 @@ public sealed class MainWindow : Window
         if (Uri.CheckHostName(host) == UriHostNameType.Unknown) throw new ArgumentException("Некорректное имя хоста.");
         var addresses = Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
         return $"Хост: {host}\nАдресов: {addresses.Length}\n" + string.Join("\n", addresses.Select(a => $"{a.AddressFamily}: {a}"));
+    }
+
+    private static string InspectUrl(string input)
+    {
+        if (!Uri.TryCreate(input.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) throw new ArgumentException("Введите полный URL с протоколом http:// или https://.");
+        var queryKeys = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(q => Uri.UnescapeDataString(q.Split('=', 2)[0])).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return $"Схема: {uri.Scheme}\nХост: {uri.IdnHost}\nПорт: {uri.Port}\nПуть: {uri.AbsolutePath}\nПараметров запроса: {queryKeys.Length}\nИмена параметров: {(queryKeys.Length == 0 ? "нет" : string.Join(", ", queryKeys))}\nФрагмент: {(string.IsNullOrEmpty(uri.Fragment) ? "нет" : "присутствует")}\nУчетные данные в URL: {(string.IsNullOrEmpty(uri.UserInfo) ? "нет" : "есть — скрыты")}\nСетевой запрос не выполнялся; значения query не раскрываются.";
+    }
+
+    private static string InspectHeaders(string input)
+    {
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in input.Split('\n'))
+        {
+            var split = line.TrimEnd('\r').IndexOf(':');
+            if (split > 0) headers[line[..split].Trim()] = line[(split + 1)..].Trim();
+        }
+        if (headers.Count == 0) throw new ArgumentException("Вставьте заголовки HTTP в формате Name: Value (сетевой запрос не выполняется).");
+        var checks = new (string Name, string Advice)[]
+        {
+            ("Strict-Transport-Security", "HSTS"), ("Content-Security-Policy", "CSP"), ("X-Content-Type-Options", "X-Content-Type-Options"),
+            ("X-Frame-Options", "X-Frame-Options"), ("Referrer-Policy", "Referrer-Policy"), ("Permissions-Policy", "Permissions-Policy")
+        };
+        return "Обнаруженные заголовки: " + headers.Count + "\n" + string.Join("\n", checks.Select(c => $"{c.Advice}: {(headers.ContainsKey(c.Name) ? "присутствует" : "не найден")}")) + "\n\nЗначения заголовков не копируются в отчёт.";
+    }
+
+    private static string InspectCookies(string input)
+    {
+        var line = input.Trim();
+        var marker = line.IndexOf("set-cookie:", StringComparison.OrdinalIgnoreCase);
+        if (marker >= 0) line = line[(marker + "set-cookie:".Length)..].Trim();
+        var attributes = line.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (attributes.Length == 0 || !attributes[0].Contains('=')) throw new ArgumentException("Вставьте один заголовок Set-Cookie; значение cookie будет скрыто.");
+        var pairs = attributes.Skip(1).Select(a => a.Split('=', 2)).ToDictionary(p => p[0].Trim(), p => p.Length > 1 ? p[1].Trim() : "", StringComparer.OrdinalIgnoreCase);
+        var name = attributes[0].Split('=', 2)[0].Trim();
+        var secure = pairs.ContainsKey("Secure"); var httpOnly = pairs.ContainsKey("HttpOnly");
+        return $"Имя cookie: {name}\nЗначение: скрыто\nSecure: {(secure ? "да" : "нет")}\nHttpOnly: {(httpOnly ? "да" : "нет")}\nSameSite: {pairs.GetValueOrDefault("SameSite", "не указан")}\nDomain: {pairs.GetValueOrDefault("Domain", "host-only")}\nPath: {pairs.GetValueOrDefault("Path", "не указан")}\nMax-Age/Expires: {(pairs.TryGetValue("Max-Age", out var age) ? age : pairs.GetValueOrDefault("Expires", "не указан"))}";
+    }
+
+    private static string InspectJpegExif(string name, byte[] jpeg)
+    {
+        if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8) throw new ArgumentException("EXIF Inspector принимает JPEG. Исходный файл не изменяется.");
+        var position = 2;
+        while (position + 4 <= jpeg.Length)
+        {
+            if (jpeg[position++] != 0xFF) break;
+            var marker = jpeg[position++];
+            if (marker is 0xD9 or 0xDA) break;
+            var size = (jpeg[position] << 8) | jpeg[position + 1];
+            if (size < 2 || position + size > jpeg.Length) break;
+            var start = position + 2; var payloadLength = size - 2;
+            if (marker == 0xE1 && payloadLength >= 14 && Encoding.ASCII.GetString(jpeg, start, 6) == "Exif\0\0")
+                return ReadExifDirectory(name, jpeg, start + 6, payloadLength - 6);
+            position += size;
+        }
+        return $"Файл: {name}\nEXIF APP1: не найден\nВозможно, метаданные удалены или формат не содержит EXIF.";
+    }
+
+    private static string ReadExifDirectory(string name, byte[] bytes, int tiff, int length)
+    {
+        var little = tiff + 2 < bytes.Length && bytes[tiff] == (byte)'I' && bytes[tiff + 1] == (byte)'I';
+        if (!little && !(bytes[tiff] == (byte)'M' && bytes[tiff + 1] == (byte)'M')) throw new InvalidDataException("Некорректный TIFF byte order в EXIF.");
+        var end = tiff + length;
+        ushort U16(int p) { if (p < tiff || p + 2 > end) throw new InvalidDataException("EXIF offset выходит за размер файла."); return little ? (ushort)(bytes[p] | bytes[p + 1] << 8) : (ushort)(bytes[p] << 8 | bytes[p + 1]); }
+        uint U32(int p) { if (p < tiff || p + 4 > end) throw new InvalidDataException("EXIF offset выходит за размер файла."); return little ? (uint)(bytes[p] | bytes[p + 1] << 8 | bytes[p + 2] << 16 | bytes[p + 3] << 24) : (uint)(bytes[p] << 24 | bytes[p + 1] << 16 | bytes[p + 2] << 8 | bytes[p + 3]); }
+        if (U16(tiff + 2) != 42) throw new InvalidDataException("Неподдерживаемый EXIF TIFF header.");
+        var ifdOffset = checked((int)U32(tiff + 4)); var dir = tiff + ifdOffset; var count = U16(dir);
+        if (count > 512 || dir + 2L + count * 12L > end) throw new InvalidDataException("EXIF IFD имеет некорректный размер.");
+        var fields = new Dictionary<ushort, string>(); var gpsPresent = false;
+        for (var i = 0; i < count; i++)
+        {
+            var entry = dir + 2 + i * 12; var tag = U16(entry); var type = U16(entry + 2); var n = U32(entry + 4);
+            if (tag == 0x8825) gpsPresent = true;
+            if (tag is not (0x010F or 0x0110 or 0x0112 or 0x0131 or 0x0132 or 0x9003 or 0x9004 or 0xA002 or 0xA003)) continue;
+            if (n > 2048) continue;
+            var unit = type switch { 1 or 2 or 7 => 1, 3 => 2, 4 or 9 => 4, 5 or 10 => 8, _ => 0 };
+            if (unit == 0) continue;
+            var total = checked((int)n * unit); var data = total <= 4 ? entry + 8 : checked(tiff + (int)U32(entry + 8));
+            if (data < tiff || data + total > end) continue;
+            string value = type switch
+            {
+                2 => Encoding.ASCII.GetString(bytes, data, total).TrimEnd('\0', ' '),
+                3 => string.Join(", ", Enumerable.Range(0, Math.Min((int)n, 16)).Select(k => U16(data + k * 2))),
+                4 => string.Join(", ", Enumerable.Range(0, Math.Min((int)n, 16)).Select(k => U32(data + k * 4))),
+                _ => "данные присутствуют"
+            };
+            fields[tag] = value;
+        }
+        var labels = new (ushort Tag, string Label)[] { (0x010F, "Производитель"), (0x0110, "Модель"), (0x0112, "Ориентация"), (0x0131, "ПО"), (0x0132, "Дата изменения"), (0x9003, "Дата съёмки"), (0x9004, "Дата оцифровки"), (0xA002, "Ширина изображения"), (0xA003, "Высота изображения") };
+        return $"Файл: {name}\n" + string.Join("\n", labels.Where(x => fields.ContainsKey(x.Tag)).Select(x => $"{x.Label}: {fields[x.Tag]}")) + $"\nGPS-блок: {(gpsPresent ? "присутствует (координаты не показываются)" : "не найден")}\nEXIF прочитан локально; метаданные могут содержать личную информацию.";
     }
 
     private static string InspectSignature(string name, byte[] bytes)
