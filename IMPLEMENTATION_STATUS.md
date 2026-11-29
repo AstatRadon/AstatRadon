@@ -2,10 +2,10 @@
 
 Updated: 2026-11-30
 
-## Latest local candidate · 0.4.62 · consistent public-address filtering
+## Latest local candidate · 0.4.63 · planned maintenance status view
 
-- Desktop, Website and RDAP now apply consistent IPv6 public-address rules, including scope-ID rejection; IPv4 lookups also reject the special-purpose `192.88.99.0/24` range.
-- Candidate packages: Desktop/API `artifacts/AstatRadon-0.4.62-win-x64.zip` (SHA-256 `BA49707331072501C9040C5BC627D940913F17AAB9850B84056A5B074FCFCA8D`), Website `artifacts/AstatRadon-Website-0.4.62-candidate.zip` (SHA-256 `C2309DBBA8A8A1D879B3B9A537710E8E4BDC444581753220CF43E87264BF549C`), and server prep `artifacts/AstatRadon-Server-Release-0.4.62-preparation.zip` (SHA-256 `23F6F47F54645B65CFAAD77936ACAF7AA4E8443AF7E977D7FC63E8024A2DD67A`).
+- System Status separates future, unresolved Maintenance entries as scheduled work; Control Center labels them and supports audited cancellation. Uses the existing status schema and endpoints, with no migration.
+- Candidate packages: Desktop/API `artifacts/AstatRadon-0.4.63-win-x64.zip` (SHA-256 `EE7EA7CCF782F34B4782FB6DB356EE5B3694D16F18EDC95F90BC9AD60C5E2E59`), Website `artifacts/AstatRadon-Website-0.4.63-candidate.zip` (SHA-256 `A205C2BA193F33C05C79DA92868733AA263557DD002297906E83BF2A4B45A386`), and server prep `artifacts/AstatRadon-Server-Release-0.4.63-preparation.zip` (SHA-256 `D104BB4DC44F6554868604E4A79F20126314876CADA6AEFC69F6E02C2E74B48B`).
 - Builds and packaging completed. No tests, UI or runtime/API verification; production remains unchanged. Isolated API and consent-flow verification remain release gates.
 
 ## Latest source checkpoint · 0.4.58 · Intelligence World Map

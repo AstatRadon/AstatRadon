@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-30 · Scheduled maintenance visibility · 0.4.63 local only
+
+- Public System Status now separates future, unresolved `Maintenance` records from the recent incident journal and sorts planned work by start time. Owner Control Center labels upcoming items, explains how to schedule them, and provides an audited cancellation action using the existing endpoint/schema.
+- Desktop/API archive SHA-256 `EE7EA7CCF782F34B4782FB6DB356EE5B3694D16F18EDC95F90BC9AD60C5E2E59`; Website candidate SHA-256 `A205C2BA193F33C05C79DA92868733AA263557DD002297906E83BF2A4B45A386`; final server-preparation ZIP SHA-256 `D104BB4DC44F6554868604E4A79F20126314876CADA6AEFC69F6E02C2E74B48B`.
+- Build and packaging completed. No tests, screen or runtime verification; production unchanged. Desktop shortcut targets 0.4.63; taskbar pin requires manual Windows UI action.
+
 ## 2026-11-30 · Consistent public-address filtering · 0.4.62 local only
 
 - Native Desktop public lookups and RDAP now require global-unicast IPv6 addresses, reject IPv6 scope IDs and special ranges (`2001::/23`, Teredo, benchmarking, ORCHID, 6to4 and `3fff::/20`), and reject the IPv4 `192.88.99.0/24` special-purpose range.
