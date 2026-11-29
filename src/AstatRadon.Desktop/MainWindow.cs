@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AstatRadon.Desktop.ViewModels;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
@@ -119,10 +120,10 @@ public sealed class MainWindow : Window
             case "Настройки": if (RequireAccount()) _ = BuildSettingsAsync(); break;
             case "Модерация": if (RequireAccount()) _ = BuildModerationAsync(); break;
             case "Investigations": _ = BuildInvestigationsAsync(); break;
-            case "Academy": BuildComingSoon("Academy", "Обучающие курсы и CTF появятся после реализации прогресса на сервере."); break;
+            case "Academy": _ = BuildAcademyAsync(); break;
             case "Achievements": BuildComingSoon("Achievements", "Награды будут выдаваться только по подтверждённым событиям сервера."); break;
             case "Plans": BuildComingSoon("Plans", "Тарифы покажем после подключения единого API планов."); break;
-            case "Support": BuildComingSoon("Support", "Система тикетов пока не подключена."); break;
+            case "Support": if (RequireAccount()) _ = BuildSupportAsync(); break;
             case "GitHub": _ = BuildGitHubAsync(); break;
             default: BuildOverview(); break;
         }
@@ -576,6 +577,144 @@ public sealed class MainWindow : Window
         if (!vm.IsOwner && !vm.CanManageRoles && !vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) { Card("Доступ ограничен", "Очередь модерации доступна ролям Moderator, Admin и Owner."); return; }
         try { var reports = await api.GetReportsAsync(); foreach (var r in reports) Card($"Жалоба #{r.Id} • #{r.MessageId} • #{r.Channel}", $"Причина: {r.Reason}\n{r.Body}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}"); if (reports.Count == 0) Card("Очередь пуста", "Новых жалоб нет."); }
         catch (Exception ex) { Card("Модерация недоступна", Safe(ex.Message)); }
+    }
+
+    private async Task BuildAcademyAsync()
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "Academy", "courses.json");
+            if (!File.Exists(path)) { Card("Academy недоступна", "В поставке не найден каталог курсов."); return; }
+            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+            var courses = document.RootElement.EnumerateArray().Select((course, index) => (Course: course.Clone(), Index: index)).ToArray();
+            var local = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+            var saved = await local.GetSettingAsync("academy:completed") ?? "";
+            var completed = new HashSet<int>(saved.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => int.TryParse(x, out var id) ? id : -1));
+            Card("ASTAT Academy", $"{completed.Count} из {courses.Length} курсов пройдены на этом устройстве. Серверный XP и достижения пока не подключены.");
+            foreach (var item in courses)
+            {
+                var course = item.Course;
+                var title = course.GetProperty("title").GetString() ?? "Курс";
+                var level = course.GetProperty("level").GetString() ?? "INTRO";
+                var summary = course.GetProperty("summary").GetString() ?? "";
+                var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(15), Spacing = 7, Margin = new Thickness(0, 4, 0, 6) };
+                card.Children.Add(new TextBlock { Text = $"{(completed.Contains(item.Index) ? "ЗАВЕРШЕНО  ·  " : "")}{level}", Foreground = Brush("#FF7040") });
+                card.Children.Add(new TextBlock { Text = title, FontSize = 18, Foreground = Brush("#F1F3F8") });
+                card.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#B4BAC8") });
+                card.Children.Add(Button(completed.Contains(item.Index) ? "Повторить урок" : "Начать урок", async () => await OpenAcademyCourseAsync(course, item.Index, completed, local)));
+                body.Children.Add(card);
+            }
+        }
+        catch (Exception ex) { Card("Academy недоступна", Safe(ex.Message)); }
+    }
+
+    private async Task OpenAcademyCourseAsync(JsonElement course, int index, HashSet<int> completed, AstatRadon.Infrastructure.Persistence.LocalStore local)
+    {
+        body.Children.Clear();
+        body.Children.Add(new TextBlock { Text = "Academy / курс", FontSize = 24, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 12) });
+        body.Children.Add(Button("← Все курсы", async () => { page = "Academy"; RenderPage(); await Task.CompletedTask; }));
+        var title = course.GetProperty("title").GetString() ?? "Курс";
+        Card(title, course.GetProperty("summary").GetString() ?? "");
+        foreach (var section in course.GetProperty("sections").EnumerateArray())
+        {
+            var pair = section.EnumerateArray().ToArray(); if (pair.Length != 2) continue;
+            var content = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(15), Spacing = 7, Margin = new Thickness(0, 4, 0, 6) };
+            content.Children.Add(new TextBlock { Text = pair[0].GetString() ?? "Раздел", FontSize = 17, Foreground = Brush("#FF7040") });
+            foreach (var line in pair[1].EnumerateArray()) content.Children.Add(new TextBlock { Text = "• " + line.GetString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D1D5DF") });
+            body.Children.Add(content);
+        }
+        Card("Проверка знаний", course.GetProperty("q").GetString() ?? "Выберите верный ответ.");
+        var answers = course.GetProperty("a").EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
+        var correct = course.GetProperty("correct").GetInt32();
+        var result = new TextBlock { Foreground = Brush("#32D583"), Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        Button finish = null!;
+        finish = Button(completed.Contains(index) ? "Урок уже завершён на устройстве" : "Сохранить прогресс", async () =>
+        {
+            completed.Add(index); await local.SetSettingAsync("academy:completed", string.Join(",", completed.Order()));
+            result.Text = "Прогресс сохранён локально. Серверная синхронизация и XP появятся после подключения backend.";
+            finish.IsEnabled = false;
+        });
+        finish.IsEnabled = false;
+        for (var i = 0; i < answers.Length; i++)
+        {
+            var answerIndex = i;
+            actions.Children.Add(Button(answers[i], () =>
+            {
+                result.Text = answerIndex == correct ? "Верно. Теперь сохраните прогресс этого курса." : "Пока неверно. Перечитайте раздел и попробуйте ещё раз.";
+                result.Foreground = Brush(answerIndex == correct ? "#32D583" : "#FF5364");
+                finish.IsEnabled = answerIndex == correct && !completed.Contains(index);
+            }));
+        }
+        body.Children.Add(actions); body.Children.Add(finish); body.Children.Add(result);
+    }
+
+    private async Task BuildSupportAsync()
+    {
+        Card("ASTAT Support", "Обращения сохраняются в общей базе сайта и настольного приложения. Их видят только владелец обращения и уполномоченная администрация.");
+        body.Children.Add(Button("＋ Создать обращение", async () =>
+        {
+            var categories = new[] { ("Техническая проблема", "Technical"), ("Аккаунт", "Account"), ("Безопасность", "Security"), ("Предложение", "Suggestion"), ("Жалоба", "Report"), ("Обжалование блокировки", "Appeal") };
+            var picker = new ComboBox { SelectedIndex = 0, MinWidth = 240 };
+            foreach (var item in categories) picker.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
+            var subject = new TextBox { Header = "Тема", PlaceholderText = "Кратко опишите вопрос" };
+            var message = new TextBox { Header = "Сообщение", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110, PlaceholderText = "Не отправляйте пароли, коды входа или секретные ключи." };
+            var panel = new StackPanel { Spacing = 12 }; panel.Children.Add(picker); panel.Children.Add(subject); panel.Children.Add(message);
+            var dialog = new ContentDialog { Title = "Новое обращение", Content = panel, PrimaryButtonText = "Отправить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            try
+            {
+                await api.CreateTicketAsync((picker.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Technical", subject.Text, message.Text);
+                status.Text = "Обращение создано"; page = "Support"; RenderPage();
+            }
+            catch (Exception ex) { status.Text = "Support: " + Explain(ex); }
+        }));
+        try
+        {
+            var tickets = await api.GetTicketsAsync();
+            if (tickets.Count == 0) Card("Пока нет обращений", "Создайте обращение, если нужна помощь.");
+            foreach (var ticket in tickets)
+            {
+                var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(14), Spacing = 6, Margin = new Thickness(0, 5, 0, 5) };
+                card.Children.Add(new TextBlock { Text = $"#{ticket.Id}  •  {ticket.Status}  •  {ticket.Priority}", Foreground = Brush("#FF7040") });
+                card.Children.Add(new TextBlock { Text = ticket.Subject, FontSize = 18, Foreground = Brush("#E9EBF2") });
+                card.Children.Add(new TextBlock { Text = $"{ticket.Category} · обновлено {ticket.UpdatedAt.ToLocalTime():g} · сообщений {ticket.Messages}", Foreground = Brush("#9299AA") });
+                card.Children.Add(Button("Открыть переписку", async () => await OpenSupportTicketAsync(ticket)));
+                body.Children.Add(card);
+            }
+        }
+        catch (Exception ex) { Card("Список обращений недоступен", Explain(ex)); }
+    }
+
+    private async Task OpenSupportTicketAsync(SupportTicketDto ticket)
+    {
+        try
+        {
+            var messages = await api.GetTicketMessagesAsync(ticket.Id);
+            var panel = new StackPanel { Spacing = 10 };
+            panel.Children.Add(new TextBlock { Text = $"#{ticket.Id} · {ticket.Subject} · {ticket.Status}", FontSize = 19, Foreground = Brush("#FF7040") });
+            foreach (var message in messages)
+            {
+                var item = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(12), Spacing = 5 };
+                item.Children.Add(new TextBlock { Text = $"{message.Sender}  •  #{message.SenderAstatId:D15}  •  {message.CreatedAt.ToLocalTime():g}", Foreground = Brush("#9299AA") });
+                item.Children.Add(new TextBlock { Text = message.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#E9EBF2") }); panel.Children.Add(item);
+            }
+            if (ticket.Status is not ("Resolved" or "Closed"))
+            {
+                var reply = new TextBox { PlaceholderText = "Ответ…", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
+                panel.Children.Add(reply); panel.Children.Add(Button("Отправить ответ", async () => { await api.PostTicketMessageAsync(ticket.Id, reply.Text); await OpenSupportTicketAsync(ticket); }));
+            }
+            if (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase))
+            {
+                var states = new ComboBox { SelectedItem = ticket.Status, MinWidth = 200 };
+                foreach (var state in new[] { "Open", "In Progress", "Waiting for User", "Resolved", "Closed" }) states.Items.Add(state);
+                states.SelectedItem = ticket.Status; panel.Children.Add(states);
+                panel.Children.Add(Button("Сохранить статус", async () => { await api.UpdateTicketAsync(ticket.Id, states.SelectedItem?.ToString() ?? ticket.Status, ticket.Priority); page = "Support"; RenderPage(); }));
+            }
+            var dialog = new ContentDialog { Title = "Обращение в поддержку", Content = new ScrollViewer { Content = panel, MaxHeight = 620 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+            await dialog.ShowAsync();
+        }
+        catch (Exception ex) { status.Text = "Обращение: " + Explain(ex); }
     }
 
     private void Card(string title, string description)

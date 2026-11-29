@@ -57,9 +57,30 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<ModerationReportDto>> GetReportsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ModerationReportDto>>("account/admin/community/reports", ct);
 
+    public Task<IReadOnlyList<SupportTicketDto>> GetTicketsAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<SupportTicketDto>>("support/tickets", ct);
+
+    public Task<CreatedSupportTicketDto> CreateTicketAsync(string category, string subject, string body, CancellationToken ct = default) =>
+        PostAsync<CreatedSupportTicketDto>("support/tickets", new { category, subject, body }, ct);
+
+    public Task<IReadOnlyList<SupportMessageDto>> GetTicketMessagesAsync(long id, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<SupportMessageDto>>($"support/tickets/{id}/messages", ct);
+
+    public Task PostTicketMessageAsync(long id, string body, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"support/tickets/{id}/messages", new { body }, ct);
+
+    public Task UpdateTicketAsync(long id, string status, string priority, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"account/admin/support/tickets/{id}", new { status, priority }, ct);
+
     private async Task<T> GetAsync<T>(string path, CancellationToken ct)
     {
         using var response = await account.SendAuthorizedAsync(HttpMethod.Get, path, ct: ct);
+        return await response.Content.ReadFromJsonAsync<T>(Json, ct) ?? throw new InvalidDataException("Пустой ответ сервера.");
+    }
+
+    private async Task<T> PostAsync<T>(string path, object data, CancellationToken ct)
+    {
+        using var response = await account.SendAuthorizedAsync(HttpMethod.Post, path, JsonContent.Create(data, options: Json), ct);
         return await response.Content.ReadFromJsonAsync<T>(Json, ct) ?? throw new InvalidDataException("Пустой ответ сервера.");
     }
 
@@ -74,6 +95,9 @@ public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOff
 public sealed record NewsDto(long Id, string Title, string Summary, string Body, string Category, string? ImageUrl, string? AppVersion, DateTimeOffset CreatedAt, string Author, long AstatId, bool Pinned, bool Read);
 public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility, string? BannerData);
 public sealed record ModerationReportDto(long Id, long MessageId, string Reason, DateTimeOffset CreatedAt, string Reporter, long ReporterAstatId, string Channel, string Body);
+public sealed record SupportTicketDto(long Id,string Category,string Subject,string Status,string Priority,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Owner,long OwnerAstatId,long Messages);
+public sealed record CreatedSupportTicketDto(long Id);
+public sealed record SupportMessageDto(long Id,string Body,DateTimeOffset CreatedAt,string Sender,long SenderAstatId,string Role);
 public sealed record MessageWriteRequest(string Body, long? ReplyTo = null);
 public sealed record NewsWriteRequest(string Title, string Summary, string Body, string Category, string? ImageUrl = null, string? AppVersion = null, bool Pinned = false);
 public sealed record ProfileWriteRequest(string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? GitHubUrl, string? Experience, string? AvatarData, Dictionary<string, bool> Visibility, string? BannerData);

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-11-29 · Native Academy · 0.2.6 draft
+
+- Moved the authored eight-course Academy curriculum into `sites/astatradon/src/academy/courses.json`; both Website and native Desktop read the same data.
+- Added native WinUI course cards, lesson sections, quiz choices and local course progress. XP and achievement syncing are clearly not represented until server support is added.
+- Built `artifacts/AstatRadon-0.2.6-win-x64.zip`, SHA-256 `C810BA8228701D98456965BE915A76766125B4C247A35ED4140852CC87989F37`; updated the sole Desktop shortcut and existing taskbar shortcut.
+- Launched 0.2.6 and verified the restored Owner session, Academy catalogue and lesson/quiz view without changing progress.
+- Website preview: Homepage, Academy, eight-course JSON and Support returned HTTP 200. Nexus/Support backend integration remains 19/19 on isolated local PostgreSQL. Production remains unchanged.
+
+## 2026-11-29 · Shared Support and Nexus hardening · 0.2.5 draft
+
+- Fixed Nexus role access and replaced unsupported `Results.Forbid()` responses with explicit HTTP 403s, addressing the production exception observed in the VPS journal.
+- Owner-only news and platform settings now check the stable Owner UUID together with the Owner role; invalid Owner-role sessions receive no Owner channel bypass.
+- Added additive PostgreSQL ticket/message storage, private per-account ticket visibility, staff status/priority updates and Audit Logs.
+- Connected native WinUI Support and website `/support/` to the same backend and account system; website credentials/session tokens are limited to the current browser session.
+- Built local portable draft `AstatRadon-0.2.5-win-x64.zip`; updated the sole desktop shortcut and existing taskbar pin. Not deployed to production.
+- Verified source server build (0 warnings), Desktop build (0 errors), Nexus/Support HTTP integration (19/19 on isolated PostgreSQL) and support JavaScript syntax.
+
 ## 2026-11-29 · Intelligence Evolution local checkpoint
 
 - Switched portable packaging to publish the native self-contained WinUI 3 x64 client from source; created local draft `artifacts/AstatRadon-0.2.2-win-x64.zip` with a manifest matching its actual package files.
@@ -19,6 +36,8 @@
 - Added an optional profile banner through an additive server migration, privacy-gated public serialization, bounded image file selection in native Identity, and website banner rendering. The migration was applied only to the isolated local PostgreSQL test database; Release build succeeds with zero errors.
 - Restored the missing self-service password-reset request route used by the existing Gateway flow, with one-minute per-account throttling, hashed short-lived codes, generic responses for unknown email addresses, and mail delivery through the configured existing SMTP service. Gateway now allows correcting its HTTPS API base before sign-in.
 - Verification rerun after the Gateway changes: full Release solution build 0 errors (532 existing/decompiled warnings), Smoke 5/5, ServerChecks 6/6, and `node --check` for every website JavaScript file.
+- Diagnosed the production Nexus HTTP 500 from read-only VPS journal: role-denied requests called `Results.Forbid()` without an `IAuthenticationService` registration. Replaced server-wide `Forbid()` results with explicit 403 responses, corrected channel and search visibility hierarchy, and added an isolated PostgreSQL HTTP integration script. All 14 checks passed; production remained unchanged.
+- Built portable draft 0.2.4 from the corrected server and native client; SHA-256 `793CF3DCDF21903BA4C80578218459F2A601421B590A5CA9C5CD5D3189AD4109`. Updated the single Desktop shortcut and the existing Taskbar pin target. The draft has not been interactively launched; the old running app was left open.
 
 ## 2026-11-28
 

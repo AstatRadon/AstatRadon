@@ -13,37 +13,41 @@ Updated: 2026-11-29
 - Dispatch now reads shared backend news, shows category/search filters, pinned/unread state and image URLs, and provides Owner create/edit/delete controls. Server remains authoritative for Owner writes.
 - Identity reads and edits currently supported profile fields, respects field visibility on public reads, shows/copies stable ASTAT ID, and never offers username or ID editing.
 - Added a privacy-aware profile banner field through an additive schema migration, with native image-file selection and guarded PNG/JPEG/WebP validation; public website and desktop display the banner only when visibility permits. Existing level/achievement fields remain API-unavailable and are not fabricated.
+- Native Academy loads the same eight authored course and sandbox lessons as the website from shared `sites/astatradon/src/academy/courses.json`; it renders material and quizzes in WinUI, and stores course completion locally without presenting it as server XP or an achievement.
 - Official contacts are read from current platform settings; Owner can update them through the existing protected API.
 - Arsenal groups existing local ToolEngine operations into the specified categories. Unimplemented integrations are explicitly `API Required` or `Coming Soon`.
 - Moderation displays reports for authorized roles; current API only exposes report listing, so report resolution actions are not added.
 - Added a local guest route for Arsenal and a case/research-notes manager backed by the existing SQLite `notes` table.
 - Added persistent favorites/recent filtering for Arsenal via the existing SQLite settings store.
-- Built local win-x64 draft `artifacts/AstatRadon-0.2.2-win-x64.zip` from the source WinUI project. The desktop shortcut and taskbar now point to this new build; prior release folders were preserved.
-- Interactive packaged launch restored the existing session. Dispatch and Identity loaded from the live backend; local Investigations and Arsenal controls loaded in the same EXE.
-- Live Nexus channel enumeration fails with HTTP 500 on production. Do not work around by changing the production database; inspect isolated test backend/server logs and fix source first.
-- `dotnet build AstatRadon.sln --no-restore -c Release`: succeeded after banner/Gateway/recovery API changes, 0 errors (532 existing/decompiled warnings). Smoke: 5/5. ServerChecks: 6/6 including the Gateway password-reset route. JavaScript `node --check`: passed for website pages and utilities.
+- Built local win-x64 drafts `artifacts/AstatRadon-0.2.2-win-x64.zip`, `0.2.4`, `0.2.5` and `0.2.6` from the source WinUI project. Current single Desktop shortcut and the existing taskbar shortcut target 0.2.6; older archives were preserved.
+- Interactive launch of packaged 0.2.6 restored the existing Owner session and verified native Academy cards, course content and quiz view. No test completion was written to the user's local progress.
+- Nexus production 500 is traced from the read-only VPS journal to `Results.Forbid()` with missing `IAuthenticationService`. Source now returns explicit HTTP 403s and corrects role hierarchy (Member cannot see Moderator-only channels). Nexus + Support integration covers channel ACLs, history, messages, reports, ticket create/list/history/replies and staff-only status changes: 19/19 pass on isolated local PostgreSQL. Production still runs old backend; it was not changed.
+- News, platform settings and Owner-only channel bypass now require both the Owner role and persistent Owner UUID resolved from the database (bootstrap UUID is fallback only).
+- Added additive Support ticket/message tables and shared API. Each user sees their own tickets; Moderator/Admin/Owner can process tickets, set status/priority and have status changes recorded in Audit Logs. Website Support signs in to the existing API using session-only browser storage; Desktop Support is native WinUI.
+- Current local draft `artifacts/AstatRadon-0.2.6-win-x64.zip`, SHA-256 `C810BA8228701D98456965BE915A76766125B4C247A35ED4140852CC87989F37`. Desktop shortcut and existing taskbar link now target its package launcher.
+- `dotnet build src/AstatRadon.Server/AstatRadon.Server.csproj -c Release --no-restore`: 0 warnings/errors. Desktop Release: 0 errors, existing recovered-code warnings remain. Nexus + Support API integration: 19/19. Website preview returned HTTP 200 for homepage, Academy, course JSON (8 courses), and Support. Academy/Support JavaScript syntax checks passed.
 - Ran the additive banner migration on the isolated local PostgreSQL test database only; no production schema was touched.
 - The launcher inspection reports missing PostgreSQL 18/local server scripts in this portable draft. This does not block the cloud-backed app login, but the splash currently shows those optional local services as unavailable.
 
 ### Still open in P0
 
-- Repair the server-side HTTP 500 affecting Nexus on the isolated test backend, then verify channel/message operations.
+- Prepare the verified Nexus/API fix for production with the existing backup/rollback procedure; do not switch production without its release gate.
 - Verify Owner news CRUD on a test server without writing sample content to production.
-- Backend profile currently does not expose banner, level, or achievement fields; do not fabricate them. The new UI names these as unavailable.
+- Backend profile currently does not expose level or achievement fields; do not fabricate them. The new UI names these as unavailable.
 - Extend native Arsenal to use all applicable pre-existing local operations and inspect any external-operation allowlists before enabling them.
 
 ### P1 Website and P2 integration
 
 - Expanded the ASTAT Intelligence Network source landing page with a procedural 78-node canvas network, reduced-motion support, native-app mock preview, tool categories, an honest unconnected intelligence-map state, Academy entry and download status. The published 0.1.7 remains the only advertised stable release.
-- Added source-only `/academy/` with eight substantive introductory courses, safe isolated CTF reading exercise, quizzes, accessible feedback and browser-local course progress. XP/account sync is explicitly unavailable until backend work is completed.
-- Added source drafts for `/tools/`, `/status/`, `/roadmap/`, `/profile/`, and `/support/`; profiles respect current server visibility, status does not infer unknown component health, and support falls back to official contact settings.
+- Added source-only `/academy/` with eight substantive introductory courses, safe isolated CTF reading exercise, quizzes, accessible feedback and browser-local course progress. Website and native Desktop share the same course JSON; XP/account sync remains unavailable until backend work is completed.
+- Added source drafts for `/tools/`, `/status/`, `/roadmap/`, `/profile/`, and `/support/`; profiles respect current server visibility, status does not infer unknown component health, and Support source authenticates via existing accounts and connects to shared ticket APIs.
 - Browser Arsenal implements local password generation, SHA-256/SHA-512, Base64, JSON, bounded regex, URL parsing, UUID, timestamps, and basic local image metadata. DNS/IP/CVE and EXIF extraction are clearly unavailable.
-- System Status probes public API health and release manifest; it reports other components as Unknown when no safe health endpoint exists. Roadmap explicitly marks draft features Planned. Support clearly says ticketing is not connected.
+- System Status probes public API health and release manifest; it reports other components as Unknown when no safe health endpoint exists. Roadmap explicitly marks draft features Planned. Support works against local source API; public production still responds 404 for the new ticket endpoint because production was not changed.
 - Local preview at `http://127.0.0.1:8098/` returned HTTP 200 for homepage and all six routes. Verified all website JavaScript parses, homepage section markers, eight Academy courses, and traversal attempt returns 404. No browser screenshot/layout review has been made yet.
-- Remaining: isolated backend diagnosis/fix for Nexus HTTP 500, Owner news CRUD verification, complete profile fields/privacy editor, server-backed Academy/CTF, levels/achievements, Intelligence Map feeds, Forum, tickets, release metadata/admin, managed Roadmap, System Status history, and expanded Control Center. No duplicate account database or backend was added.
+- Remaining: verify Owner news CRUD on an isolated server, complete profile fields/privacy editor, server-backed Academy/CTF progress and XP, levels/achievements, Intelligence Map feeds, Forum, safe ticket attachments, release metadata/admin, managed Roadmap, System Status history and expanded Control Center. No duplicate account database or backend was added.
 - P2 remains open: sync added functions only through existing backend/schema, test additive migrations/integration, prepare backup+rollback, then wait for explicit production approval.
 - No production VPS/site deployment has been made from this checkpoint. The new task's production gate requires verification and separate owner authorization.
 
 ## Resume point
 
-Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Website source milestone is drafted and locally served only. Next: inspect the isolated test backend logs and diagnose Nexus HTTP 500; then build shared-backend features in additive migrations and verify them on the isolated DB before integrating site/desktop controls. Current local desktop release is 0.2.2; stable website download stays 0.1.7. Production has not been modified.
+Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Nexus and persistent Owner-ID enforcement are fixed. Shared Support tickets work in local server tests and have native/web clients. Eight lessons and quizzes now run in native WinUI using the website's shared course JSON; completion is local only until server XP sync exists. Nexus + Support integration is 19/19 on local PostgreSQL; local website preview returned 200 for changed pages. Production remains unchanged and still lacks the new ticket routes. Local draft is 0.2.6; public download remains 0.1.7 and site source is not deployed. Next: implement server-backed Academy progress/XP/achievements, native Achievements and Plans, complete P0 profile/tool coverage, continue P1/P2, and prepare production release/rollback behind the release gate.

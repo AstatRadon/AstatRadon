@@ -1,16 +1,16 @@
-param([string]$Version='0.2.2',[string]$LauncherVersion='auth-root-20261129-01')
+param([string]$Version='0.2.6',[string]$LauncherVersion='auth-root-20261129-01')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
-$package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-build02/AstatRadon"
+$package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-build06/AstatRadon"
 if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
 New-Item -ItemType Directory -Path $package -Force | Out-Null
-$sourceServer=Join-Path $root 'artifacts/owner-profile/server'
 $desktopTarget=Join-Path $package 'artifacts/owner-profile/desktop'
 $serverTarget=Join-Path $package 'artifacts/owner-profile/server'
 New-Item -ItemType Directory -Path $desktopTarget,$serverTarget -Force | Out-Null
 dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 -o $desktopTarget
 if($LASTEXITCODE){throw 'Native WinUI desktop publish failed.'}
-Get-ChildItem -LiteralPath $sourceServer | Copy-Item -Destination $serverTarget -Recurse
+dotnet publish (Join-Path $root 'src/AstatRadon.Server/AstatRadon.Server.csproj') -c Release -o $serverTarget
+if($LASTEXITCODE){throw 'Current source server publish failed.'}
 $startupRoot=Join-Path $root 'artifacts/startup'
 New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe') -Force | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $startupRoot 'probe') | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse

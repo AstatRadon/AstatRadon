@@ -24,6 +24,18 @@ await using var db = string.IsNullOrWhiteSpace(connection) ? null : NpgsqlDataSo
 var configuredOwnerId = Guid.TryParse(cfg["OwnerBootstrap:AccountId"], out var parsedOwnerId)
     ? parsedOwnerId
     : (Guid?)null;
+Guid? ownerAccountId = null;
+if (db is not null)
+{
+    try
+    {
+        await using var ownerLookup = db.CreateCommand("SELECT id FROM astatradon.accounts WHERE role='Owner' AND confirmed AND deleted_at IS NULL LIMIT 1");
+        var currentOwner = await ownerLookup.ExecuteScalarAsync();
+        if (currentOwner is Guid id) ownerAccountId = id;
+    }
+    catch (PostgresException ex) when (ex.SqlState == "42P01" || ex.SqlState == "3F000") { }
+}
+ownerAccountId ??= configuredOwnerId;
 var hasher = new PasswordHasher<string>();
 using var throttle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
     RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "local",
@@ -148,6 +160,23 @@ if (args.Contains("--migrate"))
             news bigint NOT NULL REFERENCES astatradon.news(id) ON DELETE CASCADE,
             account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             read_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(news,account));
+        CREATE TABLE IF NOT EXISTS astatradon.support_tickets (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            owner uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            category text NOT NULL CHECK(category IN ('Technical','Account','Security','Suggestion','Report','Appeal')),
+            subject text NOT NULL CHECK(length(subject) BETWEEN 3 AND 140),
+            status text NOT NULL DEFAULT 'Open' CHECK(status IN ('Open','In Progress','Waiting for User','Resolved','Closed')),
+            priority text NOT NULL DEFAULT 'Normal' CHECK(priority IN ('Low','Normal','High','Urgent')),
+            assignee uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,
+            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS support_tickets_owner_updated ON astatradon.support_tickets(owner,updated_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.support_messages (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            ticket bigint NOT NULL REFERENCES astatradon.support_tickets(id) ON DELETE CASCADE,
+            sender uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            body text NOT NULL CHECK(length(body) BETWEEN 1 AND 8000),
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS support_messages_ticket_created ON astatradon.support_messages(ticket,created_at);
         """);
     await migration.ExecuteNonQueryAsync();
     if (configuredOwnerId is Guid ownerId)
@@ -175,7 +204,7 @@ app.Use(async (ctx, next) =>
 });
 app.UseDefaultFiles();
 app.UseStaticFiles();
-CommunityEndpoints.Map(app, db);
+CommunityEndpoints.Map(app, db, ownerAccountId);
 using var assemblyStream = File.OpenRead(typeof(Program).Assembly.Location);
 var buildHash = Convert.ToHexString(SHA256.HashData(assemblyStream));
 assemblyStream.Close();
@@ -362,7 +391,7 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
         actorId = reader.GetGuid(0);
         actorRole = reader.GetString(1);
     }
-    if (RoleHierarchy.Rank(actorRole) < RoleHierarchy.Rank("Admin")) return Results.Forbid();
+    if (RoleHierarchy.Rank(actorRole) < RoleHierarchy.Rank("Admin")) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     Guid targetId;
     string targetRole;
@@ -380,7 +409,7 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
     }
 
     if (actorId == targetId || !RoleHierarchy.CanAssign(actorRole, targetRole, request.Role))
-        return Results.Forbid();
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     await using (var update = new NpgsqlCommand(
         "UPDATE astatradon.accounts SET role = $1 WHERE id = $2", connection, transaction))
@@ -449,7 +478,7 @@ app.MapPost("/account/admin/moderation", async (HttpContext ctx, ModerationReque
     var moderator = actorRole == "Moderator" && RoleHierarchy.Rank(targetRole) <= RoleHierarchy.Rank("Member");
     var administrator = RoleHierarchy.Rank(actorRole) >= RoleHierarchy.Rank("Admin") &&
                         RoleHierarchy.Rank(actorRole) > RoleHierarchy.Rank(targetRole);
-    if (actorId == targetId || targetRole == "Owner" || !(moderator || administrator)) return Results.Forbid();
+    if (actorId == targetId || targetRole == "Owner" || !(moderator || administrator)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     if (action == "block")
     {
@@ -509,7 +538,7 @@ app.MapPost("/account/admin/reset", async (HttpContext ctx, AdminResetRequest re
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.Forbid();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.StatusCode(StatusCodes.Status403Forbidden);
     Guid targetId; string email; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,email,role FROM astatradon.accounts
@@ -522,7 +551,7 @@ app.MapPost("/account/admin/reset", async (HttpContext ctx, AdminResetRequest re
         targetId=reader.GetGuid(0); email=reader.GetString(1); targetRole=reader.GetString(2);
     }
     if (actor.Value.Id == targetId || targetRole == "Owner" ||
-        RoleHierarchy.Rank(actor.Value.Role) <= RoleHierarchy.Rank(targetRole)) return Results.Forbid();
+        RoleHierarchy.Rank(actor.Value.Role) <= RoleHierarchy.Rank(targetRole)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using (var rateCheck = new NpgsqlCommand("""
         SELECT count(*) FROM astatradon.admin_audit
         WHERE target=$1 AND action='password_reset_started' AND created_at>now()-interval '1 hour'
@@ -563,7 +592,7 @@ app.MapPost("/account/admin/delete", async (HttpContext ctx, AdminDeleteRequest 
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.Forbid();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.StatusCode(StatusCodes.Status403Forbidden);
     Guid targetId; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,role FROM astatradon.accounts
@@ -576,7 +605,7 @@ app.MapPost("/account/admin/delete", async (HttpContext ctx, AdminDeleteRequest 
         targetId=reader.GetGuid(0); targetRole=reader.GetString(1);
     }
     if (actor.Value.Id==targetId || targetRole=="Owner" ||
-        RoleHierarchy.Rank(actor.Value.Role)<=RoleHierarchy.Rank(targetRole)) return Results.Forbid();
+        RoleHierarchy.Rank(actor.Value.Role)<=RoleHierarchy.Rank(targetRole)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var anonymizedName="deleted-"+targetId.ToString("N");
     var anonymizedEmail=$"deleted+{targetId:N}@invalid.astatradon.local";
     await using (var audit = new NpgsqlCommand("""
@@ -631,7 +660,7 @@ app.MapGet("/account/admin/history", async (HttpContext ctx, string userName, Ca
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator") || string.IsNullOrWhiteSpace(userName)) return Results.Forbid();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator") || string.IsNullOrWhiteSpace(userName)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var moderatorView = actor.Value.Role == "Moderator";
     await using var command = db.CreateCommand(moderatorView ? """
         SELECT action, reason, created_at FROM astatradon.admin_audit
@@ -656,7 +685,7 @@ app.MapGet("/account/admin/overview", async (HttpContext ctx, CancellationToken 
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator")) return Results.Forbid();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator")) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
         SELECT count(*)::bigint,
                count(*) FILTER (WHERE confirmed)::bigint,
@@ -678,7 +707,7 @@ app.MapGet("/account/admin/users", async (HttpContext ctx, string? query, Cancel
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator")) return Results.Forbid();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator")) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var term = query?.Trim();
     if (string.IsNullOrEmpty(term) || term.Length > 128) return Results.BadRequest();
     await using var command = db.CreateCommand("""
@@ -711,7 +740,7 @@ app.MapGet("/account/admin/audit", async (HttpContext ctx, CancellationToken ct)
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.Forbid();
+    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
         SELECT audit.id, actor.name, target.name, audit.action, audit.reason, audit.created_at
         FROM astatradon.admin_audit audit
@@ -768,7 +797,7 @@ app.MapPut("/account/admin/platform-settings", async (HttpContext ctx, PlatformS
     await using var transaction=await connection.BeginTransactionAsync(ct);
     var actor=await ReadLockedActor(connection,transaction,ctx,ct);
     if (actor is null) return Results.Unauthorized();
-    if (actor.Value.Role!="Owner") return Results.Forbid();
+    if (actor.Value.Role!="Owner" || ownerAccountId != actor.Value.Id) return Results.StatusCode(StatusCodes.Status403Forbidden);
     string? oldEmail; string? oldGitHub; string? oldWebsite; string? oldName;
     await using (var read=new NpgsqlCommand("""
         SELECT support_email,official_github_url,official_website_url,platform_name
