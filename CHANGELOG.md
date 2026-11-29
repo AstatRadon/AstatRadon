@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-29 · Releases, Roadmap and Control Center · 0.3.1 draft
+
+- Added shared PostgreSQL Release catalog and Owner-only publication/withdrawal; added Owner-managed Roadmap items and audit records.
+- Expanded the existing HTTPS Control Center with Academy progress lookup, manual achievements, Support queue, Releases/Roadmap management, and Forum report triage.
+- Public Roadmap and Releases pages use backend data and show truthful empty/error states. Release metadata includes a validated SHA-256 and HTTPS/download URL.
+- Isolated PostgreSQL API suite: 54/54 pass. Website routes and JavaScript parsed. Production remains unchanged.
+
 ## 2026-11-29 · Shared Forum · 0.3.0 draft
 
 - Added PostgreSQL backed Forum topics, replies, search, subscriptions, user reports and moderator actions with Audit Logs.

@@ -207,6 +207,18 @@ if (args.Contains("--migrate"))
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, reporter uuid NOT NULL REFERENCES astatradon.accounts(id),
             topic bigint NOT NULL REFERENCES astatradon.forum_topics(id) ON DELETE CASCADE, reason text NOT NULL CHECK(length(reason) BETWEEN 3 AND 500),
             created_at timestamptz NOT NULL DEFAULT now(), resolved_by uuid REFERENCES astatradon.accounts(id), resolved_at timestamptz);
+        CREATE TABLE IF NOT EXISTS astatradon.roadmap_items (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, title text NOT NULL CHECK(length(title) BETWEEN 3 AND 140),
+            description text NOT NULL CHECK(length(description) BETWEEN 1 AND 2000), category text NOT NULL CHECK(length(category) BETWEEN 2 AND 50),
+            status text NOT NULL CHECK(status IN ('Planned','In Development','Testing','Released')), priority text NOT NULL CHECK(priority IN ('Low','Normal','High')),
+            updated_by uuid REFERENCES astatradon.accounts(id), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz);
+        CREATE TABLE IF NOT EXISTS astatradon.releases (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, version text NOT NULL UNIQUE CHECK(length(version) BETWEEN 1 AND 40),
+            channel text NOT NULL CHECK(channel IN ('Stable','Beta')), title text NOT NULL CHECK(length(title) BETWEEN 3 AND 140),
+            notes text NOT NULL CHECK(length(notes) BETWEEN 1 AND 8000), download_url text NOT NULL CHECK(length(download_url) BETWEEN 1 AND 500),
+            sha256 text NOT NULL CHECK(sha256 ~ '^[A-Fa-f0-9]{64}$'), size_bytes bigint NOT NULL CHECK(size_bytes BETWEEN 1 AND 4294967296),
+            min_os text NOT NULL CHECK(length(min_os) BETWEEN 1 AND 80), published_at timestamptz, withdrawn_at timestamptz,
+            created_by uuid NOT NULL REFERENCES astatradon.accounts(id), created_at timestamptz NOT NULL DEFAULT now());
         CREATE TABLE IF NOT EXISTS astatradon.academy_completions (
             account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             course text NOT NULL, score integer NOT NULL CHECK(score BETWEEN 0 AND 100),

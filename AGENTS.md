@@ -33,7 +33,7 @@ Owner задаётся через защищённый серверный пар
 
 - Desktop Community views live in the native WinUI 3 app; keep using the shared `AccountClient`, backend routes, and existing SQLite local store.
 - `scripts/Build-PortableRelease.ps1` now publishes `src/AstatRadon.Desktop` as a self-contained win-x64 client and writes a package-specific dependency manifest. Never copy the decompiled client over this source-built client.
-- Release 0.3.0 is the current local draft package only. The desktop shortcut and taskbar pin target that build; do not upload the ZIP or publish the site until the production release gate is met.
+- Release 0.3.1 is the current local draft package only. The desktop shortcut and taskbar pin target that build; do not upload the ZIP or publish the site until the production release gate is met.
 - The production Nexus 500 was traced to `Results.Forbid()` without registered authentication services; role visibility was also inverted. Both are fixed in source and covered by `scripts/Test-CommunityApi.ps1` on isolated local PostgreSQL. Production remains on its old release until the production gate is met.
 - Owner-only platform/news operations and the Owner channel bypass check both the Owner role and persistent account UUID. Support ticket/message storage and endpoints use the existing PostgreSQL accounts; regular accounts can read only their tickets, while staff role checks and Audit Logs protect queue operations.
 - Native WinUI and public `/support/` now use the shared ticket routes. Website sign-in uses the existing account API and stores the short-lived session only in `sessionStorage`.

@@ -107,6 +107,16 @@ try {
     Assert-Status $missing 403 'Nexus unknown-channel access denial'
     $forgot=Invoke-WebRequest ($base+'auth/forgot') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body '{"email":"no-such-account@example.test"}'
     Assert-Status $forgot 202 'Password recovery generic response'
+    $publishedReleases=Invoke-RestMethod ($base+'releases') -SkipCertificateCheck
+    if(@($publishedReleases).Count -ne 0){throw 'Fixture database unexpectedly contains published releases.'};Write-Output 'PASS releases list contains only published entries'
+    $roadmap=Invoke-RestMethod ($base+'roadmap/items') -SkipCertificateCheck
+    if(@($roadmap).Count -ne 0){throw 'Fixture database unexpectedly contains roadmap entries.'};Write-Output 'PASS roadmap reads backend records only'
+    $releaseWrite=Invoke-WebRequest ($base+'account/admin/releases') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{version='fixture';channel='Beta';title='fixture';notes='fixture';downloadUrl='https://example.invalid/test.zip';sha256=('a'*64);sizeBytes=100;minOs='Windows'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $releaseWrite 403 'Release publishing Owner-only'
+    $roadmapWrite=Invoke-WebRequest ($base+'account/admin/roadmap') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{title='Fixture';description='Test';category='Test';status='Planned';priority='Normal'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $roadmapWrite 403 'Roadmap editing Owner-only'
+    $academyAdmin=Invoke-WebRequest ($base+'account/admin/academy/progression/'+$fixtureId) -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $academyAdmin 403 'Academy admin progression Owner-only'
 
     $forumTopic=Invoke-RestMethod ($base+'forum/topics') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='Research';title='Forum integration '+$suffix;body='Fixture topic body'}|ConvertTo-Json)
     if(!$forumTopic.id){throw 'Forum topic create returned no id.'};Write-Output 'PASS forum topic creation'

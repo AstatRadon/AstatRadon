@@ -1,7 +1,7 @@
-param([string]$Version='0.3.0',[string]$LauncherVersion='auth-root-20261129-01')
+param([string]$Version='0.3.1',[string]$LauncherVersion='auth-root-20261129-01')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
-$package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-build10c/AstatRadon"
+$package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-build11/AstatRadon"
 if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
 New-Item -ItemType Directory -Path $package -Force | Out-Null
 $desktopTarget=Join-Path $package 'artifacts/owner-profile/desktop'
