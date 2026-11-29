@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · Website release integrity check · 0.4.53
+
+- Website Releases now lets users select a downloaded package and verify the published size and SHA-256 locally in the browser. Files are never uploaded. The UI explains that matching a catalog hash verifies integrity against that catalog but does not authenticate the publisher. Files over 256 MiB are directed to Desktop verification to avoid large browser memory allocations.
+- Desktop/API archive SHA-256 `D95C93742D49458DF6E461A7C92CF293E7A699EFD18BF05C63BFFEB678C8AC66`; Website candidate SHA-256 `816951522AEC0A1636D288C07B05C1AD030D2142804983A01128276220B41479`.
+- Desktop shortcut and existing taskbar pin now target 0.4.53. Both release candidates were built; no tests or screen review were run. Production remains unchanged.
+
 ## 2026-11-29 · Desktop release integrity check · 0.4.52
 
 - Native Releases now lets a user select a downloaded artifact and compares its byte size (when published) and SHA-256 against the existing release catalog. Hash comparison is fixed-time; mismatches and unreadable files are reported. The UI explains that a catalog hash confirms integrity only and does not replace a publisher signature; automatic installation stays disabled.

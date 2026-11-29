@@ -183,12 +183,12 @@ Public-source consumers now use `ResponseHeadersRead` and enforce hard streaming
 
 ## Resume point
 
-### Native Releases update · 0.4.52
+### Releases update · 0.4.53
 
-- The Desktop Releases page supports selecting a downloaded artifact and comparing its size and SHA-256 to the existing public catalog. It uses streaming SHA-256, fixed-time hash comparison, and tells users that this does not verify publisher signatures. Automatic installation remains disabled.
-- Portable Desktop/API 0.4.52 was built. Desktop and the existing taskbar pin target the new package. Tests, screen review, and production deployment were not performed.
+- Native Desktop and Website Releases support selecting a downloaded artifact and comparing its size and SHA-256 to the existing public catalog. Desktop uses streaming SHA-256 and fixed-time comparison; Website runs Web Crypto locally, never uploads files, and caps inputs at 256 MiB. Both UIs explain that this does not verify publisher signatures. Automatic installation remains disabled.
+- Desktop/API 0.4.53 and Website 0.4.53 candidates were built. Desktop and the existing taskbar pin target the new package. Tests, screen review, and production deployment were not performed.
 
-Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native release candidate is 0.4.52 with local artifact size/SHA-256 verification in Releases. Remaining work includes unfinished integrations and release gates: isolated schema/API verification, live VPS state inspection, verified backups and rollback rehearsal. No production deployment without the required approval. No GUI/screen or test suites used per instruction. Production remains unchanged.
+Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest local candidates are Desktop/API and Website 0.4.53 with local artifact size/SHA-256 verification in Releases. Remaining work includes unfinished integrations and release gates: isolated schema/API verification, live VPS state inspection, verified backups and rollback rehearsal. No production deployment without the required approval. No GUI/screen or test suites used per instruction. Production remains unchanged.
 
 
 
