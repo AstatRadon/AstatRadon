@@ -86,6 +86,7 @@ static bool IsPublicRdapAddress(IPAddress address)
     {
         var b = address.GetAddressBytes();
         if ((b[0] & 0xE0) != 0x20) return false; // Global-unicast 2000::/3 only.
+        if (b[0] == 0x3F && b[1] == 0xFF && (b[2] & 0xF0) == 0x00) return false; // Documentation 3fff::/20.
         return !(b[0] == 0x20 && b[1] == 0x01 && (b[2] <= 0x01 || (b[2] == 0x0D && b[3] == 0xB8) || (b[2] == 0x00 && b[3] == 0x02) || (b[2] == 0x00 && (b[3] & 0xF0) == 0x20)))
             && !(b[0] == 0x20 && b[1] == 0x02); // Exclude Teredo, documentation, benchmarking, ORCHID and 6to4.
     }

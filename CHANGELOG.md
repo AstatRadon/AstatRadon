@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-30 · Global IPv6 special-range filtering · 0.4.61 local only
+
+- Website RIPEstat IP Intelligence now parses IPv6 literals and rejects non-global, documentation, benchmarking, Teredo, 6to4 and reserved special-purpose ranges before sending the query. Backend RDAP lookup also rejects the IANA documentation prefix `3fff::/20`.
+- Desktop/API archive SHA-256 `4DA6BCADB387856ECC648C404954A522CABB75A456D070E4F210DB94D07E2F47`; Website candidate SHA-256 `B4770F8130C231A39E2B7884477E57EF3AE7F65C653F4CDED0BA1F90FA7F6829`; server-preparation ZIP SHA-256 `FDE11E46C38FAF03D2CDFCCF89EC7C18A54DCAB3B8A59D60B272594A0CF04F6B`.
+- Builds and local packages completed. No tests, screen, runtime calls or production changes. Desktop shortcut now points to 0.4.61; taskbar pin still requires manual Windows UI action.
+
 ## 2026-11-30 · RDAP hardening and release candidate · 0.4.60 local only
 
 - Tightened the IANA RDAP bootstrap and redirect validation: HTTPS URLs with credentials, query strings or fragments are rejected; redirects must remain on bootstrap-listed HTTPS hosts and cannot contain userinfo.

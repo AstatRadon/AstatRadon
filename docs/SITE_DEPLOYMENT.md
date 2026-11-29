@@ -1,5 +1,13 @@
 # Публикация основного сайта
 
+## Локальный кандидат 0.4.61 · 2026-11-30
+
+- В веб-инструменте RIPEstat IPv6 literal парсится, а не проходит по первому символу: исключены non-global, documentation, benchmarking, Teredo, 6to4 и special-purpose ranges. API RDAP дополнительно запрещает `3fff::/20`.
+- Desktop/API SHA-256: `4DA6BCADB387856ECC648C404954A522CABB75A456D070E4F210DB94D07E2F47`.
+- Website SHA-256: `B4770F8130C231A39E2B7884477E57EF3AE7F65C653F4CDED0BA1F90FA7F6829`.
+- Server preparation ZIP SHA-256: `FDE11E46C38FAF03D2CDFCCF89EC7C18A54DCAB3B8A59D60B272594A0CF04F6B`.
+- Кандидаты локальные; функциональные тесты, runtime проверка и публикация не выполнялись.
+
 ## Локальный кандидат 0.4.60 · 2026-11-30
 
 - Ужесточена проверка HTTPS URL IANA RDAP bootstrap и перенаправлений: запрещены userinfo, query и fragment; redirect разрешён только к HTTPS-хостам, перечисленным в выбранном IANA bootstrap.
