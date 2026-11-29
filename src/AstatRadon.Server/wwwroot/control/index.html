@@ -26,7 +26,7 @@
         <button class="nav-item" data-view="users"><span>⊘</span>Moderation</button>
         <button class="nav-item" data-view="community" disabled><span>⌘</span>Community <i>СЛЕДУЮЩИЙ ЭТАП</i></button>
         <button class="nav-item" data-view="newsroom" disabled><span>▤</span>Newsroom <i>СЛЕДУЮЩИЙ ЭТАП</i></button>
-        <button class="nav-item" data-view="settings" disabled><span>⚙</span>Platform Settings <i>СЛЕДУЮЩИЙ ЭТАП</i></button>
+        <button class="nav-item" data-view="settings" hidden><span>⚙</span>Platform Settings</button>
         <button class="nav-item" data-view="audit"><span>≡</span>Audit Logs</button>
         <button class="nav-item" data-view="health"><span>⌁</span>System Health</button>
       </nav>
@@ -52,6 +52,18 @@
         <section id="view-health" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">SERVICE STATUS</p><h1>System Health</h1><p>Проверка доступности серверного API и базы данных.</p></div><button id="refresh-health" class="button secondary">↻ Проверить</button></div>
           <div class="panel"><div class="health-grid"><span>API</span><b id="health-api">Проверка…</b><span>PostgreSQL</span><b id="health-db">Проверка…</b><span>Сборка API</span><code id="health-build">—</code></div></div>
+        </section>
+        <section id="view-settings" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">OWNER ONLY / PUBLIC METADATA</p><h1>Platform Settings</h1><p>Эти контакты будут передаваться клиенту и показываться пользователям.</p></div></div>
+          <form id="settings-form" class="panel settings-form">
+            <label>Официальный email поддержки<input id="setting-email" type="email" maxlength="254" placeholder="Не указано"></label>
+            <label>Официальный GitHub репозиторий<input id="setting-github" type="url" maxlength="300" placeholder="Не указано"></label>
+            <label>Официальный сайт<input id="setting-website" type="url" maxlength="300" placeholder="Не указано"></label>
+            <label>Название платформы<input id="setting-name" type="text" maxlength="80" placeholder="Не указано"></label>
+            <p class="settings-note">Оставьте поле пустым, чтобы убрать контакт. GitHub должен вести на github.com/организация/репозиторий; ссылки должны использовать HTTPS.</p>
+            <div class="settings-footer"><small id="settings-updated" class="muted">Загрузка текущих значений…</small><button class="button primary" id="save-settings">Сохранить настройки</button></div>
+            <p id="settings-error" class="message" role="status"></p>
+          </form>
         </section>
         <div id="toast" class="toast" role="status"></div>
         <footer>ASTAT CONTROL CENTER <span>Доступ к данным проверяется сервером</span></footer>

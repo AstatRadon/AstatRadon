@@ -155,6 +155,20 @@ public sealed class AccountClient(HttpClient client)
 		return await response.Content.ReadFromJsonAsync<ProfileResponse>(ct);
 	}
 
+	public async Task<PlatformSettingsResponse?> GetPlatformSettingsAsync(CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await client.GetAsync(CreateRequestUri("platform/settings"), ct);
+		response.EnsureSuccessStatusCode();
+		return await response.Content.ReadFromJsonAsync<PlatformSettingsResponse>(ct);
+	}
+
+	public async Task UpdatePlatformSettingsAsync(PlatformSettingsRequest settings, CancellationToken ct = default(CancellationToken))
+	{
+		using (await AuthorizedAsync(HttpMethod.Put, "account/admin/platform-settings", JsonContent.Create(settings), ct))
+		{
+		}
+	}
+
 	public async Task<IReadOnlyList<AdminUserInfo>> SearchUsersAsync(string query, CancellationToken ct = default(CancellationToken))
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/users?query=" + Uri.EscapeDataString(query), null, ct);

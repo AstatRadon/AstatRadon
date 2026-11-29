@@ -33,12 +33,11 @@ async function api(path, options = {}, retry = true) {
 function showApp(data) {
   login.classList.add('hidden'); app.classList.remove('hidden');
   $('#identity').textContent = `${data.currentUser} · ${data.currentRole}`;
-  if (data.currentRole === 'Moderator') {
-    document.querySelector('[data-view="audit"]').hidden = true;
-    document.querySelector('[data-view="settings"]').hidden = true;
-  }
+  document.querySelector('[data-view="audit"]').hidden = data.currentRole === 'Moderator';
+  document.querySelector('[data-view="settings"]').hidden = data.currentRole !== 'Owner';
   renderOverview(data);
   if (data.currentRole !== 'Moderator') loadAudit().catch((e) => notify(e.message, true));
+  if (data.currentRole === 'Owner') loadSettings().catch((e) => notify(e.message, true));
 }
 
 function renderOverview(data) {
@@ -71,6 +70,7 @@ document.querySelectorAll('.nav-item[data-view]').forEach((button) => button.add
   $('#page-name').textContent = `/ ${button.dataset.view.toUpperCase()}`;
   if (button.dataset.view === 'audit') loadAudit().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'health') loadHealth().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'settings') loadSettings().catch((e) => notify(e.message, true));
 }));
 
 $('#refresh-overview').addEventListener('click', async () => {
@@ -187,6 +187,22 @@ async function loadHealth() {
 
 $('#refresh-audit').addEventListener('click', () => loadAudit().catch((e) => notify(e.message, true)));
 $('#refresh-health').addEventListener('click', () => loadHealth().then(() => notify('Проверка завершена.')).catch((e) => notify(e.message, true)));
+async function loadSettings(){
+  const settings=await api('/platform/settings');
+  $('#setting-email').value=settings.supportEmail||'';$('#setting-github').value=settings.officialGitHubUrl||'';
+  $('#setting-website').value=settings.officialWebsiteUrl||'';$('#setting-name').value=settings.platformName||'';
+  $('#settings-updated').textContent=settings.updatedAt?`Изменено: ${new Date(settings.updatedAt).toLocaleString('ru-RU')}`:'Официальные контакты пока не указаны.';
+}
+$('#settings-form').addEventListener('submit',async event=>{
+  event.preventDefault();$('#settings-error').textContent='';const button=$('#save-settings');button.disabled=true;
+  try{
+    const settings={supportEmail:$('#setting-email').value.trim(),officialGitHubUrl:$('#setting-github').value.trim(),
+      officialWebsiteUrl:$('#setting-website').value.trim(),platformName:$('#setting-name').value.trim()};
+    await api('/account/admin/platform-settings',{method:'PUT',body:JSON.stringify(settings)});
+    await loadSettings();notify('Официальные настройки сохранены и записаны в аудит.');await loadAudit();
+  }catch(error){$('#settings-error').textContent=error.message;}
+  finally{button.disabled=false;}
+});
 $('#logout').addEventListener('click', async () => {
   if (refreshToken) { try { await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: refreshToken }) }); } catch { /* Clear local session regardless. */ } }
   accessToken = refreshToken = null; app.classList.add('hidden'); login.classList.remove('hidden'); $('#login-form').reset();

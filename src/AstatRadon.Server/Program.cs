@@ -96,6 +96,15 @@ if (args.Contains("--migrate"))
             attempts integer NOT NULL DEFAULT 0,
             expires timestamptz NOT NULL,
             created_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS astatradon.platform_settings (
+            singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+            support_email text,
+            official_github_url text,
+            official_website_url text,
+            platform_name text,
+            updated_by uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,
+            updated_at timestamptz NOT NULL DEFAULT now());
+        INSERT INTO astatradon.platform_settings(singleton) VALUES (true) ON CONFLICT(singleton) DO NOTHING;
         """);
     await migration.ExecuteNonQueryAsync();
     if (configuredOwnerId is Guid ownerId)
@@ -643,11 +652,78 @@ app.MapGet("/account/admin/audit", async (HttpContext ctx, CancellationToken ct)
         """);
     await using var reader = await command.ExecuteReaderAsync(ct);
     var entries = new List<object>();
-    while (await reader.ReadAsync(ct)) entries.Add(new {
-        id = reader.GetInt64(0), actor = reader.GetString(1), target = reader.IsDBNull(2) ? "Удалённый аккаунт" : reader.GetString(2),
-        action = reader.GetString(3), reason = reader.GetString(4), createdAt = reader.GetDateTime(5)
-    });
+    while (await reader.ReadAsync(ct)) {
+        var action=reader.GetString(3);
+        entries.Add(new {
+            id = reader.GetInt64(0), actor = reader.GetString(1),
+            target = reader.IsDBNull(2) ? action=="platform_settings_changed" ? "Платформа" : "Удалённый аккаунт" : reader.GetString(2),
+            action, reason = reader.GetString(4), createdAt = reader.GetDateTime(5)
+        });
+    }
     return Results.Ok(entries);
+});
+app.MapGet("/platform/settings", async (CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    await using var command = db.CreateCommand("""
+        SELECT support_email,official_github_url,official_website_url,platform_name,updated_at
+        FROM astatradon.platform_settings WHERE singleton=true
+        """);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    if (!await reader.ReadAsync(ct)) return Results.Ok(new PlatformSettingsResponse(null,null,null,null,null));
+    return Results.Ok(new PlatformSettingsResponse(
+        reader.IsDBNull(0)?null:reader.GetString(0),reader.IsDBNull(1)?null:reader.GetString(1),
+        reader.IsDBNull(2)?null:reader.GetString(2),reader.IsDBNull(3)?null:reader.GetString(3),
+        reader.IsDBNull(4)?null:reader.GetFieldValue<DateTimeOffset>(4)));
+});
+app.MapPut("/account/admin/platform-settings", async (HttpContext ctx, PlatformSettingsRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var supportEmail=request.SupportEmail?.Trim() ?? "";
+    var github=request.OfficialGitHubUrl?.Trim() ?? "";
+    var website=request.OfficialWebsiteUrl?.Trim() ?? "";
+    var platformName=request.PlatformName?.Trim() ?? "";
+    if (request.SupportEmail is null || request.OfficialGitHubUrl is null || request.OfficialWebsiteUrl is null || request.PlatformName is null)
+        return Results.BadRequest();
+    var emailValid=true;
+    if (supportEmail.Length>0) { try { AccountValidation.ValidateEmail(supportEmail); } catch (ArgumentException) { emailValid=false; } }
+    if (!emailValid || supportEmail.Length>254 ||
+        github.Length>300 || (github.Length>0 && !IsOfficialGitHubUrl(github)) ||
+        website.Length>300 || (website.Length>0 && !IsHttpsWebsiteUrl(website)) ||
+        platformName.Length>80 || platformName.Any(char.IsControl)) return Results.BadRequest();
+    await using var connection=await db.OpenConnectionAsync(ct);
+    await using var transaction=await connection.BeginTransactionAsync(ct);
+    var actor=await ReadLockedActor(connection,transaction,ctx,ct);
+    if (actor is null) return Results.Unauthorized();
+    if (actor.Value.Role!="Owner") return Results.Forbid();
+    string? oldEmail; string? oldGitHub; string? oldWebsite; string? oldName;
+    await using (var read=new NpgsqlCommand("""
+        SELECT support_email,official_github_url,official_website_url,platform_name
+        FROM astatradon.platform_settings WHERE singleton=true FOR UPDATE
+        """,connection,transaction))
+    {
+        await using var reader=await read.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.StatusCode(503);
+        oldEmail=reader.IsDBNull(0)?null:reader.GetString(0); oldGitHub=reader.IsDBNull(1)?null:reader.GetString(1);
+        oldWebsite=reader.IsDBNull(2)?null:reader.GetString(2); oldName=reader.IsDBNull(3)?null:reader.GetString(3);
+    }
+    var changed=new List<string>();
+    if ((oldEmail??"")!=supportEmail) changed.Add("SupportEmail");
+    if ((oldGitHub??"")!=github) changed.Add("OfficialGitHubUrl");
+    if ((oldWebsite??"")!=website) changed.Add("OfficialWebsiteUrl");
+    if ((oldName??"")!=platformName) changed.Add("PlatformName");
+    if (changed.Count==0) return Results.NoContent();
+    await using (var update=new NpgsqlCommand("""
+        UPDATE astatradon.platform_settings SET support_email=NULLIF($1,''),official_github_url=NULLIF($2,''),
+          official_website_url=NULLIF($3,''),platform_name=NULLIF($4,''),updated_by=$5,updated_at=now()
+        WHERE singleton=true
+        """,connection,transaction))
+    { Add(update,supportEmail,github,website,platformName,actor.Value.Id); await update.ExecuteNonQueryAsync(ct); }
+    await using (var audit=new NpgsqlCommand("""
+        INSERT INTO astatradon.admin_audit(actor,target,action,reason)
+        VALUES ($1,NULL,'platform_settings_changed',$2)
+        """,connection,transaction))
+    { Add(audit,actor.Value.Id,"Updated official fields: "+string.Join(", ",changed)); await audit.ExecuteNonQueryAsync(ct); }
+    await transaction.CommitAsync(ct);
+    return Results.NoContent();
 });
 await app.RunAsync();
 
@@ -688,6 +764,15 @@ static async Task<(Guid Id, string Name, string Role)?> ReadLockedActor(
     await using var reader=await command.ExecuteReaderAsync(ct);
     return await reader.ReadAsync(ct)?(reader.GetGuid(0),reader.GetString(1),reader.GetString(2)):null;
 }
+
+static bool IsOfficialGitHubUrl(string value) => Uri.TryCreate(value,UriKind.Absolute,out var uri) &&
+    uri.Scheme==Uri.UriSchemeHttps && uri.Host.Equals("github.com",StringComparison.OrdinalIgnoreCase) &&
+    uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) &&
+    string.IsNullOrEmpty(uri.Fragment) && uri.AbsolutePath.Split('/',StringSplitOptions.RemoveEmptyEntries).Length>=2;
+
+static bool IsHttpsWebsiteUrl(string value) => Uri.TryCreate(value,UriKind.Absolute,out var uri) &&
+    uri.Scheme==Uri.UriSchemeHttps && uri.HostNameType==UriHostNameType.Dns && uri.IsDefaultPort &&
+    string.IsNullOrEmpty(uri.UserInfo);
 
 static string NewCode() => RandomNumberGenerator.GetInt32(1_000_000).ToString("D6",System.Globalization.CultureInfo.InvariantCulture);
 static string Token() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
