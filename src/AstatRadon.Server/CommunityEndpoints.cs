@@ -371,6 +371,15 @@ internal static class CommunityEndpoints
             await tx.CommitAsync(ct);return Results.NoContent();
         });
 
+        app.MapGet("/account/notifications",async(HttpContext ctx,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            await using var cmd=db.CreateCommand("SELECT n.id,n.ticket,n.summary,n.created_at,t.subject FROM astatradon.support_notifications n JOIN astatradon.support_tickets t ON t.id=n.ticket WHERE n.account=$1 AND n.read_at IS NULL ORDER BY n.created_at DESC LIMIT 50");cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),ticketId=rd.GetInt64(1),summary=rd.GetString(2),createdAt=rd.GetDateTime(3),subject=rd.GetString(4)});return Results.Ok(rows);
+        });
+        app.MapPut("/account/notifications/{id:long}/read",async(HttpContext ctx,long id,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();await using var cmd=db.CreateCommand("UPDATE astatradon.support_notifications SET read_at=now() WHERE id=$1 AND account=$2 AND read_at IS NULL");cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);return await cmd.ExecuteNonQueryAsync(ct)>0?Results.NoContent():Results.NotFound();
+        });
         app.MapGet("/support/tickets", async (HttpContext ctx, CancellationToken ct) =>
         {
             if (db is null) return Results.StatusCode(503);
@@ -399,6 +408,7 @@ internal static class CommunityEndpoints
             { create.Parameters.AddWithValue(actor.Value.Id); create.Parameters.AddWithValue(request.Category); create.Parameters.AddWithValue(request.Subject.Trim()); id = (long)(await create.ExecuteScalarAsync(ct))!; }
             await using (var message = new NpgsqlCommand("INSERT INTO astatradon.support_messages(ticket,sender,body) VALUES($1,$2,$3)", connection, tx))
             { message.Parameters.AddWithValue(id); message.Parameters.AddWithValue(actor.Value.Id); message.Parameters.AddWithValue(request.Body.Trim()); await message.ExecuteNonQueryAsync(ct); }
+            await NotifySupportStaffAsync(connection,tx,id,actor.Value.Id,$"ticket-created:{id}",$"Новое обращение #{id}: {request.Subject.Trim()}",ct);
             await tx.CommitAsync(ct); return Results.Created($"/support/tickets/{id}", new { id });
         });
         app.MapGet("/support/tickets/{id:long}/messages", async (HttpContext ctx, long id, CancellationToken ct) =>
@@ -418,13 +428,21 @@ internal static class CommunityEndpoints
             if (db is null) return Results.StatusCode(503);
             var actor=await Actor(db,ctx,ct); if(actor is null)return Results.Unauthorized();
             if(request.Body is null||request.Body.Trim().Length is <1 or >8000)return Results.BadRequest();
-            var staff=Rank(actor.Value.Role)>=Rank("Moderator");
-            await using var cmd=db.CreateCommand("INSERT INTO astatradon.support_messages(ticket,sender,body) SELECT t.id,$2,$3 FROM astatradon.support_tickets t WHERE t.id=$1 AND (t.owner=$2 OR $4) AND t.status NOT IN ('Resolved','Closed') RETURNING id");
+            var staff=Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))>=Rank("Moderator");
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            await using var cmd=connection.CreateCommand();cmd.Transaction=tx;cmd.CommandText="INSERT INTO astatradon.support_messages(ticket,sender,body) SELECT t.id,$2,$3 FROM astatradon.support_tickets t WHERE t.id=$1 AND (t.owner=$2 OR $4) AND t.status NOT IN ('Resolved','Closed') RETURNING id";
             cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Body.Trim());cmd.Parameters.AddWithValue(staff);
-            var inserted=await cmd.ExecuteScalarAsync(ct);if(inserted is null)return Results.NotFound();
-            await using var update=db.CreateCommand("UPDATE astatradon.support_tickets SET updated_at=now(),status=CASE WHEN status='Waiting for User' AND $2 THEN 'In Progress' WHEN status='Waiting for User' THEN status ELSE status END WHERE id=$1");
-            update.Parameters.AddWithValue(id);update.Parameters.AddWithValue(staff);await update.ExecuteNonQueryAsync(ct);
-            return Results.Created($"/support/tickets/{id}/messages/{inserted}",new{id=(long)inserted});
+            var inserted=await cmd.ExecuteScalarAsync(ct);if(inserted is null)return Results.NotFound();var messageId=(long)inserted;
+            await using(var update=connection.CreateCommand())
+            {update.Transaction=tx;update.CommandText="UPDATE astatradon.support_tickets SET updated_at=now(),status=CASE WHEN status='Waiting for User' AND $2 THEN 'In Progress' ELSE status END WHERE id=$1";update.Parameters.AddWithValue(id);update.Parameters.AddWithValue(staff);await update.ExecuteNonQueryAsync(ct);}
+            Guid ownerId;Guid? assigneeId;string subject;
+            await using(var owner=connection.CreateCommand())
+            {owner.Transaction=tx;owner.CommandText="SELECT owner,assignee,subject FROM astatradon.support_tickets WHERE id=$1";owner.Parameters.AddWithValue(id);await using var reader=await owner.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.NotFound();ownerId=reader.GetGuid(0);assigneeId=reader.IsDBNull(1)?null:reader.GetGuid(1);subject=reader.GetString(2);}
+            var eventKey="message:"+messageId;var summary=$"Новый ответ в обращении #{id}: {subject}";
+            if(staff)await AddSupportNotificationAsync(connection,tx,ownerId,id,eventKey,summary,ct);
+            else if(assigneeId is Guid assigned&&assigned!=actor.Value.Id)await AddSupportNotificationAsync(connection,tx,assigned,id,eventKey,summary,ct);
+            else await NotifySupportStaffAsync(connection,tx,id,actor.Value.Id,eventKey,summary,ct);
+            await tx.CommitAsync(ct);return Results.Created($"/support/tickets/{id}/messages/{messageId}",new{id=messageId});
         });
         app.MapPost("/support/tickets/{id:long}/attachments",async(HttpContext ctx,long id,SupportAttachmentRequest request,CancellationToken ct)=>
         {
@@ -436,7 +454,7 @@ internal static class CommunityEndpoints
             if(content.Length is <1 or >131072)return Results.BadRequest();
             string text;try{text=new UTF8Encoding(false,true).GetString(content);}catch(DecoderFallbackException){return Results.BadRequest();}
             if(text.Any(c=>char.IsControl(c)&&c is not '\r' and not '\n' and not '\t'))return Results.BadRequest();
-            var digest=SHA256.HashData(content);var staff=Rank(actor.Value.Role)>=Rank("Moderator");
+            var digest=SHA256.HashData(content);var staff=Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))>=Rank("Moderator");
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);string ticketStatus;
             await using(var check=new NpgsqlCommand("SELECT status FROM astatradon.support_tickets WHERE id=$1 AND (owner=$2 OR $3) FOR UPDATE",connection,tx))
             {check.Parameters.AddWithValue(id);check.Parameters.AddWithValue(actor.Value.Id);check.Parameters.AddWithValue(staff);var value=await check.ExecuteScalarAsync(ct);if(value is not string found)return Results.NotFound();ticketStatus=found;}
@@ -446,6 +464,9 @@ internal static class CommunityEndpoints
             long attachmentId;await using(var upload=new NpgsqlCommand("INSERT INTO astatradon.support_attachments(message,file_name,sha256,content) VALUES($1,$2,$3,$4) RETURNING id",connection,tx))
             {upload.Parameters.AddWithValue(messageId);upload.Parameters.AddWithValue(fileName);upload.Parameters.AddWithValue(digest);upload.Parameters.AddWithValue(content);attachmentId=(long)(await upload.ExecuteScalarAsync(ct))!;}
             await using(var update=new NpgsqlCommand("UPDATE astatradon.support_tickets SET updated_at=now() WHERE id=$1",connection,tx)){update.Parameters.AddWithValue(id);await update.ExecuteNonQueryAsync(ct);}
+            Guid ownerId;Guid? assigneeId;string subject;
+            await using(var owner=new NpgsqlCommand("SELECT owner,assignee,subject FROM astatradon.support_tickets WHERE id=$1",connection,tx)){owner.Parameters.AddWithValue(id);await using var reader=await owner.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.NotFound();ownerId=reader.GetGuid(0);assigneeId=reader.IsDBNull(1)?null:reader.GetGuid(1);subject=reader.GetString(2);}
+            var eventKey="message:"+messageId;var summary=$"Вложение добавлено в обращение #{id}: {subject}";if(staff)await AddSupportNotificationAsync(connection,tx,ownerId,id,eventKey,summary,ct);else if(assigneeId is Guid assigned&&assigned!=actor.Value.Id)await AddSupportNotificationAsync(connection,tx,assigned,id,eventKey,summary,ct);else await NotifySupportStaffAsync(connection,tx,id,actor.Value.Id,eventKey,summary,ct);
             await tx.CommitAsync(ct);return Results.Created($"/support/tickets/{id}/attachments/{attachmentId}",new{id=attachmentId,fileName,size=content.Length,sha256=Convert.ToHexString(digest)});
         });
         app.MapGet("/support/tickets/{id:long}/attachments/{attachmentId:long}",async(HttpContext ctx,long id,long attachmentId,CancellationToken ct)=>
@@ -460,7 +481,7 @@ internal static class CommunityEndpoints
         app.MapPut("/account/admin/support/tickets/{id:long}", async (HttpContext ctx,long id,SupportTicketStatusRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-            if(Rank(actor.Value.Role)<Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
             string[] statuses=["Open","In Progress","Waiting for User","Resolved","Closed"];
             string[] priorities=["Low","Normal","High","Urgent"];
             if(!statuses.Contains(request.Status)||!priorities.Contains(request.Priority))return Results.BadRequest();
@@ -470,11 +491,15 @@ internal static class CommunityEndpoints
                 var assignedRole=(string?)await assigneeCheck.ExecuteScalarAsync(ct);
                 if(assignedRole is null||Rank(assignedRole)<Rank("Moderator"))return Results.BadRequest();
             }
-            await using var cmd=db.CreateCommand("UPDATE astatradon.support_tickets SET status=$1,priority=$2,assignee=COALESCE($3,assignee),updated_at=now() WHERE id=$4");
-            cmd.Parameters.AddWithValue(request.Status);cmd.Parameters.AddWithValue(request.Priority);cmd.Parameters.AddWithValue((object?)request.Assignee??DBNull.Value);cmd.Parameters.AddWithValue(id);
-            if(await cmd.ExecuteNonQueryAsync(ct)!=1)return Results.NotFound();
-            await using var audit=db.CreateCommand("INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,'support_ticket_updated',$2)");audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"Ticket {id}: {request.Status}/{request.Priority}");await audit.ExecuteNonQueryAsync(ct);
-            return Results.NoContent();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);Guid ownerId;string previousStatus;string subject;
+            await using(var current=connection.CreateCommand())
+            {current.Transaction=tx;current.CommandText="SELECT owner,status,subject FROM astatradon.support_tickets WHERE id=$1 FOR UPDATE";current.Parameters.AddWithValue(id);await using var reader=await current.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.NotFound();ownerId=reader.GetGuid(0);previousStatus=reader.GetString(1);subject=reader.GetString(2);}
+            await using(var cmd=connection.CreateCommand())
+            {cmd.Transaction=tx;cmd.CommandText="UPDATE astatradon.support_tickets SET status=$1,priority=$2,assignee=COALESCE($3,assignee),updated_at=now() WHERE id=$4";cmd.Parameters.AddWithValue(request.Status);cmd.Parameters.AddWithValue(request.Priority);cmd.Parameters.AddWithValue((object?)request.Assignee??DBNull.Value);cmd.Parameters.AddWithValue(id);await cmd.ExecuteNonQueryAsync(ct);}
+            await using(var audit=connection.CreateCommand())
+            {audit.Transaction=tx;audit.CommandText="INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,'support_ticket_updated',$2)";audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"Ticket {id}: {request.Status}/{request.Priority}");await audit.ExecuteNonQueryAsync(ct);}
+            if(previousStatus!=request.Status)await AddSupportNotificationAsync(connection,tx,ownerId,id,$"status:{id}:{DateTimeOffset.UtcNow.UtcTicks}",$"Статус обращения «{subject}» изменён на {request.Status}.",ct);
+            await tx.CommitAsync(ct);return Results.NoContent();
         });
 
         app.MapGet("/account/admin/academy/progression/{target:guid}",async(HttpContext ctx,Guid target,CancellationToken ct)=>
@@ -601,6 +626,16 @@ internal static class CommunityEndpoints
     private static int Rank(string role)=>RoleHierarchy.Rank(role);
     private static bool IsOwner(Guid accountId,string role,Guid? ownerAccountId)=>ownerAccountId==accountId&&role=="Owner";
     private static string EffectiveRole(Guid accountId,string role,Guid? ownerAccountId)=>role=="Owner"&&!IsOwner(accountId,role,ownerAccountId)?"Member":role;
+    private static async Task AddSupportNotificationAsync(NpgsqlConnection connection,NpgsqlTransaction transaction,Guid recipient,long ticket,string eventKey,string summary,CancellationToken ct)
+    {
+        await using var cmd=connection.CreateCommand();cmd.Transaction=transaction;cmd.CommandText="INSERT INTO astatradon.support_notifications(account,ticket,event_key,summary) VALUES($1,$2,$3,$4) ON CONFLICT(account,event_key) DO NOTHING";
+        cmd.Parameters.AddWithValue(recipient);cmd.Parameters.AddWithValue(ticket);cmd.Parameters.AddWithValue(eventKey);cmd.Parameters.AddWithValue(summary);await cmd.ExecuteNonQueryAsync(ct);
+    }
+    private static async Task NotifySupportStaffAsync(NpgsqlConnection connection,NpgsqlTransaction transaction,long ticket,Guid sender,string eventKey,string summary,CancellationToken ct)
+    {
+        await using var cmd=connection.CreateCommand();cmd.Transaction=transaction;cmd.CommandText="INSERT INTO astatradon.support_notifications(account,ticket,event_key,summary) SELECT id,$1,$2,$3 FROM astatradon.accounts WHERE role IN ('Owner','Admin','Moderator') AND confirmed AND deleted_at IS NULL AND id<>$4 ON CONFLICT(account,event_key) DO NOTHING";
+        cmd.Parameters.AddWithValue(ticket);cmd.Parameters.AddWithValue(eventKey);cmd.Parameters.AddWithValue(summary);cmd.Parameters.AddWithValue(sender);await cmd.ExecuteNonQueryAsync(ct);
+    }
     private static byte[] Digest(string token)=>SHA256.HashData(Encoding.UTF8.GetBytes(token));
     private static async Task<(Guid Id,string Name,string Role)?> Actor(NpgsqlDataSource db,HttpContext ctx,CancellationToken ct)
     {

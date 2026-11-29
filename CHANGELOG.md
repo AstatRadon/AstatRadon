@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · Support notifications and Control Center administration · 0.4.21 draft
+
+- Added additive account-scoped ticket notifications, triggered by new requests, replies/attachments, and ticket status changes; Desktop Support and Website Support surface unread notifications from the shared backend.
+- Expanded the existing Control Center source with support triage/replies, Owner Academy progression lookup, audited manual achievements, release publishing, and audited Roadmap management. Existing server authorization remains authoritative.
+- Built Desktop `artifacts/AstatRadon-0.4.21-win-x64.zip` (SHA-256 `5F9D67C9DA854510B21929B4A09EA3A3CC02E5A851AEBE9E4DD3EA418ABEB897`) and Website candidate `artifacts/AstatRadon-Website-0.4.21-candidate.zip` (SHA-256 `13EB9493296613DFE7CE0D53639BD35CC985FD15A374B59461EFE64D91CC0462`). Desktop shortcut and existing taskbar pin now target build57. Build completed. No tests or screen review were run; no production deployment was made.
+
 ## 2026-11-29 · Moderation report resolution UI · 0.4.19 draft
 
 - Promoted the existing Control Center asset set from the preserved deployment tree into tracked website source, without changing `dist/`. The candidate now renders chat and Forum reports together, supports closing each with a moderator decision, refreshes the queue and reports audit visibility. Built Desktop `artifacts/AstatRadon-0.4.19-win-x64.zip` (SHA-256 `E45097327EA05B4C85E379564395F2B4FD9D13A1A30FE82106D68A878447B47F`) and Website candidate `artifacts/AstatRadon-Website-0.4.19-candidate.zip` (SHA-256 `F120B027B860AA73A228B2208F1267BE0965A70574ECA2FAAFDEBDA4370DE438`). Shortcut/taskbar pin target build55. Release build completed; no tests or screen review; production unchanged.

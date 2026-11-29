@@ -210,7 +210,7 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
-        const string currentVersion = "0.4.19";
+        const string currentVersion = "0.4.21";
         Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
@@ -2020,6 +2020,20 @@ try {
         try
         {
             var tickets = await api.GetTicketsAsync();
+            try
+            {
+                var notifications=await api.GetSupportNotificationsAsync();
+                foreach(var notification in notifications)
+                {
+                    var alert=new StackPanel{Background=Brush("#1B1715"),Padding=new Thickness(12),Spacing=5,Margin=new Thickness(0,4,0,4)};
+                    alert.Children.Add(new TextBlock{Text=$"Уведомление · #{notification.TicketId} · {notification.Subject}",Foreground=Brush("#FF7040"),TextWrapping=TextWrapping.Wrap});
+                    alert.Children.Add(new TextBlock{Text=$"{notification.Summary} · {notification.CreatedAt.ToLocalTime():g}",Foreground=Brush("#D4D7DF"),TextWrapping=TextWrapping.Wrap});
+                    var target=tickets.FirstOrDefault(ticket=>ticket.Id==notification.TicketId);
+                    if(target is not null)alert.Children.Add(Button("Открыть обращение",async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);await OpenSupportTicketAsync(target);page="Support";RenderPage();}));
+                    body.Children.Add(alert);
+                }
+            }
+            catch(Exception ex){Card("Уведомления поддержки недоступны",Explain(ex));}
             if (tickets.Count == 0) Card("Пока нет обращений", "Создайте обращение, если нужна помощь.");
             foreach (var ticket in tickets)
             {

@@ -225,6 +225,15 @@ if (args.Contains("--migrate"))
             sha256 bytea NOT NULL CHECK(octet_length(sha256)=32),
             content bytea NOT NULL CHECK(octet_length(content) BETWEEN 1 AND 131072),
             created_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS astatradon.support_notifications (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            ticket bigint NOT NULL REFERENCES astatradon.support_tickets(id) ON DELETE CASCADE,
+            event_key text NOT NULL CHECK(length(event_key) BETWEEN 1 AND 120),
+            summary text NOT NULL CHECK(length(summary) BETWEEN 1 AND 500),
+            created_at timestamptz NOT NULL DEFAULT now(), read_at timestamptz,
+            UNIQUE(account,event_key));
+        CREATE INDEX IF NOT EXISTS support_notifications_unread ON astatradon.support_notifications(account,created_at DESC) WHERE read_at IS NULL;
         CREATE TABLE IF NOT EXISTS astatradon.forum_topics (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, author uuid NOT NULL REFERENCES astatradon.accounts(id),
             category text NOT NULL CHECK(category IN ('Research','Questions','Tools','Security','Community')),

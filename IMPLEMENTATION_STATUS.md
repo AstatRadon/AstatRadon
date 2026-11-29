@@ -2,6 +2,13 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.21
+
+- Added account-scoped unread Support notifications for ticket creation, replies/attachments and status changes. Desktop Support and the website Support page consume the same API; users can only read their own notifications. PostgreSQL change is additive/idempotent.
+- Expanded tracked Control Center source with Support queue, conversation replies and status/priority updates; Owner-only Academy progression lookup, manual audited awards, Releases publishing and audited Roadmap CRUD. Existing authorization is checked server-side.
+- Built Desktop `artifacts/AstatRadon-0.4.21-win-x64.zip` (SHA-256 `5F9D67C9DA854510B21929B4A09EA3A3CC02E5A851AEBE9E4DD3EA418ABEB897`) and Website candidate `artifacts/AstatRadon-Website-0.4.21-candidate.zip` (SHA-256 `13EB9493296613DFE7CE0D53639BD35CC985FD15A374B59461EFE64D91CC0462`). Updated the single Desktop shortcut and existing taskbar pin to portable build57.
+- Build succeeded. Tests and screen inspection were not run, as requested. Production site/backend/DB were not changed. Remaining release work: apply and verify the additive migration and API integration on an isolated test system; complete remaining Control Center/status-page capabilities; only then stage a rollback-ready production deployment and obtain the required deployment approval.
+
 ## Latest local checkpoint · 2026-11-29 · 0.4.19
 
 - Tracked the existing Control Center HTML/CSS/JS as website source by copying from `dist/` into new `src/control/`; `dist/` itself was left untouched. The existing console now lists both chat and Forum reports, provides audited close-with-reason actions and refreshes the queue. The chat API list uses the persistent effective role and now excludes resolved reports.

@@ -65,6 +65,12 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<SupportTicketDto>> GetTicketsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<SupportTicketDto>>("support/tickets", ct);
 
+    public Task<IReadOnlyList<SupportNotificationDto>> GetSupportNotificationsAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<SupportNotificationDto>>("account/notifications", ct);
+
+    public Task MarkSupportNotificationReadAsync(long id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"account/notifications/{id}/read", new { }, ct);
+
     public Task<CreatedSupportTicketDto> CreateTicketAsync(string category, string subject, string body, CancellationToken ct = default) =>
         PostAsync<CreatedSupportTicketDto>("support/tickets", new { category, subject, body }, ct);
 
@@ -137,6 +143,7 @@ public sealed record NewsDto(long Id, string Title, string Summary, string Body,
 public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility, string? BannerData,long? Xp=null,int? Level=null,AchievementDto[]? Achievements=null,string? Rank=null);
 public sealed record ModerationReportDto(long Id, long MessageId, string Reason, DateTimeOffset CreatedAt, string Reporter, long ReporterAstatId, string Channel, string Body);
 public sealed record SupportTicketDto(long Id,string Category,string Subject,string Status,string Priority,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Owner,long OwnerAstatId,long Messages);
+public sealed record SupportNotificationDto(long Id,long TicketId,string Summary,DateTimeOffset CreatedAt,string Subject);
 public sealed record CreatedSupportTicketDto(long Id);
 public sealed record SupportMessageDto(long Id,string Body,DateTimeOffset CreatedAt,string Sender,long SenderAstatId,string Role,long? AttachmentId=null,string? AttachmentName=null);
 public sealed record CreatedSupportAttachmentDto(long Id,string FileName,int Size,string Sha256);
