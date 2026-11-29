@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29 · Desktop release integrity check · 0.4.52
+
+- Native Releases now lets a user select a downloaded artifact and compares its byte size (when published) and SHA-256 against the existing release catalog. Hash comparison is fixed-time; mismatches and unreadable files are reported. The UI explains that a catalog hash confirms integrity only and does not replace a publisher signature; automatic installation stays disabled.
+- Portable Desktop/API archive: `artifacts/AstatRadon-0.4.52-win-x64.zip`, SHA-256 `60570EB5AF1D3EA858E6CCB6A813FE1B4C9EE72273083CB7C0C95CB1E3D23ED5`. Desktop shortcut and existing taskbar pin target build62 in the 0.4.52 package.
+- Release build completed. Tests and screen review were not run per instruction; production remains unchanged.
+
 ## 2026-11-29 · Nexus history and reconnect · 0.4.31
 
 - Native Desktop live polling now preserves history loaded with the older-messages control, merges server updates by ID, pauses while search results are shown and increases retry delay up to 30 seconds after failures. The shared message feed uses chronological ordering for stable ID-based pagination. Desktop SHA-256 8C1672993C6FEBE4724E08C863C15F7568EA155A52B2FF99F537F592998AE677; Website candidate SHA-256 AA910B80C9EB4C855C2E5164AD3879384FF2EE9B94D4E7AFE8F0B883F3A9F4A5. Build succeeded; tests/screen review not run; production unchanged.

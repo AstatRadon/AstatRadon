@@ -150,3 +150,6 @@ Updated Desktop and server public-source HTTP User-Agent values to carry the sta
 
 ## Resume · local 0.4.51
 Website chat now has a 30-second history recovery fallback while visible, with timer cleanup on logout. Candidate hashes are in CHANGELOG.md; shortcuts target 0.4.51. Production remains unchanged.
+
+## Resume · local 0.4.52
+Native Releases can verify a selected downloaded artifact against its published byte size and SHA-256. The portable Desktop/API package is `artifacts/AstatRadon-0.4.52-win-x64.zip` (SHA-256 `60570EB5AF1D3EA858E6CCB6A813FE1B4C9EE72273083CB7C0C95CB1E3D23ED5`). Desktop and existing taskbar shortcuts target the new package. Build completed; tests/screen review were not run. Production is unchanged; remaining work continues under the original Intelligence Evolution scope and release gates.

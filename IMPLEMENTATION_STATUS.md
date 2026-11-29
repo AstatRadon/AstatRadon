@@ -183,7 +183,12 @@ Public-source consumers now use `ResponseHeadersRead` and enforce hard streaming
 
 ## Resume point
 
-Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native release candidate is 0.4.41 with audited Owner Dispatch mutations. Latest public profile supports opt-in activity and privacy-safe response headers. Remaining work is isolated schema/API verification and a rollback-ready production release package; no deployment without explicit approval. No GUI/screen or test suites used per instruction. Production remains unchanged.
+### Native Releases update · 0.4.52
+
+- The Desktop Releases page supports selecting a downloaded artifact and comparing its size and SHA-256 to the existing public catalog. It uses streaming SHA-256, fixed-time hash comparison, and tells users that this does not verify publisher signatures. Automatic installation remains disabled.
+- Portable Desktop/API 0.4.52 was built. Desktop and the existing taskbar pin target the new package. Tests, screen review, and production deployment were not performed.
+
+Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native release candidate is 0.4.52 with local artifact size/SHA-256 verification in Releases. Remaining work includes unfinished integrations and release gates: isolated schema/API verification, live VPS state inspection, verified backups and rollback rehearsal. No production deployment without the required approval. No GUI/screen or test suites used per instruction. Production remains unchanged.
 
 
 
@@ -358,3 +363,7 @@ Public-intelligence HTTP clients in Desktop/API identify themselves using the ac
 ## 0.4.51 · Nexus history fallback
 
 The Website workspace refreshes the visible channel's shared history every 30 seconds while SSE is connected, recovering missed events and temporary stream outages. The timer stops on logout. Candidate hashes are in CHANGELOG.md; shortcuts target 0.4.51. No tests/screens or production changes.
+
+## 0.4.52 · Desktop release integrity check
+
+The native Releases page can select a downloaded artifact and compare its size and streaming SHA-256 to the existing release catalog. Constant-time hash comparison is used. The result explains that a hash comparison is not a publisher-signature check, and automatic installation remains disabled. Portable archive hash and current shortcut targets are in CHANGELOG.md. Build completed; no tests/screens or production changes.

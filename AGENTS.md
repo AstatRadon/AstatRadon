@@ -91,7 +91,7 @@ Owner задаётся через защищённый серверный пар
 - Server package rtifacts/AstatRadon-Server-Release-0.4.41-preparation.zip is local only. Candidate API routes include /profiles/ privacy projection; inspect the live TLS config and create verified backups before any production change. No production connection or deployment was made.
 
 
-- Current local-only candidate is 0.4.51. Website and Desktop Nexus use the shared authorized per-channel SSE route with session/permission revalidation; clients reload canonical history and reconnect, and the website coalesces event bursts with a visible-chat history fallback. Desktop release UI and external public-source clients read stamped assembly version metadata. Candidate package hashes are in CHANGELOG.md. Keep implementing the original Intelligence Evolution scope. Do not deploy before isolated checks, live-state backup/rollback and explicit owner approval.
+- Current local-only candidate is 0.4.52. Native Releases now verifies selected downloaded artifacts against the published size and SHA-256, while explicitly distinguishing hash integrity from publisher signature. Desktop/API package hash and shortcut targets are recorded in CHANGELOG.md. Keep implementing the original Intelligence Evolution scope. Do not deploy before isolated checks, live-state backup/rollback and explicit owner approval.
 
 
 

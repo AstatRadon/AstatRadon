@@ -243,7 +243,9 @@ public sealed class MainWindow : Window
             {
                 static string Read(JsonElement item, string key) => item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
                 var version = Read(release, "version"); var channel = Read(release, "channel"); var title = Read(release, "title"); var notes = Read(release, "notes"); var hash = Read(release, "sha256"); var minOs = Read(release, "minOs");
-                var size = release.TryGetProperty("sizeBytes", out var bytes) && bytes.TryGetInt64(out var length) ? $"{length / 1048576d:F1} MiB" : "размер недоступен";
+                long expectedSize = -1;
+                var hasSize = release.TryGetProperty("sizeBytes", out var bytes) && bytes.TryGetInt64(out expectedSize) && expectedSize >= 0;
+                var size = hasSize ? $"{expectedSize / 1048576d:F1} MiB" : "размер недоступен";
                 var date = "дата не указана";
                 if (release.TryGetProperty("publishedAt", out var published) && published.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(published.GetString(), out var parsed)) date = parsed.ToLocalTime().ToString("g");
                 Card($"{channel} · {version} · {title}", $"{notes}\nWindows · {minOs} · {size}\nОпубликовано: {date}\nSHA-256: {hash}");
@@ -252,6 +254,39 @@ public sealed class MainWindow : Window
                     var releaseUri = uri;
                     body.Children.Add(Button("Скачать выпуск", async () => await Windows.System.Launcher.LaunchUriAsync(releaseUri)));
                 }
+                body.Children.Add(Button("Проверить SHA-256 загруженного файла", async () =>
+                {
+                    if (hash.Length != 64 || !hash.All(Uri.IsHexDigit))
+                    {
+                        Card("Проверка невозможна", $"Для выпуска {version} сервер не опубликовал корректную SHA-256.");
+                        return;
+                    }
+
+                    var picker = new FileOpenPicker();
+                    picker.FileTypeFilter.Add("*");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var selectedFile = await picker.PickSingleFileAsync();
+                    if (selectedFile is null) return;
+
+                    try
+                    {
+                        var info = new FileInfo(selectedFile.Path);
+                        if (hasSize && info.Length != expectedSize)
+                        {
+                            Card("Размер не совпадает", $"Файл: {info.Length:N0} байт · опубликовано: {expectedSize:N0} байт. SHA-256 не проверена.");
+                            return;
+                        }
+
+                        await using var stream = new FileStream(selectedFile.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                        var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
+                        var matches = CryptographicOperations.FixedTimeEquals(Convert.FromHexString(actualHash), Convert.FromHexString(hash));
+                        Card(matches ? "SHA-256 совпадает" : "SHA-256 не совпадает", $"Выпуск {version} · {selectedFile.Name}\nВычислено: {actualHash}\nОпубликовано: {hash.ToUpperInvariant()}\nСовпадение хеша подтверждает целостность относительно каталога релизов; цифровую подпись издателя эта проверка не заменяет.");
+                    }
+                    catch (Exception ex)
+                    {
+                        Card("Не удалось проверить файл", Explain(ex));
+                    }
+                }));
             }
         }
         catch (Exception ex) { Card("Каталог релизов недоступен", Explain(ex)); }
