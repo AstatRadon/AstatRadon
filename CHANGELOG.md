@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-11-29 · Chat report resolution · 0.4.18 draft
+
+- Added additive fields to preserve chat-report resolution state and moderator decision. Moderator/Admin/Owner can resolve an open chat report with a reason; the API uses the existing role hierarchy, stores resolver/time/decision, and writes the resolution to Audit Logs. Desktop moderation now includes a close action; the queue omits resolved reports. Built Desktop `artifacts/AstatRadon-0.4.18-win-x64.zip` (SHA-256 `35FDE24EADE0A4C0CE9FEDF28E7F25BCA5812FA838F655E99A40450E15FA6C63`) and Website candidate `artifacts/AstatRadon-Website-0.4.18-candidate.zip` (SHA-256 `77E4E385F6C695AC9EBAEEC612D765438679E478F92671E29F87052C464A69F0`). Shortcut/taskbar pin target build54. Build succeeded; no tests or screen review; production unchanged.
 ## 2026-11-29 · XP award integrity · 0.4.17 draft
 
 - Forum contribution XP rejects self-votes; only distinct helpful votes from confirmed, non-deleted, non-blocked, non-suspended accounts count. The author account is locked while enforcing a five-award daily cap across concurrent topics. XP event insertion and balance update are transactional. Built Desktop `artifacts/AstatRadon-0.4.17-win-x64.zip` (SHA-256 `D15DC90F768731F001D6DA00EA9705FAAFB2A00DA68EED374D1221A6C31DD488`) and Website candidate `artifacts/AstatRadon-Website-0.4.17-candidate.zip` (SHA-256 `3C13B2F0FA147D8CBF7EE9FC9E754BE445DDB500F54B1EFCDCEF2924E5C0284A`). Shortcut and taskbar pin point to build53. Build succeeded; tests and screen review were not run; production is unchanged.

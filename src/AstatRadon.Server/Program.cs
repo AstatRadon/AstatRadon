@@ -187,6 +187,9 @@ if (args.Contains("--migrate"))
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, message bigint NOT NULL REFERENCES astatradon.chat_messages(id) ON DELETE CASCADE,
             reporter uuid NOT NULL REFERENCES astatradon.accounts(id), reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
             UNIQUE(message,reporter));
+        ALTER TABLE astatradon.chat_reports ADD COLUMN IF NOT EXISTS resolved_by uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL;
+        ALTER TABLE astatradon.chat_reports ADD COLUMN IF NOT EXISTS resolved_at timestamptz;
+        ALTER TABLE astatradon.chat_reports ADD COLUMN IF NOT EXISTS resolution text CHECK(resolution IS NULL OR length(resolution) BETWEEN 3 AND 500);
         CREATE TABLE IF NOT EXISTS astatradon.news (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, title text NOT NULL CHECK(length(title) BETWEEN 1 AND 180),
             summary text NOT NULL CHECK(length(summary) BETWEEN 1 AND 500), body text NOT NULL CHECK(length(body) BETWEEN 1 AND 20000),

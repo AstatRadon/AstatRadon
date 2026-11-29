@@ -210,7 +210,7 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
-        const string currentVersion = "0.4.17";
+        const string currentVersion = "0.4.18";
         Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
@@ -1855,7 +1855,7 @@ try {
         if (!vm.IsOwner && !vm.CanManageRoles && !vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) { Card("Доступ ограничен", "Очередь модерации доступна ролям Moderator, Admin и Owner."); return; }
         try
         {
-            var reports=await api.GetReportsAsync();foreach(var r in reports)Card($"Жалоба чата #{r.Id} • #{r.MessageId} • {r.Channel}",$"Причина: {r.Reason}\n{r.Body}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");
+            var reports=await api.GetReportsAsync();foreach(var r in reports){Card($"Жалоба чата #{r.Id} • #{r.MessageId} • {r.Channel}",$"Причина: {r.Reason}\n{r.Body}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу чата",async()=>{var reason=await Prompt("Решение модератора","Проверено");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ResolveChatReportAsync(r.Id,reason);page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
             var forumReports=await api.GetForumReportsAsync();foreach(var r in forumReports){Card($"Форум • жалоба #{r.Id} • тема #{r.TopicId}",$"{r.Title}\nПричина: {r.Reason}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу",async()=>{try{await api.ResolveForumReportAsync(r.Id,"Reviewed in Desktop moderation");page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
             if(reports.Count==0&&forumReports.Count==0)Card("Очередь пуста","Новых жалоб нет.");
         }

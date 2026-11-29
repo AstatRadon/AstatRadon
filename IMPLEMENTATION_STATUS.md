@@ -2,6 +2,11 @@
 
 Updated: 2026-11-29
 
+## Latest local checkpoint · 2026-11-29 · 0.4.18
+
+- Chat moderation now supports closing open reports with a required 3–500-character resolution. The additive, idempotent migration adds resolver/time/decision columns without replacing existing reports. Moderator/Admin/Owner authorization is checked server-side; each resolution is audited. Desktop queue exposes the resolution action and lists only open reports.
+- Built Desktop `artifacts/AstatRadon-0.4.18-win-x64.zip` (SHA-256 `35FDE24EADE0A4C0CE9FEDF28E7F25BCA5812FA838F655E99A40450E15FA6C63`) and Website candidate `artifacts/AstatRadon-Website-0.4.18-candidate.zip` (SHA-256 `77E4E385F6C695AC9EBAEEC612D765438679E478F92671E29F87052C464A69F0`). Shortcut/taskbar pin target build54. Release build succeeded; tests/UI not run per current direction.
+- New migration and endpoint still require isolated DB/API checks before deployment. Production remains unchanged.
 ## Latest local checkpoint · 2026-11-29 · 0.4.17
 
 - Forum contribution XP now rejects self-voting. The threshold counts only distinct helpful voters with confirmed, non-deleted, non-blocked, non-suspended accounts. The author account is locked before checking the daily reward cap, preventing concurrent topics from bypassing the five-reward limit. Event insertion and XP balance update are transactional.

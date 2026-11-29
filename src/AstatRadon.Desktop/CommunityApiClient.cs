@@ -59,6 +59,9 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<ModerationReportDto>> GetReportsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ModerationReportDto>>("account/admin/community/reports", ct);
 
+    public Task ResolveChatReportAsync(long id, string reason, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"account/admin/community/reports/{id}", new { reason }, ct);
+
     public Task<IReadOnlyList<SupportTicketDto>> GetTicketsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<SupportTicketDto>>("support/tickets", ct);
 

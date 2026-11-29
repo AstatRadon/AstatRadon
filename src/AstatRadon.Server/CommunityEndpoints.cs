@@ -358,7 +358,18 @@ internal static class CommunityEndpoints
             await using var audit=db.CreateCommand("INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,'chat_channel_policy_changed',$2)");audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"{slug}: {request.PostMode}");await audit.ExecuteNonQueryAsync(ct);return Results.NoContent();});
         app.MapGet("/account/admin/community/reports",async(HttpContext ctx,CancellationToken ct)=>
         {if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(actor.Value.Role)<Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
-            await using var cmd=db.CreateCommand("SELECT r.id,r.message,r.reason,r.created_at,a.name,a.public_id,m.channel,m.body FROM astatradon.chat_reports r JOIN astatradon.accounts a ON a.id=r.reporter JOIN astatradon.chat_messages m ON m.id=r.message ORDER BY r.created_at DESC LIMIT 100");await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),messageId=rd.GetInt64(1),reason=rd.GetString(2),createdAt=rd.GetDateTime(3),reporter=rd.GetString(4),reporterAstatId=rd.GetInt64(5),channel=rd.GetString(6),body=rd.GetString(7)});return Results.Ok(rows);});
+            await using var cmd=db.CreateCommand("SELECT r.id,r.message,r.reason,r.created_at,a.name,a.public_id,m.channel,m.body FROM astatradon.chat_reports r JOIN astatradon.accounts a ON a.id=r.reporter JOIN astatradon.chat_messages m ON m.id=r.message WHERE r.resolved_at IS NULL ORDER BY r.created_at DESC LIMIT 100");await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),messageId=rd.GetInt64(1),reason=rd.GetString(2),createdAt=rd.GetDateTime(3),reporter=rd.GetString(4),reporterAstatId=rd.GetInt64(5),channel=rd.GetString(6),body=rd.GetString(7)});return Results.Ok(rows);});
+        app.MapPut("/account/admin/community/reports/{id:long}",async(HttpContext ctx,long id,ChatReportResolveRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            await using(var resolve=connection.CreateCommand())
+            {resolve.Transaction=tx;resolve.CommandText="UPDATE astatradon.chat_reports SET resolved_by=$2,resolved_at=now(),resolution=$3 WHERE id=$1 AND resolved_at IS NULL";resolve.Parameters.AddWithValue(id);resolve.Parameters.AddWithValue(actor.Value.Id);resolve.Parameters.AddWithValue(request.Reason!.Trim());if(await resolve.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();}
+            await using(var audit=connection.CreateCommand())
+            {audit.Transaction=tx;audit.CommandText="INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,'chat_report.resolved',$2)";audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"report:{id} · {request.Reason!.Trim()}");await audit.ExecuteNonQueryAsync(ct);}
+            await tx.CommitAsync(ct);return Results.NoContent();
+        });
 
         app.MapGet("/support/tickets", async (HttpContext ctx, CancellationToken ct) =>
         {
@@ -619,6 +630,7 @@ internal sealed record ForumSubscriptionRequest(bool Subscribed);
 internal sealed record ForumReportRequest(string? Reason);
 internal sealed record ForumModerationRequest(bool Pinned,bool Locked,bool Deleted,string? Reason);
 internal sealed record ForumResolveRequest(string? Reason);
+internal sealed record ChatReportResolveRequest(string? Reason);
 internal sealed record RoadmapWriteRequest(string? Title,string? Description,string? Category,string Status,string Priority);
 internal sealed record ReleaseWriteRequest(string? Version,string Channel,string? Title,string? Notes,string? DownloadUrl,string? Sha256,long SizeBytes,string? MinOs);
 internal sealed record StatusIncidentRequest(string Component,string Status,string? Title,string? Message,DateTimeOffset? StartsAt,DateTimeOffset? EndsAt);
