@@ -1,6 +1,11 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
+using System.Runtime.InteropServices;
 using AstatRadon.Desktop.ViewModels;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
@@ -536,15 +541,15 @@ public sealed class MainWindow : Window
         var output = new TextBox { PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; body.Children.Add(output);
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
         {
-            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", null, "Coming Soon"), ("IP Intelligence · локальный анализ", "recon.ip", "Установлено"), ("ASN Lookup", null, "Coming Soon"), ("RDAP / WHOIS", null, "Coming Soon"), ("DNS Intelligence", null, "Coming Soon"), ("Certificate Search", null, "API Required"), ("Public Profile Research", null, "Coming Soon"), ("Metadata Inspector", null, "Coming Soon"), ("Source Verification", null, "Coming Soon")],
+            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · локальный анализ", "recon.ip", "Установлено"), ("ASN Lookup", null, "Coming Soon"), ("RDAP / WHOIS", null, "Coming Soon"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search", null, "API Required"), ("Public Profile Research", null, "Coming Soon"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification", null, "Coming Soon")],
             ["Digital Investigations"] = [("Case Manager", null, "Coming Soon"), ("Evidence Vault", null, "Coming Soon"), ("Link Graph", null, "Coming Soon"), ("Timeline Builder", null, "Coming Soon"), ("Entity Manager", null, "Coming Soon"), ("Research Notes", null, "Coming Soon"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
-            ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", null, "Coming Soon"), ("Authorized Port Audit", null, "Coming Soon"), ("Ping Monitor", null, "Coming Soon"), ("Traceroute", null, "Coming Soon"), ("Service Inspector", null, "Coming Soon")],
+            ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit", null, "Coming Soon"), ("Ping Monitor", null, "Coming Soon"), ("Traceroute", null, "Coming Soon"), ("Service Inspector", null, "Coming Soon")],
             ["Web Security"] = [("HTTP Inspector", null, "Coming Soon"), ("Security Headers", null, "Coming Soon"), ("TLS Inspector", null, "Coming Soon"), ("Cookie Analyzer", null, "Coming Soon"), ("URL Analyzer", null, "Coming Soon"), ("Web Configuration Audit", null, "Coming Soon")],
-            ["Digital Forensics"] = [("File Hash Analyzer · SHA-256", "sha256", "Установлено"), ("File Signature Inspector", null, "Coming Soon"), ("EXIF Inspector", null, "Coming Soon"), ("Log Analyzer", "analyze", "Установлено"), ("Evidence Verification", "sha512", "Установлено")],
+            ["Digital Forensics"] = [("File Hash Analyzer · SHA-256", "file.hash", "Установлено"), ("File Signature Inspector", "file.signature", "Установлено"), ("EXIF Inspector", null, "Coming Soon"), ("Log Analyzer", "analyze", "Установлено"), ("Evidence Verification", "file.hash", "Установлено")],
             ["Threat Intelligence"] = [("IOC Lookup", null, "API Required"), ("IP Reputation", null, "API Required"), ("Domain Reputation", null, "API Required"), ("URL Reputation", null, "API Required"), ("Hash Reputation", null, "API Required"), ("CVE Explorer", null, "API Required"), ("Threat Feed Viewer", null, "API Required")],
             ["Cryptography"] = [("Password Generator · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Base64 Encode", "base64.encode", "Установлено"), ("Base64 Decode", "base64.decode", "Установлено"), ("UUID Generator", "uuid", "Установлено"), ("Encoding Inspector", "utf8", "Установлено")],
-            ["System Security"] = [("System Information", null, "Coming Soon"), ("Process Inspector", null, "Coming Soon"), ("Local Security Audit", null, "Coming Soon"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs", null, "Coming Soon")],
-            ["Developer Utilities"] = [("JSON Formatter", "json.pretty", "Установлено"), ("XML Formatter", "xml.pretty", "Установлено"), ("Regex Tester", null, "Coming Soon"), ("Timestamp Converter", null, "Coming Soon"), ("Code Templates", "code.template", "Установлено"), ("Text Analyzer", "analyze", "Установлено"), ("URL Encode", "url.encode", "Установлено"), ("URL Decode", "url.decode", "Установлено")]
+            ["System Security"] = [("System Information", "system.info", "Установлено"), ("Process Inspector", "system.processes", "Установлено"), ("Local Security Audit", null, "Coming Soon"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs", null, "Coming Soon")],
+            ["Developer Utilities"] = [("JSON Formatter", "json.pretty", "Установлено"), ("XML Formatter", "xml.pretty", "Установлено"), ("Regex Tester", "regex.test", "Установлено"), ("Timestamp Converter", "timestamp.convert", "Установлено"), ("Code Templates", "code.template", "Установлено"), ("Text Analyzer", "analyze", "Установлено"), ("URL Encode", "url.encode", "Установлено"), ("URL Decode", "url.decode", "Установлено")]
         };
         var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         var favorites = new HashSet<string>((await localStore.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
@@ -591,6 +596,21 @@ public sealed class MainWindow : Window
                     if (!int.TryParse(lengthText, out var length) || length is < 8 or > 128) throw new ArgumentException("Введите целую длину от 8 до 128 символов.");
                     output.Text = PasswordGenerator.Generate(new PasswordOptions(length, Count: 1))[0];
                 }
+                else if (entry.Item2 is "file.inspect" or "file.hash" or "file.signature")
+                {
+                    var picker = new FileOpenPicker(); picker.FileTypeFilter.Add("*"); InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSingleFileAsync(); if (file is null) return;
+                    var fileInfo = new FileInfo(file.Path); if (fileInfo.Length > 100L * 1024 * 1024) throw new InvalidDataException("Для локального анализа поддерживаются файлы до 100 МиБ.");
+                    var data = await File.ReadAllBytesAsync(file.Path); var hash = Convert.ToHexString(SHA256.HashData(data));
+                    output.Text = entry.Item2 switch
+                    {
+                        "file.hash" => $"Файл: {file.Name}\nРазмер: {fileInfo.Length:N0} байт\nSHA-256: {hash}",
+                        "file.signature" => InspectSignature(file.Name, data),
+                        _ => $"Имя: {file.Name}\nРасширение: {fileInfo.Extension}\nРазмер: {fileInfo.Length:N0} байт\nСоздан: {fileInfo.CreationTimeUtc:O}\nИзменён: {fileInfo.LastWriteTimeUtc:O}\nSHA-256: {hash}"
+                    };
+                }
+                else if (entry.Item2 is "system.info" or "system.processes" or "regex.test" or "timestamp.convert" or "dns.lookup")
+                    output.Text = await Task.Run(() => RunLocalArsenal(entry.Item2, input.Text));
                 else
                 {
                     var source = entry.Item2 == "bytes" && string.IsNullOrWhiteSpace(input.Text) ? "32" : input.Text;
@@ -604,6 +624,68 @@ public sealed class MainWindow : Window
         }));
         Card("API Required / Coming Soon", "Сетевые репутационные сервисы и функции без действующей интеграции не подменяются фиктивными результатами.");
     }
+
+    private static string RunLocalArsenal(string operation, string input) => operation switch
+    {
+        "system.info" => $"ОС: {RuntimeInformation.OSDescription}\nАрхитектура ОС: {RuntimeInformation.OSArchitecture}\nАрхитектура процесса: {RuntimeInformation.ProcessArchitecture}\n.NET: {RuntimeInformation.FrameworkDescription}\nКомпьютер: {Environment.MachineName}\nПроцессоры: {Environment.ProcessorCount}\n64-битная ОС: {Environment.Is64BitOperatingSystem}\nПапка приложения: {AppContext.BaseDirectory}",
+        "system.processes" => string.Join(Environment.NewLine, Process.GetProcesses().OrderBy(p => p.ProcessName).Select(p =>
+        {
+            try { return $"{p.Id,7}  {p.ProcessName,-32}  {p.WorkingSet64 / 1024 / 1024,6:N0} MiB"; }
+            catch { return $"{p.Id,7}  {p.ProcessName,-32}  недоступно"; }
+            finally { p.Dispose(); }
+        }).Take(250)),
+        "regex.test" => RunRegexTest(input),
+        "timestamp.convert" => ConvertTimestamp(input),
+        "dns.lookup" => LookupDns(input),
+        _ => throw new ArgumentException("Неизвестный локальный инструмент.")
+    };
+
+    private static string RunRegexTest(string input)
+    {
+        var separator = input.IndexOf('\n');
+        if (separator <= 0) throw new ArgumentException("Первая строка — регулярное выражение, остальные строки — проверяемый текст.");
+        var pattern = input[..separator].TrimEnd('\r'); var content = input[(separator + 1)..];
+        if (pattern.Length > 512 || content.Length > 50_000) throw new ArgumentException("Лимит: выражение до 512 и текст до 50 000 символов.");
+        var matches = Regex.Matches(content, pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
+        return $"Совпадений: {matches.Count}\n" + string.Join("\n", matches.Cast<Match>().Take(100).Select(m => $"{m.Index}: {m.Value}"));
+    }
+
+    private static string ConvertTimestamp(string input)
+    {
+        var value = input.Trim(); if (value.Length == 0) throw new ArgumentException("Введите Unix timestamp (секунды/миллисекунды) или дату ISO 8601.");
+        DateTimeOffset date;
+        if (long.TryParse(value, out var number)) date = value.Length >= 13 ? DateTimeOffset.FromUnixTimeMilliseconds(number) : DateTimeOffset.FromUnixTimeSeconds(number);
+        else if (!DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out date)) throw new FormatException("Не удалось распознать timestamp или дату ISO 8601.");
+        return $"UTC: {date.UtcDateTime:O}\nЛокально: {date.ToLocalTime():F}\nUnix (секунды): {date.ToUnixTimeSeconds()}\nUnix (миллисекунды): {date.ToUnixTimeMilliseconds()}";
+    }
+
+    private static string LookupDns(string input)
+    {
+        var host = input.Trim(); if (host.Length is 0 or > 253 || host.Any(char.IsWhiteSpace)) throw new ArgumentException("Введите домен или IP-адрес без пробелов.");
+        if (Uri.CheckHostName(host) == UriHostNameType.Unknown) throw new ArgumentException("Некорректное имя хоста.");
+        var addresses = Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+        return $"Хост: {host}\nАдресов: {addresses.Length}\n" + string.Join("\n", addresses.Select(a => $"{a.AddressFamily}: {a}"));
+    }
+
+    private static string InspectSignature(string name, byte[] bytes)
+    {
+        var signature = bytes.Length >= 8 ? Convert.ToHexString(bytes.AsSpan(0, 8)) : Convert.ToHexString(bytes);
+        var detected = bytes switch
+        {
+            [0x89, 0x50, 0x4E, 0x47, ..] => "PNG image",
+            [0xFF, 0xD8, 0xFF, ..] => "JPEG image",
+            [0x47, 0x49, 0x46, 0x38, ..] => "GIF image",
+            [0x25, 0x50, 0x44, 0x46, ..] => "PDF document",
+            [0x50, 0x4B, 0x03, 0x04, ..] => "ZIP archive (или ZIP-based format)",
+            [0x4D, 0x5A, ..] => "Windows PE executable",
+            [0x7F, 0x45, 0x4C, 0x46, ..] => "ELF executable",
+            [0x52, 0x61, 0x72, 0x21, ..] => "RAR archive",
+            _ => "Неизвестная или не поддержанная сигнатура"
+        };
+        var hash = Convert.ToHexString(SHA256.HashData(bytes));
+        return $"Имя: {name}\nОпределённый тип: {detected}\nРасширение: {Path.GetExtension(name)}\nПервые байты: {signature}\nSHA-256: {hash}\nТип определён по содержимому; расширению файла не доверяем.";
+    }
+
     private async Task BuildSettingsAsync()
     {
         try

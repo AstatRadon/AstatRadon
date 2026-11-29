@@ -4,6 +4,7 @@ Updated: 2026-11-29
 
 ## Latest local checkpoint · 2026-11-29
 
+- Native Arsenal now runs DNS lookup, system inventory, local process listing, timeout-bounded regex, timestamp conversion, file metadata/signature inspection and SHA-256 hashing. File processing is limited to 100 MiB. Built `artifacts/AstatRadon-0.3.4-win-x64.zip`, SHA-256 `2083BB5E0ECA7A8679AFEF7780434B61412A1CD68864643688ADC31F7FB55DAF`; the single Desktop shortcut and existing taskbar pin target the new launcher. Build completed with existing recovered-source nullable/deprecation warnings; no interactive screen inspection or GUI launch was performed.
 - Added public PostgreSQL-backed incident and maintenance history; Owner can publish/resolve entries from Control Center and both actions are audit logged. The public status page now renders active and recent resolved entries. Latest API suite: 57/57 pass.
 - Public System Status now queries `/api/health`, which verifies database connectivity but returns only a generic ready state. The integration suite now contains 55 passing checks.
 - Added a published-only PostgreSQL Release catalog and Owner-only release publish/withdraw; added Owner-managed Roadmap items with statuses, priorities and audit records.
@@ -17,7 +18,7 @@ Updated: 2026-11-29
 - Added server-persisted XP, levels, idempotent course completion, unlockable achievements, privacy-gated public progression, and Owner-only audited manual awards. Added achievement privacy to profile settings.
 - Added private Support text attachments (`.txt`, `.log`, `.csv`, `.json`, max 128 KiB), server-side UTF-8 validation and SHA-256, ticket ownership checks, native file upload/download, and website upload/download.
 - Configured test-only rate limit override; production default remains 30 requests/minute. Isolated PostgreSQL API integration: 36/36 checks pass, including attachment round-trip and cross-account denial, Academy XP/achievement awards, profile privacy, and owner-only moderation.
-- Built native Desktop Release and `artifacts/AstatRadon-0.3.3-win-x64.zip` (SHA-256 `17D67CD0140D548A7F4AC2E41E579F879F34CF2256408163C6F2A4165AC154B2`). Desktop shortcut and existing Taskbar link target this package.
+- Built native Desktop Release and `artifacts/AstatRadon-0.3.3-win-x64.zip` (SHA-256 `17D67CD0140D548A7F4AC2E41E579F879F34CF2256408163C6F2A4165AC154B2`). Superseded by local draft 0.3.4.
 - No production site, VPS service or production database has been changed. The production backend still needs the tested additive migration and deployment before these newly added API features work for live accounts.
 
 ## Current checkpoint
@@ -68,4 +69,4 @@ Updated: 2026-11-29
 
 ## Resume point
 
-Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Nexus and persistent Owner-ID enforcement are fixed. Shared Support tickets work in local server tests and have native/web clients. Eight lessons and quizzes now run in native WinUI using the website's shared course JSON; completion is local only until server XP sync exists. Nexus + Support integration is 19/19 on local PostgreSQL; local website preview returned 200 for changed pages. Production remains unchanged and still lacks the new ticket routes. Local draft is 0.2.6; public download remains 0.1.7 and site source is not deployed. Next: implement server-backed Academy progress/XP/achievements, native Achievements and Plans, complete P0 profile/tool coverage, continue P1/P2, and prepare production release/rollback behind the release gate.
+Continue from `C:\Users\_RoMaNtIk_\Desktop\AstatRadon-Recovery`. Latest native draft is 0.3.4 with the newly enabled local Arsenal operations and both Windows shortcuts updated. Continue implementing remaining local Desktop Arsenal tools, then advance remaining website/integration items. Production site/API/database remain unchanged and deployment stays gated by production backup, rollback preparation, verification and explicit release authorization.

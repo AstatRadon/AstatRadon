@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-29 · Native Arsenal local operations · 0.3.4 draft
+
+- Enabled local DNS resolution, system inventory, process list, bounded regex, Unix/ISO timestamp conversion, file metadata, file signature inspection, and SHA-256 evidence hashing in WinUI Arsenal.
+- File analysis is capped at 100 MiB; regex input is bounded and times out after 250 ms. External intelligence sources remain clearly unavailable until actually integrated.
+- Built the self-contained Windows x64 draft. Desktop and existing taskbar shortcuts now point to the 0.3.4 launcher. ZIP SHA-256: `2083BB5E0ECA7A8679AFEF7780434B61412A1CD68864643688ADC31F7FB55DAF`.
+- Production website, API and database remain unchanged.
+
 ## 2026-11-29 · Status incident history · 0.3.3 draft
 
 - Added shared public incident/maintenance history backed by PostgreSQL. Owner can publish and resolve incident records from the existing Control Center; each action enters Audit Logs.
