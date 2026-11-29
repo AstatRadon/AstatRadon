@@ -3,7 +3,7 @@
 ## 2026-11-29 · System Status and release controls · 0.4.22 draft
 
 - Added Owner-only Control Center incident publishing and resolution backed by the existing public Status API. Added authenticated release inventory and withdrawal; Roadmap removal and release withdrawal both write to Audit Logs.
-- Built Desktop `artifacts/AstatRadon-0.4.22-win-x64.zip` (SHA-256 `B0F30DC40AC4695AB4FC9E7592162A151EA70DAE83E2ADB2371F3793C40AAB0A`) and Website candidate `artifacts/AstatRadon-Website-0.4.22-candidate.zip` (SHA-256 `77875451C6B2C2F2A953A6002DCE066670F641641847EBF5AE50A1F5237F0A87`). Shortcut and existing taskbar pin target build58. Build completed; tests and screen review were not run; production unchanged.
+- Built Desktop `artifacts/AstatRadon-0.4.22-win-x64.zip` (SHA-256 `B0F30DC40AC4695AB4FC9E7592162A151EA70DAE83E2ADB2371F3793C40AAB0A`) and Website candidate `artifacts/AstatRadon-Website-0.4.22-candidate.zip` (SHA-256 `62CAA404BB7EF346C4D9D56C18AC09B812F0C390E85C4BAC329F97FC214B9BE5`). Support attachments now download through the authenticated endpoint. Shortcut and existing taskbar pin target build58. Build completed; tests and screen review were not run; production unchanged.
 
 ## 2026-11-29 · Support notifications and Control Center administration · 0.4.21 draft
 
