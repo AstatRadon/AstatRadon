@@ -405,8 +405,11 @@
 
 - Added the missing candidate Nginx proxy for `/profiles/` with `no-store` and `nosniff` so the opt-in profile projection reaches the shared API.
 - Added `scripts/Prepare-ServerRelease.ps1` to assemble matching API/site candidate files, candidate Nginx routes and per-file checksums. It excludes PDBs and refuses sensitive-looking credentials, keys or database dumps. It does not connect to production.
-- Local server release-preparation package: `artifacts/AstatRadon-Server-Release-0.4.41-preparation.zip`, SHA-256 `B586A7D62C2850483A312D66B64E751C580DA828D1B02D27A152D65443E15190`.
+- Local server release-preparation package: `artifacts/AstatRadon-Server-Release-0.4.41-preparation.zip`, SHA-256 `8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285`.
 - Isolated integration, exact VPS backup and explicit production approval remain mandatory before deployment.
 
-- Updated deployment-preparation bundle to include the version-specific runbook: docs/PRODUCTION_RELEASE_0.4.41.md. Final bundle SHA-256: B586A7D62C2850483A312D66B64E751C580DA828D1B02D27A152D65443E15190.
+- Updated deployment-preparation bundle to include the version-specific runbook: docs/PRODUCTION_RELEASE_0.4.41.md. Final bundle SHA-256: 8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285.
+
+
+- Release manifest now includes per-file SHA-256/size for the complete API and Website trees plus the Nginx snippet. Final preparation bundle SHA-256: 8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285.
 

@@ -68,10 +68,13 @@ API можно остановить командой `systemctl disable --now as
 
 ## Подготовка локального релиза 0.4.41 · 2026-11-29
 
-- Собран пакет подготовки `artifacts/AstatRadon-Server-Release-0.4.41-preparation.zip`, SHA-256 `B586A7D62C2850483A312D66B64E751C580DA828D1B02D27A152D65443E15190`.
+- Собран пакет подготовки `artifacts/AstatRadon-Server-Release-0.4.41-preparation.zip`, SHA-256 `8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285`.
 - В распакованной папке лежат новый API publish output, сайт-кандидат 0.4.41, candidate Nginx routes и `release-manifest.json` с per-file SHA-256. Секреты и дамп БД не включаются; упаковщик отказывается добавлять PPK/PEM/ключи/дампы и файлы с именами credential/secret/token.
 - Добавлен отдельный proxy route `/profiles/` для privacy-aware публичных профилей. Перед включением вставить candidate routes в существующий TLS server block, предварительно сверив каждое совпадающее `location` с активной конфигурацией.
 - Этот пакет подготовлен локально. Production VPS, Nginx, API и PostgreSQL не подключались и не изменялись. Сначала нужна изолированная миграция/API проверка, root-only backup текущего сайта/API/Nginx/PostgreSQL, план отката и отдельное подтверждение владельца на production переключение.
 
-- Bundle содержит также DEPLOYMENT-GUIDE.md с capture-at-deploy backup/rollback-процедурой. Финальный SHA-256 после включения runbook: B586A7D62C2850483A312D66B64E751C580DA828D1B02D27A152D65443E15190.
+- Bundle содержит также DEPLOYMENT-GUIDE.md с capture-at-deploy backup/rollback-процедурой. Финальный SHA-256 после включения runbook: 8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285.
+
+
+- release-manifest.json перечисляет SHA-256 и размеры всех файлов API и сайта, а также SHA-256 Nginx snippet. Финальный bundle SHA-256: 8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285.
 

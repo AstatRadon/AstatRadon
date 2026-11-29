@@ -30,6 +30,9 @@ if($forbidden){throw "Refusing to package sensitive-looking path: $($forbidden[0
 $apiFiles=Get-ChildItem -LiteralPath $apiDestination -File -Recurse | Sort-Object FullName | ForEach-Object {
     [ordered]@{path=$_.FullName.Substring($apiDestination.Length+1).Replace('\','/');size=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}
 }
+$siteFiles=Get-ChildItem -LiteralPath $siteDestination -File -Recurse | Sort-Object FullName | ForEach-Object {
+    [ordered]@{path=$_.FullName.Substring($siteDestination.Length+1).Replace('\','/');size=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}
+}
 $manifest=[ordered]@{
     version=$Version
     channel='Beta'
@@ -37,6 +40,8 @@ $manifest=[ordered]@{
     desktopArchive=[ordered]@{name=(Split-Path $desktopArchive -Leaf);size=(Get-Item $desktopArchive).Length;sha256=(Get-FileHash $desktopArchive -Algorithm SHA256).Hash.ToLowerInvariant()}
     websiteArchive=[ordered]@{name=(Split-Path $siteArchive -Leaf);size=(Get-Item $siteArchive).Length;sha256=(Get-FileHash $siteArchive -Algorithm SHA256).Hash.ToLowerInvariant()}
     apiFiles=@($apiFiles)
+    siteFiles=@($siteFiles)
+    nginxRoutesSha256=(Get-FileHash (Join-Path $stage 'nginx/astatradon-api-routes.conf') -Algorithm SHA256).Hash.ToLowerInvariant()
     nginxRoutes='nginx/astatradon-api-routes.conf'
     secretsIncluded=$false
 }|ConvertTo-Json -Depth 8

@@ -37,7 +37,7 @@ Do not proceed if either target, Nginx backup or database dump is missing/empty.
 ## Stage and switch
 
 1. Upload the preparation ZIP over SSH/SCP and verify the outer SHA-256 against the candidate value above before extracting.
-2. Extract under a new versioned temporary directory. Verify `release-manifest.json` and every listed API file checksum; verify the site and Nginx files are present.
+2. Extract under a new versioned temporary directory. Verify `release-manifest.json`, every listed API and site file checksum, and `nginxRoutesSha256` before copying any files.
 3. Review active Nginx locations before merging the candidate routes. Do not add duplicate `location` blocks. Run `nginx -t` before reload.
 4. Copy site and API into new immutable release directories. Preserve the current directories, `/etc/astatradon/api.env`, systemd unit and database.
 5. Switch `/opt/astatradon/current` and `/srv/astatradon/current` atomically only after staged files match their checksums. Restart `astatradon-api.service`, reload Nginx, then perform the release's authenticated/unauthenticated route and health checks.
