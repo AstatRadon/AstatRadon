@@ -232,6 +232,13 @@ if (args.Contains("--migrate"))
             course text NOT NULL, score integer NOT NULL CHECK(score BETWEEN 0 AND 100),
             completed_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(account,course));
         CREATE INDEX IF NOT EXISTS academy_completions_account ON astatradon.academy_completions(account,completed_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.academy_ctf_completions (
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            challenge text NOT NULL CHECK(length(challenge) BETWEEN 1 AND 80),
+            difficulty text NOT NULL CHECK(difficulty IN ('Easy','Medium','Hard')),
+            score integer NOT NULL CHECK(score IN (100,250,500)),
+            completed_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(account,challenge));
+        CREATE INDEX IF NOT EXISTS academy_ctf_account ON astatradon.academy_ctf_completions(account,completed_at DESC);
         CREATE TABLE IF NOT EXISTS astatradon.achievements (
             account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             code text NOT NULL, actor uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,

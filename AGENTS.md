@@ -31,13 +31,14 @@ Owner задаётся через защищённый серверный пар
 
 ## Intelligence Evolution checkpoint · 2026-11-29
 
-- Latest local Desktop draft is 0.3.8 (`artifacts/AstatRadon-0.3.8-win-x64.zip`). Rank is 100 XP per level with Recruit–Legend tiers; Academy awards 25 XP for the lesson and 50 XP for a correct quiz, recorded idempotently in PostgreSQL `xp_events`. One-time migration normalizes old course XP and backfills event history. Site and Desktop consume the same API; production does not yet have this migration/routes.
+- Latest local Desktop draft is 0.3.9 (`artifacts/AstatRadon-0.3.9-win-x64.zip`). Website and WinUI Academy share three simulation-only CTF challenges with server-verified 100/250/500 XP difficulty awards and idempotent completion storage. API test script was updated but not run. Production schema/API have not been released.
+- Previous local Desktop draft 0.3.8 introduced the Rank scale (100 XP/level), Recruit–Legend tiers, lesson/quiz awards, idempotent XP history and leaderboard. Its one-time migration normalizes earlier course XP. Production does not yet have these routes/migrations.
 - Previous local Desktop draft 0.3.6 adds on-demand NIST NVD CVE lookup over HTTPS.
 - Previous local Desktop draft 0.3.5 includes offline URL inspection, pasted security-header and cookie checks, and bounded JPEG EXIF metadata reading (GPS coordinates withheld), in addition to 0.3.4 local tools.
 - Previous local Desktop draft 0.3.4 contained local DNS resolution, machine/process inventory, bounded regex, timestamp conversion, file metadata/signature inspection and SHA-256 hashing. Existing archive and user data are preserved.
 - Desktop Community views live in the native WinUI 3 app; keep using the shared `AccountClient`, backend routes, and existing SQLite local store.
 - `scripts/Build-PortableRelease.ps1` now publishes `src/AstatRadon.Desktop` as a self-contained win-x64 client and writes a package-specific dependency manifest. Never copy the decompiled client over this source-built client.
-- Release 0.3.8 is the current local draft package only. Do not upload the ZIP or publish the site until the production release gate is met.
+- Release 0.3.9 is the current local draft package only. Do not upload the ZIP or publish the site until the production release gate is met.
 - The production Nexus 500 was traced to `Results.Forbid()` without registered authentication services; role visibility was also inverted. Both are fixed in source and covered by `scripts/Test-CommunityApi.ps1` on isolated local PostgreSQL. Production remains on its old release until the production gate is met.
 - Owner-only platform/news operations and the Owner channel bypass check both the Owner role and persistent account UUID. Support ticket/message storage and endpoints use the existing PostgreSQL accounts; regular accounts can read only their tickets, while staff role checks and Audit Logs protect queue operations.
 - Native WinUI and public `/support/` now use the shared ticket routes. Website sign-in uses the existing account API and stores the short-lived session only in `sessionStorage`.

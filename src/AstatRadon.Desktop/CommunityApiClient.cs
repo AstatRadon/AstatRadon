@@ -93,6 +93,9 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<CourseCompletionResultDto> CompleteCourseAsync(string courseId, int answerIndex, CancellationToken ct = default) =>
         PostAsync<CourseCompletionResultDto>("academy/complete", new { courseId, answerIndex }, ct);
 
+    public Task<CtfSubmissionResultDto> SubmitCtfAsync(string challengeId,string answer,CancellationToken ct=default) =>
+        PostAsync<CtfSubmissionResultDto>("academy/ctf/submit",new{challengeId,answer},ct);
+
     public Task<IReadOnlyList<ForumTopicDto>> GetForumTopicsAsync(string? query=null,string? category=null,CancellationToken ct=default) =>
         GetAsync<IReadOnlyList<ForumTopicDto>>("forum/topics?limit=50"+(string.IsNullOrWhiteSpace(query)?"":"&q="+Uri.EscapeDataString(query))+ (string.IsNullOrWhiteSpace(category)?"":"&category="+Uri.EscapeDataString(category)),ct);
     public Task<IReadOnlyList<ForumPostDto>> GetForumPostsAsync(long id,CancellationToken ct=default) => GetAsync<IReadOnlyList<ForumPostDto>>($"forum/topics/{id}/posts",ct);
@@ -131,10 +134,11 @@ public sealed record SupportTicketDto(long Id,string Category,string Subject,str
 public sealed record CreatedSupportTicketDto(long Id);
 public sealed record SupportMessageDto(long Id,string Body,DateTimeOffset CreatedAt,string Sender,long SenderAstatId,string Role,long? AttachmentId=null,string? AttachmentName=null);
 public sealed record CreatedSupportAttachmentDto(long Id,string FileName,int Size,string Sha256);
-public sealed record ProgressionDto(long Xp,int Level,IReadOnlyList<AchievementDto> Achievements,IReadOnlyList<CourseCompletionDto> Completions,string Rank="Recruit",long XpToNextLevel=100);
+public sealed record ProgressionDto(long Xp,int Level,IReadOnlyList<AchievementDto> Achievements,IReadOnlyList<CourseCompletionDto> Completions,string Rank="Recruit",long XpToNextLevel=100,IReadOnlyList<string>? CtfCompletions=null);
 public sealed record AchievementDto(string Code,string Title,string Description,string Rarity,DateTimeOffset EarnedAt);
 public sealed record CourseCompletionDto(string CourseId,int Score,DateTimeOffset CompletedAt);
 public sealed record CourseCompletionResultDto(bool AlreadyCompleted,int XpAdded,long? Xp,int? Level,string[]? NewAchievements,string? Rank=null,int? XpToNextLevel=null);
+public sealed record CtfSubmissionResultDto(bool AlreadyCompleted,int XpAdded,string Difficulty,long? Xp,int? Level,string? Rank=null,int? XpToNextLevel=null);
 public sealed record ProgressionEventDto(string Source,int Xp,DateTimeOffset CreatedAt);
 public sealed record RankEntryDto(int Place,string Username,long AstatId,long Xp,int Level,string Rank);
 public sealed record ForumTopicDto(long Id,string Category,string Title,string Body,bool Pinned,bool Locked,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Author,long AstatId,string Role,long Replies,bool Subscribed,bool Own);

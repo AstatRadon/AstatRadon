@@ -18,6 +18,12 @@ internal static class CommunityEndpoints
         ["linux-fundamentals"]=(1,null), ["programming"]=(1,"code_master"), ["ctf-challenges"]=(1,null),
         ["digital-privacy"]=(1,"digital_ghost")
     };
+    private static readonly IReadOnlyDictionary<string,(string Answer,string Difficulty,int Xp)> CtfChallenges = new Dictionary<string,(string,string,int)>(StringComparer.Ordinal)
+    {
+        ["lab-auth-source"]=("198.51.100.23","Easy",100),
+        ["lab-evidence-sha256"]=("7C14DC8C50F0ECD91F49F037DFBF50101FAB322866029A3D4E49E3A655E6BA3B","Medium",250),
+        ["lab-auth-pattern"]=("password-spray","Hard",500)
+    };
     private static readonly IReadOnlyDictionary<string,(string Title,string Description,string Rarity)> AchievementCatalog = new Dictionary<string,(string,string,string)>(StringComparer.Ordinal)
     {
         ["first_trace"]=("First Trace","Первый завершённый учебный модуль.","Common"),
@@ -419,7 +425,8 @@ internal static class CommunityEndpoints
             var completions=new List<object>();
             await using(var cmd=db.CreateCommand("SELECT course,score,completed_at FROM astatradon.academy_completions WHERE account=$1 ORDER BY completed_at"))
             {cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))completions.Add(new{courseId=rd.GetString(0),score=rd.GetInt32(1),completedAt=rd.GetFieldValue<DateTimeOffset>(2)});}
-            var level=LevelForXp(xp);return Results.Ok(new{xp,level,rank=RankForLevel(level),xpToNextLevel=100-(xp%100),achievements=badges,completions});
+            var ctfCompletions=new List<string>();await using(var cmd=db.CreateCommand("SELECT challenge FROM astatradon.academy_ctf_completions WHERE account=$1 ORDER BY completed_at")){cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))ctfCompletions.Add(rd.GetString(0));}
+            var level=LevelForXp(xp);return Results.Ok(new{xp,level,rank=RankForLevel(level),xpToNextLevel=100-(xp%100),achievements=badges,completions,ctfCompletions});
         });
         app.MapGet("/account/progression/history",async(HttpContext ctx,CancellationToken ct)=>
         {
@@ -430,6 +437,19 @@ internal static class CommunityEndpoints
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();var rows=new List<object>();
             await using var cmd=db.CreateCommand("SELECT a.name,a.public_id,a.xp FROM astatradon.accounts a LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE a.confirmed AND a.deleted_at IS NULL AND COALESCE((p.visibility->>'achievements')::boolean,true) ORDER BY a.xp DESC,a.created_at ASC LIMIT 25");await using var rd=await cmd.ExecuteReaderAsync(ct);var place=0;while(await rd.ReadAsync(ct)){var xp=rd.GetInt64(2);var level=LevelForXp(xp);rows.Add(new{place=++place,username=rd.GetString(0),astatId=rd.GetInt64(1),xp,level,rank=RankForLevel(level)});}return Results.Ok(rows);
+        });
+        app.MapPost("/academy/ctf/submit",async(HttpContext ctx,CtfSubmissionRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            if(request.ChallengeId is null||!CtfChallenges.TryGetValue(request.ChallengeId,out var challenge)||request.Answer is null||request.Answer.Trim().Length is <3 or >160||request.Answer.Any(char.IsControl))return Results.BadRequest(new{message="Проверьте идентификатор задания и формат ответа."});
+            if(!string.Equals(request.Answer.Trim(),challenge.Answer,StringComparison.OrdinalIgnoreCase))return Results.BadRequest(new{message="Ответ не совпал с учебными данными."});
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            await using var insert=new NpgsqlCommand("INSERT INTO astatradon.academy_ctf_completions(account,challenge,difficulty,score) VALUES($1,$2,$3,$4) ON CONFLICT(account,challenge) DO NOTHING RETURNING challenge",connection,tx);
+            insert.Parameters.AddWithValue(actor.Value.Id);insert.Parameters.AddWithValue(request.ChallengeId);insert.Parameters.AddWithValue(challenge.Difficulty);insert.Parameters.AddWithValue(challenge.Xp);
+            if(await insert.ExecuteScalarAsync(ct) is null){await tx.CommitAsync(ct);return Results.Ok(new{alreadyCompleted=true,xpAdded=0,difficulty=challenge.Difficulty});}
+            long xp;await using(var add=new NpgsqlCommand("UPDATE astatradon.accounts SET xp=xp+$2 WHERE id=$1 RETURNING xp",connection,tx)){add.Parameters.AddWithValue(actor.Value.Id);add.Parameters.AddWithValue(challenge.Xp);xp=(long)(await add.ExecuteScalarAsync(ct))!;}
+            await using(var evt=new NpgsqlCommand("INSERT INTO astatradon.xp_events(account,event_key,source,amount) VALUES($1,$2,$3,$4) ON CONFLICT(account,event_key) DO NOTHING",connection,tx)){evt.Parameters.AddWithValue(actor.Value.Id);evt.Parameters.AddWithValue("ctf:"+request.ChallengeId);evt.Parameters.AddWithValue("ctf_"+challenge.Difficulty.ToLowerInvariant());evt.Parameters.AddWithValue(challenge.Xp);await evt.ExecuteNonQueryAsync(ct);}
+            var level=LevelForXp(xp);await tx.CommitAsync(ct);return Results.Ok(new{alreadyCompleted=false,xpAdded=challenge.Xp,difficulty=challenge.Difficulty,xp,level,rank=RankForLevel(level),xpToNextLevel=100-(xp%100)});
         });
         app.MapPost("/academy/complete", async (HttpContext ctx,AcademyCompletionRequest request,CancellationToken ct)=>
         {
@@ -529,6 +549,7 @@ internal sealed record SupportMessageRequest(string? Body);
 internal sealed record SupportAttachmentRequest(string? FileName,string? ContentBase64);
 internal sealed record SupportTicketStatusRequest(string Status,string Priority,Guid? Assignee=null);
 internal sealed record AcademyCompletionRequest(string? CourseId,int AnswerIndex);
+internal sealed record CtfSubmissionRequest(string? ChallengeId,string? Answer);
 internal sealed record ManualAchievementRequest(string? Code,string? Reason);
 internal sealed record ForumTopicRequest(string Category,string? Title,string? Body);
 internal sealed record ForumPostRequest(string? Body);

@@ -186,15 +186,25 @@ try {
     Assert-Status $wrong 400 'Academy wrong answer rejection'
     $network=Invoke-RestMethod ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='network-security';answerIndex=0}|ConvertTo-Json)
     if($network.xpAdded -ne 75 -or $network.level -ne 2 -or @($network.newAchievements) -notcontains 'network_hunter'){throw 'Network course award was missing.'};Write-Output 'PASS Network Hunter course event'
+    $wrongCtf=Invoke-WebRequest ($base+'academy/ctf/submit') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId='lab-auth-source';answer='192.0.2.44'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $wrongCtf 400 'CTF incorrect answer rejected'
+    $ctfEasy=Invoke-RestMethod ($base+'academy/ctf/submit') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId='lab-auth-source';answer='198.51.100.23'}|ConvertTo-Json)
+    if($ctfEasy.xpAdded -ne 100 -or $ctfEasy.difficulty -ne 'Easy'){throw 'CTF Easy award was invalid.'};Write-Output 'PASS CTF Easy award'
+    $ctfRepeat=Invoke-RestMethod ($base+'academy/ctf/submit') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId='lab-auth-source';answer='198.51.100.23'}|ConvertTo-Json)
+    if(!$ctfRepeat.alreadyCompleted -or $ctfRepeat.xpAdded -ne 0){throw 'Repeated CTF award was not idempotent.'};Write-Output 'PASS CTF duplicate denied'
+    $ctfMedium=Invoke-RestMethod ($base+'academy/ctf/submit') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId='lab-evidence-sha256';answer='7C14DC8C50F0ECD91F49F037DFBF50101FAB322866029A3D4E49E3A655E6BA3B'}|ConvertTo-Json)
+    if($ctfMedium.xpAdded -ne 250 -or $ctfMedium.difficulty -ne 'Medium'){throw 'CTF Medium award was invalid.'};Write-Output 'PASS CTF Medium award'
+    $ctfHard=Invoke-RestMethod ($base+'academy/ctf/submit') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId='lab-auth-pattern';answer='password-spray'}|ConvertTo-Json)
+    if($ctfHard.xpAdded -ne 500 -or $ctfHard.difficulty -ne 'Hard' -or $ctfHard.level -ne 11 -or $ctfHard.rank -ne 'Operator'){throw 'CTF Hard award or Rank threshold was invalid.'};Write-Output 'PASS CTF Hard award and Rank boundary'
     $finalProgress=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
-    if($finalProgress.xp -ne 150 -or $finalProgress.level -ne 2 -or $finalProgress.rank -ne 'Recruit' -or $finalProgress.xpToNextLevel -ne 50 -or @($finalProgress.achievements).Count -ne 3 -or @($finalProgress.completions).Count -ne 2){throw 'Progression did not reflect persisted XP, rank, course completions and achievements.'};Write-Output 'PASS synced XP, rank, completion and achievement state'
+    if($finalProgress.xp -ne 1000 -or $finalProgress.level -ne 11 -or $finalProgress.rank -ne 'Operator' -or @($finalProgress.ctfCompletions).Count -ne 3 -or @($finalProgress.achievements).Count -ne 3 -or @($finalProgress.completions).Count -ne 2){throw 'Progression did not reflect persisted XP, Rank, CTF, course completions and achievements.'};Write-Output 'PASS synced Rank, CTF, course and achievement state'
     $xpHistory=Invoke-RestMethod ($base+'account/progression/history') -SkipCertificateCheck -Headers $headers
-    if(@($xpHistory).Count -ne 2 -or (@($xpHistory)|Measure-Object -Property xp -Sum).Sum -ne 150){throw 'XP history did not return the account-specific awards.'};Write-Output 'PASS private idempotent XP history'
+    if(@($xpHistory).Count -ne 5 -or (@($xpHistory)|Measure-Object -Property xp -Sum).Sum -ne 1000){throw 'XP history did not return the account-specific awards.'};Write-Output 'PASS private idempotent XP history'
     $rankBoard=Invoke-RestMethod ($base+'rank/leaderboard') -SkipCertificateCheck -Headers $headers
     if(@($rankBoard).userName -contains $username){throw 'Rank leaderboard unexpectedly returned an unapproved identity property.'}
     if(@($rankBoard).username -notcontains $username){throw 'Rank leaderboard omitted the public account.'};Write-Output 'PASS privacy-aware Rank leaderboard'
     $publicProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
-    if($publicProfile.xp -ne 150 -or $publicProfile.level -ne 2 -or $publicProfile.rank -ne 'Recruit' -or @($publicProfile.achievements).Count -ne 3 -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile progression and email privacy'
+    if($publicProfile.xp -ne 1000 -or $publicProfile.level -ne 11 -or $publicProfile.rank -ne 'Operator' -or @($publicProfile.achievements).Count -ne 3 -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile progression and email privacy'
     $privateProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{achievements=$false}}|ConvertTo-Json -Depth 6
     $savedPrivacy=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $privateProfile
     Assert-Status $savedPrivacy 204 'Profile achievements privacy save'

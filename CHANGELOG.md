@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-29 · Isolated CTF challenges · 0.3.9 draft
+
+- Added three simulation-only challenges (Easy/Medium/Hard) using RFC example IPs and embedded text artifacts, with server-verified answers and one-time awards of 100/250/500 XP.
+- Added additive CTF completion storage, account progression sync and XP ledger events. Duplicate submissions do not award XP again. Both native WinUI and Website Academy offer the same challenge JSON and submit through the existing account backend.
+- Updated the isolated PostgreSQL API integration script to cover wrong answers, all difficulty awards, duplication, Rank boundary, account history and privacy. It was not run for this implementation.
+- Built `artifacts/AstatRadon-0.3.9-win-x64.zip`, SHA-256 `6A60903901FCE82936A97C306667908B8EB86497A51DE23AE680C4676C15D55D`; Desktop and existing taskbar shortcuts target the launcher.
+- No production site, API or database change. New CTF/XP routes and schema are available only after the backend migration/release.
+
 ## 2026-11-29 · Rank and XP ledger · 0.3.8 draft
 
 - Unified the shared Academy Rank scale: 100 XP per level, Recruit through Legend ranks, and 25 XP lesson + 50 XP verified quiz awards. Course award and completion remain transactional/idempotent.

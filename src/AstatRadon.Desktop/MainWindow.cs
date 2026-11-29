@@ -865,8 +865,9 @@ public sealed class MainWindow : Window
                 catch { }
             }
             var synced = progression is not null;
-            var progressText = synced ? $" · {progression!.Xp} XP · уровень {progression.Level}" : " · Серверный прогресс пока недоступен";
+            var progressText = synced ? $" · {progression!.Rank} · {progression.Xp} XP · уровень {progression.Level}" : " · Серверный прогресс пока недоступен";
             Card("ASTAT Academy", $"{completed.Count} из {courses.Length} курсов завершено{progressText}. Локальные отметки сохраняются на устройстве.");
+            var ctfDone = new HashSet<string>(progression?.CtfCompletions ?? [], StringComparer.Ordinal);
             foreach (var item in courses)
             {
                 var course = item.Course;
@@ -880,6 +881,32 @@ public sealed class MainWindow : Window
                 card.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#B4BAC8") });
                 card.Children.Add(Button(completed.Contains(courseId) ? "Повторить урок" : "Начать урок", async () => await OpenAcademyCourseAsync(course, courseId, completed, serverCompleted, local)));
                 body.Children.Add(card);
+            }
+            var ctfPath = Path.Combine(AppContext.BaseDirectory, "Academy", "ctf.json");
+            if (File.Exists(ctfPath))
+            {
+                Card("Изолированная CTF лаборатория", "Только учебные данные из встроенных материалов. Никаких сетевых целей или пользовательской инфраструктуры.");
+                using var ctfDoc = JsonDocument.Parse(await File.ReadAllTextAsync(ctfPath));
+                foreach (var challenge in ctfDoc.RootElement.EnumerateArray().Select(x => x.Clone()))
+                {
+                    var challengeId = challenge.GetProperty("id").GetString()!; var isDone = ctfDone.Contains(challengeId);
+                    Card($"{challenge.GetProperty("difficulty").GetString()} · {challenge.GetProperty("xp").GetInt32()} XP · {challenge.GetProperty("title").GetString()}", challenge.GetProperty("prompt").GetString() + "\n\n" + challenge.GetProperty("artifact").GetString() + "\n\nПодсказка: " + challenge.GetProperty("hint").GetString());
+                    var answer = new TextBox { PlaceholderText = isDone ? "Задание уже завершено" : "Ответ", IsEnabled = !isDone };
+                    var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#32D583") };
+                    Button submit = null!;
+                    submit = Button(isDone ? "✓ Завершено" : "Отправить ответ", async () =>
+                    {
+                        if (!vm.HasProfileAccount) { result.Text = "Войдите в подтверждённый аккаунт, чтобы сервер проверил ответ и начислил XP."; return; }
+                        try
+                        {
+                            var award = await api.SubmitCtfAsync(challengeId, answer.Text);
+                            result.Text = award.AlreadyCompleted ? "Задание уже было зачтено; повторный XP не начислен." : $"Верно · +{award.XpAdded} XP · {award.Rank}, уровень {award.Level}.";
+                            ctfDone.Add(challengeId); answer.IsEnabled = false; submit.IsEnabled = false;
+                        }
+                        catch (Exception ex) { result.Text = "Ответ не принят или CTF API ещё не обновлён: " + Explain(ex); }
+                    });
+                    body.Children.Add(answer); body.Children.Add(submit); body.Children.Add(result);
+                }
             }
         }
         catch (Exception ex) { Card("Academy недоступна", Safe(ex.Message)); }
