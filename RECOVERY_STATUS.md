@@ -239,3 +239,4 @@ Homepage workspace preview is interactive across seven product sections; its Ars
 - Added a separate 10-request/minute fixed-window limiter for each server-observed client IP and sensitive authentication route: registration, confirmation, resend, forgotten/reset password, password login, and Device Trust challenge/login. HTTP 429 responses carry `Retry-After: 60`; the setting is configurable as `AuthenticationRateLimit__RequestsPerMinute`.
 - The limiter is in-process and per API instance. A multi-instance deployment still needs an edge or shared-store limit; production configuration was not changed.
 - Server Release build succeeds with 0 warnings/errors. The complete isolated PostgreSQL/API suite passed and its final repeated-invalid-login check verified the new 429 response.
+- The integration check now also requires the exact `Retry-After: 60` response header; the full isolated PostgreSQL/API suite passed with this assertion.
