@@ -25,18 +25,24 @@ $access=[Convert]::ToBase64String($accessBytes).TrimEnd('=').Replace('+','-').Re
 $refresh=[Convert]::ToBase64String($refreshBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 $otherAccess=[Convert]::ToBase64String($otherAccessBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 $otherRefresh=[Convert]::ToBase64String($otherRefreshBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+$extraAccess=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+$extraRefresh=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+$ownFamily=[guid]::NewGuid().ToString();$extraFamily=[guid]::NewGuid().ToString();$otherFamily=[guid]::NewGuid().ToString()
 $sha=[Security.Cryptography.SHA256]::Create()
 $accessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($access)))).Replace('-','')
 $refreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($refresh)))).Replace('-','')
 $otherAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherAccess)))).Replace('-','')
 $otherRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherRefresh)))).Replace('-','')
+$extraAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($extraAccess)))).Replace('-','')
+$extraRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($extraRefresh)))).Replace('-','')
 $sha.Dispose()
 $seed=@"
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','integration-fixture',true);
-INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day');
+INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$ownFamily','Main test device','127.0.0.1');
+INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$extraAccessHash','hex'),decode('$extraRefreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$extraFamily','Second test device','192.0.2.5');
 INSERT INTO astatradon.profiles(account,visibility) VALUES('$fixtureId','{"achievements":true}'::jsonb);
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$otherFixtureId','$otherUsername','$otherEmail','integration-fixture',true);
-INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$otherAccessHash','hex'),decode('$otherRefreshHash','hex'),'$otherFixtureId',now()+interval '10 minutes',now()+interval '1 day');
+INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$otherAccessHash','hex'),decode('$otherRefreshHash','hex'),'$otherFixtureId',now()+interval '10 minutes',now()+interval '1 day','$otherFamily','Other account device','198.51.100.8');
 "@
 $apiLog=Join-Path $env:TEMP 'astatradon-community-api-test.log'
 $apiError=Join-Path $env:TEMP 'astatradon-community-api-test-error.log'
@@ -65,6 +71,20 @@ try {
     if(!$ready){throw 'Source API did not become ready on its loopback test port.'}
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
+
+    $sessionList=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $headers
+    $currentSessionCount=@($sessionList|Where-Object {$_.isCurrent}).Count
+    $secondDeviceCount=@($sessionList|Where-Object {$_.deviceName -eq 'Second test device'}).Count
+    $secondDeviceIpCount=@($sessionList|Where-Object {$_.deviceName -eq 'Second test device' -and $_.lastIp -eq '192.0.2.5'}).Count
+    if($sessionList.Count -ne 2 -or $currentSessionCount -ne 1 -or $secondDeviceCount -ne 1 -or $secondDeviceIpCount -ne 1){throw "Session list mismatch: total=$($sessionList.Count), current=$currentSessionCount, device=$secondDeviceCount, device IP=$secondDeviceIpCount; records=$(ConvertTo-Json -InputObject $sessionList -Compress)."};Write-Output 'PASS account-scoped session listing and device metadata'
+    $otherSessionList=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $otherHeaders
+    if($otherSessionList.Count -ne 1 -or $otherSessionList[0].deviceName -ne 'Other account device'){throw 'Session list crossed account boundaries.'};Write-Output 'PASS session listing isolation between accounts'
+    $crossRevoke=Invoke-WebRequest ($base+'account/revoke-session') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{family=$otherFamily}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $crossRevoke 401 'Cross-account session revoke denied'
+    $revokeExtra=Invoke-WebRequest ($base+'account/revoke-session') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{family=$extraFamily}|ConvertTo-Json)
+    Assert-Status $revokeExtra 204 'Revoke selected session'
+    $remainingSessions=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $headers
+    if($remainingSessions.Count -ne 1){throw 'Revoked session remained in the account session list.'};Write-Output 'PASS selected session disappears after revocation'
 
     $safeHealth=Invoke-RestMethod ($base+'api/health') -SkipCertificateCheck
     if($safeHealth.status -ne 'ready' -or $safeHealth.PSObject.Properties.Name -contains 'buildHash'){throw 'Public health check did not report readiness safely.'};Write-Output 'PASS public API health and information minimization'
@@ -226,6 +246,22 @@ try {
     if($rdapDomain.state -ne 'ready' -or !$rdapDomain.domain -or $rdapDomain.PSObject.Properties.Name -ccontains 'entities' -or $rdapDomain.PSObject.Properties.Name -ccontains 'vcardArray'){throw 'RDAP domain lookup missing or exposed contact fields.'};Write-Output 'PASS IANA-bootstrap RDAP POST with contact redaction'
     $manualAward=Invoke-WebRequest ($base+'account/admin/achievements/'+$fixtureId) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bug_hunter';reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $manualAward 403 'Manual achievement Owner-only'
+    $rotated=Invoke-RestMethod ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$refresh}|ConvertTo-Json)
+    if(!$rotated.accessToken -or !$rotated.refreshToken -or $rotated.refreshToken -eq $refresh){throw 'Refresh did not rotate the session credentials.'};Write-Output 'PASS refresh token rotation'
+    $replay=Invoke-WebRequest ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$refresh}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $replay 401 'Refresh token replay rejected'
+    $oldAccessHeaders=$headers
+    $headers=@{Authorization='Bearer '+$rotated.accessToken}
+    $rotatedSessions=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $headers
+    if($rotatedSessions.Count -ne 1 -or !$rotatedSessions[0].isCurrent -or $rotatedSessions[0].family -ne $ownFamily){throw 'Refresh changed the session family or lost current-session state.'};Write-Output 'PASS rotated session remains visible in its original family'
+    $revokeAll=Invoke-WebRequest ($base+'account/revoke-all') -Method Post -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $revokeAll 204 'Revoke all sessions including current session'
+    $sessionAfterRevoke=Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $sessionAfterRevoke 401 'Revoked session cannot read session list'
+    $oldAccess=Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $oldAccessHeaders -SkipHttpErrorCheck
+    Assert-Status $oldAccess 401 'Pre-rotation access token rejected'
+    $otherSessionsAfterRevoke=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $otherHeaders
+    if($otherSessionsAfterRevoke.Count -ne 1){throw 'Revoke-all affected another account.'};Write-Output 'PASS revoke-all is account-scoped'
 }
 finally {
     if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}

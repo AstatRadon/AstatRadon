@@ -155,6 +155,18 @@ if (args.Contains("--migrate"))
             access bytea PRIMARY KEY, refresh bytea UNIQUE NOT NULL,
             account uuid REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             expires timestamptz NOT NULL, refresh_until timestamptz NOT NULL);
+        ALTER TABLE astatradon.sessions ADD COLUMN IF NOT EXISTS family uuid;
+        UPDATE astatradon.sessions SET family=gen_random_uuid() WHERE family IS NULL;
+        ALTER TABLE astatradon.sessions ALTER COLUMN family SET DEFAULT gen_random_uuid();
+        ALTER TABLE astatradon.sessions ALTER COLUMN family SET NOT NULL;
+        ALTER TABLE astatradon.sessions ADD COLUMN IF NOT EXISTS device_hash bytea;
+        ALTER TABLE astatradon.sessions ADD COLUMN IF NOT EXISTS device_name text NOT NULL DEFAULT 'Неизвестное устройство';
+        ALTER TABLE astatradon.sessions ADD COLUMN IF NOT EXISTS last_ip inet;
+        ALTER TABLE astatradon.sessions ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+        ALTER TABLE astatradon.sessions ADD COLUMN IF NOT EXISTS last_seen_at timestamptz NOT NULL DEFAULT now();
+        CREATE UNIQUE INDEX IF NOT EXISTS sessions_family ON astatradon.sessions(family);
+        CREATE INDEX IF NOT EXISTS sessions_account_created ON astatradon.sessions(account,created_at DESC);
+        CREATE INDEX IF NOT EXISTS sessions_refresh_until ON astatradon.sessions(refresh_until);
         CREATE TABLE IF NOT EXISTS astatradon.role_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             actor uuid NOT NULL REFERENCES astatradon.accounts(id),
@@ -1007,7 +1019,7 @@ app.MapPost("/auth/forgot", async (EmailRequest request,CancellationToken ct) =>
     }
     return Results.Accepted();
 });
-app.MapPost("/auth/login", async (LoginRequest r,CancellationToken ct) => {
+app.MapPost("/auth/login", async (HttpContext ctx,LoginRequest r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     if (string.IsNullOrEmpty(r.Email) || string.IsNullOrEmpty(r.Password) || r.Password.Length>256) return Results.Unauthorized();
     await using var cmd=db.CreateCommand("""
@@ -1023,23 +1035,27 @@ app.MapPost("/auth/login", async (LoginRequest r,CancellationToken ct) => {
     var id=reader.GetGuid(0);
     await reader.DisposeAsync();
     var session=new SessionResponse(Token(),Token(),DateTimeOffset.UtcNow.AddMinutes(15));
-    await using var save=db.CreateCommand("INSERT INTO astatradon.sessions VALUES ($1,$2,$3,$4,now()+interval '30 days')");
-    Add(save,Digest(session.AccessToken),Digest(session.RefreshToken),id,session.ExpiresAt);
+    if(r.DeviceName?.Length>512)return Results.BadRequest();
+    var deviceName=string.IsNullOrWhiteSpace(r.DeviceName)?"Неизвестное устройство":new string(r.DeviceName.Where(c=>!char.IsControl(c)).Take(80).ToArray()).Trim();
+    if(string.IsNullOrWhiteSpace(deviceName))deviceName="Неизвестное устройство";
+    var deviceHash=Guid.TryParseExact(r.DeviceId,"N",out var parsedDeviceId)?Digest(parsedDeviceId.ToString("N")):(byte[]?)null;
+    await using var save=db.CreateCommand("INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,device_hash,device_name,last_ip) VALUES($1,$2,$3,$4,now()+interval '30 days',$5,$6,$7::inet)");
+    Add(save,Digest(session.AccessToken),Digest(session.RefreshToken),id,session.ExpiresAt,(object?)deviceHash??DBNull.Value,deviceName,(object?)ctx.Connection.RemoteIpAddress??DBNull.Value);
     await save.ExecuteNonQueryAsync(ct);
     return Results.Ok(session);
 });
-app.MapPost("/auth/refresh", async (TokenRequest r,CancellationToken ct) => {
+app.MapPost("/auth/refresh", async (HttpContext ctx,TokenRequest r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     if (r.Token?.Length!=43) return Results.Unauthorized();
     var session=new SessionResponse(Token(),Token(),DateTimeOffset.UtcNow.AddMinutes(15));
     await using var cmd=db.CreateCommand("""
-        UPDATE astatradon.sessions s SET access=$1,refresh=$2,expires=$3
+        UPDATE astatradon.sessions s SET access=$1,refresh=$2,expires=$3,last_seen_at=now(),last_ip=COALESCE($5::inet,s.last_ip)
         FROM astatradon.accounts a
         WHERE s.account=a.id AND s.refresh=$4 AND s.refresh_until>now() AND a.confirmed AND a.deleted_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state m
                           WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
         """);
-    Add(cmd,Digest(session.AccessToken),Digest(session.RefreshToken),session.ExpiresAt,Digest(r.Token));
+    Add(cmd,Digest(session.AccessToken),Digest(session.RefreshToken),session.ExpiresAt,Digest(r.Token),(object?)ctx.Connection.RemoteIpAddress??DBNull.Value);
     return await cmd.ExecuteNonQueryAsync(ct)==1 ? Results.Ok(session) : Results.Unauthorized();
 });
 app.MapPost("/auth/logout", async (TokenRequest r,CancellationToken ct) => {
@@ -1048,6 +1064,65 @@ app.MapPost("/auth/logout", async (TokenRequest r,CancellationToken ct) => {
     await using var cmd=db.CreateCommand("DELETE FROM astatradon.sessions WHERE refresh=$1");
     Add(cmd,Digest(r.Token));
     await cmd.ExecuteNonQueryAsync(ct);
+    return Results.NoContent();
+});
+app.MapGet("/account/sessions",async(HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var auth=ctx.Request.Headers.Authorization.ToString();
+    if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
+    var currentAccess=Digest(auth[7..]);
+    await using var cmd=db.CreateCommand("""
+        WITH actor AS (
+            SELECT a.id FROM astatradon.accounts a
+            JOIN astatradon.sessions current ON current.account=a.id
+            WHERE current.access=$1 AND current.expires>now() AND a.confirmed AND a.deleted_at IS NULL
+              AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        )
+        SELECT s.family,s.refresh_until,(s.access=$1),s.device_name,host(s.last_ip),s.created_at
+        FROM astatradon.sessions s JOIN actor ON actor.id=s.account
+        WHERE s.refresh_until>now() ORDER BY s.created_at DESC
+        """);
+    Add(cmd,currentAccess);
+    await using var reader=await cmd.ExecuteReaderAsync(ct);
+    var sessions=new List<SessionInfo>();
+    while(await reader.ReadAsync(ct))sessions.Add(new SessionInfo(reader.GetGuid(0),reader.GetDateTime(1),reader.GetBoolean(2),reader.GetString(3),reader.IsDBNull(4)?null:reader.GetString(4),reader.GetDateTime(5)));
+    if(sessions.Count==0)return Results.Unauthorized();
+    return Results.Ok(sessions);
+});
+app.MapPost("/account/revoke-session",async(HttpContext ctx,RevokeSessionRequest request,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var auth=ctx.Request.Headers.Authorization.ToString();
+    if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
+    if(request.Family==Guid.Empty)return Results.BadRequest();
+    await using var cmd=db.CreateCommand("""
+        WITH actor AS (
+            SELECT a.id FROM astatradon.accounts a
+            JOIN astatradon.sessions current ON current.account=a.id
+            WHERE current.access=$1 AND current.expires>now() AND a.confirmed AND a.deleted_at IS NULL
+              AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        )
+        DELETE FROM astatradon.sessions target USING actor
+        WHERE target.account=actor.id AND target.family=$2
+        """);
+    Add(cmd,Digest(auth[7..]),request.Family);
+    if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.Unauthorized();
+    return Results.NoContent();
+});
+app.MapPost("/account/revoke-all",async(HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var auth=ctx.Request.Headers.Authorization.ToString();
+    if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
+    await using var cmd=db.CreateCommand("""
+        WITH actor AS (
+            SELECT a.id FROM astatradon.accounts a
+            JOIN astatradon.sessions current ON current.account=a.id
+            WHERE current.access=$1 AND current.expires>now() AND a.confirmed AND a.deleted_at IS NULL
+              AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        )
+        DELETE FROM astatradon.sessions target USING actor WHERE target.account=actor.id
+        """);
+    Add(cmd,Digest(auth[7..]));
+    if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.Unauthorized();
     return Results.NoContent();
 });
 app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
@@ -1561,6 +1636,11 @@ _ = Task.Run(async () =>
         {
             var snapshot = await CollectPublicHealthAsync(monitorStop);
             await StorePublicHealthAsync(snapshot, monitorStop);
+            if(db is not null)
+            {
+                await using var expiredSessions=db.CreateCommand("DELETE FROM astatradon.sessions WHERE refresh_until<=now()");
+                await expiredSessions.ExecuteNonQueryAsync(monitorStop);
+            }
         }
         catch (OperationCanceledException) when (monitorStop.IsCancellationRequested) { break; }
         catch { }
