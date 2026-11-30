@@ -2013,60 +2013,15 @@ try {
         return host;
     }
 
-    private static async Task<string> SearchRipeNetworkAsync(string input)
-    {
-        var value=input.Trim();
-        if(!IPAddress.TryParse(value,out var address)||!IsPublicLookupHost(address.ToString()))throw new ArgumentException("Введите публичный IPv4 или IPv6 адрес; локальные и зарезервированные диапазоны не отправляются.");
-        using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(10)};
-        client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " public-intelligence-client");
-        var url="https://stat.ripe.net/data/network-info/data.json?resource="+Uri.EscapeDataString(address.ToString());
-        using var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead);
-        if(!response.IsSuccessStatusCode)throw new HttpRequestException("RIPEstat временно недоступен (HTTP "+(int)response.StatusCode+").");
-        using var document=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000));var root=document.RootElement;
-        var status=root.TryGetProperty("status",out var statusNode)&&statusNode.ValueKind==JsonValueKind.String?statusNode.GetString():null;
-        if(status is not null&&!string.Equals(status,"ok",StringComparison.OrdinalIgnoreCase))throw new HttpRequestException("RIPEstat сообщил, что сетевые данные сейчас недоступны.");
-        if(!root.TryGetProperty("data",out var data)||data.ValueKind!=JsonValueKind.Object)throw new InvalidDataException("RIPEstat вернул неполный ответ.");
-        var prefix=data.TryGetProperty("prefix",out var prefixNode)&&prefixNode.ValueKind==JsonValueKind.String?prefixNode.GetString():null;
-        var asns=new List<string>();
-        if(data.TryGetProperty("asns",out var asnNodes)&&asnNodes.ValueKind==JsonValueKind.Array)
-            foreach(var item in asnNodes.EnumerateArray().Take(16))
-            {
-                string? number=item.ValueKind==JsonValueKind.Number?item.ToString():item.ValueKind==JsonValueKind.String?item.GetString():item.ValueKind==JsonValueKind.Object&&item.TryGetProperty("asn",out var n)?n.ToString():null;
-                string? holder=item.ValueKind==JsonValueKind.Object&&item.TryGetProperty("holder",out var h)&&h.ValueKind==JsonValueKind.String?h.GetString():null;
-                if(!string.IsNullOrWhiteSpace(number))asns.Add("AS"+number+(string.IsNullOrWhiteSpace(holder)?"":" · "+holder[..Math.Min(holder.Length,160)]));
-            }
-        return $"Источник: RIPEstat · RIS routing data\nЗапрошенный IP: {address}\nОбъявленный префикс: {prefix??"не найден"}\nASN: {(asns.Count==0?"не найден":string.Join("; ",asns))}\nЭто сведения о маршрутизации, не геолокация и не атрибуция владельца адреса. Запрос отправлен RIPEstat.";
-    }
+    private static string FormatIntelligenceResult(JsonElement result) => JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true });
 
-    private static async Task<string> SearchRipeAsnAsync(string input)
+    private async Task<string> SearchRipeNetworkAsync(string input) => FormatIntelligenceResult(await api.LookupRipeIpAsync(input));
+    private async Task<string> SearchRipeAsnAsync(string input) => FormatIntelligenceResult(await api.LookupRipeAsnAsync(input));
+    private async Task<string> SearchRdapAsync(string input)
     {
-        var value=input.Trim();if(value.StartsWith("AS",StringComparison.OrdinalIgnoreCase))value=value[2..];
-        if(!Regex.IsMatch(value,"^[0-9]{1,10}$",RegexOptions.CultureInvariant)||!uint.TryParse(value,out var asn)||asn is 0 or >4294967294)
-            throw new ArgumentException("Введите номер автономной системы от AS1 до AS4294967294.");
-        using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(10)};client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " public-intelligence-client");
-        var url="https://stat.ripe.net/data/as-overview/data.json?resource=AS"+asn.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        using var response=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead);
-        if(!response.IsSuccessStatusCode)throw new HttpRequestException("RIPEstat временно недоступен (HTTP "+(int)response.StatusCode+").");
-        using var document=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000));var root=document.RootElement;
-        if(!root.TryGetProperty("status",out var status)||status.GetString()!="ok"||!root.TryGetProperty("data",out var data)||data.ValueKind!=JsonValueKind.Object)
-            throw new HttpRequestException("RIPEstat не вернул обзор автономной системы.");
-        var resource=data.TryGetProperty("resource",out var resourceNode)&&resourceNode.ValueKind==JsonValueKind.String?resourceNode.GetString():"AS"+asn;
-        var holder=data.TryGetProperty("holder",out var holderNode)&&holderNode.ValueKind==JsonValueKind.String?holderNode.GetString():null;
-        var announced=data.TryGetProperty("announced",out var announcedNode)&&announcedNode.ValueKind is JsonValueKind.True or JsonValueKind.False?announcedNode.GetBoolean():false;
-        return $"Источник: RIPEstat · AS Overview\nЗапрошено: AS{asn}\nРесурс: {resource}\nДержатель в публичном реестре: {holder??"не указан"}\nОбъявляет префиксы в RIPE RIS: {(announced?"да":"нет/не наблюдалось")}\nЗначения отражают публичный реестр и видимость маршрута; они не устанавливают местоположение или владельца конкретного IP.";
+        var domain = ValidatePublicDomain(input);
+        return FormatIntelligenceResult(await api.LookupRdapDomainAsync(domain));
     }
-
-    private static async Task<string> SearchRdapAsync(string input)
-    {
-        var host=ValidatePublicDomain(input);using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(10)};client.DefaultRequestHeaders.Accept.ParseAdd("application/rdap+json");
-        using var response=await client.GetAsync("https://rdap.org/domain/"+Uri.EscapeDataString(host),HttpCompletionOption.ResponseHeadersRead);if(!response.IsSuccessStatusCode)throw new HttpRequestException("RDAP временно недоступен (HTTP "+(int)response.StatusCode+").");using var doc=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000));var root=doc.RootElement;
-        static string? Read(JsonElement item,string name)=>item.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?value.GetString():null;
-        var status=root.TryGetProperty("status",out var states)&&states.ValueKind==JsonValueKind.Array?string.Join(", ",states.EnumerateArray().Select(x=>x.GetString()).Where(x=>!string.IsNullOrWhiteSpace(x))):"не указано";
-        var names=root.TryGetProperty("nameservers",out var servers)&&servers.ValueKind==JsonValueKind.Array?string.Join(Environment.NewLine,servers.EnumerateArray().Select(x=>Read(x,"ldhName")).Where(x=>!string.IsNullOrWhiteSpace(x)).Take(32)):"не указаны";
-        var events=root.TryGetProperty("events",out var eventRows)&&eventRows.ValueKind==JsonValueKind.Array?string.Join(Environment.NewLine,eventRows.EnumerateArray().Where(x=>Read(x,"eventAction") is "registration" or "expiration" or "last changed").Select(x=>$"{Read(x,"eventAction")}: {Read(x,"eventDate")}")):"не указаны";
-        return $"RDAP · {Read(root,"ldhName")??host}{Environment.NewLine}Статусы: {status}{Environment.NewLine}Nameserver:{Environment.NewLine}{names}{Environment.NewLine}События:{Environment.NewLine}{events}{Environment.NewLine}Контактные vCard-поля скрыты.";
-    }
-
     private static async Task<string> SearchCertificatesAsync(string input)
     {
         var host=ValidatePublicDomain(input);using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(12)};client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " public-intelligence-client");

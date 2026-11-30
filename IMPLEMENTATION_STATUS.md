@@ -1,3 +1,8 @@
+## Latest Desktop/API candidate · 0.4.79 · shared public intelligence routes
+
+- Desktop Arsenal, Website tools and browser Workspace now call shared backend routes for DNS, RIPEstat IP/ASN and domain RDAP. The API validates inputs, applies memory caching and the existing global per-IP request throttle; domain RDAP is discovered through IANA bootstrap and returns redacted registry fields.
+- Portable Desktop/API package built successfully (SHA-256 `05A7CC0429491A5BA41F685E7D72450D8FB2AC473C5085D07F0AF68FBF07052E`); Website candidate built (SHA-256 `456D0EF4C196E52332340B0C91C5D82D7893E443F5246C16106C436DB46EAD80`); server-preparation archive built (SHA-256 `9418617EB53800790ACC4AB2265A1918428E8701E6164205E573249CC0180E99`). Shortcut points to 0.4.79. Taskbar pin still needs the Windows UI.
+- No functional/integration tests were run, per instruction. Production was not contacted. Isolated integration verification and explicit approval remain release gates; original Intelligence Evolution scope remains open.
 # ASTATRADON — INTELLIGENCE EVOLUTION
 
 Updated: 2026-11-30

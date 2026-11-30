@@ -150,3 +150,8 @@ Owner задаётся через защищённый серверный пар
 - Website Base64 operations must remain local, provide both UTF-8 encode and strict decode modes, and enforce input/output size ceilings.
 - Website password generation must use Web Crypto with unbiased rejection sampling and reject lengths outside the documented integer range.
 
+
+## Shared intelligence API · 0.4.79
+- Public DNS, RIPE IP/ASN and domain RDAP lookups in Desktop and Website must use the existing backend routes so the current per-IP request throttle and server cache are shared. Keep provider hosts fixed, validate public inputs, bound response sizes, and omit RDAP contact/vCard fields.
+- Browser Workspace network lookups use the same API routes. Keep the mirrored `src/AstatRadon.Server/wwwroot/workspace/workspace.js` synchronized with the Website source.
+- Do not deploy these provider integrations without isolated verification and the owner's separate production approval.
