@@ -1545,7 +1545,41 @@ public sealed class MainWindow : Window
         }
         catch (Exception ex) { Card("Профиль не найден", Safe(ex.Message)); }
     }
-    private async Task ShowProfile(string username) { requestedProfile = username; page = "Identity"; RenderPage(); }
+    private async Task ShowProfile(string username)
+    {
+        try
+        {
+            var profile = await api.GetProfileAsync(username);
+            var content = new StackPanel { Spacing = 10, MaxWidth = 520 };
+            if (profile.BannerData is { Length: < 1_500_000 } banner && banner.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(banner, UriKind.Absolute, out var bannerUri))
+                content.Children.Add(new Image { Source = new BitmapImage(bannerUri), Height = 110, Stretch = Stretch.UniformToFill });
+            if (profile.AvatarData is { Length: < 2_000_000 } avatar && avatar.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(avatar, UriKind.Absolute, out var avatarUri))
+                content.Children.Add(new Image { Source = new BitmapImage(avatarUri), Width = 72, Height = 72, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left });
+            content.Children.Add(new TextBlock { Text = $"@{profile.Username} · #{profile.AstatId:D15}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
+            content.Children.Add(new TextBlock { Text = RoleCatalog.RussianName(profile.Role), Foreground = Brush(RoleCatalog.Color(profile.Role)) });
+            if (profile.Level is int level) content.Children.Add(new TextBlock { Text = $"{profile.Rank ?? "Recruit"} · уровень {level} · {profile.Xp ?? 0} XP", Foreground = Brush(UiTokens.Text) });
+            if (!string.IsNullOrWhiteSpace(profile.About)) content.Children.Add(new TextBlock { Text = profile.About, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text), MaxLines = 5 });
+            if (profile.Achievements is { Length: > 0 })
+                foreach (var badge in profile.Achievements.Take(3)) content.Children.Add(new TextBlock { Text = $"⬡ {badge.Title} · {badge.Rarity}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Accent) });
+
+            var dialog = new ContentDialog
+            {
+                Title = profile.DisplayName ?? profile.Username,
+                Content = new ScrollViewer { Content = content, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+                PrimaryButtonText = "Открыть полный профиль",
+                CloseButtonText = "Закрыть",
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = Content.XamlRoot
+            };
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            {
+                requestedProfile = profile.Username;
+                page = "Identity";
+                RenderPage();
+            }
+        }
+        catch (Exception ex) { status.Text = "Карточка профиля: " + Explain(ex); }
+    }
     private async Task EditProfile(PublicProfileDto p)
     {
         var visibility = p.Visibility?.ToDictionary(k => k.Key, v => v.Value) ?? new Dictionary<string, bool>();

@@ -93,6 +93,11 @@ Check(mainWindowSource.Contains("BuildAdminOverviewAsync", StringComparison.Ordi
       accountClientSource.Contains("AdminOverviewAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("AdminAuditAsync", StringComparison.Ordinal),
     "Desktop administrative overview, users, roles, and audit screens use live authorized endpoints");
+Check(mainWindowSource.Contains("private async Task ShowProfile(string username)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PrimaryButtonText = \"Открыть полный профиль\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("profile.Achievements.Take(3)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetProfileAsync(username)", StringComparison.Ordinal),
+    "Desktop opens compact profile cards with authorized public details and a full-profile action");
 var serverSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
 Check(serverSource.Contains("new AccountCapabilities(", StringComparison.Ordinal) &&
