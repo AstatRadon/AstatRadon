@@ -273,6 +273,8 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
 Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Интеллектуальная платформа AstatRadon", StringComparison.Ordinal) &&
       mainWindowSource.Contains("LocalizeCardTitle(title)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalizeRank(x.Rank)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Recruit\" => \"Новобранец\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ASTAT · Обновления", StringComparison.Ordinal),
     "Desktop page headers and core platform cards use Russian display labels without changing internal routes");
 Check(mainWindowSource.Contains("Поиск по настройкам", StringComparison.Ordinal) &&

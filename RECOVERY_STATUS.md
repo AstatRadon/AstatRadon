@@ -228,6 +228,12 @@ Homepage workspace preview is interactive across seven product sections; its Ars
 - Added a smoke source guard for the shared header and card-title translation path. This is a focused localization increment; broader English-copy discovery and correction remain open.
 - Full Release solution rebuild passes with 0 warnings and 0 errors; the smoke suite passes all 42 checks after the localization update.
 
+## Resume · 2026-11-30 · Desktop rank display localization
+
+- Localized public rank labels in profile cards, progression summaries, Academy results, and the rank leaderboard. API rank keys and persisted values remain unchanged; unknown future values pass through as received.
+- Also translated the pinned-message marker and Academy course heading, plus several fallback card titles found during the remaining English-copy scan. Full all-pages localization and UI runtime inspection remain open.
+- Full Release solution rebuild passed with 0 warnings and 0 errors. The Desktop smoke suite passed all 42 checks, including guards for rank-label mapping and leaderboard rendering.
+
 ## Resume · 2026-11-30 · Authentication request throttling
 
 - Added a separate 10-request/minute fixed-window limiter for each server-observed client IP and sensitive authentication route: registration, confirmation, resend, forgotten/reset password, password login, and Device Trust challenge/login. HTTP 429 responses carry `Retry-After: 60`; the setting is configurable as `AuthenticationRateLimit__RequestsPerMinute`.

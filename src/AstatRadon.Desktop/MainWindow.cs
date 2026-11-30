@@ -1292,7 +1292,7 @@ public sealed class MainWindow : Window
         {
             var progress = await api.GetProgressionAsync();
             var total = Math.Max(1, progress.Xp + progress.XpToNextLevel);
-            Card("ASTAT Rank", $"{progress.Rank} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
+            Card("ASTAT Rank", $"{LocalizeRank(progress.Rank)} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
             var progressBar = new ProgressBar { Minimum = 0, Maximum = total, Value = progress.Xp, Height = 8, Margin = new Thickness(0, -10, 0, 12), Foreground = Brush(UiTokens.Accent) };
             body.Children.Add(progressBar);
             var recentAwards = progress.Achievements.Take(3).ToArray();
@@ -1555,7 +1555,7 @@ public sealed class MainWindow : Window
                 head.Children.Add(new Image { Source = new BitmapImage(avatarUri), Width = 30, Height = 30, Stretch = Stretch.UniformToFill });
             var user = new Button { Content = m.Author, Background = new SolidColorBrush(Colors.Transparent), Foreground = Brush("#FF7040"), Padding = new Thickness(0) }; user.Click += async (_, _) => await ShowProfile(m.Author);
             head.Children.Add(user); head.Children.Add(new TextBlock { Text = $"#{m.AstatId:D15}  {m.Role}  {m.CreatedAt.ToLocalTime():g}" , Foreground = Brush("#8991A4"), VerticalAlignment = VerticalAlignment.Center });
-            if (m.Pinned) head.Children.Add(new TextBlock { Text = "PINNED", Foreground = Brush("#FF7040") });
+            if (m.Pinned) head.Children.Add(new TextBlock { Text = "ЗАКРЕПЛЕНО", Foreground = Brush("#FF7040") });
             card.Children.Add(head); card.Children.Add(new TextBlock { Text = m.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#E2E5ED") });
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             actions.Children.Add(Button("Ответить", () => { replyId = m.Id; status.Text = $"Ответ на #{m.Id}: введите сообщение ниже"; }));
@@ -1634,7 +1634,7 @@ public sealed class MainWindow : Window
             Card(p.DisplayName ?? p.Username, $"@{p.Username}    •    {p.Role}    •    зарегистрирован {p.CreatedAt:yyyy-MM-dd}");
             if (p.AvatarData is { Length: < 2_000_000 } avatar && avatar.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(avatar, UriKind.Absolute, out var avatarUri)) body.Children.Add(new Image { Source = new BitmapImage(avatarUri), Width = 128, Height = 128, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left });
             var astatId = $"#{p.AstatId:D15}"; Card("ASTAT ID", astatId);
-            if (p.Level is int level) Card("ASTAT Rank", $"{p.Rank ?? "Recruit"} · уровень {level} · {p.Xp ?? 0} XP");
+            if (p.Level is int level) Card("ASTAT Rank", $"{LocalizeRank(p.Rank ?? "Recruit")} · уровень {level} · {p.Xp ?? 0} XP");
             if (p.Achievements is { Length: > 0 }) foreach (var badge in p.Achievements) Card($"⬡ {badge.Title} · {badge.Rarity}", badge.Description);
             if (p.Activity is { Length: > 0 })
             {
@@ -1688,7 +1688,7 @@ public sealed class MainWindow : Window
                 content.Children.Add(new Image { Source = new BitmapImage(avatarUri), Width = 72, Height = 72, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left });
             content.Children.Add(new TextBlock { Text = $"@{profile.Username} · #{profile.AstatId:D15}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
             content.Children.Add(new TextBlock { Text = RoleCatalog.RussianName(profile.Role), Foreground = Brush(RoleCatalog.Color(profile.Role)) });
-            if (profile.Level is int level) content.Children.Add(new TextBlock { Text = $"{profile.Rank ?? "Recruit"} · уровень {level} · {profile.Xp ?? 0} XP", Foreground = Brush(UiTokens.Text) });
+            if (profile.Level is int level) content.Children.Add(new TextBlock { Text = $"{LocalizeRank(profile.Rank ?? "Recruit")} · уровень {level} · {profile.Xp ?? 0} XP", Foreground = Brush(UiTokens.Text) });
             if (!string.IsNullOrWhiteSpace(profile.About)) content.Children.Add(new TextBlock { Text = profile.About, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text), MaxLines = 5 });
             if (profile.Achievements is { Length: > 0 } && profile.FeaturedAchievements is { Length: > 0 })
                 foreach (var badge in profile.Achievements.Where(b => profile.FeaturedAchievements.Contains(b.Code)).Take(3)) content.Children.Add(new TextBlock { Text = $"⬡ {badge.Title} · {badge.Rarity}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Accent) });
@@ -2475,7 +2475,7 @@ try {
         Add(lines, "Интересы", profile.Interests is { Length: > 0 } interests ? string.Join(", ", interests) : null);
         Add(lines, "GitHub", profile.Github);
         Add(lines, "Опыт", profile.Experience);
-        if (profile.Level is int level) lines.Add($"Уровень: {level}{(profile.Rank is null ? "" : " · " + profile.Rank)}");
+        if (profile.Level is int level) lines.Add($"Уровень: {level}{(profile.Rank is null ? "" : " · " + LocalizeRank(profile.Rank))}");
         if (profile.Achievements is { Length: > 0 } achievements)
         {
             lines.Add("Публичные серверные достижения:");
@@ -3539,7 +3539,7 @@ try {
                 catch { }
             }
             var synced = progression is not null;
-            var progressText = synced ? $" · {progression!.Rank} · {progression.Xp} XP · уровень {progression.Level}" : " · Серверный прогресс пока недоступен";
+            var progressText = synced ? $" · {LocalizeRank(progression!.Rank)} · {progression.Xp} XP · уровень {progression.Level}" : " · Серверный прогресс пока недоступен";
             Card("ASTAT Academy", $"{completed.Count} из {courses.Length} курсов завершено{progressText}. Локальные отметки сохраняются на устройстве.");
             var ctfDone = new HashSet<string>(progression?.CtfCompletions ?? [], StringComparer.Ordinal);
             foreach (var item in courses)
@@ -3574,7 +3574,7 @@ try {
                         try
                         {
                             var award = await api.SubmitCtfAsync(challengeId, answer.Text);
-                            result.Text = award.AlreadyCompleted ? "Задание уже было зачтено; повторный XP не начислен." : $"Верно · +{award.XpAdded} XP · {award.Rank}, уровень {award.Level}.";
+                            result.Text = award.AlreadyCompleted ? "Задание уже было зачтено; повторный XP не начислен." : $"Верно · +{award.XpAdded} XP · {LocalizeRank(award.Rank)}, уровень {award.Level}.";
                             ctfDone.Add(challengeId); answer.IsEnabled = false; submit.IsEnabled = false;
                         }
                         catch (Exception ex) { result.Text = "Ответ не принят или CTF API ещё не обновлён: " + Explain(ex); }
@@ -3589,7 +3589,7 @@ try {
     private async Task OpenAcademyCourseAsync(JsonElement course, string courseId, HashSet<string> completed, HashSet<string> serverCompleted, AstatRadon.Infrastructure.Persistence.LocalStore local)
     {
         body.Children.Clear();
-        body.Children.Add(new TextBlock { Text = "Academy / курс", FontSize = 24, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 12) });
+        body.Children.Add(new TextBlock { Text = "Академия · курс", FontSize = 24, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 12) });
         body.Children.Add(Button("← Все курсы", async () => { page = "Academy"; RenderPage(); await Task.CompletedTask; }));
         var title = course.GetProperty("title").GetString() ?? "Курс";
         Card(title, course.GetProperty("summary").GetString() ?? "");
@@ -3616,7 +3616,7 @@ try {
                 {
                     if (selectedAnswer is not int answer) { syncMessage = "Выберите и подтвердите правильный ответ."; return; }
                     var response = await api.CompleteCourseAsync(courseId, answer);
-                    syncMessage = response.AlreadyCompleted ? "Курс уже учтён сервером." : response.XpAdded == 75 ? $"Урок +25 XP, тест +50 XP · {response.Rank} · уровень {response.Level}." : $"Сервер записал {response.XpAdded} XP · уровень {response.Level}.";
+                    syncMessage = response.AlreadyCompleted ? "Курс уже учтён сервером." : response.XpAdded == 75 ? $"Урок +25 XP, тест +50 XP · {LocalizeRank(response.Rank)} · уровень {response.Level}." : $"Сервер записал {response.XpAdded} XP · уровень {response.Level}.";
                     serverCompleted.Add(courseId);
                 }
                 catch (Exception ex) { syncMessage = $"Серверный прогресс недоступен ({Explain(ex)})."; }
@@ -3654,8 +3654,8 @@ try {
         try
         {
             var progress = await api.GetProgressionAsync();
-            Card("ASTAT Rank", $"{progress.Rank} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
-            try { var leaderboard = await api.GetRankLeaderboardAsync(); Card("Лидерборд", leaderboard.Count == 0 ? "Публичных записей нет." : string.Join("\n", leaderboard.Select(x => $"#{x.Place}  {x.Username} · #{x.AstatId:D15} · {x.Rank} {x.Level} · {x.Xp} XP"))); }
+            Card("ASTAT Rank", $"{LocalizeRank(progress.Rank)} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
+            try { var leaderboard = await api.GetRankLeaderboardAsync(); Card("Лидерборд", leaderboard.Count == 0 ? "Публичных записей нет." : string.Join("\n", leaderboard.Select(x => $"#{x.Place}  {x.Username} · #{x.AstatId:D15} · {LocalizeRank(x.Rank)} {x.Level} · {x.Xp} XP"))); }
             catch (Exception ex) { Card("Лидерборд", "Эта функция появится после обновления серверного API. " + Safe(ex.Message)); }
             try { var history = await api.GetProgressionHistoryAsync(); Card("История XP", history.Count == 0 ? "Подтверждённых начислений пока нет." : string.Join("\n", history.Select(x => $"+{x.Xp} XP · {(x.Source == "academy_course" ? "Курс Academy" : x.Source)} · {x.CreatedAt.ToLocalTime():g}"))); }
             catch (Exception ex) { Card("История XP", "Эта функция появится после обновления серверного API. " + Safe(ex.Message)); }
@@ -3827,9 +3827,29 @@ try {
         "ASTAT Arsenal" => "ASTAT · Арсенал",
         "ASTAT Support" => "ASTAT · Поддержка",
         "ASTAT Rank" => "Ранг ASTAT",
+        "ASTAT Device Trust" => "ASTAT · Доверенные устройства",
+        "ASTAT GATEWAY · ВХОД" => "Вход в ASTAT",
+        "AstatRadon Intelligence Platform" => "Интеллектуальная платформа AstatRadon",
+        "Roadmap временно недоступен" => "Дорожная карта временно недоступна",
+        "Dispatch недоступен" => "Новости временно недоступны",
+        "Academy недоступна" => "Академия временно недоступна",
         "Admin Overview" => "Обзор панели управления",
         "Identity" => "Профиль",
         _ => title
+    };
+
+    private static string LocalizeRank(string? rank) => rank switch
+    {
+        "Recruit" => "Новобранец",
+        "Operator" => "Оператор",
+        "Analyst" => "Аналитик",
+        "Specialist" => "Специалист",
+        "Ghost" => "Призрак",
+        "Elite" => "Элита",
+        "Phantom" => "Фантом",
+        "Legend" => "Легенда",
+        null or "" => "Новобранец",
+        _ => rank
     };
 
     private void ApplyNavigationLayout()
