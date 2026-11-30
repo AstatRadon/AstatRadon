@@ -25,13 +25,15 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Added Desktop Gateway password visibility and a registration-time local complexity indicator; the UI explains that the heuristic is advisory only.
 - [x] Implemented shared API session listing, single-session revocation, and all-session revocation. Existing sessions receive additive family/device metadata; the install ID is stored as a hash, and IP is visible only through the authenticated account session list.
 - [x] Extended isolated API integration coverage for cross-account denial, session metadata, single/all revocation, refresh rotation, and replay rejection.
+- [x] Implemented account TOTP enrollment and sign-in with server-side AES-GCM secret protection, one-time recovery codes, TOTP/recovery replay prevention, password re-authentication to disable MFA, session revocation, Gateway code entry, and a Community security settings screen. The deployment key requirement is documented.
+- [x] Repaired a pre-existing malformed API error string in the Community workspace JavaScript that prevented the browser from parsing the entire script; `node --check` now passes.
 - [x] Build the solution and run the existing smoke suite for this auth change.
 
 ## Remaining work and release gates
 
 - [ ] Audit the full Desktop, website, API, PostgreSQL migration, session, permission, update, and tool flows against the attached sections.
 - [ ] Implement Device Trust only with server-issued hashed trust credentials, device key proof, expiry/rotation/reuse detection, explicit revocation, and additive migration verification. Until then, keep auto-login disabled.
-- [ ] Implement TOTP enrollment/sign-in and one-time recovery codes; those flows remain absent.
+- [ ] Confirm production secret-manager provisioning/backup for `Security__TotpEncryptionKey` before enabling MFA for production accounts; the tested isolated API key is ephemeral.
 - [ ] Reconcile P0 security issues and API authorization before visual feature expansion; retain user data and existing public contracts.
 - [ ] Implement and verify applicable UI/navigation, Academy/CTF, profile, rank/achievement, community, support, settings, and localization requirements. Mark unavailable infrastructure honestly.
 - [ ] Run requested smoke/integration checks on isolated data only; inspect build warnings and fix regressions.
@@ -44,7 +46,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - After the card, navigation, and Gateway updates, `dotnet build src/AstatRadon.Desktop/AstatRadon.Desktop.csproj -c Release --no-restore -v:q`: succeeded, 0 errors and 553 warnings.
 - `dotnet run --project tests/AstatRadon.Smoke -c Release`: passed 9 checks, including the actual Windows launcher source guard for legacy session deletion and no save/restore path.
 - `dotnet build src/AstatRadon.Server/AstatRadon.Server.csproj -c Release -v:q`: succeeded with 0 warnings and 0 errors.
-- `pwsh -NoProfile -File scripts/Test-CommunityApi.ps1`: passed the isolated PostgreSQL/API suite, including session authorization, revocation, refresh rotation, and replay rejection. The script cleans its temporary fixture accounts/sessions.
+- `pwsh -NoProfile -File scripts/Test-CommunityApi.ps1`: passed the isolated PostgreSQL/API suite, including MFA setup, RFC TOTP proof, password+MFA login, replay rejection, single-use recovery, MFA disable/session revocation, and session authorization/rotation. It uses a generated ephemeral encryption key and cleans temporary fixture accounts/sessions.
 - Native visual review and resolution/scale checks are still pending; no GUI inspection was performed.
-- The server change adds `/account/sessions`, `/account/revoke-session`, and `/account/revoke-all`, plus additive `sessions` metadata columns/indexes. No website release files or production state changed.
+- Server additions include `/account/sessions`, MFA enrollment/status/disable routes, and session revocation routes, plus additive `sessions`, `account_mfa`, and `mfa_recovery_codes` schema/indexes. No production state changed.
 - Server auth inspection confirmed refresh rotation updates the stored access/refresh digests and expiry in one SQL update, while auth and account actions use parameterized SQL. This narrow source review is not a complete security audit.

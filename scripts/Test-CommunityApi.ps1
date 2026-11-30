@@ -14,10 +14,15 @@ $env:PublicOrigin=$env:ASPNETCORE_URLS
 $env:ASPNETCORE_ENVIRONMENT='Development'
 $env:Smtp__Host='127.0.0.1';$env:Smtp__Port='11025';$env:Smtp__From='AstatRadon <test@localhost.test>'
 $env:Smtp__Username='';$env:Smtp__Password=''
+$env:Security__TotpEncryptionKey=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:RateLimit__RequestsPerMinute='120'
 $api=$null;$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString()
 $suffix=[guid]::NewGuid().ToString('N').Substring(0,10)
 $username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test'
+$dotnetDirectory=Split-Path (Get-Command dotnet.exe).Source
+$aspRuntime=(Get-ChildItem (Join-Path $dotnetDirectory 'shared/Microsoft.AspNetCore.App') -Directory|Sort-Object Name -Descending|Select-Object -First 1).FullName
+[void][Reflection.Assembly]::LoadFrom((Join-Path $aspRuntime 'Microsoft.Extensions.Identity.Core.dll'))
+$fixturePassword='TestPassword-'+$suffix+'!';$fixtureHasher=[Microsoft.AspNetCore.Identity.PasswordHasher[string]]::new();$fixturePasswordHash=$fixtureHasher.HashPassword($email,$fixturePassword)
 $rng=[Security.Cryptography.RandomNumberGenerator]::Create()
 $accessBytes=New-Object byte[] 32;$refreshBytes=New-Object byte[] 32;$otherAccessBytes=New-Object byte[] 32;$otherRefreshBytes=New-Object byte[] 32
 $rng.GetBytes($accessBytes);$rng.GetBytes($refreshBytes);$rng.GetBytes($otherAccessBytes);$rng.GetBytes($otherRefreshBytes);$rng.Dispose()
@@ -37,7 +42,7 @@ $extraAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF
 $extraRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($extraRefresh)))).Replace('-','')
 $sha.Dispose()
 $seed=@"
-INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','integration-fixture',true);
+INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','$fixturePasswordHash',true);
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$ownFamily','Main test device','127.0.0.1');
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$extraAccessHash','hex'),decode('$extraRefreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$extraFamily','Second test device','192.0.2.5');
 INSERT INTO astatradon.profiles(account,visibility) VALUES('$fixtureId','{"achievements":true}'::jsonb);
@@ -53,6 +58,17 @@ function Invoke-Sql([string]$Sql) {
 function Assert-Status($Response,[int]$Expected,[string]$Name) {
     if([int]$Response.StatusCode -ne $Expected){throw "$Name returned HTTP $($Response.StatusCode), expected $Expected."}
     Write-Output "PASS $Name ($Expected)"
+}
+function ConvertFrom-Base32([string]$Text) {
+    $alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';$buffer=0;$bits=0;$bytes=[System.Collections.Generic.List[byte]]::new()
+    for($i=0;$i -lt $Text.Length;$i++){$character=[string]$Text[$i];$value=$alphabet.IndexOf($character);if($value -lt 0){throw 'Invalid Base32 secret.'};$buffer=($buffer -shl 5) -bor $value;$bits+=5;if($bits -ge 8){$bits-=8;$bytes.Add([byte](($buffer -shr $bits) -band 255))}}
+    return ,$bytes.ToArray()
+}
+function Get-Totp([byte[]]$Secret,[long]$Step=-1) {
+    if($Step -lt 0){$Step=[int64][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30)};$message=[BitConverter]::GetBytes([int64]$Step);[Array]::Reverse($message)
+    $hmac=[Security.Cryptography.HMACSHA1]::new($Secret);try{$hash=$hmac.ComputeHash($message)}finally{$hmac.Dispose()}
+    $offset=$hash[$hash.Length-1] -band 15;$binary=([int64]($hash[$offset] -band 127) -shl 24) -bor ([int64]$hash[$offset+1] -shl 16) -bor ([int64]$hash[$offset+2] -shl 8) -bor [int64]$hash[$offset+3]
+    return ([int]($binary%1000000)).ToString('D6',[Globalization.CultureInfo]::InvariantCulture)
 }
 try {
     if(!(Test-Path $serverDll)){throw 'Build the Release solution before running this integration check.'}
@@ -71,6 +87,38 @@ try {
     if(!$ready){throw 'Source API did not become ready on its loopback test port.'}
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
+
+    $mfaStatus=Invoke-RestMethod ($base+'account/mfa/status') -SkipCertificateCheck -Headers $headers
+    if($mfaStatus.enabled){throw 'MFA fixture unexpectedly began enabled.'}
+    $mfaSetup=Invoke-RestMethod ($base+'account/mfa/enroll') -Method Post -SkipCertificateCheck -Headers $headers
+    if(!$mfaSetup.otpauthUri.StartsWith('otpauth://')){throw 'TOTP enrollment returned no provisioning URI.'}
+    $invalidConfirm=Invoke-WebRequest ($base+'account/mfa/confirm') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bad'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $invalidConfirm 400 'MFA enrollment rejects malformed proof'
+    if($mfaSetup.secret -notmatch '^[A-Z2-7]+$'){throw "TOTP enrollment secret format invalid (length=$($mfaSetup.secret.Length))."}
+    $totpSecret=ConvertFrom-Base32 $mfaSetup.secret;$totpCode=Get-Totp $totpSecret
+    $mfaConfirm=Invoke-RestMethod ($base+'account/mfa/confirm') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code=$totpCode}|ConvertTo-Json -Compress)
+    $mfaStatus=Invoke-RestMethod ($base+'account/mfa/status') -SkipCertificateCheck -Headers $headers
+    if(!$mfaStatus.enabled -or $mfaStatus.recoveryCodesRemaining -ne 10 -or @($mfaConfirm.recoveryCodes).Count -ne 10 -or @($mfaConfirm.recoveryCodes|Where-Object {$_ -notmatch '^[A-F0-9]{32}$'}).Count){throw 'MFA confirmation or one-time recovery code response was invalid.'}
+    Write-Output 'PASS encrypted TOTP enrollment, proof confirmation, and one-time recovery code issuance'
+    $loginJson=@{email=$email;password=$fixturePassword}|ConvertTo-Json -Compress
+    $mfaChallenge=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body $loginJson -SkipHttpErrorCheck
+    Assert-Status $mfaChallenge 401 'MFA login challenge after password validation'
+    if(($mfaChallenge.Content|ConvertFrom-Json).code -ne 'totp_required'){throw 'MFA login response did not identify the required second factor.'}
+    $wrongMfa=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode='1234'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $wrongMfa 401 'Invalid second factor rejected'
+    $nextStep=[int64][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30)+1;$freshCode=Get-Totp $totpSecret $nextStep
+    $totpLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$freshCode}|ConvertTo-Json -Compress)
+    if(!$totpLogin.accessToken){throw 'Valid TOTP did not issue a session.'};Invoke-WebRequest ($base+'auth/logout') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$totpLogin.refreshToken}|ConvertTo-Json -Compress)|Out-Null
+    $totpReplay=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$freshCode}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $totpReplay 401 'TOTP replay rejected'
+    $recoveryCode=$mfaConfirm.recoveryCodes[0]
+    $recoveryLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$recoveryCode}|ConvertTo-Json -Compress)
+    if(!$recoveryLogin.accessToken){throw 'A valid recovery code did not issue a session.'};Invoke-WebRequest ($base+'auth/logout') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$recoveryLogin.refreshToken}|ConvertTo-Json -Compress)|Out-Null
+    $reusedRecovery=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$recoveryCode}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $reusedRecovery 401 'Recovery code reuse rejected'
+    $mfaStatus=Invoke-RestMethod ($base+'account/mfa/status') -SkipCertificateCheck -Headers $headers
+    if($mfaStatus.recoveryCodesRemaining -ne 9){throw 'Recovery code consumption was not persisted.'}
+    Write-Output 'PASS TOTP login, replay prevention, and single-use recovery codes'
 
     $sessionList=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $headers
     $currentSessionCount=@($sessionList|Where-Object {$_.isCurrent}).Count
@@ -262,6 +310,17 @@ try {
     Assert-Status $oldAccess 401 'Pre-rotation access token rejected'
     $otherSessionsAfterRevoke=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $otherHeaders
     if($otherSessionsAfterRevoke.Count -ne 1){throw 'Revoke-all affected another account.'};Write-Output 'PASS revoke-all is account-scoped'
+
+    $mfaAdminLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$mfaConfirm.recoveryCodes[1]}|ConvertTo-Json -Compress)
+    $disableMfa=Invoke-WebRequest ($base+'account/mfa/disable') -Method Post -SkipCertificateCheck -Headers @{Authorization='Bearer '+$mfaAdminLogin.accessToken} -ContentType 'application/json' -Body (@{password=$fixturePassword;code=$mfaConfirm.recoveryCodes[2]}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $disableMfa 204 'Disable MFA with password and recovery code'
+    $revokedAfterDisable=Invoke-WebRequest ($base+'account/mfa/status') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$mfaAdminLogin.accessToken} -SkipHttpErrorCheck
+    Assert-Status $revokedAfterDisable 401 'MFA disable revokes all prior sessions'
+    $passwordLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body $loginJson
+    $disabledStatus=Invoke-RestMethod ($base+'account/mfa/status') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$passwordLogin.accessToken}
+    if($disabledStatus.enabled){throw 'MFA remained enabled after disable.'}
+    Invoke-WebRequest ($base+'auth/logout') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$passwordLogin.refreshToken}|ConvertTo-Json -Compress)|Out-Null
+    Write-Output 'PASS password re-authentication for MFA removal and session revocation'
 }
 finally {
     if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}

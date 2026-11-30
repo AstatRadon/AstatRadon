@@ -336,6 +336,17 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 			{
 			}
 		}
+		else if (response.StatusCode == HttpStatusCode.Unauthorized)
+		{
+			try
+			{
+				using JsonDocument body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+				if (body.RootElement.TryGetProperty("code", out JsonElement code) && code.GetString() == "totp_required" &&
+				    body.RootElement.TryGetProperty("message", out JsonElement detail) && detail.ValueKind == JsonValueKind.String)
+					message = detail.GetString()!;
+			}
+			catch (JsonException) { }
+		}
 		throw new AccountApiException(response.StatusCode, message);
 	}
 }
