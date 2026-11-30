@@ -146,4 +146,5 @@ Owner задаётся через защищённый серверный пар
 
 ## Native Gateway routing · 0.4.75
 - Gateway must open the native WinUI client for community features; do not add a browser handoff for Nexus, Dispatch or Arsenal. The public Website remains a separate product surface.
+- Gateway source changes require a fresh `Build-Startup.ps1 -VersionName ...` output and passing that exact `-LauncherVersion` to `Build-PortableRelease.ps1`; the portable packager copies the launcher instead of compiling it.
 

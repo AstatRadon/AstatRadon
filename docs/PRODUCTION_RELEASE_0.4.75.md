@@ -1,5 +1,7 @@
 # Production release procedure · 0.4.75
 
+**Superseded. Do not use this bundle.** The 0.4.75 portable archive packaged an older prebuilt Gateway launcher. Use `docs/PRODUCTION_RELEASE_0.4.76.md` and its matching artifacts instead.
+
 This is a preparation document only. Do not run it until isolated API/database verification passes and the owner explicitly approves the production switch. Never replace the server's environment file or restore/drop PostgreSQL as part of a routine code rollback.
 
 ## Read-only VPS snapshot
