@@ -100,6 +100,7 @@ internal sealed partial class Startup : Form
         Shown+=async delegate {
             elapsed.Start(); animation.Start();
             try {
+                ClearLegacySession();
                 if(gatewayOnly) {
                     localReady=File.Exists(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe"));
                     if(localReady) ShowGateway(); else {expanded=true;LayoutIntro();status.Text="> Клиент не найден";}
@@ -112,8 +113,7 @@ internal sealed partial class Startup : Form
                 if(localReady) {
                     await Task.Delay(Math.Max(0,IntroMs-(int)elapsed.ElapsedMilliseconds));
                     if(IsDisposed) return;
-                    if(await Task.Run(async () => await TryRestoreGatewaySessionAsync())) await OpenDesktop();
-                    else ShowGateway(online ? "Войдите, чтобы продолжить." : "Авторизация доступна. Локальная проверка завершилась с замечаниями.");
+                    ShowGateway(online ? "Войдите, чтобы продолжить." : "Авторизация доступна. Локальная проверка завершилась с замечаниями.");
                 } else {
                     expanded=true; LayoutIntro(); proceed.Visible=localReady;
                 }
@@ -124,6 +124,16 @@ internal sealed partial class Startup : Form
             }
         };
     }
+
+    private static void ClearLegacySession()
+    {
+        // Legacy launcher sessions predate explicit Device Trust. Never restore them.
+        string sessionPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "session.dat");
+        try { if (File.Exists(sessionPath)) File.Delete(sessionPath); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
     void LayoutIntro()
     {
         if(gatewayVisible) {LayoutGateway();return;}

@@ -37,6 +37,16 @@ Check(account.Session is null && vault.StoredSession is null && vault.LoadCalls 
     "Startup requires fresh sign-in and clears a legacy saved session");
 Check(account.ProfileCalls == 0, "Startup does not validate a stored refresh token");
 
+var launcherSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Startup.cs"));
+var launcherGatewaySource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Gateway.cs"));
+Check(launcherSource.Contains("ClearLegacySession();", StringComparison.Ordinal) &&
+      !launcherSource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("SaveGatewaySessionAsync", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal),
+    "Windows launcher clears legacy auth and never saves or restores a session");
+
 var directory = Directory.CreateTempSubdirectory("astatradon-smoke-");
 try
 {

@@ -19,6 +19,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Created a dedicated Git work branch without staging or resetting the pre-existing nested website work.
 - [x] Disabled automatic Desktop session restoration at process startup and clear any legacy saved session token. A fresh email/password sign-in is required each launch until cryptographic Device Trust is implemented.
 - [x] Changed Desktop and Application auth defaults to avoid persisting a session unless an explicit future trust flow enables it.
+- [x] Removed the Windows launcher Gateway's unconditional DPAPI session save and startup refresh; it now deletes its legacy session file and always presents sign-in. Added a launcher regression guard to the smoke suite.
 - [x] Added a shared WinUI palette token set and upgraded the common card component with consistent surface, border, spacing, and rounded corners; Gateway explains the current sign-in policy.
 - [x] Grouped the Desktop sidebar into the requested workspace, community, development, account, system, and admin sections, with Russian display labels while preserving internal route IDs.
 - [x] Added Desktop Gateway password visibility and a registration-time local complexity indicator; the UI explains that the heuristic is advisory only.
@@ -41,7 +42,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 
 - `dotnet build AstatRadon.sln -c Release`: succeeded, 0 errors; 556 warnings were emitted across the existing recovered solution. This is not a clean-warning build.
 - After the card, navigation, and Gateway updates, `dotnet build src/AstatRadon.Desktop/AstatRadon.Desktop.csproj -c Release --no-restore -v:q`: succeeded, 0 errors and 553 warnings.
-- `dotnet run --project tests/AstatRadon.Smoke -c Release`: passed 8 checks, including three new startup/session regression assertions.
+- `dotnet run --project tests/AstatRadon.Smoke -c Release`: passed 9 checks, including the actual Windows launcher source guard for legacy session deletion and no save/restore path.
 - `dotnet build src/AstatRadon.Server/AstatRadon.Server.csproj -c Release -v:q`: succeeded with 0 warnings and 0 errors.
 - `pwsh -NoProfile -File scripts/Test-CommunityApi.ps1`: passed the isolated PostgreSQL/API suite, including session authorization, revocation, refresh rotation, and replay rejection. The script cleans its temporary fixture accounts/sessions.
 - Native visual review and resolution/scale checks are still pending; no GUI inspection was performed.
