@@ -221,3 +221,9 @@ Homepage workspace preview is interactive across seven product sections; its Ars
 - Deleted the temporary note through its confirmation dialog and removed the exact temporary source and encrypted file after confirming both paths. Evidence-record deletion now explains that the metadata is removed while the encrypted copy is retained to avoid accidental data loss.
 - Runtime evidence flow verified. TPM-backed key use, the wider all-pages audit, and remaining release gates stay open; production and nested `sites/` state remain untouched.
 - After the dialog disclosure change, the full Release solution rebuild succeeded with 0 warnings and 0 errors; the existing smoke suite passed all 41 checks.
+
+## Resume · 2026-11-30 · Desktop Russian display labels
+
+- The shared shell now displays translated page headings and a Russian platform subtitle. Primary static cards for Releases, Roadmap, Intelligence Map, System Status, Forum, Academy, Arsenal, Support, and Rank use Russian names; internal route IDs remain unchanged.
+- Added a smoke source guard for the shared header and card-title translation path. This is a focused localization increment; broader English-copy discovery and correction remain open.
+- Full Release solution rebuild passes with 0 warnings and 0 errors; the smoke suite passes all 42 checks after the localization update.

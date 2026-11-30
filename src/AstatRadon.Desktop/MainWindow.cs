@@ -267,8 +267,8 @@ public sealed class MainWindow : Window
             BuildGateway();
             return;
         }
-        body.Children.Add(new TextBlock { Text = page, FontSize = 30, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 6) });
-        body.Children.Add(new TextBlock { Text = "AstatRadon Intelligence • Ваше рабочее пространство", Foreground = Brush("#858C9E"), Margin = new Thickness(0, 0, 0, 20) });
+        body.Children.Add(new TextBlock { Text = NavigationLabel(page), FontSize = 30, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 6) });
+        body.Children.Add(new TextBlock { Text = "Интеллектуальная платформа AstatRadon • ваше рабочее пространство", Foreground = Brush("#858C9E"), Margin = new Thickness(0, 0, 0, 20) });
         switch (page)
         {
             case "Nexus": if (RequireAccount()) BuildNexus(); break;
@@ -3803,7 +3803,7 @@ try {
     private void Card(string title, string description)
     {
         var content = new StackPanel { Spacing = 7 };
-        content.Children.Add(new TextBlock { Text = title, FontSize = 17, Foreground = Brush(UiTokens.Accent) });
+        content.Children.Add(new TextBlock { Text = LocalizeCardTitle(title), FontSize = 17, Foreground = Brush(UiTokens.Accent) });
         content.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
         body.Children.Add(new Border
         {
@@ -3816,6 +3816,22 @@ try {
             Child = content
         });
     }
+    private static string LocalizeCardTitle(string title) => title switch
+    {
+        "ASTAT Releases" => "ASTAT · Обновления",
+        "ASTAT Roadmap" => "ASTAT · Дорожная карта",
+        "ASTAT Intelligence Map" => "ASTAT · Карта разведданных",
+        "ASTAT System Status" => "ASTAT · Состояние системы",
+        "ASTAT Forum" => "ASTAT · Форум",
+        "ASTAT Academy" => "ASTAT · Академия",
+        "ASTAT Arsenal" => "ASTAT · Арсенал",
+        "ASTAT Support" => "ASTAT · Поддержка",
+        "ASTAT Rank" => "Ранг ASTAT",
+        "Admin Overview" => "Обзор панели управления",
+        "Identity" => "Профиль",
+        _ => title
+    };
+
     private void ApplyNavigationLayout()
     {
         if (shellRail is null || navigationToggle is null) return;
@@ -3882,6 +3898,7 @@ try {
         "Arsenal" => "Арсенал",
         "Investigations" => "Расследования",
         "Intelligence Map" => "Карта разведданных",
+        "Nexus" => "Nexus",
         "Forum" => "Форум",
         "Dispatch" => "Новости",
         "Identity" => "Профиль",
@@ -3892,6 +3909,7 @@ try {
         "System Status" => "Состояние системы",
         "Plans" => "Тарифы",
         "Support" => "Поддержка",
+        "GitHub" => "GitHub",
         "Settings" => "Настройки",
         "Moderation" => "Модерация",
         "Admin Overview" => "Панель управления",

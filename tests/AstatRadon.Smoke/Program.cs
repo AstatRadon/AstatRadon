@@ -270,6 +270,11 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
       mainWindowSource.Contains("GetForumTopicsAsync()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("await store.SearchNotesAsync()", StringComparison.Ordinal),
     "Workspace dashboard uses server rank/news/forum data and local investigation counts");
+Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Интеллектуальная платформа AstatRadon", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalizeCardTitle(title)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ASTAT · Обновления", StringComparison.Ordinal),
+    "Desktop page headers and core platform cards use Russian display labels without changing internal routes");
 Check(mainWindowSource.Contains("Поиск по настройкам", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Активные сессии", StringComparison.Ordinal) &&
       mainWindowSource.Contains("account.SessionsAsync()", StringComparison.Ordinal) &&
