@@ -618,3 +618,10 @@
 - Local candidate only; no runtime verification or production changes. Desktop shortcut targets 0.4.72; taskbar pin remains a manual Windows action.
 
 
+## 2026-11-30 · Shared IOC card and map type filter · 0.4.73 local only
+
+- Website threat-type filtering now applies to both IOC cards and the geolocation markers, keeping map observations aligned with the selected response type.
+- Desktop/API archive SHA-256 `59F55AFF5642785BA667E940273056B5133ED5FC3DD430B87686F86F4844E4FC`; Website candidate SHA-256 `88358C0134EA5FBE5A70132DECA93524E9CE7F723ECC9D0563763BA9E4ECC590`; server-preparation ZIP SHA-256 `5045E79A28E8E5F119F5CEEDCF3C474DAB0A73A573117D77312A540918B482F0`.
+- Local candidate only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.73; taskbar pin needs manual Windows UI action.
+
+

@@ -132,3 +132,7 @@ Owner задаётся через защищённый серверный пар
 ## URLhaus API response shape
 - URLhaus endpoint returns one top-level record, unlike ThreatFox's results array. Normalize only an actual returned URL record; never fabricate an empty match as a hit.
 
+
+## IOC map filter synchronization · 0.4.73
+- When a threat-type filter is active, apply it to both IOC result cards and plotted markers. Markers must still require valid source coordinates and HTTPS provenance.
+

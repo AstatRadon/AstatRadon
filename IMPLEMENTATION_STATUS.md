@@ -2,6 +2,12 @@
 
 Updated: 2026-11-30
 
+## Latest local candidate · 0.4.73 · map filter synchronization
+
+- Website IOC type filter now updates both visible result cards and geolocation markers using actual response rows.
+- Candidate package hashes in CHANGELOG.md and docs/SITE_DEPLOYMENT.md. Desktop shortcut points to 0.4.73; taskbar pin remains manual.
+- Local package preparation complete; no tests/runtime verification or production changes.
+
 ## Latest local candidate · 0.4.72 · URLhaus response normalization
 
 - Website IOC lookup now renders the URLhaus endpoint's actual top-level URL record and correct count; ThreatFox results continue to render from its results array.
@@ -460,6 +466,7 @@ The Website workspace refreshes the visible channel's shared history every 30 se
 ## 0.4.52 · Desktop release integrity check
 
 The native Releases page can select a downloaded artifact and compare its size and streaming SHA-256 to the existing release catalog. Constant-time hash comparison is used. The result explains that a hash comparison is not a publisher-signature check, and automatic installation remains disabled. Portable archive hash and current shortcut targets are in CHANGELOG.md. Build completed; no tests/screens or production changes.
+
 
 
 
