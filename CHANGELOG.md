@@ -1,3 +1,13 @@
+## Выпуск 0.4.83 · 2026-11-30 · опубликован
+
+- Новая WinUI x64-сборка установлена в `Desktop\AstatRadon-0.4.83`; ярлык `AstatRadon.lnk` перенаправлен на неё. Автоматическое закрепление на панели задач Windows недоступно из shell-сеанса.
+- Сайт и API развернуты на `astatradon.online`: сайт `site-20261130-0483g`, API `api-20261130-0483g`. `nginx -t`, systemd, health, download manifest, публичная запись релиза, DNS lookup и маршрут входа проверены после переключения.
+- На production применена additive-миграция; новая запись 0.4.83 опубликована в Release Catalog, действие записано в Audit Log.
+- Резервная копия и SHA-256 проверены: `/srv/astatradon/backups/release-20261130T091357Z`.
+- Интеграционные сценарии API прошли на отдельной PostgreSQL базе; email-регистрация, код, login, refresh/logout прошли с локальным Mailpit.
+- Windows x64 ZIP SHA-256: `A72B9FB8793C73123C723607A438A697E0E44B5818A154962025CECEB905DD4B`; сайт SHA-256: `34C193800CFC16C3A0F0416E14C60819A0BF71F3CBE47F33D310BCB0902F0027`; server ZIP SHA-256: `33D348320B2762EE20534CD720EBCA80BDA5F71B70D688AAD8EA5A1200976F32`.
+- GitHub `AstatRadon/AstatRadon`: release commit `3048d654065a844fcecfd7a1f7b93f2717c727bf`, README `77e8c66c5ae76003b7074f172b5da2dc9b695241`, changelog `9693c1e49e6c48ea0728edffa78cfdfd0adecb27`.
+- Осталась физическая UI-проверка владельцем; в конце чата указан краткий список.
 ## Локальный кандидат 0.4.82 · 2026-11-30
 
 - Запросы DNS, RIPE IP/ASN и RDAP из Desktop, Website Tools и браузерного Workspace переведены на JSON POST без значений поиска в URL. Backend ограничивает тело поиска 4 КиБ, сохраняет проверку и кеш; GET оставлен для старых клиентов. Встроенный `/auth/` и `/account/` route candidate остаётся только в локальной подготовке.

@@ -127,7 +127,7 @@ try {
     $academyAdmin=Invoke-WebRequest ($base+'account/admin/academy/progression/'+$fixtureId) -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
     Assert-Status $academyAdmin 403 'Academy admin progression Owner-only'
 
-    $forumTopic=Invoke-RestMethod ($base+'forum/topics') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='Research';title='Forum integration '+$suffix;body='Fixture topic body'}|ConvertTo-Json)
+    $forumTopic=Invoke-RestMethod ($base+'forum/topics') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='OSINT Research';title='Forum integration '+$suffix;body='Fixture topic body'}|ConvertTo-Json)
     if(!$forumTopic.id){throw 'Forum topic create returned no id.'};Write-Output 'PASS forum topic creation'
     $forumList=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $headers
     if(!(@($forumList)|Where-Object {$_.id -eq $forumTopic.id -and $_.own})){throw 'Forum topic missing from own filtered list.'};Write-Output 'PASS forum topic search and list'
@@ -201,7 +201,7 @@ try {
     $xpHistory=Invoke-RestMethod ($base+'account/progression/history') -SkipCertificateCheck -Headers $headers
     if(@($xpHistory).Count -ne 5 -or (@($xpHistory)|Measure-Object -Property xp -Sum).Sum -ne 1000){throw 'XP history did not return the account-specific awards.'};Write-Output 'PASS private idempotent XP history'
     $rankBoard=Invoke-RestMethod ($base+'rank/leaderboard') -SkipCertificateCheck -Headers $headers
-    if(@($rankBoard).userName -contains $username){throw 'Rank leaderboard unexpectedly returned an unapproved identity property.'}
+    if(@($rankBoard).PSObject.Properties.Name -ccontains 'userName'){throw 'Rank leaderboard unexpectedly returned an unapproved identity property.'}
     if(@($rankBoard).username -notcontains $username){throw 'Rank leaderboard omitted the public account.'};Write-Output 'PASS privacy-aware Rank leaderboard'
     $publicProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
     if($publicProfile.xp -ne 1000 -or $publicProfile.level -ne 11 -or $publicProfile.rank -ne 'Operator' -or @($publicProfile.achievements).Count -ne 3 -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile progression and email privacy'
@@ -212,6 +212,18 @@ try {
     if($null -ne $hiddenProfile.xp -or $null -ne $hiddenProfile.achievements){throw 'Private achievements leaked through the public profile.'};Write-Output 'PASS profile achievement privacy enforcement'
     $privateRank=Invoke-RestMethod ($base+'rank/leaderboard') -SkipCertificateCheck -Headers $headers
     if(@($privateRank).username -contains $username){throw 'Private Rank entry was not removed from the leaderboard.'};Write-Output 'PASS private Rank leaderboard visibility'
+    $dnsPost=Invoke-RestMethod ($base+'intel/dns') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com';types='A,AAAA,CNAME,MX,NS,TXT'}|ConvertTo-Json)
+    if(@($dnsPost.records).Count -ne 6 -or @($dnsPost.records.type) -cnotcontains 'TXT' -or @($dnsPost.records.type) -cnotcontains 'MX'){throw 'DNS POST did not return all allowlisted record types.'};Write-Output 'PASS bounded DNS POST and six record types'
+    $dnsInvalid=Invoke-WebRequest ($base+'intel/dns') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com';types='A,CAA'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $dnsInvalid 400 'DNS record type allowlist'
+    $dnsLegacy=Invoke-RestMethod ($base+'intel/dns?domain=example.com&types=A,AAAA,CNAME') -SkipCertificateCheck
+    if(@($dnsLegacy.records).Count -ne 3){throw 'Legacy DNS GET compatibility route failed.'};Write-Output 'PASS legacy DNS GET compatibility'
+    $ripeIp=Invoke-RestMethod ($base+'intel/ripe/ip') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{address='8.8.8.8'}|ConvertTo-Json)
+    if($ripeIp.state -ne 'ready' -or !$ripeIp.queriedIp){throw 'RIPE IP lookup returned no public routing record.'};Write-Output 'PASS RIPE IP POST route'
+    $ripeAsn=Invoke-RestMethod ($base+'intel/ripe/asn') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{asn='AS15169'}|ConvertTo-Json)
+    if($ripeAsn.state -ne 'ready' -or $ripeAsn.resource -ne 'AS15169'){throw 'RIPE ASN lookup returned no AS overview.'};Write-Output 'PASS RIPE ASN POST route'
+    $rdapDomain=Invoke-RestMethod ($base+'intel/rdap/domain') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com'}|ConvertTo-Json)
+    if($rdapDomain.state -ne 'ready' -or !$rdapDomain.domain -or $rdapDomain.PSObject.Properties.Name -ccontains 'entities' -or $rdapDomain.PSObject.Properties.Name -ccontains 'vcardArray'){throw 'RDAP domain lookup missing or exposed contact fields.'};Write-Output 'PASS IANA-bootstrap RDAP POST with contact redaction'
     $manualAward=Invoke-WebRequest ($base+'account/admin/achievements/'+$fixtureId) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bug_hunter';reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $manualAward 403 'Manual achievement Owner-only'
 }

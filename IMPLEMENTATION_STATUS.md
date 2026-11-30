@@ -1,3 +1,11 @@
+## Выпуск 0.4.83 · production обновлён
+
+- Построен и установлен portable Desktop; ярлык на рабочем столе ведёт в `AstatRadon-0.4.83`.
+- Обновлены основной сайт, download manifest и Release Catalog; API и сайт переключены на новые immutable releases. В production применена additive-миграция после проверенной резервной копии.
+- Проверены production health, Nginx syntax, systemd, download SHA/manifest, Release Catalog, DNS route и login route.
+- Изолированные проверки API и email lifecycle завершились успешно (локальный Mailpit, без реальных писем).
+- GitHub обновлён на `main`, включая код, сайт, README и Changelog.
+- UI smoke-check на компьютере владельца не выполнен, потому что экран не использовался. Закрепление на панели задач требует ручного Windows действия.
 ## Latest candidate · 0.4.82 · private lookup POST bodies
 
 - Desktop, Website Tools and browser Workspace send DNS, RIPE IP/ASN and domain RDAP inputs in bounded JSON POST bodies, avoiding query values in URLs. The backend keeps validated legacy GET routes for older clients.
