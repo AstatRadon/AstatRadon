@@ -236,13 +236,21 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       mainWindowSource.Contains("categoryCards", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Копировать результат", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить результат…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("В расследование", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Запустить", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("В избранное", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("i · Справка", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowToolHelpAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Network Diagnostics", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Training Tools", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("academy.local", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Экспорт отчёта…", StringComparison.Ordinal) &&
       mainWindowSource.Contains("DrawGraph(zoom.Value)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Maximum = 1.6", StringComparison.Ordinal) &&
       mainWindowSource.Contains("CornerRadius = new CornerRadius(7)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("PointerEntered", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("BuildComingSoon", StringComparison.Ordinal),
-    "Arsenal cards, local exports, a zoomable investigation graph, and shared rounded button states are wired");
+    "Arsenal per-tool launch/favorites/help, 15 categories, local investigation capture, exports, graph, and shared rounded buttons are wired");
 Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetProgressionAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetNewsAsync", StringComparison.Ordinal) &&

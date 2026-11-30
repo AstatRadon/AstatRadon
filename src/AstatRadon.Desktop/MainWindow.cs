@@ -1865,19 +1865,25 @@ public sealed class MainWindow : Window
         viewFilter.SelectedIndex = 0;
         var categoryNames = new (string Key, string Label)[]
         {
-            ("OSINT Intelligence", "Разведка открытых источников"), ("Digital Investigations", "Цифровые расследования"),
-            ("Network Security", "Сетевая безопасность"), ("Web Security", "Безопасность веб-приложений"),
-            ("Digital Forensics", "Цифровая криминалистика"), ("Threat Intelligence", "Анализ угроз"),
-            ("Cryptography", "Криптография"), ("System Security", "Безопасность системы"), ("Developer Utilities", "Инструменты разработчика")
+            ("OSINT Intelligence", "OSINT · открытые источники"), ("Network Diagnostics", "Сетевая диагностика"),
+            ("Domain Analysis", "Анализ доменов"), ("IP and ASN Analysis", "Анализ IP и ASN"),
+            ("Threat Intelligence", "Threat Intelligence"), ("Digital Forensics", "Цифровая криминалистика"),
+            ("Cryptography", "Криптография"), ("File Analysis", "Анализ файлов"),
+            ("Text Analysis", "Анализ текста"), ("Log Analysis", "Анализ журналов"),
+            ("Web Security", "Веб-безопасность"), ("Programming", "Программирование"),
+            ("Converters", "Конвертеры"), ("Privacy Protection", "Защита конфиденциальности"),
+            ("Training Tools", "Учебные инструменты")
         };
         foreach (var c in categoryNames) category.Items.Add(new ComboBoxItem { Content = c.Label, Tag = c.Key });
         category.SelectedIndex = 0;
         string SelectedCategoryKey() => (category.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "OSINT Intelligence";
         var categoryColors = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["OSINT Intelligence"] = "#FF4D0D", ["Digital Investigations"] = "#D3294B", ["Network Security"] = "#38BDF8",
-            ["Web Security"] = "#A78BFA", ["Digital Forensics"] = "#FBBF24", ["Threat Intelligence"] = "#F04438",
-            ["Cryptography"] = "#32D583", ["System Security"] = "#94A3B8", ["Developer Utilities"] = "#22D3EE"
+            ["OSINT Intelligence"] = "#FF4D0D", ["Network Diagnostics"] = "#38BDF8", ["Domain Analysis"] = "#A78BFA",
+            ["IP and ASN Analysis"] = "#22D3EE", ["Web Security"] = "#A78BFA", ["Digital Forensics"] = "#FBBF24",
+            ["Threat Intelligence"] = "#F04438", ["Cryptography"] = "#32D583", ["File Analysis"] = "#F59E0B",
+            ["Text Analysis"] = "#94A3B8", ["Log Analysis"] = "#D3294B", ["Programming"] = "#22D3EE",
+            ["Converters"] = "#06B6D4", ["Privacy Protection"] = "#8B5CF6", ["Training Tools"] = "#FF7849"
         };
         var categoryAccent = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
         var statusLabel = new TextBlock { Foreground = Brush("#32D583"), VerticalAlignment = VerticalAlignment.Center };
@@ -1909,6 +1915,17 @@ public sealed class MainWindow : Window
             if (file is null) return;
             await FileIO.WriteTextAsync(file, output.Text); status.Text = "Результат сохранён локально.";
         }));
+        resultActions.Children.Add(Button("В расследование", async () =>
+        {
+            if (string.IsNullOrWhiteSpace(output.Text)) { status.Text = "Сначала получите результат инструмента."; return; }
+            if (output.Text.Length > 1_900_000) { status.Text = "Результат слишком велик для заметки; сохраните его в файл."; return; }
+            var selectedLabel = (tool.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Результат Arsenal";
+            var title = await Prompt("Название заметки расследования", $"Arsenal · {selectedLabel}");
+            if (string.IsNullOrWhiteSpace(title)) return;
+            var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+            await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), title.Trim(), $"Инструмент: {selectedLabel}\nСоздано: {DateTimeOffset.UtcNow:O}\nИсточник данных и ограничения указаны в результате.\n\n{output.Text}", false, false, DateTimeOffset.UtcNow, "Note", "Open", "Normal", "Arsenal"));
+            status.Text = "Результат добавлен в локальные расследования.";
+        }));
         body.Children.Add(resultActions);
         Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");
         var urlhausReady = HasCredential(CredentialResource("URLhaus"));
@@ -1916,14 +1933,20 @@ public sealed class MainWindow : Window
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
         {
             ["OSINT Intelligence"] = [("Анализ домена · DNS", "dns.lookup", "Установлено"), ("Анализ IP · маршруты RIPEstat", "ripe.ip", "Установлено · публичный RIPEstat"), ("Поиск ASN · обзор RIPEstat", "ripe.asn", "Установлено · публичный RIPEstat"), ("Поиск домена RDAP · открытые данные", "rdap.lookup", "Установлено · RDAP"), ("Анализ DNS", "dns.lookup", "Установлено"), ("Поиск сертификатов · crt.sh", "cert.search", "Установлено · CT"), ("Поиск открытого профиля по имени", "profile.lookup", "Установлено · публичные поля"), ("Проверка метаданных файла", "file.inspect", "Установлено"), ("Проверка источника · HTTPS / TLS", "source.verify", "Установлено · публичный хост")],
-            ["Digital Investigations"] = [("Менеджер кейсов · локально", "case.manager", "Установлено · локально"), ("Хранилище доказательств · локально", "evidence.vault", "Установлено · локально"), ("Граф связей · локальные заметки", "link.graph", "Установлено · локально"), ("Хронология событий · локально", "timeline.local", "Установлено · локально"), ("Менеджер сущностей · локально", "entities.local", "Установлено · локально"), ("Исследовательские заметки · локально", "research.notes", "Установлено · локально"), ("Целостность доказательств · SHA-256", "sha256", "Установлено")],
-            ["Network Security"] = [("Сетевые интерфейсы", "network.interfaces", "Установлено"), ("Поиск DNS", "dns.lookup", "Установлено"), ("Проверка разрешённых портов", "port.audit", "Установлено · только по разрешению"), ("Анализ служб · только баннер", "service.inspect", "Установлено · явное разрешение"), ("Мониторинг Ping · 4 пробы", "ping.monitor", "Установлено · локально"), ("Маршрут сети · до 20 переходов", "network.trace", "Установлено · локально")],
+            ["Network Diagnostics"] = [("Сетевые интерфейсы", "network.interfaces", "Установлено · локально"), ("Поиск DNS", "dns.lookup", "Установлено · сетевой запрос"), ("Проверка разрешённых портов", "port.audit", "Установлено · только по разрешению"), ("Анализ служб · только баннер", "service.inspect", "Установлено · явное разрешение"), ("Мониторинг Ping · 4 пробы", "ping.monitor", "Установлено · с разрешением"), ("Маршрут сети · до 20 переходов", "network.trace", "Установлено · с разрешением")],
+            ["Domain Analysis"] = [("Анализ DNS", "dns.lookup", "Установлено · системный DNS"), ("Поиск домена RDAP", "rdap.lookup", "Установлено · RDAP"), ("Поиск сертификатов", "cert.search", "Установлено · Certificate Transparency"), ("Проверка HTTPS/TLS", "source.verify", "Установлено · публичный хост")],
+            ["IP and ASN Analysis"] = [("Маршруты публичного IP", "ripe.ip", "Установлено · RIPEstat"), ("Обзор ASN", "ripe.asn", "Установлено · RIPEstat")],
             ["Web Security"] = [("Анализ HTTP · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Заголовки безопасности", "headers.inspect", "Установлено · ручной ввод"), ("Анализ TLS · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Анализ Cookie", "cookies.inspect", "Установлено · ручной ввод"), ("Анализ URL", "url.inspect", "Установлено"), ("Проверка конфигурации сайта", "web.audit", "Установлено · с разрешением")],
             ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
+            ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
+            ["Log Analysis"] = [("Локальный анализ журнала", "logs.file", "Установлено · только локально")],
+            ["Text Analysis"] = [("Анализ текста", "analyze", "Установлено · локально"), ("Проверка регулярного выражения", "regex.test", "Установлено · локально"), ("Кодировка UTF-8", "utf8", "Установлено · локально")],
             ["Threat Intelligence"] = [("Поиск IOC · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация IP · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация домена · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация URL · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Репутация хеша · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Обзор CVE · NVD", "cve.search", "Установлено · NVD"), ("Лента угроз · CISA KEV", "kev.feed", "Установлено · CISA")],
             ["Cryptography"] = [("Генератор паролей · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Кодирование Base64", "base64.encode", "Установлено"), ("Декодирование Base64", "base64.decode", "Установлено"), ("Генератор UUID", "uuid", "Установлено"), ("Проверка кодировки текста", "utf8", "Установлено")],
-            ["System Security"] = [("Сведения о системе", "system.info", "Установлено"), ("Обзор процессов", "system.processes", "Установлено"), ("Локальная проверка защиты · Defender и Firewall", "system.security.audit", "Установлено · локально, только чтение"), ("Настройки сети", "network.interfaces", "Установлено"), ("Журналы системы · локальный файл", "logs.file", "Установлено · локально")],
-            ["Developer Utilities"] = [("Форматирование JSON", "json.pretty", "Установлено"), ("Форматирование XML", "xml.pretty", "Установлено"), ("Проверка регулярных выражений", "regex.test", "Установлено"), ("Преобразование временных меток", "timestamp.convert", "Установлено"), ("Шаблоны кода", "code.template", "Установлено"), ("Анализ текста", "analyze", "Установлено"), ("Кодирование URL", "url.encode", "Установлено"), ("Декодирование URL", "url.decode", "Установлено")]
+            ["Programming"] = [("Форматирование JSON", "json.pretty", "Установлено · локально"), ("Форматирование XML", "xml.pretty", "Установлено · локально"), ("Шаблоны кода", "code.template", "Установлено · локально"), ("Обзор локальных процессов", "system.processes", "Установлено · локально")],
+            ["Converters"] = [("Кодирование URL", "url.encode", "Установлено · локально"), ("Декодирование URL", "url.decode", "Установлено · локально"), ("Base64", "base64.encode", "Установлено · локально"), ("Преобразование времени", "timestamp.convert", "Установлено · локально"), ("Генератор UUID", "uuid", "Установлено · локально")],
+            ["Privacy Protection"] = [("Анализ URL", "url.inspect", "Установлено · локально"), ("Анализ Cookie", "cookies.inspect", "Установлено · локально"), ("Проверка заголовков", "headers.inspect", "Установлено · локально"), ("Локальный аудит Defender и Firewall", "system.security.audit", "Установлено · только чтение"), ("Генератор паролей", "password.generate", "Установлено · CSPRNG")],
+            ["Training Tools"] = [("Академия и изолированные учебные задачи", "academy.local", "Установлено · обучение")]
         };
         var legacyToolLabels = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -1993,18 +2016,77 @@ public sealed class MainWindow : Window
         string LegacyKey((string Label, string? Id, string State) item) => SelectedCategoryKey() + "::" + legacyToolLabels.GetValueOrDefault(item.Label, item.Label);
         bool IsFavorite((string Label, string? Id, string State) item) => favorites.Contains(Key(item)) || favorites.Contains(LegacyKey(item));
         bool RequiresAuthorization(string? id) => id is "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or "web.audit" or "source.verify" or "ping.monitor" or "network.trace";
-        Button? favoriteButton = null;
-        favoriteButton = Button("☆ Избранное", async () =>
+        bool IsNetworkOperation(string? id) => id is "dns.lookup" or "ripe.ip" or "ripe.asn" or "rdap.lookup" or "cert.search" or "profile.lookup" or "source.verify" or "port.audit" or "service.inspect" or "ping.monitor" or "network.trace" or "http.inspect" or "tls.inspect" or "web.audit" or "cve.search" or "kev.feed" or "threatfox.lookup" or "urlhaus.lookup";
+        Func<Task> runSelectedToolAsync = () => Task.CompletedTask;
+        async Task ToggleFavoriteAsync((string Label, string? Id, string State) item)
         {
-            if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) return;
-            var key = Key(entry); var oldKey = LegacyKey(entry);
+            var key = Key(item); var oldKey = LegacyKey(item);
             var wasFavorite = favorites.Contains(key) || favorites.Contains(oldKey);
             favorites.Remove(key); favorites.Remove(oldKey);
             if (!wasFavorite) favorites.Add(key);
             await localStore.SetSettingAsync("arsenal:favorites", string.Join('\n', favorites));
             RefreshCatalog(); UpdateToolStatus();
+        }
+        Button? favoriteButton = null;
+        favoriteButton = Button("☆ Избранное", async () =>
+        {
+            if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) return;
+            await ToggleFavoriteAsync(entry);
         });
         selector.Children.Add(favoriteButton);
+        async Task ShowToolHelpAsync((string Label, string? Id, string State) item)
+        {
+            var id = item.Id ?? "";
+            var categoryLabel = categoryNames.FirstOrDefault(x => x.Key == SelectedCategoryKey()).Label ?? "Инструменты";
+            var isNetwork = IsNetworkOperation(id);
+            var sourceName = id switch
+            {
+                "ripe.ip" or "ripe.asn" => "RIPEstat",
+                "rdap.lookup" => "авторитетный RDAP-реестр через IANA bootstrap",
+                "cert.search" => "crt.sh / Certificate Transparency",
+                "profile.lookup" => "публичный API AstatRadon",
+                "threatfox.lookup" => "ThreatFox",
+                "urlhaus.lookup" => "URLhaus",
+                "cve.search" => "NIST NVD",
+                "kev.feed" => "CISA KEV",
+                "dns.lookup" => "системный DNS-резолвер",
+                _ => "указанный публичный узел"
+            };
+            var example = id switch
+            {
+                "dns.lookup" or "rdap.lookup" or "cert.search" => "example.com",
+                "ripe.ip" => "8.8.8.8",
+                "ripe.asn" => "AS3333",
+                "cve.search" => "CVE-2024-0001 или короткий поисковый запрос",
+                "kev.feed" => "CVE-2024-0001 или пустой фильтр",
+                "profile.lookup" => "точный_username",
+                "sha256" or "sha512" => "любая строка или текст для анализа",
+                "base64.decode" => "SGVsbG8=",
+                "json.pretty" => "{\"ok\":true}",
+                "timestamp.convert" => "1700000000",
+                "url.encode" => "текст с пробелами",
+                "password.generate" => "длина 24 (спрашивается перед созданием)",
+                _ => "смотрите placeholder в поле ввода; для файлов выберите локальный файл"
+            };
+            var apiRequirement = item.State == "API Required"
+                ? "Требуется личный ключ источника, сохранённый локально в Settings."
+                : id is "threatfox.lookup" or "urlhaus.lookup" ? "Ключ проверяется локально; сам ключ не передаётся в запросе как значение IOC." : "Отдельный API-ключ не требуется.";
+            var permissionText = RequiresAuthorization(id)
+                ? "Перед запуском установите флажок разрешения и укажите только hostname/IP и порты в согласованной области. Сетевой payload для service.inspect не отправляется."
+                : "Специальное подтверждение владения целью не требуется для этой операции.";
+            var dataText = isNetwork
+                ? $"Запрос использует интернет и отправляет введённый идентификатор источнику: {sourceName}. Не вводите пароли, закрытые токены или материалы частного расследования."
+                : "Обработка выполняется локально на этом устройстве; введённые данные не отправляются внешнему источнику.";
+            var details = $"{toolDescriptions.GetValueOrDefault(id, "Инструмент обрабатывает данные выбранным способом.")}\n\nКатегория: {categoryLabel}\nДоступность: {item.State}\nОперация: {(isNetwork ? "Сетевая" : "Локальная")}\n\nПример ввода: {example}\n\nЧто означает результат: результат описывает только проверенные данные и источник; он не доказывает личность, причинность или безопасность цели.\n\nОграничения: {permissionText}\n{apiRequirement}\n{dataText}";
+            var dialog = new ContentDialog
+            {
+                Title = "Справка · " + item.Label,
+                Content = new ScrollViewer { Content = new TextBlock { Text = details, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D7DBE5") }, MaxHeight = 560 },
+                CloseButtonText = "Закрыть",
+                XamlRoot = Content.XamlRoot
+            };
+            await dialog.ShowAsync();
+        }
         foreach (var item in categoryNames)
         {
             var categoryButton = Button(item.Label, () =>
@@ -2027,13 +2109,19 @@ public sealed class MainWindow : Window
                 tool.Items.Add(new ComboBoxItem { Content = item.Label, Tag = item });
                 var index = tool.Items.Count - 1;
                 var description = item.Id is null ? item.State : toolDescriptions.GetValueOrDefault(item.Id, "Операция в выбранной категории.");
-                var title = new TextBlock { Text = item.Label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#F5F7FA"), TextWrapping = TextWrapping.Wrap };
+                var modeLabel = IsNetworkOperation(item.Id) ? "Сетевая операция" : "Локальная операция";
+                var statusText = item.State == "API Required" ? "Требуется API-ключ" : item.State;
+                var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                titleRow.Children.Add(new TextBlock { Text = IsNetworkOperation(item.Id) ? "◎" : "◇", Foreground = Brush(categoryColors.GetValueOrDefault(SelectedCategoryKey(), "#FF5722")), FontSize = 16, VerticalAlignment = VerticalAlignment.Center });
+                titleRow.Children.Add(new TextBlock { Text = item.Label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#F5F7FA"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
                 var detail = new TextBlock { Text = description, Foreground = Brush("#A4A9B8"), TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 4, 0, 6) };
-                var state = new TextBlock { Text = item.State, Foreground = Brush(item.State == "API Required" ? "#FBBF24" : "#32D583"), FontSize = 11 };
-                var content = new StackPanel { Spacing = 2 }; content.Children.Add(title); content.Children.Add(detail); content.Children.Add(state);
-                var card = new Button { Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 76, Padding = new Thickness(12), Background = Brush("#15161C"), BorderBrush = Brush("#30313A"), BorderThickness = new Thickness(1), Tag = index };
-                card.Click += (_, _) => { tool.SelectedIndex = (int)card.Tag; UpdateToolStatus(); };
-                toolCards.Children.Add(card);
+                var state = new TextBlock { Text = $"{categoryNames.FirstOrDefault(x => x.Key == SelectedCategoryKey()).Label} · {modeLabel} · {statusText}", Foreground = Brush(item.State == "API Required" ? "#FBBF24" : "#32D583"), FontSize = 11, TextWrapping = TextWrapping.Wrap };
+                var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+                actions.Children.Add(Button("Запустить", async () => { tool.SelectedIndex = index; UpdateToolStatus(); await runSelectedToolAsync(); }));
+                actions.Children.Add(Button(IsFavorite(item) ? "★ В избранном" : "☆ В избранное", async () => await ToggleFavoriteAsync(item)));
+                actions.Children.Add(Button("i · Справка", async () => await ShowToolHelpAsync(item)));
+                var content = new StackPanel { Spacing = 2 }; content.Children.Add(titleRow); content.Children.Add(detail); content.Children.Add(state); content.Children.Add(actions);
+                toolCards.Children.Add(new Border { Background = Brush("#15161C"), BorderBrush = Brush("#30313A"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Child = content });
             }
             if (items.Length == 0) toolCards.Children.Add(new TextBlock { Text = "Инструменты не найдены. Измените поиск или фильтр.", Foreground = Brush("#9299AA"), Margin = new Thickness(4, 8, 4, 8) });
             if (tool.Items.Count > 0) tool.SelectedIndex = 0;
@@ -2073,7 +2161,7 @@ public sealed class MainWindow : Window
         }
         tool.SelectionChanged += (_, _) => UpdateToolStatus();
         UpdateToolStatus();
-        body.Children.Add(Button("Выполнить", async () =>
+        runSelectedToolAsync = async () =>
         {
             if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) { status.Text = "Выберите инструмент из каталога."; return; }
             if (entry.Item2 is null) { status.Text = "Этот инструмент пока обозначен как " + (entry.Item3 == "API Required" ? "API Required." : "Coming Soon."); return; }
@@ -2082,6 +2170,7 @@ public sealed class MainWindow : Window
             if (entry.Item2 == "timeline.local") { await BuildLocalTimelineAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "entities.local") { await BuildLocalEntityManagerAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "evidence.verify") { await BuildEvidenceVerificationAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
+            if (entry.Item2 == "academy.local") { page = "Academy"; RenderPage(); return; }
             if (RequiresAuthorization(entry.Item2))
             {
                 if (authorization.IsChecked != true) { status.Text = "Для сетевой проверки подтвердите владение целью или явное разрешение."; return; }
@@ -2174,7 +2263,8 @@ public sealed class MainWindow : Window
                 status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
             }
             catch (Exception ex) { status.Text = "Ошибка: " + Safe(ex.Message); }
-        }));
+        };
+        body.Children.Add(Button("Выполнить выбранный инструмент", () => runSelectedToolAsync()));
     }
 
     private static string RunLocalArsenal(string operation, string input) => operation switch
