@@ -11,6 +11,12 @@
 - The general browser Metadata Inspector now includes the local JPEG EXIF summary as well as file metadata. Non-JPEG files retain the existing file metadata output.
 - Superseding website candidate: `artifacts/AstatRadon-Website-0.4.74-exif2-candidate.zip` (SHA-256 `1F50596DA35F36BA98DA3C0122ABE91716E027BFD41E35A338CE0D4C647BD021`). The earlier `exif` archive is retained as a prior candidate.
 
+### Follow-up · Isolated Regex Tester · 0.4.74-regex
+
+- Browser Regex Tester now runs in a disposable Web Worker, caps expressions at 256 characters and input at 100,000 characters, returns at most 100 matches and terminates work after 500 ms.
+- Website candidate archive: `artifacts/AstatRadon-Website-0.4.74-regex-candidate.zip` (SHA-256 `B60A30FD64750F18369B70E62648733B772873CC4C3E05B2C42DC8D10D235BC9`).
+- No tests/runtime checks or production update.
+
 ## 2026-11-30 · Scheduled maintenance visibility · 0.4.63 local only
 
 - Public System Status now separates future, unresolved `Maintenance` records from the recent incident journal and sorts planned work by start time. Owner Control Center labels upcoming items, explains how to schedule them, and provides an audited cancellation action using the existing endpoint/schema.

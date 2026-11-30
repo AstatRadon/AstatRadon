@@ -2,10 +2,10 @@
 
 Updated: 2026-11-30
 
-## Latest Website-only local candidate · 0.4.74-exif2
+## Latest Website-only local candidate · 0.4.74-regex
 
-- Browser Arsenal's EXIF Inspector and general Metadata Inspector now read common JPEG EXIF fields locally, reject files over 20 MiB, validate JPEG/TIFF offsets and report GPS-block presence without exposing coordinates. The image is not uploaded.
-- Packaged `artifacts/AstatRadon-Website-0.4.74-exif2-candidate.zip`; SHA-256 is recorded in CHANGELOG.md. Source is mirrored to the server's static workspace path. Desktop binary and version metadata remain 0.4.74.
+- Browser Arsenal has local bounded JPEG EXIF inspection, integrated with Metadata Inspector, and an isolated Regex Tester with input limits and a 500 ms worker timeout. The image is not uploaded; GPS coordinates are not displayed.
+- Packaged `artifacts/AstatRadon-Website-0.4.74-regex-candidate.zip`; SHA-256 is recorded in CHANGELOG.md. Source is mirrored to the server's static workspace path. Desktop binary and version metadata remain 0.4.74.
 - No tests/runtime verification or production change. Release gates remain open.
 
 ## Latest local candidate · 0.4.74 · stale marker reset
