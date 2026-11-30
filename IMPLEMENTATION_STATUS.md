@@ -2,6 +2,12 @@
 
 Updated: 2026-11-30
 
+## Latest Desktop candidate · 0.4.75 · native Gateway routing
+
+- Removed the Gateway's Community browser-launch button; the already implemented Nexus, Dispatch and Arsenal pages are reached through native WinUI navigation. Website remains independently accessible.
+- Desktop/API package SHA-256 `B1602CF8C75C5E305F84FA7B3C16F0A5D9C3196477A3FC2D4DDFE1717014B6C3`; Website candidate SHA-256 `0B03E72A1CDAFBA3C8FEC0B94285CB6D12F6961CFAD3A7A7DDE0C8E8103C0183`.
+- Portable build completed; shortcut points to 0.4.75. Windows taskbar pin remains manual. No tests/runtime checks or production changes.
+
 ## Latest Website-only local candidate · 0.4.74-regex
 
 - Browser Arsenal has local bounded JPEG EXIF inspection, integrated with Metadata Inspector, and an isolated Regex Tester with input limits and a 500 ms worker timeout. The image is not uploaded; GPS coordinates are not displayed.

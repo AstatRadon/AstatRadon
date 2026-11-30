@@ -68,7 +68,6 @@ internal sealed partial class Startup
         AddField(loginPage, "Пароль", loginPassword, 18, 102, true);
         AddAction(loginPage, "Войти", 18, 190, LoginFromGateway);
         AddAction(loginPage, "Отправить письмо подтверждения повторно", 18, 238, ResendFromGateway, secondary: true);
-        AddAction(loginPage, "Community & Intelligence · веб", 18, 284, OpenCommunityPortal, secondary: true);
 
         ConfigurePage(registerPage);
         AddField(registerPage, "Имя пользователя", registerName, 18, 12);
@@ -214,13 +213,6 @@ internal sealed partial class Startup
         if (InvokeRequired) { BeginInvoke(new Action<string, bool>(SetGatewayMessage), message, error); return; }
         gatewayMessage.Text = message;
         gatewayMessage.ForeColor = error ? Red : Color.FromArgb(153, 153, 170);
-    }
-
-    private Task OpenCommunityPortal()
-    {
-        Process.Start(new ProcessStartInfo("https://astatradon.online/workspace/") { UseShellExecute = true });
-        SetGatewayMessage("Открываю ASTAT Nexus, Dispatch и Arsenal в браузере.", false);
-        return Task.CompletedTask;
     }
 
     private void PaintConstellation(Graphics graphics, double seconds)

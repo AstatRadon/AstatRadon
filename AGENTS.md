@@ -144,3 +144,6 @@ Owner задаётся через защищённый серверный пар
 - EXIF inspection runs entirely in the browser and accepts JPEG only, capped at 20 MiB. Validate every TIFF offset before reading. Show GPS-block presence only; never display the coordinates. Keep the mirrored `src/AstatRadon.Server/wwwroot/workspace/workspace.js` in sync with `sites/astatradon/src/workspace/workspace.js`.
 - Website Regex Tester must run user patterns in a disposable Web Worker, limit pattern/input size and terminate timed-out workers to prevent main-thread lockups.
 
+## Native Gateway routing · 0.4.75
+- Gateway must open the native WinUI client for community features; do not add a browser handoff for Nexus, Dispatch or Arsenal. The public Website remains a separate product surface.
+

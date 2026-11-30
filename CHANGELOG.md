@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-30 · Native Gateway routing · 0.4.75 local only
+
+- Removed the Gateway button that opened Community in an external browser. Nexus, Dispatch and Arsenal remain available through the existing native WinUI navigation; Website access remains separate.
+- Desktop/API archive SHA-256 `B1602CF8C75C5E305F84FA7B3C16F0A5D9C3196477A3FC2D4DDFE1717014B6C3`; Website candidate SHA-256 `0B03E72A1CDAFBA3C8FEC0B94285CB6D12F6961CFAD3A7A7DDE0C8E8103C0183`.
+- Portable build and site package completed. Desktop shortcut targets the new 0.4.75 launcher; Windows did not expose the taskbar pin action, so pinning remains manual. No tests/runtime verification or production update.
+- Server-preparation ZIP SHA-256 `BFC1A033B665DC127F19F651FFB3E19F67F437DF9B4524C4BBEDB48E3890AF32`; deployment instructions are in `docs/PRODUCTION_RELEASE_0.4.75.md`.
+
 ## 2026-11-30 · Website EXIF Inspector · 0.4.74-exif
 
 - Browser Arsenal now parses common JPEG EXIF fields locally, with a 20 MiB input limit and malformed-offset bounds checks. It reports only whether a GPS block exists; coordinates are never extracted or displayed, and the image is not uploaded.
