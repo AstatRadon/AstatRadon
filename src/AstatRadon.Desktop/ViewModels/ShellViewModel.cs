@@ -519,7 +519,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.RememberMe);
 			}
 		}
-	} = true;
+	} = false;
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	[ExcludeFromCodeCoverage]
 	public string Email
@@ -1732,15 +1732,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		await AccountAction(async () =>
 		{
 			account.Configure(ApiUrl);
-			AccountClient accountClient = account;
-			accountClient.Restore(await vault.LoadAsync());
-			if ((object)account.Session != null)
-			{
-				RememberMe = true;
-				await account.RefreshAsync();
-				await vault.SaveAsync(account.Session);
-				await LoadProfile();
-			}
+			account.Restore(null);
+			RememberMe = false;
+			await vault.SaveAsync(null);
+			Status = "Для входа в аккаунт введите email и пароль. Автоматический вход с доверенного устройства не включён.";
 		});
 	}
 

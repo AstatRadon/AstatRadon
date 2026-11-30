@@ -17,7 +17,7 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     [ObservableProperty] private string userName = "";
     [ObservableProperty] private string email = "";
-    [ObservableProperty] private bool rememberMe = true;
+    [ObservableProperty] private bool rememberMe;
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private bool isAuthenticated;
     [ObservableProperty] private string status = "Войдите или создайте аккаунт.";
@@ -34,25 +34,10 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         await RunAsync(async () =>
         {
-            SessionResponse? saved = await vault.LoadAsync();
-            if (saved is null)
-            {
-                account.Restore(null);
-                return;
-            }
-
-            account.Restore(saved);
-            try
-            {
-                await CompleteSignInAsync(ct);
-                Status = "Сессия восстановлена.";
-            }
-            catch
-            {
-                account.Restore(null);
-                await vault.SaveAsync(null);
-                throw;
-            }
+            account.Restore(null);
+            await vault.SaveAsync(null);
+            RememberMe = false;
+            Status = "Для входа в аккаунт введите email и пароль. Автоматический вход с доверенного устройства не включён.";
         }, ct);
     }
 

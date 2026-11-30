@@ -168,3 +168,12 @@ The Website Achievements catalog now draws a unique, accessible SVG mark for eac
 
 ## Resume · local 0.4.57
 Homepage workspace preview is interactive across seven product sections; its Arsenal panel performs JSON, SHA-256, Base64 and URL parsing locally and labels all sample content as demo. Desktop/API, Website, and server-preparation candidates are recorded in CHANGELOG.md; shortcuts target 0.4.57. Build completed, tests/screens not used; production unchanged.
+
+## AstatRadon 0.5.0 Platform Overhaul · 2026-11-30
+
+- Created work branch `codex/astatradon-0.5.0-overhaul` from baseline `b84893e`; preserved the pre-existing nested website repository changes.
+- Fixed a Desktop auth policy mismatch: startup no longer reads or refreshes legacy DPAPI-protected sessions, clears the previous saved token, and requires a fresh email/password sign-in until Device Trust is actually implemented. Remembered-session defaults are off in both auth view models.
+- Added shared WinUI color tokens and a consistent rounded, bordered card treatment through the common card component; the Gateway states that trusted automatic sign-in is not yet available.
+- Added smoke coverage for opt-in default, legacy-session removal, and absence of startup refresh/API validation. `dotnet build AstatRadon.sln -c Release` succeeded (0 errors, 556 existing warnings); the smoke suite passed 8 checks. A final Desktop rebuild after the Gateway notice also succeeded (0 errors, 530 warnings in that project build).
+- The API remains shared between Desktop and website. No schema or API contract changed. Source review confirms refresh-token rotation and parameterized SQL in the inspected auth routes; complete security audit remains open.
+- Ongoing specification checklist and release gates: `docs/PLATFORM_OVERHAUL_0.5.0.md`. This is an unfinished local change set, not a 0.5.0 release; no production site/API/database changes were made.

@@ -1,0 +1,41 @@
+# AstatRadon 0.5.0 Platform Overhaul
+
+Work branch: `codex/astatradon-0.5.0-overhaul`  
+Baseline: parent repository `b84893e`; nested website repository preserved as found.
+
+This is a tracked implementation checkpoint, not a release declaration. The supplied specification spans the native app, website, shared API/database, security, and packaging. Do not label a candidate 0.5.0 or publish it while required features or release gates remain open.
+
+## Audit snapshot
+
+- Desktop is a .NET 10 / WinUI 3 client with shared Core, Application, Infrastructure, SQLite, API client, DPAPI session vault, and server-backed account/community modules.
+- The shared ASP.NET Core API uses PostgreSQL; the website has its own nested Git repository and includes the public site, workspace, and control center.
+- The tree already contains substantial features, including Nexus, Forum, Dispatch, Identity, Academy/CTF, Support, moderation, releases, status, and audit logs. Their existence does not establish that every path is complete or production-ready.
+- The Desktop startup path restored a saved refresh token automatically, and both Desktop auth view models defaulted session persistence on. The requested device proof / trust revocation service is not present in the inspected client flow.
+- Parent repository starts at `b84893e`. The nested `sites/astatradon` repository had pre-existing modified `src`/`dist` release files and untracked build output. Those changes are preserved and excluded from this task's changes.
+- Current source and website release labels are not yet aligned to 0.5.0. Existing production and local user data are out of scope for destructive changes.
+
+## Completed
+
+- [x] Created a dedicated Git work branch without staging or resetting the pre-existing nested website work.
+- [x] Disabled automatic Desktop session restoration at process startup and clear any legacy saved session token. A fresh email/password sign-in is required each launch until cryptographic Device Trust is implemented.
+- [x] Changed Desktop and Application auth defaults to avoid persisting a session unless an explicit future trust flow enables it.
+- [x] Added a shared WinUI palette token set and upgraded the common card component with consistent surface, border, spacing, and rounded corners; Gateway explains the current sign-in policy.
+- [x] Build the solution and run the existing smoke suite for this auth change.
+
+## Remaining work and release gates
+
+- [ ] Audit the full Desktop, website, API, PostgreSQL migration, session, permission, update, and tool flows against the attached sections.
+- [ ] Implement Device Trust only with server-issued hashed trust credentials, device key proof, expiry/rotation/reuse detection, explicit revocation, and additive migration verification. Until then, keep auto-login disabled.
+- [ ] Reconcile P0 security issues and API authorization before visual feature expansion; retain user data and existing public contracts.
+- [ ] Implement and verify applicable UI/navigation, Academy/CTF, profile, rank/achievement, community, support, settings, and localization requirements. Mark unavailable infrastructure honestly.
+- [ ] Run requested smoke/integration checks on isolated data only; inspect build warnings and fix regressions.
+- [ ] Prepare versioned website, API, and Desktop candidates, hashes, changelog, upgrade/rollback notes, and install path only after acceptance criteria pass.
+- [ ] Production publishing and irreversible server/database actions remain separately gated.
+
+## Current verification
+
+- `dotnet build AstatRadon.sln -c Release`: succeeded, 0 errors; 556 warnings were emitted across the existing recovered solution. This is not a clean-warning build.
+- After the shared card component update, `dotnet build src/AstatRadon.Desktop/AstatRadon.Desktop.csproj -c Release --no-restore -v:q`: succeeded, 0 errors and 530 warnings.
+- `dotnet run --project tests/AstatRadon.Smoke -c Release`: passed 8 checks, including three new startup/session regression assertions.
+- No API contract, database schema, website release files, or production state changed in this stage.
+- Server auth inspection confirmed refresh rotation updates the stored access/refresh digests and expiry in one SQL update, while auth and account actions use parameterized SQL. This narrow source review is not a complete security audit.

@@ -1,4 +1,5 @@
 using AstatRadon.Application.Tools;
+using AstatRadon.Application.Authentication;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
 using AstatRadon.Infrastructure.Persistence;
@@ -26,6 +27,16 @@ var passwords = PasswordGenerator.Generate(new PasswordOptions(24, 3));
 Check(passwords.Length == 3 && passwords.All(password => password.Length == 24),
     "Password generation");
 
+var savedSession = new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddHours(1));
+var account = new SmokeAccount(savedSession);
+var vault = new SmokeSessionVault(savedSession);
+var gateway = new GatewayViewModel(account, vault);
+Check(!gateway.RememberMe, "Remembered sign-in is opt-in by default");
+await gateway.RestoreRememberedSessionAsync();
+Check(account.Session is null && vault.StoredSession is null && vault.LoadCalls == 0,
+    "Startup requires fresh sign-in and clears a legacy saved session");
+Check(account.ProfileCalls == 0, "Startup does not validate a stored refresh token");
+
 var directory = Directory.CreateTempSubdirectory("astatradon-smoke-");
 try
 {
@@ -42,4 +53,37 @@ finally
 {
     Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
     directory.Delete(recursive: true);
+}
+
+sealed class SmokeAccount(SessionResponse? initialSession) : IAccountGateway
+{
+    public SessionResponse? Session { get; private set; } = initialSession;
+    public int ProfileCalls { get; private set; }
+    public void Restore(SessionResponse? session) => Session = session;
+    public Task RegisterAsync(RegisterRequest request, CancellationToken ct = default) => Task.CompletedTask;
+    public Task LoginAsync(LoginRequest request, CancellationToken ct = default) => Task.CompletedTask;
+    public Task LogoutAsync(CancellationToken ct = default) => Task.CompletedTask;
+    public Task RequestResetAsync(string email, CancellationToken ct = default) => Task.CompletedTask;
+    public Task ResendAsync(string email, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<ProfileResponse> ProfileAsync(CancellationToken ct = default)
+    {
+        ProfileCalls++;
+        throw new InvalidOperationException("Profile should not be requested during startup.");
+    }
+}
+
+sealed class SmokeSessionVault(SessionResponse? storedSession) : ISessionVault
+{
+    public SessionResponse? StoredSession { get; private set; } = storedSession;
+    public int LoadCalls { get; private set; }
+    public Task<SessionResponse?> LoadAsync()
+    {
+        LoadCalls++;
+        return Task.FromResult(StoredSession);
+    }
+    public Task SaveAsync(SessionResponse? session)
+    {
+        StoredSession = session;
+        return Task.CompletedTask;
+    }
 }

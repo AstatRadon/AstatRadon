@@ -33,6 +33,17 @@ namespace AstatRadon.Desktop;
 
 public sealed class MainWindow : Window
 {
+    private static class UiTokens
+    {
+        public const string Canvas = "#090B10";
+        public const string Rail = "#10131A";
+        public const string Card = "#151922";
+        public const string CardBorder = "#292F3A";
+        public const string Accent = "#FF5722";
+        public const string Text = "#F1F3F5";
+        public const string MutedText = "#929BAD";
+    }
+
     private static string ProductUserAgent => $"AstatRadon/{typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "dev"}";
     private static readonly SemaphoreSlim AbuseChRequestGate = new(1, 1);
     private static DateTimeOffset lastAbuseChRequest = DateTimeOffset.MinValue;
@@ -72,7 +83,7 @@ public sealed class MainWindow : Window
         this.vm = vm; this.account = account; this.api = api;
         Title = "AstatRadon";
         try { AppWindow.Resize(new SizeInt32(1440, 920)); } catch { }
-        var root = new Grid { Background = Brush("#090A0E"), RequestedTheme = ElementTheme.Dark };
+        var root = new Grid { Background = Brush(UiTokens.Canvas), RequestedTheme = ElementTheme.Dark };
         shellRoot = root;
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -84,7 +95,7 @@ public sealed class MainWindow : Window
         Grid.SetColumnSpan(constellation, 3); Grid.SetRowSpan(constellation, 2); root.Children.Add(constellation);
         CreateConstellation(constellation);
         root.SizeChanged += (_, _) => RenderConstellation();
-        var rail = new StackPanel { Background = Brush("#101116"), Padding = new Thickness(14, 20, 12, 12), Spacing = 7 };
+        var rail = new StackPanel { Background = Brush(UiTokens.Rail), Padding = new Thickness(14, 20, 12, 12), Spacing = 7 };
         shellRail = rail;
         rail.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 24, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush("#FF4B16"), Margin = new Thickness(6, 0, 0, 14) });
         rail.Children.Add(new TextBlock { Text = "INTELLIGENCE PLATFORM", FontSize = 10, Foreground = Brush("#737B8F"), Margin = new Thickness(7, 0, 0, 12) });
@@ -901,6 +912,7 @@ public sealed class MainWindow : Window
         body.Children.Add(new Border { Height = 55 });
         body.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 44, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush("#FF4D0D"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 16) });
         Card("ASTAT GATEWAY · ВХОД", "Войдите или создайте аккаунт. Имя пользователя закрепляется за ASTAT ID.");
+        Card("Доверие устройства", "Автоматический вход отключён. После перезапуска потребуется email и пароль; привязка устройства с криптографическим подтверждением пока недоступна.");
         Card("API endpoint", vm.ApiUrl+"\nИспользуйте официальный astatradon.online. Вход отправляет email и пароль на указанный сервер.");
         body.Children.Add(Button("Настроить API адрес", async () =>
         {
@@ -2757,8 +2769,19 @@ try {
 
     private void Card(string title, string description)
     {
-        var panel = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(16), Spacing = 7, Margin = new Thickness(0, 5, 0, 8) };
-        panel.Children.Add(new TextBlock { Text = title, FontSize = 17, Foreground = Brush("#FF7040") }); panel.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#CDD1DC") }); body.Children.Add(panel);
+        var content = new StackPanel { Spacing = 7 };
+        content.Children.Add(new TextBlock { Text = title, FontSize = 17, Foreground = Brush(UiTokens.Accent) });
+        content.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
+        body.Children.Add(new Border
+        {
+            Background = Brush(UiTokens.Card),
+            BorderBrush = Brush(UiTokens.CardBorder),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(16),
+            Margin = new Thickness(0, 5, 0, 8),
+            Child = content
+        });
     }
     private Button Button(string text, Action action) { var b = new Button { Content = text, Background = Brush("#1A1B22"), Foreground = Brush("#E9EBF2"), BorderBrush = Brush("#333641"), Padding = new Thickness(11, 7, 11, 7) }; b.Click += (_, _) => action(); return b; }
     private Button Button(string text, Func<Task> action) { var b = Button(text, () => { _ = Run(action); }); return b; }
