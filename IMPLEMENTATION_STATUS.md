@@ -2,11 +2,11 @@
 
 Updated: 2026-11-30
 
-## Latest Desktop candidate · 0.4.77 · Website Base64 tools
+## Latest Desktop candidate · 0.4.78 · uniform Website password generator
 
-- Website Arsenal Base64 now supports local UTF-8 encode/decode with explicit mode selection and bounded input. Native Gateway remains browser-independent in package 0.4.77.
-- Desktop/API package SHA-256 `0119299E21193B1C103010BCEF29EFD40D514310D6A2F74526FB77AE3A647673`; Website candidate SHA-256 `E03F8586964D18038C841BD50945D27B3FDE5E09B8EA6A7F6BB341A34D3698C6`; server-preparation ZIP SHA-256 `28AADF7B01CB60926151AFF8BF0ABBBF8274940E9039E8D7823A123802E88738`.
-- Portable build completed; shortcut points to 0.4.77. Windows taskbar pin remains manual. No tests/runtime checks or production changes.
+- Website Arsenal password generation now uses unbiased rejection sampling and validates integer length. The local Base64 encode/decode modes remain included.
+- Desktop/API package SHA-256 `F4FB69FD3F19BD6756DF69812723FE0F32B9E21845A46E9D0583F3873652B843`; Website candidate SHA-256 `9F58E298851636C1826A9401458778EE690EB30F7CB0CFC9DE61AE3C0226EE1F`; server-preparation ZIP SHA-256 `591F98D49DECEDA8C03770B6EC8285609C682D5B582F01A719E9A4E2E3A47BC1`.
+- Portable build completed; shortcut points to 0.4.78. Windows taskbar pin remains manual. No tests/runtime checks or production changes.
 
 ## Website Arsenal changes included in 0.4.76
 

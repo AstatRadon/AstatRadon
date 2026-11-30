@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-30 · Uniform Website password generation · 0.4.78 local only
+
+- Website Arsenal now uses rejection sampling so every symbol in the password alphabet has equal selection probability. Length must be an integer from 8 to 128; blank input defaults to 32.
+- Desktop/API archive SHA-256 `F4FB69FD3F19BD6756DF69812723FE0F32B9E21845A46E9D0583F3873652B843`; Website candidate SHA-256 `9F58E298851636C1826A9401458778EE690EB30F7CB0CFC9DE61AE3C0226EE1F`; server-preparation ZIP SHA-256 `591F98D49DECEDA8C03770B6EC8285609C682D5B582F01A719E9A4E2E3A47BC1`.
+- Portable build and deployment preparation completed. Shortcut targets 0.4.78; Windows taskbar pin remains manual. No functional tests/runtime checks or production update.
+
 ## 2026-11-30 · Base64 Encoder/Decoder · 0.4.77 local only
 
 - Website Arsenal Base64 tool now has explicit encode/decode modes. UTF-8 decoding is strict; text and decoded content are limited to 1 MiB, with a 2 MiB encoded-input ceiling. Processing stays in the browser.
