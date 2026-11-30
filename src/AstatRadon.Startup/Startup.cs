@@ -129,9 +129,12 @@ internal sealed partial class Startup : Form
     {
         // Legacy launcher sessions predate explicit Device Trust. Never restore them.
         string sessionPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "session.dat");
-        try { if (File.Exists(sessionPath)) File.Delete(sessionPath); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        foreach (string path in new[] { sessionPath, sessionPath + ".tmp" })
+        {
+            try { if (File.Exists(path)) File.Delete(path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 
     void LayoutIntro()
