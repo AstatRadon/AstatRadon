@@ -27,23 +27,16 @@ internal static class CommunityEndpoints
         ["lab-evidence-sha256"]=("7C14DC8C50F0ECD91F49F037DFBF50101FAB322866029A3D4E49E3A655E6BA3B","Medium",250),
         ["lab-auth-pattern"]=("password-spray","Hard",500)
     };
-    private static readonly IReadOnlyDictionary<string,(string Title,string Description,string Rarity)> AchievementCatalog = new Dictionary<string,(string,string,string)>(StringComparer.Ordinal)
-    {
-        ["first_trace"]=("First Trace","Первый завершённый учебный модуль.","Common"),
-        ["network_hunter"]=("Network Hunter","Завершён курс сетевой безопасности.","Rare"),
-        ["code_master"]=("Code Master","Завершён курс безопасного программирования.","Rare"),
-        ["cyber_defender"]=("Cyber Defender","Завершён курс веб-безопасности.","Epic"),
-        ["digital_ghost"]=("Digital Ghost","Завершён курс защиты системы и приватности.","Epic"),
-        ["early_access"]=("Early Access","Раннее участие подтверждено владельцем.","Rare"),
-        ["bug_hunter"]=("Bug Hunter","Полезный отчёт об ошибке подтверждён владельцем.","Epic"),
-        ["investigator"]=("Investigator","Завершён курс основ OSINT.","Rare"),
-        ["astat_veteran"]=("ASTAT Veteran","Год подтверждённого участия в платформе.","Legendary"),
-        ["founder"]=("Founder","Подтверждённый аккаунт владельца платформы.","Legendary")
-    };
-
     public static void Map(WebApplication app, NpgsqlDataSource? db, Guid? ownerAccountId)
     {
-        app.MapGet("/achievements/catalog", () => Results.Ok(AchievementCatalog.Select(item => new { code = item.Key, title = item.Value.Title, description = item.Value.Description, rarity = item.Value.Rarity }).ToArray()));
+        app.MapGet("/achievements/catalog", () => Results.Ok(AchievementProgression.Catalog.Values
+            .Select((item,index) => new { code = item.Hidden ? $"hidden_{index+1:00}" : item.Code,
+                title = item.Hidden ? "Скрытое достижение" : item.Title,
+                description = item.Hidden ? "Выполните особые условия, чтобы открыть этот значок." : item.Description,
+                category = item.Category, rarity = item.Hidden ? "Hidden" : item.Rarity,
+                condition = item.Hidden ? "Скрытое условие" : item.Condition,
+                icon = item.Hidden ? "lock-keyhole" : item.Icon, xpReward = item.XpReward, hidden = item.Hidden,
+                seasonal = item.Seasonal, limited = item.Limited, availableUntil = item.AvailableUntil }).ToArray()));
         app.MapGet("/academy/catalog", async (HttpContext ctx,CancellationToken ct) =>
         {
             if (db is null) return Results.StatusCode(503);
@@ -429,7 +422,7 @@ internal static class CommunityEndpoints
                 if(ownerAccountId==profileId&&rd.GetString(2)=="Owner")achievements.Add(("founder",new DateTimeOffset(createdAt.ToUniversalTime())));
                 if(createdAt<=DateTime.UtcNow.AddDays(-365))achievements.Add(("astat_veteran",new DateTimeOffset(createdAt.ToUniversalTime()).AddDays(365)));
             }
-            var publicAchievements=achievements.Where(b=>AchievementCatalog.ContainsKey(b.Code)).GroupBy(b=>b.Code,StringComparer.Ordinal).Select(g=>g.First()).OrderBy(b=>b.EarnedAt).Select(b=>new{code=b.Code,title=AchievementCatalog[b.Code].Title,description=AchievementCatalog[b.Code].Description,rarity=AchievementCatalog[b.Code].Rarity,earnedAt=b.EarnedAt}).ToArray();
+            var publicAchievements=achievements.Where(b=>AchievementProgression.Catalog.ContainsKey(b.Code)).GroupBy(b=>b.Code,StringComparer.Ordinal).Select(g=>g.First()).OrderBy(b=>b.EarnedAt).Select(b=>new{code=b.Code,title=AchievementProgression.Catalog[b.Code].Title,description=AchievementProgression.Catalog[b.Code].Description,category=AchievementProgression.Catalog[b.Code].Category,rarity=AchievementProgression.Catalog[b.Code].Rarity,icon=AchievementProgression.Catalog[b.Code].Icon,earnedAt=b.EarnedAt}).ToArray();
             var publicXp=show("achievements")?rd.GetInt64(16):(long?)null;var publicLevel=publicXp is long value?1+(int)(value/100):(int?)null;
             var publicName=rd.GetString(0);var astatId=rd.GetInt64(1);var role=rd.GetString(2);var displayName=rd.IsDBNull(4)?null:rd.GetString(4);
             var about=optional(5,"about");var specialization=optional(6,"specialization");var skills=json(7,"skills");var languages=json(8,"languages");var systems=json(9,"operatingSystems");var interests=json(10,"interests");var github=optional(11,"github");var experience=optional(12,"experience");var avatar=show("avatar")&&!rd.IsDBNull(13)?rd.GetString(13):null;var banner=show("banner")&&!rd.IsDBNull(15)?rd.GetString(15):null;
@@ -656,6 +649,7 @@ internal static class CommunityEndpoints
         app.MapGet("/account/progression", async (HttpContext ctx,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            var achievementProgress=await AchievementProgression.EvaluateAsync(db,actor.Value.Id,ownerAccountId,ct);
             long xp;DateTimeOffset joined;
             await using(var account=db.CreateCommand("SELECT xp,created_at FROM astatradon.accounts WHERE id=$1"))
             {account.Parameters.AddWithValue(actor.Value.Id);await using var rd=await account.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.Unauthorized();xp=rd.GetInt64(0);joined=rd.GetFieldValue<DateTimeOffset>(1);}
@@ -664,12 +658,12 @@ internal static class CommunityEndpoints
             {cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))awards[rd.GetString(0)]=rd.GetFieldValue<DateTimeOffset>(1);}
             if(ownerAccountId==actor.Value.Id&&actor.Value.Role=="Owner")awards.TryAdd("founder",joined);
             if(joined<=DateTimeOffset.UtcNow.AddDays(-365))awards.TryAdd("astat_veteran",joined.AddDays(365));
-            var badges=awards.Where(x=>AchievementCatalog.ContainsKey(x.Key)).Select(x=>new{code=x.Key,title=AchievementCatalog[x.Key].Title,description=AchievementCatalog[x.Key].Description,rarity=AchievementCatalog[x.Key].Rarity,earnedAt=x.Value}).OrderBy(x=>x.earnedAt).ToArray();
+            var badges=awards.Where(x=>AchievementProgression.Catalog.ContainsKey(x.Key)).Select(x=>new{code=x.Key,title=AchievementProgression.Catalog[x.Key].Title,description=AchievementProgression.Catalog[x.Key].Description,category=AchievementProgression.Catalog[x.Key].Category,rarity=AchievementProgression.Catalog[x.Key].Rarity,icon=AchievementProgression.Catalog[x.Key].Icon,earnedAt=x.Value}).OrderBy(x=>x.earnedAt).ToArray();
             var completions=new List<object>();
             await using(var cmd=db.CreateCommand("SELECT course,score,completed_at FROM astatradon.academy_completions WHERE account=$1 ORDER BY completed_at"))
             {cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))completions.Add(new{courseId=rd.GetString(0),score=rd.GetInt32(1),completedAt=rd.GetFieldValue<DateTimeOffset>(2)});}
             var ctfCompletions=new List<string>();await using(var cmd=db.CreateCommand("SELECT challenge FROM astatradon.academy_ctf_completions WHERE account=$1 ORDER BY completed_at")){cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))ctfCompletions.Add(rd.GetString(0));}
-            var level=LevelForXp(xp);return Results.Ok(new{xp,level,rank=RankForLevel(level),xpToNextLevel=100-(xp%100),achievements=badges,completions,ctfCompletions});
+            var level=LevelForXp(xp);return Results.Ok(new{xp,level,rank=RankForLevel(level),xpToNextLevel=100-(xp%100),achievements=badges,achievementProgress,completions,ctfCompletions});
         });
         app.MapGet("/account/progression/history",async(HttpContext ctx,CancellationToken ct)=>
         {
@@ -801,7 +795,7 @@ internal static class CommunityEndpoints
                 }
                 foreach(var answer in answers.EnumerateArray())if(answer.ValueKind!=JsonValueKind.String||answer.GetString() is not string answerText||answerText.Length is <1 or >300||answerText.Any(char.IsControl))return false;
                 if(!ReadString(course,"title",1,120,out var title)||title.Any(char.IsControl)||!ReadString(course,"level",1,60,out var level)||level.Any(char.IsControl)||!ReadString(course,"summary",1,800,out var summary)||summary.Any(char.IsControl)||!ReadString(course,"q",1,500,out var question)||question.Any(char.IsControl))return false;
-                if(course.TryGetProperty("achievement",out var achievement)&&achievement.ValueKind!=JsonValueKind.Null&&(achievement.ValueKind!=JsonValueKind.String||!AchievementCatalog.ContainsKey(achievement.GetString()??"")))return false;
+                if(course.TryGetProperty("achievement",out var achievement)&&achievement.ValueKind!=JsonValueKind.Null&&(achievement.ValueKind!=JsonValueKind.String||!AchievementProgression.Catalog.ContainsKey(achievement.GetString()??"")))return false;
                 count++;
             }
             return Courses.Keys.All(ids.Contains);

@@ -215,8 +215,9 @@ public sealed record SupportNotificationDto(long Id,long TicketId,string Summary
 public sealed record CreatedSupportTicketDto(long Id);
 public sealed record SupportMessageDto(long Id,string Body,DateTimeOffset CreatedAt,string Sender,long SenderAstatId,string Role,long? AttachmentId=null,string? AttachmentName=null);
 public sealed record CreatedSupportAttachmentDto(long Id,string FileName,int Size,string Sha256);
-public sealed record ProgressionDto(long Xp,int Level,IReadOnlyList<AchievementDto> Achievements,IReadOnlyList<CourseCompletionDto> Completions,string Rank="Recruit",long XpToNextLevel=100,IReadOnlyList<string>? CtfCompletions=null);
-public sealed record AchievementDto(string Code,string Title,string Description,string Rarity,DateTimeOffset EarnedAt);
+public sealed record ProgressionDto(long Xp,int Level,IReadOnlyList<AchievementDto> Achievements,IReadOnlyList<CourseCompletionDto> Completions,string Rank="Recruit",long XpToNextLevel=100,IReadOnlyList<string>? CtfCompletions=null,IReadOnlyList<AchievementProgressDto>? AchievementProgress=null);
+public sealed record AchievementDto(string Code,string Title,string Description,string Rarity,DateTimeOffset EarnedAt,string? Category=null,string? Icon=null);
+public sealed record AchievementProgressDto(string? Code,string Title,string Description,string Category,string Rarity,string Condition,string Icon,int XpReward,int Progress,int Target,DateTimeOffset? EarnedAt,bool Hidden,bool Seasonal=false,bool Limited=false,string? AvailableUntil=null);
 public sealed record CourseCompletionDto(string CourseId,int Score,DateTimeOffset CompletedAt);
 public sealed record CourseCompletionResultDto(bool AlreadyCompleted,int XpAdded,long? Xp,int? Level,string[]? NewAchievements,string? Rank=null,int? XpToNextLevel=null);
 public sealed record AcademyQuizCheckDto(bool Correct);

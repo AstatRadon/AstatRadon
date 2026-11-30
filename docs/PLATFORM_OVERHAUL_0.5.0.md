@@ -29,6 +29,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Implemented account TOTP enrollment and sign-in with server-side AES-GCM secret protection, one-time recovery codes, TOTP/recovery replay prevention, password re-authentication to disable MFA, session revocation, Gateway code entry, and a Community security settings screen. The deployment key requirement is documented.
 - [x] Added additive hashed refresh-token history and family revocation when a rotated refresh token is reused; old token hashes are pruned after 90 days. Existing sessions can rotate once after upgrade and are tracked from their next rotation.
 - [x] Repaired a pre-existing malformed API error string in the Community workspace JavaScript that prevented the browser from parsing the entire script; `node --check` now passes.
+- [x] Expanded the server-backed achievement catalog to 62 unique definitions with condition, category, rarity, icon key, eligibility progress, hidden-condition privacy, and seasonal/limited availability metadata. Progression grants eligible badges idempotently from account, course, CTF, forum-helpfulness, XP, and profile evidence; Desktop renders grouped progress by category.
 - [x] Build the solution and run the existing smoke suite for this auth change.
 
 ## Remaining work and release gates
@@ -49,6 +50,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - `dotnet run --project tests/AstatRadon.Smoke -c Release`: passed 10 checks, including static guards for a DPAPI-protected, single-claim, expiring launcher-to-Desktop handoff.
 - `dotnet build src/AstatRadon.Server/AstatRadon.Server.csproj -c Release -v:q`: succeeded with 0 warnings and 0 errors.
 - `pwsh -NoProfile -File scripts/Test-CommunityApi.ps1`: passed the isolated PostgreSQL/API suite, including MFA setup, RFC TOTP proof, password+MFA login, replay rejection, single-use recovery, MFA disable/session revocation, and session authorization/rotation. It uses a generated ephemeral encryption key and cleans temporary fixture accounts/sessions.
+- The isolated PostgreSQL/API suite also verified at least 60 unique achievement entries, required metadata, hidden-condition redaction, progress for every catalog entry, actual XP/course/CTF milestone awards, and seasonal/limited availability metadata.
 - Refresh-token replay test now verifies that reuse invalidates the affected session family while preserving other account sessions.
 - Native visual review and resolution/scale checks are still pending; no GUI inspection was performed.
 - Server additions include `/account/sessions`, MFA enrollment/status/disable routes, and session revocation routes, plus additive `sessions`, `account_mfa`, and `mfa_recovery_codes` schema/indexes. No production state changed.

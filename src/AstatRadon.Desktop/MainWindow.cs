@@ -2687,9 +2687,25 @@ try {
             catch (Exception ex) { Card("Лидерборд", "Эта функция появится после обновления серверного API. " + Safe(ex.Message)); }
             try { var history = await api.GetProgressionHistoryAsync(); Card("История XP", history.Count == 0 ? "Подтверждённых начислений пока нет." : string.Join("\n", history.Select(x => $"+{x.Xp} XP · {(x.Source == "academy_course" ? "Курс Academy" : x.Source)} · {x.CreatedAt.ToLocalTime():g}"))); }
             catch (Exception ex) { Card("История XP", "Эта функция появится после обновления серверного API. " + Safe(ex.Message)); }
-            foreach (var badge in progress.Achievements)
-                Card($"⬡ {badge.Title} · {badge.Rarity}", badge.Description + $"\nПолучено: {badge.EarnedAt.ToLocalTime():d}");
-            if (progress.Achievements.Count == 0) Card("Достижений пока нет", "Они появятся после подтверждённого события платформы.");
+            if (progress.AchievementProgress is { Count: > 0 } achievementProgress)
+            {
+                var earnedCount = achievementProgress.Count(item => item.EarnedAt is not null);
+                foreach (var group in achievementProgress.GroupBy(item => item.Category))
+                {
+                    var earnedInGroup = group.Count(item => item.EarnedAt is not null);
+                    string lines = string.Join("\n", group.Select(item => item.EarnedAt is DateTimeOffset earnedAt
+                        ? $"◇ {item.Title} · {item.Rarity} · получено {earnedAt.ToLocalTime():d}"
+                        : $"◇ {item.Title} · {item.Progress}/{item.Target}{(item.Seasonal ? " · сезонное" : item.Limited ? " · ограниченное" : "")} · {item.Condition}"));
+                    Card($"{group.Key} · {earnedInGroup}/{group.Count()}", lines);
+                }
+                Card("Прогресс достижений", $"Подтверждено сервером: {earnedCount} из {achievementProgress.Count}. Условия выполняются только на основе проверенных событий платформы.");
+            }
+            else
+            {
+                foreach (var badge in progress.Achievements)
+                    Card($"⬡ {badge.Title} · {badge.Rarity}", badge.Description + $"\nПолучено: {badge.EarnedAt.ToLocalTime():d}");
+                if (progress.Achievements.Count == 0) Card("Достижений пока нет", "Они появятся после подтверждённого события платформы.");
+            }
         }
         catch (Exception ex) { Card("Данные достижений недоступны", Explain(ex)); }
     }
