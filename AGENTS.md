@@ -120,3 +120,7 @@ Owner задаётся через защищённый серверный пар
 ## Package output labels
 - Build-PortableRelease.ps1 and Prepare-ServerRelease.ps1 accept -BuildLabel for isolated alternate output folders; default remains build62. Use validated alphanumeric/hyphen labels to preserve partial artifacts without overwriting.
 
+
+## Intelligence feed filters · 0.4.70
+- IOC type filters must be derived from the active provider response, never fabricated. Feed update times come from backend updatedAt metadata. Local filter changes should not trigger network calls.
+

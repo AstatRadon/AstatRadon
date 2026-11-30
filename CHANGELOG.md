@@ -597,3 +597,10 @@
 - Local candidates only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.69; taskbar pin needs manual UI.
 
 
+## 2026-11-30 · Intelligence filters and feed timestamps · 0.4.70 local only
+
+- Native IOC results now have a threat-type filter populated from actual provider responses. NVD and CISA feed update timestamps are displayed from backend metadata; filtering is local and does not make extra provider queries.
+- Desktop/API archive SHA-256 `B8B9E1DC53016D3B8D2D424BB84CB7B375F4F5252592766836D45C4BDC077783`; Website candidate SHA-256 `8C910DB1B93309562C572D4E683F69A1D1CF2F220F01450E0D9E650A7B0323DB`; server-preparation ZIP SHA-256 `57B4880CF55B603579A35BFACE458B77835BEDF50BBD7C2838725B7DB5F6B286`.
+- Local candidates only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.70; taskbar pin requires manual Windows UI action.
+
+

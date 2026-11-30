@@ -355,6 +355,8 @@ public sealed class MainWindow : Window
         severityFilter.SelectedIndex = 0;
         var cveStatus = new TextBlock { Foreground = Brush("#8B93A7"), TextWrapping = TextWrapping.Wrap };
         var cveRows = new List<(string Source, JsonElement Data)>();
+        string nvdUpdated = "";
+        string kevUpdated = "";
         var cveCards = new StackPanel { Spacing = 6 };
         var cveControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         void RenderCveCards()
@@ -397,6 +399,7 @@ public sealed class MainWindow : Window
             try
             {
                 var nvd = await api.GetCveFeedAsync(cveQuery.Text);
+                nvdUpdated = nvd.TryGetProperty("updatedAt", out var nvdDate) ? nvdDate.GetString() ?? "" : "";
                 if (nvd.TryGetProperty("results", out var nvdRows) && nvdRows.ValueKind == JsonValueKind.Array)
                     cveRows.AddRange(nvdRows.EnumerateArray().Select(x => ("NIST NVD", x.Clone())));
             }
@@ -404,13 +407,14 @@ public sealed class MainWindow : Window
             try
             {
                 var kev = await api.GetKevFeedAsync(cveQuery.Text);
+                kevUpdated = kev.TryGetProperty("updatedAt", out var kevDate) ? kevDate.GetString() ?? "" : "";
                 if (kev.TryGetProperty("results", out var kevRows) && kevRows.ValueKind == JsonValueKind.Array)
                     cveRows.AddRange(kevRows.EnumerateArray().Select(x => ("CISA KEV", x.Clone())));
             }
             catch (Exception ex) { cveStatus.Text += (cveStatus.Text.Length == 0 ? "" : "\n") + "CISA KEV недоступен: " + Safe(ex.Message); }
 
             RenderCveCards();
-            if (cveRows.Count > 0) cveStatus.Text = $"Получено записей: {cveRows.Count} · кеширование выполняется сервером.";
+            if (cveRows.Count > 0) cveStatus.Text = $"Получено записей: {cveRows.Count} · NVD: {nvdUpdated} · CISA: {kevUpdated} · серверное кеширование.";
         }
         cveControls.Children.Add(cveQuery); cveControls.Children.Add(refreshCves); cveControls.Children.Add(sourceFilter); cveControls.Children.Add(severityFilter);
         body.Children.Add(new TextBlock { Text = "Публичные CVE", FontSize = 21, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 14, 0, 5) });
@@ -423,15 +427,39 @@ public sealed class MainWindow : Window
         var iocProvider = new ComboBox { Width = 200 };
         iocProvider.Items.Add("URLhaus"); iocProvider.Items.Add("ThreatFox"); iocProvider.SelectedIndex = 0;
         var iocInput = new TextBox { PlaceholderText = "Публичный URL, SHA-256 или точный IOC", MaxLength = 2048, Width = 340 };
+        var iocTypeFilter = new ComboBox { Width = 180, PlaceholderText = "Тип угрозы" };
+        iocTypeFilter.Items.Add("Все типы угрозы"); iocTypeFilter.SelectedIndex = 0;
         var iocConsent = new CheckBox { Content = "Согласен отправить этот IOC выбранному внешнему источнику", Foreground = Brush("#FBBF24") };
         var iocResult = new TextBlock { Foreground = Brush("#CDD1DC"), TextWrapping = TextWrapping.Wrap };
+        var iocRows = new List<JsonElement>();
+        var iocCards = new StackPanel { Spacing = 6 };
+        void RenderIocRows()
+        {
+            iocCards.Children.Clear();
+            var selectedType = iocTypeFilter.SelectedItem?.ToString() ?? "Все типы угрозы";
+            var visibleRows = iocRows.Where(row =>
+            {
+                var value = row.TryGetProperty("threatType", out var threat) && threat.ValueKind == JsonValueKind.String ? threat.GetString() : null;
+                value ??= row.TryGetProperty("iocType", out var kind) && kind.ValueKind == JsonValueKind.String ? kind.GetString() : null;
+                return selectedType == "Все типы угрозы" || StringComparer.OrdinalIgnoreCase.Equals(selectedType, value);
+            }).Take(12);
+            foreach (var row in visibleRows)
+            {
+                var fields = new[] { "ioc", "iocType", "threatType", "malware", "confidence", "firstSeen", "lastSeen", "reference" }
+                    .Where(key => row.TryGetProperty(key, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                    .Select(key => $"{key}: {row.GetProperty(key).ToString()}");
+                iocCards.Children.Add(new Border { Background = Brush("#111218"), Padding = new Thickness(12), Child = new TextBlock { Text = string.Join("\n", fields), Foreground = Brush("#CDD1DC"), TextWrapping = TextWrapping.Wrap } });
+            }
+            if (iocRows.Count > 0 && iocCards.Children.Count == 0) iocCards.Children.Add(new TextBlock { Text = "Совпадений для выбранного типа нет.", Foreground = Brush("#AEB4C3") });
+        }
         body.Children.Add(new TextBlock { Text = "Проверка IOC", FontSize = 21, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 18, 0, 5) });
         var iocControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        iocControls.Children.Add(iocProvider); iocControls.Children.Add(iocInput); iocControls.Children.Add(Button("Искать", async () =>
+        iocControls.Children.Add(iocProvider); iocControls.Children.Add(iocInput); iocControls.Children.Add(iocTypeFilter); iocControls.Children.Add(Button("Искать", async () =>
         {
             if (iocConsent.IsChecked != true) { iocResult.Text = "Для отправки IOC сначала отметьте согласие."; return; }
             if (string.IsNullOrWhiteSpace(iocInput.Text)) { iocResult.Text = "Введите один публичный индикатор."; return; }
             iocResult.Text = "Отправка указанного IOC выбранному провайдеру…";
+            iocRows.Clear(); iocCards.Children.Clear(); iocTypeFilter.Items.Clear(); iocTypeFilter.Items.Add("Все типы угрозы"); iocTypeFilter.SelectedIndex = 0;
             try
             {
                 var provider = iocProvider.SelectedItem?.ToString();
@@ -441,10 +469,14 @@ public sealed class MainWindow : Window
                 var message = response.TryGetProperty("message", out var messageNode) ? messageNode.GetString() : null;
                 if (response.TryGetProperty("results", out var results) && results.ValueKind == JsonValueKind.Array)
                 {
-                    var lines = results.EnumerateArray().Take(12).Select(item => string.Join(" · ", new[] { "ioc", "iocType", "malware", "threatType", "confidence", "firstSeen", "lastSeen", "reference" }
-                        .Where(key => item.TryGetProperty(key, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
-                        .Select(key => $"{key}: {item.GetProperty(key).ToString()}"))).Where(x => x.Length > 0);
-                    iocResult.Text = $"{source} · {state}" + (message is null ? "" : "\n" + message) + "\n" + string.Join("\n", lines.DefaultIfEmpty("Совпадений нет."));
+                    iocRows.AddRange(results.EnumerateArray().Take(30).Select(item => item.Clone()));
+                    var types = iocRows.Select(row => row.TryGetProperty("threatType", out var threat) && threat.ValueKind == JsonValueKind.String ? threat.GetString() : null)
+                        .Concat(iocRows.Select(row => row.TryGetProperty("iocType", out var kind) && kind.ValueKind == JsonValueKind.String ? kind.GetString() : null))
+                        .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(value => value, StringComparer.OrdinalIgnoreCase);
+                    foreach (var type in types) iocTypeFilter.Items.Add(type);
+                    iocTypeFilter.SelectedIndex = 0;
+                    iocResult.Text = $"{source} · {state} · совпадений: {iocRows.Count}" + (message is null ? "" : "\n" + message);
+                    RenderIocRows();
                 }
                 else
                 {
@@ -457,7 +489,8 @@ public sealed class MainWindow : Window
             catch (Exception ex) { iocResult.Text = "Источник недоступен: " + Safe(ex.Message); }
             finally { iocConsent.IsChecked = false; }
         }));
-        body.Children.Add(iocControls); body.Children.Add(iocConsent); body.Children.Add(iocResult);
+        iocTypeFilter.SelectionChanged += (_, _) => RenderIocRows();
+        body.Children.Add(iocControls); body.Children.Add(iocConsent); body.Children.Add(iocResult); body.Children.Add(iocCards);
         Card("Передача данных", "Только после отдельного согласия указанный IP отправляется в RDAP, а IOC — в выбранный ThreatFox или URLhaus. Ключи источников остаются на сервере. Не вводите частные данные.");
 
         var countryAddress = new TextBox { PlaceholderText = "Публичный глобальный IP-адрес", MaxLength = 64, Width = 320 };
