@@ -241,6 +241,12 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       mainWindowSource.Contains("В избранное", StringComparison.Ordinal) &&
       mainWindowSource.Contains("i · Справка", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ShowToolHelpAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Выполняется… Максимальное время", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отменить выполнение", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CancellationTokenSource(TimeSpan.FromMinutes(2))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("arsenal:history-enabled", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История выключена и очищена", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SearchNvdAsync(input.Text, runToken)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Network Diagnostics", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Training Tools", StringComparison.Ordinal) &&
       mainWindowSource.Contains("academy.local", StringComparison.Ordinal) &&

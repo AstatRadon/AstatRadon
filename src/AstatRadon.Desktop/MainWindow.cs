@@ -1900,6 +1900,12 @@ public sealed class MainWindow : Window
         var authorization = new CheckBox { Content = "Подтверждаю, что владею целью или имею явное разрешение на сетевую проверку", Foreground = Brush("#FBBF24"), Visibility = Visibility.Collapsed };
         body.Children.Add(authorization);
         var output = new TextBox { PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; body.Children.Add(output);
+        var runProgress = new ProgressBar { IsIndeterminate = true, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 4) };
+        body.Children.Add(runProgress);
+        CancellationTokenSource? activeRun = null;
+        var cancelRun = Button("Отменить выполнение", () => activeRun?.Cancel());
+        cancelRun.Visibility = Visibility.Collapsed;
+        body.Children.Add(cancelRun);
         var resultActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 12) };
         resultActions.Children.Add(Button("Копировать результат", () =>
         {
@@ -2012,6 +2018,7 @@ public sealed class MainWindow : Window
         var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         var favorites = new HashSet<string>((await localStore.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
         var recent = (await localStore.GetSettingAsync("arsenal:recent") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var historyEnabled = string.Equals(await localStore.GetSettingAsync("arsenal:history-enabled"), "true", StringComparison.OrdinalIgnoreCase);
         string Key((string Label, string? Id, string State) item) => SelectedCategoryKey() + "::" + item.Label;
         string LegacyKey((string Label, string? Id, string State) item) => SelectedCategoryKey() + "::" + legacyToolLabels.GetValueOrDefault(item.Label, item.Label);
         bool IsFavorite((string Label, string? Id, string State) item) => favorites.Contains(Key(item)) || favorites.Contains(LegacyKey(item));
@@ -2163,6 +2170,7 @@ public sealed class MainWindow : Window
         UpdateToolStatus();
         runSelectedToolAsync = async () =>
         {
+            if (activeRun is not null) { status.Text = "Дождитесь завершения или отмените текущую операцию."; return; }
             if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) { status.Text = "Выберите инструмент из каталога."; return; }
             if (entry.Item2 is null) { status.Text = "Этот инструмент пока обозначен как " + (entry.Item3 == "API Required" ? "API Required." : "Coming Soon."); return; }
             if (entry.Item3 == "API Required") { status.Text = "Сохраните локальный ключ источника в Settings, чтобы использовать этот инструмент."; return; }
@@ -2177,6 +2185,11 @@ public sealed class MainWindow : Window
                 authorization.IsChecked = false;
             }
             if (entry.Item2 is "case.manager" or "research.notes" or "evidence.vault") { page = "Investigations"; RenderPage(); status.Text = entry.Item2 == "evidence.vault" ? "Локальный Evidence Vault: добавьте доказательство, чтобы сохранить копию и контрольную сумму." : "Открыты локальные кейсы и исследовательские заметки."; return; }
+            activeRun = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            var runToken = activeRun.Token;
+            runProgress.Visibility = Visibility.Visible;
+            cancelRun.Visibility = Visibility.Visible;
+            status.Text = "Выполняется… Максимальное время — 2 минуты.";
             try
             {
                 if (entry.Item2 == "password.generate")
@@ -2189,6 +2202,7 @@ public sealed class MainWindow : Window
                 {
                     var picker = new FileOpenPicker(); picker.FileTypeFilter.Add("*"); InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                     var file = await picker.PickSingleFileAsync(); if (file is null) return;
+                    runToken.ThrowIfCancellationRequested();
                     var fileInfo = new FileInfo(file.Path); if (fileInfo.Length > 100L * 1024 * 1024) throw new InvalidDataException("Для локального анализа поддерживаются файлы до 100 МиБ.");
                     var data = await File.ReadAllBytesAsync(file.Path); var hash = Convert.ToHexString(SHA256.HashData(data));
                     output.Text = entry.Item2 switch
@@ -2203,67 +2217,97 @@ public sealed class MainWindow : Window
                 {
                     var picker = new FileOpenPicker(); foreach (var extension in new[] { ".log", ".txt", ".csv" }) picker.FileTypeFilter.Add(extension);
                     InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this)); var file = await picker.PickSingleFileAsync(); if (file is null) return;
+                    runToken.ThrowIfCancellationRequested();
                     var info = new FileInfo(file.Path); if (info.Length > 5L * 1024 * 1024) throw new InvalidDataException("Лимит локального журнала — 5 МиБ.");
                     var text = await File.ReadAllTextAsync(file.Path); var lines = text.Split('\n');
                     static int Count(string source, string pattern) => Regex.Matches(source, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250)).Count;
                     output.Text = $"Локальный журнал: {file.Name}\nСтрок: {lines.Length:N0}\nРазмер: {info.Length:N0} байт\nCritical/Fatal: {Count(text, @"\b(critical|fatal|emergency|alert)\b")}\nErrors: {Count(text, @"\b(error|err|failed|failure)\b")}\nWarnings: {Count(text, @"\b(warn|warning)\b")}\nПустых строк: {lines.Count(string.IsNullOrWhiteSpace):N0}\nАнализ выполнялся локально. Содержимое и отдельные строки не показаны и не отправлены.";
                 }
                 else if (entry.Item2 == "cve.search")
-                    output.Text = await SearchNvdAsync(input.Text);
+                    output.Text = await SearchNvdAsync(input.Text, runToken);
                 else if (entry.Item2 == "rdap.lookup")
-                    output.Text = await SearchRdapAsync(input.Text);
+                    output.Text = await SearchRdapAsync(input.Text, runToken);
                 else if (entry.Item2 == "ripe.ip")
-                    output.Text = await SearchRipeNetworkAsync(input.Text);
+                    output.Text = await SearchRipeNetworkAsync(input.Text, runToken);
                 else if (entry.Item2 == "ripe.asn")
-                    output.Text = await SearchRipeAsnAsync(input.Text);
+                    output.Text = await SearchRipeAsnAsync(input.Text, runToken);
                 else if (entry.Item2 == "cert.search")
-                    output.Text = await SearchCertificatesAsync(input.Text);
+                    output.Text = await SearchCertificatesAsync(input.Text, runToken);
                 else if (entry.Item2 == "kev.feed")
-                    output.Text = await SearchCisaKevAsync(input.Text);
+                    output.Text = await SearchCisaKevAsync(input.Text, runToken);
                 else if (entry.Item2 == "threatfox.lookup")
-                    output.Text = await SearchThreatFoxAsync(input.Text);
+                    output.Text = await SearchThreatFoxAsync(input.Text, runToken);
                 else if (entry.Item2 == "urlhaus.lookup")
-                    output.Text = await SearchUrlhausAsync(input.Text);
+                    output.Text = await SearchUrlhausAsync(input.Text, runToken);
                 else if (entry.Item2 == "system.security.audit")
                     output.Text = await RunWindowsSecurityAuditAsync();
                 else if (entry.Item2 == "profile.lookup")
-                    output.Text = await ReadPublicProfileAsync(input.Text);
+                    output.Text = await ReadPublicProfileAsync(input.Text, runToken);
                 else if (entry.Item2 == "source.verify")
-                    output.Text = await VerifyPublicSourceAsync(input.Text);
+                    output.Text = await VerifyPublicSourceAsync(input.Text, runToken);
                 else if (entry.Item2 == "ping.monitor")
-                    output.Text = await PingMonitorAsync(input.Text);
+                    output.Text = await PingMonitorAsync(input.Text, runToken);
                 else if (entry.Item2 == "network.trace")
-                    output.Text = await TraceRouteAsync(input.Text);
+                    output.Text = await TraceRouteAsync(input.Text, runToken);
                 else if (entry.Item2 == "port.audit")
-                    output.Text = await AuthorizedPortAuditAsync(input.Text);
+                    output.Text = await AuthorizedPortAuditAsync(input.Text, runToken);
                 else if (entry.Item2 == "service.inspect")
-                    output.Text = await InspectAuthorizedServicesAsync(input.Text);
+                    output.Text = await InspectAuthorizedServicesAsync(input.Text, runToken);
                 else if (entry.Item2 == "http.inspect")
-                    output.Text = await App.Services.GetRequiredService<AuthorizedHttpHeaderChecker>().InspectAsync(input.Text);
+                    output.Text = await App.Services.GetRequiredService<AuthorizedHttpHeaderChecker>().InspectAsync(input.Text, runToken);
                 else if (entry.Item2 == "tls.inspect")
-                    output.Text = await App.Services.GetRequiredService<AuthorizedHttpHeaderChecker>().InspectTlsAsync(input.Text);
+                    output.Text = await App.Services.GetRequiredService<AuthorizedHttpHeaderChecker>().InspectTlsAsync(input.Text, runToken);
                 else if (entry.Item2 == "web.audit")
                 {
                     var checker = App.Services.GetRequiredService<AuthorizedHttpHeaderChecker>();
                     var scope = input.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                     if (scope.Length != 2) throw new ArgumentException("Укажите HTTPS URL и точный разрешённый hostname, каждый на отдельной строке.");
-                    var headers = await checker.InspectAsync(input.Text);
-                    var tls = await checker.InspectTlsAsync(scope[1] + "\n" + scope[1]);
+                    var headers = await checker.InspectAsync(input.Text, runToken);
+                    var tls = await checker.InspectTlsAsync(scope[1] + "\n" + scope[1], runToken);
                     output.Text = "HTTPS configuration · response headers\n" + headers + "\n\nTLS certificate\n" + tls;
                 }
                 else if (entry.Item2 is "system.info" or "system.processes" or "regex.test" or "timestamp.convert" or "dns.lookup" or "url.inspect" or "headers.inspect" or "cookies.inspect")
-                    output.Text = await Task.Run(() => RunLocalArsenal(entry.Item2, input.Text));
+                    output.Text = await Task.Run(() => RunLocalArsenal(entry.Item2, input.Text), runToken);
                 else
                 {
                     var source = entry.Item2 == "bytes" && string.IsNullOrWhiteSpace(input.Text) ? "32" : input.Text;
-                    output.Text = await Task.Run(() => ToolEngine.Execute(entry.Item2, source));
+                    output.Text = await Task.Run(() => ToolEngine.Execute(entry.Item2, source), runToken);
                 }
-                var key = Key(entry); recent.Remove(key); recent.Insert(0, key); if (recent.Count > 20) recent.RemoveRange(20, recent.Count - 20);
-                await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent));
+                runToken.ThrowIfCancellationRequested();
+                if (historyEnabled)
+                {
+                    var key = Key(entry); recent.Remove(key); recent.Insert(0, key); if (recent.Count > 20) recent.RemoveRange(20, recent.Count - 20);
+                    await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent));
+                }
                 status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
             }
+            catch (OperationCanceledException) { status.Text = "Операция отменена или превысила лимит времени. Незавершённый результат не сохранён."; }
             catch (Exception ex) { status.Text = "Ошибка: " + Safe(ex.Message); }
+            finally
+            {
+                runProgress.Visibility = Visibility.Collapsed;
+                cancelRun.Visibility = Visibility.Collapsed;
+                activeRun?.Dispose();
+                activeRun = null;
+            }
         };
+        Button? historyButton = null;
+        historyButton = Button("", async () =>
+        {
+            historyEnabled = !historyEnabled;
+            await localStore.SetSettingAsync("arsenal:history-enabled", historyEnabled ? "true" : "false");
+            if (!historyEnabled)
+            {
+                recent.Clear();
+                await localStore.SetSettingAsync("arsenal:recent", "");
+                status.Text = "История выключена и очищена. В ней были только названия инструментов; ввод и результаты не сохраняются.";
+            }
+            else status.Text = "Локальная история включена. Сохраняются только названия инструментов, без ввода и результатов.";
+            if (historyButton is { } historyToggle) historyToggle.Content = historyEnabled ? "История включена · очистить и выключить" : "История выключена · включить";
+            RefreshCatalog();
+        });
+        historyButton.Content = historyEnabled ? "История включена · очистить и выключить" : "История выключена · включить";
+        selector.Children.Add(historyButton);
         body.Children.Add(Button("Выполнить выбранный инструмент", () => runSelectedToolAsync()));
     }
 
@@ -2364,12 +2408,12 @@ try {
         return string.Join(Environment.NewLine, lines);
     }
 
-    private async Task<string> ReadPublicProfileAsync(string input)
+    private async Task<string> ReadPublicProfileAsync(string input, CancellationToken cancellationToken)
     {
         var username = input.Trim();
         if (username.Length is < 1 or > 40 || !Regex.IsMatch(username, @"\A[A-Za-z0-9_.-]+\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)))
             throw new ArgumentException("Введите точный username (1–40 символов: буквы, цифры, точка, дефис или подчёркивание).");
-        var profile = await api.GetProfileAsync(username);
+        var profile = await api.GetProfileAsync(username, cancellationToken);
         var lines = new List<string>
         {
             "Публичный профиль AstatRadon · серверные настройки приватности соблюдены",
@@ -2402,7 +2446,7 @@ try {
         return string.Join(Environment.NewLine, lines);
     }
 
-    private static async Task<string> VerifyPublicSourceAsync(string input)
+    private static async Task<string> VerifyPublicSourceAsync(string input, CancellationToken cancellationToken)
     {
         var rows = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (rows.Length != 2 || !Uri.TryCreate(rows[0], UriKind.Absolute, out var uri)
@@ -2411,16 +2455,16 @@ try {
             throw new ArgumentException("Укажите HTTPS URL на порту 443 и точный hostname на второй строке. Учётные данные и фрагменты URL запрещены.");
         if (!IsPublicLookupHost(uri.IdnHost)) throw new ArgumentException("Source Verification разрешает только публичные DNS-хосты и публичные IP-адреса.");
 
-        await SourceVerificationGate.WaitAsync();
+        await SourceVerificationGate.WaitAsync(cancellationToken);
         try
         {
             var delay = TimeSpan.FromSeconds(3) - (DateTimeOffset.UtcNow - lastSourceVerification);
-            if (delay > TimeSpan.Zero) await Task.Delay(delay);
+            if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken);
             lastSourceVerification = DateTimeOffset.UtcNow;
 
             IPAddress[] addresses = IPAddress.TryParse(uri.IdnHost, out var literal)
                 ? [literal]
-                : await Dns.GetHostAddressesAsync(uri.IdnHost).WaitAsync(TimeSpan.FromSeconds(4));
+                : await Dns.GetHostAddressesAsync(uri.IdnHost, cancellationToken);
             if (addresses.Length == 0 || addresses.Any(address => !IsPublicLookupHost(address.ToString())))
                 throw new InvalidOperationException("DNS вернул частный, локальный или зарезервированный адрес. Запрос отменён.");
             var pinnedAddress = addresses[0];
@@ -2453,7 +2497,7 @@ try {
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.UserAgent.ParseAdd("AstatRadon-Source-Verification/1.0");
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             var headers = new[] { "Strict-Transport-Security", "Content-Security-Policy", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy" }
                 .Select(name => new { name, present = response.Headers.Contains(name) || response.Content.Headers.Contains(name) });
             return JsonSerializer.Serialize(new
@@ -2476,7 +2520,7 @@ try {
         finally { SourceVerificationGate.Release(); }
     }
 
-    private static async Task<string> PingMonitorAsync(string input)
+    private static async Task<string> PingMonitorAsync(string input, CancellationToken cancellationToken)
     {
         var host = input.Trim();
         if (host.Length is < 1 or > 253 || host.Any(char.IsWhiteSpace)) throw new ArgumentException("Введите один IP-адрес или доменное имя.");
@@ -2487,7 +2531,7 @@ try {
         {
             try
             {
-                var reply = await ping.SendPingAsync(host, 1200, payload).WaitAsync(TimeSpan.FromSeconds(2));
+                var reply = await ping.SendPingAsync(host, TimeSpan.FromMilliseconds(1200), payload, null!, cancellationToken);
                 lines.Add(reply.Status == System.Net.NetworkInformation.IPStatus.Success
                     ? $"Проба {i}: {reply.Address} · {reply.RoundtripTime} мс"
                     : $"Проба {i}: {reply.Status}");
@@ -2498,7 +2542,7 @@ try {
         return $"Ping · {host} · 4 пробы, тайм-аут 1,2 с\n" + string.Join("\n", lines);
     }
 
-    private static async Task<string> TraceRouteAsync(string input)
+    private static async Task<string> TraceRouteAsync(string input, CancellationToken cancellationToken)
     {
         var host = input.Trim();
         if (host.Length is < 1 or > 253 || host.Any(char.IsWhiteSpace)) throw new ArgumentException("Введите один IP-адрес или доменное имя.");
@@ -2506,7 +2550,7 @@ try {
         if (IPAddress.TryParse(host, out var parsed)) address = parsed;
         else
         {
-            var resolved = await Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(4));
+            var resolved = await Dns.GetHostAddressesAsync(host, cancellationToken);
             address = resolved.FirstOrDefault(x => x.AddressFamily == AddressFamily.InterNetwork)
                 ?? throw new InvalidOperationException("Для traceroute сейчас поддерживаются IPv4 адреса; IPv4 для этого имени не найден.");
         }
@@ -2519,7 +2563,7 @@ try {
             var watch = Stopwatch.StartNew();
             try
             {
-                var reply = await ping.SendPingAsync(address, 1000, payload, new System.Net.NetworkInformation.PingOptions(ttl, true)).WaitAsync(TimeSpan.FromSeconds(2));
+                var reply = await ping.SendPingAsync(address, TimeSpan.FromMilliseconds(1000), payload, new System.Net.NetworkInformation.PingOptions(ttl, true), cancellationToken);
                 lines.Add(reply.Status == System.Net.NetworkInformation.IPStatus.TtlExpired
                     ? $"{ttl,2}  {reply.Address}  {watch.ElapsedMilliseconds} мс"
                     : reply.Status == System.Net.NetworkInformation.IPStatus.Success
@@ -2533,7 +2577,7 @@ try {
         return string.Join("\n", lines);
     }
 
-    private static async Task<string> AuthorizedPortAuditAsync(string input)
+    private static async Task<string> AuthorizedPortAuditAsync(string input, CancellationToken cancellationToken)
     {
         var lines = input.Split('\n', 2, StringSplitOptions.TrimEntries);
         if (lines.Length != 2) throw new ArgumentException("Первая строка — адрес цели, вторая — явный список портов через запятую (например: 22,80,443).");
@@ -2544,52 +2588,53 @@ try {
         if (ports.Length is < 1 or > 32 || ports.Any(p => p is < 1 or > 65535)) throw new ArgumentException("Разрешено указать от 1 до 32 явных TCP-портов (1–65535).");
         IPAddress[] addresses;
         if (IPAddress.TryParse(host, out var parsed)) addresses = [parsed];
-        else addresses = await Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(4));
+        else addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
         var address = addresses.FirstOrDefault(x => x.AddressFamily == AddressFamily.InterNetwork) ?? addresses.FirstOrDefault()
             ?? throw new InvalidOperationException("Имя не разрешилось в IP-адрес.");
         using var gate = new SemaphoreSlim(4, 4);
         var results = await Task.WhenAll(ports.Order().Select(async port =>
         {
-            await gate.WaitAsync();
+            await gate.WaitAsync(cancellationToken);
             try
             {
                 using var socket = new TcpClient(address.AddressFamily);
-                await socket.ConnectAsync(address, port).WaitAsync(TimeSpan.FromMilliseconds(900));
+                using var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                connectTimeout.CancelAfter(TimeSpan.FromMilliseconds(900));
+                await socket.ConnectAsync(address, port, connectTimeout.Token);
                 return $"TCP/{port}: открыт";
             }
-            catch (TimeoutException) { return $"TCP/{port}: тайм-аут / фильтрация"; }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return $"TCP/{port}: тайм-аут / фильтрация"; }
             catch (SocketException ex) { return $"TCP/{port}: {(ex.SocketErrorCode == SocketError.ConnectionRefused ? "закрыт" : "недоступен · " + ex.SocketErrorCode)}"; }
             finally { gate.Release(); }
         }));
         return $"Ограниченный TCP-аудит · {host} ({address}) · {ports.Length} указанных портов · запросы ограничены до 4 одновременно\n" + string.Join("\n", results);
     }
 
-    private static async Task<string> InspectAuthorizedServicesAsync(string input)
+    private static async Task<string> InspectAuthorizedServicesAsync(string input, CancellationToken cancellationToken)
     {
         var lines=input.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
         if(lines.Length!=2)throw new ArgumentException("Первая строка — hostname/IP, вторая — явные TCP-порты через запятую.");
         var host=lines[0];if(host.Length>253||host.Any(char.IsWhiteSpace))throw new ArgumentException("Некорректный hostname/IP.");
         var ports=lines[1].Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x=>int.TryParse(x,out var n)?n:0).Distinct().ToArray();
         if(ports.Length is <1 or >16||ports.Any(p=>p is <1 or >65535))throw new ArgumentException("Укажите от 1 до 16 явных TCP-портов.");
-        IPAddress[] addresses=IPAddress.TryParse(host,out var parsed)?[parsed]:await Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(4));
+        IPAddress[] addresses=IPAddress.TryParse(host,out var parsed)?[parsed]:await Dns.GetHostAddressesAsync(host, cancellationToken);
         var address=addresses.FirstOrDefault(x=>x.AddressFamily==AddressFamily.InterNetwork)??addresses.FirstOrDefault()??throw new InvalidOperationException("Имя не разрешилось в IP-адрес.");
-        var gate=new SemaphoreSlim(4,4);
+        using var gate=new SemaphoreSlim(4,4);
         var results=await Task.WhenAll(ports.Order().Select(async port=>
         {
-            await gate.WaitAsync();
+            await gate.WaitAsync(cancellationToken);
             try
             {
-                using var client=new TcpClient(address.AddressFamily);await client.ConnectAsync(address,port).WaitAsync(TimeSpan.FromMilliseconds(900));
-                using var timeout=new CancellationTokenSource(TimeSpan.FromMilliseconds(900));var buffer=new byte[512];
+                using var client=new TcpClient(address.AddressFamily);using var connectTimeout=CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);connectTimeout.CancelAfter(TimeSpan.FromMilliseconds(900));await client.ConnectAsync(address,port,connectTimeout.Token);
+                using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);timeout.CancelAfter(TimeSpan.FromMilliseconds(900));var buffer=new byte[512];
                 try{var read=await client.GetStream().ReadAsync(buffer.AsMemory(),timeout.Token);if(read==0)return $"TCP/{port}: соединено; сервер не прислал приветствие.";var banner=Encoding.ASCII.GetString(buffer,0,read);banner=new string(banner.Where(c=>c=='\t'||c=='\r'||c=='\n'||c>=32&&c<=126).Take(220).ToArray()).Trim();return $"TCP/{port}: соединено; начальный баннер: {(banner.Length==0?"нечитаемый/пустой":banner)}";}
-                catch(OperationCanceledException){return $"TCP/{port}: соединено; баннер не получен за 900 мс.";}
+                catch(OperationCanceledException) when (!cancellationToken.IsCancellationRequested){return $"TCP/{port}: соединено; баннер не получен за 900 мс.";}
                 catch(IOException){return $"TCP/{port}: соединено; баннер недоступен.";}
             }
-            catch(TimeoutException){return $"TCP/{port}: тайм-аут/фильтрация.";}
+            catch(OperationCanceledException) when (!cancellationToken.IsCancellationRequested){return $"TCP/{port}: тайм-аут/фильтрация.";}
             catch(SocketException ex){return $"TCP/{port}: {(ex.SocketErrorCode==SocketError.ConnectionRefused?"закрыт":"недоступен · "+ex.SocketErrorCode)}";}
             finally{gate.Release();}
         }));
-        gate.Dispose();
         return $"Service Inspector · {host} ({address}) · только явные порты · сетевые данные не отправлялись; выполнены TCP connect/read · проверка подтверждена владельцем/оператором\n"+string.Join("\n",results);
     }
 
@@ -2627,18 +2672,18 @@ try {
         return $"Схема: {uri.Scheme}\nХост: {uri.IdnHost}\nПорт: {uri.Port}\nПуть: {uri.AbsolutePath}\nПараметров запроса: {queryKeys.Length}\nИмена параметров: {(queryKeys.Length == 0 ? "нет" : string.Join(", ", queryKeys))}\nФрагмент: {(string.IsNullOrEmpty(uri.Fragment) ? "нет" : "присутствует")}\nУчетные данные в URL: {(string.IsNullOrEmpty(uri.UserInfo) ? "нет" : "есть — скрыты")}\nСетевой запрос не выполнялся; значения query не раскрываются.";
     }
 
-    private static async Task<byte[]> ReadBoundedContentAsync(HttpContent content, int maxBytes)
+    private static async Task<byte[]> ReadBoundedContentAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken = default)
     {
         if (content.Headers.ContentLength is long length && length > maxBytes) throw new InvalidDataException($"Ответ превышает {maxBytes / 1024 / 1024} МиБ.");
-        await using var source = await content.ReadAsStreamAsync();
+        await using var source = await content.ReadAsStreamAsync(cancellationToken);
         using var buffer = new MemoryStream(Math.Min(maxBytes, content.Headers.ContentLength is long size ? checked((int)size) : 32 * 1024));
         var chunk = new byte[32 * 1024];
         while (true)
         {
-            var read = await source.ReadAsync(chunk.AsMemory());
+            var read = await source.ReadAsync(chunk.AsMemory(), cancellationToken);
             if (read == 0) return buffer.ToArray();
             if (buffer.Length + read > maxBytes) throw new InvalidDataException($"Ответ превышает {maxBytes / 1024 / 1024} МиБ.");
-            await buffer.WriteAsync(chunk.AsMemory(0, read));
+            await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken);
         }
     }
 
@@ -2651,17 +2696,17 @@ try {
 
     private static string FormatIntelligenceResult(JsonElement result) => JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true });
 
-    private async Task<string> SearchRipeNetworkAsync(string input) => FormatIntelligenceResult(await api.LookupRipeIpAsync(input));
-    private async Task<string> SearchRipeAsnAsync(string input) => FormatIntelligenceResult(await api.LookupRipeAsnAsync(input));
-    private async Task<string> SearchRdapAsync(string input)
+    private async Task<string> SearchRipeNetworkAsync(string input, CancellationToken cancellationToken) => FormatIntelligenceResult(await api.LookupRipeIpAsync(input, cancellationToken));
+    private async Task<string> SearchRipeAsnAsync(string input, CancellationToken cancellationToken) => FormatIntelligenceResult(await api.LookupRipeAsnAsync(input, cancellationToken));
+    private async Task<string> SearchRdapAsync(string input, CancellationToken cancellationToken)
     {
         var domain = ValidatePublicDomain(input);
-        return FormatIntelligenceResult(await api.LookupRdapDomainAsync(domain));
+        return FormatIntelligenceResult(await api.LookupRdapDomainAsync(domain, cancellationToken));
     }
-    private static async Task<string> SearchCertificatesAsync(string input)
+    private static async Task<string> SearchCertificatesAsync(string input, CancellationToken cancellationToken)
     {
         var host=ValidatePublicDomain(input);using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(12)};client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " public-intelligence-client");
-        var query=Uri.EscapeDataString("%."+host);using var response=await client.GetAsync("https://crt.sh/?q="+query+"&output=json",HttpCompletionOption.ResponseHeadersRead);if(!response.IsSuccessStatusCode)throw new HttpRequestException("Certificate Transparency временно недоступен (HTTP "+(int)response.StatusCode+").");using var doc=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000));var lines=new List<string>();
+        var query=Uri.EscapeDataString("%."+host);using var response=await client.GetAsync("https://crt.sh/?q="+query+"&output=json",HttpCompletionOption.ResponseHeadersRead,cancellationToken);if(!response.IsSuccessStatusCode)throw new HttpRequestException("Certificate Transparency временно недоступен (HTTP "+(int)response.StatusCode+").");using var doc=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000,cancellationToken));var lines=new List<string>();
         foreach(var item in doc.RootElement.EnumerateArray().Take(200))
         {
             if(!item.TryGetProperty("name_value",out var namesNode)||namesNode.ValueKind!=JsonValueKind.String)continue;
@@ -2670,16 +2715,16 @@ try {
         }
         return lines.Count==0?$"crt.sh: сертификатов с DNS-именами для {host} не найдено.":$"Certificate Transparency · crt.sh · {host} · показаны до 50 записей{Environment.NewLine}{Environment.NewLine}"+string.Join(Environment.NewLine,lines)+Environment.NewLine+Environment.NewLine+"Выводит только DNS-имена; персональные контактные поля исключены.";
     }
-    private static async Task<string> SearchCisaKevAsync(string input)
+    private static async Task<string> SearchCisaKevAsync(string input, CancellationToken cancellationToken)
     {
         var query=input.Trim();if(query.Length>120||query.Any(char.IsControl))throw new ArgumentException("Поиск ограничен 120 символами.");
         using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(15)};client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " public-intelligence-client");
-        using var response=await client.GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",HttpCompletionOption.ResponseHeadersRead);if(!response.IsSuccessStatusCode)throw new HttpRequestException("Каталог CISA KEV недоступен (HTTP "+(int)response.StatusCode+").");using var json=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,5_000_000));if(!json.RootElement.TryGetProperty("vulnerabilities",out var rows))return "CISA KEV не вернул записи.";
+        using var response=await client.GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",HttpCompletionOption.ResponseHeadersRead,cancellationToken);if(!response.IsSuccessStatusCode)throw new HttpRequestException("Каталог CISA KEV недоступен (HTTP "+(int)response.StatusCode+").");using var json=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,5_000_000,cancellationToken));if(!json.RootElement.TryGetProperty("vulnerabilities",out var rows))return "CISA KEV не вернул записи.";
         static string Read(JsonElement item,string name)=>item.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?value.GetString()??"":"";
         var results=rows.EnumerateArray().Where(x=>query.Length==0||new[]{"cveID","vendorProject","product","vulnerabilityName","shortDescription"}.Any(field=>Read(x,field).Contains(query,StringComparison.OrdinalIgnoreCase))).OrderByDescending(x=>Read(x,"dateAdded"),StringComparer.Ordinal).Take(25).Select(x=>$"{Read(x,"cveID")} · {Read(x,"dateAdded")} · {Read(x,"vendorProject")} / {Read(x,"product")}{Environment.NewLine}{Read(x,"shortDescription")}{Environment.NewLine}Ransomware campaign: {Read(x,"knownRansomwareCampaignUse")} · remediation due: {Read(x,"dueDate")}").ToArray();
         return results.Length==0?"CISA KEV: совпадений нет.":$"CISA Known Exploited Vulnerabilities · {results.Length} записей{Environment.NewLine}{Environment.NewLine}"+string.Join(Environment.NewLine+Environment.NewLine,results);
     }
-    private static async Task<string> SearchThreatFoxAsync(string input)
+    private static async Task<string> SearchThreatFoxAsync(string input, CancellationToken cancellationToken)
     {
         var query = input.Trim();
         if (query.Length is < 3 or > 512 || query.Any(char.IsControl)) throw new ArgumentException("Введите один URL, IP, домен или хэш длиной до 512 символов.");
@@ -2690,7 +2735,7 @@ try {
         request.Headers.Add("Auth-Key", key);
         request.Headers.UserAgent.ParseAdd(ProductUserAgent + " (ThreatFox IOC lookup)");
         request.Content = new StringContent(body, Encoding.UTF8, "application/json");
-        var (code, bytes) = await SendAbuseChAsync(request);
+        var (code, bytes) = await SendAbuseChAsync(request, cancellationToken);
         if (code is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new InvalidOperationException("ThreatFox отклонил ключ. Проверьте сохранённый Auth-Key.");
         if ((int)code is < 200 or >= 300) throw new HttpRequestException($"ThreatFox недоступен (HTTP {(int)code}).");
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 48 });
@@ -2703,7 +2748,7 @@ try {
         return $"Источник: ThreatFox · совпадений: {data.GetArrayLength()}\nСверьте тип IOC и дату наблюдения перед выводами.\n\n" + string.Join("\n", records);
     }
 
-    private static async Task<string> SearchUrlhausAsync(string input)
+    private static async Task<string> SearchUrlhausAsync(string input, CancellationToken cancellationToken)
     {
         var query = input.Trim();
         if (query.Length is < 8 or > 2048 || query.Any(char.IsControl)) throw new ArgumentException("Введите URL (до 2048 символов) или SHA-256 хэш.");
@@ -2725,7 +2770,7 @@ try {
         request.Headers.Add("Auth-Key", key);
         request.Headers.UserAgent.ParseAdd(ProductUserAgent + " (URLhaus IOC lookup)");
         request.Content = new FormUrlEncodedContent(new Dictionary<string, string> { [field] = value });
-        var (code, bytes) = await SendAbuseChAsync(request);
+        var (code, bytes) = await SendAbuseChAsync(request, cancellationToken);
         if (code is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new InvalidOperationException("URLhaus отклонил ключ. Проверьте сохранённый Auth-Key.");
         if ((int)code is < 200 or >= 300) throw new HttpRequestException($"URLhaus недоступен (HTTP {(int)code}).");
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 48 });
@@ -2758,22 +2803,22 @@ try {
             && !(v4[0] == 203 && v4[1] == 0 && v4[2] == 113);
     }
 
-    private static async Task<(HttpStatusCode Status, byte[] Body)> SendAbuseChAsync(HttpRequestMessage request)
+    private static async Task<(HttpStatusCode Status, byte[] Body)> SendAbuseChAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        await AbuseChRequestGate.WaitAsync();
+        await AbuseChRequestGate.WaitAsync(cancellationToken);
         try
         {
             var delay = TimeSpan.FromSeconds(2) - (DateTimeOffset.UtcNow - lastAbuseChRequest);
-            if (delay > TimeSpan.Zero) await Task.Delay(delay);
+            if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken);
             lastAbuseChRequest = DateTimeOffset.UtcNow;
             using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromSeconds(15) };
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
-            return (response.StatusCode, await ReadBoundedContentAsync(response.Content, 2_000_000));
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            return (response.StatusCode, await ReadBoundedContentAsync(response.Content, 2_000_000, cancellationToken));
         }
         finally { AbuseChRequestGate.Release(); }
     }
 
-    private static async Task<string> SearchNvdAsync(string input)
+    private static async Task<string> SearchNvdAsync(string input, CancellationToken cancellationToken)
     {
         var query = input.Trim();
         if (query.Length is < 3 or > 120 || query.Any(char.IsControl)) throw new ArgumentException("Введите CVE ID или поисковую фразу длиной 3–120 символов.");
@@ -2782,9 +2827,9 @@ try {
         var parameter = Regex.IsMatch(query, "^CVE-\\d{4}-\\d{4,}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
             ? "cveId=" + Uri.EscapeDataString(query.ToUpperInvariant())
             : "keywordSearch=" + Uri.EscapeDataString(query) + "&resultsPerPage=8";
-        using var response = await client.GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?" + parameter,HttpCompletionOption.ResponseHeadersRead);
+        using var response = await client.GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?" + parameter,HttpCompletionOption.ResponseHeadersRead,cancellationToken);
         response.EnsureSuccessStatusCode();
-        using var json = JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000),new JsonDocumentOptions { MaxDepth = 48 });
+        using var json = JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000,cancellationToken),new JsonDocumentOptions { MaxDepth = 48 });
         if (!json.RootElement.TryGetProperty("vulnerabilities", out var vulnerabilities)) return "NVD не вернул список уязвимостей.";
         var results = new List<string>();
         foreach (var item in vulnerabilities.EnumerateArray().Take(8))
