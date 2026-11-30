@@ -1531,6 +1531,17 @@ public sealed class MainWindow : Window
             if (!string.IsNullOrWhiteSpace(p.Specialization)) Card("Специализация", p.Specialization);
             if (!string.IsNullOrWhiteSpace(p.About)) Card("О себе", p.About);
             TagLine("Навыки", p.Skills, "#FF4D0D"); TagLine("Языки программирования", p.Languages, "#22D3EE"); TagLine("Операционные системы", p.OperatingSystems, "#38BDF8"); TagLine("Профессиональные интересы", p.Interests, "#A78BFA");
+            if (Uri.TryCreate(p.Github, UriKind.Absolute, out var githubUri) && githubUri.Scheme == Uri.UriSchemeHttps && githubUri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(githubUri.UserInfo))
+            {
+                Card("GitHub", "Публичная ссылка владельца профиля.");
+                body.Children.Add(new HyperlinkButton { Content = p.Github, NavigateUri = githubUri, HorizontalAlignment = HorizontalAlignment.Left });
+            }
+            var safeLinks = (p.CustomLinks ?? []).Where(value => Uri.TryCreate(value, UriKind.Absolute, out var linkUri) && linkUri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(linkUri.UserInfo)).Take(5).ToArray();
+            if (safeLinks.Length > 0)
+            {
+                Card("Пользовательские ссылки", "Ссылки, добавленные владельцем профиля.");
+                foreach (var link in safeLinks) body.Children.Add(new HyperlinkButton { Content = link, NavigateUri = new Uri(link), HorizontalAlignment = HorizontalAlignment.Left });
+            }
             if (string.Equals(p.Username, vm.UserName, StringComparison.OrdinalIgnoreCase))
             {
                 body.Children.Add(Button("Редактировать публичный профиль", async () => await EditProfile(p)));
@@ -1604,6 +1615,7 @@ public sealed class MainWindow : Window
         var systems = AddField("Операционные системы · через запятую", string.Join(", ", p.OperatingSystems ?? []));
         var interests = AddField("Профессиональные интересы · через запятую", string.Join(", ", p.Interests ?? []));
         var github = AddField("Личный GitHub URL", p.Github);
+        var customLinks = AddField("Дополнительные ссылки · до пяти HTTPS-адресов, по одному на строку", string.Join(Environment.NewLine, p.CustomLinks ?? []), true);
         var experience = AddField("Опыт", p.Experience, true);
 
         fields.Children.Add(new TextBlock { Text = "Публичная видимость", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#FF7040"), Margin = new Thickness(0, 8, 0, 0) });
@@ -1617,6 +1629,7 @@ public sealed class MainWindow : Window
             ["operatingSystems"] = new() { Content = "Операционные системы", IsChecked = visibility.GetValueOrDefault("operatingSystems") },
             ["interests"] = new() { Content = "Профессиональные интересы", IsChecked = visibility.GetValueOrDefault("interests") },
             ["github"] = new() { Content = "GitHub", IsChecked = visibility.GetValueOrDefault("github") },
+            ["customLinks"] = new() { Content = "Дополнительные ссылки", IsChecked = visibility.GetValueOrDefault("customLinks") },
             ["experience"] = new() { Content = "Опыт", IsChecked = visibility.GetValueOrDefault("experience") },
             ["avatar"] = new() { Content = "Аватар", IsChecked = visibility.GetValueOrDefault("avatar") },
             ["banner"] = new() { Content = "Баннер", IsChecked = visibility.GetValueOrDefault("banner") },
@@ -1671,7 +1684,8 @@ public sealed class MainWindow : Window
             await api.UpdateProfileAsync(new ProfileWriteRequest(
                 display.Text, about.Text, specialization.Text, Split(skills.Text), Split(languages.Text),
                 Split(systems.Text), Split(interests.Text), github.Text, experience.Text,
-                p.AvatarData, visibility, p.BannerData, featuredAchievements));
+                p.AvatarData, visibility, p.BannerData, featuredAchievements,
+                customLinks.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).ToArray()));
             status.Text = "Профиль и настройки видимости сохранены.";
             RenderPage();
         }
@@ -1684,7 +1698,7 @@ public sealed class MainWindow : Window
         {
             var data = await PickProfileImageAsync(banner ? 1_000_000 : 360_000);
             if (data is null) return;
-            await api.UpdateProfileAsync(new ProfileWriteRequest(p.DisplayName, p.About, p.Specialization, p.Skills, p.Languages, p.OperatingSystems, p.Interests, p.Github, p.Experience, banner ? p.AvatarData : data, p.Visibility ?? new Dictionary<string, bool>(), banner ? data : p.BannerData));
+            await api.UpdateProfileAsync(new ProfileWriteRequest(p.DisplayName, p.About, p.Specialization, p.Skills, p.Languages, p.OperatingSystems, p.Interests, p.Github, p.Experience, banner ? p.AvatarData : data, p.Visibility ?? new Dictionary<string, bool>(), banner ? data : p.BannerData, p.FeaturedAchievements, p.CustomLinks));
             status.Text = banner ? "Баннер профиля обновлён" : "Аватар профиля обновлён"; RenderPage();
         }
         catch (Exception ex) { status.Text = "Изображение профиля: " + Safe(ex.Message); }
@@ -1702,7 +1716,7 @@ public sealed class MainWindow : Window
         if (answer != ContentDialogResult.Primary) return;
         try
         {
-            await api.UpdateProfileAsync(new ProfileWriteRequest(p.DisplayName, p.About, p.Specialization, p.Skills, p.Languages, p.OperatingSystems, p.Interests, p.Github, p.Experience, banner ? p.AvatarData : null, p.Visibility ?? new Dictionary<string, bool>(), banner ? null : p.BannerData));
+            await api.UpdateProfileAsync(new ProfileWriteRequest(p.DisplayName, p.About, p.Specialization, p.Skills, p.Languages, p.OperatingSystems, p.Interests, p.Github, p.Experience, banner ? p.AvatarData : null, p.Visibility ?? new Dictionary<string, bool>(), banner ? null : p.BannerData, p.FeaturedAchievements, p.CustomLinks));
             status.Text = banner ? "Баннер удалён из общего профиля" : "Аватар удалён из общего профиля";
             RenderPage();
         }

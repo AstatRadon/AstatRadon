@@ -285,6 +285,7 @@ if (args.Contains("--migrate"))
             updated_at timestamptz NOT NULL DEFAULT now());
         ALTER TABLE astatradon.profiles ADD COLUMN IF NOT EXISTS banner_data text;
         ALTER TABLE astatradon.profiles ADD COLUMN IF NOT EXISTS featured_achievements jsonb NOT NULL DEFAULT '[]'::jsonb;
+        ALTER TABLE astatradon.profiles ADD COLUMN IF NOT EXISTS custom_links jsonb NOT NULL DEFAULT '[]'::jsonb;
         ALTER TABLE astatradon.profiles ALTER COLUMN visibility SET DEFAULT '{"about":true,"specialization":true,"skills":true,"languages":true,"operatingSystems":true,"interests":true,"github":true,"experience":true,"avatar":true,"banner":true,"achievements":true}'::jsonb;
         UPDATE astatradon.profiles SET visibility=visibility || '{"achievements":true}'::jsonb WHERE NOT (visibility ? 'achievements');
         CREATE TABLE IF NOT EXISTS astatradon.chat_channels (

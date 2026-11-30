@@ -106,6 +106,13 @@ Check(mainWindowSource.Contains("featuredControls", StringComparison.Ordinal) &&
       communityEndpointsSource.Contains("featured_achievements", StringComparison.Ordinal) &&
       communityEndpointsSource.Contains("earnedCodes.Contains", StringComparison.Ordinal),
     "Profile owners can select up to three earned public badges and the API filters selections against earned state");
+Check(mainWindowSource.Contains("customLinks.Text.Split", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new HyperlinkButton", StringComparison.Ordinal) &&
+      communityClientSource.Contains("string[]? CustomLinks", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("SafePublicLink", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("show(\"customLinks\")", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("custom_links=COALESCE", StringComparison.Ordinal),
+    "Profile links are owner-editable, HTTPS-only, privacy-gated, and preserved for older clients");
 var serverSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
 Check(serverSource.Contains("new AccountCapabilities(", StringComparison.Ordinal) &&
