@@ -390,22 +390,25 @@ internal static class CommunityEndpoints
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(!ValidProfile(request))return Results.BadRequest(new{message="Некорректные поля профиля."});
             await using var cmd=db.CreateCommand("""
-                INSERT INTO astatradon.profiles(account,display_name,about,specialization,skills,languages,operating_systems,interests,github_url,experience,avatar_data,banner_data,visibility,updated_at)
-                VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13::jsonb,now())
+                INSERT INTO astatradon.profiles AS current_profile(account,display_name,about,specialization,skills,languages,operating_systems,interests,github_url,experience,avatar_data,banner_data,visibility,featured_achievements,updated_at)
+                VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13::jsonb,COALESCE($14::jsonb,'[]'::jsonb),now())
                 ON CONFLICT(account) DO UPDATE SET display_name=excluded.display_name,about=excluded.about,specialization=excluded.specialization,
                 skills=excluded.skills,languages=excluded.languages,operating_systems=excluded.operating_systems,interests=excluded.interests,
-                github_url=excluded.github_url,experience=excluded.experience,avatar_data=excluded.avatar_data,banner_data=excluded.banner_data,visibility=excluded.visibility,updated_at=now()
+                github_url=excluded.github_url,experience=excluded.experience,avatar_data=excluded.avatar_data,banner_data=excluded.banner_data,visibility=excluded.visibility,
+                featured_achievements=COALESCE($14::jsonb,current_profile.featured_achievements),updated_at=now()
                 """);
             cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue((object?)Clean(request.DisplayName)??DBNull.Value);cmd.Parameters.AddWithValue((object?)Clean(request.About)??DBNull.Value);
             cmd.Parameters.AddWithValue((object?)Clean(request.Specialization)??DBNull.Value);cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Skills??[]));cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Languages??[]));
             cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.OperatingSystems??[]));cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Interests??[]));cmd.Parameters.AddWithValue((object?)request.GitHubUrl??DBNull.Value);
             cmd.Parameters.AddWithValue((object?)Clean(request.Experience)??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.AvatarData??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.BannerData??DBNull.Value);cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Visibility??new Dictionary<string,bool>()));
+            cmd.Parameters.AddWithValue((object?)(request.FeaturedAchievements is null ? null : JsonSerializer.Serialize(request.FeaturedAchievements))??DBNull.Value);
             await cmd.ExecuteNonQueryAsync(ct);return Results.NoContent();
         });
         app.MapGet("/profiles/{username}",async(string username,HttpContext ctx,CancellationToken ct)=>
         {
             ctx.Response.Headers.CacheControl="no-store";ctx.Response.Headers.XContentTypeOptions="nosniff";
             if(db is null)return Results.StatusCode(503);
+            var requester=await Actor(db,ctx,ct);
             await using var cmd=db.CreateCommand("""
                 SELECT a.name,a.public_id,a.role,a.created_at,p.display_name,p.about,p.specialization,p.skills,p.languages,p.operating_systems,p.interests,p.github_url,p.experience,p.avatar_data,p.visibility,p.banner_data,a.xp,
                        COALESCE((SELECT jsonb_agg(jsonb_build_object('code',b.code,'earnedAt',b.earned_at) ORDER BY b.earned_at) FROM astatradon.achievements b WHERE b.account=a.id),'[]'::jsonb),a.id
@@ -414,8 +417,8 @@ internal static class CommunityEndpoints
             using var visibility=JsonDocument.Parse(rd.IsDBNull(14)?"{}":rd.GetString(14));bool show(string key)=>visibility.RootElement.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.True;
             string? optional(int index,string key)=>show(key)&&!rd.IsDBNull(index)?rd.GetString(index):null;
             JsonElement? json(int index,string key)=>show(key)&&!rd.IsDBNull(index)?JsonDocument.Parse(rd.GetString(index)).RootElement.Clone():null;
-            var createdAt=rd.GetDateTime(3);var profileId=rd.GetGuid(18);var achievements=new List<(string Code,DateTimeOffset EarnedAt)>();
-            if(show("achievements")&&!rd.IsDBNull(17))
+            var createdAt=rd.GetDateTime(3);var profileId=rd.GetGuid(18);var isSelf=requester?.Id==profileId;var canViewAchievements=show("achievements")||isSelf;var achievements=new List<(string Code,DateTimeOffset EarnedAt)>();
+            if(canViewAchievements&&!rd.IsDBNull(17))
             {
                 using var badges=JsonDocument.Parse(rd.GetString(17));
                 foreach(var badge in badges.RootElement.EnumerateArray())if(badge.TryGetProperty("code",out var code)&&code.GetString() is string key&&badge.TryGetProperty("earnedAt",out var earned))achievements.Add((key,earned.GetDateTimeOffset()));
@@ -423,7 +426,7 @@ internal static class CommunityEndpoints
                 if(createdAt<=DateTime.UtcNow.AddDays(-365))achievements.Add(("astat_veteran",new DateTimeOffset(createdAt.ToUniversalTime()).AddDays(365)));
             }
             var publicAchievements=achievements.Where(b=>AchievementProgression.Catalog.ContainsKey(b.Code)).GroupBy(b=>b.Code,StringComparer.Ordinal).Select(g=>g.First()).OrderBy(b=>b.EarnedAt).Select(b=>new{code=b.Code,title=AchievementProgression.Catalog[b.Code].Title,description=AchievementProgression.Catalog[b.Code].Description,category=AchievementProgression.Catalog[b.Code].Category,rarity=AchievementProgression.Catalog[b.Code].Rarity,icon=AchievementProgression.Catalog[b.Code].Icon,earnedAt=b.EarnedAt}).ToArray();
-            var publicXp=show("achievements")?rd.GetInt64(16):(long?)null;var publicLevel=publicXp is long value?1+(int)(value/100):(int?)null;
+            var publicXp=canViewAchievements?rd.GetInt64(16):(long?)null;var publicLevel=publicXp is long value?1+(int)(value/100):(int?)null;
             var publicName=rd.GetString(0);var astatId=rd.GetInt64(1);var role=rd.GetString(2);var displayName=rd.IsDBNull(4)?null:rd.GetString(4);
             var about=optional(5,"about");var specialization=optional(6,"specialization");var skills=json(7,"skills");var languages=json(8,"languages");var systems=json(9,"operatingSystems");var interests=json(10,"interests");var github=optional(11,"github");var experience=optional(12,"experience");var avatar=show("avatar")&&!rd.IsDBNull(13)?rd.GetString(13):null;var banner=show("banner")&&!rd.IsDBNull(15)?rd.GetString(15):null;
             var publicVisibility=visibility.RootElement.Clone();await rd.DisposeAsync();
@@ -444,7 +447,19 @@ internal static class CommunityEndpoints
                 while(await activityReader.ReadAsync(ct))entries.Add(new{kind=activityReader.GetString(0),title=activityReader.GetString(1),category=activityReader.GetString(2),createdAt=activityReader.GetDateTime(3),topicId=activityReader.GetInt64(4)});
                 activity=entries;
             }
-            return Results.Ok(new {username=publicName,astatId,role,createdAt,displayName,about,specialization,skills,languages,operatingSystems=systems,interests,github,experience,avatarData=avatar,visibility=publicVisibility,bannerData=banner,xp=publicXp,level=publicLevel,rank=publicLevel is int level?RankForLevel(level):null,achievements=show("achievements")?publicAchievements:null,activity});
+            string[] featured=[];
+            if(canViewAchievements)
+            {
+                await using var featuredCmd=db.CreateCommand("SELECT featured_achievements FROM astatradon.profiles WHERE account=$1");featuredCmd.Parameters.AddWithValue(profileId);
+                var featuredJson=await featuredCmd.ExecuteScalarAsync(ct) as string;
+                if(!string.IsNullOrWhiteSpace(featuredJson))
+                {
+                    using var selected=JsonDocument.Parse(featuredJson);
+                    var earnedCodes=publicAchievements.Select(b=>(string)b.code).ToHashSet(StringComparer.Ordinal);
+                    featured=selected.RootElement.ValueKind==JsonValueKind.Array?selected.RootElement.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String&&earnedCodes.Contains(x.GetString()!)).Select(x=>x.GetString()!).Distinct(StringComparer.Ordinal).Take(3).ToArray():[];
+                }
+            }
+            return Results.Ok(new {username=publicName,astatId,role,createdAt,displayName,about,specialization,skills,languages,operatingSystems=systems,interests,github,experience,avatarData=avatar,visibility=publicVisibility,bannerData=banner,xp=publicXp,level=publicLevel,rank=publicLevel is int level?RankForLevel(level):null,achievements=canViewAchievements?publicAchievements:null,featuredAchievements=featured,activity});
         });
         app.MapGet("/dispatch/public",async(CancellationToken ct)=>
         {
@@ -810,6 +825,7 @@ internal static class CommunityEndpoints
     }
     private static bool SafeGitHub(string? value)=>string.IsNullOrWhiteSpace(value)||(Uri.TryCreate(value,UriKind.Absolute,out var u)&&u.Scheme=="https"&&u.Host.Equals("github.com",StringComparison.OrdinalIgnoreCase)&&string.IsNullOrEmpty(u.UserInfo)&&string.IsNullOrEmpty(u.Query)&&string.IsNullOrEmpty(u.Fragment)&&u.AbsolutePath.Split('/',StringSplitOptions.RemoveEmptyEntries).Length>=2);
     private static bool ValidProfile(ProfileUpdateRequest p)=>OptionalLength(p.DisplayName,60)&&OptionalLength(p.About,500)&&OptionalLength(p.Specialization,100)&&OptionalLength(p.Experience,80)&&OptionalLength(p.GitHubUrl,300)&&SafeGitHub(p.GitHubUrl)&&
+        (p.FeaturedAchievements is null||(p.FeaturedAchievements.Length<=3&&p.FeaturedAchievements.Distinct(StringComparer.Ordinal).Count()==p.FeaturedAchievements.Length&&p.FeaturedAchievements.All(code=>AchievementProgression.Catalog.ContainsKey(code))))&&
         (p.Skills??[]).Length<=30&&(p.Languages??[]).Length<=30&&(p.OperatingSystems??[]).Length<=20&&(p.Interests??[]).Length<=30&&(p.Skills??[]).Concat(p.Languages??[]).Concat(p.OperatingSystems??[]).Concat(p.Interests??[]).All(s=>s is not null&&s.Length<=60&&!s.Any(char.IsControl))&&
         ValidImageData(p.AvatarData,512_000)&&ValidImageData(p.BannerData,1_400_000);
     private static bool ValidImageData(string? value,int max)
@@ -864,7 +880,7 @@ internal sealed record PinRequest(bool Pinned);
 internal sealed record ReportRequest(string? Reason);
 internal sealed record NewsRequest(string? Title,string? Summary,string? Body,string Category,string? ImageUrl,string? AppVersion,bool Pinned=false);
 internal sealed record ChannelPolicyRequest(string? PostMode,string[]? AllowedRoles);
-internal sealed record ProfileUpdateRequest(string? DisplayName,string? About,string? Specialization,string[]? Skills,string[]? Languages,string[]? OperatingSystems,string[]? Interests,string? GitHubUrl,string? Experience,string? AvatarData,Dictionary<string,bool>? Visibility,string? BannerData=null);
+internal sealed record ProfileUpdateRequest(string? DisplayName,string? About,string? Specialization,string[]? Skills,string[]? Languages,string[]? OperatingSystems,string[]? Interests,string? GitHubUrl,string? Experience,string? AvatarData,Dictionary<string,bool>? Visibility,string? BannerData=null,string[]? FeaturedAchievements=null);
 internal sealed record SupportTicketRequest(string Category,string? Subject,string? Body);
 internal sealed record SupportMessageRequest(string? Body);
 internal sealed record SupportAttachmentRequest(string? FileName,string? ContentBase64);

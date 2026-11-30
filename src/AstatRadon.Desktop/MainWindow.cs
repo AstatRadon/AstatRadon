@@ -1559,8 +1559,8 @@ public sealed class MainWindow : Window
             content.Children.Add(new TextBlock { Text = RoleCatalog.RussianName(profile.Role), Foreground = Brush(RoleCatalog.Color(profile.Role)) });
             if (profile.Level is int level) content.Children.Add(new TextBlock { Text = $"{profile.Rank ?? "Recruit"} · уровень {level} · {profile.Xp ?? 0} XP", Foreground = Brush(UiTokens.Text) });
             if (!string.IsNullOrWhiteSpace(profile.About)) content.Children.Add(new TextBlock { Text = profile.About, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text), MaxLines = 5 });
-            if (profile.Achievements is { Length: > 0 })
-                foreach (var badge in profile.Achievements.Take(3)) content.Children.Add(new TextBlock { Text = $"⬡ {badge.Title} · {badge.Rarity}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Accent) });
+            if (profile.Achievements is { Length: > 0 } && profile.FeaturedAchievements is { Length: > 0 })
+                foreach (var badge in profile.Achievements.Where(b => profile.FeaturedAchievements.Contains(b.Code)).Take(3)) content.Children.Add(new TextBlock { Text = $"⬡ {badge.Title} · {badge.Rarity}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Accent) });
 
             var dialog = new ContentDialog
             {
@@ -1637,6 +1637,22 @@ public sealed class MainWindow : Window
         }
         fields.Children.Add(visibilityGrid);
 
+        fields.Children.Add(new TextBlock { Text = "Значки в компактной карточке", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.Accent), Margin = new Thickness(0, 8, 0, 0) });
+        fields.Children.Add(new TextBlock { Text = "Выберите до трёх полученных достижений. Они появятся в компактной карточке, только если включена публичная видимость достижений.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+        var selectedFeatured = (p.FeaturedAchievements ?? []).ToHashSet(StringComparer.Ordinal);
+        var featuredControls = new List<CheckBox>();
+        foreach (var badge in p.Achievements ?? [])
+        {
+            var check = new CheckBox { Content = $"{badge.Title} · {badge.Rarity}", Tag = badge.Code, IsChecked = selectedFeatured.Contains(badge.Code) };
+            check.Checked += (_, _) =>
+            {
+                var checkedControls = featuredControls.Where(x => x.IsChecked == true).ToArray();
+                if (checkedControls.Length > 3) { check.IsChecked = false; status.Text = "В компактной карточке можно показать не более трёх достижений."; }
+            };
+            featuredControls.Add(check);
+            fields.Children.Add(check);
+        }
+
         var dialog = new ContentDialog
         {
             Title = "Редактирование ASTAT Identity",
@@ -1649,12 +1665,13 @@ public sealed class MainWindow : Window
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
 
         foreach (var (key, control) in visibilityControls) visibility[key] = control.IsChecked == true;
+        var featuredAchievements = featuredControls.Where(x => x.IsChecked == true).Select(x => x.Tag as string).Where(x => !string.IsNullOrWhiteSpace(x)).Cast<string>().Take(3).ToArray();
         try
         {
             await api.UpdateProfileAsync(new ProfileWriteRequest(
                 display.Text, about.Text, specialization.Text, Split(skills.Text), Split(languages.Text),
                 Split(systems.Text), Split(interests.Text), github.Text, experience.Text,
-                p.AvatarData, visibility, p.BannerData));
+                p.AvatarData, visibility, p.BannerData, featuredAchievements));
             status.Text = "Профиль и настройки видимости сохранены.";
             RenderPage();
         }

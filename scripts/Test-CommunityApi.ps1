@@ -362,11 +362,18 @@ try {
     if(@($rankBoard).username -notcontains $username){throw 'Rank leaderboard omitted the public account.'};Write-Output 'PASS privacy-aware Rank leaderboard'
     $publicProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
     if($publicProfile.xp -ne 1000 -or $publicProfile.level -ne 11 -or $publicProfile.rank -ne 'Operator' -or @($publicProfile.achievements).Count -ne @($finalProgress.achievements).Count -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile progression and email privacy'
+    $featuredProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{achievements=$true};featuredAchievements=@('investigator','first_trace')}|ConvertTo-Json -Depth 6
+    $savedFeatured=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $featuredProfile
+    Assert-Status $savedFeatured 204 'Featured achievement profile save'
+    $featuredPublic=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
+    if(@($featuredPublic.featuredAchievements).Count -ne 2 -or @($featuredPublic.featuredAchievements) -cnotcontains 'investigator' -or @($featuredPublic.featuredAchievements) -cnotcontains 'first_trace'){throw 'Profile did not expose the selected earned achievements.'};Write-Output 'PASS selected earned achievements are returned for profile cards'
     $privateProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{achievements=$false}}|ConvertTo-Json -Depth 6
     $savedPrivacy=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $privateProfile
     Assert-Status $savedPrivacy 204 'Profile achievements privacy save'
     $hiddenProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
     if($null -ne $hiddenProfile.xp -or $null -ne $hiddenProfile.achievements){throw 'Private achievements leaked through the public profile.'};Write-Output 'PASS profile achievement privacy enforcement'
+    $ownerProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck -Headers $headers
+    if(@($ownerProfile.achievements).Count -lt 15 -or @($ownerProfile.featuredAchievements).Count -ne 2){throw 'Profile owner could not review earned achievements or selected profile badges.'};Write-Output 'PASS profile owner can manage achievements while public visibility is disabled'
     $privateRank=Invoke-RestMethod ($base+'rank/leaderboard') -SkipCertificateCheck -Headers $headers
     if(@($privateRank).username -contains $username){throw 'Private Rank entry was not removed from the leaderboard.'};Write-Output 'PASS private Rank leaderboard visibility'
     $dnsPost=Invoke-RestMethod ($base+'intel/dns') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com';types='A,AAAA,CNAME,MX,NS,TXT'}|ConvertTo-Json)

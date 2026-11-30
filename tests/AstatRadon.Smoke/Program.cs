@@ -53,6 +53,8 @@ var localStoreSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "LocalStore.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var communityClientSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
 var communityEndpointsSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));
 Check(launcherSource.Contains("ClearLegacySession();", StringComparison.Ordinal) &&
@@ -95,9 +97,15 @@ Check(mainWindowSource.Contains("BuildAdminOverviewAsync", StringComparison.Ordi
     "Desktop administrative overview, users, roles, and audit screens use live authorized endpoints");
 Check(mainWindowSource.Contains("private async Task ShowProfile(string username)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("PrimaryButtonText = \"Открыть полный профиль\"", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("profile.Achievements.Take(3)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("profile.FeaturedAchievements.Contains", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetProfileAsync(username)", StringComparison.Ordinal),
     "Desktop opens compact profile cards with authorized public details and a full-profile action");
+Check(mainWindowSource.Contains("featuredControls", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("featuredAchievements", StringComparison.Ordinal) &&
+      communityClientSource.Contains("FeaturedAchievements", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("featured_achievements", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("earnedCodes.Contains", StringComparison.Ordinal),
+    "Profile owners can select up to three earned public badges and the API filters selections against earned state");
 var serverSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
 Check(serverSource.Contains("new AccountCapabilities(", StringComparison.Ordinal) &&
