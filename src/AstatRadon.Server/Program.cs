@@ -1474,7 +1474,19 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
     Add(cmd,Digest(auth[7..]));
     await using var reader=await cmd.ExecuteReaderAsync(ct);
     if (!await reader.ReadAsync(ct)) return Results.Unauthorized();
-    return Results.Ok(new ProfileResponse(reader.GetGuid(0).ToString(),reader.GetString(1),reader.GetString(2),true,"BASIC",reader.GetDateTime(3),[reader.GetString(4)],AstatId:reader.GetInt64(5)));
+    var accountId = reader.GetGuid(0);
+    var role = reader.GetString(4);
+    var isOwner = role == "Owner" && ownerAccountId == accountId;
+    var rank = RoleHierarchy.Rank(role);
+    var capabilities = new AccountCapabilities(
+        CanModerateCommunity: rank >= RoleHierarchy.Rank("Moderator"),
+        CanManageUsers: rank >= RoleHierarchy.Rank("Moderator"),
+        CanManageRoles: rank >= RoleHierarchy.Rank("Admin"),
+        CanViewAuditLogs: rank >= RoleHierarchy.Rank("Admin"),
+        CanManagePlatform: isOwner,
+        CanPublishNews: isOwner,
+        IsOwner: isOwner);
+    return Results.Ok(new ProfileResponse(accountId.ToString(),reader.GetString(1),reader.GetString(2),true,"BASIC",reader.GetDateTime(3),[role],AstatId:reader.GetInt64(5),Capabilities:capabilities));
 });
 app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);

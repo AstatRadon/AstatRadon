@@ -89,6 +89,17 @@ try {
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
 
+    $memberProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
+    if($memberProfile.capabilities.canModerateCommunity -or $memberProfile.capabilities.canManageRoles -or $memberProfile.capabilities.isOwner){throw 'Member profile exposed administrative capabilities.'}
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Moderator' WHERE id='$fixtureId'"
+    $moderatorProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
+    if(!$moderatorProfile.capabilities.canModerateCommunity -or !$moderatorProfile.capabilities.canManageUsers -or $moderatorProfile.capabilities.canManageRoles -or $moderatorProfile.capabilities.canViewAuditLogs){throw 'Moderator capabilities do not match server authorization.'}
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Admin' WHERE id='$fixtureId'"
+    $adminProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
+    if(!$adminProfile.capabilities.canModerateCommunity -or !$adminProfile.capabilities.canManageRoles -or !$adminProfile.capabilities.canViewAuditLogs -or $adminProfile.capabilities.isOwner){throw 'Admin capabilities do not match server authorization.'}
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'"
+    Write-Output 'PASS account capabilities are computed by the server and follow the authorization hierarchy'
+
     $mfaStatus=Invoke-RestMethod ($base+'account/mfa/status') -SkipCertificateCheck -Headers $headers
     if($mfaStatus.enabled){throw 'MFA fixture unexpectedly began enabled.'}
     $mfaSetup=Invoke-RestMethod ($base+'account/mfa/enroll') -Method Post -SkipCertificateCheck -Headers $headers

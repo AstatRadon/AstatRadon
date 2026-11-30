@@ -222,7 +222,7 @@ public sealed class MainWindow : Window
         if (shellRail is { } nav)
         {
             var mod = nav.Children.OfType<Button>().FirstOrDefault(b => Equals(b.Tag, "Moderation"));
-            if (mod is not null) mod.Visibility = vm.HasProfileAccount && (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) ? Visibility.Visible : Visibility.Collapsed;
+            if (mod is not null) mod.Visibility = vm.HasProfileAccount && vm.CanModerateCommunity ? Visibility.Visible : Visibility.Collapsed;
         }
         var gatewayScreen = !vm.HasProfileAccount && !guestMode;
         if (shellRoot is not null)
@@ -1385,7 +1385,7 @@ public sealed class MainWindow : Window
             if(!topic.Locked)card.Children.Add(Button("Ответить",async()=>{var text=await Prompt("Ответ","\n");if(string.IsNullOrWhiteSpace(text))return;try{await api.PostForumReplyAsync(topic.Id,text);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
             if(!topic.Locked&&posts.Count>0)card.Children.Add(Button("Цитировать последний ответ",async()=>{var quote=string.Join("\n",posts[^1].Body.Split('\n').Select(x=>"> "+x));var text=await Prompt("Ответ с цитатой",quote+"\n\n");if(string.IsNullOrWhiteSpace(text))return;try{await api.PostForumReplyAsync(topic.Id,text);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
             card.Children.Add(Button("Пожаловаться",async()=>{var reason=await Prompt("Причина жалобы","");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ReportForumTopicAsync(topic.Id,reason);status.Text="Жалоба отправлена модераторам.";}catch(Exception ex){status.Text=Safe(ex.Message);}}));
-            if(vm.IsOwner||vm.CanManageRoles||vm.ProfileRoleName.Contains("модератор",StringComparison.OrdinalIgnoreCase))
+            if(vm.CanModerateCommunity)
             {
                 card.Children.Add(Button(topic.Pinned?"Открепить тему":"Закрепить тему",async()=>{var reason=await Prompt("Причина закрепления","Moderation from Desktop");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ModerateForumTopicAsync(topic.Id,!topic.Pinned,topic.Locked,false,reason);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
                 card.Children.Add(Button(topic.Locked?"Открыть тему":"Закрыть тему",async()=>{var reason=await Prompt("Причина изменения статуса","Moderation from Desktop");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ModerateForumTopicAsync(topic.Id,topic.Pinned,!topic.Locked,false,reason);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
@@ -1445,8 +1445,8 @@ public sealed class MainWindow : Window
             actions.Children.Add(Button("Ответить", () => { replyId = m.Id; status.Text = $"Ответ на #{m.Id}: введите сообщение ниже"; }));
             actions.Children.Add(Button("Жалоба", async () => { var reason = await Prompt("Причина жалобы"); if (!string.IsNullOrWhiteSpace(reason)) try { await api.ReportMessageAsync(m.Id, reason); status.Text = "Жалоба отправлена модераторам"; } catch (Exception ex) { status.Text = Safe(ex.Message); } }));
             if (m.Own) actions.Children.Add(Button("Изменить", async () => { var value = await Prompt("Изменить сообщение", m.Body); if (!string.IsNullOrWhiteSpace(value)) try { await api.EditMessageAsync(m.Id, value); await LoadMessages(false); } catch (Exception ex) { status.Text = Safe(ex.Message); } }));
-            if (m.Own || vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) actions.Children.Add(Button("Удалить", async () => { try { await api.DeleteMessageAsync(m.Id, "Moderation"); await LoadMessages(false); } catch (Exception ex) { status.Text = Safe(ex.Message); } }));
-            if (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) actions.Children.Add(Button(m.Pinned ? "Открепить" : "Закрепить", async () => { try { await api.PinMessageAsync(m.Id, !m.Pinned); await LoadMessages(false); } catch (Exception ex) { status.Text = Safe(ex.Message); } }));
+            if (m.Own || vm.CanModerateCommunity) actions.Children.Add(Button("Удалить", async () => { try { await api.DeleteMessageAsync(m.Id, "Moderation"); await LoadMessages(false); } catch (Exception ex) { status.Text = Safe(ex.Message); } }));
+            if (vm.CanModerateCommunity) actions.Children.Add(Button(m.Pinned ? "Открепить" : "Закрепить", async () => { try { await api.PinMessageAsync(m.Id, !m.Pinned); await LoadMessages(false); } catch (Exception ex) { status.Text = Safe(ex.Message); } }));
             card.Children.Add(actions); panel.Children.Add(card);
         }
     }
@@ -2841,7 +2841,7 @@ try {
     }
     private async Task BuildModerationAsync()
     {
-        if (!vm.IsOwner && !vm.CanManageRoles && !vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) { Card("Доступ ограничен", "Очередь модерации доступна ролям Moderator, Admin и Owner."); return; }
+        if (!vm.CanModerateCommunity) { Card("Доступ ограничен", "Сервер не предоставил право на модерацию."); return; }
         try
         {
             var reports=await api.GetReportsAsync();foreach(var r in reports){Card($"Жалоба чата #{r.Id} • #{r.MessageId} • {r.Channel}",$"Причина: {r.Reason}\n{r.Body}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу чата",async()=>{var reason=await Prompt("Решение модератора","Проверено");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ResolveChatReportAsync(r.Id,reason);page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
@@ -3120,7 +3120,7 @@ try {
                 card.Children.Add(new TextBlock { Text = $"#{ticket.Id}  •  {ticket.Status}  •  {ticket.Priority}", Foreground = Brush("#FF7040") });
                 card.Children.Add(new TextBlock { Text = ticket.Subject, FontSize = 18, Foreground = Brush("#E9EBF2") });
                 card.Children.Add(new TextBlock { Text = $"{ticket.Category} · обновлено {ticket.UpdatedAt.ToLocalTime():g} · сообщений {ticket.Messages}", Foreground = Brush("#9299AA") });
-                if(vm.IsOwner||vm.CanManageRoles||vm.ProfileRoleName.Contains("модератор",StringComparison.OrdinalIgnoreCase))card.Children.Add(new TextBlock{Text=ticket.Assignee is null?"Ответственный: не назначен":"Ответственный: "+ticket.Assignee,Foreground=Brush("#9299AA")});
+                if(vm.CanModerateCommunity)card.Children.Add(new TextBlock{Text=ticket.Assignee is null?"Ответственный: не назначен":"Ответственный: "+ticket.Assignee,Foreground=Brush("#9299AA")});
                 card.Children.Add(Button("Открыть переписку", async () => await OpenSupportTicketAsync(ticket)));
                 body.Children.Add(card);
             }
@@ -3149,7 +3149,7 @@ try {
                 panel.Children.Add(reply); panel.Children.Add(Button("Отправить ответ", async () => { await api.PostTicketMessageAsync(ticket.Id, reply.Text); await OpenSupportTicketAsync(ticket); }));
                 panel.Children.Add(Button("＋ Приложить .txt / .log / .csv / .json",async()=>await AttachSupportFileAsync(ticket)));
             }
-            if (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase))
+            if (vm.CanModerateCommunity)
             {
                 var states = new ComboBox { SelectedItem = ticket.Status, MinWidth = 200 };
                 foreach (var state in new[] { "Open", "In Progress", "Waiting for User", "Resolved", "Closed" }) states.Items.Add(state);

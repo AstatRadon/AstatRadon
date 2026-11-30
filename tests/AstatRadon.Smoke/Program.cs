@@ -85,6 +85,14 @@ Check(mainWindowSource.Contains("ui:navigation-collapsed", StringComparison.Ordi
       mainWindowSource.Contains("NavigationGlyph", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (shellRail is { } nav)", StringComparison.Ordinal),
     "Desktop navigation scrolls, collapses persistently, exposes accessible names, and retains role-gated items");
+var serverSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
+Check(serverSource.Contains("new AccountCapabilities(", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanModerateCommunity == true", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanManageRoles == true", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.HasProfileAccount && vm.CanModerateCommunity", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("ProfileRoleName.Contains(\"модератор\"", StringComparison.Ordinal),
+    "Administrative navigation and controls use server-computed capabilities and fail closed without them");
 Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.SearchMessagesAsync(term)", StringComparison.Ordinal) &&
