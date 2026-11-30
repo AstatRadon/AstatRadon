@@ -20,6 +20,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Disabled automatic Desktop session restoration at process startup and clear any legacy saved session token. A fresh email/password sign-in is required each launch until cryptographic Device Trust is implemented.
 - [x] Changed Desktop and Application auth defaults to avoid persisting a session unless an explicit future trust flow enables it.
 - [x] Added a shared WinUI palette token set and upgraded the common card component with consistent surface, border, spacing, and rounded corners; Gateway explains the current sign-in policy.
+- [x] Grouped the Desktop sidebar into the requested workspace, community, development, account, system, and admin sections, with Russian display labels while preserving internal route IDs.
 - [x] Build the solution and run the existing smoke suite for this auth change.
 
 ## Remaining work and release gates
@@ -35,7 +36,8 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 ## Current verification
 
 - `dotnet build AstatRadon.sln -c Release`: succeeded, 0 errors; 556 warnings were emitted across the existing recovered solution. This is not a clean-warning build.
-- After the shared card component update, `dotnet build src/AstatRadon.Desktop/AstatRadon.Desktop.csproj -c Release --no-restore -v:q`: succeeded, 0 errors and 530 warnings.
+- After the card and navigation updates, `dotnet build src/AstatRadon.Desktop/AstatRadon.Desktop.csproj -c Release --no-restore -v:q`: succeeded, 0 errors and 553 warnings.
 - `dotnet run --project tests/AstatRadon.Smoke -c Release`: passed 8 checks, including three new startup/session regression assertions.
+- Native visual review and resolution/scale checks are still pending; no GUI inspection was performed.
 - No API contract, database schema, website release files, or production state changed in this stage.
 - Server auth inspection confirmed refresh rotation updates the stored access/refresh digests and expiry in one SQL update, while auth and account actions use parameterized SQL. This narrow source review is not a complete security audit.

@@ -49,7 +49,15 @@ public sealed class MainWindow : Window
     private static DateTimeOffset lastAbuseChRequest = DateTimeOffset.MinValue;
     private static readonly SemaphoreSlim SourceVerificationGate = new(1, 1);
     private static DateTimeOffset lastSourceVerification = DateTimeOffset.MinValue;
-    private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Intelligence Map", "Nexus", "Forum", "Dispatch", "Identity", "Academy", "Achievements", "Releases", "Roadmap", "System Status", "Plans", "Support", "GitHub", "Settings", "Moderation"];
+    private static readonly (string Heading, string[] Items)[] NavigationGroups =
+    [
+        ("РАБОЧЕЕ ПРОСТРАНСТВО", ["Workspace", "Arsenal", "Investigations", "Intelligence Map"]),
+        ("СООБЩЕСТВО", ["Nexus", "Forum", "Dispatch", "Identity"]),
+        ("РАЗВИТИЕ", ["Academy", "Achievements", "Releases"]),
+        ("АККАУНТ", ["Plans", "Support", "GitHub"]),
+        ("СИСТЕМА", ["Roadmap", "System Status", "Settings"]),
+        ("АДМИНИСТРИРОВАНИЕ", ["Moderation"])
+    ];
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
     private readonly CommunityApiClient api;
@@ -99,7 +107,19 @@ public sealed class MainWindow : Window
         shellRail = rail;
         rail.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 24, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush("#FF4B16"), Margin = new Thickness(6, 0, 0, 14) });
         rail.Children.Add(new TextBlock { Text = "INTELLIGENCE PLATFORM", FontSize = 10, Foreground = Brush("#737B8F"), Margin = new Thickness(7, 0, 0, 12) });
-        foreach (var item in Nav) { var b = new Button { Content = item, HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brush("#17181F"), Foreground = Brush("#E5E8F0"), Padding = new Thickness(12, 9, 10, 9), BorderBrush = Brush("#292B35") }; b.Click += (_, _) => { page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", _ => item }; RenderPage(); }; if (item == "Moderation") b.Visibility = Visibility.Collapsed; b.Tag = item; rail.Children.Add(b); }
+        foreach (var group in NavigationGroups)
+        {
+            var groupLabel = new TextBlock { Text = group.Heading, FontSize = 9, CharacterSpacing = 110, Foreground = Brush(UiTokens.MutedText), Margin = new Thickness(6, 10, 4, 1) };
+            rail.Children.Add(groupLabel);
+            foreach (var item in group.Items)
+            {
+                var b = new Button { Content = NavigationLabel(item), HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brush("#17181F"), Foreground = Brush("#E5E8F0"), Padding = new Thickness(12, 9, 10, 9), BorderBrush = Brush("#292B35") };
+                b.Click += (_, _) => { page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", _ => item }; RenderPage(); };
+                if (item == "Moderation") b.Visibility = Visibility.Collapsed;
+                b.Tag = item;
+                rail.Children.Add(b);
+            }
+        }
         rail.Children.Add(new Border { Height = 1, Background = Brush("#292B35"), Margin = new Thickness(4, 12, 4, 8) });
         rail.Children.Add(new TextBlock { Text = "YOUR SECURITY. YOUR CONTROL.", FontSize = 10, Foreground = Brush("#737B8F"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6) });
         Grid.SetRow(rail, 0); root.Children.Add(rail);
@@ -2783,6 +2803,26 @@ try {
             Child = content
         });
     }
+    private static string NavigationLabel(string item) => item switch
+    {
+        "Workspace" => "Обзор",
+        "Arsenal" => "Арсенал",
+        "Investigations" => "Расследования",
+        "Intelligence Map" => "Карта разведданных",
+        "Forum" => "Форум",
+        "Dispatch" => "Новости",
+        "Identity" => "Профиль",
+        "Academy" => "Академия",
+        "Achievements" => "Достижения",
+        "Releases" => "Обновления",
+        "Roadmap" => "Дорожная карта",
+        "System Status" => "Состояние системы",
+        "Plans" => "Тарифы",
+        "Support" => "Поддержка",
+        "Settings" => "Настройки",
+        "Moderation" => "Модерация",
+        _ => item
+    };
     private Button Button(string text, Action action) { var b = new Button { Content = text, Background = Brush("#1A1B22"), Foreground = Brush("#E9EBF2"), BorderBrush = Brush("#333641"), Padding = new Thickness(11, 7, 11, 7) }; b.Click += (_, _) => action(); return b; }
     private Button Button(string text, Func<Task> action) { var b = Button(text, () => { _ = Run(action); }); return b; }
     private static async Task Run(Func<Task> action) { try { await action(); } catch { } }
