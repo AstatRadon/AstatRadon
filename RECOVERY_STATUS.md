@@ -240,3 +240,8 @@ Homepage workspace preview is interactive across seven product sections; its Ars
 - The limiter is in-process and per API instance. A multi-instance deployment still needs an edge or shared-store limit; production configuration was not changed.
 - Server Release build succeeds with 0 warnings/errors. The complete isolated PostgreSQL/API suite passed and its final repeated-invalid-login check verified the new 429 response.
 - The integration check now also requires the exact `Retry-After: 60` response header; the full isolated PostgreSQL/API suite passed with this assertion.
+
+## Resume · 2026-11-30 · Website Arsenal display localization
+
+- Translated the Workspace Arsenal's visible category headings and the `API Required` / `Coming Soon` states; search now matches both the internal category key and its Russian display name. Tool IDs, catalog keys, and execution behavior are unchanged.
+- `node --check src/AstatRadon.Server/wwwroot/workspace/workspace.js` and `git diff --check` passed. This is a focused localization update; full website localization and browser runtime review remain open.
