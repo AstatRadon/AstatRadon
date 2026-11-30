@@ -15,8 +15,6 @@ On 2026-11-30 23:14 UTC, a fresh root-only snapshot was created at `/srv/astatra
 - Server preparation archive checksum is recorded in `docs/SITE_DEPLOYMENT.md`; a bundle cannot contain its own checksum.
 - Active scheduled `Maintenance` now overlays the corresponding component status in public health snapshots. An actual `Outage` remains authoritative and is never hidden by the schedule. Public System Status separates future `Maintenance` entries into a planned-work list; Owner cancellation remains audited through the existing resolution endpoint.
 - No tests or authenticated API/database verification were run. The RDAP endpoint and consent flow remain unverified. Do not deploy until the specified verification passes, the backup is refreshed immediately before switching, and the owner approves.
-- Server-preparation archive: `AstatRadon-Server-Release-0.4.76-preparation.zip` · SHA-256 `4C284D1C6ADD5E5C478422F7007D559F3E1757ED41DB7601C05681B59B44CFB9`.
-
 ## Candidate inputs
 
 - Bundle: `artifacts/AstatRadon-Server-Release-0.4.76-preparation.zip`

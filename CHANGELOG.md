@@ -7,7 +7,7 @@
 ## 2026-11-30 · Native Gateway routing · 0.4.76 local only
 
 - Removed the Gateway button that opened Community in an external browser. Nexus, Dispatch and Arsenal remain available through native WinUI navigation. The package includes a launcher compiled from the updated Startup source.
-- Desktop/API archive SHA-256 `6A116FE39EF6EA9274AD9557A30A6F9C743C24E0844FD48F02201AD566BBC901`; Website candidate SHA-256 `5F66F706BECDFF854BF00F6D010DFF00B1C4DA908D8B1226A48419EE6EDAE43E`; server-preparation ZIP SHA-256 `4C284D1C6ADD5E5C478422F7007D559F3E1757ED41DB7601C05681B59B44CFB9`.
+- Desktop/API archive SHA-256 `6A116FE39EF6EA9274AD9557A30A6F9C743C24E0844FD48F02201AD566BBC901`; Website candidate SHA-256 `5F66F706BECDFF854BF00F6D010DFF00B1C4DA908D8B1226A48419EE6EDAE43E`; server-preparation ZIP SHA-256 `71EA160B2E92FA229E10B5890E6787A86B60B581C3B89936F3D5F177587A1FC3`.
 - Portable build, site package and server-preparation bundle completed. Desktop shortcut targets 0.4.76; Windows did not expose the taskbar pin action, so pinning remains manual. No functional tests/runtime verification or production update.
 
 ## 2026-11-30 · Website EXIF Inspector · 0.4.74-exif

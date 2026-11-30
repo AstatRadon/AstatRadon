@@ -6,7 +6,7 @@ Updated: 2026-11-30
 
 - Removed the Gateway's Community browser-launch button; the already implemented Nexus, Dispatch and Arsenal pages are reached through native WinUI navigation. Website remains independently accessible.
 - The 0.4.75 archive was superseded because its packager copied an older prebuilt launcher. The 0.4.76 package includes a launcher compiled from the updated Gateway source.
-- Desktop/API package SHA-256 `6A116FE39EF6EA9274AD9557A30A6F9C743C24E0844FD48F02201AD566BBC901`; Website candidate SHA-256 `5F66F706BECDFF854BF00F6D010DFF00B1C4DA908D8B1226A48419EE6EDAE43E`; server-preparation ZIP SHA-256 `4C284D1C6ADD5E5C478422F7007D559F3E1757ED41DB7601C05681B59B44CFB9`.
+- Desktop/API package SHA-256 `6A116FE39EF6EA9274AD9557A30A6F9C743C24E0844FD48F02201AD566BBC901`; Website candidate SHA-256 `5F66F706BECDFF854BF00F6D010DFF00B1C4DA908D8B1226A48419EE6EDAE43E`; server-preparation ZIP SHA-256 `71EA160B2E92FA229E10B5890E6787A86B60B581C3B89936F3D5F177587A1FC3`.
 - Portable build completed; shortcut points to 0.4.76. Windows taskbar pin remains manual. No tests/runtime checks or production changes.
 
 ## Website Arsenal changes included in 0.4.76

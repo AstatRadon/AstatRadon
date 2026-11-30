@@ -5,7 +5,7 @@
 - Исправлен путь сборки Gateway: новый launcher компилируется из обновлённого исходника и входит в portable ZIP. 0.4.75 помечен superseded и использоваться не должен.
 - Desktop/API SHA-256: `6A116FE39EF6EA9274AD9557A30A6F9C743C24E0844FD48F02201AD566BBC901`.
 - Website SHA-256: `5F66F706BECDFF854BF00F6D010DFF00B1C4DA908D8B1226A48419EE6EDAE43E`.
-- Server preparation ZIP SHA-256: `4C284D1C6ADD5E5C478422F7007D559F3E1757ED41DB7601C05681B59B44CFB9`.
+- Server preparation ZIP SHA-256: `71EA160B2E92FA229E10B5890E6787A86B60B581C3B89936F3D5F177587A1FC3`.
 - Сборка и локальная подготовка завершены; функциональные проверки и production-публикация не выполнялись. Ярлык обновлён; закрепление на панели задач остаётся ручным.
 
 
