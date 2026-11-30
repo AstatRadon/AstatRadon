@@ -232,6 +232,13 @@ Check(localStoreSource.Contains("RestoreAsync(string source) => _ = await Import
       localStoreSource.Contains("INSERT OR IGNORE INTO notes", StringComparison.Ordinal) &&
       localStoreSource.Contains("INSERT OR IGNORE INTO settings", StringComparison.Ordinal),
     "Local restore merges validated backup records without deleting or overwriting existing data");
+Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("categoryCards", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Копировать результат", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить результат…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Экспорт отчёта…", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("BuildComingSoon", StringComparison.Ordinal),
+    "Arsenal uses category/tool cards and local result/report export without placeholder helpers");
 Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetProgressionAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetNewsAsync", StringComparison.Ordinal) &&
@@ -249,9 +256,11 @@ try
     await store.SaveNoteAsync(new Note("smoke", "Test title", "Test note", false, false, DateTimeOffset.UtcNow));
     await store.SetSettingAsync("backup-only", "imported");
     await store.SaveNoteAsync(new Note("backup-only", "Backup note", "From the backup", false, false, DateTimeOffset.UtcNow));
+    await store.SaveNoteAsync(new Note("case-1", "Case · DNS review", "Case notes", false, false, DateTimeOffset.UtcNow, "Case", "Active", "High", "osint, dns"));
     var reopened = new LocalStore(path);
     Check(await reopened.GetSettingAsync("smoke") == "saved", "SQLite setting persistence");
-    Check((await reopened.SearchNotesAsync()).Count == 2, "SQLite note persistence");
+    var persistedNotes = await reopened.SearchNotesAsync();
+    Check(persistedNotes.Count == 3 && persistedNotes.Single(n => n.Id == "case-1") is { Kind: "Case", Status: "Active", Priority: "High", Tags: "osint, dns" }, "SQLite note and case metadata persistence");
     var backupPath = Path.Combine(directory.FullName, "backup.db");
     await reopened.BackupAsync(backupPath);
     var targetPath = Path.Combine(directory.FullName, "target.db");
@@ -260,10 +269,28 @@ try
     await target.SetSettingAsync("smoke", "keep-local");
     await target.SaveNoteAsync(new Note("smoke", "Local title", "Local version", false, false, DateTimeOffset.UtcNow));
     await target.SaveNoteAsync(new Note("local-only", "Local note", "Preserve this", false, false, DateTimeOffset.UtcNow));
-    Check(await target.ImportBackupAsync(backupPath) == 1, "Backup import adds only non-conflicting notes");
+    Check(await target.ImportBackupAsync(backupPath) == 2, "Backup import adds only non-conflicting notes");
     var mergedNotes = await target.SearchNotesAsync();
-    Check(mergedNotes.Count == 3 && mergedNotes.Single(n => n.Id == "smoke").Content == "Local version" && mergedNotes.Any(n => n.Id == "backup-only") && mergedNotes.Any(n => n.Id == "local-only"), "Backup import preserves local notes and conflicting IDs");
+    Check(mergedNotes.Count == 4 && mergedNotes.Single(n => n.Id == "smoke").Content == "Local version" && mergedNotes.Any(n => n.Id == "backup-only") && mergedNotes.Any(n => n.Id == "local-only") && mergedNotes.Single(n => n.Id == "case-1") is { Kind: "Case", Status: "Active", Priority: "High", Tags: "osint, dns" }, "Backup import preserves case metadata and local notes on ID conflicts");
     Check(await target.GetSettingAsync("smoke") == "keep-local" && await target.GetSettingAsync("backup-only") == "imported", "Backup import preserves local settings and restores missing settings");
+
+    var legacyPath = Path.Combine(directory.FullName, "legacy.sqlite");
+    using (var legacy = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={legacyPath}"))
+    {
+        legacy.Open();
+        using var command = legacy.CreateCommand();
+        command.CommandText = "CREATE TABLE schema_version(version INTEGER PRIMARY KEY); INSERT INTO schema_version VALUES(1); CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE notes(id TEXT PRIMARY KEY,title TEXT NOT NULL,content TEXT NOT NULL,pinned INTEGER NOT NULL DEFAULT 0,favorite INTEGER NOT NULL DEFAULT 0,updated TEXT NOT NULL); INSERT INTO notes VALUES('legacy','Old note','Keep this record',0,0,'2026-01-01T00:00:00.0000000+00:00');";
+        command.ExecuteNonQuery();
+    }
+    var legacyBackupPath = Path.Combine(directory.FullName, "legacy-backup.sqlite");
+    File.Copy(legacyPath, legacyBackupPath);
+    var migrated = new LocalStore(legacyPath);
+    await migrated.InitializeAsync();
+    var migratedNote = (await migrated.SearchNotesAsync()).Single();
+    Check(migratedNote is { Id: "legacy", Content: "Keep this record", Kind: "Note", Status: "Open", Priority: "Normal", Tags: "" }, "Additive SQLite migration preserves legacy notes and supplies default case fields");
+    var legacyBackupTarget = new LocalStore(Path.Combine(directory.FullName, "legacy-target.sqlite"));
+    await legacyBackupTarget.InitializeAsync();
+    Check(await legacyBackupTarget.ImportBackupAsync(legacyBackupPath) == 1 && (await legacyBackupTarget.SearchNotesAsync()).Single() is { Id: "legacy", Kind: "Note", Status: "Open" }, "Legacy version-1 backup imports without losing note records");
 }
 finally
 {

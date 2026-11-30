@@ -766,7 +766,7 @@ public sealed class MainWindow : Window
             await using (var stored = File.OpenRead(destination))
                 digest = Convert.ToHexString(await SHA256.HashDataAsync(stored));
             var note = new Note(Guid.NewGuid().ToString("N"), "Evidence · " + file.Name,
-                $"SHA-256: {digest}\nРазмер: {file.Length} байт\nДобавлено (UTC): {DateTimeOffset.UtcNow:O}\nЛокальная копия: {destination}\n\nИсходный файл не изменялся.", false, false, DateTimeOffset.UtcNow);
+                $"SHA-256: {digest}\nРазмер: {file.Length} байт\nДобавлено (UTC): {DateTimeOffset.UtcNow:O}\nЛокальная копия: {destination}\n\nИсходный файл не изменялся.", false, false, DateTimeOffset.UtcNow, "Evidence");
             await store.SaveNoteAsync(note);
             status.Text = "Доказательство сохранено локально; SHA-256 рассчитан по сохранённой копии.";
             await Refresh();
@@ -783,9 +783,23 @@ public sealed class MainWindow : Window
             {
                 var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(14), Spacing = 7 };
                 card.Children.Add(new TextBlock { Text = note.Title, FontSize = 17, Foreground = Brush("#FF7040") });
+                if (note.Kind == "Case") card.Children.Add(new TextBlock { Text = $"Кейс · {note.Status switch { "Active" => "В работе", "On Hold" => "Приостановлен", "Closed" => "Закрыт", _ => "Открыт" }} · приоритет {note.Priority switch { "Low" => "Низкий", "High" => "Высокий", "Critical" => "Критический", _ => "Обычный" }}", Foreground = Brush(note.Priority == "Critical" ? "#EF4444" : note.Priority == "High" ? "#F59E0B" : "#929BAD"), FontSize = 12 });
+                if (!string.IsNullOrWhiteSpace(note.Tags)) card.Children.Add(new TextBlock { Text = "Теги · " + note.Tags, Foreground = Brush("#38BDF8"), FontSize = 12 });
                 card.Children.Add(new TextBlock { Text = note.Content, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#CDD1DC"), MaxHeight = 110 });
                 card.Children.Add(new TextBlock { Text = $"Локально · обновлено {note.UpdatedAt.ToLocalTime():g} · SHA-256 можно посчитать в Arsenal", Foreground = Brush("#858C9E"), FontSize = 12 });
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(Button("Экспорт отчёта…", async () =>
+                {
+                    var picker = new FileSavePicker { SuggestedFileName = string.Concat(note.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim().TrimEnd('.') };
+                    if (string.IsNullOrWhiteSpace(picker.SuggestedFileName)) picker.SuggestedFileName = "astatradon-case-report";
+                    picker.FileTypeChoices.Add("Текстовый отчёт", [".txt"]);
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSaveFileAsync();
+                    if (file is null) return;
+                    var report = $"ASTATRADON · ЛОКАЛЬНЫЙ ОТЧЁТ\nТип: {note.Kind}\nНазвание: {note.Title}\nСтатус: {note.Status}\nПриоритет: {note.Priority}\nТеги: {note.Tags}\nОбновлено: {note.UpdatedAt:O}\n\nСодержание\n{note.Content}\n\nЭкспорт создан на устройстве; синхронизации с сервером нет.\n";
+                    await FileIO.WriteTextAsync(file, report);
+                    status.Text = "Локальный отчёт сохранён.";
+                }));
                 row.Children.Add(Button("Редактировать", async () => await EditLocalNoteAsync("", note)));
                 row.Children.Add(Button("Удалить", async () =>
                 {
@@ -805,7 +819,25 @@ public sealed class MainWindow : Window
             if (string.IsNullOrWhiteSpace(title)) return;
             var content = await Prompt("Содержание и исследовательские заметки", existing?.Content);
             if (content is null) return;
-            var updated = new Note(existing?.Id ?? Guid.NewGuid().ToString("N"), title.Trim(), content, existing?.Pinned ?? false, existing?.Favorite ?? false, DateTimeOffset.UtcNow);
+            var isCase = existing?.Kind == "Case" || (existing is null && prefix == "Case · ");
+            var kind = isCase ? "Case" : existing?.Kind ?? "Note";
+            var caseStatus = existing?.Status switch { "Active" => "В работе", "On Hold" => "Приостановлен", "Closed" => "Закрыт", "Open" => "Открыт", _ => "Открыт" };
+            var casePriority = existing?.Priority switch { "Low" => "Низкий", "High" => "Высокий", "Critical" => "Критический", "Normal" => "Обычный", _ => "Обычный" };
+            if (isCase)
+            {
+                caseStatus = await Prompt("Статус кейса: Открыт / В работе / Приостановлен / Закрыт", caseStatus);
+                if (caseStatus is null) return;
+                casePriority = await Prompt("Приоритет: Низкий / Обычный / Высокий / Критический", casePriority);
+                if (casePriority is null) return;
+                if (caseStatus is not ("Открыт" or "В работе" or "Приостановлен" or "Закрыт")) { status.Text = "Выберите один из предложенных статусов кейса."; return; }
+                if (casePriority is not ("Низкий" or "Обычный" or "Высокий" or "Критический")) { status.Text = "Выберите один из предложенных приоритетов."; return; }
+            }
+            var tags = await Prompt("Теги через запятую (необязательно)", existing?.Tags);
+            if (tags is null) return;
+            tags = string.Join(", ", tags.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase).Take(20));
+            var storedStatus = isCase ? caseStatus switch { "В работе" => "Active", "Приостановлен" => "On Hold", "Закрыт" => "Closed", _ => "Open" } : existing?.Status ?? "Open";
+            var storedPriority = isCase ? casePriority switch { "Низкий" => "Low", "Высокий" => "High", "Критический" => "Critical", _ => "Normal" } : existing?.Priority ?? "Normal";
+            var updated = new Note(existing?.Id ?? Guid.NewGuid().ToString("N"), title.Trim(), content, existing?.Pinned ?? false, existing?.Favorite ?? false, DateTimeOffset.UtcNow, kind, storedStatus, storedPriority, tags);
             await store.SaveNoteAsync(updated);
             await Refresh();
             status.Text = "Запись сохранена локально на устройстве";

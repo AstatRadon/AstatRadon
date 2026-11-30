@@ -13,6 +13,14 @@ public sealed class LocalStore(string path)
 {
 	private readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
 
+	private static void ValidateNote(Note note)
+	{
+		if (note.Id.Length is < 1 or > 200 || note.Title.Length > 200 || note.Content.Length > 2000000 || note.Tags.Length > 2000)
+			throw new ArgumentException("Запись превышает допустимый размер.");
+		if (note.Kind is not ("Note" or "Case" or "Evidence") || note.Status is not ("Open" or "Active" or "On Hold" or "Closed") || note.Priority is not ("Low" or "Normal" or "High" or "Critical"))
+			throw new ArgumentException("Тип, статус или приоритет записи недопустим.");
+	}
+
 	private SqliteConnection Open()
 	{
 		string directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? throw new InvalidOperationException("Не удалось определить каталог локальной базы данных.");
@@ -65,12 +73,25 @@ public sealed class LocalStore(string path)
 			using SqliteTransaction sqliteTransaction = db.BeginTransaction();
 			using SqliteCommand sqliteCommand2 = db.CreateCommand();
 			sqliteCommand2.Transaction = sqliteTransaction;
-			sqliteCommand2.CommandText = "CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY);\nCREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL, pinned INTEGER NOT NULL DEFAULT 0, favorite INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL);\nINSERT OR IGNORE INTO schema_version VALUES(1);";
+			sqliteCommand2.CommandText = "CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY);\nCREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL, pinned INTEGER NOT NULL DEFAULT 0, favorite INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'Note', status TEXT NOT NULL DEFAULT 'Open', priority TEXT NOT NULL DEFAULT 'Normal', tags TEXT NOT NULL DEFAULT '');\nINSERT OR IGNORE INTO schema_version VALUES(1);";
 			int result = sqliteCommand2.ExecuteNonQuery();
 			sqliteCommand2.CommandText = "SELECT MAX(version) FROM schema_version";
-			if (Convert.ToInt32(sqliteCommand2.ExecuteScalar()) != 1)
+			int version = Convert.ToInt32(sqliteCommand2.ExecuteScalar());
+			if (version is < 1 or > 2)
 			{
 				throw new InvalidOperationException("Версия базы данных не поддерживается. Обновите приложение.");
+			}
+			if (version == 1)
+			{
+				var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+				sqliteCommand2.CommandText = "PRAGMA table_info(notes)";
+				using (SqliteDataReader reader = sqliteCommand2.ExecuteReader()) while (reader.Read()) columns.Add(reader.GetString(1));
+				sqliteCommand2.CommandText = "";
+				if (!columns.Contains("kind")) { sqliteCommand2.CommandText = "ALTER TABLE notes ADD COLUMN kind TEXT NOT NULL DEFAULT 'Note'"; sqliteCommand2.ExecuteNonQuery(); }
+				if (!columns.Contains("status")) { sqliteCommand2.CommandText = "ALTER TABLE notes ADD COLUMN status TEXT NOT NULL DEFAULT 'Open'"; sqliteCommand2.ExecuteNonQuery(); }
+				if (!columns.Contains("priority")) { sqliteCommand2.CommandText = "ALTER TABLE notes ADD COLUMN priority TEXT NOT NULL DEFAULT 'Normal'"; sqliteCommand2.ExecuteNonQuery(); }
+				if (!columns.Contains("tags")) { sqliteCommand2.CommandText = "ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT ''"; sqliteCommand2.ExecuteNonQuery(); }
+				sqliteCommand2.CommandText = "INSERT OR IGNORE INTO schema_version VALUES(2)"; sqliteCommand2.ExecuteNonQuery();
 			}
 			sqliteTransaction.Commit();
 			return result;
@@ -105,13 +126,13 @@ public sealed class LocalStore(string path)
 		return WithConnection((SqliteConnection db) =>
 		{
 			using SqliteCommand sqliteCommand = db.CreateCommand();
-			sqliteCommand.CommandText = "SELECT id,title,content,pinned,favorite,updated FROM notes WHERE contains_text(title || ' ' || content,$search)=1 ORDER BY pinned DESC,updated DESC";
+			sqliteCommand.CommandText = "SELECT id,title,content,pinned,favorite,updated,kind,status,priority,tags FROM notes WHERE contains_text(title || ' ' || content || ' ' || kind || ' ' || status || ' ' || priority || ' ' || tags,$search)=1 ORDER BY pinned DESC,updated DESC";
 			sqliteCommand.Parameters.AddWithValue("$search", search);
 			using SqliteDataReader sqliteDataReader = sqliteCommand.ExecuteReader();
 			List<Note> list = new List<Note>();
 			while (sqliteDataReader.Read())
 			{
-				list.Add(new Note(sqliteDataReader.GetString(0), sqliteDataReader.GetString(1), sqliteDataReader.GetString(2), sqliteDataReader.GetBoolean(3), sqliteDataReader.GetBoolean(4), DateTimeOffset.Parse(sqliteDataReader.GetString(5), CultureInfo.InvariantCulture)));
+				list.Add(new Note(sqliteDataReader.GetString(0), sqliteDataReader.GetString(1), sqliteDataReader.GetString(2), sqliteDataReader.GetBoolean(3), sqliteDataReader.GetBoolean(4), DateTimeOffset.Parse(sqliteDataReader.GetString(5), CultureInfo.InvariantCulture), sqliteDataReader.GetString(6), sqliteDataReader.GetString(7), sqliteDataReader.GetString(8), sqliteDataReader.GetString(9)));
 			}
 			return list;
 		});
@@ -121,18 +142,19 @@ public sealed class LocalStore(string path)
 	{
 		return WithConnection((SqliteConnection db) =>
 		{
-			if (note.Title.Length > 200 || note.Content.Length > 2000000)
-			{
-				throw new ArgumentException("Заметка превышает допустимый размер.");
-			}
+			ValidateNote(note);
 			using SqliteCommand sqliteCommand = db.CreateCommand();
-			sqliteCommand.CommandText = "INSERT INTO notes VALUES($id,$title,$content,$pin,$fav,$updated) ON CONFLICT(id) DO UPDATE SET title=excluded.title,content=excluded.content,pinned=excluded.pinned,favorite=excluded.favorite,updated=excluded.updated";
+			sqliteCommand.CommandText = "INSERT INTO notes(id,title,content,pinned,favorite,updated,kind,status,priority,tags) VALUES($id,$title,$content,$pin,$fav,$updated,$kind,$status,$priority,$tags) ON CONFLICT(id) DO UPDATE SET title=excluded.title,content=excluded.content,pinned=excluded.pinned,favorite=excluded.favorite,updated=excluded.updated,kind=excluded.kind,status=excluded.status,priority=excluded.priority,tags=excluded.tags";
 			sqliteCommand.Parameters.AddWithValue("$id", note.Id);
 			sqliteCommand.Parameters.AddWithValue("$title", note.Title);
 			sqliteCommand.Parameters.AddWithValue("$content", note.Content);
 			sqliteCommand.Parameters.AddWithValue("$pin", note.Pinned);
 			sqliteCommand.Parameters.AddWithValue("$fav", note.Favorite);
 			sqliteCommand.Parameters.AddWithValue("$updated", note.UpdatedAt.ToString("O"));
+			sqliteCommand.Parameters.AddWithValue("$kind", note.Kind);
+			sqliteCommand.Parameters.AddWithValue("$status", note.Status);
+			sqliteCommand.Parameters.AddWithValue("$priority", note.Priority);
+			sqliteCommand.Parameters.AddWithValue("$tags", note.Tags);
 			return sqliteCommand.ExecuteNonQuery();
 		});
 	}
@@ -186,16 +208,21 @@ public sealed class LocalStore(string path)
 				check.CommandText = "PRAGMA integrity_check";
 				if (check.ExecuteScalar() as string != "ok") throw new InvalidOperationException("Резервная копия повреждена.");
 				check.CommandText = "SELECT MAX(version) FROM schema_version";
-				if (Convert.ToInt32(check.ExecuteScalar(), CultureInfo.InvariantCulture) != 1) throw new InvalidOperationException("Неподдерживаемая версия резервной копии.");
-				check.CommandText = "SELECT id,title,content,pinned,favorite,updated FROM notes ORDER BY updated";
+				int backupVersion = Convert.ToInt32(check.ExecuteScalar(), CultureInfo.InvariantCulture);
+				if (backupVersion is < 1 or > 2) throw new InvalidOperationException("Неподдерживаемая версия резервной копии.");
+				check.CommandText = backupVersion >= 2
+					? "SELECT id,title,content,pinned,favorite,updated,kind,status,priority,tags FROM notes ORDER BY updated"
+					: "SELECT id,title,content,pinned,favorite,updated,'Note','Open','Normal','' FROM notes ORDER BY updated";
 				using (SqliteDataReader reader = check.ExecuteReader())
 				{
 					while (reader.Read())
 					{
 						if (notes.Count >= 50000) throw new InvalidOperationException("В копии слишком много локальных записей.");
 						var id = reader.GetString(0); var title = reader.GetString(1); var content = reader.GetString(2);
-						if (id.Length is < 1 or > 200 || title.Length > 200 || content.Length > 2000000) throw new InvalidOperationException("В резервной копии превышены ограничения локальной записи.");
-						notes.Add(new Note(id, title, content, reader.GetBoolean(3), reader.GetBoolean(4), DateTimeOffset.Parse(reader.GetString(5), CultureInfo.InvariantCulture)));
+						var note = new Note(id, title, content, reader.GetBoolean(3), reader.GetBoolean(4), DateTimeOffset.Parse(reader.GetString(5), CultureInfo.InvariantCulture), reader.GetString(6), reader.GetString(7), reader.GetString(8), reader.GetString(9));
+						try { ValidateNote(note); }
+						catch (ArgumentException ex) { throw new InvalidOperationException("В резервной копии найдена недопустимая локальная запись.", ex); }
+						notes.Add(note);
 					}
 				}
 				check.CommandText = "SELECT key,value FROM settings";
@@ -204,12 +231,12 @@ public sealed class LocalStore(string path)
 			using SqliteTransaction transaction = db.BeginTransaction();
 			using SqliteCommand insertNote = db.CreateCommand();
 			insertNote.Transaction = transaction;
-			insertNote.CommandText = "INSERT OR IGNORE INTO notes(id,title,content,pinned,favorite,updated) VALUES($id,$title,$content,$pin,$fav,$updated)";
-			var idParameter = insertNote.Parameters.Add("$id", SqliteType.Text); var titleParameter = insertNote.Parameters.Add("$title", SqliteType.Text); var contentParameter = insertNote.Parameters.Add("$content", SqliteType.Text); var pinParameter = insertNote.Parameters.Add("$pin", SqliteType.Integer); var favoriteParameter = insertNote.Parameters.Add("$fav", SqliteType.Integer); var updatedParameter = insertNote.Parameters.Add("$updated", SqliteType.Text);
+			insertNote.CommandText = "INSERT OR IGNORE INTO notes(id,title,content,pinned,favorite,updated,kind,status,priority,tags) VALUES($id,$title,$content,$pin,$fav,$updated,$kind,$status,$priority,$tags)";
+			var idParameter = insertNote.Parameters.Add("$id", SqliteType.Text); var titleParameter = insertNote.Parameters.Add("$title", SqliteType.Text); var contentParameter = insertNote.Parameters.Add("$content", SqliteType.Text); var pinParameter = insertNote.Parameters.Add("$pin", SqliteType.Integer); var favoriteParameter = insertNote.Parameters.Add("$fav", SqliteType.Integer); var updatedParameter = insertNote.Parameters.Add("$updated", SqliteType.Text); var kindParameter = insertNote.Parameters.Add("$kind", SqliteType.Text); var statusParameter = insertNote.Parameters.Add("$status", SqliteType.Text); var priorityParameter = insertNote.Parameters.Add("$priority", SqliteType.Text); var tagsParameter = insertNote.Parameters.Add("$tags", SqliteType.Text);
 			var imported = 0;
 			foreach (Note note in notes)
 			{
-				idParameter.Value = note.Id; titleParameter.Value = note.Title; contentParameter.Value = note.Content; pinParameter.Value = note.Pinned; favoriteParameter.Value = note.Favorite; updatedParameter.Value = note.UpdatedAt.ToString("O", CultureInfo.InvariantCulture);
+				idParameter.Value = note.Id; titleParameter.Value = note.Title; contentParameter.Value = note.Content; pinParameter.Value = note.Pinned; favoriteParameter.Value = note.Favorite; updatedParameter.Value = note.UpdatedAt.ToString("O", CultureInfo.InvariantCulture); kindParameter.Value = note.Kind; statusParameter.Value = note.Status; priorityParameter.Value = note.Priority; tagsParameter.Value = note.Tags;
 				imported += insertNote.ExecuteNonQuery();
 			}
 			using SqliteCommand insertSetting = db.CreateCommand();
