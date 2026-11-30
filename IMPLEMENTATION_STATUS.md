@@ -2,12 +2,11 @@
 
 Updated: 2026-11-30
 
-## Latest Desktop candidate · 0.4.76 · native Gateway routing
+## Latest Desktop candidate · 0.4.77 · Website Base64 tools
 
-- Removed the Gateway's Community browser-launch button; the already implemented Nexus, Dispatch and Arsenal pages are reached through native WinUI navigation. Website remains independently accessible.
-- The 0.4.75 archive was superseded because its packager copied an older prebuilt launcher. The 0.4.76 package includes a launcher compiled from the updated Gateway source.
-- Desktop/API package SHA-256 `6A116FE39EF6EA9274AD9557A30A6F9C743C24E0844FD48F02201AD566BBC901`; Website candidate SHA-256 `5F66F706BECDFF854BF00F6D010DFF00B1C4DA908D8B1226A48419EE6EDAE43E`; server-preparation ZIP SHA-256 `71EA160B2E92FA229E10B5890E6787A86B60B581C3B89936F3D5F177587A1FC3`.
-- Portable build completed; shortcut points to 0.4.76. Windows taskbar pin remains manual. No tests/runtime checks or production changes.
+- Website Arsenal Base64 now supports local UTF-8 encode/decode with explicit mode selection and bounded input. Native Gateway remains browser-independent in package 0.4.77.
+- Desktop/API package SHA-256 `0119299E21193B1C103010BCEF29EFD40D514310D6A2F74526FB77AE3A647673`; Website candidate SHA-256 `E03F8586964D18038C841BD50945D27B3FDE5E09B8EA6A7F6BB341A34D3698C6`; server-preparation ZIP SHA-256 `28AADF7B01CB60926151AFF8BF0ABBBF8274940E9039E8D7823A123802E88738`.
+- Portable build completed; shortcut points to 0.4.77. Windows taskbar pin remains manual. No tests/runtime checks or production changes.
 
 ## Website Arsenal changes included in 0.4.76
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-30 · Base64 Encoder/Decoder · 0.4.77 local only
+
+- Website Arsenal Base64 tool now has explicit encode/decode modes. UTF-8 decoding is strict; text and decoded content are limited to 1 MiB, with a 2 MiB encoded-input ceiling. Processing stays in the browser.
+- Desktop/API archive SHA-256 `0119299E21193B1C103010BCEF29EFD40D514310D6A2F74526FB77AE3A647673`; Website candidate SHA-256 `E03F8586964D18038C841BD50945D27B3FDE5E09B8EA6A7F6BB341A34D3698C6`; server-preparation ZIP SHA-256 `28AADF7B01CB60926151AFF8BF0ABBBF8274940E9039E8D7823A123802E88738`.
+- Portable build and deployment preparation completed. Shortcut targets 0.4.77; taskbar pin remains manual. No functional tests/runtime checks or production update.
+
 ## Superseded · 0.4.75 launcher packaging
 
 - Do not publish the 0.4.75 archive: it used the previously compiled launcher, so the Gateway source change was absent from that ZIP. The corrected launcher and package are in 0.4.76 below. Earlier generated artifacts are retained for traceability.
