@@ -45,6 +45,7 @@ $seed=@"
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','$fixturePasswordHash',true);
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$ownFamily','Main test device','127.0.0.1');
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$extraAccessHash','hex'),decode('$extraRefreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$extraFamily','Second test device','192.0.2.5');
+INSERT INTO astatradon.session_refresh_history(token_hash,family) VALUES(decode('$refreshHash','hex'),'$ownFamily');
 INSERT INTO astatradon.profiles(account,visibility) VALUES('$fixtureId','{"achievements":true}'::jsonb);
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$otherFixtureId','$otherUsername','$otherEmail','integration-fixture',true);
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$otherAccessHash','hex'),decode('$otherRefreshHash','hex'),'$otherFixtureId',now()+interval '10 minutes',now()+interval '1 day','$otherFamily','Other account device','198.51.100.8');
@@ -296,15 +297,19 @@ try {
     Assert-Status $manualAward 403 'Manual achievement Owner-only'
     $rotated=Invoke-RestMethod ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$refresh}|ConvertTo-Json)
     if(!$rotated.accessToken -or !$rotated.refreshToken -or $rotated.refreshToken -eq $refresh){throw 'Refresh did not rotate the session credentials.'};Write-Output 'PASS refresh token rotation'
-    $replay=Invoke-WebRequest ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$refresh}|ConvertTo-Json) -SkipHttpErrorCheck
-    Assert-Status $replay 401 'Refresh token replay rejected'
     $oldAccessHeaders=$headers
     $headers=@{Authorization='Bearer '+$rotated.accessToken}
     $rotatedSessions=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $headers
     if($rotatedSessions.Count -ne 1 -or !$rotatedSessions[0].isCurrent -or $rotatedSessions[0].family -ne $ownFamily){throw 'Refresh changed the session family or lost current-session state.'};Write-Output 'PASS rotated session remains visible in its original family'
-    $revokeAll=Invoke-WebRequest ($base+'account/revoke-all') -Method Post -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    $replay=Invoke-WebRequest ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$refresh}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $replay 401 'Refresh token replay rejected'
+    $sessionAfterReplay=Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $sessionAfterReplay 401 'Refresh token replay revokes its session family'
+    $revokeLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$mfaConfirm.recoveryCodes[3]}|ConvertTo-Json -Compress)
+    $extraHeaders=@{Authorization='Bearer '+$revokeLogin.accessToken}
+    $revokeAll=Invoke-WebRequest ($base+'account/revoke-all') -Method Post -SkipCertificateCheck -Headers $extraHeaders -SkipHttpErrorCheck
     Assert-Status $revokeAll 204 'Revoke all sessions including current session'
-    $sessionAfterRevoke=Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    $sessionAfterRevoke=Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $extraHeaders -SkipHttpErrorCheck
     Assert-Status $sessionAfterRevoke 401 'Revoked session cannot read session list'
     $oldAccess=Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $oldAccessHeaders -SkipHttpErrorCheck
     Assert-Status $oldAccess 401 'Pre-rotation access token rejected'
@@ -325,6 +330,6 @@ try {
 finally {
     if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
-    try {Invoke-Sql "DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
+    try {Invoke-Sql "DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
     Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute -ErrorAction SilentlyContinue
 }
