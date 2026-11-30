@@ -263,6 +263,13 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
       mainWindowSource.Contains("GetForumTopicsAsync()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("await store.SearchNotesAsync()", StringComparison.Ordinal),
     "Workspace dashboard uses server rank/news/forum data and local investigation counts");
+Check(mainWindowSource.Contains("Поиск по настройкам", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Активные сессии", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("account.SessionsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("account.RevokeSessionAsync(session)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Локальные данные", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Releases\"", StringComparison.Ordinal),
+    "Settings search covers categorized local/server preferences and exposes backend session review and revocation");
 
 var directory = Directory.CreateTempSubdirectory("astatradon-smoke-");
 try

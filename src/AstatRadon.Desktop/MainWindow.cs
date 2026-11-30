@@ -2954,28 +2954,101 @@ try {
 
     private async Task BuildSettingsAsync()
     {
-        Card("Доступность интерфейса", "Анимация фоновой сети работает только на экране Gateway. Режим сниженной нагрузки отключает её движение.");
-        AddMotionPreference();
-        AddThreatFeedCredentialSettings();
-        await AddDeviceTrustSettingsAsync();
-        await AddLoginHistorySettingsAsync();
-        await AddLocalBackupSettingsAsync();
+        var categories = new[] { "Все категории", "Общие", "Внешний вид", "Производительность", "Язык", "Аккаунт", "Безопасность", "Доверенные устройства", "Активные сессии", "Уведомления", "Конфиденциальность", "Сеть", "API-ключи", "Локальное хранилище", "Резервное копирование", "Обновления", "О программе" };
+        var categoryFilter = new ComboBox { PlaceholderText = "Категория", MinWidth = 210 };
+        foreach (var category in categories) categoryFilter.Items.Add(category);
+        categoryFilter.SelectedIndex = 0;
+        var settingsSearch = new TextBox { PlaceholderText = "Поиск по настройкам", MinWidth = 260 };
+        var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 10) };
+        filters.Children.Add(categoryFilter); filters.Children.Add(settingsSearch); body.Children.Add(filters);
+        var settingsRows = new List<FrameworkElement>();
+        var originalVisibility = new Dictionary<FrameworkElement, Visibility>();
+        var noMatches = new TextBlock { Text = "Настройки по этому запросу не найдены.", Foreground = Brush(UiTokens.MutedText), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 8, 0, 8) };
+        body.Children.Add(noMatches);
+
+        async Task AddSettingsGroup(string category, Func<Task> build)
+        {
+            var first = body.Children.Count;
+            await build();
+            for (var i = first; i < body.Children.Count; i++)
+                if (body.Children[i] is FrameworkElement element)
+                {
+                    element.Tag = category;
+                    settingsRows.Add(element);
+                    originalVisibility[element] = element.Visibility;
+                }
+        }
+
+        string ReadVisibleText(DependencyObject node)
+        {
+            var values = new List<string>();
+            switch (node)
+            {
+                case TextBlock textBlock: values.Add(textBlock.Text); break;
+                case Button button when button.Content is string value: values.Add(value); break;
+                case CheckBox checkBox: values.Add(checkBox.Content?.ToString() ?? ""); break;
+                case TextBox textBox: values.Add(textBox.PlaceholderText); break;
+                case PasswordBox passwordBox: values.Add(passwordBox.Header?.ToString() ?? ""); values.Add(passwordBox.PlaceholderText); break;
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) values.Add(ReadVisibleText(VisualTreeHelper.GetChild(node, i)));
+            return string.Join(" ", values);
+        }
+
+        void ApplySettingsFilter()
+        {
+            var query = settingsSearch.Text.Trim();
+            var selectedCategory = categoryFilter.SelectedItem?.ToString() ?? "Все категории";
+            var visibleCount = 0;
+            foreach (var element in settingsRows)
+            {
+                var categoryMatches = selectedCategory == "Все категории" || string.Equals(element.Tag?.ToString(), selectedCategory, StringComparison.Ordinal);
+                var textMatches = query.Length == 0 || ReadVisibleText(element).Contains(query, StringComparison.CurrentCultureIgnoreCase);
+                var matches = categoryMatches && textMatches;
+                element.Visibility = matches ? originalVisibility[element] : Visibility.Collapsed;
+                if (matches && originalVisibility[element] == Visibility.Visible) visibleCount++;
+            }
+            noMatches.Visibility = visibleCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        categoryFilter.SelectionChanged += (_, _) => ApplySettingsFilter();
+        settingsSearch.TextChanged += (_, _) => ApplySettingsFilter();
+
+        await AddSettingsGroup("Общие", () => { Card("Общие настройки", "Текущая конфигурация сохраняется локально или на сервере в зависимости от функции. Поиск помогает найти доступные параметры."); return Task.CompletedTask; });
+        await AddSettingsGroup("Внешний вид", () => { Card("Доступность интерфейса", "Анимация фоновой сети работает только на экране Gateway. Режим сниженной нагрузки отключает её движение."); AddMotionPreference(); return Task.CompletedTask; });
+        await AddSettingsGroup("Производительность", () => { Card("Производительность", "На этой странице доступно снижение движения фоновой сети. Другие параметры производительности пока не предоставляются."); return Task.CompletedTask; });
+        await AddSettingsGroup("Язык", () => { Card("Язык интерфейса", "Русский используется как язык по умолчанию. Переключение языка пока недоступно."); return Task.CompletedTask; });
+        await AddSettingsGroup("Аккаунт", () => { Card("Аккаунт", $"Пользователь: {vm.UserName}\nРоль: {vm.ProfileRoleName}"); return Task.CompletedTask; });
+        await AddSettingsGroup("Безопасность", AddLoginHistorySettingsAsync);
+        await AddSettingsGroup("Доверенные устройства", AddDeviceTrustSettingsAsync);
+        await AddSettingsGroup("Активные сессии", AddSessionSettingsAsync);
+        await AddSettingsGroup("Уведомления", () => { Card("Уведомления безопасности", "Успешные входы отображаются в истории и счётчике уведомлений; ознакомьтесь с историей в разделе Безопасность."); return Task.CompletedTask; });
+        await AddSettingsGroup("Конфиденциальность", () => { Card("Локальные данные", "Расследования, результаты Arsenal, избранное, история запусков и ключи провайдеров остаются на устройстве. История запусков Arsenal выключена по умолчанию."); return Task.CompletedTask; });
+        await AddSettingsGroup("Сеть", () => { Card("Сеть и API", "Сетевые функции используют настроенный backend и явно выбранные публичные источники. Отдельные тайм-ауты и отмена применяются к поддерживаемым запросам."); return Task.CompletedTask; });
+        await AddSettingsGroup("API-ключи", () => { AddThreatFeedCredentialSettings(); return Task.CompletedTask; });
+        await AddSettingsGroup("Локальное хранилище", () => { Card("Локальное хранилище", "Локальные кейсы и заметки находятся в SQLite на устройстве и не синхронизируются автоматически."); return Task.CompletedTask; });
+        await AddSettingsGroup("Резервное копирование", AddLocalBackupSettingsAsync);
+        await AddSettingsGroup("Обновления", () => { Card("Обновления", "Автоматическая установка обновлений отключена. Проверяйте опубликованный SHA-256 и подпись пакета в разделе Releases."); body.Children.Add(Button("Открыть выпуски", () => { page = "Releases"; RenderPage(); })); return Task.CompletedTask; });
+        await AddSettingsGroup("О программе", () => { Card("AstatRadon Intelligence Platform", $"Desktop {typeof(MainWindow).Assembly.GetName().Version?.ToString() ?? "не указана"}\nAPI-подключение настроено в приложении."); return Task.CompletedTask; });
         try
         {
             var settings = await account.GetPlatformSettingsAsync();
-            if (settings is null) { Card("Настройки платформы", "Сервер не вернул настройки."); return; }
-            Card("Официальные контакты", $"Сайт: {settings.OfficialWebsiteUrl}\nEmail: {settings.SupportEmail}\nGitHub: {settings.OfficialGitHubUrl}\nПлатформа: {settings.PlatformName}");
-            if (vm.IsOwner) body.Children.Add(Button("Изменить официальные контакты", async () =>
+            await AddSettingsGroup("О программе", () =>
             {
-                var email = await Prompt("Support email", settings.SupportEmail);
-                var github = await Prompt("Official GitHub URL", settings.OfficialGitHubUrl);
-                var website = await Prompt("Official website URL", settings.OfficialWebsiteUrl);
-                var name = await Prompt("Platform name", settings.PlatformName);
-                try { await account.UpdatePlatformSettingsAsync(new PlatformSettingsRequest(email, github, website, name)); page = "Настройки"; RenderPage(); }
-                catch (Exception ex) { status.Text = Safe(ex.Message); }
-            }));
+                if (settings is null) { Card("Настройки платформы", "Сервер не вернул настройки."); return Task.CompletedTask; }
+                Card("Официальные контакты", $"Сайт: {settings.OfficialWebsiteUrl}\nEmail: {settings.SupportEmail}\nGitHub: {settings.OfficialGitHubUrl}\nПлатформа: {settings.PlatformName}");
+                if (vm.IsOwner) body.Children.Add(Button("Изменить официальные контакты", async () =>
+                {
+                    var email = await Prompt("Support email", settings.SupportEmail);
+                    var github = await Prompt("Official GitHub URL", settings.OfficialGitHubUrl);
+                    var website = await Prompt("Official website URL", settings.OfficialWebsiteUrl);
+                    var name = await Prompt("Platform name", settings.PlatformName);
+                    try { await account.UpdatePlatformSettingsAsync(new PlatformSettingsRequest(email, github, website, name)); page = "Настройки"; RenderPage(); }
+                    catch (Exception ex) { status.Text = Safe(ex.Message); }
+                }));
+                return Task.CompletedTask;
+            });
         }
-        catch (Exception ex) { Card("Настройки платформы", Safe(ex.Message)); }
+        catch (Exception ex) { await AddSettingsGroup("О программе", () => { Card("Настройки платформы", Safe(ex.Message)); return Task.CompletedTask; }); }
+        ApplySettingsFilter();
     }
 
     private async Task RefreshLoginNotificationsAsync()
@@ -3036,6 +3109,32 @@ try {
             await RefreshLoginNotificationsAsync();
         }
         catch (Exception ex) { Card("История входов недоступна", Explain(ex)); }
+    }
+
+    private async Task AddSessionSettingsAsync()
+    {
+        Card("Активные сессии", "Список загружается из авторизованного backend. Отзыв прекращает действие выбранной сессии; текущую сессию здесь отозвать нельзя.");
+        try
+        {
+            var sessions = await account.SessionsAsync();
+            if (sessions.Count == 0) { Card("Активных сессий нет", "Backend не вернул действующих сессий."); return; }
+            foreach (var session in sessions)
+            {
+                Card(session.IsCurrent ? $"{session.DeviceName} · текущая сессия" : session.DeviceName,
+                    $"Создана: {session.CreatedAt.ToLocalTime():g}\nИстекает: {session.ExpiresAt.ToLocalTime():g}\nПоследний IP: {session.LastIp ?? "не определён"}");
+                if (!session.IsCurrent) body.Children.Add(Button("Отозвать эту сессию", async () =>
+                {
+                    try
+                    {
+                        await account.RevokeSessionAsync(session);
+                        status.Text = "Сессия отозвана на сервере.";
+                        page = "Настройки"; RenderPage();
+                    }
+                    catch (Exception ex) { status.Text = "Не удалось отозвать сессию: " + Explain(ex); }
+                }));
+            }
+        }
+        catch (Exception ex) { Card("Активные сессии недоступны", Explain(ex)); }
     }
 
     private async Task AddLocalBackupSettingsAsync()
