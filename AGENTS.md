@@ -140,3 +140,6 @@ Owner задаётся через защищённый серверный пар
 ## Clear stale Intelligence markers · 0.4.74
 - Clear prior result rows, selection and map markers before a fresh provider request. Failed lookups must not leave previous observations visually active.
 
+## Website local EXIF inspection · 0.4.74-exif
+- EXIF inspection runs entirely in the browser and accepts JPEG only, capped at 20 MiB. Validate every TIFF offset before reading. Show GPS-block presence only; never display the coordinates. Keep the mirrored `src/AstatRadon.Server/wwwroot/workspace/workspace.js` in sync with `sites/astatradon/src/workspace/workspace.js`.
+

@@ -18,9 +18,9 @@
 ## Ограничения восстановления
 
 - Исходных XAML-страниц настольного клиента нет. Gateway запускает прежний клиент, а Community & Intelligence открывается из Gateway в браузере по `https://astatradon.online/workspace/`.
-- Ping, Traceroute, проверки локальных процессов и аудиты устройств требуют отдельного подписанного desktop-agent; карточки показывают Coming Soon.
+- Ping, Traceroute, проверки локальных процессов и аудиты устройств в нативном Desktop доступны. В браузере эти системные операции остаются Coming Soon, поскольку браузер не имеет безопасного доступа к локальному сетевому стеку/процессам.
 - Threat reputation, certificate search и внешние проверки заголовков требуют подключённого источника/API; фиктивные результаты не выдаются.
-- Evidence Vault, EXIF, Link Graph, Timeline Builder и Entity Manager обозначены как Coming Soon до реализации полного локального хранения и представления.
+- JPEG EXIF Inspector работает локально в Desktop и Website; в браузере GPS-координаты не извлекаются и не отображаются. Evidence Vault, Link Graph, Timeline Builder и Entity Manager обозначены как Coming Soon до реализации полного локального хранения и представления.
 
 
 ## Текущий кандидат 0.4.46

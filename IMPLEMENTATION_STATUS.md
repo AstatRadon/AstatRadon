@@ -2,6 +2,12 @@
 
 Updated: 2026-11-30
 
+## Website-only local candidate · 0.4.74-exif
+
+- Browser Arsenal now reads common JPEG EXIF fields locally, rejects files over 20 MiB, validates JPEG/TIFF offsets and reports GPS-block presence without exposing coordinates. The image is not uploaded.
+- Packaged `artifacts/AstatRadon-Website-0.4.74-exif-candidate.zip`; SHA-256 is recorded in CHANGELOG.md. Source is mirrored to the server's static workspace path. Desktop binary and version metadata remain 0.4.74.
+- No tests/runtime verification or production change. Release gates remain open.
+
 ## Latest local candidate · 0.4.74 · stale marker reset
 
 - New IOC queries clear previous result markers and active type state before network activity; stale points cannot appear during or after failed requests.
