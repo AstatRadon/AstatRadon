@@ -43,6 +43,7 @@
 - PostgreSQL now stores built-in and custom role metadata, explicit permissions, assignment policy, and a durable change history. The existing account role restriction is replaced with a validated foreign key after the catalog is seeded, preserving current role assignments.
 - Added protected custom-role create, edit, assignment, delete, and history flows. Privileges are limited to the acting administrator's permissions; Owner-only platform powers remain unavailable to custom roles. Assigned roles cannot be deleted, and priority can only be reduced during edits.
 - Account capabilities, server administration, community moderation, channel policy, and support staff access now use explicit server permissions instead of granting administrative actions from role priority alone.
+- Connected the Desktop Roles & Permissions page to the server catalog for custom role create/edit/delete, permission selection, assignment, and history review.
 - Release build: 0 warnings, 0 errors. The isolated PostgreSQL/API integration suite passed, including custom role permission, hierarchy, and history checks. No production database or deployment was changed.
 
 ## 2026-11-30 · Uniform Website password generation · 0.4.78 local only

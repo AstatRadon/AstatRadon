@@ -3391,7 +3391,106 @@ try {
     private async Task BuildAdminRolesAsync()
     {
         if (!vm.CanManageRoles) { Card("Доступ ограничен", "Сервер не предоставил разрешение на изменение ролей."); return; }
-        Card("Роли и разрешения", "Назначение роли проверяется сервером и записывается в журнал аудита. Роль Owner нельзя назначить через эту форму.");
+        Card("Роли и разрешения", "Каталог, отдельные разрешения и история изменений загружаются с сервера. Системные роли защищены; Owner нельзя назначить.");
+        var catalogList = new StackPanel { Spacing = 8 };
+        IReadOnlyList<JsonElement> roleCatalog = [];
+        body.Children.Add(new TextBlock { Text = "Каталог ролей", FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.Text) });
+        body.Children.Add(catalogList);
+        var keyBox = new TextBox { Header = "Ключ новой роли (custom_...)", PlaceholderText = "custom_support" };
+        var titleBox = new TextBox { Header = "Название", PlaceholderText = "Специалист поддержки" };
+        var descriptionBox = new TextBox { Header = "Описание", PlaceholderText = "Область ответственности роли" };
+        var colorBox = new TextBox { Header = "Цвет #RRGGBB", Text = "#38BDF8", MaxLength = 7 };
+        var iconBox = new TextBox { Header = "Ключ иконки", Text = "shield" };
+        var priorityBox = new TextBox { Header = "Приоритет (ниже вашего)", Text = "100" };
+        var assignableBox = new CheckBox { Content = "Разрешить назначение", IsChecked = true };
+        string? editingRoleKey = null;
+        string[] permissionKeys = ["ModerateCommunity", "ManageUsers", "ManageAccounts", "ManageRoles", "ManageCommunitySettings", "ViewAuditLogs"];
+        var permissionChecks = new StackPanel { Spacing = 4 };
+        foreach (var permission in permissionKeys)
+            permissionChecks.Children.Add(new CheckBox { Content = permission, Tag = permission });
+        Button saveRoleButton = null!;
+        saveRoleButton = Button("Создать роль", async () =>
+        {
+            if (!int.TryParse(priorityBox.Text, out var priority)) { status.Text = "Введите целый приоритет роли."; return; }
+            var permissions = permissionChecks.Children.OfType<CheckBox>().Where(check => check.IsChecked == true)
+                .Select(check => check.Tag as string).Where(value => value is not null).Cast<string>().ToArray();
+            var request = new RoleDefinitionWriteRequest(editingRoleKey is null ? keyBox.Text.Trim() : null,
+                titleBox.Text.Trim(), descriptionBox.Text.Trim(), colorBox.Text.Trim(), iconBox.Text.Trim(), priority, permissions,
+                assignableBox.IsChecked == true);
+            try
+            {
+                if (editingRoleKey is null) await account.CreateRoleAsync(request);
+                else await account.UpdateRoleAsync(editingRoleKey, request);
+                status.Text = editingRoleKey is null ? "Роль создана; запись сохранена в истории." : "Роль обновлена; изменение сохранено в истории.";
+                editingRoleKey = null; keyBox.IsEnabled = true; keyBox.Text = ""; titleBox.Text = ""; descriptionBox.Text = "";
+                colorBox.Text = "#38BDF8"; iconBox.Text = "shield"; priorityBox.Text = "100"; assignableBox.IsChecked = true;
+                foreach (var check in permissionChecks.Children.OfType<CheckBox>()) check.IsChecked = false;
+                saveRoleButton.Content = "Создать роль";
+                await LoadCatalog();
+            }
+            catch (Exception ex) { status.Text = "Сохранение роли: " + Explain(ex); }
+        });
+        async Task LoadCatalog()
+        {
+            try
+            {
+                var roles = await account.GetRoleCatalogAsync();
+                roleCatalog = roles;
+                catalogList.Children.Clear();
+                foreach (var definition in roles)
+                {
+                    var key = definition.GetProperty("key").GetString() ?? "";
+                    var title = definition.GetProperty("title").GetString() ?? key;
+                    var description = definition.GetProperty("description").GetString() ?? "";
+                    var priority = definition.GetProperty("priority").GetInt32();
+                    var isSystem = definition.GetProperty("isSystem").GetBoolean();
+                    var permissions = definition.GetProperty("permissions").EnumerateArray().Select(value => value.GetString() ?? "").ToArray();
+                    var card = new StackPanel { Spacing = 6, Padding = new Thickness(12), Background = Brush(UiTokens.Card) };
+                    card.Children.Add(new TextBlock { Text = $"{title} · {key} · приоритет {priority}{(isSystem ? " · системная" : "")}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap });
+                    card.Children.Add(new TextBlock { Text = description + "\nРазрешения: " + (permissions.Length == 0 ? "нет" : string.Join(", ", permissions)), Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                    var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                    actions.Children.Add(Button("История", async () =>
+                    {
+                        try
+                        {
+                            var history = await account.GetRoleHistoryAsync(key);
+                            var text = history.Count == 0 ? "История пока пуста." : string.Join("\n\n", history.Select(item =>
+                                $"{item.GetProperty("action").GetString()} · {item.GetProperty("createdAt").ToString()} · {item.GetProperty("actor").GetString()}\n{(item.GetProperty("snapshot").ValueKind == JsonValueKind.Null ? "" : item.GetProperty("snapshot").ToString())}"));
+                            await new ContentDialog { Title = $"История роли · {title}", Content = new ScrollViewer { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, MaxHeight = 560 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                        }
+                        catch (Exception ex) { status.Text = "История роли: " + Explain(ex); }
+                    }));
+                    if (!isSystem)
+                    {
+                        actions.Children.Add(Button("Изменить", () =>
+                        {
+                            editingRoleKey = key; keyBox.Text = key; keyBox.IsEnabled = false; titleBox.Text = title; descriptionBox.Text = description;
+                            colorBox.Text = definition.GetProperty("color").GetString() ?? "#38BDF8";
+                            iconBox.Text = definition.GetProperty("icon").GetString() ?? "shield"; priorityBox.Text = priority.ToString();
+                            assignableBox.IsChecked = definition.GetProperty("assignable").GetBoolean();
+                            foreach (var check in permissionChecks.Children.OfType<CheckBox>()) check.IsChecked = permissions.Contains(check.Tag as string ?? "", StringComparer.Ordinal);
+                            saveRoleButton.Content = "Сохранить изменения"; status.Text = $"Редактируется роль {key}. Приоритет можно сохранить или понизить.";
+                        }));
+                        actions.Children.Add(Button("Удалить", async () =>
+                        {
+                            var answer = await new ContentDialog { Title = "Удалить пользовательскую роль?", Content = $"{title} ({key}). Назначенную роль удалить нельзя.", PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
+                            if (answer != ContentDialogResult.Primary) return;
+                            try { await account.DeleteRoleAsync(key); status.Text = "Роль удалена; история изменений сохранена."; await LoadCatalog(); }
+                            catch (Exception ex) { status.Text = "Удаление роли: " + Explain(ex); }
+                        }));
+                    }
+                    card.Children.Add(actions); catalogList.Children.Add(card);
+                }
+            }
+            catch (Exception ex) { catalogList.Children.Add(new TextBlock { Text = "Каталог ролей недоступен: " + Explain(ex), Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap }); }
+        }
+        body.Children.Add(new TextBlock { Text = "Создание и настройка пользовательской роли", FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.Text) });
+        body.Children.Add(keyBox); body.Children.Add(titleBox); body.Children.Add(descriptionBox);
+        var roleAppearance = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        roleAppearance.Children.Add(colorBox); roleAppearance.Children.Add(iconBox); roleAppearance.Children.Add(priorityBox);
+        body.Children.Add(roleAppearance); body.Children.Add(new TextBlock { Text = "Разрешения", Foreground = Brush(UiTokens.MutedText) });
+        body.Children.Add(permissionChecks); body.Children.Add(assignableBox); body.Children.Add(saveRoleButton);
+        await LoadCatalog();
         var query = new TextBox { PlaceholderText = "Имя, email, ASTAT ID или UUID", MinWidth = 360 };
         var results = new StackPanel { Spacing = 8 };
         async Task Search()
@@ -3406,10 +3505,15 @@ try {
                     var row = new StackPanel { Spacing = 7, Padding = new Thickness(12), Background = Brush(UiTokens.Card) };
                     row.Children.Add(new TextBlock { Text = $"{user.UserName} · #{user.AstatId:D15} · текущая роль: {string.Join(", ", user.Roles.Select(RoleCatalog.RussianName))}", Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap });
                     var role = new ComboBox { MinWidth = 220 };
-                    foreach (var option in new[] { ("Администратор", "Admin"), ("Модератор", "Moderator"), ("Аналитик", "Analyst"), ("Участник", "Member"), ("Гость", "Guest") }) role.Items.Add(new ComboBoxItem { Content = option.Item1, Tag = option.Item2 });
+                    foreach (var definition in roleCatalog.Where(item => item.GetProperty("assignable").GetBoolean()))
+                    {
+                        var key = definition.GetProperty("key").GetString() ?? "";
+                        var title = definition.GetProperty("title").GetString() ?? key;
+                        role.Items.Add(new ComboBoxItem { Content = $"{title} · {key}", Tag = key });
+                    }
                     var current = user.Roles.FirstOrDefault() ?? "Member";
-                    role.SelectedIndex = Array.FindIndex(new[] { "Admin", "Moderator", "Analyst", "Member", "Guest" }, value => value == current);
-                    if (role.SelectedIndex < 0) role.SelectedIndex = 3;
+                    role.SelectedIndex = role.Items.OfType<ComboBoxItem>().ToList().FindIndex(option => option.Tag as string == current);
+                    if (role.SelectedIndex < 0 && role.Items.Count > 0) role.SelectedIndex = 0;
                     row.Children.Add(role);
                     row.Children.Add(Button("Назначить роль", async () =>
                     {

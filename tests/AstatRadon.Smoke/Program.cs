@@ -178,8 +178,15 @@ Check(mainWindowSource.Contains("BuildAdminOverviewAsync", StringComparison.Ordi
       mainWindowSource.Contains("BuildAdminAuditAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("UpdateAdminNavigationVisibility", StringComparison.Ordinal) &&
       accountClientSource.Contains("AdminOverviewAsync", StringComparison.Ordinal) &&
-      accountClientSource.Contains("AdminAuditAsync", StringComparison.Ordinal),
-    "Desktop administrative overview, users, roles, and audit screens use live authorized endpoints");
+      accountClientSource.Contains("AdminAuditAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetRoleCatalogAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("CreateRoleAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("UpdateRoleAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("DeleteRoleAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetRoleHistoryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Создание и настройка пользовательской роли", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Разрешения", StringComparison.Ordinal),
+    "Desktop administrative role UI loads, creates, edits, assigns, deletes, and audits server-backed roles");
 Check(mainWindowSource.Contains("private async Task ShowProfile(string username)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("PrimaryButtonText = \"Открыть полный профиль\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("profile.FeaturedAchievements.Contains", StringComparison.Ordinal) &&

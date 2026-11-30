@@ -323,6 +323,33 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
+	public async Task<IReadOnlyList<JsonElement>> GetRoleCatalogAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/role-catalog", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetRoleHistoryAsync(string roleKey, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/role-definitions/" + Uri.EscapeDataString(roleKey) + "/history", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task CreateRoleAsync(RoleDefinitionWriteRequest request, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/role-definitions", JsonContent.Create(request), ct)) { }
+	}
+
+	public async Task UpdateRoleAsync(string roleKey, RoleDefinitionWriteRequest request, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Put, "account/admin/role-definitions/" + Uri.EscapeDataString(roleKey), JsonContent.Create(request), ct)) { }
+	}
+
+	public async Task DeleteRoleAsync(string roleKey, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Delete, "account/admin/role-definitions/" + Uri.EscapeDataString(roleKey), null, ct)) { }
+	}
+
 	public async Task AssignRoleAsync(string userName, string role, CancellationToken ct = default(CancellationToken))
 	{
 		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/roles", JsonContent.Create(new AssignRoleRequest(userName, role)), ct))
@@ -416,6 +443,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 			HttpStatusCode.Unauthorized => "Вход не выполнен. Проверьте данные и подтверждение почты.", 
 			HttpStatusCode.Forbidden => "Недостаточно прав для этого действия.", 
 		HttpStatusCode.NotFound => "Сервер вернул HTTP 404: маршрут API не найден. Проверьте адрес API в настройках; для AstatRadon используется https://astatradon.online/.",
+			HttpStatusCode.Conflict => "Изменение конфликтует с текущими данными. Назначенную роль нельзя удалить, пока она используется аккаунтами.",
 			HttpStatusCode.TooManyRequests => "Слишком много запросов. Повторите позже.", 
 			HttpStatusCode.ServiceUnavailable => "Сервис временно недоступен или не настроен.", 
 			_ => "Не удалось выполнить запрос. Проверьте введённые данные.", 
@@ -455,3 +483,4 @@ public sealed record DeviceTrustLoginResponse(string AccessToken,string RefreshT
 public sealed record TrustedDeviceInfo(Guid DeviceId,string Name,string OperatingSystem,string AppVersion,DateTime CreatedAt,DateTime? LastUsedAt,string? LastIp,string? BoundIp,bool StrictIp,DateTime ExpiresAt,bool Revoked);
 public sealed record LoginHistoryResponse(int UnreadCount,IReadOnlyList<LoginHistoryItem> Items);
 public sealed record LoginHistoryItem(long Id,Guid SessionFamily,string LoginType,string DeviceName,string OperatingSystem,string AppVersion,string? IpAddress,DateTime CreatedAt,DateTime? ReadAt);
+public sealed record RoleDefinitionWriteRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[] Permissions,bool Assignable);
