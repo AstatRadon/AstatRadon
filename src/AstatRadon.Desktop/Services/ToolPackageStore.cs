@@ -76,7 +76,7 @@ public sealed class ToolPackageStore
 
 	public async Task<ImportedToolPackage> ImportUrlAsync(string address, CancellationToken ct = default(CancellationToken))
 	{
-		if (!Uri.TryCreate(address.Trim(), UriKind.Absolute, out Uri uri) || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo) || !uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+		if (!Uri.TryCreate(address.Trim(), UriKind.Absolute, out Uri? uri) || uri is null || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo) || !uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
 		{
 			throw new ArgumentException("Укажите прямую HTTPS-ссылку на ZIP-архив.");
 		}
@@ -100,8 +100,8 @@ public sealed class ToolPackageStore
 		try
 		{
 			List<ImportedToolPackage> source = await ReadIndexAsync(ct);
-			ImportedToolPackage match = source.FirstOrDefault((ImportedToolPackage item) => item.Id == package.Id);
-			if ((object)match != null)
+			ImportedToolPackage? match = source.FirstOrDefault((ImportedToolPackage item) => item.Id == package.Id);
+			if (match is not null)
 			{
 				TryDelete(GetArchivePath(match.Id));
 				ImportedToolPackage[] items = source.Where((ImportedToolPackage item) => item.Id != match.Id).ToArray();
@@ -156,7 +156,8 @@ public sealed class ToolPackageStore
 					Directory.CreateDirectory(fullPath);
 					continue;
 				}
-				Directory.CreateDirectory(Path.GetDirectoryName(fullPath));
+				string parentPath = Path.GetDirectoryName(fullPath) ?? throw new InvalidDataException("Не удалось определить каталог файла пакета.");
+				Directory.CreateDirectory(parentPath);
 				await using Stream input = entry.Open();
 				await using FileStream output = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
 				byte[] buffer = new byte[81920];
@@ -266,11 +267,11 @@ public sealed class ToolPackageStore
 			int statusCode = (int)response.StatusCode;
 			if (statusCode >= 300 && statusCode < 400)
 			{
-				if (redirects == 3 || (object)response.Headers.Location == null)
+				if (redirects == 3 || response.Headers.Location is not { } location)
 				{
 					throw new InvalidDataException("Слишком много перенаправлений при загрузке архива.");
 				}
-				Uri uri2 = (response.Headers.Location.IsAbsoluteUri ? response.Headers.Location : new Uri(uri, response.Headers.Location));
+				Uri uri2 = location.IsAbsoluteUri ? location : new Uri(uri, location);
 				if (uri2.Scheme != Uri.UriSchemeHttps)
 				{
 					throw new InvalidDataException("Перенаправление на незащищённый адрес запрещено.");
@@ -404,12 +405,12 @@ public sealed class ToolPackageStore
 				throw new InvalidDataException("В архиве пустой каталог или слишком много файлов.");
 			}
 			long num = 0L;
-			string text = null;
+			string? text = null;
 			int num2 = 0;
 			foreach (ZipArchiveEntry entry in zipArchive.Entries)
 			{
 				string text2 = SafeEntryName(entry);
-				string text3 = text2.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+				string? text3 = text2.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
 				if (text == null && text3 != null)
 				{
 					text = text3;

@@ -64,7 +64,7 @@ public sealed class MainWindow : Window
     private readonly CommunityApiClient api;
     private readonly StackPanel body = new();
     private readonly TextBlock status = new() { Text = "Подключение…", Foreground = Brush("#8B93A7"), Margin = new Thickness(12, 4, 12, 10) };
-    private readonly TextBlock accountIdentity = new() { Foreground = Brush("#FF6A35"), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button accountIdentity = new() { Foreground = Brush(UiTokens.Accent), Background = Brush(UiTokens.Card), BorderBrush = Brush(UiTokens.CardBorder), Padding = new Thickness(10, 7, 10, 7), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock contextSession = new() { Foreground = Brush("#FF7040"), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock pageHeading = new() { Foreground = Brush("#AEB4C3"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
     private string page = "Обзор", channel = "general", roleFilter = "all";
@@ -155,6 +155,28 @@ public sealed class MainWindow : Window
         loginNotificationButton = Button("◷ Входы", async () => await ShowLoginHistoryAsync());
         ToolTipService.SetToolTip(loginNotificationButton, "История входов и уведомления безопасности");
         headerActions.Children.Add(loginNotificationButton);
+        var accountMenu = new MenuFlyout();
+        var myProfileItem = new MenuFlyoutItem { Text = "Мой профиль" };
+        myProfileItem.Click += (_, _) => { requestedProfile = vm.UserName; page = "Identity"; RenderPage(); };
+        var securityItem = new MenuFlyoutItem { Text = "Безопасность аккаунта" };
+        securityItem.Click += (_, _) => { page = "Настройки"; RenderPage(); };
+        var loginHistoryItem = new MenuFlyoutItem { Text = "История входов" };
+        loginHistoryItem.Click += async (_, _) => await ShowLoginHistoryAsync();
+        var signOutItem = new MenuFlyoutItem { Text = "Выйти из аккаунта" };
+        signOutItem.Click += async (_, _) =>
+        {
+            await vm.LogoutCommand.ExecuteAsync(null);
+            page = "Обзор";
+            RenderPage();
+        };
+        accountMenu.Items.Add(myProfileItem);
+        accountMenu.Items.Add(securityItem);
+        accountMenu.Items.Add(loginHistoryItem);
+        accountMenu.Items.Add(new MenuFlyoutSeparator());
+        accountMenu.Items.Add(signOutItem);
+        accountIdentity.Click += (_, _) => accountMenu.ShowAt(accountIdentity);
+        ToolTipService.SetToolTip(accountIdentity, "Профиль, безопасность и выход");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(accountIdentity, "Меню аккаунта");
         headerActions.Children.Add(accountIdentity);
         Grid.SetColumn(headerActions, 1); header.Children.Add(headerActions); Grid.SetRow(header, 0); main.Children.Add(header);
         var scroller = new ScrollViewer { Content = body, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(scroller, 1); main.Children.Add(scroller);
@@ -217,7 +239,8 @@ public sealed class MainWindow : Window
     {
         if (page != "Nexus") { nexusEventsCts?.Cancel(); nexusEventsCts?.Dispose(); nexusEventsCts = null; }
         pageHeading.Text = "ASTATRADON  /  " + page.ToUpperInvariant();
-        accountIdentity.Text = "АККАУНТ  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  ВЛАДЕЛЕЦ" : ""));
+        accountIdentity.Content = "АККАУНТ  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  ВЛАДЕЛЕЦ" : "") + "  ▾");
+        accountIdentity.IsEnabled = vm.HasProfileAccount;
         if (loginNotificationButton is not null) loginNotificationButton.Visibility = vm.HasProfileAccount ? Visibility.Visible : Visibility.Collapsed;
         contextSession.Text = !vm.HasProfileAccount ? "Требуется вход" : vm.UserName + " • " + vm.ProfileRoleName;
         UpdateAdminNavigationVisibility();

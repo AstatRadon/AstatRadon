@@ -45,7 +45,10 @@ public sealed partial class GitHubClient(HttpClient client)
 		response.EnsureSuccessStatusCode();
 		using JsonDocument jsonDocument = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
 		RepositoryInfo[] array = (from r in jsonDocument.RootElement.EnumerateArray()
-			select new RepositoryInfo(r.GetProperty("name").GetString(), r.GetProperty("description").GetString() ?? "", r.GetProperty("html_url").GetString(), r.GetProperty("stargazers_count").GetInt32(), r.GetProperty("language").GetString() ?? "—")).ToArray();
+			let name = r.GetProperty("name").GetString()
+			let htmlUrl = r.GetProperty("html_url").GetString()
+			where !string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(htmlUrl) && IsSafeUrl(htmlUrl)
+			select new RepositoryInfo(name!, r.GetProperty("description").GetString() ?? "", htmlUrl!, r.GetProperty("stargazers_count").GetInt32(), r.GetProperty("language").GetString() ?? "—")).ToArray();
 		lock (cache)
 		{
 			cache[owner] = (DateTimeOffset.UtcNow, array);
@@ -55,7 +58,7 @@ public sealed partial class GitHubClient(HttpClient client)
 
 	public static bool IsSafeUrl(string url)
 	{
-		if (Uri.TryCreate(url, UriKind.Absolute, out Uri result) && result.Scheme == "https" && result.Host == "github.com" && result.IsDefaultPort)
+		if (Uri.TryCreate(url, UriKind.Absolute, out Uri? result) && result is not null && result.Scheme == "https" && result.Host == "github.com" && result.IsDefaultPort)
 		{
 			return string.IsNullOrEmpty(result.UserInfo);
 		}

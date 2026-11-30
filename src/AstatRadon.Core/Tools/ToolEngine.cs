@@ -222,7 +222,7 @@ public static partial class ToolEngine
 		{
 			MaxDepth = 64
 		};
-		JsonNode jsonNode = JsonNode.Parse(text, null, documentOptions);
+		JsonNode? jsonNode = JsonNode.Parse(text, null, documentOptions);
 		return (sorted ? Sort(jsonNode) : jsonNode)?.ToJsonString(new JsonSerializerOptions
 		{
 			WriteIndented = pretty
@@ -239,7 +239,7 @@ public static partial class ToolEngine
 			}
 			return node?.DeepClone();
 		}
-		return new JsonObject(from p in source.OrderBy((KeyValuePair<string, JsonNode> p) => p.Key, StringComparer.Ordinal)
+		return new JsonObject(from p in source.OrderBy((KeyValuePair<string, JsonNode?> p) => p.Key, StringComparer.Ordinal)
 			select KeyValuePair.Create(p.Key, Sort(p.Value)));
 	}
 
@@ -297,7 +297,7 @@ public static partial class ToolEngine
 
 	private static string AnalyzeIp(string input)
 	{
-		if (!IPAddress.TryParse(input.Trim(), out IPAddress address))
+		if (!IPAddress.TryParse(input.Trim(), out IPAddress? address) || address is null)
 		{
 			throw new FormatException("Введите корректный IPv4 или IPv6 адрес.");
 		}
@@ -346,12 +346,13 @@ public static partial class ToolEngine
 	private static string AnalyzeEmail(string input)
 	{
 		string text = input.Trim();
-		bool flag = MailAddress.TryCreate(text, out MailAddress result) && result.Address.Equals(text, StringComparison.OrdinalIgnoreCase) && text.Length <= 254;
+		bool flag = MailAddress.TryCreate(text, out MailAddress? result) && result is not null && result.Address.Equals(text, StringComparison.OrdinalIgnoreCase) && text.Length <= 254;
+		string? domain = flag ? result!.Host : null;
 		return JsonSerializer.Serialize(new
 		{
 			input = text,
 			formatValid = flag,
-			domain = (flag ? result.Host : null),
+			domain,
 			notice = "Проверен только синтаксис; существование ящика или его владельца это не подтверждает."
 		}, new JsonSerializerOptions
 		{

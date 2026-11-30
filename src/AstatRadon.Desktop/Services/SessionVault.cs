@@ -12,7 +12,7 @@ public sealed class SessionVault
 
 	public async Task SaveAsync(SessionResponse? session)
 	{
-		if ((object)session == null)
+		if (session is null)
 		{
 			File.Delete(path);
 			return;

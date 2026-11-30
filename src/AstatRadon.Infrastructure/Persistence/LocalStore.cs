@@ -15,7 +15,8 @@ public sealed class LocalStore(string path)
 
 	private SqliteConnection Open()
 	{
-		Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+		string directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? throw new InvalidOperationException("Не удалось определить каталог локальной базы данных.");
+		Directory.CreateDirectory(directory);
 		SqliteConnection sqliteConnection = new SqliteConnection(new SqliteConnectionStringBuilder
 		{
 			DataSource = path,

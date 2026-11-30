@@ -95,7 +95,7 @@ internal sealed partial class Startup : Form
             else if(!animation.Enabled) animation.Start();
         };
         LayoutIntro();
-        KeyDown+=delegate(object sender,KeyEventArgs e) {if(e.KeyCode==Keys.Escape && !opening) Close();};
+        KeyDown+=delegate(object? sender,KeyEventArgs e) {if(e.KeyCode==Keys.Escape && !opening) Close();};
         animation.Tick+=delegate {Invalidate();};
         FormClosed+=delegate {animation.Dispose();};
         Shown+=async delegate {
@@ -200,7 +200,7 @@ internal sealed partial class Startup : Form
         if(opening) return;
         opening=true; proceed.Enabled=false;
         try {
-            using(var app=Process.Start(new ProcessStartInfo(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe")) {WorkingDirectory=DesktopPath})) {
+            using(var app=Process.Start(new ProcessStartInfo(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe")) {WorkingDirectory=DesktopPath}) ?? throw new InvalidOperationException("Не удалось запустить клиент.")) {
                 var wait=Stopwatch.StartNew();
                 IntPtr hwnd;
                 while(true) {
@@ -265,7 +265,7 @@ internal sealed partial class Startup : Form
         var start=new ProcessStartInfo(exe,args) { UseShellExecute=false, CreateNoWindow=true, RedirectStandardOutput=true,RedirectStandardError=true };
         try {
             if (Path.GetFileName(exe).Equals("powershell.exe",StringComparison.OrdinalIgnoreCase)) start.EnvironmentVariables.Remove("PSModulePath");
-            using(var p=Process.Start(start)) {
+            using(var p=Process.Start(start) ?? throw new InvalidOperationException("Не удалось запустить вспомогательную команду.")) {
                 var stdout=p.StandardOutput.ReadToEndAsync();
                 var stderr=p.StandardError.ReadToEndAsync();
                 if(!p.WaitForExit(timeout)) {p.Kill();return false;}

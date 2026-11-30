@@ -87,6 +87,13 @@ Check(mainWindowSource.Contains("ui:navigation-collapsed", StringComparison.Ordi
       mainWindowSource.Contains("NavigationGlyph", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (shellRail is not null) shellRail.Visibility", StringComparison.Ordinal),
     "Desktop navigation scrolls, collapses persistently, exposes accessible names, and retains role-gated items");
+Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Text = \"Мой профиль\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Text = \"Безопасность аккаунта\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Text = \"История входов\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.LogoutCommand.ExecuteAsync(null)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("accountIdentity.IsEnabled = vm.HasProfileAccount", StringComparison.Ordinal),
+    "Desktop account menu exposes profile, security, login history, and server-backed sign-out only when signed in");
 Check(mainWindowSource.Contains("BuildAdminOverviewAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("BuildAdminUsersAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("BuildAdminRolesAsync", StringComparison.Ordinal) &&
