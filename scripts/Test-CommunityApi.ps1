@@ -85,8 +85,10 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Local test database migration failed.'}
     $builtInRoleCount=Read-Sql "SELECT count(*) FROM astatradon.platform_roles WHERE is_system"
     $ownerRoleSeed=Read-Sql "SELECT count(*) FROM astatradon.platform_roles WHERE role_key='Owner' AND NOT assignable AND 'ManagePlatform'=ANY(permissions)"
-    if($builtInRoleCount -ne '6' -or $ownerRoleSeed -ne '1'){throw 'Built-in role catalog migration is missing entries or does not protect Owner.'}
-    Write-Output 'PASS additive role catalog migration seeds protected built-in roles'
+    $roleFk=Read-Sql "SELECT count(*) FROM pg_constraint WHERE conname='accounts_role_fk' AND convalidated"
+    $oldRoleCheck=Read-Sql "SELECT count(*) FROM pg_constraint WHERE conname='accounts_role_check'"
+    if($builtInRoleCount -ne '6' -or $ownerRoleSeed -ne '1' -or $roleFk -ne '1' -or $oldRoleCheck -ne '0'){throw 'Built-in role catalog migration is incomplete, Owner is assignable, or account role constraints were not safely migrated.'}
+    Write-Output 'PASS role catalog migration seeds protected roles and replaces the fixed role check with a validated foreign key'
     Invoke-Sql $seed
     $api=Start-Process -FilePath (Get-Command dotnet.exe).Source -ArgumentList @('"'+$serverDll+'"') -WorkingDirectory (Join-Path $root 'src/AstatRadon.Server') -WindowStyle Hidden -PassThru -RedirectStandardOutput $apiLog -RedirectStandardError $apiError
     $base="https://localhost:$Port/";$ready=$false
@@ -122,6 +124,36 @@ try {
     $ownerRoleDefinition=@($adminRoleCatalog|Where-Object {$_.key -eq 'Owner'})
     if($adminRoleCatalog.Count -ne 6 -or $ownerRoleDefinition.Count -ne 1 -or $ownerRoleDefinition[0].assignable -or $ownerRoleDefinition[0].permissions -notcontains 'ManagePlatform'){throw 'Administrative role catalog did not return expected protected metadata.'}
     Write-Output 'PASS role catalog access is permission-gated and exposes protected-role metadata'
+    $roleKey='custom_testops_'+$suffix
+    $customRole=@{key=$roleKey;title='Test Operations';description='Temporary integration role';color='#22AA77';icon='shield-check';priority=450;permissions=@('ModerateCommunity','ManageUsers');assignable=$true}|ConvertTo-Json -Compress
+    $roleCreate=Invoke-WebRequest ($base+'account/admin/role-definitions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $customRole -SkipHttpErrorCheck
+    Assert-Status $roleCreate 201 'Administrator creates a scoped custom role'
+    $roleElevate=@{key='custom_testelevated';title='Invalid';description='Cannot receive owner privilege';color='#FF0000';icon='shield';priority=450;permissions=@('ManagePlatform');assignable=$true}|ConvertTo-Json -Compress
+    $roleElevateAttempt=Invoke-WebRequest ($base+'account/admin/role-definitions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $roleElevate -SkipHttpErrorCheck
+    Assert-Status $roleElevateAttempt 400 'Custom role cannot receive owner-only platform permission'
+    $rolePriorityEscalate=@{key='custom_testhigh';title='Invalid';description='Cannot outrank actor';color='#FF0000';icon='shield';priority=500;permissions=@();assignable=$true}|ConvertTo-Json -Compress
+    $rolePriorityAttempt=Invoke-WebRequest ($base+'account/admin/role-definitions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $rolePriorityEscalate -SkipHttpErrorCheck
+    Assert-Status $rolePriorityAttempt 403 'Custom role cannot meet or outrank its creator'
+    $customAssignment=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role=$roleKey;reason='custom role integration'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $customAssignment 204 'Administrator assigns an assignable custom role'
+    $customProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $otherHeaders
+    if(!$customProfile.capabilities.canModerateCommunity -or !$customProfile.capabilities.canManageUsers -or $customProfile.capabilities.canManageRoles){throw 'Custom role capabilities did not match its stored permissions.'}
+    $customModerationQueue=Invoke-WebRequest ($base+'account/admin/community/reports') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $customModerationQueue 200 'Custom ModerateCommunity permission grants community moderation access'
+    $customCatalogDenied=Invoke-WebRequest ($base+'account/admin/role-catalog') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $customCatalogDenied 403 'Custom role without ManageRoles cannot administer roles'
+    $customUpdate=@{title='Test Operations Updated';description='Updated temporary integration role';color='#118855';icon='shield';priority=400;permissions=@('ManageUsers');assignable=$true}|ConvertTo-Json -Compress
+    $roleUpdate=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $customUpdate -SkipHttpErrorCheck
+    Assert-Status $roleUpdate 204 'Administrator edits a custom role without increasing priority'
+    $customProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $otherHeaders
+    if($customProfile.capabilities.canModerateCommunity -or !$customProfile.capabilities.canManageUsers){throw 'Custom role permission edits were not applied to subsequent authorization checks.'}
+    $customModerationDenied=Invoke-WebRequest ($base+'account/admin/community/reports') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $customModerationDenied 403 'Role priority alone does not grant moderation access'
+    $assignedRoleDelete=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey) -Method Delete -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $assignedRoleDelete 409 'Assigned custom role cannot be deleted'
+    $customHistory=Invoke-RestMethod ($base+'account/admin/role-definitions/'+$roleKey+'/history') -SkipCertificateCheck -Headers $headers
+    if(@($customHistory|Where-Object {$_.action -eq 'created'}).Count -ne 1 -or @($customHistory|Where-Object {$_.action -eq 'updated'}).Count -ne 1){throw 'Custom role create/edit history was not recorded.'}
+    Write-Output 'PASS custom role metadata, permission scoping, updates, assignment guards, and history'
     $selfRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$username;role='Owner';reason='self promotion probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $selfRoleAttempt 403 'Administrator cannot promote own account'
     $ownerRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Owner';reason='protected role probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
@@ -130,6 +162,10 @@ try {
     Assert-Status $peerRoleAttempt 403 'Administrator cannot assign peer-level role'
     $validRoleChange=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Guest';reason='integration role assignment'}|ConvertTo-Json -Compress)
     Assert-Status $validRoleChange 204 'Administrator can assign a lower role'
+    $customRoleDelete=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey) -Method Delete -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $customRoleDelete 204 'Unassigned custom role can be deleted'
+    $customHistory=Invoke-RestMethod ($base+'account/admin/role-definitions/'+$roleKey+'/history') -SkipCertificateCheck -Headers $headers
+    if(@($customHistory|Where-Object {$_.action -eq 'deleted'}).Count -ne 1){throw 'Custom role deletion was not retained in history.'}
     $assignedRole=Read-Sql "SELECT role FROM astatradon.accounts WHERE id='$otherFixtureId'"
     if($assignedRole -ne 'Guest'){throw 'Authorized role assignment did not persist.'}
     $roleAudit=Invoke-RestMethod ($base+'account/admin/audit') -SkipCertificateCheck -Headers $headers

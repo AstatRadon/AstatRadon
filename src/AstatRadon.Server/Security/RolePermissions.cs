@@ -9,6 +9,7 @@ public enum PlatformPermission
     ManageUsers,
     ManageAccounts,
     ManageRoles,
+    ManageCommunitySettings,
     ViewAuditLogs,
     ManagePlatform,
     PublishNews
@@ -23,7 +24,7 @@ public static class RolePermissions
         {
             PlatformPermission.ModerateCommunity or PlatformPermission.ManageUsers =>
                 role is "Admin" or "Moderator",
-            PlatformPermission.ManageAccounts or PlatformPermission.ManageRoles or PlatformPermission.ViewAuditLogs =>
+            PlatformPermission.ManageAccounts or PlatformPermission.ManageRoles or PlatformPermission.ManageCommunitySettings or PlatformPermission.ViewAuditLogs =>
                 role == "Admin",
             PlatformPermission.ManagePlatform or PlatformPermission.PublishNews => false,
             _ => false

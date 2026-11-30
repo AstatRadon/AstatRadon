@@ -38,6 +38,13 @@
 - Desktop shortcut обновлён; закрепление на панели задач осталось ручным действием Windows. Сборка прошла; функциональные проверки не запускались. Production не изменялся. Изолированная интеграционная проверка и согласование перед публикацией остаются обязательными.
 # Changelog
 
+## 2026-11-30 · Role catalog and custom RBAC API · 0.5.0 local work
+
+- PostgreSQL now stores built-in and custom role metadata, explicit permissions, assignment policy, and a durable change history. The existing account role restriction is replaced with a validated foreign key after the catalog is seeded, preserving current role assignments.
+- Added protected custom-role create, edit, assignment, delete, and history flows. Privileges are limited to the acting administrator's permissions; Owner-only platform powers remain unavailable to custom roles. Assigned roles cannot be deleted, and priority can only be reduced during edits.
+- Account capabilities, server administration, community moderation, channel policy, and support staff access now use explicit server permissions instead of granting administrative actions from role priority alone.
+- Release build: 0 warnings, 0 errors. The isolated PostgreSQL/API integration suite passed, including custom role permission, hierarchy, and history checks. No production database or deployment was changed.
+
 ## 2026-11-30 · Uniform Website password generation · 0.4.78 local only
 
 - Website Arsenal now uses rejection sampling so every symbol in the password alphabet has equal selection probability. Length must be an integer from 8 to 128; blank input defaults to 32.

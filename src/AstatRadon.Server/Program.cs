@@ -112,6 +112,13 @@ if (db is not null)
         if (currentOwner is Guid id) ownerAccountId = id;
     }
     catch (PostgresException ex) when (ex.SqlState == "42P01" || ex.SqlState == "3F000") { }
+    try
+    {
+        await using var roleLookup = db.CreateCommand("SELECT role_key,priority FROM astatradon.platform_roles WHERE NOT is_system");
+        await using var roleReader = await roleLookup.ExecuteReaderAsync();
+        while (await roleReader.ReadAsync()) RoleHierarchy.SetCustomPriority(roleReader.GetString(0), roleReader.GetInt32(1));
+    }
+    catch (PostgresException ex) when (ex.SqlState == "42P01" || ex.SqlState == "3F000") { }
 }
 ownerAccountId ??= configuredOwnerId;
 var hasher = new PasswordHasher<string>();
@@ -158,13 +165,34 @@ if (args.Contains("--migrate"))
             assignable boolean NOT NULL DEFAULT true,
             updated_at timestamptz NOT NULL DEFAULT now());
         INSERT INTO astatradon.platform_roles(role_key,title,description,color,icon,priority,permissions,is_system,assignable) VALUES
-            ('Owner','Владелец платформы','Полный доступ владельца; защищённая системная роль.','#FF4B36','shield-star',600,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ViewAuditLogs','ManagePlatform','PublishNews'],true,false),
-            ('Admin','Администратор','Управление пользователями, ролями, модерацией и аудитом.','#F97316','shield-check',500,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ViewAuditLogs'],true,true),
+            ('Owner','Владелец платформы','Полный доступ владельца; защищённая системная роль.','#FF4B36','shield-star',600,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','ManagePlatform','PublishNews'],true,false),
+            ('Admin','Администратор','Управление пользователями, ролями, модерацией и аудитом.','#F97316','shield-check',500,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs'],true,true),
             ('Moderator','Модератор','Модерация сообщества и базовое управление пользователями.','#EAB308','shield',400,ARRAY['ModerateCommunity','ManageUsers'],true,true),
             ('Analyst','Аналитик','Профессиональный статус без административных разрешений.','#38BDF8','search',300,ARRAY[]::text[],true,true),
             ('Member','Участник','Стандартный доступ участника платформы.','#A78BFA','user',200,ARRAY[]::text[],true,true),
             ('Guest','Гость','Ограниченный гостевой доступ.','#94A3B8','user-round',100,ARRAY[]::text[],true,true)
-        ON CONFLICT(role_key) DO NOTHING;
+        ON CONFLICT(role_key) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description,color=EXCLUDED.color,
+            icon=EXCLUDED.icon,priority=EXCLUDED.priority,permissions=EXCLUDED.permissions,
+            is_system=EXCLUDED.is_system,assignable=EXCLUDED.assignable,updated_at=now()
+            WHERE astatradon.platform_roles.is_system;
+        ALTER TABLE astatradon.accounts DROP CONSTRAINT IF EXISTS accounts_role_check;
+        DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='accounts_role_fk' AND conrelid='astatradon.accounts'::regclass) THEN
+                ALTER TABLE astatradon.accounts ADD CONSTRAINT accounts_role_fk
+                    FOREIGN KEY (role) REFERENCES astatradon.platform_roles(role_key) NOT VALID;
+            END IF;
+        END $$;
+        ALTER TABLE astatradon.accounts VALIDATE CONSTRAINT accounts_role_fk;
+        CREATE TABLE IF NOT EXISTS astatradon.platform_role_audit (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            actor uuid NOT NULL,
+            role_key text NOT NULL,
+            action text NOT NULL CHECK(action IN ('created','updated','deleted')),
+            snapshot jsonb,
+            created_at timestamptz NOT NULL DEFAULT now());
+        ALTER TABLE astatradon.platform_role_audit DROP CONSTRAINT IF EXISTS platform_role_audit_actor_fkey;
+        CREATE INDEX IF NOT EXISTS platform_role_audit_role_created
+            ON astatradon.platform_role_audit(role_key,created_at DESC);
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS xp bigint NOT NULL DEFAULT 0 CHECK(xp>=0);
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
         CREATE SEQUENCE IF NOT EXISTS astatradon.public_id_seq
@@ -1524,21 +1552,26 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
     var accountId = reader.GetGuid(0);
     var role = reader.GetString(4);
     var isOwner = role == "Owner" && ownerAccountId == accountId;
+    var accountName = reader.GetString(1);
+    var email = reader.GetString(2);
+    var createdAt = reader.GetDateTime(3);
+    var publicId = reader.GetInt64(5);
+    await reader.DisposeAsync();
     var capabilities = new AccountCapabilities(
-        CanModerateCommunity: RolePermissions.Has(role, PlatformPermission.ModerateCommunity, isOwner),
-        CanManageUsers: RolePermissions.Has(role, PlatformPermission.ManageUsers, isOwner),
-        CanManageRoles: RolePermissions.Has(role, PlatformPermission.ManageRoles, isOwner),
-        CanViewAuditLogs: RolePermissions.Has(role, PlatformPermission.ViewAuditLogs, isOwner),
-        CanManagePlatform: isOwner,
-        CanPublishNews: isOwner,
+        CanModerateCommunity: await RolePermissions.HasAsync(db, role, PlatformPermission.ModerateCommunity, isOwner, ct),
+        CanManageUsers: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageUsers, isOwner, ct),
+        CanManageRoles: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageRoles, isOwner, ct),
+        CanViewAuditLogs: await RolePermissions.HasAsync(db, role, PlatformPermission.ViewAuditLogs, isOwner, ct),
+        CanManagePlatform: await RolePermissions.HasAsync(db, role, PlatformPermission.ManagePlatform, isOwner, ct),
+        CanPublishNews: await RolePermissions.HasAsync(db, role, PlatformPermission.PublishNews, isOwner, ct),
         IsOwner: isOwner);
-    return Results.Ok(new ProfileResponse(accountId.ToString(),reader.GetString(1),reader.GetString(2),true,"BASIC",reader.GetDateTime(3),[role],AstatId:reader.GetInt64(5),Capabilities:capabilities));
+    return Results.Ok(new ProfileResponse(accountId.ToString(),accountName,email,true,"BASIC",createdAt,[role],AstatId:publicId,Capabilities:capabilities));
 });
 app.MapGet("/account/admin/role-catalog", async (HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageRoles, ownerAccountId == actor.Value.Id))
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageRoles, ownerAccountId == actor.Value.Id, ct))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("SELECT role_key,title,description,color,icon,priority,permissions,is_system,assignable FROM astatradon.platform_roles ORDER BY priority DESC,role_key");
     await using var reader = await command.ExecuteReaderAsync(ct);
@@ -1550,6 +1583,145 @@ app.MapGet("/account/admin/role-catalog", async (HttpContext ctx, CancellationTo
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(roles);
+});
+
+app.MapPost("/account/admin/role-definitions", async (HttpContext ctx, RoleDefinitionRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    var isOwner = ownerAccountId == actor.Value.Id;
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageRoles, isOwner, ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!IsValidRoleDefinition(request, creating: true)) return Results.BadRequest(new { error = "invalid_role_definition" });
+
+    var actorPermissions = await RolePermissions.GetPermissionsAsync(db, actor.Value.Role, isOwner, ct);
+    var permissions = request.Permissions!.Distinct(StringComparer.Ordinal).ToArray();
+    if (permissions.Any(permission => !Enum.TryParse<PlatformPermission>(permission, false, out _) ||
+                                      permission is nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews) ||
+                                      !actorPermissions.Contains(permission)))
+        return Results.BadRequest(new { error = "role_permissions_exceed_actor" });
+    var actorPriority = await RoleHierarchy.RankAsync(db, actor.Value.Role, ct);
+    if (request.Priority >= actorPriority) return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+    var key = request.Key!.Trim();
+    var snapshot = JsonSerializer.Serialize(new { key, request.Title, request.Description, request.Color, request.Icon,
+        request.Priority, permissions, request.Assignable, isSystem = false });
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    await using (var insert = new NpgsqlCommand("""
+        INSERT INTO astatradon.platform_roles(role_key,title,description,color,icon,priority,permissions,is_system,assignable)
+        VALUES($1,$2,$3,$4,$5,$6,$7,false,$8)
+        """, connection, transaction)) {
+        Add(insert, key, request.Title!.Trim(), request.Description!.Trim(), request.Color!.ToUpperInvariant(), request.Icon!.Trim(),
+            request.Priority, permissions, request.Assignable);
+        try { await insert.ExecuteNonQueryAsync(ct); }
+        catch (PostgresException ex) when (ex.SqlState == "23505") { return Results.Conflict(new { error = "role_key_exists" }); }
+        catch (PostgresException ex) when (ex.SqlState == "23514" || ex.SqlState == "23503") { return Results.BadRequest(new { error = "invalid_role_definition" }); }
+    }
+    await WriteRoleDefinitionAudit(connection, transaction, actor.Value.Id, key, "created", snapshot, ct);
+    await transaction.CommitAsync(ct);
+    RoleHierarchy.SetCustomPriority(key, request.Priority);
+    return Results.Created($"/account/admin/role-definitions/{key}", new { key });
+});
+
+app.MapPut("/account/admin/role-definitions/{roleKey}", async (string roleKey, HttpContext ctx, RoleDefinitionRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    var isOwner = ownerAccountId == actor.Value.Id;
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageRoles, isOwner, ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!roleKey.StartsWith("custom_", StringComparison.Ordinal) || !IsValidRoleDefinition(request, creating: false))
+        return Results.BadRequest(new { error = "invalid_role_definition" });
+    var actorPermissions = await RolePermissions.GetPermissionsAsync(db, actor.Value.Role, isOwner, ct);
+    var permissions = request.Permissions!.Distinct(StringComparer.Ordinal).ToArray();
+    if (permissions.Any(permission => !Enum.TryParse<PlatformPermission>(permission, false, out _) ||
+                                      permission is nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews) ||
+                                      !actorPermissions.Contains(permission)))
+        return Results.BadRequest(new { error = "role_permissions_exceed_actor" });
+    var actorPriority = await RoleHierarchy.RankAsync(db, actor.Value.Role, ct);
+    if (request.Priority >= actorPriority) return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    string? oldSnapshot;
+    int oldPriority;
+    await using (var current = new NpgsqlCommand("""
+        SELECT jsonb_build_object('key',role_key,'title',title,'description',description,'color',color,'icon',icon,
+          'priority',priority,'permissions',permissions,'assignable',assignable)::text,priority
+        FROM astatradon.platform_roles WHERE role_key=$1 AND NOT is_system FOR UPDATE
+        """, connection, transaction)) {
+        Add(current, roleKey);
+        await using var reader = await current.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.NotFound();
+        oldSnapshot = reader.GetString(0); oldPriority = reader.GetInt32(1);
+    }
+    if (request.Priority > oldPriority) return Results.BadRequest(new { error = "role_priority_cannot_increase" });
+    var after = JsonSerializer.Serialize(new { key = roleKey, request.Title, request.Description, request.Color, request.Icon,
+        request.Priority, permissions, request.Assignable, isSystem = false });
+    var snapshot = $"{{\"before\":{oldSnapshot},\"after\":{after}}}";
+    await using (var update = new NpgsqlCommand("""
+        UPDATE astatradon.platform_roles SET title=$2,description=$3,color=$4,icon=$5,priority=$6,permissions=$7,assignable=$8,updated_at=now()
+        WHERE role_key=$1
+        """, connection, transaction)) {
+        Add(update, roleKey, request.Title!.Trim(), request.Description!.Trim(), request.Color!.ToUpperInvariant(), request.Icon!.Trim(),
+            request.Priority, permissions, request.Assignable);
+        await update.ExecuteNonQueryAsync(ct);
+    }
+    await WriteRoleDefinitionAudit(connection, transaction, actor.Value.Id, roleKey, "updated", snapshot, ct);
+    await transaction.CommitAsync(ct);
+    RoleHierarchy.SetCustomPriority(roleKey, request.Priority);
+    return Results.NoContent();
+});
+
+app.MapDelete("/account/admin/role-definitions/{roleKey}", async (string roleKey, HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    var isOwner = ownerAccountId == actor.Value.Id;
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageRoles, isOwner, ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!roleKey.StartsWith("custom_", StringComparison.Ordinal)) return Results.BadRequest(new { error = "system_role_immutable" });
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    string? snapshot;
+    await using (var current = new NpgsqlCommand("""
+        SELECT jsonb_build_object('key',role_key,'title',title,'description',description,'color',color,'icon',icon,
+          'priority',priority,'permissions',permissions,'assignable',assignable)::text
+        FROM astatradon.platform_roles WHERE role_key=$1 AND NOT is_system FOR UPDATE
+        """, connection, transaction)) {
+        Add(current, roleKey); snapshot = await current.ExecuteScalarAsync(ct) as string;
+    }
+    if (snapshot is null) return Results.NotFound();
+    await using (var assigned = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.accounts WHERE role=$1)", connection, transaction)) {
+        Add(assigned, roleKey);
+        if ((bool)(await assigned.ExecuteScalarAsync(ct) ?? true)) return Results.Conflict(new { error = "role_is_assigned" });
+    }
+    await using (var delete = new NpgsqlCommand("DELETE FROM astatradon.platform_roles WHERE role_key=$1", connection, transaction)) {
+        Add(delete, roleKey); await delete.ExecuteNonQueryAsync(ct);
+    }
+    await WriteRoleDefinitionAudit(connection, transaction, actor.Value.Id, roleKey, "deleted", snapshot, ct);
+    await transaction.CommitAsync(ct);
+    RoleHierarchy.RemoveCustomPriority(roleKey);
+    return Results.NoContent();
+});
+
+app.MapGet("/account/admin/role-definitions/{roleKey}/history", async (string roleKey, HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageRoles, ownerAccountId == actor.Value.Id, ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var command = db.CreateCommand("""
+        SELECT h.action,h.snapshot,h.created_at,COALESCE(a.name,h.actor::text) FROM astatradon.platform_role_audit h
+        LEFT JOIN astatradon.accounts a ON a.id=h.actor WHERE h.role_key=$1 ORDER BY h.created_at DESC LIMIT 100
+        """);
+    Add(command, roleKey);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var history = new List<object>();
+    while (await reader.ReadAsync(ct)) history.Add(new { action=reader.GetString(0), snapshot=reader.IsDBNull(1)?null:reader.GetString(1), createdAt=reader.GetDateTime(2), actor=reader.GetString(3) });
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(history);
 });
 app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
@@ -1579,7 +1751,7 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
         actorId = reader.GetGuid(0);
         actorRole = reader.GetString(1);
     }
-    if (!RolePermissions.Has(actorRole, PlatformPermission.ManageRoles, ownerAccountId == actorId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!await RolePermissions.HasAsync(db, actorRole, PlatformPermission.ManageRoles, ownerAccountId == actorId, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     Guid targetId;
     string targetRole;
@@ -1596,7 +1768,12 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
         targetRole = reader.GetString(1);
     }
 
-    if (actorId == targetId || !RoleHierarchy.CanAssign(actorRole, targetRole, request.Role))
+    var requestedPriority = await RoleHierarchy.RankAsync(db, request.Role, ct);
+    var targetPriority = await RoleHierarchy.RankAsync(db, targetRole, ct);
+    var actorPriority = await RoleHierarchy.RankAsync(db, actorRole, ct);
+    if (actorId == targetId || targetRole == "Owner" || request.Role == "Owner" ||
+        requestedPriority == 0 || targetPriority == 0 || actorPriority <= targetPriority || requestedPriority >= actorPriority ||
+        !await RoleHierarchy.IsAssignableAsync(db, request.Role, ct))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     await using (var update = new NpgsqlCommand(
@@ -1624,7 +1801,7 @@ app.MapGet("/account/admin/moderation/queue",async(HttpContext ctx,CancellationT
 {
     if(db is null)return Results.StatusCode(503);
     var actor=await ReadAdminActor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-    if(!RolePermissions.Has(actor.Value.Role,PlatformPermission.ModerateCommunity,ownerAccountId==actor.Value.Id))return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if(!await RolePermissions.HasAsync(db,actor.Value.Role,PlatformPermission.ModerateCommunity,ownerAccountId==actor.Value.Id,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command=db.CreateCommand("""
         SELECT a.name,a.public_id,a.role,COALESCE(m.blocked,false),
                CASE WHEN m.suspended_until>now() THEN m.suspended_until END,
@@ -1689,9 +1866,10 @@ app.MapPost("/account/admin/moderation", async (HttpContext ctx, ModerationReque
         if (!await reader.ReadAsync(ct)) return Results.NotFound();
         targetId = reader.GetGuid(0); targetRole = reader.GetString(1);
     }
-    var moderator = RolePermissions.Has(actorRole, PlatformPermission.ModerateCommunity, ownerAccountId == actorId) && actorRole == "Moderator" && RoleHierarchy.Rank(targetRole) <= RoleHierarchy.Rank("Member");
-    var administrator = RolePermissions.Has(actorRole, PlatformPermission.ManageAccounts, ownerAccountId == actorId) &&
-                        RoleHierarchy.Rank(actorRole) > RoleHierarchy.Rank(targetRole);
+    var targetPriorityForModeration = await RoleHierarchy.RankAsync(db, targetRole, ct);
+    var moderator = await RolePermissions.HasAsync(db, actorRole, PlatformPermission.ModerateCommunity, ownerAccountId == actorId, ct) && actorRole == "Moderator" && targetPriorityForModeration <= await RoleHierarchy.RankAsync(db, "Member", ct);
+    var administrator = await RolePermissions.HasAsync(db, actorRole, PlatformPermission.ManageAccounts, ownerAccountId == actorId, ct) &&
+                        await RoleHierarchy.RankAsync(db, actorRole, ct) > targetPriorityForModeration;
     if (actorId == targetId || targetRole == "Owner" || !(moderator || administrator)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     if (action == "block")
@@ -1752,7 +1930,7 @@ app.MapPost("/account/admin/reset", async (HttpContext ctx, AdminResetRequest re
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageAccounts, ownerAccountId == actor.Value.Id)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageAccounts, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     Guid targetId; string email; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,email,role FROM astatradon.accounts
@@ -1765,7 +1943,7 @@ app.MapPost("/account/admin/reset", async (HttpContext ctx, AdminResetRequest re
         targetId=reader.GetGuid(0); email=reader.GetString(1); targetRole=reader.GetString(2);
     }
     if (actor.Value.Id == targetId || targetRole == "Owner" ||
-        RoleHierarchy.Rank(actor.Value.Role) <= RoleHierarchy.Rank(targetRole)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+        await RoleHierarchy.RankAsync(db, actor.Value.Role, ct) <= await RoleHierarchy.RankAsync(db, targetRole, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using (var rateCheck = new NpgsqlCommand("""
         SELECT count(*) FROM astatradon.admin_audit
         WHERE target=$1 AND action='password_reset_started' AND created_at>now()-interval '1 hour'
@@ -1806,7 +1984,7 @@ app.MapPost("/account/admin/delete", async (HttpContext ctx, AdminDeleteRequest 
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageAccounts, ownerAccountId == actor.Value.Id)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageAccounts, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     Guid targetId; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,role FROM astatradon.accounts
@@ -1819,7 +1997,7 @@ app.MapPost("/account/admin/delete", async (HttpContext ctx, AdminDeleteRequest 
         targetId=reader.GetGuid(0); targetRole=reader.GetString(1);
     }
     if (actor.Value.Id==targetId || targetRole=="Owner" ||
-        RoleHierarchy.Rank(actor.Value.Role)<=RoleHierarchy.Rank(targetRole)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+        await RoleHierarchy.RankAsync(db, actor.Value.Role, ct)<=await RoleHierarchy.RankAsync(db, targetRole, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var anonymizedName="deleted-"+targetId.ToString("N");
     var anonymizedEmail=$"deleted+{targetId:N}@invalid.astatradon.local";
     await using (var audit = new NpgsqlCommand("""
@@ -1874,7 +2052,7 @@ app.MapGet("/account/admin/history", async (HttpContext ctx, string userName, Ca
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageUsers, ownerAccountId == actor.Value.Id) || string.IsNullOrWhiteSpace(userName)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageUsers, ownerAccountId == actor.Value.Id, ct) || string.IsNullOrWhiteSpace(userName)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var moderatorView = actor.Value.Role == "Moderator";
     await using var command = db.CreateCommand(moderatorView ? """
         SELECT action, reason, created_at FROM astatradon.admin_audit
@@ -1899,7 +2077,7 @@ app.MapGet("/account/admin/overview", async (HttpContext ctx, CancellationToken 
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageUsers, ownerAccountId == actor.Value.Id)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageUsers, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
         SELECT count(*)::bigint,
                count(*) FILTER (WHERE confirmed)::bigint,
@@ -1921,7 +2099,7 @@ app.MapGet("/account/admin/users", async (HttpContext ctx, string? query, Cancel
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageUsers, ownerAccountId == actor.Value.Id)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageUsers, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var term = query?.Trim();
     if (string.IsNullOrEmpty(term) || term.Length > 128) return Results.BadRequest();
     await using var command = db.CreateCommand("""
@@ -1954,7 +2132,7 @@ app.MapGet("/account/admin/audit", async (HttpContext ctx, CancellationToken ct)
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ViewAuditLogs, ownerAccountId == actor.Value.Id)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ViewAuditLogs, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
         SELECT audit.id, actor.name, target.name, audit.action, audit.reason, audit.created_at
         FROM astatradon.admin_audit audit
@@ -2115,6 +2293,28 @@ static bool IsOfficialGitHubUrl(string value) => Uri.TryCreate(value,UriKind.Abs
     uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) &&
     string.IsNullOrEmpty(uri.Fragment) && uri.AbsolutePath.Split('/',StringSplitOptions.RemoveEmptyEntries).Length>=2;
 
+static bool IsValidRoleDefinition(RoleDefinitionRequest request, bool creating)
+{
+    var validKey = !creating || (!string.IsNullOrWhiteSpace(request.Key) &&
+        Regex.IsMatch(request.Key.Trim(), "^custom_[a-z0-9_]{2,32}$", RegexOptions.CultureInvariant));
+    return validKey && request.Title is { Length: > 0 and <= 80 } && !string.IsNullOrWhiteSpace(request.Title) &&
+        request.Description is { Length: <= 500 } && request.Color is not null &&
+        Regex.IsMatch(request.Color, "^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant) &&
+        request.Icon is { Length: > 0 and <= 40 } && Regex.IsMatch(request.Icon, "^[a-z0-9-]+$", RegexOptions.CultureInvariant) &&
+        request.Priority is > 0 and <= 999 && request.Permissions is not null && request.Permissions.Length <= Enum.GetNames<PlatformPermission>().Length;
+}
+
+static async Task WriteRoleDefinitionAudit(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid actor,
+    string roleKey, string action, string snapshot, CancellationToken ct)
+{
+    await using var command = new NpgsqlCommand("""
+        INSERT INTO astatradon.platform_role_audit(actor,role_key,action,snapshot)
+        VALUES($1,$2,$3,$4::jsonb)
+        """, connection, transaction);
+    Add(command, actor, roleKey, action, snapshot);
+    await command.ExecuteNonQueryAsync(ct);
+}
+
 static bool IsHttpsWebsiteUrl(string value) => Uri.TryCreate(value,UriKind.Absolute,out var uri) &&
     uri.Scheme==Uri.UriSchemeHttps && uri.HostNameType==UriHostNameType.Dns && uri.IsDefaultPort &&
     string.IsNullOrEmpty(uri.UserInfo);
@@ -2190,6 +2390,7 @@ async Task<bool> SendPasswordReset(string address,string token,string code,Cance
     } catch (Exception ex) when (ex is not OperationCanceledException) { return false; }
 }
 record Confirmation(string Token,string? Code);
+record RoleDefinitionRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[]? Permissions,bool Assignable);
 record DeviceTrustEnrollRequest(Guid ChallengeId,string? Password,string? PublicKeySpki,string? Signature,string? Name,string? OperatingSystem,string? AppVersion,bool StrictIp=false,string? SidPseudonym=null,string? InstallationId=null);
 record DeviceTrustRevokeRequest(Guid DeviceId,string? Password);
 record DeviceTrustRevokeAllRequest(string? Password);
