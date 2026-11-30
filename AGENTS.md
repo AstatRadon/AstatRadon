@@ -128,3 +128,7 @@ Owner задаётся через защищённый серверный пар
 ## Website Intelligence source metadata · 0.4.71
 - Render IOC type filters only from selected provider response fields. Display upstream updatedAt metadata for feeds; never substitute client render time for source freshness.
 
+
+## URLhaus API response shape
+- URLhaus endpoint returns one top-level record, unlike ThreatFox's results array. Normalize only an actual returned URL record; never fabricate an empty match as a hit.
+

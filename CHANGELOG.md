@@ -611,3 +611,10 @@
 - Candidates local only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.71; taskbar pin still needs manual UI action.
 
 
+## 2026-11-30 · URLhaus record presentation · 0.4.72 local only
+
+- Website Intelligence now adapts URLhaus's top-level response shape into a real IOC card and reports a result count when a URL record is returned. ThreatFox array responses remain filtered by provider-returned type.
+- Desktop/API archive SHA-256 `D7B96FF367CE8037E63CF6B28DC9ABE80C453790551DFD4A936E19DA304C5454`; Website candidate SHA-256 `A4341DC55C123541BFA2B8812DB565B10A5A229071997E59BFEE1CA9CE7D3324`; server-preparation ZIP SHA-256 `741015F7CD9229221B024ED5CDB660BDC92BC48138EF381D3B79B113AA1FB4A4`.
+- Local candidate only; no runtime verification or production changes. Desktop shortcut targets 0.4.72; taskbar pin remains a manual Windows action.
+
+
