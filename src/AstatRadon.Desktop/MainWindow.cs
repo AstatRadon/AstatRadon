@@ -275,7 +275,7 @@ public sealed class MainWindow : Window
             case "Forum": if (RequireAccount()) _ = BuildForumAsync(); break;
             case "Dispatch": if (RequireAccount()) _ = BuildDispatchAsync(); break;
             case "Identity": if (RequireAccount()) _ = BuildIdentityAsync(); break;
-            case "Arsenal": _ = BuildArsenalAsync(); break;
+            case "Arsenal": _ = BuildArsenalPageAsync(); break;
             case "Настройки": if (RequireAccount()) _ = BuildSettingsAsync(); break;
             case "Модерация": if (RequireAccount()) _ = BuildModerationAsync(); break;
             case "Панель управления": if (RequireAccount()) _ = BuildAdminOverviewAsync(); break;
@@ -1900,8 +1900,8 @@ public sealed class MainWindow : Window
         var authorization = new CheckBox { Content = "Подтверждаю, что владею целью или имею явное разрешение на сетевую проверку", Foreground = Brush("#FBBF24"), Visibility = Visibility.Collapsed };
         body.Children.Add(authorization);
         var output = new TextBox { PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; body.Children.Add(output);
-        var runProgress = new ProgressBar { IsIndeterminate = true, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 4) };
-        body.Children.Add(runProgress);
+        var runIndicator = new TextBlock { Text = "● Выполняется…", Foreground = Brush("#38BDF8"), Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 4) };
+        body.Children.Add(runIndicator);
         CancellationTokenSource? activeRun = null;
         var cancelRun = Button("Отменить выполнение", () => activeRun?.Cancel());
         cancelRun.Visibility = Visibility.Collapsed;
@@ -2016,9 +2016,19 @@ public sealed class MainWindow : Window
             ["url.encode"] = "Кодирует строку для безопасного использования в URL.", ["url.decode"] = "Декодирует URL-кодированную строку локально."
         };
         var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
-        var favorites = new HashSet<string>((await localStore.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
-        var recent = (await localStore.GetSettingAsync("arsenal:recent") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
-        var historyEnabled = string.Equals(await localStore.GetSettingAsync("arsenal:history-enabled"), "true", StringComparison.OrdinalIgnoreCase);
+        var favorites = new HashSet<string>(StringComparer.Ordinal);
+        var recent = new List<string>();
+        var historyEnabled = false;
+        try
+        {
+            foreach (var key in (await localStore.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries)) favorites.Add(key);
+            recent.AddRange((await localStore.GetSettingAsync("arsenal:recent") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries));
+            historyEnabled = string.Equals(await localStore.GetSettingAsync("arsenal:history-enabled"), "true", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            status.Text = "Локальные избранное и история Arsenal недоступны; каталог останется доступен в текущем сеансе. " + Explain(ex);
+        }
         string Key((string Label, string? Id, string State) item) => SelectedCategoryKey() + "::" + item.Label;
         string LegacyKey((string Label, string? Id, string State) item) => SelectedCategoryKey() + "::" + legacyToolLabels.GetValueOrDefault(item.Label, item.Label);
         bool IsFavorite((string Label, string? Id, string State) item) => favorites.Contains(Key(item)) || favorites.Contains(LegacyKey(item));
@@ -2031,7 +2041,8 @@ public sealed class MainWindow : Window
             var wasFavorite = favorites.Contains(key) || favorites.Contains(oldKey);
             favorites.Remove(key); favorites.Remove(oldKey);
             if (!wasFavorite) favorites.Add(key);
-            await localStore.SetSettingAsync("arsenal:favorites", string.Join('\n', favorites));
+            try { await localStore.SetSettingAsync("arsenal:favorites", string.Join('\n', favorites)); }
+            catch (Exception ex) { status.Text = "Избранное действует только до закрытия приложения: " + Explain(ex); }
             RefreshCatalog(); UpdateToolStatus();
         }
         Button? favoriteButton = null;
@@ -2187,7 +2198,7 @@ public sealed class MainWindow : Window
             if (entry.Item2 is "case.manager" or "research.notes" or "evidence.vault") { page = "Investigations"; RenderPage(); status.Text = entry.Item2 == "evidence.vault" ? "Локальный Evidence Vault: добавьте доказательство, чтобы сохранить копию и контрольную сумму." : "Открыты локальные кейсы и исследовательские заметки."; return; }
             activeRun = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             var runToken = activeRun.Token;
-            runProgress.Visibility = Visibility.Visible;
+            runIndicator.Visibility = Visibility.Visible;
             cancelRun.Visibility = Visibility.Visible;
             status.Text = "Выполняется… Максимальное время — 2 минуты.";
             try
@@ -2267,7 +2278,10 @@ public sealed class MainWindow : Window
                     output.Text = "HTTPS configuration · response headers\n" + headers + "\n\nTLS certificate\n" + tls;
                 }
                 else if (entry.Item2 is "system.info" or "system.processes" or "regex.test" or "timestamp.convert" or "dns.lookup" or "url.inspect" or "headers.inspect" or "cookies.inspect")
-                    output.Text = await Task.Run(() => RunLocalArsenal(entry.Item2, input.Text), runToken);
+                {
+                    var localInput = input.Text;
+                    output.Text = await Task.Run(() => RunLocalArsenal(entry.Item2, localInput), runToken);
+                }
                 else
                 {
                     var source = entry.Item2 == "bytes" && string.IsNullOrWhiteSpace(input.Text) ? "32" : input.Text;
@@ -2277,15 +2291,19 @@ public sealed class MainWindow : Window
                 if (historyEnabled)
                 {
                     var key = Key(entry); recent.Remove(key); recent.Insert(0, key); if (recent.Count > 20) recent.RemoveRange(20, recent.Count - 20);
-                    await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent));
+                    try { await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent)); }
+                    catch (Exception ex) { status.Text = "Инструмент выполнен, но история не сохранена: " + Explain(ex); }
                 }
                 status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
             }
             catch (OperationCanceledException) { status.Text = "Операция отменена или превысила лимит времени. Незавершённый результат не сохранён."; }
-            catch (Exception ex) { status.Text = "Ошибка: " + Safe(ex.Message); }
+            catch (Exception ex)
+            {
+                status.Text = "Ошибка: " + ex.GetType().Name + " · " + Safe(ex.Message);
+            }
             finally
             {
-                runProgress.Visibility = Visibility.Collapsed;
+                runIndicator.Visibility = Visibility.Collapsed;
                 cancelRun.Visibility = Visibility.Collapsed;
                 activeRun?.Dispose();
                 activeRun = null;
@@ -2295,11 +2313,13 @@ public sealed class MainWindow : Window
         historyButton = Button("", async () =>
         {
             historyEnabled = !historyEnabled;
-            await localStore.SetSettingAsync("arsenal:history-enabled", historyEnabled ? "true" : "false");
+            try { await localStore.SetSettingAsync("arsenal:history-enabled", historyEnabled ? "true" : "false"); }
+            catch (Exception ex) { status.Text = "Настройка истории действует только в этом сеансе: " + Explain(ex); }
             if (!historyEnabled)
             {
                 recent.Clear();
-                await localStore.SetSettingAsync("arsenal:recent", "");
+                try { await localStore.SetSettingAsync("arsenal:recent", ""); }
+                catch (Exception ex) { status.Text = "История очищена в памяти, но её запись в настройки не удалась: " + Explain(ex); }
                 status.Text = "История выключена и очищена. В ней были только названия инструментов; ввод и результаты не сохраняются.";
             }
             else status.Text = "Локальная история включена. Сохраняются только названия инструментов, без ввода и результатов.";
@@ -2309,6 +2329,17 @@ public sealed class MainWindow : Window
         historyButton.Content = historyEnabled ? "История включена · очистить и выключить" : "История выключена · включить";
         selector.Children.Add(historyButton);
         body.Children.Add(Button("Выполнить выбранный инструмент", () => runSelectedToolAsync()));
+    }
+
+    private async Task BuildArsenalPageAsync()
+    {
+        try { await BuildArsenalAsync(); }
+        catch (Exception ex)
+        {
+            var detail = $"{ex.GetType().Name} · 0x{ex.HResult:X8} · {Safe(ex.Message)}";
+            Card("Arsenal не загрузился", detail);
+            status.Text = "Не удалось загрузить каталог Arsenal: " + detail;
+        }
     }
 
     private static string RunLocalArsenal(string operation, string input) => operation switch
