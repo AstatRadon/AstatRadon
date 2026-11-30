@@ -797,7 +797,10 @@ public sealed class MainWindow : Window
                 row.Children.Add(Button("Редактировать", async () => await EditLocalNoteAsync("", note)));
                 row.Children.Add(Button("Удалить", async () =>
                 {
-                    var ok = await new ContentDialog { Title = "Удалить локальную запись?", Content = note.Title, PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
+                    var confirmation = note.Kind == "Evidence"
+                        ? $"{note.Title}\n\nБудет удалена только запись с контрольной суммой. Зашифрованная копия останется в локальном Evidence Vault, чтобы случайно не потерять данные."
+                        : note.Title;
+                    var ok = await new ContentDialog { Title = "Удалить локальную запись?", Content = confirmation, PrimaryButtonText = "Удалить запись", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
                     if (ok == ContentDialogResult.Primary) { await store.DeleteNoteAsync(note.Id); await Refresh(); }
                 }));
                 card.Children.Add(row); list.Children.Add(card);

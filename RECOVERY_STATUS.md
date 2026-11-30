@@ -213,3 +213,11 @@ Homepage workspace preview is interactive across seven product sections; its Ars
 - Existing plaintext Evidence Vault copies are not rewritten or deleted; the old-path verifier remains supported. The UI explains that legacy copies remain plaintext and that new DPAPI files live outside the SQLite backup and are tied to the Windows profile.
 - Evidence persistence cleans up the encrypted file if its metadata note cannot be committed and surfaces DPAPI/storage errors in the UI.
 - Full Release rebuild: 0 warnings, 0 errors. Smoke suite passes all 41 checks, including current-user DPAPI save/verify, plaintext absence, empty-file handling, and tamper rejection. TPM testing remains unavailable on this host.
+
+## Resume · 2026-11-30 · Investigations evidence runtime check
+
+- Opened the native app in its explicit guest mode and confirmed Investigations is available without an authenticated session while account controls remain disabled.
+- Added a temporary local test file through the actual evidence picker. The resulting note showed the same SHA-256 as the source, identified the current-profile DPAPI protection, and stored a `.arve` copy whose container marker was present and whose bytes did not contain the plaintext sentinel.
+- Deleted the temporary note through its confirmation dialog and removed the exact temporary source and encrypted file after confirming both paths. Evidence-record deletion now explains that the metadata is removed while the encrypted copy is retained to avoid accidental data loss.
+- Runtime evidence flow verified. TPM-backed key use, the wider all-pages audit, and remaining release gates stay open; production and nested `sites/` state remain untouched.
+- After the dialog disclosure change, the full Release solution rebuild succeeded with 0 warnings and 0 errors; the existing smoke suite passed all 41 checks.
