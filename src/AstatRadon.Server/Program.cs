@@ -1505,12 +1505,11 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
     var accountId = reader.GetGuid(0);
     var role = reader.GetString(4);
     var isOwner = role == "Owner" && ownerAccountId == accountId;
-    var rank = RoleHierarchy.Rank(role);
     var capabilities = new AccountCapabilities(
-        CanModerateCommunity: rank >= RoleHierarchy.Rank("Moderator"),
-        CanManageUsers: rank >= RoleHierarchy.Rank("Moderator"),
-        CanManageRoles: rank >= RoleHierarchy.Rank("Admin"),
-        CanViewAuditLogs: rank >= RoleHierarchy.Rank("Admin"),
+        CanModerateCommunity: RolePermissions.Has(role, PlatformPermission.ModerateCommunity, isOwner),
+        CanManageUsers: RolePermissions.Has(role, PlatformPermission.ManageUsers, isOwner),
+        CanManageRoles: RolePermissions.Has(role, PlatformPermission.ManageRoles, isOwner),
+        CanViewAuditLogs: RolePermissions.Has(role, PlatformPermission.ViewAuditLogs, isOwner),
         CanManagePlatform: isOwner,
         CanPublishNews: isOwner,
         IsOwner: isOwner);
@@ -1544,7 +1543,7 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
         actorId = reader.GetGuid(0);
         actorRole = reader.GetString(1);
     }
-    if (RoleHierarchy.Rank(actorRole) < RoleHierarchy.Rank("Admin")) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!RolePermissions.Has(actorRole, PlatformPermission.ManageRoles, ownerAccountId == actorId)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     Guid targetId;
     string targetRole;
@@ -1589,7 +1588,7 @@ app.MapGet("/account/admin/moderation/queue",async(HttpContext ctx,CancellationT
 {
     if(db is null)return Results.StatusCode(503);
     var actor=await ReadAdminActor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-    if(RoleHierarchy.Rank(actor.Value.Role)<RoleHierarchy.Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if(!RolePermissions.Has(actor.Value.Role,PlatformPermission.ModerateCommunity,ownerAccountId==actor.Value.Id))return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command=db.CreateCommand("""
         SELECT a.name,a.public_id,a.role,COALESCE(m.blocked,false),
                CASE WHEN m.suspended_until>now() THEN m.suspended_until END,
@@ -1654,8 +1653,8 @@ app.MapPost("/account/admin/moderation", async (HttpContext ctx, ModerationReque
         if (!await reader.ReadAsync(ct)) return Results.NotFound();
         targetId = reader.GetGuid(0); targetRole = reader.GetString(1);
     }
-    var moderator = actorRole == "Moderator" && RoleHierarchy.Rank(targetRole) <= RoleHierarchy.Rank("Member");
-    var administrator = RoleHierarchy.Rank(actorRole) >= RoleHierarchy.Rank("Admin") &&
+    var moderator = RolePermissions.Has(actorRole, PlatformPermission.ModerateCommunity, ownerAccountId == actorId) && actorRole == "Moderator" && RoleHierarchy.Rank(targetRole) <= RoleHierarchy.Rank("Member");
+    var administrator = RolePermissions.Has(actorRole, PlatformPermission.ManageAccounts, ownerAccountId == actorId) &&
                         RoleHierarchy.Rank(actorRole) > RoleHierarchy.Rank(targetRole);
     if (actorId == targetId || targetRole == "Owner" || !(moderator || administrator)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
@@ -1717,7 +1716,7 @@ app.MapPost("/account/admin/reset", async (HttpContext ctx, AdminResetRequest re
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageAccounts, ownerAccountId == actor.Value.Id)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     Guid targetId; string email; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,email,role FROM astatradon.accounts
@@ -1771,7 +1770,7 @@ app.MapPost("/account/admin/delete", async (HttpContext ctx, AdminDeleteRequest 
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageAccounts, ownerAccountId == actor.Value.Id)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     Guid targetId; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,role FROM astatradon.accounts
@@ -1839,7 +1838,7 @@ app.MapGet("/account/admin/history", async (HttpContext ctx, string userName, Ca
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator") || string.IsNullOrWhiteSpace(userName)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageUsers, ownerAccountId == actor.Value.Id) || string.IsNullOrWhiteSpace(userName)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var moderatorView = actor.Value.Role == "Moderator";
     await using var command = db.CreateCommand(moderatorView ? """
         SELECT action, reason, created_at FROM astatradon.admin_audit
@@ -1864,7 +1863,7 @@ app.MapGet("/account/admin/overview", async (HttpContext ctx, CancellationToken 
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator")) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageUsers, ownerAccountId == actor.Value.Id)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
         SELECT count(*)::bigint,
                count(*) FILTER (WHERE confirmed)::bigint,
@@ -1886,7 +1885,7 @@ app.MapGet("/account/admin/users", async (HttpContext ctx, string? query, Cancel
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Moderator")) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageUsers, ownerAccountId == actor.Value.Id)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var term = query?.Trim();
     if (string.IsNullOrEmpty(term) || term.Length > 128) return Results.BadRequest();
     await using var command = db.CreateCommand("""
@@ -1919,7 +1918,7 @@ app.MapGet("/account/admin/audit", async (HttpContext ctx, CancellationToken ct)
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ViewAuditLogs, ownerAccountId == actor.Value.Id)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
         SELECT audit.id, actor.name, target.name, audit.action, audit.reason, audit.created_at
         FROM astatradon.admin_audit audit

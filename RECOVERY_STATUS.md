@@ -250,3 +250,9 @@ Homepage workspace preview is interactive across seven product sections; its Ars
 
 - Extended the isolated integration suite to probe role assignment directly: Member denial, Administrator self-promotion denial, protected Owner assignment denial, peer-level assignment denial, and a valid lower-role assignment with persisted role and audit entry.
 - The complete isolated PostgreSQL/API suite passed. These checks cover the current six-role hierarchy; custom roles and per-action RBAC are still open requirements.
+
+## Resume · 2026-11-30 · Explicit server role permissions
+
+- Added `RolePermissions` with separate permissions for moderation, user/account administration, role management, audit visibility, platform management, and news publishing. Program account/admin routes now check those permissions instead of numeric-rank thresholds; Owner access requires the configured owner account identity.
+- Kept role rank only for ordering/channel visibility and for target-rank constraints. Custom-role storage and editing, and persisted permission grants, remain future work; this increment does not claim complete RBAC.
+- Full Release solution rebuild succeeded with 0 warnings/errors. `AstatRadon.ServerChecks` passed the role policy checks, and the full isolated PostgreSQL/API integration suite passed.

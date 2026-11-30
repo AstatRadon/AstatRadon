@@ -16,6 +16,16 @@ internal static class ServerChecks
             TotpService.FindMatchingStep(vectorSecret, "00000x", DateTimeOffset.FromUnixTimeSeconds(59)) is not null)
             throw new InvalidOperationException("RFC 6238 TOTP verification failed");
         Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
+        if (RolePermissions.Has("Member", PlatformPermission.ManageRoles) ||
+            RolePermissions.Has("Analyst", PlatformPermission.ManageAccounts) ||
+            !RolePermissions.Has("Moderator", PlatformPermission.ModerateCommunity) ||
+            RolePermissions.Has("Moderator", PlatformPermission.ManageRoles) ||
+            !RolePermissions.Has("Admin", PlatformPermission.ManageRoles) ||
+            RolePermissions.Has("Admin", PlatformPermission.ManagePlatform) ||
+            RolePermissions.Has("Owner", PlatformPermission.ManagePlatform) ||
+            !RolePermissions.Has("Owner", PlatformPermission.ManagePlatform, isConfiguredOwner: true))
+            throw new InvalidOperationException("Built-in role permission policy is inconsistent.");
+        Console.WriteLine("PASS built-in role permissions are explicit and Owner identity is verified");
         try
         {
             _ = TotpService.Protect(vectorSecret, null);
