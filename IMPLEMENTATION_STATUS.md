@@ -2,6 +2,12 @@
 
 Updated: 2026-11-30
 
+## Latest local candidate · 0.4.74 · stale marker reset
+
+- New IOC queries clear previous result markers and active type state before network activity; stale points cannot appear during or after failed requests.
+- Candidate package hashes are recorded. Desktop shortcut points to 0.4.74; Windows taskbar pin remains manual.
+- Packages built locally; no tests/runtime checks or production changes.
+
 ## Latest local candidate · 0.4.73 · map filter synchronization
 
 - Website IOC type filter now updates both visible result cards and geolocation markers using actual response rows.
@@ -466,6 +472,7 @@ The Website workspace refreshes the visible channel's shared history every 30 se
 ## 0.4.52 · Desktop release integrity check
 
 The native Releases page can select a downloaded artifact and compare its size and streaming SHA-256 to the existing release catalog. Constant-time hash comparison is used. The result explains that a hash comparison is not a publisher-signature check, and automatic installation remains disabled. Portable archive hash and current shortcut targets are in CHANGELOG.md. Build completed; no tests/screens or production changes.
+
 
 
 

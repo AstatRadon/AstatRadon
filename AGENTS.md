@@ -136,3 +136,7 @@ Owner задаётся через защищённый серверный пар
 ## IOC map filter synchronization · 0.4.73
 - When a threat-type filter is active, apply it to both IOC result cards and plotted markers. Markers must still require valid source coordinates and HTTPS provenance.
 
+
+## Clear stale Intelligence markers · 0.4.74
+- Clear prior result rows, selection and map markers before a fresh provider request. Failed lookups must not leave previous observations visually active.
+

@@ -625,3 +625,10 @@
 - Local candidate only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.73; taskbar pin needs manual Windows UI action.
 
 
+## 2026-11-30 · Reset previous IOC markers · 0.4.74 local only
+
+- A new provider query now clears the prior IOC type selection and markers before sending the request, so stale geo observations cannot reappear while a request is pending or fails.
+- Desktop/API archive SHA-256 `D9DA47D52A8F2C0291E9BE26CD4AE126D3586CE168E4EA6A5AD861006BBEB1BF`; Website candidate SHA-256 `9AF62BEC1EC30655959CEC6CB699A403B985F4A6E97F04447F68DC96EEFC9DDC`; server-preparation ZIP SHA-256 `DC80C94373A27023333C2296A6084A647517C2CD76663A6C8E4DD70C01F69AD2`.
+- Local candidate only; no runtime verification or production changes. Desktop shortcut targets 0.4.74; taskbar pin requires manual Windows UI.
+
+
