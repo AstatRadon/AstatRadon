@@ -124,3 +124,7 @@ Owner задаётся через защищённый серверный пар
 ## Intelligence feed filters · 0.4.70
 - IOC type filters must be derived from the active provider response, never fabricated. Feed update times come from backend updatedAt metadata. Local filter changes should not trigger network calls.
 
+
+## Website Intelligence source metadata · 0.4.71
+- Render IOC type filters only from selected provider response fields. Display upstream updatedAt metadata for feeds; never substitute client render time for source freshness.
+

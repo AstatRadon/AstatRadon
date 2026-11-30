@@ -604,3 +604,10 @@
 - Local candidates only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.70; taskbar pin requires manual Windows UI action.
 
 
+## 2026-11-30 · Website IOC filters and source timestamps · 0.4.71 local only
+
+- Website Intelligence now filters rendered IOC cards by the actual threat/type label returned by the selected provider. CVE feed status shows NVD and CISA update timestamps from backend metadata rather than the page's local render time.
+- Desktop/API archive SHA-256 `B254D4612CA9697C8E0CF6A2D075189705E732885550140001093F320426534B`; Website candidate SHA-256 `CAAD04577B2CA77084CA753B6CBE6106B12FF2CC376A3CAC30946CD0F3BA7D99`; server-preparation ZIP SHA-256 `2EF9BA7745E8AB4C0398D6BB84F4B7EBA7E27BEC619E17377973EB4089B73C1A`.
+- Candidates local only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.71; taskbar pin still needs manual UI action.
+
+
