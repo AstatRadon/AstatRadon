@@ -589,3 +589,11 @@
 - Local candidates packaged; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.68; taskbar pin requires manual Windows UI action.
 
 
+## 2026-11-30 · Intelligence source details · 0.4.69 local only
+
+- Native CVE cards now label missing severity as Unknown and provide validated HTTPS links to NIST NVD or CISA KEV. RDAP detail exposes the full HTTPS provenance URL alongside the registration-country explanation.
+- Build/prepare scripts accept an optional safe build label so a failed partial package can be retained without blocking the next output.
+- Desktop/API archive SHA-256 `A2A94F55614F90DF516FCB965FEC391943C352AFA594DCC00C8DFDDB705B8714`; Website candidate SHA-256 `012D67521EADF6EBE6CA66D0ED9ED0E965BCA3566628AEA16FBDB4E7082D2268`; server-preparation ZIP SHA-256 `2DCAA51D14075B1FE4510F2A5CF1DDBCAE9ADD8A7ABA9DA5013EF34EA49E3C54`.
+- Local candidates only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.69; taskbar pin needs manual UI.
+
+

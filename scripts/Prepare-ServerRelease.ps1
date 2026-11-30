@@ -1,8 +1,8 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version)
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $artifacts=(Resolve-Path (Join-Path $root 'artifacts')).Path
-$apiSource=Join-Path $artifacts "portable-community-$($Version.Replace('.','-'))-build62/AstatRadon/artifacts/owner-profile/server"
+$apiSource=Join-Path $artifacts "portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon/artifacts/owner-profile/server"
 $siteArchive=Join-Path $artifacts "AstatRadon-Website-$Version-candidate.zip"
 $desktopArchive=Join-Path $artifacts "AstatRadon-$Version-win-x64.zip"
 $routeSource=Join-Path $root 'docs/nginx/astatradon-api-routes.conf'

@@ -116,3 +116,7 @@ Owner задаётся через защищённый серверный пар
 - Only plot country points after an RDAP ISO code and HTTPS source URL validate. Describe the Natural Earth point as the registration country; do not infer endpoint or threat-actor location.
 - World outline and label points come from sites/astatradon/src/intelligence; package both files under Intelligence/ in Desktop.
 
+
+## Package output labels
+- Build-PortableRelease.ps1 and Prepare-ServerRelease.ps1 accept -BuildLabel for isolated alternate output folders; default remains build62. Use validated alphanumeric/hyphen labels to preserve partial artifacts without overwriting.
+

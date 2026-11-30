@@ -374,10 +374,18 @@ public sealed class MainWindow : Window
                 string Read(string key) => row.Data.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
                 var score = row.Data.TryGetProperty("score", out var scoreNode) && scoreNode.ValueKind == JsonValueKind.Number ? scoreNode.ToString() : "";
                 var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(14), Spacing = 5 };
-                card.Children.Add(new TextBlock { Text = $"{Read("id")} · {row.Source} · {Read("severity")}{(score.Length == 0 ? "" : " · CVSS " + score)}", Foreground = Brush("#FF7040"), FontSize = 16 });
+                var severity = Read("severity");
+                card.Children.Add(new TextBlock { Text = $"{Read("id")} · {row.Source} · {(severity.Length == 0 ? "Unknown" : severity)}{(score.Length == 0 ? "" : " · CVSS " + score)}", Foreground = Brush("#FF7040"), FontSize = 16 });
                 card.Children.Add(new TextBlock { Text = Read("description").Length == 0 ? Read("vulnerability") : Read("description"), Foreground = Brush("#CDD1DC"), TextWrapping = TextWrapping.Wrap });
                 var date = Read("published");
                 card.Children.Add(new TextBlock { Text = date.Length == 0 ? "Дата не указана" : date, Foreground = Brush("#8B93A7"), FontSize = 12 });
+                var sourceLink = row.Source == "NIST NVD" ? Read("url") : row.Source == "CISA KEV" ? "https://www.cisa.gov/known-exploited-vulnerabilities-catalog" : "";
+                if (Uri.TryCreate(sourceLink, UriKind.Absolute, out var sourceUri) && sourceUri.Scheme == Uri.UriSchemeHttps &&
+                    (sourceUri.IdnHost.Equals("nvd.nist.gov", StringComparison.OrdinalIgnoreCase) || sourceUri.IdnHost.Equals("www.cisa.gov", StringComparison.OrdinalIgnoreCase)))
+                {
+                    var safeSourceUri = sourceUri;
+                    card.Children.Add(Button("Открыть первоисточник", () => _ = Windows.System.Launcher.LaunchUriAsync(safeSourceUri)));
+                }
                 cveCards.Children.Add(card);
             }
         }
@@ -502,7 +510,7 @@ public sealed class MainWindow : Window
                 Canvas.SetTop(label, Math.Clamp((90 - latitude) / 180 * mapCanvas.Height - 12, 0, mapCanvas.Height - 24));
                 mapCanvas.Children.Add(label);
                 countryStatus.Text = $"RDAP · {code} · страна регистрации диапазона";
-                countryDetail.Text = $"{response.GetProperty("address").GetString()} зарегистрирован в {name}. Точка Natural Earth служит справочным ориентиром, а не точной геолокацией узла или пользователя. Источник: {sourceUri.Host}.";
+                countryDetail.Text = $"{response.GetProperty("address").GetString()} зарегистрирован в {name}. Точка Natural Earth служит справочным ориентиром, а не точной геолокацией узла или пользователя. Источник RDAP: {sourceUri.AbsoluteUri}";
                 countryConsent.IsChecked = false;
             }
             catch (Exception ex) { countryStatus.Text = "RDAP недоступен: " + Safe(ex.Message); countryConsent.IsChecked = false; }
