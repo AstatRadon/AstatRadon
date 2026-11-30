@@ -245,3 +245,8 @@ Homepage workspace preview is interactive across seven product sections; its Ars
 
 - Translated the Workspace Arsenal's visible category headings and the `API Required` / `Coming Soon` states; search now matches both the internal category key and its Russian display name. Tool IDs, catalog keys, and execution behavior are unchanged.
 - `node --check src/AstatRadon.Server/wwwroot/workspace/workspace.js` and `git diff --check` passed. This is a focused localization update; full website localization and browser runtime review remain open.
+
+## Resume · 2026-11-30 · Role assignment authorization coverage
+
+- Extended the isolated integration suite to probe role assignment directly: Member denial, Administrator self-promotion denial, protected Owner assignment denial, peer-level assignment denial, and a valid lower-role assignment with persisted role and audit entry.
+- The complete isolated PostgreSQL/API suite passed. These checks cover the current six-role hierarchy; custom roles and per-action RBAC are still open requirements.

@@ -56,6 +56,11 @@ function Invoke-Sql([string]$Sql) {
     & $psql -X -w -h 127.0.0.1 -p 55432 -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql | Out-Null
     if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture operation failed.'}
 }
+function Read-Sql([string]$Sql) {
+    $result=& $psql -X -w -h 127.0.0.1 -p 55432 -U astat_dev -d postgres -v ON_ERROR_STOP=1 -At -c $Sql
+    if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture query failed.'}
+    return [string]$result
+}
 function Assert-Status($Response,[int]$Expected,[string]$Name) {
     if([int]$Response.StatusCode -ne $Expected){throw "$Name returned HTTP $($Response.StatusCode), expected $Expected."}
     Write-Output "PASS $Name ($Expected)"
@@ -103,6 +108,24 @@ try {
     if(!$adminProfile.capabilities.canModerateCommunity -or !$adminProfile.capabilities.canManageRoles -or !$adminProfile.capabilities.canViewAuditLogs -or $adminProfile.capabilities.isOwner){throw 'Admin capabilities do not match server authorization.'}
     Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'"
     Write-Output 'PASS account capabilities are computed by the server and follow the authorization hierarchy'
+
+    $memberRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Guest';reason='member permission boundary'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $memberRoleAttempt 403 'Member cannot assign roles'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Admin' WHERE id='$fixtureId'"
+    $selfRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$username;role='Owner';reason='self promotion probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $selfRoleAttempt 403 'Administrator cannot promote own account'
+    $ownerRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Owner';reason='protected role probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $ownerRoleAttempt 403 'Administrator cannot assign Owner role'
+    $peerRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Admin';reason='peer promotion probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $peerRoleAttempt 403 'Administrator cannot assign peer-level role'
+    $validRoleChange=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Guest';reason='integration role assignment'}|ConvertTo-Json -Compress)
+    Assert-Status $validRoleChange 204 'Administrator can assign a lower role'
+    $assignedRole=Read-Sql "SELECT role FROM astatradon.accounts WHERE id='$otherFixtureId'"
+    if($assignedRole -ne 'Guest'){throw 'Authorized role assignment did not persist.'}
+    $roleAudit=Invoke-RestMethod ($base+'account/admin/audit') -SkipCertificateCheck -Headers $headers
+    if(@($roleAudit|Where-Object {$_.actor -eq $username -and $_.target -eq $otherUsername -and $_.action -eq 'role_changed' -and $_.reason -eq 'integration role assignment'}).Count -ne 1){throw 'Authorized role assignment was not recorded in the administrative audit log.'}
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'; UPDATE astatradon.accounts SET role='Member' WHERE id='$otherFixtureId'"
+    Write-Output 'PASS role assignment enforces server-side hierarchy, self-promotion denial, and audited lower-role changes'
 
     $mfaStatus=Invoke-RestMethod ($base+'account/mfa/status') -SkipCertificateCheck -Headers $headers
     if($mfaStatus.enabled){throw 'MFA fixture unexpectedly began enabled.'}
