@@ -1,3 +1,8 @@
+## Latest candidate · 0.4.82 · private lookup POST bodies
+
+- Desktop, Website Tools and browser Workspace send DNS, RIPE IP/ASN and domain RDAP inputs in bounded JSON POST bodies, avoiding query values in URLs. The backend keeps validated legacy GET routes for older clients.
+- Desktop/API `FC66C7F8440089D0D59E01058B404058BD054FF395DD3960FE3105AC5827066D`; Website `F583C93679B9A102581479E64A2B960658554E04BDEFBA8BA7CA8FC24D5C2A73`; server-preparation ZIP `65DD1A36DE260C127928605CA341CB04CD82286D1E851EC7C5A635D1728B558E`.
+- Build succeeded. No functional checks were run. Shortcut points to 0.4.82; taskbar pin requires Windows UI. Production untouched; release gates open.
 ## Latest candidate · 0.4.81 · native Arsenal catalog details
 
 - Native WinUI Arsenal now shows the specification's category accent colors and a description for the selected tool, including scope/source notes. Search, favorites, recent filters, availability states and authorization prompts remain in place.

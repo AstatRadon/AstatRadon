@@ -27,10 +27,10 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<JsonElement> LookupThreatFoxAsync(string ioc, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/threatfox", new { ioc }, ct);
     public Task<JsonElement> LookupUrlhausAsync(string ioc, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/urlhaus", new { ioc }, ct);
     public Task<JsonElement> LookupRegistrationCountryAsync(string address, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/registration-country", new { address }, ct);
-    public Task<JsonElement> LookupDnsAsync(string domain, CancellationToken ct = default) => account.GetPublicAsync<JsonElement>("intel/dns?domain=" + Uri.EscapeDataString(domain.Trim()), ct);
-    public Task<JsonElement> LookupRipeIpAsync(string address, CancellationToken ct = default) => account.GetPublicAsync<JsonElement>("intel/ripe/ip?address=" + Uri.EscapeDataString(address.Trim()), ct);
-    public Task<JsonElement> LookupRipeAsnAsync(string asn, CancellationToken ct = default) => account.GetPublicAsync<JsonElement>("intel/ripe/asn?asn=" + Uri.EscapeDataString(asn.Trim()), ct);
-    public Task<JsonElement> LookupRdapDomainAsync(string domain, CancellationToken ct = default) => account.GetPublicAsync<JsonElement>("intel/rdap/domain?domain=" + Uri.EscapeDataString(domain.Trim()), ct);
+    public Task<JsonElement> LookupDnsAsync(string domain, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/dns", new { domain = domain.Trim(), types = "A,AAAA,CNAME,MX,NS,TXT" }, ct);
+    public Task<JsonElement> LookupRipeIpAsync(string address, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/ripe/ip", new { address = address.Trim() }, ct);
+    public Task<JsonElement> LookupRipeAsnAsync(string asn, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/ripe/asn", new { asn = asn.Trim() }, ct);
+    public Task<JsonElement> LookupRdapDomainAsync(string domain, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/rdap/domain", new { domain = domain.Trim() }, ct);
 
     public Task<IReadOnlyList<ChannelDto>> GetChannelsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ChannelDto>>("community/channels", ct);

@@ -161,3 +161,6 @@ Owner задаётся через защищённый серверный пар
 
 - Native Arsenal categories use their specification-defined accent colors. Keep the selected tool's description, status, and authorization requirements synchronized with its catalog entry.
 
+
+- Public domain, IP, ASN and RDAP lookup clients send identifiers in bounded JSON POST bodies, not query strings. Keep GET support only as a backward-compatible server contract.
+

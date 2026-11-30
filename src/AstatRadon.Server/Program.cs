@@ -408,8 +408,40 @@ app.MapGet("/intel/providers", () => Results.Ok(new
         new { id = "URLhaus", state = string.IsNullOrWhiteSpace(cfg["ThreatFeeds:UrlhausAuthKey"]) ? "api_required" : "ready" }
     }
 }));
-app.MapGet("/intel/dns", async (string? domain, string? types, IMemoryCache cache, IHttpClientFactory clients, CancellationToken ct) =>
+static async Task<JsonElement?> ReadIntelLookupBodyAsync(HttpContext context, CancellationToken ct)
 {
+    if (context.Request.ContentLength is > 4096) return null;
+    try
+    {
+        await using var buffer = new MemoryStream();
+        var chunk = new byte[1024];
+        while (true)
+        {
+            var read = await context.Request.Body.ReadAsync(chunk, ct);
+            if (read == 0) break;
+            if (buffer.Length + read > 4096) return null;
+            await buffer.WriteAsync(chunk.AsMemory(0, read), ct);
+        }
+        using var document = JsonDocument.Parse(buffer.ToArray(), new JsonDocumentOptions { MaxDepth = 4 });
+        return document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Clone() : null;
+    }
+    catch (JsonException) { return null; }
+}
+static string? ReadIntelLookupString(JsonElement? body, string property) =>
+    body is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty(property, out var node) && node.ValueKind == JsonValueKind.String
+        ? node.GetString()
+        : null;
+
+app.MapMethods("/intel/dns", ["GET", "POST"], async (HttpContext context, IMemoryCache cache, IHttpClientFactory clients, CancellationToken ct) =>
+{
+    JsonElement? lookupBody = null;
+    if (HttpMethods.IsPost(context.Request.Method))
+    {
+        lookupBody = await ReadIntelLookupBodyAsync(context, ct);
+        if (lookupBody is null) return Results.BadRequest(new { message = "Lookup JSON body is invalid or exceeds 4 KiB." });
+    }
+    var domain = HttpMethods.IsPost(context.Request.Method) ? ReadIntelLookupString(lookupBody, "domain") : context.Request.Query["domain"].ToString();
+    var types = HttpMethods.IsPost(context.Request.Method) ? ReadIntelLookupString(lookupBody, "types") : context.Request.Query["types"].ToString();
     var host=(domain??"").Trim().TrimEnd('.').ToLowerInvariant();
     if(host.Length>253||!host.Contains('.')||host.Split('.').Last().Length<2||Regex.IsMatch(host,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||host.Split('.').Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)))return Results.BadRequest(new{message="Укажите корректный публичный домен."});
     var allowedTypes=new HashSet<string>(["A","AAAA","CNAME","MX","NS","TXT"],StringComparer.OrdinalIgnoreCase);
@@ -433,20 +465,23 @@ app.MapGet("/intel/dns", async (string? domain, string? types, IMemoryCache cach
     }
     catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException ex){return Results.StatusCode(ex.StatusCode==HttpStatusCode.TooManyRequests?429:503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
 });
-app.MapGet("/intel/ripe/ip",async(string? address,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+app.MapMethods("/intel/ripe/ip",["GET","POST"],async(HttpContext context,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
+    JsonElement? lookupBody=null;if(HttpMethods.IsPost(context.Request.Method)){lookupBody=await ReadIntelLookupBodyAsync(context,ct);if(lookupBody is null)return Results.BadRequest(new{message="Lookup JSON body is invalid or exceeds 4 KiB."});}var address=HttpMethods.IsPost(context.Request.Method)?ReadIntelLookupString(lookupBody,"address"):context.Request.Query["address"].ToString();
     var text=(address??"").Trim();if(text.Length>64||!IPAddress.TryParse(text.Trim('[',']'),out var ip)||!IsPublicRdapAddress(ip))return Results.BadRequest(new{message="Укажите публичный маршрутизируемый IPv4 или IPv6 адрес."});if(ip.IsIPv4MappedToIPv6)ip=ip.MapToIPv4();text=ip.ToString();
     var key="ripe-ip:"+text;if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
     try{var url="https://stat.ripe.net/data/network-info/data.json?resource="+Uri.EscapeDataString(text)+"&sourceapp=astatradon-intelligence";using var response=await clients.CreateClient("RipeStat").GetAsync(url,HttpCompletionOption.ResponseHeadersRead,ct);if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==HttpStatusCode.TooManyRequests?429:503);var bytes=await ReadBoundedResponseAsync(response.Content,512_000,ct);if(bytes is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=16});var root=json.RootElement;if(!root.TryGetProperty("status",out var state)||state.GetString()!="ok"||!root.TryGetProperty("data",out var data)||data.ValueKind!=JsonValueKind.Object)return Results.Json(new{source="RIPEstat",state="unavailable",message="Для этого адреса не найден опубликованный сетевой маршрут."},statusCode:503);var asns=data.TryGetProperty("asns",out var nodes)&&nodes.ValueKind==JsonValueKind.Array?nodes.EnumerateArray().Take(16).Select(x=>(object)new{number=x.ValueKind==JsonValueKind.Object&&x.TryGetProperty("asn",out var n)?n.ToString():x.ToString(),holder=x.ValueKind==JsonValueKind.Object&&x.TryGetProperty("holder",out var h)&&h.ValueKind==JsonValueKind.String?(h.GetString() is {Length:>160} name?name[..160]:h.GetString()):null}).ToArray():Array.Empty<object>();var payload=JsonSerializer.SerializeToElement(new{source="RIPEstat / RIPE RIS",state="ready",queriedIp=text,asOf=root.TryGetProperty("time",out var time)?time.GetString():null,prefix=data.TryGetProperty("prefix",out var p)&&p.ValueKind==JsonValueKind.String?p.GetString():null,announcingAsns=asns,note="Маршрут описывает сетевую инфраструктуру; это не геолокация и не атрибуция."});cache.Set(key,payload,TimeSpan.FromMinutes(10));return Results.Ok(payload);}catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
 });
-app.MapGet("/intel/ripe/asn",async(string? asn,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+app.MapMethods("/intel/ripe/asn",["GET","POST"],async(HttpContext context,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
+    JsonElement? lookupBody=null;if(HttpMethods.IsPost(context.Request.Method)){lookupBody=await ReadIntelLookupBodyAsync(context,ct);if(lookupBody is null)return Results.BadRequest(new{message="Lookup JSON body is invalid or exceeds 4 KiB."});}var asn=HttpMethods.IsPost(context.Request.Method)?ReadIntelLookupString(lookupBody,"asn"):context.Request.Query["asn"].ToString();
     var raw=(asn??"").Trim();if(raw.StartsWith("AS",StringComparison.OrdinalIgnoreCase))raw=raw[2..];if(!uint.TryParse(raw,out var number)||number is 0 or >4294967294)return Results.BadRequest(new{message="Укажите ASN от AS1 до AS4294967294."});
     var key="ripe-asn:"+number;if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
     try{var url="https://stat.ripe.net/data/as-overview/data.json?resource=AS"+number.ToString(System.Globalization.CultureInfo.InvariantCulture)+"&sourceapp=astatradon-intelligence";using var response=await clients.CreateClient("RipeStat").GetAsync(url,HttpCompletionOption.ResponseHeadersRead,ct);if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==HttpStatusCode.TooManyRequests?429:503);var bytes=await ReadBoundedResponseAsync(response.Content,512_000,ct);if(bytes is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=16});var root=json.RootElement;if(!root.TryGetProperty("status",out var state)||state.GetString()!="ok"||!root.TryGetProperty("data",out var data)||data.ValueKind!=JsonValueKind.Object)return Results.StatusCode(503);var announcedValue=data.TryGetProperty("announced",out var announced)&&announced.ValueKind is JsonValueKind.True or JsonValueKind.False?announced.GetBoolean():(bool?)null;var payload=JsonSerializer.SerializeToElement(new{source="RIPEstat AS Overview",state="ready",queriedAt=root.TryGetProperty("time",out var time)?time.GetString():null,resource=data.TryGetProperty("resource",out var resource)?resource.GetString():"AS"+number,holder=data.TryGetProperty("holder",out var holder)?holder.GetString():null,announced=announcedValue,note="Публичные сведения об ASN и видимости маршрутов; не устанавливают владельца отдельного IP."});cache.Set(key,payload,TimeSpan.FromMinutes(15));return Results.Ok(payload);}catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
 });
-app.MapGet("/intel/rdap/domain",async(string? domain,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+app.MapMethods("/intel/rdap/domain",["GET","POST"],async(HttpContext context,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
+    JsonElement? lookupBody=null;if(HttpMethods.IsPost(context.Request.Method)){lookupBody=await ReadIntelLookupBodyAsync(context,ct);if(lookupBody is null)return Results.BadRequest(new{message="Lookup JSON body is invalid or exceeds 4 KiB."});}var domain=HttpMethods.IsPost(context.Request.Method)?ReadIntelLookupString(lookupBody,"domain"):context.Request.Query["domain"].ToString();
     var host=(domain??"").Trim().TrimEnd('.').ToLowerInvariant();var labels=host.Split('.');if(host.Length>253||labels.Length<2||labels.Last().Length<2||Regex.IsMatch(host,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||labels.Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)))return Results.BadRequest(new{message="Укажите корректный публичный домен."});
     var key="rdap-domain:"+host;if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
     try
