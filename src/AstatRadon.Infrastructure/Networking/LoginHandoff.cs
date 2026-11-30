@@ -1,10 +1,12 @@
 using System.Security.Cryptography;
+using System.Runtime.Versioning;
 using System.Text.Json;
 using AstatRadon.Core.Models;
 
 namespace AstatRadon.Infrastructure.Networking;
 
 /// <summary>Short lived, one-use DPAPI handoff from the Windows Gateway to Desktop.</summary>
+[SupportedOSPlatform("windows")]
 public static class LoginHandoff
 {
     private static readonly string PathName = Path.Combine(
@@ -69,17 +71,9 @@ public static class LoginHandoff
         {
             if (protectedData is not null) CryptographicOperations.ZeroMemory(protectedData);
             if (ownsClaim)
+            {
                 try { File.Delete(ClaimPath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        }
-    }
-
-    public static void Clear()
-    {
-        foreach (string path in new[] { PathName, PathName + ".tmp", ClaimPath })
-        {
-            try { if (File.Exists(path)) File.Delete(path); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            }
         }
     }
 
