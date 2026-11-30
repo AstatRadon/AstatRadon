@@ -3627,7 +3627,24 @@ try {
         "Platform Admin" => "Управление платформой",
         _ => item
     };
-    private Button Button(string text, Action action) { var b = new Button { Content = text, Background = Brush("#1A1B22"), Foreground = Brush("#E9EBF2"), BorderBrush = Brush("#333641"), Padding = new Thickness(11, 7, 11, 7) }; b.Click += (_, _) => action(); return b; }
+    private Button Button(string text, Action action)
+    {
+        var b = new Button
+        {
+            Content = text,
+            Background = Brush("#1A1B22"),
+            Foreground = Brush("#E9EBF2"),
+            BorderBrush = Brush("#333641"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(7),
+            MinHeight = 36,
+            Padding = new Thickness(12, 8, 12, 8)
+        };
+        b.PointerEntered += (_, _) => b.Background = Brush("#252833");
+        b.PointerExited += (_, _) => b.Background = Brush("#1A1B22");
+        b.Click += (_, _) => action();
+        return b;
+    }
     private Button Button(string text, Func<Task> action) { var b = Button(text, () => { _ = Run(action); }); return b; }
     private static async Task Run(Func<Task> action) { try { await action(); } catch { } }
     private static SolidColorBrush Brush(string value)

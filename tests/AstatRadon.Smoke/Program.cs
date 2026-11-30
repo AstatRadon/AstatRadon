@@ -239,8 +239,10 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       mainWindowSource.Contains("Экспорт отчёта…", StringComparison.Ordinal) &&
       mainWindowSource.Contains("DrawGraph(zoom.Value)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Maximum = 1.6", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CornerRadius = new CornerRadius(7)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PointerEntered", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("BuildComingSoon", StringComparison.Ordinal),
-    "Arsenal cards, local exports, and the zoomable investigation graph are wired without placeholder helpers");
+    "Arsenal cards, local exports, a zoomable investigation graph, and shared rounded button states are wired");
 Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetProgressionAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetNewsAsync", StringComparison.Ordinal) &&
