@@ -237,8 +237,10 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       mainWindowSource.Contains("Копировать результат", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить результат…", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Экспорт отчёта…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("DrawGraph(zoom.Value)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Maximum = 1.6", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("BuildComingSoon", StringComparison.Ordinal),
-    "Arsenal uses category/tool cards and local result/report export without placeholder helpers");
+    "Arsenal cards, local exports, and the zoomable investigation graph are wired without placeholder helpers");
 Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetProgressionAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetNewsAsync", StringComparison.Ordinal) &&

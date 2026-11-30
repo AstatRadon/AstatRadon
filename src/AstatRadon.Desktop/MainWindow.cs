@@ -850,7 +850,7 @@ public sealed class MainWindow : Window
         body.Children.Add(new TextBlock { Text = "Локальный граф связей", FontSize = 28, Foreground = Brush("#F1F3F8") });
         Card("Источники", "Связи строятся только из URL и CVE ID, явно записанных в локальных кейсах и заметках. Данные не отправляются в сеть; найденная связь не означает причинность.");
         var notes = await store.SearchNotesAsync();
-        var links = new SortedDictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var links = new SortedDictionary<string, List<Note>>(StringComparer.OrdinalIgnoreCase);
         var pattern = new Regex(@"https?://[^\s<>""']+|\bCVE-\d{4}-\d{4,}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
         foreach (var note in notes)
         {
@@ -858,18 +858,73 @@ public sealed class MainWindow : Window
             {
                 var indicator = match.Value.TrimEnd('.', ',', ';', ')', ']', '}');
                 if (indicator.Length > 512) continue;
-                if (!links.TryGetValue(indicator, out var titles)) links[indicator] = titles = [];
-                if (!titles.Contains(note.Title, StringComparer.Ordinal)) titles.Add(note.Title);
+                if (!links.TryGetValue(indicator, out var relatedNotes)) links[indicator] = relatedNotes = [];
+                if (!relatedNotes.Any(existing => existing.Id == note.Id)) relatedNotes.Add(note);
             }
         }
         if (links.Count == 0) { Card("Пока нет узлов", "Добавьте URL или идентификатор CVE в локальную заметку, чтобы увидеть связи."); return; }
-        foreach (var (indicator, titles) in links)
+        var visibleLinks = links.Take(30).ToArray();
+        var visibleNotes = visibleLinks.SelectMany(x => x.Value).DistinctBy(n => n.Id).Take(30).ToArray();
+        var noteIndex = visibleNotes.Select((note, index) => (note.Id, index)).ToDictionary(x => x.Id, x => x.index, StringComparer.Ordinal);
+        var graphWidth = 1080d;
+        var graphHeight = Math.Max(440d, Math.Max(visibleNotes.Length, visibleLinks.Length) * 72d + 32d);
+        var graphCanvas = new Canvas { Background = Brush("#10131A"), Width = graphWidth, Height = graphHeight };
+        void DrawGraph(double scale)
         {
-            var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(12), Spacing = 5, Margin = new Thickness(0, 3, 0, 3) };
-            card.Children.Add(new TextBlock { Text = indicator, Foreground = Brush("#FF7040"), TextWrapping = TextWrapping.Wrap });
-            card.Children.Add(new TextBlock { Text = "Связанные локальные записи: " + string.Join(" · ", titles.Distinct(StringComparer.Ordinal).Take(8)), Foreground = Brush("#C7CBD6"), TextWrapping = TextWrapping.Wrap });
-            body.Children.Add(card);
+            graphCanvas.Children.Clear();
+            graphCanvas.Width = graphWidth * scale;
+            graphCanvas.Height = graphHeight * scale;
+            const double noteX = 28, indicatorX = 650, nodeWidth = 395, nodeHeight = 48, rowGap = 72;
+            for (var indicatorIndex = 0; indicatorIndex < visibleLinks.Length; indicatorIndex++)
+            {
+                foreach (var note in visibleLinks[indicatorIndex].Value)
+                {
+                    if (!noteIndex.TryGetValue(note.Id, out var index)) continue;
+                    var edge = new Line
+                    {
+                        X1 = (noteX + nodeWidth) * scale,
+                        Y1 = (index * rowGap + nodeHeight / 2) * scale,
+                        X2 = indicatorX * scale,
+                        Y2 = (indicatorIndex * rowGap + nodeHeight / 2) * scale,
+                        Stroke = Brush("#414653"), StrokeThickness = Math.Max(1, scale), Opacity = 0.75
+                    };
+                    graphCanvas.Children.Add(edge);
+                }
+            }
+            for (var index = 0; index < visibleNotes.Length; index++)
+            {
+                var note = visibleNotes[index];
+                var node = new Border
+                {
+                    Width = nodeWidth * scale, Height = nodeHeight * scale, Padding = new Thickness(10 * scale, 6 * scale, 10 * scale, 6 * scale),
+                    Background = Brush("#191B23"), BorderBrush = Brush("#343744"), BorderThickness = new Thickness(1),
+                    Child = new TextBlock { Text = note.Title, Foreground = Brush("#F1F3F8"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontSize = 13 * scale }
+                };
+                Canvas.SetLeft(node, noteX * scale); Canvas.SetTop(node, (index * rowGap) * scale); graphCanvas.Children.Add(node);
+            }
+            for (var index = 0; index < visibleLinks.Length; index++)
+            {
+                var indicator = visibleLinks[index].Key;
+                var node = new Border
+                {
+                    Width = nodeWidth * scale, Height = nodeHeight * scale, Padding = new Thickness(10 * scale, 6 * scale, 10 * scale, 6 * scale),
+                    Background = Brush("#241812"), BorderBrush = Brush("#FF5722"), BorderThickness = new Thickness(1),
+                    Child = new TextBlock { Text = indicator, Foreground = Brush("#FF7849"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontSize = 13 * scale }
+                };
+                Canvas.SetLeft(node, indicatorX * scale); Canvas.SetTop(node, (index * rowGap) * scale); graphCanvas.Children.Add(node);
+            }
         }
+        var zoom = new Slider { Minimum = 0.7, Maximum = 1.6, Value = 1, Width = 220, StepFrequency = 0.1 };
+        var graphHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(0, 4, 0, 8) };
+        graphHeader.Children.Add(new TextBlock { Text = $"{visibleNotes.Length} записей · {visibleLinks.Length} URL/CVE узлов", Foreground = Brush("#A4A9B8"), VerticalAlignment = VerticalAlignment.Center });
+        graphHeader.Children.Add(new TextBlock { Text = "Масштаб", Foreground = Brush("#A4A9B8"), VerticalAlignment = VerticalAlignment.Center }); graphHeader.Children.Add(zoom);
+        body.Children.Add(graphHeader);
+        var graphScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620, Content = graphCanvas };
+        body.Children.Add(graphScroll);
+        DrawGraph(zoom.Value);
+        zoom.ValueChanged += (_, args) => DrawGraph(args.NewValue);
+        if (links.Count > visibleLinks.Length || links.Values.SelectMany(x => x).Select(n => n.Id).Distinct(StringComparer.Ordinal).Count() > visibleNotes.Length)
+            Card("Ограниченный обзор", "В текущем представлении показаны до 30 URL/CVE и до 30 локальных записей. Сами записи не изменены.");
         body.Children.Add(Button("К кейсам и заметкам", () => { page = "Investigations"; RenderPage(); }));
     }
 

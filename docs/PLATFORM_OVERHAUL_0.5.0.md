@@ -45,6 +45,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Removed the unused `BuildComingSoon` placeholder helper and the unused bottom-of-page “Coming Soon” card. API-key-gated URLhaus/ThreatFox entries continue to state the real key requirement.
 - [x] Added local investigation record kind, case status, priority, and searchable tags. SQLite schema v1 upgrades additively to v2, and version-1 backups remain importable; new metadata is retained through backup and non-destructive merge import.
 - [x] Added per-record local `.txt` report export with case metadata and explicit local-only provenance. Evidence Vault records are typed separately while retaining their SHA-256 and stored-copy path.
+- [x] Replaced the text-only relationship list with a local bipartite graph linking investigation records to explicitly recorded URL/CVE indicators. Added scroll and zoom controls and a clear cap of 30 records plus 30 indicators; no inferred causality is asserted.
 
 ## Remaining work and release gates
 
