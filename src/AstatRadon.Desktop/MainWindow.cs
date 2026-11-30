@@ -56,7 +56,7 @@ public sealed class MainWindow : Window
         ("РАЗВИТИЕ", ["Academy", "Achievements", "Releases"]),
         ("АККАУНТ", ["Plans", "Support", "GitHub"]),
         ("СИСТЕМА", ["Roadmap", "System Status", "Settings"]),
-        ("АДМИНИСТРИРОВАНИЕ", ["Moderation"])
+        ("АДМИНИСТРИРОВАНИЕ", ["Admin Overview", "Users", "Roles & Permissions", "Moderation", "Audit Logs", "Platform Admin"])
     ];
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
@@ -94,6 +94,7 @@ public sealed class MainWindow : Window
     private string? pendingForumSearch;
     private string? pendingDispatchSearch;
     private string? pendingInvestigationSearch;
+    private string? pendingAdminSearch;
 
     public MainWindow(ShellViewModel vm, AccountClient account, DeviceTrustVault deviceTrustVault, CommunityApiClient api)
     {
@@ -127,15 +128,15 @@ public sealed class MainWindow : Window
         rail.Children.Add(navigationToggle);
         foreach (var group in NavigationGroups)
         {
-            var groupLabel = new TextBlock { Text = group.Heading, FontSize = 9, CharacterSpacing = 110, Foreground = Brush(UiTokens.MutedText), Margin = new Thickness(6, 10, 4, 1) };
+            var groupLabel = new TextBlock { Text = group.Heading, FontSize = 9, CharacterSpacing = 110, Foreground = Brush(UiTokens.MutedText), Margin = new Thickness(6, 10, 4, 1), Tag = group.Heading == "АДМИНИСТРИРОВАНИЕ" ? "AdminHeading" : null };
             rail.Children.Add(groupLabel);
             foreach (var item in group.Items)
             {
                 var b = new Button { Content = NavigationLabel(item), HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brush("#17181F"), Foreground = Brush("#E5E8F0"), Padding = new Thickness(12, 9, 10, 9), BorderBrush = Brush("#292B35") };
                 ToolTipService.SetToolTip(b, NavigationLabel(item));
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, NavigationLabel(item));
-                b.Click += (_, _) => { page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", _ => item }; RenderPage(); };
-                if (item == "Moderation") b.Visibility = Visibility.Collapsed;
+                b.Click += (_, _) => { page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item }; RenderPage(); };
+                if (IsAdminNavigationItem(item)) b.Visibility = Visibility.Collapsed;
                 b.Tag = item;
                 rail.Children.Add(b);
             }
@@ -219,11 +220,7 @@ public sealed class MainWindow : Window
         accountIdentity.Text = "АККАУНТ  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  ВЛАДЕЛЕЦ" : ""));
         if (loginNotificationButton is not null) loginNotificationButton.Visibility = vm.HasProfileAccount ? Visibility.Visible : Visibility.Collapsed;
         contextSession.Text = !vm.HasProfileAccount ? "Требуется вход" : vm.UserName + " • " + vm.ProfileRoleName;
-        if (shellRail is { } nav)
-        {
-            var mod = nav.Children.OfType<Button>().FirstOrDefault(b => Equals(b.Tag, "Moderation"));
-            if (mod is not null) mod.Visibility = vm.HasProfileAccount && vm.CanModerateCommunity ? Visibility.Visible : Visibility.Collapsed;
-        }
+        UpdateAdminNavigationVisibility();
         var gatewayScreen = !vm.HasProfileAccount && !guestMode;
         if (shellRoot is not null)
         {
@@ -258,6 +255,11 @@ public sealed class MainWindow : Window
             case "Arsenal": _ = BuildArsenalAsync(); break;
             case "Настройки": if (RequireAccount()) _ = BuildSettingsAsync(); break;
             case "Модерация": if (RequireAccount()) _ = BuildModerationAsync(); break;
+            case "Панель управления": if (RequireAccount()) _ = BuildAdminOverviewAsync(); break;
+            case "Пользователи": if (RequireAccount()) _ = BuildAdminUsersAsync(); break;
+            case "Роли и разрешения": if (RequireAccount()) _ = BuildAdminRolesAsync(); break;
+            case "Журнал аудита": if (RequireAccount()) _ = BuildAdminAuditAsync(); break;
+            case "Управление платформой": if (RequireAccount()) _ = BuildSettingsAsync(); break;
             case "Investigations": _ = BuildInvestigationsAsync(); break;
             case "Intelligence Map": _ = BuildIntelligenceMapAsync(); break;
             case "Academy": _ = BuildAcademyAsync(); break;
@@ -2839,6 +2841,109 @@ try {
         try { var vault = new PasswordVault(); foreach (var existing in vault.FindAllByResource(resource)) vault.Remove(existing); }
         catch { }
     }
+    private async Task BuildAdminOverviewAsync()
+    {
+        if (!vm.CanModerateCommunity) { Card("Доступ ограничен", "Сервер не предоставил разрешение на просмотр сводки."); return; }
+        Card("Центр управления", "Показатели загружены из авторизованного API. Действия модерации, управления ролями и настройки платформы доступны по отдельным правам.");
+        try
+        {
+            var overview = await account.AdminOverviewAsync();
+            Card("Аккаунты", $"Всего: {AdminValue(overview, "totalUsers")}\nПодтверждены: {AdminValue(overview, "confirmedUsers")}\nНовые за 7 дней: {AdminValue(overview, "newUsersLast7Days")}");
+            Card("Сессии", $"Активны: {AdminValue(overview, "activeSessions")}\nСерверное время: {AdminValue(overview, "serverTime")}");
+            Card("Текущая учётная запись", $"{AdminValue(overview, "currentUser")} · {RoleCatalog.RussianName(AdminValue(overview, "currentRole"))}");
+        }
+        catch (Exception ex) { Card("Сводка недоступна", Explain(ex)); }
+    }
+
+    private async Task BuildAdminUsersAsync()
+    {
+        if (!vm.CanManageUsers) { Card("Доступ ограничен", "Сервер не предоставил разрешение на просмотр каталога пользователей."); return; }
+        Card("Пользователи", "Поиск по имени, email, ASTAT ID или UUID. Изменения аккаунта выполняются только через защищённые серверные действия.");
+        var query = new TextBox { PlaceholderText = "Имя, email, ASTAT ID или UUID", MinWidth = 360, Text = pendingAdminSearch ?? "" };
+        pendingAdminSearch = null;
+        var results = new StackPanel { Spacing = 8 };
+        async Task Search()
+        {
+            if (string.IsNullOrWhiteSpace(query.Text)) { status.Text = "Введите запрос для поиска пользователя."; return; }
+            try
+            {
+                var users = await account.SearchUsersAsync(query.Text.Trim()); results.Children.Clear();
+                if (users.Count == 0) { results.Children.Add(new TextBlock { Text = "Пользователи не найдены.", Foreground = Brush(UiTokens.MutedText) }); return; }
+                foreach (var user in users)
+                {
+                    var roles = string.Join(", ", user.Roles.Select(RoleCatalog.RussianName));
+                    var card = new StackPanel { Spacing = 5, Padding = new Thickness(12), Background = Brush(UiTokens.Card) };
+                    card.Children.Add(new TextBlock { Text = $"{user.UserName} · #{user.AstatId:D15}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.Text) });
+                    card.Children.Add(new TextBlock { Text = $"{user.Email} · {(user.EmailConfirmed ? "почта подтверждена" : "почта не подтверждена")} · {roles}\nСоздан: {user.CreatedAt.ToLocalTime():g} · предупреждений: {user.WarningCount}{(user.IsBlocked ? " · заблокирован" : "")}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
+                    card.Children.Add(Button("Открыть модерацию аккаунта", () => { pendingAdminSearch = user.UserName; page = "Модерация"; RenderPage(); }));
+                    results.Children.Add(card);
+                }
+            }
+            catch (Exception ex) { status.Text = "Поиск пользователей: " + Explain(ex); }
+        }
+        var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        toolbar.Children.Add(query); toolbar.Children.Add(Button("Найти", async () => await Search()));
+        body.Children.Add(toolbar); body.Children.Add(results);
+        if (!string.IsNullOrWhiteSpace(query.Text)) await Search();
+    }
+
+    private async Task BuildAdminRolesAsync()
+    {
+        if (!vm.CanManageRoles) { Card("Доступ ограничен", "Сервер не предоставил разрешение на изменение ролей."); return; }
+        Card("Роли и разрешения", "Назначение роли проверяется сервером и записывается в журнал аудита. Роль Owner нельзя назначить через эту форму.");
+        var query = new TextBox { PlaceholderText = "Имя, email, ASTAT ID или UUID", MinWidth = 360 };
+        var results = new StackPanel { Spacing = 8 };
+        async Task Search()
+        {
+            if (string.IsNullOrWhiteSpace(query.Text)) { status.Text = "Введите запрос для поиска пользователя."; return; }
+            try
+            {
+                var users = await account.SearchUsersAsync(query.Text.Trim()); results.Children.Clear();
+                if (users.Count == 0) { results.Children.Add(new TextBlock { Text = "Пользователи не найдены.", Foreground = Brush(UiTokens.MutedText) }); return; }
+                foreach (var user in users)
+                {
+                    var row = new StackPanel { Spacing = 7, Padding = new Thickness(12), Background = Brush(UiTokens.Card) };
+                    row.Children.Add(new TextBlock { Text = $"{user.UserName} · #{user.AstatId:D15} · текущая роль: {string.Join(", ", user.Roles.Select(RoleCatalog.RussianName))}", Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap });
+                    var role = new ComboBox { MinWidth = 220 };
+                    foreach (var option in new[] { ("Администратор", "Admin"), ("Модератор", "Moderator"), ("Аналитик", "Analyst"), ("Участник", "Member"), ("Гость", "Guest") }) role.Items.Add(new ComboBoxItem { Content = option.Item1, Tag = option.Item2 });
+                    var current = user.Roles.FirstOrDefault() ?? "Member";
+                    role.SelectedIndex = Array.FindIndex(new[] { "Admin", "Moderator", "Analyst", "Member", "Guest" }, value => value == current);
+                    if (role.SelectedIndex < 0) role.SelectedIndex = 3;
+                    row.Children.Add(role);
+                    row.Children.Add(Button("Назначить роль", async () =>
+                    {
+                        if (role.SelectedItem is not ComboBoxItem selected || selected.Tag is not string roleId) return;
+                        try { await account.AssignRoleAsync(user.UserName, roleId); status.Text = "Роль изменена и записана в аудит."; await Search(); }
+                        catch (Exception ex) { status.Text = "Назначение роли: " + Explain(ex); }
+                    }));
+                    results.Children.Add(row);
+                }
+            }
+            catch (Exception ex) { status.Text = "Поиск для управления ролями: " + Explain(ex); }
+        }
+        var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        toolbar.Children.Add(query); toolbar.Children.Add(Button("Найти", async () => await Search()));
+        body.Children.Add(toolbar); body.Children.Add(results);
+    }
+
+    private async Task BuildAdminAuditAsync()
+    {
+        if (!vm.CanViewAuditLogs) { Card("Доступ ограничен", "Сервер не предоставил разрешение на просмотр журнала аудита."); return; }
+        Card("Журнал аудита", "Последние административные действия из общей базы платформы.");
+        try
+        {
+            var entries = await account.AdminAuditAsync();
+            if (entries.Count == 0) { Card("Записей пока нет", "Подтверждённые административные действия появятся здесь."); return; }
+            foreach (var entry in entries)
+                Card($"{AdminValue(entry, "action")} · {AdminValue(entry, "createdAt")}", $"Инициатор: {AdminValue(entry, "actor")}\nЦель: {AdminValue(entry, "target")}\nОснование: {AdminValue(entry, "reason")}");
+        }
+        catch (Exception ex) { Card("Журнал аудита недоступен", Explain(ex)); }
+    }
+
+    private static string AdminValue(JsonElement value, string property) =>
+        value.ValueKind == JsonValueKind.Object && value.TryGetProperty(property, out var found) && found.ValueKind != JsonValueKind.Null
+            ? found.ToString() : "—";
+
     private async Task BuildModerationAsync()
     {
         if (!vm.CanModerateCommunity) { Card("Доступ ограничен", "Сервер не предоставил право на модерацию."); return; }
@@ -2855,7 +2960,7 @@ try {
     private async Task BuildUserModerationAsync()
     {
         Card("Каталог пользователей","Поиск по username, email, ASTAT ID или UUID. Каждое изменение разрешает или отклоняет backend.");
-        var query=new TextBox{Width=340,PlaceholderText="Username, ASTAT ID или UUID"};var results=new StackPanel{Spacing=8};
+        var query=new TextBox{Width=340,PlaceholderText="Имя, ASTAT ID или UUID",Text=pendingAdminSearch??""};pendingAdminSearch=null;var results=new StackPanel{Spacing=8};
         async Task Search()
         {
             var term=query.Text.Trim();if(term.Length<2){status.Text="Введите минимум два символа для поиска.";return;}
@@ -3233,6 +3338,31 @@ try {
             }
             else if (item is Border border) border.Visibility = navigationCollapsed ? Visibility.Collapsed : Visibility.Visible;
         }
+        UpdateAdminNavigationVisibility();
+    }
+
+    private static bool IsAdminNavigationItem(string item) => item is "Admin Overview" or "Users" or "Roles & Permissions" or "Moderation" or "Audit Logs" or "Platform Admin";
+
+    private void UpdateAdminNavigationVisibility()
+    {
+        if (shellRail is null) return;
+        foreach (var button in shellRail.Children.OfType<Button>().Where(button => button.Tag is string tag && IsAdminNavigationItem(tag)))
+        {
+            var allowed = vm.HasProfileAccount && ((button.Tag as string) switch
+            {
+                "Admin Overview" => vm.CanModerateCommunity,
+                "Users" => vm.CanManageUsers,
+                "Roles & Permissions" => vm.CanManageRoles,
+                "Moderation" => vm.CanModerateCommunity,
+                "Audit Logs" => vm.CanViewAuditLogs,
+                "Platform Admin" => vm.IsOwner,
+                _ => false
+            });
+            button.Visibility = allowed ? Visibility.Visible : Visibility.Collapsed;
+        }
+        var hasVisibleAdminPage = shellRail.Children.OfType<Button>().Any(button => button.Tag is string tag && IsAdminNavigationItem(tag) && button.Visibility == Visibility.Visible);
+        foreach (var heading in shellRail.Children.OfType<TextBlock>().Where(text => Equals(text.Tag, "AdminHeading")))
+            heading.Visibility = !navigationCollapsed && hasVisibleAdminPage ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static string NavigationGlyph(string item) => item switch
@@ -3241,7 +3371,7 @@ try {
         "Nexus" => "◉", "Forum" => "▤", "Dispatch" => "▣", "Identity" => "◌",
         "Academy" => "⌂", "Achievements" => "⬡", "Releases" => "↓", "Plans" => "◈",
         "Support" => "✉", "GitHub" => "⌘", "Roadmap" => "↗", "System Status" => "●",
-        "Settings" => "⚙", "Moderation" => "⚑", _ => "•"
+        "Settings" => "⚙", "Moderation" => "⚑", "Admin Overview" => "▦", "Users" => "◉", "Roles & Permissions" => "♙", "Audit Logs" => "≡", "Platform Admin" => "⚙", _ => "•"
     };
     private sealed record GlobalSearchHit(string Source, string Title, string Summary, Func<Task> Open);
 
@@ -3263,6 +3393,11 @@ try {
         "Support" => "Поддержка",
         "Settings" => "Настройки",
         "Moderation" => "Модерация",
+        "Admin Overview" => "Панель управления",
+        "Users" => "Пользователи",
+        "Roles & Permissions" => "Роли и разрешения",
+        "Audit Logs" => "Журнал аудита",
+        "Platform Admin" => "Управление платформой",
         _ => item
     };
     private Button Button(string text, Action action) { var b = new Button { Content = text, Background = Brush("#1A1B22"), Foreground = Brush("#E9EBF2"), BorderBrush = Brush("#333641"), Padding = new Thickness(11, 7, 11, 7) }; b.Click += (_, _) => action(); return b; }

@@ -304,6 +304,18 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<AdminUserInfo>>(ct)) ?? new List<AdminUserInfo>();
 	}
 
+	public async Task<JsonElement> AdminOverviewAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/overview", null, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> AdminAuditAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/audit", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
 	public async Task AssignRoleAsync(string userName, string role, CancellationToken ct = default(CancellationToken))
 	{
 		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/roles", JsonContent.Create(new AssignRoleRequest(userName, role)), ct))

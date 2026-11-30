@@ -83,14 +83,25 @@ Check(mainWindowSource.Contains("ui:navigation-collapsed", StringComparison.Ordi
       mainWindowSource.Contains("VerticalScrollBarVisibility = ScrollBarVisibility.Auto", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(navigationToggle", StringComparison.Ordinal) &&
       mainWindowSource.Contains("NavigationGlyph", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("if (shellRail is { } nav)", StringComparison.Ordinal),
+      mainWindowSource.Contains("if (shellRail is not null) shellRail.Visibility", StringComparison.Ordinal),
     "Desktop navigation scrolls, collapses persistently, exposes accessible names, and retains role-gated items");
+Check(mainWindowSource.Contains("BuildAdminOverviewAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildAdminUsersAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildAdminRolesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildAdminAuditAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("UpdateAdminNavigationVisibility", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AdminOverviewAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AdminAuditAsync", StringComparison.Ordinal),
+    "Desktop administrative overview, users, roles, and audit screens use live authorized endpoints");
 var serverSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
 Check(serverSource.Contains("new AccountCapabilities(", StringComparison.Ordinal) &&
       shellSource.Contains("capabilities?.CanModerateCommunity == true", StringComparison.Ordinal) &&
       shellSource.Contains("capabilities?.CanManageRoles == true", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("vm.HasProfileAccount && vm.CanModerateCommunity", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanManageUsers == true", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanViewAuditLogs == true", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanManageUsers", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanViewAuditLogs", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("ProfileRoleName.Contains(\"модератор\"", StringComparison.Ordinal),
     "Administrative navigation and controls use server-computed capabilities and fail closed without them");
 Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordinal) &&

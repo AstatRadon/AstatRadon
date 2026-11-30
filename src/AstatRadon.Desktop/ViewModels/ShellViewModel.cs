@@ -174,6 +174,18 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		get => canModerateCommunity;
 		private set => SetProperty(ref canModerateCommunity, value);
 	}
+	private bool canManageUsers;
+	public bool CanManageUsers
+	{
+		get => canManageUsers;
+		private set => SetProperty(ref canManageUsers, value);
+	}
+	private bool canViewAuditLogs;
+	public bool CanViewAuditLogs
+	{
+		get => canViewAuditLogs;
+		private set => SetProperty(ref canViewAuditLogs, value);
+	}
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	[ExcludeFromCodeCoverage]
 	public bool CanManageRoles
@@ -1913,6 +1925,8 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		var capabilities = p.Capabilities;
 		IsOwner = capabilities?.IsOwner == true;
 		CanModerateCommunity = capabilities?.CanModerateCommunity == true;
+		CanManageUsers = capabilities?.CanManageUsers == true;
+		CanViewAuditLogs = capabilities?.CanViewAuditLogs == true;
 		CanManageRoles = capabilities?.CanManageRoles == true;
 		IReadOnlyList<string> source = p.Roles ?? Array.Empty<string>();
 		string role = source.FirstOrDefault() ?? "Guest";
@@ -1958,6 +1972,8 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			await vault.SaveAsync(null);
 			CanManageRoles = false;
 			CanModerateCommunity = false;
+			CanManageUsers = false;
+			CanViewAuditLogs = false;
 			IsOwner = false;
 			HasProfileAccount = false;
 			ProfileAccountId = null;
