@@ -29,7 +29,7 @@ using Windows.Storage;
 
 namespace AstatRadon.Desktop.ViewModels;
 
-public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient account, SessionVault vault, ToolViewModel tool, AuthorizedHttpHeaderChecker headerChecker, ToolPackageStore packageStore, LinuxToolRunner linuxToolRunner, AvatarStore avatarStore, ILogger<ShellViewModel> logger) : ObservableObject
+public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient account, SessionVault vault, DeviceTrustVault trustVault, ToolViewModel tool, AuthorizedHttpHeaderChecker headerChecker, ToolPackageStore packageStore, LinuxToolRunner linuxToolRunner, AvatarStore avatarStore, ILogger<ShellViewModel> logger) : ObservableObject
 {
 	private readonly SemaphoreSlim accountGate = new SemaphoreSlim(1, 1);
 
@@ -1723,7 +1723,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		});
 	}
 
-	public async Task RestoreAccountAsync()
+	public async Task RestoreAccountAsync(Func<Task<string?>>? requestTrustedSecondFactor = null)
 	{
 		if (ApiUrl.Length <= 0)
 		{
@@ -1738,7 +1738,45 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			await vault.SaveAsync(null);
 			if (handoff is null)
 			{
-				Status = "Для входа в аккаунт введите email и пароль. Автоматический вход с доверенного устройства не включён.";
+				if (await store.GetSettingAsync("deviceTrustEnabled") == "true")
+				{
+					var secondFactorRequested = false;
+					try
+					{
+						try { await account.LoginTrustedDeviceAsync(trustVault); }
+						catch (AccountApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized && ex.Message.Contains("двухфакторной", StringComparison.OrdinalIgnoreCase))
+						{
+							secondFactorRequested = true;
+							var code = requestTrustedSecondFactor is null ? null : await requestTrustedSecondFactor();
+							if (string.IsNullOrWhiteSpace(code))
+							{
+								account.Restore(null);
+								Status = "Вход с доверенного устройства отменён. Можно войти через ASTAT Gateway.";
+								return;
+							}
+							await account.LoginTrustedDeviceAsync(trustVault, code.Trim());
+						}
+						await LoadProfile();
+						Status = "Вход выполнен с доверенного устройства по криптографической проверке.";
+						return;
+					}
+					catch (AccountApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+					{
+						account.Restore(null);
+						if (secondFactorRequested)
+							Status = "Код TOTP или резервный код не принят. Доверие устройства сохранено; повторите вход через Gateway или попробуйте снова.";
+						else if (ex.Message.Contains("двухфакторной", StringComparison.OrdinalIgnoreCase))
+							Status = "Для доверенного входа требуется свежий TOTP или резервный код.";
+						else
+						{
+							trustVault.Delete(); await store.SetSettingAsync("deviceTrustEnabled", "false");
+							Status = "Доверие устройства отозвано или изменились данные установки. Войдите через Gateway.";
+						}
+						return;
+					}
+					catch (HttpRequestException) { account.Restore(null); Status = "Сервер доверия недоступен. Проверьте соединение или войдите через Gateway."; return; }
+				}
+				Status = "Для входа в аккаунт введите email и пароль. Автоматический вход с доверенного устройства отключён.";
 				return;
 			}
 			try

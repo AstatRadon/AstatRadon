@@ -60,6 +60,7 @@ public sealed class MainWindow : Window
     ];
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
+    private readonly DeviceTrustVault deviceTrustVault;
     private readonly CommunityApiClient api;
     private readonly StackPanel body = new();
     private readonly TextBlock status = new() { Text = "Подключение…", Foreground = Brush("#8B93A7"), Margin = new Thickness(12, 4, 12, 10) };
@@ -76,6 +77,10 @@ public sealed class MainWindow : Window
     private Grid? shellHeader;
     private StackPanel? shellRail;
     private StackPanel? shellContext;
+    private Button? navigationToggle;
+    private Button? loginNotificationButton;
+    private int unreadLoginCount;
+    private bool navigationCollapsed;
     private Canvas? constellationCanvas;
     private readonly List<(Ellipse Dot, double X, double Y, double Phase)> constellationNodes = [];
     private readonly List<(Line Stroke, int A, int B)> constellationLinks = [];
@@ -85,10 +90,14 @@ public sealed class MainWindow : Window
     private int nexusReconnectFailures;
     private bool nexusSearchActive;
     private bool guestMode;
+    private string? pendingNexusSearch;
+    private string? pendingForumSearch;
+    private string? pendingDispatchSearch;
+    private string? pendingInvestigationSearch;
 
-    public MainWindow(ShellViewModel vm, AccountClient account, CommunityApiClient api)
+    public MainWindow(ShellViewModel vm, AccountClient account, DeviceTrustVault deviceTrustVault, CommunityApiClient api)
     {
-        this.vm = vm; this.account = account; this.api = api;
+        this.vm = vm; this.account = account; this.deviceTrustVault = deviceTrustVault; this.api = api;
         Title = "AstatRadon";
         try { AppWindow.Resize(new SizeInt32(1440, 920)); } catch { }
         var root = new Grid { Background = Brush(UiTokens.Canvas), RequestedTheme = ElementTheme.Dark };
@@ -106,7 +115,16 @@ public sealed class MainWindow : Window
         var rail = new StackPanel { Background = Brush(UiTokens.Rail), Padding = new Thickness(14, 20, 12, 12), Spacing = 7 };
         shellRail = rail;
         rail.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 24, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush("#FF4B16"), Margin = new Thickness(6, 0, 0, 14) });
-        rail.Children.Add(new TextBlock { Text = "INTELLIGENCE PLATFORM", FontSize = 10, Foreground = Brush("#737B8F"), Margin = new Thickness(7, 0, 0, 12) });
+        rail.Children.Add(new TextBlock { Text = "ИНТЕЛЛЕКТУАЛЬНАЯ ПЛАТФОРМА", FontSize = 10, Foreground = Brush("#737B8F"), Margin = new Thickness(7, 0, 0, 12) });
+        navigationToggle = new Button { Content = "☰", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Brush("#17181F"), Foreground = Brush(UiTokens.Text), Padding = new Thickness(12, 8, 10, 8), BorderBrush = Brush(UiTokens.CardBorder) };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(navigationToggle, "Свернуть боковую навигацию");
+        navigationToggle.Click += async (_, _) =>
+        {
+            navigationCollapsed = !navigationCollapsed;
+            ApplyNavigationLayout();
+            await App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>().SetSettingAsync("ui:navigation-collapsed", navigationCollapsed ? "true" : "false");
+        };
+        rail.Children.Add(navigationToggle);
         foreach (var group in NavigationGroups)
         {
             var groupLabel = new TextBlock { Text = group.Heading, FontSize = 9, CharacterSpacing = 110, Foreground = Brush(UiTokens.MutedText), Margin = new Thickness(6, 10, 4, 1) };
@@ -114,6 +132,8 @@ public sealed class MainWindow : Window
             foreach (var item in group.Items)
             {
                 var b = new Button { Content = NavigationLabel(item), HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brush("#17181F"), Foreground = Brush("#E5E8F0"), Padding = new Thickness(12, 9, 10, 9), BorderBrush = Brush("#292B35") };
+                ToolTipService.SetToolTip(b, NavigationLabel(item));
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, NavigationLabel(item));
                 b.Click += (_, _) => { page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", _ => item }; RenderPage(); };
                 if (item == "Moderation") b.Visibility = Visibility.Collapsed;
                 b.Tag = item;
@@ -121,19 +141,26 @@ public sealed class MainWindow : Window
             }
         }
         rail.Children.Add(new Border { Height = 1, Background = Brush("#292B35"), Margin = new Thickness(4, 12, 4, 8) });
-        rail.Children.Add(new TextBlock { Text = "YOUR SECURITY. YOUR CONTROL.", FontSize = 10, Foreground = Brush("#737B8F"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6) });
-        Grid.SetRow(rail, 0); root.Children.Add(rail);
+        rail.Children.Add(new TextBlock { Text = "ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", FontSize = 10, Foreground = Brush("#737B8F"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6) });
+        var railScroll = new ScrollViewer { Content = rail, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        Grid.SetRow(railScroll, 0); root.Children.Add(railScroll);
         var main = new Grid(); main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var header = new Grid { Padding = new Thickness(24, 18, 24, 14), Background = Brush("#0E0F14") };
         shellHeader = header;
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(pageHeading);
-        Grid.SetColumn(accountIdentity, 1); header.Children.Add(accountIdentity); Grid.SetRow(header, 0); main.Children.Add(header);
+        var headerActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        headerActions.Children.Add(Button("⌕ Общий поиск", async () => await OpenGlobalSearchAsync()));
+        loginNotificationButton = Button("◷ Входы", async () => await ShowLoginHistoryAsync());
+        ToolTipService.SetToolTip(loginNotificationButton, "История входов и уведомления безопасности");
+        headerActions.Children.Add(loginNotificationButton);
+        headerActions.Children.Add(accountIdentity);
+        Grid.SetColumn(headerActions, 1); header.Children.Add(headerActions); Grid.SetRow(header, 0); main.Children.Add(header);
         var scroller = new ScrollViewer { Content = body, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(scroller, 1); main.Children.Add(scroller);
         Grid.SetColumn(main, 1); Grid.SetRow(main, 0); root.Children.Add(main);
         var context = new StackPanel { Background = Brush("#101116"), Padding = new Thickness(14, 22, 12, 12), Spacing = 8 };
         shellContext = context;
-        context.Children.Add(new TextBlock { Text = "CONTEXT", FontSize = 11, Foreground = Brush("#737B8F") });
+        context.Children.Add(new TextBlock { Text = "КОНТЕКСТ", FontSize = 11, Foreground = Brush("#737B8F") });
         context.Children.Add(new TextBlock { Text = "Платформа", FontSize = 18, Foreground = Brush("#E8EAF1") });
         context.Children.Add(new TextBlock { Text = "API · astatradon.online", Foreground = Brush("#9BA2B2"), TextWrapping = TextWrapping.Wrap });
         context.Children.Add(new TextBlock { Text = "Состояние соединения отображается в строке состояния.", Foreground = Brush("#777F92"), TextWrapping = TextWrapping.Wrap });
@@ -145,7 +172,7 @@ public sealed class MainWindow : Window
         Grid.SetColumn(context, 2); Grid.SetRow(context, 0); root.Children.Add(context);
         Grid.SetColumn(status, 1); Grid.SetRow(status, 1); root.Children.Add(status);
         Content = root; RenderPage();
-        refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += async (_, _) => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); }; refreshTimer.Start();
+        refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += async (_, _) => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); if (vm.HasProfileAccount) await RefreshLoginNotificationsAsync(); }; refreshTimer.Start();
     }
 
     public async Task InitializeWorkspaceAsync()
@@ -156,6 +183,8 @@ public sealed class MainWindow : Window
             var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
             var motionSetting = await localStore.GetSettingAsync("ui:reduced-motion");
             reducedMotion = bool.TryParse(motionSetting, out var reduce) && reduce;
+            navigationCollapsed = await localStore.GetSettingAsync("ui:navigation-collapsed") == "true";
+            ApplyNavigationLayout();
             if (Uri.TryCreate(vm.ApiUrl, UriKind.Absolute, out var configuredApi) && configuredApi.IdnHost.Equals("astatradon.control", StringComparison.OrdinalIgnoreCase))
             {
                 vm.ApiUrl = "https://astatradon.online/";
@@ -176,7 +205,7 @@ public sealed class MainWindow : Window
                 await localStore.SetSettingAsync("api", vm.ApiUrl);
             }
             account.Configure(vm.ApiUrl);
-            await vm.RestoreAccountAsync();
+            await vm.RestoreAccountAsync(PromptTrustedDeviceSecondFactorAsync);
             status.Text = vm.HasProfileAccount ? "Сессия приложения загружена" : "Войдите в аккаунт ASTAT Gateway";
         }
         catch (Exception ex) { status.Text = "Локальная инициализация: " + Safe(ex.Message); }
@@ -187,9 +216,10 @@ public sealed class MainWindow : Window
     {
         if (page != "Nexus") { nexusEventsCts?.Cancel(); nexusEventsCts?.Dispose(); nexusEventsCts = null; }
         pageHeading.Text = "ASTATRADON  /  " + page.ToUpperInvariant();
-        accountIdentity.Text = "ACCOUNT  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  OWNER" : ""));
+        accountIdentity.Text = "АККАУНТ  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  ВЛАДЕЛЕЦ" : ""));
+        if (loginNotificationButton is not null) loginNotificationButton.Visibility = vm.HasProfileAccount ? Visibility.Visible : Visibility.Collapsed;
         contextSession.Text = !vm.HasProfileAccount ? "Требуется вход" : vm.UserName + " • " + vm.ProfileRoleName;
-        if (Content is Grid appGrid && appGrid.Children.OfType<StackPanel>().FirstOrDefault(p => p.Children.OfType<Button>().Any(b => Equals(b.Tag, "Moderation"))) is { } nav)
+        if (shellRail is { } nav)
         {
             var mod = nav.Children.OfType<Button>().FirstOrDefault(b => Equals(b.Tag, "Moderation"));
             if (mod is not null) mod.Visibility = vm.HasProfileAccount && (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) ? Visibility.Visible : Visibility.Collapsed;
@@ -199,7 +229,7 @@ public sealed class MainWindow : Window
         {
             if (shellRoot.ColumnDefinitions.Count >= 3)
             {
-                shellRoot.ColumnDefinitions[0].Width = new GridLength(gatewayScreen ? 0 : 236);
+                shellRoot.ColumnDefinitions[0].Width = new GridLength(gatewayScreen ? 0 : navigationCollapsed ? 64 : 236);
                 shellRoot.ColumnDefinitions[2].Width = new GridLength(gatewayScreen ? 0 : 236);
             }
             if (shellRail is not null) shellRail.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
@@ -238,7 +268,7 @@ public sealed class MainWindow : Window
             case "Plans": BuildPlans(); break;
             case "Support": if (RequireAccount()) _ = BuildSupportAsync(); break;
             case "GitHub": _ = BuildGitHubAsync(); break;
-            default: BuildOverview(); break;
+            default: _ = BuildOverviewAsync(); break;
         }
     }
 
@@ -674,7 +704,8 @@ public sealed class MainWindow : Window
     {
         var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         Card("Локальная область исследований", "Кейсы и исследовательские заметки сохраняются только в локальной базе этого устройства.");
-        var search = new TextBox { PlaceholderText = "Поиск по локальным кейсам и заметкам" };
+        var search = new TextBox { PlaceholderText = "Поиск по локальным кейсам и заметкам", Text = pendingInvestigationSearch ?? "" };
+        pendingInvestigationSearch = null;
         var list = new StackPanel { Spacing = 8 };
         body.Children.Add(search);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 12) };
@@ -932,8 +963,8 @@ public sealed class MainWindow : Window
         body.Children.Add(new Border { Height = 55 });
         body.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 44, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush("#FF4D0D"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 16) });
         Card("ASTAT GATEWAY · ВХОД", "Войдите или создайте аккаунт. Имя пользователя закрепляется за ASTAT ID.");
-        Card("Доверие устройства", "Автоматический вход отключён. После перезапуска потребуется email и пароль; привязка устройства с криптографическим подтверждением пока недоступна.");
-        Card("API endpoint", vm.ApiUrl+"\nИспользуйте официальный astatradon.online. Вход отправляет email и пароль на указанный сервер.");
+        Card("Доверие устройства", "Автоматический вход по умолчанию отключён. Его можно отдельно включить в Настройки после входа: устройство подписывает одноразовый вызов, а ключ хранится через DPAPI. При включённом MFA приложение запросит свежий TOTP или одноразовый резервный код.");
+        Card("Адрес API", vm.ApiUrl+"\nИспользуйте официальный astatradon.online. Вход отправляет электронную почту и пароль на указанный сервер.");
         body.Children.Add(Button("Настроить API адрес", async () =>
         {
             var value=await Prompt("HTTPS адрес API",vm.ApiUrl);
@@ -955,7 +986,7 @@ public sealed class MainWindow : Window
         foreach (var mode in new[] { "Вход", "Регистрация", "Восстановление" }) modes.Items.Add(mode);
         body.Children.Add(modes);
         var username = new TextBox { PlaceholderText = "Имя пользователя" }; body.Children.Add(username);
-        var email = new TextBox { PlaceholderText = "Email", Text = vm.Email }; body.Children.Add(email);
+        var email = new TextBox { PlaceholderText = "Электронная почта", Text = vm.Email }; body.Children.Add(email);
         var password = new PasswordBox { PlaceholderText = "Пароль" }; body.Children.Add(password);
         var visiblePassword = new TextBox { PlaceholderText = "Пароль", Visibility = Visibility.Collapsed };
         body.Children.Add(visiblePassword);
@@ -1114,13 +1145,150 @@ public sealed class MainWindow : Window
         UpdateConstellationAnimation(!vm.HasProfileAccount && !guestMode);
     }
 
-    private void BuildOverview()
+    private async Task BuildOverviewAsync()
     {
-        Card("Nexus", "Общение сообщества, история каналов и поиск.");
-        Card("Dispatch", "Официальные объявления и обновления платформы.");
-        Card("Identity", "Публичный профиль и постоянный ASTAT ID.");
-        Card("Arsenal", "Локальные инструменты безопасности и анализа.");
-        Card("Аккаунт", string.IsNullOrWhiteSpace(vm.UserName) ? "Войдите через Gateway, чтобы синхронизировать аккаунт." : $"Подключён {vm.UserName} • {(vm.IsOwner ? "Владелец" : "пользователь")}");
+        Card($"Добро пожаловать{(string.IsNullOrWhiteSpace(vm.UserName) ? "" : ", " + vm.UserName)}", vm.HasProfileAccount
+            ? $"{vm.ProfileRoleName} · подключение к серверному аккаунту активно. Локальные расследования остаются на этом устройстве."
+            : "Войдите через ASTAT Gateway, чтобы открыть синхронизированные функции. Локальные инструменты и расследования доступны на этом устройстве.");
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
+        actions.Children.Add(Button("Арсенал", () => { page = "Arsenal"; RenderPage(); }));
+        actions.Children.Add(Button("Расследования", () => { page = "Investigations"; RenderPage(); }));
+        actions.Children.Add(Button("Академия", () => { page = "Academy"; RenderPage(); }));
+        actions.Children.Add(Button("Сообщество", () => { page = "Nexus"; RenderPage(); }));
+        body.Children.Add(actions);
+
+        var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        try
+        {
+            var notes = await store.SearchNotesAsync();
+            Card("Локальные расследования", notes.Count == 0 ? "Кейсов и заметок пока нет." : $"Локальных записей: {notes.Count}. Их содержимое не синхронизируется с сервером.");
+        }
+        catch { Card("Локальные расследования", "Локальное хранилище сейчас недоступно."); }
+
+        if (!vm.HasProfileAccount)
+        {
+            Card("Аккаунт", "Подключите аккаунт через Gateway для сообщества, прогресса и уведомлений.");
+            Card("Состояние API", status.Text);
+            return;
+        }
+
+        try
+        {
+            var progress = await api.GetProgressionAsync();
+            var total = Math.Max(1, progress.Xp + progress.XpToNextLevel);
+            Card("ASTAT Rank", $"{progress.Rank} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
+            var progressBar = new ProgressBar { Minimum = 0, Maximum = total, Value = progress.Xp, Height = 8, Margin = new Thickness(0, -10, 0, 12), Foreground = Brush(UiTokens.Accent) };
+            body.Children.Add(progressBar);
+            var recentAwards = progress.Achievements.Take(3).ToArray();
+            Card("Последние достижения", recentAwards.Length == 0 ? "Подтверждённых достижений пока нет." : string.Join("\n", recentAwards.Select(x => x.Title)));
+        }
+        catch (Exception ex) { Card("Прогресс аккаунта", "Данные временно недоступны: " + Explain(ex)); }
+
+        try
+        {
+            var news = (await api.GetNewsAsync()).Take(3).ToArray();
+            Card("Последние новости", news.Length == 0 ? "Опубликованных новостей пока нет." : string.Join("\n", news.Select(x => $"{x.Title} · {x.CreatedAt.ToLocalTime():d}")));
+        }
+        catch { Card("Последние новости", "Новости временно недоступны."); }
+        try
+        {
+            var topics = (await api.GetForumTopicsAsync()).Take(3).ToArray();
+            Card("Последние темы форума", topics.Length == 0 ? "Тем форума пока нет." : string.Join("\n", topics.Select(x => $"{x.Title} · {x.Replies} ответов")));
+        }
+        catch { Card("Последние темы форума", "Форум временно недоступен."); }
+        await RefreshLoginNotificationsAsync();
+        Card("Состояние API", status.Text);
+    }
+
+    private async Task OpenGlobalSearchAsync()
+    {
+        var query = new TextBox { PlaceholderText = "Слова для поиска (минимум 2 символа)", MinWidth = 480 };
+        var state = new TextBlock { Text = "Поиск охватывает доступные темы, сообщения, новости, курсы и локальные заметки.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap };
+        var hitsPanel = new StackPanel { Spacing = 8 };
+        ContentDialog dialog = null!;
+        var runSearch = Button("Найти", async () =>
+        {
+            var term = query.Text.Trim();
+            hitsPanel.Children.Clear();
+            if (term.Length < 2) { state.Text = "Введите не менее двух символов."; return; }
+            state.Text = "Ищем в доступных источниках…";
+            var hits = new List<GlobalSearchHit>();
+            var failures = new List<string>();
+            try
+            {
+                foreach (var topic in await api.GetForumTopicsAsync(term))
+                    hits.Add(new("Форум", topic.Title, $"{topic.Category} · {topic.Author} · {topic.Replies} ответов", async () =>
+                    {
+                        pendingForumSearch = term; page = "Forum"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
+                    }));
+            }
+            catch { failures.Add("Форум"); }
+            try
+            {
+                foreach (var message in await api.SearchMessagesAsync(term))
+                    hits.Add(new("Nexus", message.Author + " · #" + message.AstatId.ToString("D15"), message.Body, async () =>
+                    {
+                        channel = message.Channel ?? "general"; pendingNexusSearch = term; page = "Nexus"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
+                    }));
+            }
+            catch { failures.Add("Nexus"); }
+            try
+            {
+                foreach (var news in (await api.GetNewsAsync()).Where(n => (n.Title + " " + n.Summary + " " + n.Body).Contains(term, StringComparison.OrdinalIgnoreCase)))
+                    hits.Add(new("Новости", news.Title, news.Summary, async () =>
+                    {
+                        pendingDispatchSearch = term; page = "Dispatch"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
+                    }));
+            }
+            catch { failures.Add("Новости"); }
+            try
+            {
+                var coursePath = Path.Combine(AppContext.BaseDirectory, "Academy", "courses.json");
+                if (File.Exists(coursePath))
+                {
+                    using var courseDoc = JsonDocument.Parse(await File.ReadAllTextAsync(coursePath));
+                    foreach (var course in courseDoc.RootElement.EnumerateArray())
+                    {
+                        var title = course.TryGetProperty("title", out var titleNode) ? titleNode.GetString() ?? "Курс" : "Курс";
+                        var summary = course.TryGetProperty("summary", out var summaryNode) ? summaryNode.GetString() ?? "" : "";
+                        if ((title + " " + summary).Contains(term, StringComparison.OrdinalIgnoreCase))
+                            hits.Add(new("Академия", title, summary, async () => { page = "Academy"; dialog.Hide(); RenderPage(); await Task.CompletedTask; }));
+                    }
+                }
+                else failures.Add("каталог Академии");
+            }
+            catch { failures.Add("каталог Академии"); }
+            try
+            {
+                var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+                foreach (var note in await store.SearchNotesAsync(term))
+                    hits.Add(new("Локальная заметка", note.Title, note.Content, async () =>
+                    {
+                        pendingInvestigationSearch = term; page = "Investigations"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
+                    }));
+            }
+            catch { failures.Add("локальные заметки"); }
+
+            foreach (var hit in hits.Take(60))
+            {
+                var card = new StackPanel { Spacing = 4, Padding = new Thickness(10), Background = Brush(UiTokens.Card) };
+                card.Children.Add(new TextBlock { Text = hit.Source.ToUpperInvariant(), FontSize = 10, Foreground = Brush(UiTokens.Accent) });
+                card.Children.Add(new TextBlock { Text = hit.Title, FontSize = 15, Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap });
+                card.Children.Add(new TextBlock { Text = hit.Summary, Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap, MaxLines = 3 });
+                card.Children.Add(Button("Открыть раздел", hit.Open));
+                hitsPanel.Children.Add(new Border { Child = card, BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8) });
+            }
+            state.Text = hits.Count == 0
+                ? "Совпадений не найдено." + (failures.Count == 0 ? "" : " Недоступны: " + string.Join(", ", failures) + ".")
+                : $"Результатов: {hits.Count}. Источники с ошибкой: {(failures.Count == 0 ? "нет" : string.Join(", ", failures))}.";
+        });
+        var searchHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        searchHeader.Children.Add(query); searchHeader.Children.Add(runSearch);
+        var content = new StackPanel { Spacing = 10 };
+        content.Children.Add(searchHeader); content.Children.Add(state);
+        content.Children.Add(new ScrollViewer { Content = hitsPanel, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        dialog = new ContentDialog { Title = "Общий поиск", Content = content, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+        await dialog.ShowAsync();
     }
 
     private void BuildNexus()
@@ -1153,6 +1321,12 @@ public sealed class MainWindow : Window
             box.SelectionChanged += async (_, _) => { channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); StartNexusEventStream(); };
             await LoadMessages(false);
             StartNexusEventStream();
+            if (!string.IsNullOrWhiteSpace(pendingNexusSearch))
+            {
+                var searchTerm = pendingNexusSearch;
+                pendingNexusSearch = null;
+                await SearchMessages(searchTerm);
+            }
         }
         catch (Exception ex) { status.Text = "Nexus недоступен: " + Explain(ex); }
     }
@@ -1178,7 +1352,7 @@ public sealed class MainWindow : Window
     private async Task BuildForumAsync()
     {
         Card("ASTAT Forum", "Общие темы, ответы, поиск и подписки связаны с тем же аккаунтом и PostgreSQL, что и сайт.");
-        var query=new TextBox{Width=260,PlaceholderText="Поиск по темам"};var category=new ComboBox{Width=190,PlaceholderText="Все категории"};var results=new StackPanel{Spacing=8};
+        var query=new TextBox{Width=260,PlaceholderText="Поиск по темам",Text=pendingForumSearch??""};pendingForumSearch=null;var category=new ComboBox{Width=190,PlaceholderText="Все категории"};var results=new StackPanel{Spacing=8};
         foreach(var value in new[]{"Все категории","General","OSINT Research","Red Team","Blue Team","Digital Forensics","Programming","Tool Requests","Bug Reports","Showcase"})category.Items.Add(value);category.SelectedIndex=0;
         var toolbar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};toolbar.Children.Add(query);toolbar.Children.Add(category);toolbar.Children.Add(Button("Обновить",async()=>await LoadTopics()));toolbar.Children.Add(Button("Новая тема",async()=>await CreateTopic()));body.Children.Add(toolbar);body.Children.Add(results);
         async Task LoadTopics()
@@ -1293,7 +1467,8 @@ public sealed class MainWindow : Window
             Card("Официальные новости", $"Публикаций: {items.Count} • непрочитанных: {unread}");
             if (vm.IsOwner) body.Children.Add(Button("＋ Новое объявление", async () => await EditNews(null)));
             var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            var query = new TextBox { Width = 300, PlaceholderText = "Поиск по новостям" };
+            var query = new TextBox { Width = 300, PlaceholderText = "Поиск по новостям", Text = pendingDispatchSearch ?? "" };
+            pendingDispatchSearch = null;
             var filter = new ComboBox { Width = 230, SelectedIndex = 0 }; filter.Items.Add("Все категории"); foreach (var category in new[] { "Platform Update", "Security Advisory", "Announcement", "New Tools", "Maintenance", "Research" }) filter.Items.Add(category);
             controls.Children.Add(query); controls.Children.Add(filter); body.Children.Add(controls);
             var list = new StackPanel { Spacing = 4 }; body.Children.Add(list);
@@ -1447,6 +1622,7 @@ public sealed class MainWindow : Window
             status.Text = "Профиль и настройки видимости сохранены.";
             RenderPage();
         }
+
         catch (Exception ex) { status.Text = "Профиль: " + Explain(ex); }
     }
     private async Task UpdateProfileImageAsync(PublicProfileDto p, bool banner)
@@ -1509,8 +1685,16 @@ public sealed class MainWindow : Window
         var viewFilter = new ComboBox { Width = 150, PlaceholderText = "Показать" };
         foreach (var option in new[] { "Все", "Избранное", "Недавно" }) viewFilter.Items.Add(option);
         viewFilter.SelectedIndex = 0;
-        foreach (var c in new[] { "OSINT Intelligence", "Digital Investigations", "Network Security", "Web Security", "Digital Forensics", "Threat Intelligence", "Cryptography", "System Security", "Developer Utilities" }) category.Items.Add(c);
+        var categoryNames = new (string Key, string Label)[]
+        {
+            ("OSINT Intelligence", "Разведка открытых источников"), ("Digital Investigations", "Цифровые расследования"),
+            ("Network Security", "Сетевая безопасность"), ("Web Security", "Безопасность веб-приложений"),
+            ("Digital Forensics", "Цифровая криминалистика"), ("Threat Intelligence", "Анализ угроз"),
+            ("Cryptography", "Криптография"), ("System Security", "Безопасность системы"), ("Developer Utilities", "Инструменты разработчика")
+        };
+        foreach (var c in categoryNames) category.Items.Add(new ComboBoxItem { Content = c.Label, Tag = c.Key });
         category.SelectedIndex = 0;
+        string SelectedCategoryKey() => (category.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "OSINT Intelligence";
         var categoryColors = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["OSINT Intelligence"] = "#FF4D0D", ["Digital Investigations"] = "#D3294B", ["Network Security"] = "#38BDF8",
@@ -1531,15 +1715,27 @@ public sealed class MainWindow : Window
         var threatFoxReady = HasCredential(CredentialResource("ThreatFox"));
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
         {
-            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · RIPEstat routing", "ripe.ip", "Установлено · публичный RIPEstat"), ("ASN Lookup · RIPEstat AS Overview", "ripe.asn", "Установлено · публичный RIPEstat"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh (best effort)", "cert.search", "Установлено · CT"), ("Public Profile Research · точное имя", "profile.lookup", "Установлено · публичные поля"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification · HTTPS / TLS / headers", "source.verify", "Установлено · публичный хост")],
-            ["Digital Investigations"] = [("Case Manager · локально", "case.manager", "Установлено · локально"), ("Evidence Vault · локально", "evidence.vault", "Установлено · локально"), ("Link Graph · локальные заметки", "link.graph", "Установлено · локально"), ("Timeline Builder · локально", "timeline.local", "Установлено · локально"), ("Entity Manager · локально", "entities.local", "Установлено · локально"), ("Research Notes · локально", "research.notes", "Установлено · локально"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
-            ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit · explicit ports", "port.audit", "Установлено · только по разрешению"), ("Service Inspector · banner read only", "service.inspect", "Установлено · явное разрешение"), ("Ping Monitor · 4 пробы", "ping.monitor", "Установлено · локально"), ("Traceroute · до 20 переходов", "network.trace", "Установлено · локально")],
-            ["Web Security"] = [("HTTP Inspector · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Security Headers", "headers.inspect", "Установлено · ручной ввод"), ("TLS Inspector · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Cookie Analyzer", "cookies.inspect", "Установлено · ручной ввод"), ("URL Analyzer", "url.inspect", "Установлено"), ("Web Configuration Audit", "web.audit", "Установлено · с разрешением")],
-            ["Digital Forensics"] = [("File Inspector · локально", "file.inspect", "Установлено · локально"), ("File Hash Analyzer · SHA-256", "file.hash", "Установлено"), ("File Signature Inspector", "file.signature", "Установлено"), ("EXIF Inspector · JPEG", "file.exif", "Установлено"), ("Log Analyzer", "logs.file", "Установлено · локально"), ("Evidence Verification · Vault", "evidence.verify", "Установлено · локально")],
-            ["Threat Intelligence"] = [("IOC Lookup · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("IP Reputation · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Domain Reputation · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("URL Reputation · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Hash Reputation · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("CVE Explorer · NVD", "cve.search", "Установлено · NVD"), ("Threat Feed Viewer · CISA KEV", "kev.feed", "Установлено · CISA")],
-            ["Cryptography"] = [("Password Generator · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Base64 Encode", "base64.encode", "Установлено"), ("Base64 Decode", "base64.decode", "Установлено"), ("UUID Generator", "uuid", "Установлено"), ("Encoding Inspector", "utf8", "Установлено")],
-            ["System Security"] = [("System Information", "system.info", "Установлено"), ("Process Inspector", "system.processes", "Установлено"), ("Local Security Audit · Defender + Firewall", "system.security.audit", "Установлено · локально, только чтение"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs · выбранный локальный файл", "logs.file", "Установлено · локально")],
-            ["Developer Utilities"] = [("JSON Formatter", "json.pretty", "Установлено"), ("XML Formatter", "xml.pretty", "Установлено"), ("Regex Tester", "regex.test", "Установлено"), ("Timestamp Converter", "timestamp.convert", "Установлено"), ("Code Templates", "code.template", "Установлено"), ("Text Analyzer", "analyze", "Установлено"), ("URL Encode", "url.encode", "Установлено"), ("URL Decode", "url.decode", "Установлено")]
+            ["OSINT Intelligence"] = [("Анализ домена · DNS", "dns.lookup", "Установлено"), ("Анализ IP · маршруты RIPEstat", "ripe.ip", "Установлено · публичный RIPEstat"), ("Поиск ASN · обзор RIPEstat", "ripe.asn", "Установлено · публичный RIPEstat"), ("Поиск домена RDAP · открытые данные", "rdap.lookup", "Установлено · RDAP"), ("Анализ DNS", "dns.lookup", "Установлено"), ("Поиск сертификатов · crt.sh", "cert.search", "Установлено · CT"), ("Поиск открытого профиля по имени", "profile.lookup", "Установлено · публичные поля"), ("Проверка метаданных файла", "file.inspect", "Установлено"), ("Проверка источника · HTTPS / TLS", "source.verify", "Установлено · публичный хост")],
+            ["Digital Investigations"] = [("Менеджер кейсов · локально", "case.manager", "Установлено · локально"), ("Хранилище доказательств · локально", "evidence.vault", "Установлено · локально"), ("Граф связей · локальные заметки", "link.graph", "Установлено · локально"), ("Хронология событий · локально", "timeline.local", "Установлено · локально"), ("Менеджер сущностей · локально", "entities.local", "Установлено · локально"), ("Исследовательские заметки · локально", "research.notes", "Установлено · локально"), ("Целостность доказательств · SHA-256", "sha256", "Установлено")],
+            ["Network Security"] = [("Сетевые интерфейсы", "network.interfaces", "Установлено"), ("Поиск DNS", "dns.lookup", "Установлено"), ("Проверка разрешённых портов", "port.audit", "Установлено · только по разрешению"), ("Анализ служб · только баннер", "service.inspect", "Установлено · явное разрешение"), ("Мониторинг Ping · 4 пробы", "ping.monitor", "Установлено · локально"), ("Маршрут сети · до 20 переходов", "network.trace", "Установлено · локально")],
+            ["Web Security"] = [("Анализ HTTP · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Заголовки безопасности", "headers.inspect", "Установлено · ручной ввод"), ("Анализ TLS · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Анализ Cookie", "cookies.inspect", "Установлено · ручной ввод"), ("Анализ URL", "url.inspect", "Установлено"), ("Проверка конфигурации сайта", "web.audit", "Установлено · с разрешением")],
+            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
+            ["Threat Intelligence"] = [("Поиск IOC · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация IP · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация домена · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация URL · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Репутация хеша · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Обзор CVE · NVD", "cve.search", "Установлено · NVD"), ("Лента угроз · CISA KEV", "kev.feed", "Установлено · CISA")],
+            ["Cryptography"] = [("Генератор паролей · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Кодирование Base64", "base64.encode", "Установлено"), ("Декодирование Base64", "base64.decode", "Установлено"), ("Генератор UUID", "uuid", "Установлено"), ("Проверка кодировки текста", "utf8", "Установлено")],
+            ["System Security"] = [("Сведения о системе", "system.info", "Установлено"), ("Обзор процессов", "system.processes", "Установлено"), ("Локальная проверка защиты · Defender и Firewall", "system.security.audit", "Установлено · локально, только чтение"), ("Настройки сети", "network.interfaces", "Установлено"), ("Журналы системы · локальный файл", "logs.file", "Установлено · локально")],
+            ["Developer Utilities"] = [("Форматирование JSON", "json.pretty", "Установлено"), ("Форматирование XML", "xml.pretty", "Установлено"), ("Проверка регулярных выражений", "regex.test", "Установлено"), ("Преобразование временных меток", "timestamp.convert", "Установлено"), ("Шаблоны кода", "code.template", "Установлено"), ("Анализ текста", "analyze", "Установлено"), ("Кодирование URL", "url.encode", "Установлено"), ("Декодирование URL", "url.decode", "Установлено")]
+        };
+        var legacyToolLabels = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Анализ домена · DNS"] = "Domain Intelligence · DNS", ["Анализ IP · маршруты RIPEstat"] = "IP Intelligence · RIPEstat routing", ["Поиск ASN · обзор RIPEstat"] = "ASN Lookup · RIPEstat AS Overview", ["Поиск домена RDAP · открытые данные"] = "RDAP Domain Lookup · public", ["Анализ DNS"] = "DNS Intelligence", ["Поиск сертификатов · crt.sh"] = "Certificate Search · crt.sh (best effort)", ["Поиск открытого профиля по имени"] = "Public Profile Research · точное имя", ["Проверка метаданных файла"] = "Metadata Inspector", ["Проверка источника · HTTPS / TLS"] = "Source Verification · HTTPS / TLS / headers",
+            ["Менеджер кейсов · локально"] = "Case Manager · локально", ["Хранилище доказательств · локально"] = "Evidence Vault · локально", ["Граф связей · локальные заметки"] = "Link Graph · локальные заметки", ["Хронология событий · локально"] = "Timeline Builder · локально", ["Менеджер сущностей · локально"] = "Entity Manager · локально", ["Исследовательские заметки · локально"] = "Research Notes · локально", ["Целостность доказательств · SHA-256"] = "Evidence Integrity · SHA-256",
+            ["Сетевые интерфейсы"] = "Network Interfaces", ["Поиск DNS"] = "DNS Lookup", ["Проверка разрешённых портов"] = "Authorized Port Audit · explicit ports", ["Анализ служб · только баннер"] = "Service Inspector · banner read only", ["Мониторинг Ping · 4 пробы"] = "Ping Monitor · 4 пробы", ["Маршрут сети · до 20 переходов"] = "Traceroute · до 20 переходов",
+            ["Анализ HTTP · разрешённый домен"] = "HTTP Inspector · разрешённый домен", ["Заголовки безопасности"] = "Security Headers", ["Анализ TLS · разрешённый домен"] = "TLS Inspector · разрешённый домен", ["Анализ Cookie"] = "Cookie Analyzer", ["Анализ URL"] = "URL Analyzer", ["Проверка конфигурации сайта"] = "Web Configuration Audit",
+            ["Анализ файла · локально"] = "File Inspector · локально", ["Хеш файла · SHA-256"] = "File Hash Analyzer · SHA-256", ["Проверка сигнатуры файла"] = "File Signature Inspector", ["Анализ EXIF · JPEG"] = "EXIF Inspector · JPEG", ["Анализ журналов"] = "Log Analyzer", ["Проверка доказательств · хранилище"] = "Evidence Verification · Vault",
+            ["Поиск IOC · ThreatFox"] = "IOC Lookup · ThreatFox", ["Репутация IP · ThreatFox"] = "IP Reputation · ThreatFox", ["Репутация домена · ThreatFox"] = "Domain Reputation · ThreatFox", ["Репутация URL · URLhaus"] = "URL Reputation · URLhaus", ["Репутация хеша · URLhaus"] = "Hash Reputation · URLhaus", ["Обзор CVE · NVD"] = "CVE Explorer · NVD", ["Лента угроз · CISA KEV"] = "Threat Feed Viewer · CISA KEV",
+            ["Генератор паролей · CSPRNG"] = "Password Generator · CSPRNG", ["Кодирование Base64"] = "Base64 Encode", ["Декодирование Base64"] = "Base64 Decode", ["Генератор UUID"] = "UUID Generator", ["Проверка кодировки текста"] = "Encoding Inspector",
+            ["Сведения о системе"] = "System Information", ["Обзор процессов"] = "Process Inspector", ["Локальная проверка защиты · Defender и Firewall"] = "Local Security Audit · Defender + Firewall", ["Настройки сети"] = "Network Configuration", ["Журналы системы · локальный файл"] = "System Logs · выбранный локальный файл",
+            ["Форматирование JSON"] = "JSON Formatter", ["Форматирование XML"] = "XML Formatter", ["Проверка регулярных выражений"] = "Regex Tester", ["Преобразование временных меток"] = "Timestamp Converter", ["Шаблоны кода"] = "Code Templates", ["Анализ текста"] = "Text Analyzer", ["Кодирование URL"] = "URL Encode", ["Декодирование URL"] = "URL Decode"
         };
         var toolDescriptions = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -1593,28 +1789,32 @@ public sealed class MainWindow : Window
         var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         var favorites = new HashSet<string>((await localStore.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
         var recent = (await localStore.GetSettingAsync("arsenal:recent") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
-        string Key((string Label, string? Id, string State) item) => (category.SelectedItem?.ToString() ?? "OSINT Intelligence") + "::" + item.Label;
+        string Key((string Label, string? Id, string State) item) => SelectedCategoryKey() + "::" + item.Label;
+        string LegacyKey((string Label, string? Id, string State) item) => SelectedCategoryKey() + "::" + legacyToolLabels.GetValueOrDefault(item.Label, item.Label);
+        bool IsFavorite((string Label, string? Id, string State) item) => favorites.Contains(Key(item)) || favorites.Contains(LegacyKey(item));
         bool RequiresAuthorization(string? id) => id is "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or "web.audit" or "source.verify" or "ping.monitor" or "network.trace";
         Button? favoriteButton = null;
         favoriteButton = Button("☆ Избранное", async () =>
         {
             if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) return;
-            var key = Key(entry);
-            if (!favorites.Add(key)) favorites.Remove(key);
+            var key = Key(entry); var oldKey = LegacyKey(entry);
+            var wasFavorite = favorites.Contains(key) || favorites.Contains(oldKey);
+            favorites.Remove(key); favorites.Remove(oldKey);
+            if (!wasFavorite) favorites.Add(key);
             await localStore.SetSettingAsync("arsenal:favorites", string.Join('\n', favorites));
             RefreshCatalog(); UpdateToolStatus();
         });
         selector.Children.Add(favoriteButton);
         void RefreshCatalog()
         {
-            var items = catalog[category.SelectedItem?.ToString() ?? "OSINT Intelligence"]
+            var items = catalog[SelectedCategoryKey()]
                 .Where(x => string.IsNullOrWhiteSpace(search.Text) || x.Label.Contains(search.Text, StringComparison.OrdinalIgnoreCase))
-                .Where(x => viewFilter.SelectedIndex switch { 1 => favorites.Contains(Key(x)), 2 => recent.Contains(Key(x)), _ => true }).ToArray();
+                .Where(x => viewFilter.SelectedIndex switch { 1 => IsFavorite(x), 2 => recent.Contains(Key(x)) || recent.Contains(LegacyKey(x)), _ => true }).ToArray();
             tool.Items.Clear(); foreach (var item in items) tool.Items.Add(new ComboBoxItem { Content = item.Label, Tag = item }); if (tool.Items.Count > 0) tool.SelectedIndex = 0;
         }
         void UpdateCategoryAccent()
         {
-            var selectedCategory = category.SelectedItem?.ToString() ?? "OSINT Intelligence";
+            var selectedCategory = SelectedCategoryKey();
             categoryAccent.Text = "●";
             categoryAccent.Foreground = Brush(categoryColors.GetValueOrDefault(selectedCategory, "#94A3B8"));
         }
@@ -1623,7 +1823,7 @@ public sealed class MainWindow : Window
         {
             if (tool.SelectedItem is ComboBoxItem i && i.Tag is ValueTuple<string, string?, string> tuple)
             {
-                statusLabel.Text = tuple.Item3;
+                statusLabel.Text = tuple.Item3 == "API Required" ? "Нужен API-ключ" : tuple.Item3;
                 statusLabel.Foreground = Brush(tuple.Item3.StartsWith("Установлено", StringComparison.Ordinal) ? "#32D583" : tuple.Item3.StartsWith("API Required", StringComparison.Ordinal) ? "#FBBF24" : "#94A3B8");
                 toolDescription.Text = tuple.Item2 is null ? tuple.Item3 : toolDescriptions.GetValueOrDefault(tuple.Item2, "Инструмент обрабатывает данные в рамках выбранной категории.");
                 authorization.Visibility = RequiresAuthorization(tuple.Item2) ? Visibility.Visible : Visibility.Collapsed;
@@ -1642,7 +1842,7 @@ public sealed class MainWindow : Window
                     "logs.file" => "Выберите локальный .log, .txt или .csv до 5 МиБ; строки не загружаются в сеть",
                     _ => "Входные данные"
                 };
-                if (favoriteButton is not null) favoriteButton.Content = favorites.Contains(Key(tuple)) ? "★ В избранном" : "☆ Избранное";
+                if (favoriteButton is not null) favoriteButton.Content = IsFavorite(tuple) ? "★ В избранном" : "☆ Избранное";
             }
         }
         tool.SelectionChanged += (_, _) => UpdateToolStatus();
@@ -1749,7 +1949,7 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Ошибка: " + Safe(ex.Message); }
         }));
-        Card("API Required / Coming Soon", "Сетевые репутационные сервисы и функции без действующей интеграции не подменяются фиктивными результатами.");
+        Card("Нужен API-ключ / Скоро", "Сетевые репутационные сервисы и функции без действующей интеграции не подменяются фиктивными результатами.");
     }
 
     private static string RunLocalArsenal(string operation, string input) => operation switch
@@ -2397,6 +2597,9 @@ try {
         Card("Доступность интерфейса", "Анимация фоновой сети работает только на экране Gateway. Режим сниженной нагрузки отключает её движение.");
         AddMotionPreference();
         AddThreatFeedCredentialSettings();
+        await AddDeviceTrustSettingsAsync();
+        await AddLoginHistorySettingsAsync();
+        await AddLocalBackupSettingsAsync();
         try
         {
             var settings = await account.GetPlatformSettingsAsync();
@@ -2413,6 +2616,169 @@ try {
             }));
         }
         catch (Exception ex) { Card("Настройки платформы", Safe(ex.Message)); }
+    }
+
+    private async Task RefreshLoginNotificationsAsync()
+    {
+        try
+        {
+            var history = await account.LoginHistoryAsync();
+            unreadLoginCount = Math.Max(0, history.UnreadCount);
+            if (loginNotificationButton is not null)
+                loginNotificationButton.Content = unreadLoginCount == 0 ? "◷ Входы" : $"◷ Входы · {unreadLoginCount}";
+        }
+        catch { /* Auth/session state can change between the UI timer and the API request. */ }
+    }
+
+    private async Task ShowLoginHistoryAsync()
+    {
+        try
+        {
+            var history = await account.LoginHistoryAsync();
+            var items = history.Items;
+            var list = new StackPanel { Spacing = 8, MaxHeight = 520 };
+            if (items.Count == 0)
+                list.Children.Add(new TextBlock { Text = "Событий входа пока нет.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+            foreach (var item in items)
+            {
+                var kind = item.LoginType == "trusted_device" ? "Доверенное устройство" : "Пароль";
+                var details = $"{item.CreatedAt.ToLocalTime():g} · {kind}\n{item.DeviceName} · {item.OperatingSystem} · AstatRadon {item.AppVersion}\nIP: {item.IpAddress ?? "не определён"}";
+                list.Children.Add(new Border { Background = Brush(UiTokens.Card), BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Child = new TextBlock { Text = details, Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap } });
+            }
+            var dialog = new ContentDialog { Title = "История входов", Content = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+            await dialog.ShowAsync();
+            foreach (var item in items.Where(x => x.ReadAt is null))
+                await account.MarkLoginHistoryReadAsync(item.Id);
+            await RefreshLoginNotificationsAsync();
+        }
+        catch (Exception ex) { status.Text = "История входов недоступна: " + Explain(ex); }
+    }
+
+    private async Task AddLoginHistorySettingsAsync()
+    {
+        Card("История входов", "Новые успешные входы отмечаются как уведомления безопасности. История хранится до 180 дней.");
+        try
+        {
+            var history = await account.LoginHistoryAsync();
+            if (history.Items.Count == 0)
+                Card("Событий пока нет", "Успешные входы с этого момента будут отображаться здесь.");
+            foreach (var item in history.Items)
+            {
+                var kind = item.LoginType == "trusted_device" ? "Доверенное устройство" : "Пароль";
+                Card($"{item.CreatedAt.ToLocalTime():g} · {kind}", $"{item.DeviceName} · {item.OperatingSystem} · AstatRadon {item.AppVersion}\nIP: {item.IpAddress ?? "не определён"} · {(item.ReadAt is null ? "Новое" : "Просмотрено")}");
+            }
+            if (history.UnreadCount > 0)
+                body.Children.Add(Button("Отметить уведомления прочитанными", async () =>
+                {
+                    foreach (var item in history.Items.Where(x => x.ReadAt is null)) await account.MarkLoginHistoryReadAsync(item.Id);
+                    await RefreshLoginNotificationsAsync(); page = "Настройки"; RenderPage();
+                }));
+            await RefreshLoginNotificationsAsync();
+        }
+        catch (Exception ex) { Card("История входов недоступна", Explain(ex)); }
+    }
+
+    private async Task AddLocalBackupSettingsAsync()
+    {
+        Card("Резервная копия локальных данных", "Копия содержит локальные кейсы, заметки и настройки. Храните файл как конфиденциальные данные; он не отправляется на сервер.");
+        var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        body.Children.Add(Button("Сохранить резервную копию…", async () =>
+        {
+            var picker = new FileSavePicker();
+            picker.FileTypeChoices.Add("База SQLite", new List<string> { ".db" });
+            picker.SuggestedFileName = $"AstatRadon-local-{DateTime.Now:yyyyMMdd-HHmm}.db";
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+            try { await store.BackupAsync(file.Path); status.Text = "Резервная копия сохранена локально."; }
+            catch (Exception ex) { status.Text = "Не удалось сохранить резервную копию: " + Explain(ex); }
+        }));
+        body.Children.Add(Button("Импортировать резервную копию…", async () =>
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".db");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return;
+            try
+            {
+                var imported = await store.ImportBackupAsync(file.Path);
+                status.Text = $"Импорт завершён: добавлено записей {imported}. Совпадающие ID и существующие настройки сохранены без изменений.";
+                page = "Настройки"; RenderPage();
+            }
+            catch (Exception ex) { status.Text = "Импорт не выполнен: " + Explain(ex); }
+        }));
+    }
+
+    private async Task AddDeviceTrustSettingsAsync()
+    {
+        Card("ASTAT Device Trust", "По умолчанию отключено. При включении вход использует P-256 подпись устройства и одноразовый серверный токен. Закрытый ключ и токен защищены Windows DPAPI CurrentUser; SID передаётся только как псевдоним. IP в strict режиме сравнивается с адресом, который видит сервер. TPM-хранилище пока не используется.");
+        var local=App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        bool enabled=await local.GetSettingAsync("deviceTrustEnabled")=="true";
+        var state=new TextBlock{Text=enabled?"Автоматический вход включён":"Автоматический вход отключён",Foreground=Brush(enabled?"#32D583":"#929BAD"),Margin=new Thickness(0,4,0,8)};
+        body.Children.Add(state);
+        var storedCredential=await deviceTrustVault.LoadAsync();
+        var strict=new CheckBox{Content="Строгая привязка к текущему IP (смена адреса потребует обычного входа)",IsChecked=storedCredential?.StrictIp??false,Foreground=Brush(UiTokens.Text),Margin=new Thickness(0,0,0,8)};
+        body.Children.Add(strict);
+        body.Children.Add(Button("Запомнить это устройство",async()=>
+        {
+            var password=await PromptPasswordAsync("Повторно введите пароль, чтобы доверять этому устройству");if(password is null)return;
+            try
+            {
+                await account.EnrollTrustedDeviceAsync(deviceTrustVault,password,strict.IsChecked==true);
+                await local.SetSettingAsync("deviceTrustEnabled","true");state.Text="Автоматический вход включён для этого устройства";state.Foreground=Brush("#32D583");
+                status.Text="Устройство зарегистрировано. Следующий запуск проверит подпись, token, IP-режим и SID-псевдоним.";
+                page="Настройки";RenderPage();
+            }
+            catch(Exception ex){status.Text="Доверенное устройство не включено: "+Explain(ex);}
+        }));
+        try
+        {
+            var devices=await account.TrustedDevicesAsync();
+            if(devices.Count==0)Card("Доверенные устройства","Устройства ещё не добавлены.");
+            foreach(var item in devices)
+            {
+                Card($"{item.Name} · {(item.Revoked?"отозвано":"активно")}",$"{item.OperatingSystem} · AstatRadon {item.AppVersion}\nДобавлено: {item.CreatedAt.ToLocalTime():g} · Последняя активность: {item.LastUsedAt?.ToLocalTime().ToString("g")??"ещё не было"}\nIP: {item.LastIp??"не определён"} · Strict: {(item.StrictIp?"да":"нет")} · Истекает: {item.ExpiresAt.ToLocalTime():d}");
+                if(!item.Revoked)body.Children.Add(Button("Отозвать устройство",async()=>
+                {
+                    var password=await PromptPasswordAsync("Введите пароль для отзыва доверия");if(password is null)return;
+                    try{await account.RevokeTrustedDeviceAsync(item.DeviceId,password);if((await deviceTrustVault.LoadAsync())?.DeviceId==item.DeviceId){deviceTrustVault.Delete();await local.SetSettingAsync("deviceTrustEnabled","false");}page="Настройки";RenderPage();status.Text="Доверие устройства отозвано.";}
+                    catch(Exception ex){status.Text="Отзыв не выполнен: "+Explain(ex);}
+                }));
+            }
+            if(devices.Any(x=>!x.Revoked))body.Children.Add(Button("Отозвать все доверенные устройства",async()=>
+            {
+                var password=await PromptPasswordAsync("Введите пароль, чтобы отозвать доверие всех устройств");if(password is null)return;
+                try{await account.RevokeAllTrustedDevicesAsync(password);deviceTrustVault.Delete();await local.SetSettingAsync("deviceTrustEnabled","false");page="Настройки";RenderPage();status.Text="Доверие всех устройств отозвано.";}
+                catch(Exception ex){status.Text="Массовый отзыв не выполнен: "+Explain(ex);}
+            }));
+        }
+        catch(Exception ex){Card("Список доверенных устройств недоступен",Explain(ex));}
+    }
+
+    private async Task<string?> PromptPasswordAsync(string title)
+    {
+        var password=new PasswordBox{PlaceholderText="Пароль аккаунта",MinWidth=360};
+        var result=await new ContentDialog{Title=title,Content=password,PrimaryButtonText="Продолжить",CloseButtonText="Отмена",DefaultButton=ContentDialogButton.Primary,XamlRoot=Content.XamlRoot}.ShowAsync();
+        return result==ContentDialogResult.Primary&&!string.IsNullOrWhiteSpace(password.Password)?password.Password:null;
+    }
+
+    private async Task<string?> PromptTrustedDeviceSecondFactorAsync()
+    {
+        var code = new TextBox { PlaceholderText = "Код приложения или одноразовый резервный код", MinWidth = 360, MaxLength = 64 };
+        var content = new StackPanel { Spacing = 8 };
+        content.Children.Add(new TextBlock { Text = "Ключ устройства подтверждён. Для завершения входа введите свежий фактор аккаунта.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
+        content.Children.Add(code);
+        var dialog = new ContentDialog
+        {
+            Title = "Дополнительная проверка",
+            Content = content,
+            PrimaryButtonText = "Проверить",
+            CloseButtonText = "Отмена",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = Content.XamlRoot
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary ? code.Text.Trim() : null;
     }
 
     private void AddThreatFeedCredentialSettings()
@@ -2844,6 +3210,41 @@ try {
             Child = content
         });
     }
+    private void ApplyNavigationLayout()
+    {
+        if (shellRail is null || navigationToggle is null) return;
+        if (shellRoot is not null && shellRoot.ColumnDefinitions.Count > 0)
+            shellRoot.ColumnDefinitions[0].Width = new GridLength(navigationCollapsed ? 64 : 236);
+        shellRail.Padding = navigationCollapsed ? new Thickness(6, 12, 6, 8) : new Thickness(14, 20, 12, 12);
+        navigationToggle.Content = navigationCollapsed ? "☰" : "Свернуть меню";
+        navigationToggle.HorizontalContentAlignment = navigationCollapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        navigationToggle.Padding = navigationCollapsed ? new Thickness(4, 8, 4, 8) : new Thickness(12, 8, 10, 8);
+        ToolTipService.SetToolTip(navigationToggle, navigationCollapsed ? "Развернуть боковую навигацию" : "Свернуть боковую навигацию");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(navigationToggle, navigationCollapsed ? "Развернуть боковую навигацию" : "Свернуть боковую навигацию");
+        foreach (var item in shellRail.Children)
+        {
+            if (item is TextBlock text) text.Visibility = navigationCollapsed ? Visibility.Collapsed : Visibility.Visible;
+            else if (item is Button button && !ReferenceEquals(button, navigationToggle))
+            {
+                var key = button.Tag as string ?? string.Empty;
+                button.Content = navigationCollapsed ? NavigationGlyph(key) : NavigationLabel(key);
+                button.HorizontalContentAlignment = navigationCollapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+                button.Padding = navigationCollapsed ? new Thickness(4, 9, 4, 9) : new Thickness(12, 9, 10, 9);
+            }
+            else if (item is Border border) border.Visibility = navigationCollapsed ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private static string NavigationGlyph(string item) => item switch
+    {
+        "Workspace" => "⌂", "Arsenal" => "⌘", "Investigations" => "◎", "Intelligence Map" => "◇",
+        "Nexus" => "◉", "Forum" => "▤", "Dispatch" => "▣", "Identity" => "◌",
+        "Academy" => "⌂", "Achievements" => "⬡", "Releases" => "↓", "Plans" => "◈",
+        "Support" => "✉", "GitHub" => "⌘", "Roadmap" => "↗", "System Status" => "●",
+        "Settings" => "⚙", "Moderation" => "⚑", _ => "•"
+    };
+    private sealed record GlobalSearchHit(string Source, string Title, string Summary, Func<Task> Open);
+
     private static string NavigationLabel(string item) => item switch
     {
         "Workspace" => "Обзор",

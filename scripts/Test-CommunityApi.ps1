@@ -15,7 +15,7 @@ $env:ASPNETCORE_ENVIRONMENT='Development'
 $env:Smtp__Host='127.0.0.1';$env:Smtp__Port='11025';$env:Smtp__From='AstatRadon <test@localhost.test>'
 $env:Smtp__Username='';$env:Smtp__Password=''
 $env:Security__TotpEncryptionKey=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-$env:RateLimit__RequestsPerMinute='120'
+$env:RateLimit__RequestsPerMinute='300'
 $api=$null;$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString()
 $suffix=[guid]::NewGuid().ToString('N').Substring(0,10)
 $username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test'
@@ -108,8 +108,12 @@ try {
     $wrongMfa=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode='1234'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $wrongMfa 401 'Invalid second factor rejected'
     $nextStep=[int64][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30)+1;$freshCode=Get-Totp $totpSecret $nextStep
-    $totpLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$freshCode}|ConvertTo-Json -Compress)
-    if(!$totpLogin.accessToken){throw 'Valid TOTP did not issue a session.'};Invoke-WebRequest ($base+'auth/logout') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$totpLogin.refreshToken}|ConvertTo-Json -Compress)|Out-Null
+    $totpLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$freshCode;deviceName='Password MFA device';operatingSystem='Test Linux';appVersion='api-fixture'}|ConvertTo-Json -Compress)
+    if(!$totpLogin.accessToken){throw 'Valid TOTP did not issue a session.'}
+    $passwordHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$totpLogin.accessToken}
+    if(@($passwordHistory.items|Where-Object {$_.loginType -eq 'password' -and $_.deviceName -eq 'Password MFA device' -and $_.operatingSystem -eq 'Test Linux' -and $_.appVersion -eq 'api-fixture'}).Count -ne 1){throw 'Password/TOTP login history did not retain supplied device metadata.'}
+    Write-Output 'PASS password/TOTP login metadata is recorded in security history'
+    Invoke-WebRequest ($base+'auth/logout') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$totpLogin.refreshToken}|ConvertTo-Json -Compress)|Out-Null
     $totpReplay=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$freshCode}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $totpReplay 401 'TOTP replay rejected'
     $recoveryCode=$mfaConfirm.recoveryCodes[0]
@@ -126,6 +130,71 @@ try {
     $secondDeviceCount=@($sessionList|Where-Object {$_.deviceName -eq 'Second test device'}).Count
     $secondDeviceIpCount=@($sessionList|Where-Object {$_.deviceName -eq 'Second test device' -and $_.lastIp -eq '192.0.2.5'}).Count
     if($sessionList.Count -ne 2 -or $currentSessionCount -ne 1 -or $secondDeviceCount -ne 1 -or $secondDeviceIpCount -ne 1){throw "Session list mismatch: total=$($sessionList.Count), current=$currentSessionCount, device=$secondDeviceCount, device IP=$secondDeviceIpCount; records=$(ConvertTo-Json -InputObject $sessionList -Compress)."};Write-Output 'PASS account-scoped session listing and device metadata'
+    $trustChallenge=Invoke-RestMethod ($base+'account/device-trust/challenges/enroll') -Method Post -SkipCertificateCheck -Headers $headers
+    $keyPair=New-Object Security.Cryptography.ECDsaCng; $keyPair.KeySize=256
+    $challengeText=$trustChallenge.challenge.Replace('-','+').Replace('_','/');switch($challengeText.Length%4){2{$challengeText+='=='}3{$challengeText+='='}}
+    $challengeBytes=[Convert]::FromBase64String($challengeText);$signature=[Convert]::ToBase64String($keyPair.SignData($challengeBytes,[Security.Cryptography.HashAlgorithmName]::SHA256))
+    $spki=[Convert]::ToBase64String($keyPair.ExportSubjectPublicKeyInfo())
+    $sidPseudonym=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+    $installationId=[guid]::NewGuid().ToString('N')
+    $badSignature=Invoke-WebRequest ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId=$trustChallenge.challengeId;password=$fixturePassword;publicKeySpki=$spki;signature=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64));name='Forged';operatingSystem='Windows test';appVersion='0.5.0';installationId=$installationId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $badSignature 401 'Invalid device proof rejected'
+    $enrolled=Invoke-RestMethod ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId=$trustChallenge.challengeId;password=$fixturePassword;publicKeySpki=$spki;signature=$signature;name='Integration device';operatingSystem='Windows test';appVersion='0.5.0';strictIp=$false;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
+    if(!$enrolled.deviceId){throw 'Signed trusted device enrollment returned no device ID.'};Write-Output 'PASS password re-authenticated P-256 device enrollment'
+    $trustedDevices=Invoke-RestMethod ($base+'account/device-trust') -SkipCertificateCheck -Headers $headers
+    if(@($trustedDevices|Where-Object {$_.deviceId -eq $enrolled.deviceId -and $_.name -eq 'Integration device' -and !$_.strictIp -and !$_.revoked}).Count -ne 1){throw 'Trusted device is missing or leaked private material.'};Write-Output 'PASS trusted device inventory excludes key material'
+    $changedSid=Invoke-WebRequest ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$enrolled.deviceId;trustToken=$enrolled.trustToken;sidPseudonym='A'.PadRight(43,'A');installationId=$installationId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $changedSid 401 'Changed SID pseudonym requires password sign-in'
+    $changedInstall=Invoke-WebRequest ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$enrolled.deviceId;trustToken=$enrolled.trustToken;sidPseudonym=$sidPseudonym;installationId=([guid]::NewGuid().ToString('N'))}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $changedInstall 401 'Changed installation requires password sign-in'
+    $loginChallenge=Invoke-RestMethod ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$enrolled.deviceId;trustToken=$enrolled.trustToken;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
+    $loginNonceText=$loginChallenge.challenge.Replace('-','+').Replace('_','/');switch($loginNonceText.Length%4){2{$loginNonceText+='=='}3{$loginNonceText+='='}}
+    $loginNonce=[Convert]::FromBase64String($loginNonceText);$canonical=([guid]$loginChallenge.challengeId).ToString('N')+':'+$loginChallenge.challenge
+    $loginSignature=[Convert]::ToBase64String($keyPair.SignData([Text.Encoding]::UTF8.GetBytes($canonical),[Security.Cryptography.HashAlgorithmName]::SHA256))
+    $autoTotp=$mfaConfirm.recoveryCodes[1]
+    $missingDeviceFactor=Invoke-WebRequest ($base+'auth/device/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{challengeId=$loginChallenge.challengeId;deviceId=$enrolled.deviceId;trustToken=$enrolled.trustToken;signature=$loginSignature;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $missingDeviceFactor 401 'Trusted login requires fresh MFA proof'
+    if(($missingDeviceFactor.Content|ConvertFrom-Json).code -ne 'totp_required'){throw 'Trusted login did not report the fresh MFA requirement.'}
+    Write-Output 'PASS missing trusted-device MFA proof is explicit and leaves enrollment intact'
+    $trustedLogin=Invoke-RestMethod ($base+'auth/device/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{challengeId=$loginChallenge.challengeId;deviceId=$enrolled.deviceId;trustToken=$enrolled.trustToken;signature=$loginSignature;totpCode=$autoTotp;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
+    if(!$trustedLogin.accessToken -or !$trustedLogin.trustToken){throw 'Trusted login did not return a rotated trust credential and session.'};Write-Output 'PASS signed trusted login with fresh TOTP and trust-token rotation'
+    $trustedSessionHeaders=@{Authorization='Bearer '+$trustedLogin.accessToken}
+    $loginHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers $trustedSessionHeaders
+    $trustedEvent=@($loginHistory.items|Where-Object {$_.loginType -eq 'trusted_device' -and $_.deviceName -eq 'Integration device' -and $_.operatingSystem -eq 'Windows test' -and $_.appVersion -eq '0.5.0'})|Select-Object -First 1
+    if(!$trustedEvent -or $loginHistory.unreadCount -lt 1){throw 'Successful trusted login was not recorded with device metadata and an unread notification.'}
+    $otherHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers $otherHeaders
+    if(@($otherHistory.items|Where-Object {$_.id -eq $trustedEvent.id}).Count -ne 0){throw 'Login history was visible to another account.'}
+    $crossRead=Invoke-WebRequest ($base+"account/security/login-history/$($trustedEvent.id)/read") -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{}' -SkipHttpErrorCheck
+    Assert-Status $crossRead 404 'Cross-account login history read denied'
+    $markRead=Invoke-WebRequest ($base+"account/security/login-history/$($trustedEvent.id)/read") -Method Put -SkipCertificateCheck -Headers $trustedSessionHeaders -ContentType 'application/json' -Body '{}'
+    Assert-Status $markRead 204 'Mark own login notification read'
+    $readHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers $trustedSessionHeaders
+    if(@($readHistory.items|Where-Object {$_.id -eq $trustedEvent.id -and $null -ne $_.readAt}).Count -ne 1){throw 'Read timestamp was not persisted for login history.'};Write-Output 'PASS owner-scoped login history, notification count, and read state'
+    $reusedTrust=Invoke-WebRequest ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$enrolled.deviceId;trustToken=$enrolled.trustToken;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $reusedTrust 401 'Reused trust token rejected and device revoked'
+    $revokedTrustedSession=Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $trustedSessionHeaders -SkipHttpErrorCheck
+    Assert-Status $revokedTrustedSession 401 'Trust-token replay revokes device sessions'
+    $badTrustRevoke=Invoke-WebRequest ($base+'account/device-trust/revoke') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{deviceId=$enrolled.deviceId;password='incorrect'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $badTrustRevoke 401 'Trusted device revocation requires password re-authentication'
+    $trustRevoke=Invoke-WebRequest ($base+'account/device-trust/revoke') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{deviceId=$enrolled.deviceId;password=$fixturePassword}|ConvertTo-Json -Compress)
+    Assert-Status $trustRevoke 204 'Trusted device revocation'
+    $revokedDevice=Invoke-RestMethod ($base+'account/device-trust') -SkipCertificateCheck -Headers $headers
+    if(!(@($revokedDevice|Where-Object {$_.deviceId -eq $enrolled.deviceId -and $_.revoked}).Count)){throw 'Trusted device revocation was not persisted.'};Write-Output 'PASS trusted device revocation persisted'
+    $badRevokeAll=Invoke-WebRequest ($base+'account/device-trust/revoke-all') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{password='incorrect'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $badRevokeAll 401 'Revoke all trusted devices requires password re-authentication'
+    $revokeAllDevices=Invoke-WebRequest ($base+'account/device-trust/revoke-all') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{password=$fixturePassword}|ConvertTo-Json -Compress)
+    Assert-Status $revokeAllDevices 204 'Revoke all trusted devices'
+    $strictChallenge=Invoke-RestMethod ($base+'account/device-trust/challenges/enroll') -Method Post -SkipCertificateCheck -Headers $headers
+    $strictNonceText=$strictChallenge.challenge.Replace('-','+').Replace('_','/');switch($strictNonceText.Length%4){2{$strictNonceText+='=='}3{$strictNonceText+='='}}
+    $strictKey=New-Object Security.Cryptography.ECDsaCng; $strictKey.KeySize=256
+    $strictProof=[Convert]::ToBase64String($strictKey.SignData([Convert]::FromBase64String($strictNonceText),[Security.Cryptography.HashAlgorithmName]::SHA256))
+    $strictDevice=Invoke-RestMethod ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId=$strictChallenge.challengeId;password=$fixturePassword;publicKeySpki=[Convert]::ToBase64String($strictKey.ExportSubjectPublicKeyInfo());signature=$strictProof;name='Strict IP test';operatingSystem='Windows test';appVersion='0.5.0';strictIp=$true;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
+    Invoke-Sql "UPDATE astatradon.trusted_devices SET bound_ip='192.0.2.1' WHERE id='$($strictDevice.deviceId)'"
+    $strictIpDenied=Invoke-WebRequest ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$strictDevice.deviceId;trustToken=$strictDevice.trustToken;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $strictIpDenied 401 'Strict IP mode rejects a changed server-observed address'
+    Invoke-WebRequest ($base+'account/device-trust/revoke') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{deviceId=$strictDevice.deviceId;password=$fixturePassword}|ConvertTo-Json -Compress)|Out-Null
+    $strictKey.Dispose()
+    $keyPair.Dispose()
     $otherSessionList=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $otherHeaders
     if($otherSessionList.Count -ne 1 -or $otherSessionList[0].deviceName -ne 'Other account device'){throw 'Session list crossed account boundaries.'};Write-Output 'PASS session listing isolation between accounts'
     $crossRevoke=Invoke-WebRequest ($base+'account/revoke-session') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{family=$otherFamily}|ConvertTo-Json) -SkipHttpErrorCheck
@@ -167,8 +236,10 @@ try {
     Write-Output 'PASS Nexus role filter and edited history'
 
     $search=Invoke-RestMethod ($base+'community/search?q='+[uri]::EscapeDataString($editedText)+'&channel=general') -SkipCertificateCheck -Headers $headers
-    if(!(@($search)|Where-Object {$_.id -eq $created.id})){throw 'Nexus search did not find the edited message.'}
-    Write-Output 'PASS Nexus authorized-channel search'
+    if(!(@($search)|Where-Object {$_.id -eq $created.id -and $_.channel -eq 'general'})){throw 'Nexus search did not find the edited message and channel.'}
+    $globalSearch=Invoke-RestMethod ($base+'community/search?q='+[uri]::EscapeDataString($editedText)) -SkipCertificateCheck -Headers $headers
+    if(!(@($globalSearch)|Where-Object {$_.id -eq $created.id -and $_.channel -eq 'general'})){throw 'Nexus all-channel search did not return the message channel.'}
+    Write-Output 'PASS Nexus authorized-channel and all-channel search with source channel'
 
     $report=Invoke-WebRequest ($base+'community/messages/'+$created.id+'/reports') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{reason='integration fixture'}|ConvertTo-Json)
     Assert-Status $report 202 'Nexus report submission'
@@ -322,7 +393,7 @@ try {
     $otherSessionsAfterRevoke=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $otherHeaders
     if($otherSessionsAfterRevoke.Count -ne 1){throw 'Revoke-all affected another account.'};Write-Output 'PASS revoke-all is account-scoped'
 
-    $mfaAdminLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$mfaConfirm.recoveryCodes[1]}|ConvertTo-Json -Compress)
+    $mfaAdminLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$mfaConfirm.recoveryCodes[4]}|ConvertTo-Json -Compress)
     $disableMfa=Invoke-WebRequest ($base+'account/mfa/disable') -Method Post -SkipCertificateCheck -Headers @{Authorization='Bearer '+$mfaAdminLogin.accessToken} -ContentType 'application/json' -Body (@{password=$fixturePassword;code=$mfaConfirm.recoveryCodes[2]}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $disableMfa 204 'Disable MFA with password and recovery code'
     $revokedAfterDisable=Invoke-WebRequest ($base+'account/mfa/status') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$mfaAdminLogin.accessToken} -SkipHttpErrorCheck
@@ -336,6 +407,6 @@ try {
 finally {
     if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
-    try {Invoke-Sql "DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
+    try {Invoke-Sql "DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR target IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
     Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute -ErrorAction SilentlyContinue
 }

@@ -45,6 +45,16 @@ var handoffSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "LoginHandoff.cs"));
 var shellSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "ViewModels", "ShellViewModel.cs"));
+var trustVaultSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "DeviceTrustVault.cs"));
+var accountClientSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "AccountClient.cs"));
+var localStoreSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "LocalStore.cs"));
+var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var communityEndpointsSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));
 Check(launcherSource.Contains("ClearLegacySession();", StringComparison.Ordinal) &&
       !launcherSource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal) &&
       !launcherGatewaySource.Contains("SaveGatewaySessionAsync", StringComparison.Ordinal) &&
@@ -58,6 +68,46 @@ Check(launcherGatewaySource.Contains("LoginHandoff.WriteAsync", StringComparison
       handoffSource.Contains("File.Move(PathName, ClaimPath, overwrite: false)", StringComparison.Ordinal) &&
       handoffSource.IndexOf("File.Delete(ClaimPath)", StringComparison.Ordinal) < handoffSource.IndexOf("ProtectedData.Unprotect", StringComparison.Ordinal),
     "Gateway transfers one short-lived DPAPI session that Desktop consumes once");
+Check(shellSource.Contains("GetSettingAsync(\"deviceTrustEnabled\") == \"true\"", StringComparison.Ordinal) &&
+      shellSource.Contains("LoginTrustedDeviceAsync(trustVault)", StringComparison.Ordinal) &&
+      shellSource.Contains("deviceTrustEnabled\", \"false\"", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("ProtectedData.Protect", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("DataProtectionScope.CurrentUser", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("HMACSHA256.HashData", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SignData(Encoding.UTF8.GetBytes(canonical)", StringComparison.Ordinal) &&
+      shellSource.Contains("requestTrustedSecondFactor()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RestoreAccountAsync(PromptTrustedDeviceSecondFactorAsync)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PromptTrustedDeviceSecondFactorAsync", StringComparison.Ordinal),
+    "Trusted startup is explicit opt-in, uses DPAPI device proof, and prompts for MFA without storing the entered code");
+Check(mainWindowSource.Contains("ui:navigation-collapsed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("VerticalScrollBarVisibility = ScrollBarVisibility.Auto", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(navigationToggle", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("NavigationGlyph", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (shellRail is { } nav)", StringComparison.Ordinal),
+    "Desktop navigation scrolls, collapses persistently, exposes accessible names, and retains role-gated items");
+Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.SearchMessagesAsync(term)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetNewsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("store.SearchNotesAsync(term)", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("channel=rd.GetString(11)", StringComparison.Ordinal),
+    "Global search queries real authorized API and local sources and retains message channel navigation");
+Check(accountClientSource.Contains("LoginHistoryAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("MarkLoginHistoryReadAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RefreshLoginNotificationsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowLoginHistoryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddLoginHistorySettingsAsync", StringComparison.Ordinal),
+    "Desktop shows and clears backend-backed login security notifications and history");
+Check(localStoreSource.Contains("RestoreAsync(string source) => _ = await ImportBackupAsync(source)", StringComparison.Ordinal) &&
+      localStoreSource.Contains("INSERT OR IGNORE INTO notes", StringComparison.Ordinal) &&
+      localStoreSource.Contains("INSERT OR IGNORE INTO settings", StringComparison.Ordinal),
+    "Local restore merges validated backup records without deleting or overwriting existing data");
+Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetProgressionAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetNewsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetForumTopicsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await store.SearchNotesAsync()", StringComparison.Ordinal),
+    "Workspace dashboard uses server rank/news/forum data and local investigation counts");
 
 var directory = Directory.CreateTempSubdirectory("astatradon-smoke-");
 try
@@ -67,9 +117,23 @@ try
     await store.InitializeAsync();
     await store.SetSettingAsync("smoke", "saved");
     await store.SaveNoteAsync(new Note("smoke", "Test title", "Test note", false, false, DateTimeOffset.UtcNow));
+    await store.SetSettingAsync("backup-only", "imported");
+    await store.SaveNoteAsync(new Note("backup-only", "Backup note", "From the backup", false, false, DateTimeOffset.UtcNow));
     var reopened = new LocalStore(path);
     Check(await reopened.GetSettingAsync("smoke") == "saved", "SQLite setting persistence");
-    Check((await reopened.SearchNotesAsync()).Single().Content == "Test note", "SQLite note persistence");
+    Check((await reopened.SearchNotesAsync()).Count == 2, "SQLite note persistence");
+    var backupPath = Path.Combine(directory.FullName, "backup.db");
+    await reopened.BackupAsync(backupPath);
+    var targetPath = Path.Combine(directory.FullName, "target.db");
+    var target = new LocalStore(targetPath);
+    await target.InitializeAsync();
+    await target.SetSettingAsync("smoke", "keep-local");
+    await target.SaveNoteAsync(new Note("smoke", "Local title", "Local version", false, false, DateTimeOffset.UtcNow));
+    await target.SaveNoteAsync(new Note("local-only", "Local note", "Preserve this", false, false, DateTimeOffset.UtcNow));
+    Check(await target.ImportBackupAsync(backupPath) == 1, "Backup import adds only non-conflicting notes");
+    var mergedNotes = await target.SearchNotesAsync();
+    Check(mergedNotes.Count == 3 && mergedNotes.Single(n => n.Id == "smoke").Content == "Local version" && mergedNotes.Any(n => n.Id == "backup-only") && mergedNotes.Any(n => n.Id == "local-only"), "Backup import preserves local notes and conflicting IDs");
+    Check(await target.GetSettingAsync("smoke") == "keep-local" && await target.GetSettingAsync("backup-only") == "imported", "Backup import preserves local settings and restores missing settings");
 }
 finally
 {

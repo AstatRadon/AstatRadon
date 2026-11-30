@@ -70,8 +70,10 @@ public sealed class CommunityApiClient(AccountClient account)
         }
     }
 
-    public Task<IReadOnlyList<MessageDto>> SearchMessagesAsync(string query, string channel, string roleFilter = "all", CancellationToken ct = default) =>
-        GetAsync<IReadOnlyList<MessageDto>>($"community/search?q={Uri.EscapeDataString(query)}&channel={Uri.EscapeDataString(channel)}&roleFilter={Uri.EscapeDataString(roleFilter)}", ct);
+    public Task<IReadOnlyList<MessageDto>> SearchMessagesAsync(string query, string? channel = null, string roleFilter = "all", CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<MessageDto>>($"community/search?q={Uri.EscapeDataString(query)}" +
+            (string.IsNullOrWhiteSpace(channel) ? "" : $"&channel={Uri.EscapeDataString(channel)}") +
+            $"&roleFilter={Uri.EscapeDataString(roleFilter)}", ct);
 
     public Task SendMessageAsync(string channel, string body, long? replyTo = null, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"community/channels/{Uri.EscapeDataString(channel)}/messages", new MessageWriteRequest(body, replyTo), ct);
@@ -203,7 +205,7 @@ public sealed class CommunityApiClient(AccountClient account)
 }
 
 public sealed record ChannelDto(string Slug, string Title, string PostMode);
-public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool Pinned, string Author, long AstatId, string Role, bool Own, string? Avatar);
+public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool Pinned, string Author, long AstatId, string Role, bool Own, string? Avatar, string? Channel = null);
 public sealed record NewsDto(long Id, string Title, string Summary, string Body, string Category, string? ImageUrl, string? AppVersion, DateTimeOffset CreatedAt, string Author, long AstatId, bool Pinned, bool Read);
 public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility, string? BannerData,long? Xp=null,int? Level=null,AchievementDto[]? Achievements=null,string? Rank=null,ProfileActivityDto[]? Activity=null);
 public sealed record ProfileActivityDto(string Kind,string Title,string Category,DateTimeOffset CreatedAt,long TopicId);

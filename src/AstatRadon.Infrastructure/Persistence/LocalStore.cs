@@ -166,61 +166,58 @@ public sealed class LocalStore(string path)
 		});
 	}
 
-	public Task RestoreAsync(string source)
+	public async Task RestoreAsync(string source) => _ = await ImportBackupAsync(source);
+
+	public Task<int> ImportBackupAsync(string source)
 	{
 		return WithConnection((SqliteConnection db) =>
 		{
 			if (Path.GetFullPath(source).Equals(Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase) || new FileInfo(source).Length > 256000000)
 			{
-				throw new ArgumentException("Выберите резервную копию размером до 256 МБ.");
+				throw new ArgumentException("Выберите отдельную резервную копию размером до 256 МБ.");
 			}
-			using (SqliteConnection sqliteConnection = new SqliteConnection(new SqliteConnectionStringBuilder
+			var notes = new List<Note>();
+			var settings = new List<(string Key, string Value)>();
+			using (SqliteConnection backup = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = source, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
 			{
-				DataSource = source,
-				Mode = SqliteOpenMode.ReadOnly,
-				Pooling = false
-			}.ToString()))
-			{
-				sqliteConnection.Open();
-				using SqliteCommand sqliteCommand = sqliteConnection.CreateCommand();
-				sqliteCommand.CommandText = "PRAGMA integrity_check";
-				if (sqliteCommand.ExecuteScalar() as string != "ok")
+				backup.Open();
+				using SqliteCommand check = backup.CreateCommand();
+				check.CommandText = "PRAGMA integrity_check";
+				if (check.ExecuteScalar() as string != "ok") throw new InvalidOperationException("Резервная копия повреждена.");
+				check.CommandText = "SELECT MAX(version) FROM schema_version";
+				if (Convert.ToInt32(check.ExecuteScalar(), CultureInfo.InvariantCulture) != 1) throw new InvalidOperationException("Неподдерживаемая версия резервной копии.");
+				check.CommandText = "SELECT id,title,content,pinned,favorite,updated FROM notes ORDER BY updated";
+				using (SqliteDataReader reader = check.ExecuteReader())
 				{
-					throw new InvalidOperationException("Резервная копия повреждена.");
+					while (reader.Read())
+					{
+						if (notes.Count >= 50000) throw new InvalidOperationException("В копии слишком много локальных записей.");
+						var id = reader.GetString(0); var title = reader.GetString(1); var content = reader.GetString(2);
+						if (id.Length is < 1 or > 200 || title.Length > 200 || content.Length > 2000000) throw new InvalidOperationException("В резервной копии превышены ограничения локальной записи.");
+						notes.Add(new Note(id, title, content, reader.GetBoolean(3), reader.GetBoolean(4), DateTimeOffset.Parse(reader.GetString(5), CultureInfo.InvariantCulture)));
+					}
 				}
-				sqliteCommand.CommandText = "SELECT MAX(version) FROM schema_version";
-				if (Convert.ToInt32(sqliteCommand.ExecuteScalar()) != 1)
-				{
-					throw new InvalidOperationException("Неподдерживаемая версия резервной копии.");
-				}
-				sqliteCommand.CommandText = "SELECT COUNT(*) FROM notes WHERE length(content)>2000000 OR length(title)>200";
-				if (Convert.ToInt64(sqliteCommand.ExecuteScalar()) != 0L)
-				{
-					throw new InvalidOperationException("В резервной копии превышены лимиты заметок.");
-				}
+				check.CommandText = "SELECT key,value FROM settings";
+				using (SqliteDataReader reader = check.ExecuteReader()) while (reader.Read()) settings.Add((reader.GetString(0), reader.GetString(1)));
 			}
-			using (SqliteConnection sqliteConnection2 = new SqliteConnection(new SqliteConnectionStringBuilder
+			using SqliteTransaction transaction = db.BeginTransaction();
+			using SqliteCommand insertNote = db.CreateCommand();
+			insertNote.Transaction = transaction;
+			insertNote.CommandText = "INSERT OR IGNORE INTO notes(id,title,content,pinned,favorite,updated) VALUES($id,$title,$content,$pin,$fav,$updated)";
+			var idParameter = insertNote.Parameters.Add("$id", SqliteType.Text); var titleParameter = insertNote.Parameters.Add("$title", SqliteType.Text); var contentParameter = insertNote.Parameters.Add("$content", SqliteType.Text); var pinParameter = insertNote.Parameters.Add("$pin", SqliteType.Integer); var favoriteParameter = insertNote.Parameters.Add("$fav", SqliteType.Integer); var updatedParameter = insertNote.Parameters.Add("$updated", SqliteType.Text);
+			var imported = 0;
+			foreach (Note note in notes)
 			{
-				DataSource = path + ".before-restore-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff") + ".db",
-				Pooling = false
-			}.ToString()))
-			{
-				sqliteConnection2.Open();
-				db.BackupDatabase(sqliteConnection2);
+				idParameter.Value = note.Id; titleParameter.Value = note.Title; contentParameter.Value = note.Content; pinParameter.Value = note.Pinned; favoriteParameter.Value = note.Favorite; updatedParameter.Value = note.UpdatedAt.ToString("O", CultureInfo.InvariantCulture);
+				imported += insertNote.ExecuteNonQuery();
 			}
-			using (SqliteCommand sqliteCommand2 = db.CreateCommand())
-			{
-				sqliteCommand2.CommandText = "ATTACH DATABASE $source AS recovery";
-				sqliteCommand2.Parameters.AddWithValue("$source", source);
-				sqliteCommand2.ExecuteNonQuery();
-			}
-			using SqliteTransaction sqliteTransaction = db.BeginTransaction();
-			using SqliteCommand sqliteCommand3 = db.CreateCommand();
-			sqliteCommand3.Transaction = sqliteTransaction;
-			sqliteCommand3.CommandText = "DELETE FROM notes; DELETE FROM settings; INSERT INTO notes SELECT id,title,content,pinned,favorite,updated FROM recovery.notes; INSERT INTO settings SELECT key,value FROM recovery.settings;";
-			int result = sqliteCommand3.ExecuteNonQuery();
-			sqliteTransaction.Commit();
-			return result;
+			using SqliteCommand insertSetting = db.CreateCommand();
+			insertSetting.Transaction = transaction;
+			insertSetting.CommandText = "INSERT OR IGNORE INTO settings(key,value) VALUES($key,$value)";
+			var keyParameter = insertSetting.Parameters.Add("$key", SqliteType.Text); var valueParameter = insertSetting.Parameters.Add("$value", SqliteType.Text);
+			foreach (var setting in settings) { keyParameter.Value = setting.Key; valueParameter.Value = setting.Value; insertSetting.ExecuteNonQuery(); }
+			transaction.Commit();
+			return imported;
 		});
 	}
 }
