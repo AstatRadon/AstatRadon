@@ -146,6 +146,25 @@ if (args.Contains("--migrate"))
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS code_hash bytea, ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'Member'
             CHECK (role IN ('Owner','Admin','Moderator','Analyst','Member','Guest'));
+        CREATE TABLE IF NOT EXISTS astatradon.platform_roles (
+            role_key text PRIMARY KEY CHECK (role_key ~ '^[A-Za-z][A-Za-z0-9_]{1,39}$'),
+            title text NOT NULL CHECK (length(title) BETWEEN 1 AND 80),
+            description text NOT NULL CHECK (length(description) <= 500),
+            color text NOT NULL CHECK (color ~ '^#[0-9A-Fa-f]{6}$'),
+            icon text NOT NULL CHECK (length(icon) BETWEEN 1 AND 40),
+            priority integer NOT NULL CHECK (priority BETWEEN 0 AND 1000),
+            permissions text[] NOT NULL DEFAULT '{}',
+            is_system boolean NOT NULL DEFAULT false,
+            assignable boolean NOT NULL DEFAULT true,
+            updated_at timestamptz NOT NULL DEFAULT now());
+        INSERT INTO astatradon.platform_roles(role_key,title,description,color,icon,priority,permissions,is_system,assignable) VALUES
+            ('Owner','Владелец платформы','Полный доступ владельца; защищённая системная роль.','#FF4B36','shield-star',600,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ViewAuditLogs','ManagePlatform','PublishNews'],true,false),
+            ('Admin','Администратор','Управление пользователями, ролями, модерацией и аудитом.','#F97316','shield-check',500,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ViewAuditLogs'],true,true),
+            ('Moderator','Модератор','Модерация сообщества и базовое управление пользователями.','#EAB308','shield',400,ARRAY['ModerateCommunity','ManageUsers'],true,true),
+            ('Analyst','Аналитик','Профессиональный статус без административных разрешений.','#38BDF8','search',300,ARRAY[]::text[],true,true),
+            ('Member','Участник','Стандартный доступ участника платформы.','#A78BFA','user',200,ARRAY[]::text[],true,true),
+            ('Guest','Гость','Ограниченный гостевой доступ.','#94A3B8','user-round',100,ARRAY[]::text[],true,true)
+        ON CONFLICT(role_key) DO NOTHING;
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS xp bigint NOT NULL DEFAULT 0 CHECK(xp>=0);
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
         CREATE SEQUENCE IF NOT EXISTS astatradon.public_id_seq
@@ -1514,6 +1533,23 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
         CanPublishNews: isOwner,
         IsOwner: isOwner);
     return Results.Ok(new ProfileResponse(accountId.ToString(),reader.GetString(1),reader.GetString(2),true,"BASIC",reader.GetDateTime(3),[role],AstatId:reader.GetInt64(5),Capabilities:capabilities));
+});
+app.MapGet("/account/admin/role-catalog", async (HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!RolePermissions.Has(actor.Value.Role, PlatformPermission.ManageRoles, ownerAccountId == actor.Value.Id))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var command = db.CreateCommand("SELECT role_key,title,description,color,icon,priority,permissions,is_system,assignable FROM astatradon.platform_roles ORDER BY priority DESC,role_key");
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var roles = new List<object>();
+    while (await reader.ReadAsync(ct)) roles.Add(new {
+        key = reader.GetString(0), title = reader.GetString(1), description = reader.GetString(2),
+        color = reader.GetString(3), icon = reader.GetString(4), priority = reader.GetInt32(5),
+        permissions = reader.GetFieldValue<string[]>(6), isSystem = reader.GetBoolean(7), assignable = reader.GetBoolean(8)
+    });
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(roles);
 });
 app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);

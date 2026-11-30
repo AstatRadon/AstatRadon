@@ -256,3 +256,9 @@ Homepage workspace preview is interactive across seven product sections; its Ars
 - Added `RolePermissions` with separate permissions for moderation, user/account administration, role management, audit visibility, platform management, and news publishing. Program account/admin routes now check those permissions instead of numeric-rank thresholds; Owner access requires the configured owner account identity.
 - Kept role rank only for ordering/channel visibility and for target-rank constraints. Custom-role storage and editing, and persisted permission grants, remain future work; this increment does not claim complete RBAC.
 - Full Release solution rebuild succeeded with 0 warnings/errors. `AstatRadon.ServerChecks` passed the role policy checks, and the full isolated PostgreSQL/API integration suite passed.
+
+## Resume · 2026-11-30 · Built-in role catalog foundation
+
+- Added `platform_roles` through the existing additive API migration with Russian title/description, color, icon key, priority, permission list, system/assignable flags, and timestamp. The six current roles are seeded with `ON CONFLICT DO NOTHING`, preserving existing data and any catalog edits.
+- Added `/account/admin/role-catalog`, gated by ManageRoles. Integration checks verify Member denial, Administrator catalog access, six system roles, and protected non-assignable Owner metadata. The complete isolated API suite passed on retry after one transient upstream RIPEstat 504.
+- Custom-role create/edit/delete, role assignment beyond the six legacy roles, and database-backed runtime evaluation of custom permissions remain open.

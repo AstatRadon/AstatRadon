@@ -83,6 +83,10 @@ try {
     if($LASTEXITCODE -ne 0){throw 'The isolated local PostgreSQL test service is not running.'}
     & dotnet $serverDll --migrate
     if($LASTEXITCODE -ne 0){throw 'Local test database migration failed.'}
+    $builtInRoleCount=Read-Sql "SELECT count(*) FROM astatradon.platform_roles WHERE is_system"
+    $ownerRoleSeed=Read-Sql "SELECT count(*) FROM astatradon.platform_roles WHERE role_key='Owner' AND NOT assignable AND 'ManagePlatform'=ANY(permissions)"
+    if($builtInRoleCount -ne '6' -or $ownerRoleSeed -ne '1'){throw 'Built-in role catalog migration is missing entries or does not protect Owner.'}
+    Write-Output 'PASS additive role catalog migration seeds protected built-in roles'
     Invoke-Sql $seed
     $api=Start-Process -FilePath (Get-Command dotnet.exe).Source -ArgumentList @('"'+$serverDll+'"') -WorkingDirectory (Join-Path $root 'src/AstatRadon.Server') -WindowStyle Hidden -PassThru -RedirectStandardOutput $apiLog -RedirectStandardError $apiError
     $base="https://localhost:$Port/";$ready=$false
@@ -111,7 +115,13 @@ try {
 
     $memberRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Guest';reason='member permission boundary'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $memberRoleAttempt 403 'Member cannot assign roles'
+    $memberCatalogAttempt=Invoke-WebRequest ($base+'account/admin/role-catalog') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $memberCatalogAttempt 403 'Member cannot read administrative role catalog'
     Invoke-Sql "UPDATE astatradon.accounts SET role='Admin' WHERE id='$fixtureId'"
+    $adminRoleCatalog=Invoke-RestMethod ($base+'account/admin/role-catalog') -SkipCertificateCheck -Headers $headers
+    $ownerRoleDefinition=@($adminRoleCatalog|Where-Object {$_.key -eq 'Owner'})
+    if($adminRoleCatalog.Count -ne 6 -or $ownerRoleDefinition.Count -ne 1 -or $ownerRoleDefinition[0].assignable -or $ownerRoleDefinition[0].permissions -notcontains 'ManagePlatform'){throw 'Administrative role catalog did not return expected protected metadata.'}
+    Write-Output 'PASS role catalog access is permission-gated and exposes protected-role metadata'
     $selfRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$username;role='Owner';reason='self promotion probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $selfRoleAttempt 403 'Administrator cannot promote own account'
     $ownerRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Owner';reason='protected role probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
