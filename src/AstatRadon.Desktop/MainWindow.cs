@@ -1454,8 +1454,16 @@ public sealed class MainWindow : Window
         viewFilter.SelectedIndex = 0;
         foreach (var c in new[] { "OSINT Intelligence", "Digital Investigations", "Network Security", "Web Security", "Digital Forensics", "Threat Intelligence", "Cryptography", "System Security", "Developer Utilities" }) category.Items.Add(c);
         category.SelectedIndex = 0;
+        var categoryColors = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["OSINT Intelligence"] = "#FF4D0D", ["Digital Investigations"] = "#D3294B", ["Network Security"] = "#38BDF8",
+            ["Web Security"] = "#A78BFA", ["Digital Forensics"] = "#FBBF24", ["Threat Intelligence"] = "#F04438",
+            ["Cryptography"] = "#32D583", ["System Security"] = "#94A3B8", ["Developer Utilities"] = "#22D3EE"
+        };
+        var categoryAccent = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         var statusLabel = new TextBlock { Foreground = Brush("#32D583"), VerticalAlignment = VerticalAlignment.Center };
-        var selector = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 }; selector.Children.Add(category); selector.Children.Add(tool); selector.Children.Add(statusLabel); selector.Children.Add(viewFilter); body.Children.Add(selector);
+        var selector = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 }; selector.Children.Add(category); selector.Children.Add(categoryAccent); selector.Children.Add(tool); selector.Children.Add(statusLabel); selector.Children.Add(viewFilter); body.Children.Add(selector);
+        var toolDescription = new TextBlock { Foreground = Brush("#A4A9B8"), TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(2, 2, 2, 8) }; body.Children.Add(toolDescription);
         var search = new TextBox { PlaceholderText = "Поиск по каталогу" }; body.Children.Add(search);
         var input = new TextBox { PlaceholderText = "Входные данные", AcceptsReturn = true, MinHeight = 90, TextWrapping = TextWrapping.Wrap }; body.Children.Add(input);
         var authorization = new CheckBox { Content = "Подтверждаю, что владею целью или имею явное разрешение на сетевую проверку", Foreground = Brush("#FBBF24"), Visibility = Visibility.Collapsed };
@@ -1475,6 +1483,55 @@ public sealed class MainWindow : Window
             ["Cryptography"] = [("Password Generator · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Base64 Encode", "base64.encode", "Установлено"), ("Base64 Decode", "base64.decode", "Установлено"), ("UUID Generator", "uuid", "Установлено"), ("Encoding Inspector", "utf8", "Установлено")],
             ["System Security"] = [("System Information", "system.info", "Установлено"), ("Process Inspector", "system.processes", "Установлено"), ("Local Security Audit · Defender + Firewall", "system.security.audit", "Установлено · локально, только чтение"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs · выбранный локальный файл", "logs.file", "Установлено · локально")],
             ["Developer Utilities"] = [("JSON Formatter", "json.pretty", "Установлено"), ("XML Formatter", "xml.pretty", "Установлено"), ("Regex Tester", "regex.test", "Установлено"), ("Timestamp Converter", "timestamp.convert", "Установлено"), ("Code Templates", "code.template", "Установлено"), ("Text Analyzer", "analyze", "Установлено"), ("URL Encode", "url.encode", "Установлено"), ("URL Decode", "url.decode", "Установлено")]
+        };
+        var toolDescriptions = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["dns.lookup"] = "Запрашивает публичные DNS-записи A, AAAA, CNAME, MX, NS и TXT через общий API; ответы кешируются.",
+            ["ripe.ip"] = "Показывает публичный маршрут и объявляющие ASN по RIPEstat. Данные не являются геолокацией или атрибуцией.",
+            ["ripe.asn"] = "Показывает публичные сведения RIPEstat об ASN и наблюдаемости его маршрутов.",
+            ["rdap.lookup"] = "Получает публичные сведения о регистрации домена по IANA RDAP bootstrap; персональные контактные поля скрыты.",
+            ["cert.search"] = "Ищет публичные записи Certificate Transparency для домена; результаты могут быть неполными.",
+            ["profile.lookup"] = "Проверяет только публичный профиль по точному имени пользователя AstatRadon.",
+            ["source.verify"] = "Проверяет разрешённый публичный HTTPS-хост, TLS и выбранные заголовки; тело ответа не читается.",
+            ["file.inspect"] = "Читает выбранный файл локально и показывает ограниченные метаданные; файл не загружается.",
+            ["case.manager"] = "Открывает локальные дела и заметки в существующем хранилище приложения.",
+            ["evidence.vault"] = "Сохраняет локальные материалы дела в защищённом хранилище приложения.",
+            ["link.graph"] = "Строит локальный граф связей из объектов и ссылок материалов расследования.",
+            ["timeline.local"] = "Формирует временную шкалу по датам, указанным исследователем.",
+            ["entities.local"] = "Создаёт и связывает сущности локального исследования.",
+            ["research.notes"] = "Хранит исследовательские заметки локально, не отправляя их внешнему источнику.",
+            ["evidence.verify"] = "Сверяет целостность сохранённых материалов по SHA-256.",
+            ["file.hash"] = "Вычисляет SHA-256 выбранного файла локально.",
+            ["file.signature"] = "Показывает сигнатуру и начальные байты выбранного файла.",
+            ["file.exif"] = "Читает поддерживаемые JPEG EXIF-поля локально; GPS-координаты не извлекаются.",
+            ["logs.file"] = "Подсчитывает типы событий выбранного журнала; содержимое не отправляется и не выводится.",
+            ["port.audit"] = "Проверяет только явно перечисленные TCP-порты после подтверждения разрешения владельца цели.",
+            ["service.inspect"] = "Считывает ограниченный баннер сервиса на явно разрешённом порту без отправки протокольных команд.",
+            ["ping.monitor"] = "Выполняет четыре ограниченные ICMP-пробы выбранной цели после подтверждения разрешения.",
+            ["network.trace"] = "Строит ограниченный IPv4 traceroute до 20 переходов после подтверждения разрешения.",
+            ["network.interfaces"] = "Показывает сетевые интерфейсы локального устройства.",
+            ["http.inspect"] = "Запрашивает только HTTP-заголовки у публичного разрешённого хоста; содержимое страницы не читается.",
+            ["headers.inspect"] = "Анализирует вручную введённые заголовки безопасности без сетевого запроса.",
+            ["tls.inspect"] = "Считывает сведения TLS-сертификата у публичного разрешённого хоста.",
+            ["cookies.inspect"] = "Проверяет атрибуты cookie в предоставленном вручную тексте.",
+            ["url.inspect"] = "Разбирает структуру URL локально; репутация назначения не проверяется.",
+            ["web.audit"] = "Проверяет ограниченный набор публичных настроек только с явным разрешением владельца.",
+            ["threatfox.lookup"] = "Ищет точный IOC в ThreatFox; необходим сохранённый API-ключ.",
+            ["urlhaus.lookup"] = "Проверяет точный IOC через URLhaus; необходим сохранённый API-ключ.",
+            ["cve.search"] = "Ищет уязвимости по NVD и отображает опубликованные исходные сведения.",
+            ["kev.feed"] = "Показывает уязвимости из каталога CISA Known Exploited Vulnerabilities.",
+            ["password.generate"] = "Создаёт случайный пароль средствами криптографического генератора системы.",
+            ["sha256"] = "Вычисляет SHA-256 для введённых данных локально.", ["sha512"] = "Вычисляет SHA-512 для введённых данных локально.",
+            ["base64.encode"] = "Кодирует введённый текст в Base64 локально.", ["base64.decode"] = "Декодирует корректный Base64 в UTF-8 локально.",
+            ["uuid"] = "Генерирует UUID средствами криптографического генератора.", ["utf8"] = "Проверяет и показывает представление текста в UTF-8.",
+            ["system.info"] = "Показывает сведения об операционной системе и среде приложения.",
+            ["system.processes"] = "Показывает локальные процессы без передачи списка на сервер.",
+            ["system.security.audit"] = "Читает состояние Microsoft Defender и активного Windows Firewall без изменений конфигурации.",
+            ["json.pretty"] = "Проверяет и форматирует JSON локально.", ["xml.pretty"] = "Проверяет и форматирует XML локально.",
+            ["regex.test"] = "Выполняет регулярное выражение в изолированном процессе с ограничением времени.",
+            ["timestamp.convert"] = "Преобразует Unix timestamp и дату ISO-8601 локально.", ["code.template"] = "Создаёт шаблон кода локально без сетевого запроса.",
+            ["analyze"] = "Считает характеристики и безопасные шаблоны в тексте локально.",
+            ["url.encode"] = "Кодирует строку для безопасного использования в URL.", ["url.decode"] = "Декодирует URL-кодированную строку локально."
         };
         var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         var favorites = new HashSet<string>((await localStore.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
@@ -1498,13 +1555,20 @@ public sealed class MainWindow : Window
                 .Where(x => viewFilter.SelectedIndex switch { 1 => favorites.Contains(Key(x)), 2 => recent.Contains(Key(x)), _ => true }).ToArray();
             tool.Items.Clear(); foreach (var item in items) tool.Items.Add(new ComboBoxItem { Content = item.Label, Tag = item }); if (tool.Items.Count > 0) tool.SelectedIndex = 0;
         }
-        category.SelectionChanged += (_, _) => RefreshCatalog(); search.TextChanged += (_, _) => RefreshCatalog(); viewFilter.SelectionChanged += (_, _) => RefreshCatalog(); RefreshCatalog();
+        void UpdateCategoryAccent()
+        {
+            var selectedCategory = category.SelectedItem?.ToString() ?? "OSINT Intelligence";
+            categoryAccent.Text = "●";
+            categoryAccent.Foreground = Brush(categoryColors.GetValueOrDefault(selectedCategory, "#94A3B8"));
+        }
+        category.SelectionChanged += (_, _) => { RefreshCatalog(); UpdateCategoryAccent(); }; search.TextChanged += (_, _) => RefreshCatalog(); viewFilter.SelectionChanged += (_, _) => RefreshCatalog(); RefreshCatalog(); UpdateCategoryAccent();
         void UpdateToolStatus()
         {
             if (tool.SelectedItem is ComboBoxItem i && i.Tag is ValueTuple<string, string?, string> tuple)
             {
                 statusLabel.Text = tuple.Item3;
                 statusLabel.Foreground = Brush(tuple.Item3.StartsWith("Установлено", StringComparison.Ordinal) ? "#32D583" : tuple.Item3.StartsWith("API Required", StringComparison.Ordinal) ? "#FBBF24" : "#94A3B8");
+                toolDescription.Text = tuple.Item2 is null ? tuple.Item3 : toolDescriptions.GetValueOrDefault(tuple.Item2, "Инструмент обрабатывает данные в рамках выбранной категории.");
                 authorization.Visibility = RequiresAuthorization(tuple.Item2) ? Visibility.Visible : Visibility.Collapsed;
                 input.PlaceholderText = tuple.Item2 switch
                 {

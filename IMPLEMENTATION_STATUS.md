@@ -1,3 +1,8 @@
+## Latest candidate · 0.4.81 · native Arsenal catalog details
+
+- Native WinUI Arsenal now shows the specification's category accent colors and a description for the selected tool, including scope/source notes. Search, favorites, recent filters, availability states and authorization prompts remain in place.
+- Desktop/API `9B3C820AC65376D509BC9F4B1ADD9EFD5AC4AA09180C7C81217E11CD5787F285`; Website `4E9B1136945159750A86000667507562129882AC33F5CC9D57BBF9243C52AB0E`; server-preparation ZIP `8063BEEFCDF9274B6259C43DE7388281C4C407EFC3B5FA6B51875F74BCEB9DE3`.
+- Release build succeeded. The desktop shortcut points to 0.4.81; taskbar pin needs Windows UI. Runtime checks were not run; production untouched and integration/release gates remain open.
 ## Latest candidate · 0.4.80 · complete DNS record set
 
 - Shared `/intel/dns` validates and accepts A, AAAA, CNAME, MX, NS and TXT only, caps selection at six and caches by domain plus canonical record-type set. Desktop, Website tools and Workspace request the same six types.

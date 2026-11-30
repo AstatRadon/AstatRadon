@@ -158,3 +158,6 @@ Owner задаётся через защищённый серверный пар
 
 - DNS lookups accept only the six allowlisted record types A, AAAA, CNAME, MX, NS and TXT. Canonicalize their order and include the complete type set in the cache key.
 
+
+- Native Arsenal categories use their specification-defined accent colors. Keep the selected tool's description, status, and authorization requirements synchronized with its catalog entry.
+
