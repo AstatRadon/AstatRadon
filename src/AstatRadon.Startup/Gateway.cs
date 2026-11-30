@@ -294,20 +294,22 @@ internal sealed partial class Startup
         SetGatewayMessage("Проверяю аккаунт…", false);
         try
         {
-            var profile = await Task.Run(async () =>
+            var authenticated = await Task.Run(async () =>
             {
                 AccountClient account = await CreateAccountClientAsync();
                 await account.LoginAsync(new LoginRequest(email, password, TotpCode: loginTotp.Text.Trim()));
                 var result = await account.ProfileAsync();
                 if (!result.EmailConfirmed) throw new InvalidOperationException("Сначала подтвердите адрес по ссылке из письма.");
-                return result;
+                return (Profile: result, Session: account.Session);
             });
+            if (authenticated.Session is null) throw new InvalidOperationException("Сервер не выдал сессию входа.");
+            await LoginHandoff.WriteAsync(authenticated.Session);
             loginPassword.Clear();
             loginTotp.Clear();
-            SetGatewayMessage("Здравствуйте, " + profile.UserName + ". Открываю AstatRadon…", false);
+            SetGatewayMessage("Здравствуйте, " + authenticated.Profile.UserName + ". Открываю AstatRadon…", false);
             await OpenDesktop();
         }
-        catch (Exception ex) { loginPassword.Clear(); LogGatewayFailure("login", ex); SetGatewayMessage(ExplainGatewayError(ex), true); }
+        catch (Exception ex) { LoginHandoff.ClearPending(); loginPassword.Clear(); LogGatewayFailure("login", ex); SetGatewayMessage(ExplainGatewayError(ex), true); }
     }
 
     private async Task RegisterFromGateway()

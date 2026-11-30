@@ -1732,10 +1732,25 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		await AccountAction(async () =>
 		{
 			account.Configure(ApiUrl);
-			account.Restore(null);
 			RememberMe = false;
+			var handoff = await LoginHandoff.TakeAsync();
+			account.Restore(handoff);
 			await vault.SaveAsync(null);
-			Status = "Для входа в аккаунт введите email и пароль. Автоматический вход с доверенного устройства не включён.";
+			if (handoff is null)
+			{
+				Status = "Для входа в аккаунт введите email и пароль. Автоматический вход с доверенного устройства не включён.";
+				return;
+			}
+			try
+			{
+				await LoadProfile();
+				Status = "Вход подтверждён через ASTAT Gateway.";
+			}
+			catch
+			{
+				account.Restore(null);
+				throw;
+			}
 		});
 	}
 

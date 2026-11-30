@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using AstatRadon.Infrastructure.Networking;
 
 internal sealed partial class Startup : Form
 {
@@ -128,6 +129,7 @@ internal sealed partial class Startup : Form
     private static void ClearLegacySession()
     {
         // Legacy launcher sessions predate explicit Device Trust. Never restore them.
+        LoginHandoff.ClearForNewLauncherStart();
         string sessionPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "session.dat");
         foreach (string path in new[] { sessionPath, sessionPath + ".tmp" })
         {
@@ -229,6 +231,7 @@ internal sealed partial class Startup : Form
             }
         } catch(Exception e) {
             if(IsDisposed) return;
+            LoginHandoff.ClearPending();
             if(gatewayVisible) {
                 Opacity=1; opening=false;
                 SetGatewayMessage("Клиент не удалось открыть: "+e.Message,true);

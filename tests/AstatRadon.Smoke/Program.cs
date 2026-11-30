@@ -41,11 +41,23 @@ var launcherSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Startup.cs"));
 var launcherGatewaySource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Gateway.cs"));
+var handoffSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "LoginHandoff.cs"));
+var shellSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "ViewModels", "ShellViewModel.cs"));
 Check(launcherSource.Contains("ClearLegacySession();", StringComparison.Ordinal) &&
       !launcherSource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal) &&
       !launcherGatewaySource.Contains("SaveGatewaySessionAsync", StringComparison.Ordinal) &&
       !launcherGatewaySource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal),
     "Windows launcher clears legacy auth and never saves or restores a session");
+Check(launcherGatewaySource.Contains("LoginHandoff.WriteAsync", StringComparison.Ordinal) &&
+      shellSource.Contains("LoginHandoff.TakeAsync", StringComparison.Ordinal) &&
+      handoffSource.Contains("ProtectedData.Protect", StringComparison.Ordinal) &&
+      handoffSource.Contains("ProtectedData.Unprotect", StringComparison.Ordinal) &&
+      handoffSource.Contains("MaximumAge", StringComparison.Ordinal) &&
+      handoffSource.Contains("File.Move(PathName, ClaimPath, overwrite: false)", StringComparison.Ordinal) &&
+      handoffSource.IndexOf("File.Delete(ClaimPath)", StringComparison.Ordinal) < handoffSource.IndexOf("ProtectedData.Unprotect", StringComparison.Ordinal),
+    "Gateway transfers one short-lived DPAPI session that Desktop consumes once");
 
 var directory = Directory.CreateTempSubdirectory("astatradon-smoke-");
 try
