@@ -245,6 +245,8 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       mainWindowSource.Contains("● Выполняется…", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var localInput = input.Text;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RunLocalArsenal(entry.Item2, localInput)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Копия не шифруется приложением", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Копии Evidence Vault хранятся локально", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Отменить выполнение", StringComparison.Ordinal) &&
       mainWindowSource.Contains("CancellationTokenSource(TimeSpan.FromMinutes(2))", StringComparison.Ordinal) &&
       mainWindowSource.Contains("arsenal:history-enabled", StringComparison.Ordinal) &&

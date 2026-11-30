@@ -723,7 +723,7 @@ public sealed class MainWindow : Window
     private async Task BuildInvestigationsAsync()
     {
         var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
-        Card("Локальная область исследований", "Кейсы и исследовательские заметки сохраняются только в локальной базе этого устройства.");
+        Card("Локальная область исследований", "Кейсы и исследовательские заметки сохраняются только в локальной базе этого устройства. Копии Evidence Vault хранятся локально в папке приложения и не шифруются приложением; учитывайте защиту учётной записи Windows и диска.");
         var search = new TextBox { PlaceholderText = "Поиск по локальным кейсам и заметкам", Text = pendingInvestigationSearch ?? "" };
         pendingInvestigationSearch = null;
         var list = new StackPanel { Spacing = 8 };
@@ -1977,7 +1977,7 @@ public sealed class MainWindow : Window
             ["source.verify"] = "Проверяет разрешённый публичный HTTPS-хост, TLS и выбранные заголовки; тело ответа не читается.",
             ["file.inspect"] = "Читает выбранный файл локально и показывает ограниченные метаданные; файл не загружается.",
             ["case.manager"] = "Открывает локальные дела и заметки в существующем хранилище приложения.",
-            ["evidence.vault"] = "Сохраняет локальные материалы дела в защищённом хранилище приложения.",
+            ["evidence.vault"] = "Сохраняет локальную копию материала и SHA-256 в папке приложения. Копия не шифруется приложением.",
             ["link.graph"] = "Строит локальный граф связей из объектов и ссылок материалов расследования.",
             ["timeline.local"] = "Формирует временную шкалу по датам, указанным исследователем.",
             ["entities.local"] = "Создаёт и связывает сущности локального исследования.",
