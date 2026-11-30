@@ -305,11 +305,6 @@ public sealed class MainWindow : Window
         return false;
     }
 
-    private void BuildComingSoon(string title, string text)
-    {
-        Card(title, text); Card("Статус", "Coming Soon · функция пока не подключена.");
-    }
-
     private async Task BuildReleasesAsync()
     {
         var currentVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
@@ -1797,15 +1792,37 @@ public sealed class MainWindow : Window
             ["Web Security"] = "#A78BFA", ["Digital Forensics"] = "#FBBF24", ["Threat Intelligence"] = "#F04438",
             ["Cryptography"] = "#32D583", ["System Security"] = "#94A3B8", ["Developer Utilities"] = "#22D3EE"
         };
-        var categoryAccent = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var categoryAccent = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
         var statusLabel = new TextBlock { Foreground = Brush("#32D583"), VerticalAlignment = VerticalAlignment.Center };
-        var selector = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 }; selector.Children.Add(category); selector.Children.Add(categoryAccent); selector.Children.Add(tool); selector.Children.Add(statusLabel); selector.Children.Add(viewFilter); body.Children.Add(selector);
+        category.Visibility = Visibility.Collapsed;
+        tool.Visibility = Visibility.Collapsed;
+        statusLabel.Visibility = Visibility.Collapsed;
+        var selector = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 }; selector.Children.Add(viewFilter); body.Children.Add(selector);
+        var categoryCards = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 10) };
+        body.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = categoryCards });
         var toolDescription = new TextBlock { Foreground = Brush("#A4A9B8"), TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(2, 2, 2, 8) }; body.Children.Add(toolDescription);
         var search = new TextBox { PlaceholderText = "Поиск по каталогу" }; body.Children.Add(search);
+        var toolCards = new StackPanel { Spacing = 8, Margin = new Thickness(0, 8, 0, 12) }; body.Children.Add(toolCards);
         var input = new TextBox { PlaceholderText = "Входные данные", AcceptsReturn = true, MinHeight = 90, TextWrapping = TextWrapping.Wrap }; body.Children.Add(input);
         var authorization = new CheckBox { Content = "Подтверждаю, что владею целью или имею явное разрешение на сетевую проверку", Foreground = Brush("#FBBF24"), Visibility = Visibility.Collapsed };
         body.Children.Add(authorization);
         var output = new TextBox { PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; body.Children.Add(output);
+        var resultActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 12) };
+        resultActions.Children.Add(Button("Копировать результат", () =>
+        {
+            if (string.IsNullOrWhiteSpace(output.Text)) { status.Text = "Пока нет результата для копирования."; return; }
+            var data = new DataPackage(); data.SetText(output.Text); Clipboard.SetContent(data); status.Text = "Результат скопирован.";
+        }));
+        resultActions.Children.Add(Button("Сохранить результат…", async () =>
+        {
+            if (string.IsNullOrWhiteSpace(output.Text)) { status.Text = "Пока нет результата для сохранения."; return; }
+            var picker = new FileSavePicker(); picker.SuggestedFileName = "astatradon-result"; picker.FileTypeChoices.Add("Текстовый файл", [".txt"]);
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+            await FileIO.WriteTextAsync(file, output.Text); status.Text = "Результат сохранён локально.";
+        }));
+        body.Children.Add(resultActions);
         Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");
         var urlhausReady = HasCredential(CredentialResource("URLhaus"));
         var threatFoxReady = HasCredential(CredentialResource("ThreatFox"));
@@ -1901,12 +1918,38 @@ public sealed class MainWindow : Window
             RefreshCatalog(); UpdateToolStatus();
         });
         selector.Children.Add(favoriteButton);
+        foreach (var item in categoryNames)
+        {
+            var categoryButton = Button(item.Label, () =>
+            {
+                var index = Array.FindIndex(categoryNames, c => c.Key == item.Key);
+                if (index >= 0) category.SelectedIndex = index;
+            });
+            categoryButton.MinWidth = 150;
+            categoryButton.Foreground = Brush(categoryColors.GetValueOrDefault(item.Key, "#94A3B8"));
+            categoryCards.Children.Add(categoryButton);
+        }
         void RefreshCatalog()
         {
             var items = catalog[SelectedCategoryKey()]
                 .Where(x => string.IsNullOrWhiteSpace(search.Text) || x.Label.Contains(search.Text, StringComparison.OrdinalIgnoreCase))
                 .Where(x => viewFilter.SelectedIndex switch { 1 => IsFavorite(x), 2 => recent.Contains(Key(x)) || recent.Contains(LegacyKey(x)), _ => true }).ToArray();
-            tool.Items.Clear(); foreach (var item in items) tool.Items.Add(new ComboBoxItem { Content = item.Label, Tag = item }); if (tool.Items.Count > 0) tool.SelectedIndex = 0;
+            tool.Items.Clear(); toolCards.Children.Clear();
+            foreach (var item in items)
+            {
+                tool.Items.Add(new ComboBoxItem { Content = item.Label, Tag = item });
+                var index = tool.Items.Count - 1;
+                var description = item.Id is null ? item.State : toolDescriptions.GetValueOrDefault(item.Id, "Операция в выбранной категории.");
+                var title = new TextBlock { Text = item.Label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#F5F7FA"), TextWrapping = TextWrapping.Wrap };
+                var detail = new TextBlock { Text = description, Foreground = Brush("#A4A9B8"), TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 4, 0, 6) };
+                var state = new TextBlock { Text = item.State, Foreground = Brush(item.State == "API Required" ? "#FBBF24" : "#32D583"), FontSize = 11 };
+                var content = new StackPanel { Spacing = 2 }; content.Children.Add(title); content.Children.Add(detail); content.Children.Add(state);
+                var card = new Button { Content = content, HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 76, Padding = new Thickness(12), Background = Brush("#15161C"), BorderBrush = Brush("#30313A"), BorderThickness = new Thickness(1), Tag = index };
+                card.Click += (_, _) => { tool.SelectedIndex = (int)card.Tag; UpdateToolStatus(); };
+                toolCards.Children.Add(card);
+            }
+            if (items.Length == 0) toolCards.Children.Add(new TextBlock { Text = "Инструменты не найдены. Измените поиск или фильтр.", Foreground = Brush("#9299AA"), Margin = new Thickness(4, 8, 4, 8) });
+            if (tool.Items.Count > 0) tool.SelectedIndex = 0;
         }
         void UpdateCategoryAccent()
         {
@@ -2045,7 +2088,6 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Ошибка: " + Safe(ex.Message); }
         }));
-        Card("Нужен API-ключ / Скоро", "Сетевые репутационные сервисы и функции без действующей интеграции не подменяются фиктивными результатами.");
     }
 
     private static string RunLocalArsenal(string operation, string input) => operation switch
