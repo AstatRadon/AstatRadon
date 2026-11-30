@@ -8,6 +8,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -1789,6 +1790,14 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 						return;
 					}
 					catch (HttpRequestException) { account.Restore(null); Status = "Сервер доверия недоступен. Проверьте соединение или войдите через Gateway."; return; }
+					catch (Exception ex) when (ex is CryptographicException or NotSupportedException)
+					{
+						account.Restore(null);
+						trustVault.Delete();
+						await store.SetSettingAsync("deviceTrustEnabled", "false");
+						Status = "Ключ доверенного устройства недоступен. Автоматический вход отключён; войдите через ASTAT Gateway.";
+						return;
+					}
 				}
 				Status = "Для входа в аккаунт введите email и пароль. Автоматический вход с доверенного устройства отключён.";
 				return;

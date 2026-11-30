@@ -2808,12 +2808,16 @@ try {
 
     private async Task AddDeviceTrustSettingsAsync()
     {
-        Card("ASTAT Device Trust", "По умолчанию отключено. При включении вход использует P-256 подпись устройства и одноразовый серверный токен. Закрытый ключ и токен защищены Windows DPAPI CurrentUser; SID передаётся только как псевдоним. IP в strict режиме сравнивается с адресом, который видит сервер. TPM-хранилище пока не используется.");
+        Card("ASTAT Device Trust", "По умолчанию отключено. При включении вход использует P-256 подпись устройства и одноразовый серверный токен. Windows пытается создать непереносимый ключ через TPM; если системный провайдер недоступен, ключ и токен защищаются DPAPI CurrentUser. SID передаётся только как псевдоним. IP в strict режиме сравнивается с адресом, который видит сервер.");
         var local=App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         bool enabled=await local.GetSettingAsync("deviceTrustEnabled")=="true";
         var state=new TextBlock{Text=enabled?"Автоматический вход включён":"Автоматический вход отключён",Foreground=Brush(enabled?"#32D583":"#929BAD"),Margin=new Thickness(0,4,0,8)};
         body.Children.Add(state);
         var storedCredential=await deviceTrustVault.LoadAsync();
+        if (storedCredential is not null)
+            Card("Защита ключа этого устройства", storedCredential.TpmProtected
+                ? "Закрытый P-256 ключ хранится в TPM и не экспортируется. Серверный токен дополнительно защищён DPAPI CurrentUser."
+                : "Ключ P-256 и серверный токен защищены DPAPI CurrentUser; аппаратный TPM-провайдер на момент регистрации был недоступен.");
         var strict=new CheckBox{Content="Строгая привязка к текущему IP (смена адреса потребует обычного входа)",IsChecked=storedCredential?.StrictIp??false,Foreground=Brush(UiTokens.Text),Margin=new Thickness(0,0,0,8)};
         body.Children.Add(strict);
         body.Children.Add(Button("Запомнить это устройство",async()=>

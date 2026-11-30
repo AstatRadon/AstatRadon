@@ -2,7 +2,9 @@ using AstatRadon.Application.Tools;
 using AstatRadon.Application.Authentication;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
+using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
+using System.Security.Cryptography;
 
 static void Check(bool passed, string test)
 {
@@ -14,6 +16,71 @@ static void Check(bool passed, string test)
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
+
+if (OperatingSystem.IsWindows())
+{
+    var keyVault = new DeviceTrustVault();
+    using var testDeviceKey = keyVault.CreateKeyPair();
+    try
+    {
+        if (keyVault.IsHardwareKey(testDeviceKey))
+        {
+            bool privateExportRejected = false;
+            try
+            {
+                byte[] exported = testDeviceKey.ExportPkcs8PrivateKey();
+                CryptographicOperations.ZeroMemory(exported);
+            }
+            catch (CryptographicException) { privateExportRejected = true; }
+            Check(privateExportRejected, "TPM device key is non-exportable");
+        }
+        else
+        {
+            byte[] privateKey = testDeviceKey.ExportPkcs8PrivateKey();
+            try { Check(privateKey.Length > 0, "DPAPI software device-key fallback remains usable without TPM"); }
+            finally { CryptographicOperations.ZeroMemory(privateKey); }
+        }
+    }
+    finally { keyVault.DeleteTemporaryKey(testDeviceKey); }
+
+    var fixtureDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-device-trust-smoke-" + Guid.NewGuid().ToString("N"));
+    var fixtureVault = new DeviceTrustVault(fixtureDirectory);
+    try
+    {
+        string? sidPseudonym = await fixtureVault.CreateSidPseudonymAsync();
+        Guid deviceId = Guid.NewGuid();
+        using (var signingKey = fixtureVault.CreateKeyPair())
+        {
+            await fixtureVault.SaveAsync(deviceId, "smoke-trust-token", signingKey, sidPseudonym, strictIp: true);
+            var storedCredential = await fixtureVault.LoadAsync();
+            Check(storedCredential is { TrustToken: "smoke-trust-token", StrictIp: true } &&
+                  storedCredential.DeviceId == deviceId &&
+                  storedCredential.TpmProtected == fixtureVault.IsHardwareKey(signingKey) &&
+                  (!storedCredential.TpmProtected || string.IsNullOrEmpty(storedCredential.PrivateKeyPkcs8)),
+                "Device Trust stores only TPM key metadata or DPAPI-protected software key material");
+
+            using var restoredKey = fixtureVault.OpenKey(storedCredential!);
+            using var verifier = ECDsa.Create();
+            verifier.ImportSubjectPublicKeyInfo(signingKey.ExportSubjectPublicKeyInfo(), out _);
+            byte[] proofData = System.Text.Encoding.UTF8.GetBytes("device-trust-roundtrip");
+            byte[] proof = restoredKey.SignData(proofData, HashAlgorithmName.SHA256);
+            Check(verifier.VerifyData(proofData, proof, HashAlgorithmName.SHA256), "Device Trust key survives protected save/load and can sign again");
+        }
+
+        fixtureVault.Delete();
+        Check(await fixtureVault.LoadAsync() is null, "Device Trust revoke removes the protected local credential");
+    }
+    finally
+    {
+        fixtureVault.Delete();
+        foreach (var fileName in new[] { "install-id.txt", "install-id.txt.tmp", "device-trust.dat", "device-trust.dat.tmp" })
+        {
+            var fixtureFile = Path.Combine(fixtureDirectory, fileName);
+            if (File.Exists(fixtureFile)) File.Delete(fixtureFile);
+        }
+        if (Directory.Exists(fixtureDirectory)) Directory.Delete(fixtureDirectory);
+    }
+}
 
 var model = new ToolViewModel
 {
@@ -81,6 +148,17 @@ Check(shellSource.Contains("GetSettingAsync(\"deviceTrustEnabled\") == \"true\""
       mainWindowSource.Contains("RestoreAccountAsync(PromptTrustedDeviceSecondFactorAsync)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("PromptTrustedDeviceSecondFactorAsync", StringComparison.Ordinal),
     "Trusted startup is explicit opt-in, uses DPAPI device proof, and prompts for MFA without storing the entered code");
+Check(trustVaultSource.Contains("CngProvider.MicrosoftPlatformCryptoProvider", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("CngExportPolicies.None", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("OpenKey(DeviceCredential credential)", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("DeleteStoredTpmKey()", StringComparison.Ordinal) &&
+      accountClientSource.Contains("vault.OpenKey(credential)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("storedCredential.TpmProtected", StringComparison.Ordinal),
+    "Device Trust uses a non-exportable TPM key when available, DPAPI fallback otherwise, and removes local hardware keys on revoke");
+Check(shellSource.Contains("catch (Exception ex) when (ex is CryptographicException or NotSupportedException)", StringComparison.Ordinal) &&
+      shellSource.Contains("Ключ доверенного устройства недоступен. Автоматический вход отключён", StringComparison.Ordinal) &&
+      shellSource.Contains("await store.SetSettingAsync(\"deviceTrustEnabled\", \"false\")", StringComparison.Ordinal),
+    "Unavailable or migrated hardware keys clear Device Trust and return startup to password sign-in");
 Check(mainWindowSource.Contains("ui:navigation-collapsed", StringComparison.Ordinal) &&
       mainWindowSource.Contains("VerticalScrollBarVisibility = ScrollBarVisibility.Auto", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(navigationToggle", StringComparison.Ordinal) &&

@@ -127,13 +127,21 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		var challenge=await challengeResponse.Content.ReadFromJsonAsync<DeviceTrustChallenge>(ct)??throw new InvalidDataException("Пустой ответ проверки устройства.");
 		byte[] nonce=FromBase64Url(challenge.Challenge);
 		using var key=vault.CreateKeyPair();
-		var proof=Convert.ToBase64String(key.SignData(nonce,HashAlgorithmName.SHA256));
-		var request=new{challengeId=challenge.ChallengeId,password,publicKeySpki=Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()),signature=proof,name=deviceName,operatingSystem=Environment.OSVersion.VersionString,appVersion="0.5.0",strictIp,sidPseudonym=sid,installationId=installId};
-		using var response=await AuthorizedAsync(HttpMethod.Post,"account/device-trust/enroll",JsonContent.Create(request),ct);
-		var result=await response.Content.ReadFromJsonAsync<DeviceTrustEnrollment>(ct)??throw new InvalidDataException("Пустой ответ регистрации устройства.");
-		try{await vault.SaveAsync(result.DeviceId,result.TrustToken,key,sid,strictIp,ct);}
-		catch{try{using var revoke=await AuthorizedAsync(HttpMethod.Post,"account/device-trust/revoke",JsonContent.Create(new{deviceId=result.DeviceId,password}),ct);}catch{}throw;}
-		return result.DeviceId;
+		try
+		{
+			var proof=Convert.ToBase64String(key.SignData(nonce,HashAlgorithmName.SHA256));
+			var request=new{challengeId=challenge.ChallengeId,password,publicKeySpki=Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()),signature=proof,name=deviceName,operatingSystem=Environment.OSVersion.VersionString,appVersion="0.5.0",strictIp,sidPseudonym=sid,installationId=installId};
+			using var response=await AuthorizedAsync(HttpMethod.Post,"account/device-trust/enroll",JsonContent.Create(request),ct);
+			var result=await response.Content.ReadFromJsonAsync<DeviceTrustEnrollment>(ct)??throw new InvalidDataException("Пустой ответ регистрации устройства.");
+			try{await vault.SaveAsync(result.DeviceId,result.TrustToken,key,sid,strictIp,ct);}
+			catch{try{using var revoke=await AuthorizedAsync(HttpMethod.Post,"account/device-trust/revoke",JsonContent.Create(new{deviceId=result.DeviceId,password}),ct);}catch{}throw;}
+			return result.DeviceId;
+		}
+		catch
+		{
+			vault.DeleteTemporaryKey(key);
+			throw;
+		}
 	}
 
 	[SupportedOSPlatform("windows")]
@@ -143,17 +151,16 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		var installId=await vault.GetInstallIdAsync(ct);var currentSid=await vault.CreateSidPseudonymAsync(ct);
 		var challenge=await PostPublicAsync<DeviceTrustChallenge>("auth/device/challenge",new{deviceId=credential.DeviceId,trustToken=credential.TrustToken,sidPseudonym=currentSid,installationId=installId},ct);
 		byte[] nonce=FromBase64Url(challenge.Challenge);string canonical=challenge.ChallengeId.ToString("N")+":"+challenge.Challenge;
-		byte[] privateBytes=Convert.FromBase64String(credential.PrivateKeyPkcs8);
+		using var key=vault.OpenKey(credential);
 		try
 		{
-			using var key=ECDsa.Create();key.ImportPkcs8PrivateKey(privateBytes,out _);
 			var signature=Convert.ToBase64String(key.SignData(Encoding.UTF8.GetBytes(canonical),HashAlgorithmName.SHA256));
 			var result=await PostPublicAsync<DeviceTrustLoginResponse>("auth/device/login",new{challengeId=challenge.ChallengeId,deviceId=credential.DeviceId,trustToken=credential.TrustToken,signature,totpCode,sidPseudonym=currentSid,installationId=installId},ct);
 			var session=new SessionResponse(result.AccessToken,result.RefreshToken,result.ExpiresAt);Session=session;
 			await vault.SaveAsync(credential.DeviceId,result.TrustToken,key,currentSid,credential.StrictIp,ct);
 			return session;
 		}
-		finally{CryptographicOperations.ZeroMemory(privateBytes);CryptographicOperations.ZeroMemory(nonce);}
+		finally{CryptographicOperations.ZeroMemory(nonce);}
 	}
 
 	public async Task<IReadOnlyList<TrustedDeviceInfo>> TrustedDevicesAsync(CancellationToken ct=default)

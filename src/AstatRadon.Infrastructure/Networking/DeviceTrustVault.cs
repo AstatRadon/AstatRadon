@@ -10,19 +10,27 @@ namespace AstatRadon.Infrastructure.Networking;
 [SupportedOSPlatform("windows")]
 public sealed class DeviceTrustVault
 {
-    private static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon");
-    private static readonly string CredentialPath = Path.Combine(Root, "device-trust.dat");
-    private static readonly string InstallIdPath = Path.Combine(Root, "install-id.txt");
+    private readonly string root;
+    private readonly string credentialPath;
+    private readonly string installIdPath;
+    private const string TpmKeyPrefix = "AstatRadon-Tpm-";
+
+    public DeviceTrustVault(string? storageDirectory = null)
+    {
+        root = Path.GetFullPath(storageDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon"));
+        credentialPath = Path.Combine(root, "device-trust.dat");
+        installIdPath = Path.Combine(root, "install-id.txt");
+    }
 
     public async Task<string> GetInstallIdAsync(CancellationToken cancellationToken = default)
     {
-        Directory.CreateDirectory(Root);
-        if (File.Exists(InstallIdPath) && Guid.TryParseExact(await File.ReadAllTextAsync(InstallIdPath, cancellationToken), "N", out var existing))
+        Directory.CreateDirectory(root);
+        if (File.Exists(installIdPath) && Guid.TryParseExact(await File.ReadAllTextAsync(installIdPath, cancellationToken), "N", out var existing))
             return existing.ToString("N");
         var installId = Guid.NewGuid().ToString("N");
-        var temporary = InstallIdPath + ".tmp";
+        var temporary = installIdPath + ".tmp";
         await File.WriteAllTextAsync(temporary, installId, cancellationToken);
-        File.Move(temporary, InstallIdPath, overwrite: true);
+        File.Move(temporary, installIdPath, overwrite: true);
         return installId;
     }
 
@@ -37,32 +45,114 @@ public sealed class DeviceTrustVault
         finally { CryptographicOperations.ZeroMemory(key); CryptographicOperations.ZeroMemory(data); }
     }
 
-    public ECDsa CreateKeyPair() => ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    public ECDsa CreateKeyPair()
+    {
+        var keyName = TpmKeyPrefix + Guid.NewGuid().ToString("N");
+        CngKey? generatedKey = null;
+        try
+        {
+            var parameters = new CngKeyCreationParameters
+            {
+                Provider = CngProvider.MicrosoftPlatformCryptoProvider,
+                KeyUsage = CngKeyUsages.Signing,
+                ExportPolicy = CngExportPolicies.None
+            };
+            generatedKey = CngKey.Create(CngAlgorithm.ECDsaP256, keyName, parameters);
+            var keyPair = new ECDsaCng(generatedKey);
+            generatedKey = null;
+            return keyPair;
+        }
+        catch (Exception ex) when (ex is CryptographicException or PlatformNotSupportedException or NotSupportedException or ArgumentException)
+        {
+            if (generatedKey is not null)
+            {
+                try { generatedKey.Delete(); } catch (CryptographicException) { }
+                generatedKey.Dispose();
+            }
+            // Some Windows devices have no usable TPM or Platform Crypto Provider.
+            // The caller persists this fallback only after CurrentUser DPAPI protection.
+            return ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        }
+    }
+
+    public ECDsa OpenKey(DeviceCredential credential)
+    {
+        ArgumentNullException.ThrowIfNull(credential);
+        if (credential.TpmProtected)
+        {
+            if (string.IsNullOrWhiteSpace(credential.TpmKeyName) || !credential.TpmKeyName.StartsWith(TpmKeyPrefix, StringComparison.Ordinal))
+                throw new CryptographicException("Имя TPM-ключа устройства недействительно.");
+            return new ECDsaCng(CngKey.Open(credential.TpmKeyName, CngProvider.MicrosoftPlatformCryptoProvider));
+        }
+
+        if (string.IsNullOrWhiteSpace(credential.PrivateKeyPkcs8))
+            throw new CryptographicException("Закрытый ключ устройства отсутствует.");
+        byte[] privateKey = Convert.FromBase64String(credential.PrivateKeyPkcs8);
+        try
+        {
+            var key = ECDsa.Create();
+            try
+            {
+                key.ImportPkcs8PrivateKey(privateKey, out _);
+                return key;
+            }
+            catch
+            {
+                key.Dispose();
+                throw;
+            }
+        }
+        finally { CryptographicOperations.ZeroMemory(privateKey); }
+    }
+
+    public void DeleteTemporaryKey(ECDsa key)
+    {
+        if (key is ECDsaCng cng && IsTpmProvider(cng.Key) && cng.Key.KeyName is { } keyName)
+            TryDeleteTpmKey(keyName);
+    }
+
+    public bool IsHardwareKey(ECDsa key) => key is ECDsaCng cng && IsTpmProvider(cng.Key);
 
     public async Task SaveAsync(Guid deviceId, string trustToken, ECDsa privateKey, string? sidPseudonym, bool strictIp, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(trustToken);
-        byte[] privateKeyBytes = privateKey.ExportPkcs8PrivateKey();
-        byte[] plain = JsonSerializer.SerializeToUtf8Bytes(new DeviceCredential(deviceId, trustToken, Convert.ToBase64String(privateKeyBytes), sidPseudonym, strictIp));
+        ArgumentNullException.ThrowIfNull(privateKey);
+        bool tpmProtected = IsHardwareKey(privateKey);
+        byte[] privateKeyBytes = tpmProtected ? [] : privateKey.ExportPkcs8PrivateKey();
+        string? tpmKeyName = tpmProtected ? ((ECDsaCng)privateKey).Key.KeyName : null;
+        byte[]? plain = null;
         try
         {
-            Directory.CreateDirectory(Root);
-            byte[] protectedBytes = ProtectedData.Protect(plain, null, DataProtectionScope.CurrentUser);
+            plain = JsonSerializer.SerializeToUtf8Bytes(new DeviceCredential(deviceId, trustToken, Convert.ToBase64String(privateKeyBytes), sidPseudonym, strictIp, tpmKeyName, tpmProtected));
+            Directory.CreateDirectory(root);
+            var temporary = credentialPath + ".tmp";
             try
             {
-                var temporary = CredentialPath + ".tmp";
-                await File.WriteAllBytesAsync(temporary, protectedBytes, cancellationToken);
-                File.Move(temporary, CredentialPath, overwrite: true);
+                byte[] protectedBytes = ProtectedData.Protect(plain, null, DataProtectionScope.CurrentUser);
+                try
+                {
+                    await File.WriteAllBytesAsync(temporary, protectedBytes, cancellationToken);
+                    File.Move(temporary, credentialPath, overwrite: true);
+                }
+                finally { CryptographicOperations.ZeroMemory(protectedBytes); }
             }
-            finally { CryptographicOperations.ZeroMemory(protectedBytes); }
+            catch
+            {
+                try { if (File.Exists(temporary)) File.Delete(temporary); } catch (IOException) { }
+                throw;
+            }
         }
-        finally { CryptographicOperations.ZeroMemory(privateKeyBytes); CryptographicOperations.ZeroMemory(plain); }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(privateKeyBytes);
+            if (plain is not null) CryptographicOperations.ZeroMemory(plain);
+        }
     }
 
     public async Task<DeviceCredential?> LoadAsync(CancellationToken cancellationToken = default)
     {
-        if (!File.Exists(CredentialPath)) return null;
-        byte[] protectedBytes = await File.ReadAllBytesAsync(CredentialPath, cancellationToken);
+        if (!File.Exists(credentialPath)) return null;
+        byte[] protectedBytes = await File.ReadAllBytesAsync(credentialPath, cancellationToken);
         byte[] plain;
         try { plain = ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.CurrentUser); }
         catch (CryptographicException) { Delete(); return null; }
@@ -74,11 +164,48 @@ public sealed class DeviceTrustVault
 
     public void Delete()
     {
-        try { if (File.Exists(CredentialPath)) File.Delete(CredentialPath); } catch (IOException) { }
-        try { if (File.Exists(CredentialPath + ".tmp")) File.Delete(CredentialPath + ".tmp"); } catch (IOException) { }
+        DeleteStoredTpmKey();
+        try { if (File.Exists(credentialPath)) File.Delete(credentialPath); } catch (IOException) { }
+        try { if (File.Exists(credentialPath + ".tmp")) File.Delete(credentialPath + ".tmp"); } catch (IOException) { }
+    }
+
+    private void DeleteStoredTpmKey()
+    {
+        if (!File.Exists(credentialPath)) return;
+        byte[]? protectedBytes = null;
+        byte[]? plain = null;
+        try
+        {
+            protectedBytes = File.ReadAllBytes(credentialPath);
+            plain = ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.CurrentUser);
+            var credential = JsonSerializer.Deserialize<DeviceCredential>(plain);
+            if (credential is { TpmProtected: true, TpmKeyName: { } keyName } && keyName.StartsWith(TpmKeyPrefix, StringComparison.Ordinal))
+                TryDeleteTpmKey(keyName);
+        }
+        catch (Exception ex) when (ex is IOException or CryptographicException or JsonException or UnauthorizedAccessException) { }
+        finally
+        {
+            if (protectedBytes is not null) CryptographicOperations.ZeroMemory(protectedBytes);
+            if (plain is not null) CryptographicOperations.ZeroMemory(plain);
+        }
+    }
+
+    private static bool IsTpmProvider(CngKey key) =>
+        StringComparer.OrdinalIgnoreCase.Equals(key.Provider?.Provider, CngProvider.MicrosoftPlatformCryptoProvider.Provider) &&
+        key.KeyName?.StartsWith(TpmKeyPrefix, StringComparison.Ordinal) == true;
+
+    private static void TryDeleteTpmKey(string keyName)
+    {
+        try
+        {
+            if (!keyName.StartsWith(TpmKeyPrefix, StringComparison.Ordinal)) return;
+            using var key = CngKey.Open(keyName, CngProvider.MicrosoftPlatformCryptoProvider);
+            key.Delete();
+        }
+        catch (Exception ex) when (ex is CryptographicException or PlatformNotSupportedException or NotSupportedException or UnauthorizedAccessException) { }
     }
 
     public static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    public sealed record DeviceCredential(Guid DeviceId, string TrustToken, string PrivateKeyPkcs8, string? SidPseudonym, bool StrictIp);
+    public sealed record DeviceCredential(Guid DeviceId, string TrustToken, string PrivateKeyPkcs8, string? SidPseudonym, bool StrictIp, string? TpmKeyName = null, bool TpmProtected = false);
 }
