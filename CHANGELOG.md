@@ -6,6 +6,11 @@
 - Website candidate archive: `artifacts/AstatRadon-Website-0.4.74-exif-candidate.zip` (SHA-256 `30D0800DC6C5D8D2D00ABC1CDFA53DCD5EFB618ADAD16CE5DCE638B944C9B735`). Existing Desktop release metadata/download remain at 0.4.74.
 - Source mirrored to the server's static workspace directory. No tests/runtime checks or production update.
 
+### Follow-up · Metadata Inspector integration · 0.4.74-exif2
+
+- The general browser Metadata Inspector now includes the local JPEG EXIF summary as well as file metadata. Non-JPEG files retain the existing file metadata output.
+- Superseding website candidate: `artifacts/AstatRadon-Website-0.4.74-exif2-candidate.zip` (SHA-256 `1F50596DA35F36BA98DA3C0122ABE91716E027BFD41E35A338CE0D4C647BD021`). The earlier `exif` archive is retained as a prior candidate.
+
 ## 2026-11-30 · Scheduled maintenance visibility · 0.4.63 local only
 
 - Public System Status now separates future, unresolved `Maintenance` records from the recent incident journal and sorts planned work by start time. Owner Control Center labels upcoming items, explains how to schedule them, and provides an audited cancellation action using the existing endpoint/schema.
