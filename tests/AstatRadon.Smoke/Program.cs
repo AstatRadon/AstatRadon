@@ -113,6 +113,12 @@ Check(mainWindowSource.Contains("customLinks.Text.Split", StringComparison.Ordin
       communityEndpointsSource.Contains("show(\"customLinks\")", StringComparison.Ordinal) &&
       communityEndpointsSource.Contains("custom_links=COALESCE", StringComparison.Ordinal),
     "Profile links are owner-editable, HTTPS-only, privacy-gated, and preserved for older clients");
+Check(mainWindowSource.Contains("p.CourseCount is int courseCount", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("p.CtfCount is int ctfCount", StringComparison.Ordinal) &&
+      communityClientSource.Contains("int? CourseCount", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("academy_completions WHERE account=$1", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("academy_ctf_completions WHERE account=$1", StringComparison.Ordinal),
+    "Public Identity shows server-backed Academy and CTF progress only under activity privacy");
 var serverSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
 Check(serverSource.Contains("new AccountCapabilities(", StringComparison.Ordinal) &&

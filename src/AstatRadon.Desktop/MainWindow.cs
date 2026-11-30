@@ -1527,6 +1527,12 @@ public sealed class MainWindow : Window
                 Card("Публичная активность форума", $"Владелец профиля разрешил показывать последние {p.Activity.Length} активных тем и ответов.");
                 foreach (var item in p.Activity.Take(20)) Card($"{item.Kind} · {item.Category} · {item.CreatedAt.ToLocalTime():d}", item.Title);
             }
+            if (p.CourseCount is int courseCount && p.CtfCount is int ctfCount)
+            {
+                Card("Академия и CTF", $"Завершено курсов: {courseCount} · решено заданий CTF: {ctfCount}");
+                if (p.CompletedCourses is { Length: > 0 }) Card("Последние курсы", string.Join(" · ", p.CompletedCourses));
+                if (p.CtfCompletions is { Length: > 0 }) Card("Последние CTF-задания", string.Join(" · ", p.CtfCompletions));
+            }
             body.Children.Add(Button("Копировать ASTAT ID", () => { var data = new DataPackage(); data.SetText(astatId); Clipboard.SetContent(data); status.Text = "ASTAT ID скопирован"; }));
             if (!string.IsNullOrWhiteSpace(p.Specialization)) Card("Специализация", p.Specialization);
             if (!string.IsNullOrWhiteSpace(p.About)) Card("О себе", p.About);

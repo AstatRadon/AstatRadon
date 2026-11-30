@@ -438,9 +438,26 @@ internal static class CommunityEndpoints
                 using var links=JsonDocument.Parse(linksJson);
                 customLinks=links.RootElement.ValueKind==JsonValueKind.Array?links.RootElement.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String&&Uri.TryCreate(x.GetString(),UriKind.Absolute,out var linkUri)&&linkUri.Scheme==Uri.UriSchemeHttps&&string.IsNullOrEmpty(linkUri.UserInfo)).Select(x=>x.GetString()!).Take(5).ToArray():[];
             }
-            object? activity=null;
+            object? activity=null;int? courseCount=null,ctfCount=null;string[]? completedCourses=null,ctfCompletions=null;
             if(show("activity"))
             {
+                await using(var progressCmd=db.CreateCommand("""
+                    SELECT (SELECT count(*)::int FROM astatradon.academy_completions WHERE account=$1),
+                           (SELECT count(*)::int FROM astatradon.academy_ctf_completions WHERE account=$1),
+                           COALESCE((SELECT jsonb_agg(course ORDER BY completed_at DESC) FROM (SELECT course,completed_at FROM astatradon.academy_completions WHERE account=$1 ORDER BY completed_at DESC LIMIT 10) recent_courses),'[]'::jsonb),
+                           COALESCE((SELECT jsonb_agg(challenge ORDER BY completed_at DESC) FROM (SELECT challenge,completed_at FROM astatradon.academy_ctf_completions WHERE account=$1 ORDER BY completed_at DESC LIMIT 10) recent_ctf),'[]'::jsonb)
+                    """))
+                {
+                    progressCmd.Parameters.AddWithValue(profileId);
+                    await using var progressReader=await progressCmd.ExecuteReaderAsync(ct);
+                    if(await progressReader.ReadAsync(ct))
+                    {
+                        courseCount=progressReader.GetInt32(0);ctfCount=progressReader.GetInt32(1);
+                        using var coursesJson=JsonDocument.Parse(progressReader.GetString(2));using var ctfJson=JsonDocument.Parse(progressReader.GetString(3));
+                        completedCourses=coursesJson.RootElement.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String).Select(x=>x.GetString()!).ToArray();
+                        ctfCompletions=ctfJson.RootElement.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String).Select(x=>x.GetString()!).ToArray();
+                    }
+                }
                 await using var activityCmd=db.CreateCommand("""
                     SELECT kind,title,category,created_at,topic_id FROM (
                         SELECT 'Тема'::text AS kind,t.title,t.category,t.created_at,t.id AS topic_id
@@ -467,7 +484,7 @@ internal static class CommunityEndpoints
                     featured=selected.RootElement.ValueKind==JsonValueKind.Array?selected.RootElement.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String&&earnedCodes.Contains(x.GetString()!)).Select(x=>x.GetString()!).Distinct(StringComparer.Ordinal).Take(3).ToArray():[];
                 }
             }
-            return Results.Ok(new {username=publicName,astatId,role,createdAt,displayName,about,specialization,skills,languages,operatingSystems=systems,interests,github,experience,customLinks,avatarData=avatar,visibility=publicVisibility,bannerData=banner,xp=publicXp,level=publicLevel,rank=publicLevel is int level?RankForLevel(level):null,achievements=canViewAchievements?publicAchievements:null,featuredAchievements=featured,activity});
+            return Results.Ok(new {username=publicName,astatId,role,createdAt,displayName,about,specialization,skills,languages,operatingSystems=systems,interests,github,experience,customLinks,avatarData=avatar,visibility=publicVisibility,bannerData=banner,xp=publicXp,level=publicLevel,rank=publicLevel is int level?RankForLevel(level):null,achievements=canViewAchievements?publicAchievements:null,featuredAchievements=featured,courseCount,ctfCount,completedCourses,ctfCompletions,activity});
         });
         app.MapGet("/dispatch/public",async(CancellationToken ct)=>
         {
