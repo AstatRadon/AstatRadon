@@ -7,11 +7,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AstatRadon.Application.Authentication;
 using AstatRadon.Core.Models;
 
 namespace AstatRadon.Infrastructure.Networking;
 
-public sealed class AccountClient(HttpClient client)
+public sealed class AccountClient(HttpClient client) : IAccountGateway
 {
 	private string deviceId = "";
 
@@ -155,6 +156,77 @@ public sealed class AccountClient(HttpClient client)
 		return await response.Content.ReadFromJsonAsync<ProfileResponse>(ct);
 	}
 
+	public Task<HttpResponseMessage> SendAuthorizedAsync(HttpMethod method, string relativePath, HttpContent? content = null, CancellationToken ct = default)
+	{
+		if (string.IsNullOrWhiteSpace(relativePath) || relativePath.StartsWith('/') ||
+			Uri.TryCreate(relativePath, UriKind.Absolute, out _) || relativePath.Contains("..", StringComparison.Ordinal) ||
+			relativePath.Contains('\\'))
+		{
+			throw new ArgumentException("Укажите относительный путь API.", nameof(relativePath));
+		}
+		return AuthorizedAsync(method, relativePath, content, ct);
+	}
+
+	public async Task<T> GetPublicAsync<T>(string relativePath, CancellationToken ct = default)
+	{
+		if (string.IsNullOrWhiteSpace(relativePath) || relativePath.StartsWith('/') ||
+			Uri.TryCreate(relativePath, UriKind.Absolute, out _) || relativePath.Contains("..", StringComparison.Ordinal) ||
+			relativePath.Contains('\\'))
+		{
+			throw new ArgumentException("Укажите относительный путь API.", nameof(relativePath));
+		}
+
+		using var response = await client.GetAsync(CreateRequestUri(relativePath), ct);
+		await CheckAsync(response, ct);
+		return await response.Content.ReadFromJsonAsync<T>(ct) ?? throw new InvalidDataException("Пустой ответ публичного API.");
+	}
+
+	public async Task<T> PostPublicAsync<T>(string relativePath, object payload, CancellationToken ct = default)
+	{
+		if (string.IsNullOrWhiteSpace(relativePath) || relativePath.StartsWith('/') ||
+			Uri.TryCreate(relativePath, UriKind.Absolute, out _) || relativePath.Contains("..", StringComparison.Ordinal) ||
+			relativePath.Contains('\\'))
+		{
+			throw new ArgumentException("Укажите относительный путь API.", nameof(relativePath));
+		}
+
+		using var response = await client.PostAsJsonAsync(CreateRequestUri(relativePath), payload, ct);
+		await CheckAsync(response, ct);
+		return await response.Content.ReadFromJsonAsync<T>(ct) ?? throw new InvalidDataException("Пустой ответ публичного API.");
+	}
+
+	public Task<HttpResponseMessage> SendAuthorizedStreamingAsync(HttpMethod method, string relativePath, CancellationToken ct = default)
+	{
+		if (string.IsNullOrWhiteSpace(relativePath) || relativePath.StartsWith('/') ||
+			Uri.TryCreate(relativePath, UriKind.Absolute, out _) || relativePath.Contains("..", StringComparison.Ordinal) ||
+		relativePath.Contains('\\'))
+		{
+			throw new ArgumentException("Укажите относительный путь API.", nameof(relativePath));
+		}
+		return AuthorizedAsync(method, relativePath, null, ct, HttpCompletionOption.ResponseHeadersRead);
+	}
+
+	public async Task<PlatformSettingsResponse?> GetPlatformSettingsAsync(CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await client.GetAsync(CreateRequestUri("platform/settings"), ct);
+		response.EnsureSuccessStatusCode();
+		return await response.Content.ReadFromJsonAsync<PlatformSettingsResponse>(ct);
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetPublicReleasesAsync(CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await client.GetAsync(CreateRequestUri("releases"), ct);
+		response.EnsureSuccessStatusCode();
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task UpdatePlatformSettingsAsync(PlatformSettingsRequest settings, CancellationToken ct = default(CancellationToken))
+	{
+		using (await AuthorizedAsync(HttpMethod.Put, "account/admin/platform-settings", JsonContent.Create(settings), ct))
+		{
+		}
+	}
+
 	public async Task<IReadOnlyList<AdminUserInfo>> SearchUsersAsync(string query, CancellationToken ct = default(CancellationToken))
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/users?query=" + Uri.EscapeDataString(query), null, ct);
@@ -176,11 +248,18 @@ public sealed class AccountClient(HttpClient client)
 
 	public async Task<AdminUserInfo> ModerateUserAsync(ModerationRequest request, CancellationToken ct = default(CancellationToken))
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, "account/admin/moderation", JsonContent.Create(request), ct);
-		return await response.Content.ReadFromJsonAsync<AdminUserInfo>(ct);
+		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/moderation", JsonContent.Create(request), ct))
+		{
+		}
+		IReadOnlyList<AdminUserInfo> users = await SearchUsersAsync(request.UserName, ct);
+		foreach (AdminUserInfo user in users)
+		{
+			if (string.Equals(user.UserName, request.UserName, StringComparison.OrdinalIgnoreCase)) return user;
+		}
+		throw new InvalidOperationException("Учетная запись обновлена, но не вернулась из поиска.");
 	}
 
-	private async Task<HttpResponseMessage> AuthorizedAsync(HttpMethod method, string path, HttpContent? content, CancellationToken ct)
+	private async Task<HttpResponseMessage> AuthorizedAsync(HttpMethod method, string path, HttpContent? content, CancellationToken ct, HttpCompletionOption completionOption = HttpCompletionOption.ResponseContentRead)
 	{
 		using HttpRequestMessage request = new HttpRequestMessage(method, CreateRequestUri(path))
 		{
@@ -195,7 +274,7 @@ public sealed class AccountClient(HttpClient client)
 			await RefreshAsync(ct);
 		}
 		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Session.AccessToken);
-		HttpResponseMessage response = await client.SendAsync(request, ct);
+		HttpResponseMessage response = await client.SendAsync(request, completionOption, ct);
 		try
 		{
 			await CheckAsync(response, ct);
@@ -238,6 +317,7 @@ public sealed class AccountClient(HttpClient client)
 		{
 			HttpStatusCode.Unauthorized => "Вход не выполнен. Проверьте данные и подтверждение почты.", 
 			HttpStatusCode.Forbidden => "Недостаточно прав для этого действия.", 
+		HttpStatusCode.NotFound => "Сервер вернул HTTP 404: маршрут API не найден. Проверьте адрес API в настройках; для AstatRadon используется https://astatradon.online/.",
 			HttpStatusCode.TooManyRequests => "Слишком много запросов. Повторите позже.", 
 			HttpStatusCode.ServiceUnavailable => "Сервис временно недоступен или не настроен.", 
 			_ => "Не удалось выполнить запрос. Проверьте введённые данные.", 

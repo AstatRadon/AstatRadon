@@ -9,5 +9,15 @@
 | POST | account/rename, account/change-password, account/change-email, account/delete |
 | POST | account/revoke-session, account/revoke-all |
 | POST | account/admin/roles, account/admin/profile/rename, account/admin/moderation |
+| GET | account/admin/overview, account/admin/users?query=…, account/admin/audit, account/admin/history?userName=… |
+| POST | account/admin/moderation, account/admin/reset, account/admin/delete |
+| GET | platform/settings — безопасное чтение официальных контактов |
+| PUT | account/admin/platform-settings — изменение только Owner |
+| GET | /control/ — закрытая административная панель; /health — проверка API и PostgreSQL |
+| POST | auth/reset — одноразовый сброс пароля по ссылке и коду из почты |
+
+Административные API повторно проверяют сессию и роль в PostgreSQL. Ролевые действия доступны только Admin/Owner; Moderator ограничен модерацией обычных пользователей. Удаление аккаунта требует точного username и причины, а данные анонимизируются с сохранением постоянного ASTAT ID и истории аудита. Секреты и сбросные коды не возвращаются в административный API.
+
+Публичные контакты хранятся в singleton-строке `astatradon.platform_settings`. Пустые поля означают «Не указано». GitHub URL допускает только HTTPS `github.com/{owner}/{repo}`, веб-сайт — HTTPS без userinfo, email проверяется через общую валидацию аккаунтов. Изменение пишет в аудит имена полей, не сохраняя старые/новые значения в причине.
 
 Подтверждение email и сброс пароля по данным оригинального README выполняются на HTTPS-страницах сервера. Реальное поведение прежнего сервера не проверено.

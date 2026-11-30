@@ -1,0 +1,235 @@
+param([int]$Port=17043)
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot
+$services=Join-Path $root '.tools/services'
+$credential=Import-Clixml (Join-Path $services 'local-pg.xml')
+$password=$credential.GetNetworkCredential().Password
+$env:PGPASSWORD=$password
+$psql=Join-Path $services 'pgsql/bin/psql.exe'
+$serverDll=Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'
+$connection="Host=127.0.0.1;Port=55432;Database=postgres;Username=astat_dev;Password=$password"
+$env:ConnectionStrings__Accounts=$connection
+$env:ASPNETCORE_URLS="https://localhost:$Port"
+$env:PublicOrigin=$env:ASPNETCORE_URLS
+$env:ASPNETCORE_ENVIRONMENT='Development'
+$env:Smtp__Host='127.0.0.1';$env:Smtp__Port='11025';$env:Smtp__From='AstatRadon <test@localhost.test>'
+$env:Smtp__Username='';$env:Smtp__Password=''
+$env:RateLimit__RequestsPerMinute='120'
+$api=$null;$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString()
+$suffix=[guid]::NewGuid().ToString('N').Substring(0,10)
+$username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test'
+$rng=[Security.Cryptography.RandomNumberGenerator]::Create()
+$accessBytes=New-Object byte[] 32;$refreshBytes=New-Object byte[] 32;$otherAccessBytes=New-Object byte[] 32;$otherRefreshBytes=New-Object byte[] 32
+$rng.GetBytes($accessBytes);$rng.GetBytes($refreshBytes);$rng.GetBytes($otherAccessBytes);$rng.GetBytes($otherRefreshBytes);$rng.Dispose()
+$access=[Convert]::ToBase64String($accessBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+$refresh=[Convert]::ToBase64String($refreshBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+$otherAccess=[Convert]::ToBase64String($otherAccessBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+$otherRefresh=[Convert]::ToBase64String($otherRefreshBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+$sha=[Security.Cryptography.SHA256]::Create()
+$accessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($access)))).Replace('-','')
+$refreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($refresh)))).Replace('-','')
+$otherAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherAccess)))).Replace('-','')
+$otherRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherRefresh)))).Replace('-','')
+$sha.Dispose()
+$seed=@"
+INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','integration-fixture',true);
+INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day');
+INSERT INTO astatradon.profiles(account,visibility) VALUES('$fixtureId','{"achievements":true}'::jsonb);
+INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$otherFixtureId','$otherUsername','$otherEmail','integration-fixture',true);
+INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$otherAccessHash','hex'),decode('$otherRefreshHash','hex'),'$otherFixtureId',now()+interval '10 minutes',now()+interval '1 day');
+"@
+$apiLog=Join-Path $env:TEMP 'astatradon-community-api-test.log'
+$apiError=Join-Path $env:TEMP 'astatradon-community-api-test-error.log'
+function Invoke-Sql([string]$Sql) {
+    & $psql -X -w -h 127.0.0.1 -p 55432 -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql | Out-Null
+    if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture operation failed.'}
+}
+function Assert-Status($Response,[int]$Expected,[string]$Name) {
+    if([int]$Response.StatusCode -ne $Expected){throw "$Name returned HTTP $($Response.StatusCode), expected $Expected."}
+    Write-Output "PASS $Name ($Expected)"
+}
+try {
+    if(!(Test-Path $serverDll)){throw 'Build the Release solution before running this integration check.'}
+    $pg=Join-Path $services 'pgsql/bin/pg_ctl.exe'
+    & $pg -D (Join-Path $services 'devdata') status *> $null
+    if($LASTEXITCODE -ne 0){throw 'The isolated local PostgreSQL test service is not running.'}
+    & dotnet $serverDll --migrate
+    if($LASTEXITCODE -ne 0){throw 'Local test database migration failed.'}
+    Invoke-Sql $seed
+    $api=Start-Process -FilePath (Get-Command dotnet.exe).Source -ArgumentList @('"'+$serverDll+'"') -WorkingDirectory (Join-Path $root 'src/AstatRadon.Server') -WindowStyle Hidden -PassThru -RedirectStandardOutput $apiLog -RedirectStandardError $apiError
+    $base="https://localhost:$Port/";$ready=$false
+    for($i=0;$i -lt 20;$i++) {
+        try {$health=Invoke-RestMethod ($base+'health') -SkipCertificateCheck -TimeoutSec 2;if($health.status -eq 'ready'){$ready=$true;break}} catch {}
+        Start-Sleep -Milliseconds 300
+    }
+    if(!$ready){throw 'Source API did not become ready on its loopback test port.'}
+    $headers=@{Authorization='Bearer '+$access}
+    $otherHeaders=@{Authorization='Bearer '+$otherAccess}
+
+    $safeHealth=Invoke-RestMethod ($base+'api/health') -SkipCertificateCheck
+    if($safeHealth.status -ne 'ready' -or $safeHealth.PSObject.Properties.Name -contains 'buildHash'){throw 'Public health check did not report readiness safely.'};Write-Output 'PASS public API health and information minimization'
+    $incidents=Invoke-RestMethod ($base+'status/incidents') -SkipCertificateCheck
+    if(@($incidents).Count -ne 0){throw 'Fixture database unexpectedly contains status incidents.'};Write-Output 'PASS status history is backend-backed'
+    $incidentWrite=Invoke-WebRequest ($base+'account/admin/status/incidents') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{component='API';status='Maintenance';title='Fixture';message='Test';startsAt=$null;endsAt=$null}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $incidentWrite 403 'Status incident management Owner-only'
+    $incidentResolve=Invoke-WebRequest ($base+'account/admin/status/incidents/1/resolve') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $incidentResolve 403 'Status incident resolution Owner-only'
+
+    $channels=Invoke-WebRequest ($base+'community/channels') -SkipCertificateCheck -Headers $headers
+    Assert-Status $channels 200 'Nexus channel list'
+    $parsedChannels=@($channels.Content|ConvertFrom-Json)
+    if(!$parsedChannels.slug.Contains('general')){throw 'General channel is missing from Nexus response.'}
+    if($parsedChannels.slug.Contains('staff')){throw 'Member session unexpectedly received the Moderator-only channel.'}
+    Write-Output 'PASS channel-role visibility'
+
+    $before=Invoke-WebRequest ($base+'community/channels/general/messages?roleFilter=all') -SkipCertificateCheck -Headers $headers
+    Assert-Status $before 200 'Nexus history read'
+    $messageText='Nexus integration fixture '+$suffix
+    $payload=@{body=$messageText}|ConvertTo-Json
+    $created=Invoke-RestMethod ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $payload
+    if(!$created.id){throw 'Nexus message create returned no id.'}
+    Write-Output 'PASS Nexus message create'
+
+    $editedText='Nexus edited fixture '+$suffix
+    $edit=Invoke-WebRequest ($base+'community/messages/'+$created.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body=$editedText}|ConvertTo-Json)
+    Assert-Status $edit 204 'Nexus own-message edit'
+    $history=Invoke-RestMethod ($base+'community/channels/general/messages?roleFilter=Member') -SkipCertificateCheck -Headers $headers
+    if(!(@($history)|Where-Object {$_.id -eq $created.id -and $_.body -eq $editedText})){throw 'Edited message did not return in Member history.'}
+    Write-Output 'PASS Nexus role filter and edited history'
+
+    $search=Invoke-RestMethod ($base+'community/search?q='+[uri]::EscapeDataString($editedText)+'&channel=general') -SkipCertificateCheck -Headers $headers
+    if(!(@($search)|Where-Object {$_.id -eq $created.id})){throw 'Nexus search did not find the edited message.'}
+    Write-Output 'PASS Nexus authorized-channel search'
+
+    $report=Invoke-WebRequest ($base+'community/messages/'+$created.id+'/reports') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{reason='integration fixture'}|ConvertTo-Json)
+    Assert-Status $report 202 'Nexus report submission'
+    $staff=Invoke-WebRequest ($base+'community/channels/staff/messages') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $staff 403 'Nexus restricted-channel read'
+    $ownerWrite=Invoke-WebRequest ($base+'account/admin/news') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{title='test';summary='test';body='test';category='Announcement'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $ownerWrite 403 'Owner-only newsroom write'
+    $reports=Invoke-WebRequest ($base+'account/admin/community/reports') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $reports 403 'Moderator-only report queue'
+    $deleted=Invoke-WebRequest ($base+'community/messages/'+$created.id+'?reason=fixture') -Method Delete -SkipCertificateCheck -Headers $headers
+    Assert-Status $deleted 204 'Nexus own-message delete'
+
+    $missing=Invoke-WebRequest ($base+'community/channels/does-not-exist/messages') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $missing 403 'Nexus unknown-channel access denial'
+    $forgot=Invoke-WebRequest ($base+'auth/forgot') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body '{"email":"no-such-account@example.test"}'
+    Assert-Status $forgot 202 'Password recovery generic response'
+    $publishedReleases=Invoke-RestMethod ($base+'releases') -SkipCertificateCheck
+    if(@($publishedReleases).Count -ne 0){throw 'Fixture database unexpectedly contains published releases.'};Write-Output 'PASS releases list contains only published entries'
+    $roadmap=Invoke-RestMethod ($base+'roadmap/items') -SkipCertificateCheck
+    if(@($roadmap).Count -ne 0){throw 'Fixture database unexpectedly contains roadmap entries.'};Write-Output 'PASS roadmap reads backend records only'
+    $releaseWrite=Invoke-WebRequest ($base+'account/admin/releases') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{version='fixture';channel='Beta';title='fixture';notes='fixture';downloadUrl='https://example.invalid/test.zip';sha256=('a'*64);sizeBytes=100;minOs='Windows'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $releaseWrite 403 'Release publishing Owner-only'
+    $roadmapWrite=Invoke-WebRequest ($base+'account/admin/roadmap') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{title='Fixture';description='Test';category='Test';status='Planned';priority='Normal'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $roadmapWrite 403 'Roadmap editing Owner-only'
+    $academyAdmin=Invoke-WebRequest ($base+'account/admin/academy/progression/'+$fixtureId) -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $academyAdmin 403 'Academy admin progression Owner-only'
+
+    $forumTopic=Invoke-RestMethod ($base+'forum/topics') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='OSINT Research';title='Forum integration '+$suffix;body='Fixture topic body'}|ConvertTo-Json)
+    if(!$forumTopic.id){throw 'Forum topic create returned no id.'};Write-Output 'PASS forum topic creation'
+    $forumList=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $headers
+    if(!(@($forumList)|Where-Object {$_.id -eq $forumTopic.id -and $_.own})){throw 'Forum topic missing from own filtered list.'};Write-Output 'PASS forum topic search and list'
+    $forumOther=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $otherHeaders
+    if(!(@($forumOther)|Where-Object {$_.id -eq $forumTopic.id -and $_.author -eq $username})){throw 'Shared forum topic was not visible to other members.'};Write-Output 'PASS shared forum topic visibility'
+    $forumReply=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/posts') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body='Member response fixture'}|ConvertTo-Json)
+    Assert-Status $forumReply 201 'Forum reply create'
+    $forumSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)
+    Assert-Status $forumSubscribe 204 'Forum topic subscription'
+    $forumReport=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/reports') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='fixture report'}|ConvertTo-Json)
+    Assert-Status $forumReport 202 'Forum report submission'
+    $forumReportId=($forumReport.Content|ConvertFrom-Json).id
+    $forumQueue=Invoke-WebRequest ($base+'account/admin/forum/reports') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $forumQueue 403 'Forum report queue role enforcement'
+    $forumResolveDenied=Invoke-WebRequest ($base+'account/admin/forum/reports/'+$forumReportId) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $forumResolveDenied 403 'Forum report resolution role enforcement'
+    $forumModDenied=Invoke-WebRequest ($base+'account/admin/forum/topics/'+$forumTopic.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{pinned=$false;locked=$true;deleted=$false;reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $forumModDenied 403 'Forum moderation role enforcement'
+
+    $ticket=Invoke-RestMethod ($base+'support/tickets') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='Technical';subject='Integration support fixture '+$suffix;body='Initial support message'}|ConvertTo-Json)
+    if(!$ticket.id){throw 'Support ticket create returned no id.'};Write-Output 'PASS support ticket create'
+    $ticketList=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $headers
+    if(!(@($ticketList)|Where-Object {$_.id -eq $ticket.id -and $_.subject -like '*'+$suffix})){throw 'User ticket list did not contain its ticket.'};Write-Output 'PASS owner-only support ticket list'
+    $otherTickets=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $otherHeaders
+    if(@($otherTickets).Count -ne 0){throw 'A different member can see another account ticket.'};Write-Output 'PASS support ticket isolation between accounts'
+    $privateTicket=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/messages') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $privateTicket 404 'Other-account support thread isolation'
+    $ticketMessages=Invoke-RestMethod ($base+'support/tickets/'+$ticket.id+'/messages') -SkipCertificateCheck -Headers $headers
+    if(@($ticketMessages).Count -ne 1){throw 'Ticket history did not include initial message.'};Write-Output 'PASS support message history'
+    $ticketReply=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/messages') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body='Follow-up support fixture'}|ConvertTo-Json)
+    Assert-Status $ticketReply 201 'Support ticket reply'
+    $attachmentText='AstatRadon safe support attachment '+$suffix+"`n"
+    $attachmentBytes=[Text.Encoding]::UTF8.GetBytes($attachmentText)
+    $attachmentBody=@{fileName='diagnostic.txt';contentBase64=[Convert]::ToBase64String($attachmentBytes)}|ConvertTo-Json
+    $attachment=Invoke-RestMethod ($base+'support/tickets/'+$ticket.id+'/attachments') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $attachmentBody
+    $attachmentSha=[Security.Cryptography.SHA256]::Create();$expectedAttachmentHash=([BitConverter]::ToString($attachmentSha.ComputeHash($attachmentBytes))).Replace('-','');$attachmentSha.Dispose()
+    if($attachment.size -ne $attachmentBytes.Length -or $attachment.sha256 -ne $expectedAttachmentHash){throw 'Support attachment size/hash mismatch.'};Write-Output 'PASS safe text attachment upload and SHA-256'
+    $unsupported=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{fileName='payload.exe';contentBase64=[Convert]::ToBase64String($attachmentBytes)}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $unsupported 400 'Support executable attachment rejection'
+    $attachmentPath=Join-Path $env:TEMP ('astat-support-'+$suffix+'.txt')
+    $attachmentDownload=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments/'+$attachment.id) -SkipCertificateCheck -Headers $headers -OutFile $attachmentPath -PassThru
+    Assert-Status $attachmentDownload 200 'Support attachment download'
+    if([IO.File]::ReadAllText($attachmentPath)-ne$attachmentText){throw 'Downloaded support attachment content differs.'};Remove-Item -LiteralPath $attachmentPath;Write-Output 'PASS support attachment round-trip'
+    $privateAttachment=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments/'+$attachment.id) -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $privateAttachment 404 'Other-account attachment isolation'
+    $ticketStatus=Invoke-WebRequest ($base+'account/admin/support/tickets/'+$ticket.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{status='Resolved';priority='Normal'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $ticketStatus 403 'Support status staff-only'
+
+    $progress=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
+    if($progress.xp -ne 0){throw 'Fixture progression did not start at zero XP.'};Write-Output 'PASS progression read'
+    $course=Invoke-RestMethod ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='osint-fundamentals';answerIndex=1}|ConvertTo-Json)
+    if($course.xpAdded -ne 75 -or $course.level -ne 1 -or $course.rank -ne 'Recruit' -or @($course.newAchievements) -notcontains 'investigator' -or @($course.newAchievements) -notcontains 'first_trace'){throw 'OSINT completion did not award the expected XP and achievements.'};Write-Output 'PASS verified Academy completion and awards'
+    $duplicate=Invoke-RestMethod ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='osint-fundamentals';answerIndex=1}|ConvertTo-Json)
+    if(!$duplicate.alreadyCompleted -or $duplicate.xpAdded -ne 0){throw 'Duplicate course completion awarded XP more than once.'};Write-Output 'PASS idempotent Academy completion'
+    $wrong=Invoke-WebRequest ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='network-security';answerIndex=1}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $wrong 400 'Academy wrong answer rejection'
+    $network=Invoke-RestMethod ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='network-security';answerIndex=0}|ConvertTo-Json)
+    if($network.xpAdded -ne 75 -or $network.level -ne 2 -or @($network.newAchievements) -notcontains 'network_hunter'){throw 'Network course award was missing.'};Write-Output 'PASS Network Hunter course event'
+    $wrongCtf=Invoke-WebRequest ($base+'academy/ctf/submit') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId='lab-auth-source';answer='192.0.2.44'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $wrongCtf 400 'CTF incorrect answer rejected'
+    $ctfEasy=Invoke-RestMethod ($base+'academy/ctf/submit') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId='lab-auth-source';answer='198.51.100.23'}|ConvertTo-Json)
+    if($ctfEasy.xpAdded -ne 100 -or $ctfEasy.difficulty -ne 'Easy'){throw 'CTF Easy award was invalid.'};Write-Output 'PASS CTF Easy award'
+    $ctfRepeat=Invoke-RestMethod ($base+'academy/ctf/submit') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId='lab-auth-source';answer='198.51.100.23'}|ConvertTo-Json)
+    if(!$ctfRepeat.alreadyCompleted -or $ctfRepeat.xpAdded -ne 0){throw 'Repeated CTF award was not idempotent.'};Write-Output 'PASS CTF duplicate denied'
+    $ctfMedium=Invoke-RestMethod ($base+'academy/ctf/submit') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId='lab-evidence-sha256';answer='7C14DC8C50F0ECD91F49F037DFBF50101FAB322866029A3D4E49E3A655E6BA3B'}|ConvertTo-Json)
+    if($ctfMedium.xpAdded -ne 250 -or $ctfMedium.difficulty -ne 'Medium'){throw 'CTF Medium award was invalid.'};Write-Output 'PASS CTF Medium award'
+    $ctfHard=Invoke-RestMethod ($base+'academy/ctf/submit') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId='lab-auth-pattern';answer='password-spray'}|ConvertTo-Json)
+    if($ctfHard.xpAdded -ne 500 -or $ctfHard.difficulty -ne 'Hard' -or $ctfHard.level -ne 11 -or $ctfHard.rank -ne 'Operator'){throw 'CTF Hard award or Rank threshold was invalid.'};Write-Output 'PASS CTF Hard award and Rank boundary'
+    $finalProgress=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
+    if($finalProgress.xp -ne 1000 -or $finalProgress.level -ne 11 -or $finalProgress.rank -ne 'Operator' -or @($finalProgress.ctfCompletions).Count -ne 3 -or @($finalProgress.achievements).Count -ne 3 -or @($finalProgress.completions).Count -ne 2){throw 'Progression did not reflect persisted XP, Rank, CTF, course completions and achievements.'};Write-Output 'PASS synced Rank, CTF, course and achievement state'
+    $xpHistory=Invoke-RestMethod ($base+'account/progression/history') -SkipCertificateCheck -Headers $headers
+    if(@($xpHistory).Count -ne 5 -or (@($xpHistory)|Measure-Object -Property xp -Sum).Sum -ne 1000){throw 'XP history did not return the account-specific awards.'};Write-Output 'PASS private idempotent XP history'
+    $rankBoard=Invoke-RestMethod ($base+'rank/leaderboard') -SkipCertificateCheck -Headers $headers
+    if(@($rankBoard).PSObject.Properties.Name -ccontains 'userName'){throw 'Rank leaderboard unexpectedly returned an unapproved identity property.'}
+    if(@($rankBoard).username -notcontains $username){throw 'Rank leaderboard omitted the public account.'};Write-Output 'PASS privacy-aware Rank leaderboard'
+    $publicProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
+    if($publicProfile.xp -ne 1000 -or $publicProfile.level -ne 11 -or $publicProfile.rank -ne 'Operator' -or @($publicProfile.achievements).Count -ne 3 -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile progression and email privacy'
+    $privateProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{achievements=$false}}|ConvertTo-Json -Depth 6
+    $savedPrivacy=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $privateProfile
+    Assert-Status $savedPrivacy 204 'Profile achievements privacy save'
+    $hiddenProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
+    if($null -ne $hiddenProfile.xp -or $null -ne $hiddenProfile.achievements){throw 'Private achievements leaked through the public profile.'};Write-Output 'PASS profile achievement privacy enforcement'
+    $privateRank=Invoke-RestMethod ($base+'rank/leaderboard') -SkipCertificateCheck -Headers $headers
+    if(@($privateRank).username -contains $username){throw 'Private Rank entry was not removed from the leaderboard.'};Write-Output 'PASS private Rank leaderboard visibility'
+    $dnsPost=Invoke-RestMethod ($base+'intel/dns') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com';types='A,AAAA,CNAME,MX,NS,TXT'}|ConvertTo-Json)
+    if(@($dnsPost.records).Count -ne 6 -or @($dnsPost.records.type) -cnotcontains 'TXT' -or @($dnsPost.records.type) -cnotcontains 'MX'){throw 'DNS POST did not return all allowlisted record types.'};Write-Output 'PASS bounded DNS POST and six record types'
+    $dnsInvalid=Invoke-WebRequest ($base+'intel/dns') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com';types='A,CAA'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $dnsInvalid 400 'DNS record type allowlist'
+    $dnsLegacy=Invoke-RestMethod ($base+'intel/dns?domain=example.com&types=A,AAAA,CNAME') -SkipCertificateCheck
+    if(@($dnsLegacy.records).Count -ne 3){throw 'Legacy DNS GET compatibility route failed.'};Write-Output 'PASS legacy DNS GET compatibility'
+    $ripeIp=Invoke-RestMethod ($base+'intel/ripe/ip') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{address='8.8.8.8'}|ConvertTo-Json)
+    if($ripeIp.state -ne 'ready' -or !$ripeIp.queriedIp){throw 'RIPE IP lookup returned no public routing record.'};Write-Output 'PASS RIPE IP POST route'
+    $ripeAsn=Invoke-RestMethod ($base+'intel/ripe/asn') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{asn='AS15169'}|ConvertTo-Json)
+    if($ripeAsn.state -ne 'ready' -or $ripeAsn.resource -ne 'AS15169'){throw 'RIPE ASN lookup returned no AS overview.'};Write-Output 'PASS RIPE ASN POST route'
+    $rdapDomain=Invoke-RestMethod ($base+'intel/rdap/domain') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com'}|ConvertTo-Json)
+    if($rdapDomain.state -ne 'ready' -or !$rdapDomain.domain -or $rdapDomain.PSObject.Properties.Name -ccontains 'entities' -or $rdapDomain.PSObject.Properties.Name -ccontains 'vcardArray'){throw 'RDAP domain lookup missing or exposed contact fields.'};Write-Output 'PASS IANA-bootstrap RDAP POST with contact redaction'
+    $manualAward=Invoke-WebRequest ($base+'account/admin/achievements/'+$fixtureId) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bug_hunter';reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $manualAward 403 'Manual achievement Owner-only'
+}
+finally {
+    if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}
+    if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
+    try {Invoke-Sql "DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
+    Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute -ErrorAction SilentlyContinue
+}

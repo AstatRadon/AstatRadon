@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08080c"><title>ASTAT Control Center</title>
+  <link rel="stylesheet" href="control.css">
+</head>
+<body>
+  <main id="login" class="login-wrap">
+    <form id="login-form" class="login-card">
+      <div class="brand"><span class="brand-mark">A</span><div><b>ASTAT</b> CONTROL CENTER<small>SECURE ADMIN CONSOLE</small></div></div>
+      <p class="eyebrow">ЗАКРЫТЫЙ ДОСТУП · HTTPS</p><h1>Вход администратора</h1>
+      <label>Email<input name="email" type="email" autocomplete="username" required maxlength="254"></label>
+      <label>Пароль<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+      <button class="button primary" type="submit">Войти <span>→</span></button><p id="login-error" class="message" role="status"></p>
+      <p id="file-notice" class="file-notice hidden">Открыт локальный HTML-файл. Это только предпросмотр. Для входа откройте Control Center через HTTPS-адрес сервера.</p>
+      <small class="muted">Доступ только для подтверждённых Admin и Owner.</small>
+    </form>
+  </main>
+  <div id="app" class="shell hidden">
+    <aside class="sidebar">
+      <a class="brand" href="#overview"><span class="brand-mark">A</span><div><b>ASTAT</b> CONTROL<small>ADMIN CONSOLE</small></div></a>
+      <p class="nav-label">ПЛАТФОРМА</p>
+      <nav id="navigation">
+        <button class="nav-item active" data-view="overview"><span>◫</span>Overview</button>
+        <button class="nav-item" data-view="users"><span>◎</span>Users</button>
+        <button class="nav-item" data-view="users"><span>⊘</span>Moderation</button>
+        <button class="nav-item" data-view="community"><span>⌘</span>Community</button>
+        <button class="nav-item" data-view="newsroom"><span>▤</span>Newsroom</button>
+        <button class="nav-item" data-view="academy" data-owner-only hidden><span>⌂</span>Academy</button>
+        <button class="nav-item" data-view="achievements" data-owner-only hidden><span>⬡</span>Achievements</button>
+        <button class="nav-item" data-view="support" data-owner-only hidden><span>▣</span>Support</button>
+        <button class="nav-item" data-view="releases" data-owner-only hidden><span>⇩</span>Releases</button>
+        <button class="nav-item" data-view="roadmap" data-owner-only hidden><span>⌖</span>Roadmap</button>
+        <button class="nav-item" data-view="settings" hidden><span>⚙</span>Platform Settings</button>
+        <button class="nav-item" data-view="audit"><span>≡</span>Audit Logs</button>
+        <button class="nav-item" data-view="health"><span>⌁</span>System Health</button>
+      </nav>
+      <div class="side-bottom"><span class="pulse"></span> ЗАЩИЩЁННОЕ СОЕДИНЕНИЕ <small>ASTATRADON / CONTROL</small></div>
+    </aside>
+    <section class="workspace">
+      <header class="topbar"><div class="crumb"><span>CONTROL CENTER</span><b id="page-name">/ OVERVIEW</b></div><div class="top-actions"><span class="server-state"><i></i> API ONLINE</span><span id="identity" class="identity"></span><button id="logout" class="button quiet">Выйти</button></div></header>
+      <div class="content">
+        <section id="view-overview" class="view">
+          <div class="page-head"><div><p class="eyebrow">ASTATRADON / PLATFORM</p><h1>Overview</h1><p>Сводка на основе текущих данных backend.</p></div><button id="refresh-overview" class="button secondary">↻ Обновить</button></div>
+          <div id="stats" class="stats"><article class="stat"><small>АККАУНТЫ</small><strong>—</strong><span>Всего</span></article><article class="stat"><small>ПОДТВЕРЖДЕНЫ</small><strong>—</strong><span>Email проверен</span></article><article class="stat"><small>НОВЫЕ · 7 ДНЕЙ</small><strong>—</strong><span>Регистрации</span></article><article class="stat"><small>СЕССИИ</small><strong>—</strong><span>Действуют сейчас</span></article></div>
+          <div class="panel"><div class="panel-head"><div><p class="eyebrow">LIVE BACKEND</p><h2>Состояние платформы</h2></div><span id="health-badge" class="badge">ПРОВЕРКА</span></div><div class="health-grid"><span>Server build</span><code id="build-hash">—</code><span>Время сервера</span><code id="server-time">—</code><span>База аккаунтов</span><b class="ok">Доступна</b></div></div>
+        </section>
+        <section id="view-users" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">ACCOUNT DIRECTORY</p><h1>Users</h1><p>Поиск по ASTAT ID, UUID, username или email.</p></div></div>
+          <form id="search-form" class="search"><span>⌕</span><input id="search-query" placeholder="Например, _RoMaNtIk_ или ASTAT ID" maxlength="128" required><button class="button primary">Найти</button></form>
+          <div id="user-results" class="panel table-panel"><div class="empty">Выполните поиск, чтобы загрузить данные пользователей.</div></div>
+        </section>
+        <section id="view-audit" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">ACCOUNTABILITY / LAST 100</p><h1>Audit Logs</h1><p>Административные действия, записанные сервером.</p></div><button id="refresh-audit" class="button secondary">↻ Обновить</button></div>
+          <div id="audit-results" class="panel table-panel"><div class="empty">Загрузка журнала…</div></div>
+        </section>
+        <section id="view-health" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">SERVICE STATUS</p><h1>System Health</h1><p>Проверка доступности серверного API и базы данных.</p></div><button id="refresh-health" class="button secondary">↻ Проверить</button></div>
+          <div class="panel"><div class="health-grid"><span>API</span><b id="health-api">Проверка…</b><span>PostgreSQL</span><b id="health-db">Проверка…</b><span>Сборка API</span><code id="health-build">—</code></div></div>
+          <form id="incident-form" class="panel settings-form" data-owner-only hidden><h2>Опубликовать инцидент / плановые работы</h2><label>Компонент<select name="component"><option>Platform</option><option>Website</option><option>Authentication</option><option>API</option><option>Community</option><option>Database</option><option>Email Service</option><option>Downloads</option></select></label><label>Статус<select name="status"><option>Maintenance</option><option>Degraded</option><option>Outage</option><option>Operational</option></select></label><label>Заголовок<input name="title" maxlength="140" required></label><label>Публичное описание<textarea name="message" maxlength="2000" required></textarea></label><label>Начало (локальное время)<input name="startsAt" type="datetime-local"></label><label>Окончание (локальное время, если известно)<input name="endsAt" type="datetime-local"></label><button class="button primary">Опубликовать</button></form>
+          <div id="incident-admin" class="panel table-panel"><div class="empty">Загрузка истории…</div></div>
+        </section>
+        <section id="view-community" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">ASTAT NEXUS / MODERATION</p><h1>Community</h1><p>Настройки каналов, режим публикации и очередь жалоб. Доступ проверяет backend.</p></div><button id="refresh-community" class="button secondary">↻ Обновить</button></div>
+          <div class="panel"><div class="panel-head"><div><p class="eyebrow">CHANNEL ACCESS</p><h2>Режим публикации</h2></div></div><div id="channel-policies" class="settings-form"><div class="empty">Загрузка каналов…</div></div></div>
+          <div class="panel table-panel"><div class="panel-head"><div><p class="eyebrow">USER REPORTS</p><h2>Жалобы на сообщения</h2></div></div><div id="community-reports"><div class="empty">Загрузка очереди…</div></div></div>
+        </section>
+        <section id="view-newsroom" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">ASTAT DISPATCH / OWNER ONLY</p><h1>Newsroom</h1><p>Публиковать, изменять и удалять официальные новости может только Owner.</p></div><button id="news-new" class="button primary">Новая новость</button></div>
+          <form id="news-editor" class="panel settings-form hidden"><input name="id" type="hidden"><label>Заголовок<input name="title" maxlength="180" required></label><label>Краткое описание<input name="summary" maxlength="500" required></label><label>Категория<select name="category"><option>Platform Update</option><option>Security Advisory</option><option>Announcement</option><option>New Tools</option><option>Maintenance</option><option>Research</option></select></label><label>Содержание<textarea name="body" maxlength="20000" rows="8" required></textarea></label><label>Изображение URL HTTPS<input name="imageUrl" type="url"></label><label>Версия приложения<input name="appVersion" maxlength="40"></label><label><input name="pinned" type="checkbox"> Закрепить публикацию</label><button class="button primary">Сохранить</button><button id="news-cancel" type="button" class="button secondary">Отмена</button><p id="news-message" class="message" role="status"></p></form>
+          <div id="news-list" class="panel table-panel"><div class="empty">Загрузка публикаций…</div></div>
+        </section>
+        <section id="view-academy" class="view hidden"><div class="page-head"><div><p class="eyebrow">ASTAT ACADEMY</p><h1>Academy</h1><p>Прогресс хранится в backend; курсы опубликованы из общего каталога.</p></div></div><form id="academy-search" class="search"><span>#</span><input name="astatId" placeholder="ASTAT ID пользователя" inputmode="numeric" maxlength="15" required><button class="button primary">Найти прогресс</button></form><div id="academy-admin" class="panel table-panel"><div class="empty">Введите ASTAT ID.</div></div></section>
+        <section id="view-achievements" class="view hidden"><div class="page-head"><div><p class="eyebrow">ASTAT RANK</p><h1>Achievements</h1><p>Выдавайте только подтверждённые специальные достижения. Каждое действие попадёт в Audit Logs.</p></div></div><form id="achievement-form" class="panel settings-form"><label>ASTAT ID пользователя<input name="astatId" inputmode="numeric" required maxlength="15"></label><label>Достижение<select name="code"><option value="early_access">Early Access</option><option value="bug_hunter">Bug Hunter</option></select></label><label>Причина<input name="reason" maxlength="500" required></label><button class="button primary">Подтвердить достижение</button></form></section>
+        <section id="view-support" class="view hidden"><div class="page-head"><div><p class="eyebrow">ASTAT SUPPORT</p><h1>Support queue</h1><p>Сводка очереди обращений.</p></div><button id="refresh-support" class="button secondary">↻ Обновить</button></div><div id="support-admin" class="panel table-panel"></div></section>
+        <section id="view-releases" class="view hidden"><div class="page-head"><div><p class="eyebrow">ASTAT RELEASES / OWNER ONLY</p><h1>Releases</h1><p>Публикация версии добавляет её в публичный каталог сразу. Загрузите артефакт по доверенному HTTPS адресу до публикации.</p></div></div><form id="release-form" class="panel settings-form"><label>Версия<input name="version" maxlength="40" required></label><label>Канал<select name="channel"><option>Stable</option><option>Beta</option><option>Experimental</option></select></label><label>Заголовок<input name="title" maxlength="140" required></label><label>Примечания<textarea name="notes" maxlength="8000" required></textarea></label><label>HTTPS download URL или путь /download/<input name="downloadUrl" maxlength="500" required></label><label>SHA-256<input name="sha256" minlength="64" maxlength="64" pattern="[A-Fa-f0-9]{64}" required></label><label>Размер в байтах<input name="sizeBytes" type="number" min="1" max="4294967296" required></label><label>Минимальная ОС<input name="minOs" maxlength="80" required></label><button class="button primary">Опубликовать</button></form><div id="releases-admin" class="panel table-panel"></div></section>
+        <section id="view-roadmap" class="view hidden"><div class="page-head"><div><p class="eyebrow">ASTAT ROADMAP / OWNER ONLY</p><h1>Roadmap</h1><p>Не публикуйте планы как завершённые. Изменение статуса будет записано в аудит.</p></div></div><form id="roadmap-form" class="panel settings-form"><input name="id" type="hidden"><label>Название<input name="title" maxlength="140" required></label><label>Описание<textarea name="description" maxlength="2000" required></textarea></label><label>Категория<input name="category" maxlength="50" required></label><label>Статус<select name="status"><option>Planned</option><option>In Development</option><option>Testing</option><option>Released</option></select></label><label>Приоритет<select name="priority"><option>Low</option><option selected>Normal</option><option>High</option></select></label><button class="button primary">Сохранить этап</button><button id="roadmap-cancel" type="button" class="button secondary">Очистить форму</button></form><div id="roadmap-admin" class="panel table-panel"></div></section>
+        <section id="view-settings" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">OWNER ONLY / PUBLIC METADATA</p><h1>Platform Settings</h1><p>Эти контакты будут передаваться клиенту и показываться пользователям.</p></div></div>
+          <form id="settings-form" class="panel settings-form">
+            <label>Официальный email поддержки<input id="setting-email" type="email" maxlength="254" placeholder="Не указано"></label>
+            <label>Официальный GitHub репозиторий<input id="setting-github" type="url" maxlength="300" placeholder="Не указано"></label>
+            <label>Официальный сайт<input id="setting-website" type="url" maxlength="300" placeholder="Не указано"></label>
+            <label>Название платформы<input id="setting-name" type="text" maxlength="80" placeholder="Не указано"></label>
+            <p class="settings-note">Оставьте поле пустым, чтобы убрать контакт. GitHub должен вести на github.com/организация/репозиторий; ссылки должны использовать HTTPS.</p>
+            <div class="settings-footer"><small id="settings-updated" class="muted">Загрузка текущих значений…</small><button class="button primary" id="save-settings">Сохранить настройки</button></div>
+            <p id="settings-error" class="message" role="status"></p>
+          </form>
+        </section>
+        <div id="toast" class="toast" role="status"></div>
+        <footer>ASTAT CONTROL CENTER <span>Доступ к данным проверяется сервером</span></footer>
+      </div>
+    </section>
+  </div>
+  <script src="control.js" defer></script>
+</body>
+</html>

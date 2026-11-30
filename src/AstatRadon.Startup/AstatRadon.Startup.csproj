@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>AstatRadon</AssemblyName>
+    <RootNamespace>AstatRadon.Startup</RootNamespace>
+    <ApplicationIcon>../../original/portable/Assets/App.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AstatRadon.Core/AstatRadon.Core.csproj" />
+    <ProjectReference Include="../AstatRadon.Infrastructure/AstatRadon.Infrastructure.csproj" />
+    <Compile Remove="Probe/**" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,66 @@
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[string]$LauncherVersion='auth-root-20261129-01',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62')
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot
+$package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon"
+if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
+New-Item -ItemType Directory -Path $package -Force | Out-Null
+$desktopTarget=Join-Path $package 'artifacts/owner-profile/desktop'
+$serverTarget=Join-Path $package 'artifacts/owner-profile/server'
+New-Item -ItemType Directory -Path $desktopTarget,$serverTarget -Force | Out-Null
+$assemblyVersion="$Version.0"
+dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
+if($LASTEXITCODE){throw 'Native WinUI desktop publish failed.'}
+dotnet publish (Join-Path $root 'src/AstatRadon.Server/AstatRadon.Server.csproj') -c Release -r linux-x64 --self-contained false -o $serverTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
+if($LASTEXITCODE){throw 'Current source server publish failed.'}
+$startupRoot=Join-Path $root 'artifacts/startup'
+New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe') -Force | Out-Null
+Get-ChildItem -LiteralPath (Join-Path $startupRoot 'probe') | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse
+$launcher=Join-Path $startupRoot "releases/$LauncherVersion"
+Get-ChildItem -LiteralPath $launcher -File | Copy-Item -Destination $package
+$manifest=foreach($part in 'desktop','server') {
+    $base=Join-Path $package "artifacts/owner-profile/$part"
+    foreach($file in Get-ChildItem -LiteralPath $base -File -Recurse) {
+        if($file.Extension -in '.pdb','.md','.txt'){continue}
+        $relative=$file.FullName.Substring($base.Length+1)
+        $group=switch -Regex ($relative) {
+            '^AstatRadon\.(Desktop|Core|Application|Infrastructure|Server)\.' {"AstatRadon.$($Matches[1])";break}
+            'Sqlite|sqlite3' {'SQLite';break}
+            'CommunityToolkit' {'CommunityToolkit.Mvvm';break}
+            '^Microsoft\.Extensions\.' {$file.BaseName;break}
+            '^Assets\\|\.pri$|\.xbf$' {'Ресурсы интерфейса';break}
+            'WinUI|Microsoft\.UI|WinRT|Microsoft\.Windows|\.winmd|\.mui$' {'Windows App SDK / WinUI';break}
+            '^System\.|^Microsoft\.NET|coreclr|hostfxr|hostpolicy|clrjit|^mscor|^netstandard' {'.NET Runtime';break}
+            'MailKit|MimeKit|Npgsql|BouncyCastle' {$file.BaseName;break}
+            'WebView2' {'WebView2 Loader';break}
+            default {'Компоненты поставки';break}
+        }
+        "$part`t$group`t$relative`t$((Get-FileHash -LiteralPath $file.FullName).Hash)"
+    }
+}
+$manifestPath=Join-Path $package 'artifacts/startup/files.tsv'
+$manifest | Set-Content -LiteralPath $manifestPath -Encoding utf8
+@"
+AstatRadon $Version · Intelligence Desktop
+
+1. Распакуйте весь архив в отдельную папку, например C:\Apps\AstatRadon.
+2. Откройте AstatRadon.exe. Он запустит заставку, затем ASTAT Gateway.
+3. Войдите в подтверждённый аккаунт. Вход, профиль, новости и Nexus доступны в нативном WinUI приложении.
+4. Локальные инструменты Arsenal доступны без входа; сетевые функции показывают статус подключения.
+
+Ваши локальные данные находятся в профиле Windows и не входят в архив.
+Для синхронизации профиля, новостей и Community требуется подключение к Интернету. Внешние источники и инструменты
+без подключённого поставщика явно обозначены в каталоге.
+
+Чтобы обновиться, распакуйте новый архив в отдельную папку и запустите AstatRadon.exe.
+"@ | Set-Content -LiteralPath (Join-Path $package 'README-START.txt') -Encoding utf8
+$archive=Join-Path $root "artifacts/AstatRadon-$Version-win-x64.zip"
+Compress-Archive -Path (Join-Path $package '*') -DestinationPath $archive -CompressionLevel Optimal -Force
+Get-FileHash -LiteralPath $archive -Algorithm SHA256 | Select-Object Algorithm,Hash,Path
+
+
+
+
+
+
+
+

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Diagnostics;
 using System.IO;
@@ -10,29 +10,37 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-internal sealed class Startup : Form
+internal sealed partial class Startup : Form
 {
-    readonly string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\.."));
+    readonly string root = FindApplicationRoot();
     readonly ListView log = new ListView();
     readonly System.Collections.Generic.List<ListViewItem> history = new System.Collections.Generic.List<ListViewItem>();
     readonly Label status = new Label();
     readonly Button proceed = new Button();
     readonly bool inspect;
+    readonly bool gatewayOnly;
     bool localReady;
     static readonly Color Orange = Color.FromArgb(255, 77, 13);
     static readonly Color Green = Color.FromArgb(102, 224, 139);
     static readonly Color Red = Color.FromArgb(255, 105, 112);
     string DesktopPath { get { return Path.Combine(root, @"artifacts\owner-profile\desktop"); } }
 
+    static string FindApplicationRoot()
+    {
+        for (var directory = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory); directory is not null; directory = directory.Parent)
+            if (Directory.Exists(Path.Combine(directory.FullName, @"artifacts\owner-profile\desktop"))) return directory.FullName;
+        return Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\.."));
+    }
+
     [STAThread] static int Main(string[] args)
     {
         Application.EnableVisualStyles();
-        var window = new Startup(args.Contains("--inspect"));
+        var window = new Startup(args.Contains("--inspect"),args.Contains("--gateway-only"));
         Application.Run(window);
         return Environment.ExitCode;
     }
     readonly Stopwatch elapsed = new Stopwatch();
-    readonly Timer animation = new Timer { Interval = 16 };
+    readonly System.Windows.Forms.Timer animation = new System.Windows.Forms.Timer { Interval = 16 };
     readonly Button details = new Button();
     bool opening, expanded;
     const int IntroMs = 15000;
@@ -42,9 +50,10 @@ internal sealed class Startup : Form
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,uint flags);
 
-    Startup(bool inspection)
+    Startup(bool inspection,bool onlyGateway)
     {
         inspect = inspection;
+        gatewayOnly = onlyGateway;
         Text = "AstatRadon · Загрузка";
         BackColor = Color.FromArgb(8,8,12);
         ForeColor = Color.WhiteSmoke;
@@ -78,7 +87,12 @@ internal sealed class Startup : Form
             button.ForeColor=Color.FromArgb(190,190,201);
         }
         Controls.AddRange(new Control[]{status,log,details,proceed});
-        Resize+=delegate {LayoutIntro();};
+        BuildGateway();
+        Resize+=delegate {
+            LayoutIntro();
+            if(WindowState==FormWindowState.Minimized) animation.Stop();
+            else if(!animation.Enabled) animation.Start();
+        };
         LayoutIntro();
         KeyDown+=delegate(object sender,KeyEventArgs e) {if(e.KeyCode==Keys.Escape && !opening) Close();};
         animation.Tick+=delegate {Invalidate();};
@@ -86,13 +100,20 @@ internal sealed class Startup : Form
         Shown+=async delegate {
             elapsed.Start(); animation.Start();
             try {
+                if(gatewayOnly) {
+                    localReady=File.Exists(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe"));
+                    if(localReady) ShowGateway(); else {expanded=true;LayoutIntro();status.Text="> Клиент не найден";}
+                    return;
+                }
                 bool online=await Task.Run((Func<bool>)Check);
                 if(IsDisposed) return;
                 status.Text=online && localReady ? "> Готово" : "> Проверка завершена с ошибками";
                 if(inspect) { Environment.ExitCode=online && localReady?0:1; Close(); return; }
-                if(online && localReady) {
-                    await Task.Delay(Math.Max(0,11500-(int)elapsed.ElapsedMilliseconds));
-                    if(!IsDisposed) await OpenDesktop();
+                if(localReady) {
+                    await Task.Delay(Math.Max(0,IntroMs-(int)elapsed.ElapsedMilliseconds));
+                    if(IsDisposed) return;
+                    if(await Task.Run(async () => await TryRestoreGatewaySessionAsync())) await OpenDesktop();
+                    else ShowGateway(online ? "Войдите, чтобы продолжить." : "Авторизация доступна. Локальная проверка завершилась с замечаниями.");
                 } else {
                     expanded=true; LayoutIntro(); proceed.Visible=localReady;
                 }
@@ -105,6 +126,7 @@ internal sealed class Startup : Form
     }
     void LayoutIntro()
     {
+        if(gatewayVisible) {LayoutGateway();return;}
         int w=Math.Min(650,Math.Max(180,ClientSize.Width-48));
         int x=(ClientSize.Width-w)/2;
         int h=expanded?Math.Max(70,ClientSize.Height/3):Math.Min(76,ClientSize.Height/6);
@@ -131,7 +153,8 @@ internal sealed class Startup : Form
         g.SmoothingMode=SmoothingMode.AntiAlias;
         g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         double t=elapsed.Elapsed.TotalSeconds;
-        float cx=ClientSize.Width/2f, cy=ClientSize.Height*(expanded?.29f:.42f);
+        PaintConstellation(g,t);
+        float cx=ClientSize.Width/2f, cy=ClientSize.Height*(gatewayVisible?.22f:(expanded?.29f:.42f));
         float size=Math.Max(25,Math.Min(70,ClientSize.Width*.064f));
         using(var font=new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel))
         using(var format=(StringFormat)StringFormat.GenericTypographic.Clone()) {
@@ -146,6 +169,14 @@ internal sealed class Startup : Form
                 using(var ink=new SolidBrush(Color.FromArgb((int)(255*reveal*pulse),baseColor)))
                     g.DrawString(name[i].ToString(),font,ink,x,cy-size/2+(float)(12*(1-reveal)),format);
                 x+=widths[i]+tracking;
+            }
+        }
+        if(gatewayVisible) {
+            const string line="YOUR SECURITY. YOUR CONTROL.";
+            using(var subtitle=new Font("Consolas",12,FontStyle.Regular,GraphicsUnit.Pixel))
+            using(var brush=new SolidBrush(Color.FromArgb(156,156,170))) {
+                var measured=g.MeasureString(line,subtitle);
+                g.DrawString(line,subtitle,brush,cx-measured.Width/2,cy+size*.56f+20);
             }
         }
     }
@@ -185,6 +216,11 @@ internal sealed class Startup : Form
             }
         } catch(Exception e) {
             if(IsDisposed) return;
+            if(gatewayVisible) {
+                Opacity=1; opening=false;
+                SetGatewayMessage("Клиент не удалось открыть: "+e.Message,true);
+                return;
+            }
             Opacity=1; opening=false; expanded=true; LayoutIntro();
             status.Text="> Ошибка запуска"; Row("Клиент",e.Message,Red);
             proceed.Visible=true; proceed.Enabled=true;

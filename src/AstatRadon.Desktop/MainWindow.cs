@@ -1,0 +1,2786 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Net.NetworkInformation;
+using System.Net.Security;
+using System.Text.RegularExpressions;
+using System.Runtime.InteropServices;
+using AstatRadon.Desktop.ViewModels;
+using AstatRadon.Core.Models;
+using AstatRadon.Core.Tools;
+using AstatRadon.Infrastructure.Networking;
+using Microsoft.UI;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Ellipse = Microsoft.UI.Xaml.Shapes.Ellipse;
+using Line = Microsoft.UI.Xaml.Shapes.Line;
+using Microsoft.Extensions.DependencyInjection;
+using Windows.Graphics;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage.Pickers;
+using Windows.Storage;
+using Windows.Security.Credentials;
+using WinRT.Interop;
+
+namespace AstatRadon.Desktop;
+
+public sealed class MainWindow : Window
+{
+    private static string ProductUserAgent => $"AstatRadon/{typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "dev"}";
+    private static readonly SemaphoreSlim AbuseChRequestGate = new(1, 1);
+    private static DateTimeOffset lastAbuseChRequest = DateTimeOffset.MinValue;
+    private static readonly SemaphoreSlim SourceVerificationGate = new(1, 1);
+    private static DateTimeOffset lastSourceVerification = DateTimeOffset.MinValue;
+    private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Intelligence Map", "Nexus", "Forum", "Dispatch", "Identity", "Academy", "Achievements", "Releases", "Roadmap", "System Status", "Plans", "Support", "GitHub", "Settings", "Moderation"];
+    private readonly ShellViewModel vm;
+    private readonly AccountClient account;
+    private readonly CommunityApiClient api;
+    private readonly StackPanel body = new();
+    private readonly TextBlock status = new() { Text = "Подключение…", Foreground = Brush("#8B93A7"), Margin = new Thickness(12, 4, 12, 10) };
+    private readonly TextBlock accountIdentity = new() { Foreground = Brush("#FF6A35"), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock contextSession = new() { Foreground = Brush("#FF7040"), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock pageHeading = new() { Foreground = Brush("#AEB4C3"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+    private string page = "Обзор", channel = "general", roleFilter = "all";
+    private long? replyId;
+    private string? requestedProfile;
+    private DispatcherQueueTimer? refreshTimer;
+    private CancellationTokenSource? nexusEventsCts;
+    private DispatcherQueueTimer? constellationTimer;
+    private Grid? shellRoot;
+    private Grid? shellHeader;
+    private StackPanel? shellRail;
+    private StackPanel? shellContext;
+    private Canvas? constellationCanvas;
+    private readonly List<(Ellipse Dot, double X, double Y, double Phase)> constellationNodes = [];
+    private readonly List<(Line Stroke, int A, int B)> constellationLinks = [];
+    private bool reducedMotion;
+    private double constellationTime;
+    private bool loading;
+    private int nexusReconnectFailures;
+    private bool nexusSearchActive;
+    private bool guestMode;
+
+    public MainWindow(ShellViewModel vm, AccountClient account, CommunityApiClient api)
+    {
+        this.vm = vm; this.account = account; this.api = api;
+        Title = "AstatRadon";
+        try { AppWindow.Resize(new SizeInt32(1440, 920)); } catch { }
+        var root = new Grid { Background = Brush("#090A0E"), RequestedTheme = ElementTheme.Dark };
+        shellRoot = root;
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var constellation = new Canvas { IsHitTestVisible = false, Opacity = 0.28 };
+        constellationCanvas = constellation;
+        Grid.SetColumnSpan(constellation, 3); Grid.SetRowSpan(constellation, 2); root.Children.Add(constellation);
+        CreateConstellation(constellation);
+        root.SizeChanged += (_, _) => RenderConstellation();
+        var rail = new StackPanel { Background = Brush("#101116"), Padding = new Thickness(14, 20, 12, 12), Spacing = 7 };
+        shellRail = rail;
+        rail.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 24, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush("#FF4B16"), Margin = new Thickness(6, 0, 0, 14) });
+        rail.Children.Add(new TextBlock { Text = "INTELLIGENCE PLATFORM", FontSize = 10, Foreground = Brush("#737B8F"), Margin = new Thickness(7, 0, 0, 12) });
+        foreach (var item in Nav) { var b = new Button { Content = item, HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brush("#17181F"), Foreground = Brush("#E5E8F0"), Padding = new Thickness(12, 9, 10, 9), BorderBrush = Brush("#292B35") }; b.Click += (_, _) => { page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", _ => item }; RenderPage(); }; if (item == "Moderation") b.Visibility = Visibility.Collapsed; b.Tag = item; rail.Children.Add(b); }
+        rail.Children.Add(new Border { Height = 1, Background = Brush("#292B35"), Margin = new Thickness(4, 12, 4, 8) });
+        rail.Children.Add(new TextBlock { Text = "YOUR SECURITY. YOUR CONTROL.", FontSize = 10, Foreground = Brush("#737B8F"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6) });
+        Grid.SetRow(rail, 0); root.Children.Add(rail);
+        var main = new Grid(); main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        var header = new Grid { Padding = new Thickness(24, 18, 24, 14), Background = Brush("#0E0F14") };
+        shellHeader = header;
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.Children.Add(pageHeading);
+        Grid.SetColumn(accountIdentity, 1); header.Children.Add(accountIdentity); Grid.SetRow(header, 0); main.Children.Add(header);
+        var scroller = new ScrollViewer { Content = body, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(scroller, 1); main.Children.Add(scroller);
+        Grid.SetColumn(main, 1); Grid.SetRow(main, 0); root.Children.Add(main);
+        var context = new StackPanel { Background = Brush("#101116"), Padding = new Thickness(14, 22, 12, 12), Spacing = 8 };
+        shellContext = context;
+        context.Children.Add(new TextBlock { Text = "CONTEXT", FontSize = 11, Foreground = Brush("#737B8F") });
+        context.Children.Add(new TextBlock { Text = "Платформа", FontSize = 18, Foreground = Brush("#E8EAF1") });
+        context.Children.Add(new TextBlock { Text = "API · astatradon.online", Foreground = Brush("#9BA2B2"), TextWrapping = TextWrapping.Wrap });
+        context.Children.Add(new TextBlock { Text = "Состояние соединения отображается в строке состояния.", Foreground = Brush("#777F92"), TextWrapping = TextWrapping.Wrap });
+        context.Children.Add(new Border { Height = 1, Background = Brush("#292B35"), Margin = new Thickness(0, 8, 0, 8) });
+        context.Children.Add(new TextBlock { Text = "СЕССИЯ", FontSize = 11, Foreground = Brush("#737B8F") });
+        context.Children.Add(contextSession);
+        context.Children.Add(new TextBlock { Text = "АРСЕНАЛ", FontSize = 11, Foreground = Brush("#737B8F"), Margin = new Thickness(0, 12, 0, 0) });
+        context.Children.Add(new TextBlock { Text = "Локальные операции выполняются на устройстве.", Foreground = Brush("#9BA2B2"), TextWrapping = TextWrapping.Wrap });
+        Grid.SetColumn(context, 2); Grid.SetRow(context, 0); root.Children.Add(context);
+        Grid.SetColumn(status, 1); Grid.SetRow(status, 1); root.Children.Add(status);
+        Content = root; RenderPage();
+        refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += async (_, _) => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); }; refreshTimer.Start();
+    }
+
+    public async Task InitializeWorkspaceAsync()
+    {
+        try
+        {
+            await vm.InitializeAsync();
+            var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+            var motionSetting = await localStore.GetSettingAsync("ui:reduced-motion");
+            reducedMotion = bool.TryParse(motionSetting, out var reduce) && reduce;
+            if (Uri.TryCreate(vm.ApiUrl, UriKind.Absolute, out var configuredApi) && configuredApi.IdnHost.Equals("astatradon.control", StringComparison.OrdinalIgnoreCase))
+            {
+                vm.ApiUrl = "https://astatradon.online/";
+                await localStore.SetSettingAsync("api", vm.ApiUrl);
+                status.Text = "Сохранённый адрес API astatradon.control обновлён на официальный astatradon.online";
+            }
+            else if (Uri.TryCreate(vm.ApiUrl, UriKind.Absolute, out configuredApi) &&
+                     (configuredApi.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || configuredApi.IdnHost.EndsWith(".astatradon.online", StringComparison.OrdinalIgnoreCase)) &&
+                     configuredApi.AbsolutePath.TrimEnd('/').Equals("/api", StringComparison.OrdinalIgnoreCase))
+            {
+                vm.ApiUrl = $"{configuredApi.GetLeftPart(UriPartial.Authority)}/";
+                await localStore.SetSettingAsync("api", vm.ApiUrl);
+                status.Text = "Устаревший префикс /api удалён: API доступен на официальном корневом адресе";
+            }
+            if (string.IsNullOrWhiteSpace(vm.ApiUrl))
+            {
+                vm.ApiUrl = "https://astatradon.online/";
+                await localStore.SetSettingAsync("api", vm.ApiUrl);
+            }
+            account.Configure(vm.ApiUrl);
+            await vm.RestoreAccountAsync();
+            status.Text = vm.HasProfileAccount ? "Сессия приложения загружена" : "Войдите в аккаунт ASTAT Gateway";
+        }
+        catch (Exception ex) { status.Text = "Локальная инициализация: " + Safe(ex.Message); }
+        RenderPage();
+    }
+
+    private void RenderPage()
+    {
+        if (page != "Nexus") { nexusEventsCts?.Cancel(); nexusEventsCts?.Dispose(); nexusEventsCts = null; }
+        pageHeading.Text = "ASTATRADON  /  " + page.ToUpperInvariant();
+        accountIdentity.Text = "ACCOUNT  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  OWNER" : ""));
+        contextSession.Text = !vm.HasProfileAccount ? "Требуется вход" : vm.UserName + " • " + vm.ProfileRoleName;
+        if (Content is Grid appGrid && appGrid.Children.OfType<StackPanel>().FirstOrDefault(p => p.Children.OfType<Button>().Any(b => Equals(b.Tag, "Moderation"))) is { } nav)
+        {
+            var mod = nav.Children.OfType<Button>().FirstOrDefault(b => Equals(b.Tag, "Moderation"));
+            if (mod is not null) mod.Visibility = vm.HasProfileAccount && (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) ? Visibility.Visible : Visibility.Collapsed;
+        }
+        var gatewayScreen = !vm.HasProfileAccount && !guestMode;
+        if (shellRoot is not null)
+        {
+            if (shellRoot.ColumnDefinitions.Count >= 3)
+            {
+                shellRoot.ColumnDefinitions[0].Width = new GridLength(gatewayScreen ? 0 : 236);
+                shellRoot.ColumnDefinitions[2].Width = new GridLength(gatewayScreen ? 0 : 236);
+            }
+            if (shellRail is not null) shellRail.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
+            if (shellContext is not null) shellContext.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
+            if (shellHeader is not null) shellHeader.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
+            status.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
+            body.HorizontalAlignment = gatewayScreen ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            body.MaxWidth = gatewayScreen ? 540 : double.PositiveInfinity;
+            if (constellationCanvas is not null) constellationCanvas.Visibility = gatewayScreen ? Visibility.Visible : Visibility.Collapsed;
+            UpdateConstellationAnimation(gatewayScreen);
+        }
+        body.Children.Clear();
+        if (gatewayScreen)
+        {
+            BuildGateway();
+            return;
+        }
+        body.Children.Add(new TextBlock { Text = page, FontSize = 30, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 6) });
+        body.Children.Add(new TextBlock { Text = "AstatRadon Intelligence • Ваше рабочее пространство", Foreground = Brush("#858C9E"), Margin = new Thickness(0, 0, 0, 20) });
+        switch (page)
+        {
+            case "Nexus": if (RequireAccount()) BuildNexus(); break;
+            case "Forum": if (RequireAccount()) _ = BuildForumAsync(); break;
+            case "Dispatch": if (RequireAccount()) _ = BuildDispatchAsync(); break;
+            case "Identity": if (RequireAccount()) _ = BuildIdentityAsync(); break;
+            case "Arsenal": _ = BuildArsenalAsync(); break;
+            case "Настройки": if (RequireAccount()) _ = BuildSettingsAsync(); break;
+            case "Модерация": if (RequireAccount()) _ = BuildModerationAsync(); break;
+            case "Investigations": _ = BuildInvestigationsAsync(); break;
+            case "Intelligence Map": _ = BuildIntelligenceMapAsync(); break;
+            case "Academy": _ = BuildAcademyAsync(); break;
+            case "Achievements": if (RequireAccount()) _ = BuildAchievementsAsync(); break;
+            case "Releases": _ = BuildReleasesAsync(); break;
+            case "Roadmap": _ = BuildRoadmapAsync(); break;
+            case "System Status": _ = BuildSystemStatusAsync(); break;
+            case "Plans": BuildPlans(); break;
+            case "Support": if (RequireAccount()) _ = BuildSupportAsync(); break;
+            case "GitHub": _ = BuildGitHubAsync(); break;
+            default: BuildOverview(); break;
+        }
+    }
+
+    private bool RequireAccount()
+    {
+        if (vm.HasProfileAccount) return true;
+        Card("Нужен аккаунт ASTAT", "Войдите, чтобы синхронизировать эту страницу с общей платформой.");
+        body.Children.Add(Button("Открыть Gateway", () => { guestMode = false; RenderPage(); }));
+        return false;
+    }
+
+    private void BuildComingSoon(string title, string text)
+    {
+        Card(title, text); Card("Статус", "Coming Soon · функция пока не подключена.");
+    }
+
+    private async Task BuildReleasesAsync()
+    {
+        var currentVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
+        Card("ASTAT Releases", $"Текущая версия Desktop: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
+        body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
+        try
+        {
+            var releases = await api.GetPublicReleasesAsync();
+            if (releases.Count == 0) { Card("Нет опубликованных релизов", "Backend не вернул опубликованные версии. Никакие тестовые или вымышленные записи не показаны."); return; }
+            string? latestStable = null; Version? latestVersion = null;
+            foreach (var release in releases)
+            {
+                if (!release.TryGetProperty("channel", out var channelNode) || channelNode.GetString() != "Stable" || !release.TryGetProperty("version", out var versionNode) || versionNode.ValueKind != JsonValueKind.String) continue;
+                var candidateName = versionNode.GetString(); var normalized = candidateName?.TrimStart('v', 'V');
+                if (Version.TryParse(normalized, out var candidateVersion) && (latestVersion is null || candidateVersion > latestVersion)) { latestVersion = candidateVersion; latestStable = candidateName; }
+            }
+            var updateAvailable = Version.TryParse(currentVersion, out var current) && latestVersion is not null && latestVersion.CompareTo(current) > 0;
+            Card(updateAvailable ? "Доступно стабильное обновление" : "Проверка завершена", updateAvailable ? $"Опубликована версия {latestStable}. Скачайте её и сверьте SHA-256 перед заменой приложения." : latestStable is null ? "Стабильная версия ещё не опубликована." : $"Установленная версия {currentVersion}; последняя Stable: {latestStable}.");
+            foreach (var release in releases)
+            {
+                static string Read(JsonElement item, string key) => item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                var version = Read(release, "version"); var channel = Read(release, "channel"); var title = Read(release, "title"); var notes = Read(release, "notes"); var hash = Read(release, "sha256"); var minOs = Read(release, "minOs");
+                long expectedSize = -1;
+                var hasSize = release.TryGetProperty("sizeBytes", out var bytes) && bytes.TryGetInt64(out expectedSize) && expectedSize >= 0;
+                var size = hasSize ? $"{expectedSize / 1048576d:F1} MiB" : "размер недоступен";
+                var date = "дата не указана";
+                if (release.TryGetProperty("publishedAt", out var published) && published.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(published.GetString(), out var parsed)) date = parsed.ToLocalTime().ToString("g");
+                Card($"{channel} · {version} · {title}", $"{notes}\nWindows · {minOs} · {size}\nОпубликовано: {date}\nSHA-256: {hash}");
+                if (release.TryGetProperty("downloadUrl", out var download) && download.ValueKind == JsonValueKind.String && Uri.TryCreate(download.GetString(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+                {
+                    var releaseUri = uri;
+                    body.Children.Add(Button("Скачать выпуск", async () => await Windows.System.Launcher.LaunchUriAsync(releaseUri)));
+                }
+                body.Children.Add(Button("Проверить SHA-256 загруженного файла", async () =>
+                {
+                    if (hash.Length != 64 || !hash.All(Uri.IsHexDigit))
+                    {
+                        Card("Проверка невозможна", $"Для выпуска {version} сервер не опубликовал корректную SHA-256.");
+                        return;
+                    }
+
+                    var picker = new FileOpenPicker();
+                    picker.FileTypeFilter.Add("*");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var selectedFile = await picker.PickSingleFileAsync();
+                    if (selectedFile is null) return;
+
+                    try
+                    {
+                        var info = new FileInfo(selectedFile.Path);
+                        if (hasSize && info.Length != expectedSize)
+                        {
+                            Card("Размер не совпадает", $"Файл: {info.Length:N0} байт · опубликовано: {expectedSize:N0} байт. SHA-256 не проверена.");
+                            return;
+                        }
+
+                        await using var stream = new FileStream(selectedFile.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                        var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
+                        var matches = CryptographicOperations.FixedTimeEquals(Convert.FromHexString(actualHash), Convert.FromHexString(hash));
+                        Card(matches ? "SHA-256 совпадает" : "SHA-256 не совпадает", $"Выпуск {version} · {selectedFile.Name}\nВычислено: {actualHash}\nОпубликовано: {hash.ToUpperInvariant()}\nСовпадение хеша подтверждает целостность относительно каталога релизов; цифровую подпись издателя эта проверка не заменяет.");
+                    }
+                    catch (Exception ex)
+                    {
+                        Card("Не удалось проверить файл", Explain(ex));
+                    }
+                }));
+            }
+        }
+        catch (Exception ex) { Card("Каталог релизов недоступен", Explain(ex)); }
+    }
+
+    private async Task BuildRoadmapAsync()
+    {
+        Card("ASTAT Roadmap", "Опубликованные этапы общей платформы. Состояние загружается из того же backend, что и сайт.");
+        body.Children.Add(Button("Обновить", () => { page = "Roadmap"; RenderPage(); }));
+        try
+        {
+            var rows = await api.GetRoadmapAsync();
+            if (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() == 0)
+            {
+                Card("Пунктов пока нет", "Backend не опубликовал элементы Roadmap.");
+                return;
+            }
+            foreach (var item in rows.EnumerateArray())
+            {
+                static string Read(JsonElement row, string key) => row.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                var title = Read(item, "title");
+                var description = Read(item, "description");
+                var status = Read(item, "status");
+                var category = Read(item, "category");
+                var priority = Read(item, "priority");
+                var updated = item.TryGetProperty("updatedAt", out var date) && date.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(date.GetString(), out var parsed)
+                    ? parsed.ToLocalTime().ToString("g") : "дата обновления недоступна";
+                Card($"{title} · {status}", $"{category} · Приоритет: {priority} · Обновлено: {updated}\n{description}");
+            }
+        }
+        catch (Exception ex) { Card("Roadmap временно недоступен", Explain(ex)); }
+    }
+
+    private async Task BuildIntelligenceMapAsync()
+    {
+        Card("ASTAT Intelligence Map", "Общие CVE и IOC поступают из NIST NVD, CISA KEV и настроенных серверных источников. Геометки разрешены только по проверенной записи RDAP после отдельного согласия.");
+
+        var providerState = new TextBlock { Foreground = Brush("#AEB4C3"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) };
+        body.Children.Add(providerState);
+        try
+        {
+            var providers = await api.GetIntelligenceProvidersAsync();
+            if (providers.TryGetProperty("providers", out var providerRows) && providerRows.ValueKind == JsonValueKind.Array)
+            {
+                var states = providerRows.EnumerateArray().Select(x =>
+                {
+                    var id = x.TryGetProperty("id", out var name) ? name.GetString() ?? "Источник" : "Источник";
+                    var state = x.TryGetProperty("state", out var statusNode) ? statusNode.GetString() ?? "unknown" : "unknown";
+                    return $"{id}: {(state == "ready" ? "готов" : "API Required")}";
+                });
+                providerState.Text = string.Join("   ·   ", states);
+            }
+            else providerState.Text = "Сервер не перечислил доступность threat feeds.";
+        }
+        catch (Exception ex) { providerState.Text = "Статус IOC-источников недоступен: " + Safe(ex.Message); }
+
+        var cveQuery = new TextBox { PlaceholderText = "CVE ID или ключевые слова", MaxLength = 120, Width = 320 };
+        var sourceFilter = new ComboBox { Width = 170, PlaceholderText = "Источник" };
+        foreach (var value in new[] { "Все источники", "NIST NVD", "CISA KEV" }) sourceFilter.Items.Add(value);
+        sourceFilter.SelectedIndex = 0;
+        var severityFilter = new ComboBox { Width = 160, PlaceholderText = "Критичность" };
+        foreach (var value in new[] { "Все уровни", "Critical", "High", "Medium", "Low", "Unknown" }) severityFilter.Items.Add(value);
+        severityFilter.SelectedIndex = 0;
+        var cveStatus = new TextBlock { Foreground = Brush("#8B93A7"), TextWrapping = TextWrapping.Wrap };
+        var cveRows = new List<(string Source, JsonElement Data)>();
+        string nvdUpdated = "";
+        string kevUpdated = "";
+        var cveCards = new StackPanel { Spacing = 6 };
+        var cveControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        void RenderCveCards()
+        {
+            cveCards.Children.Clear();
+            var selectedSource = sourceFilter.SelectedItem?.ToString() ?? "Все источники";
+            var selectedSeverity = severityFilter.SelectedItem?.ToString() ?? "Все уровни";
+            var visible = cveRows.Where(row => selectedSource == "Все источники" || row.Source == selectedSource)
+                .Where(row =>
+                {
+                    var severity = row.Data.TryGetProperty("severity", out var node) && node.ValueKind == JsonValueKind.String ? node.GetString() ?? "Unknown" : "Unknown";
+                    return selectedSeverity == "Все уровни" || StringComparer.OrdinalIgnoreCase.Equals(severity, selectedSeverity);
+                }).Take(12).ToArray();
+            if (visible.Length == 0) cveCards.Children.Add(new TextBlock { Text = "Нет публичных записей для выбранных фильтров.", Foreground = Brush("#AEB4C3") });
+            foreach (var row in visible)
+            {
+                string Read(string key) => row.Data.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                var score = row.Data.TryGetProperty("score", out var scoreNode) && scoreNode.ValueKind == JsonValueKind.Number ? scoreNode.ToString() : "";
+                var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(14), Spacing = 5 };
+                var severity = Read("severity");
+                card.Children.Add(new TextBlock { Text = $"{Read("id")} · {row.Source} · {(severity.Length == 0 ? "Unknown" : severity)}{(score.Length == 0 ? "" : " · CVSS " + score)}", Foreground = Brush("#FF7040"), FontSize = 16 });
+                card.Children.Add(new TextBlock { Text = Read("description").Length == 0 ? Read("vulnerability") : Read("description"), Foreground = Brush("#CDD1DC"), TextWrapping = TextWrapping.Wrap });
+                var date = Read("published");
+                card.Children.Add(new TextBlock { Text = date.Length == 0 ? "Дата не указана" : date, Foreground = Brush("#8B93A7"), FontSize = 12 });
+                var sourceLink = row.Source == "NIST NVD" ? Read("url") : row.Source == "CISA KEV" ? "https://www.cisa.gov/known-exploited-vulnerabilities-catalog" : "";
+                if (Uri.TryCreate(sourceLink, UriKind.Absolute, out var sourceUri) && sourceUri.Scheme == Uri.UriSchemeHttps &&
+                    (sourceUri.IdnHost.Equals("nvd.nist.gov", StringComparison.OrdinalIgnoreCase) || sourceUri.IdnHost.Equals("www.cisa.gov", StringComparison.OrdinalIgnoreCase)))
+                {
+                    var safeSourceUri = sourceUri;
+                    card.Children.Add(Button("Открыть первоисточник", () => _ = Windows.System.Launcher.LaunchUriAsync(safeSourceUri)));
+                }
+                cveCards.Children.Add(card);
+            }
+        }
+        var refreshCves = new Button { Content = "Загрузить CVE / KEV", Background = Brush("#1A1B22"), Foreground = Brush("#E9EBF2"), BorderBrush = Brush("#333641"), Padding = new Thickness(11, 7, 11, 7) };
+        async Task LoadCvesAsync()
+        {
+            cveStatus.Text = "Запрос NIST NVD и CISA KEV…";
+            cveRows.Clear();
+            try
+            {
+                var nvd = await api.GetCveFeedAsync(cveQuery.Text);
+                nvdUpdated = nvd.TryGetProperty("updatedAt", out var nvdDate) ? nvdDate.GetString() ?? "" : "";
+                if (nvd.TryGetProperty("results", out var nvdRows) && nvdRows.ValueKind == JsonValueKind.Array)
+                    cveRows.AddRange(nvdRows.EnumerateArray().Select(x => ("NIST NVD", x.Clone())));
+            }
+            catch (Exception ex) { cveStatus.Text = "NIST NVD недоступен: " + Safe(ex.Message); }
+            try
+            {
+                var kev = await api.GetKevFeedAsync(cveQuery.Text);
+                kevUpdated = kev.TryGetProperty("updatedAt", out var kevDate) ? kevDate.GetString() ?? "" : "";
+                if (kev.TryGetProperty("results", out var kevRows) && kevRows.ValueKind == JsonValueKind.Array)
+                    cveRows.AddRange(kevRows.EnumerateArray().Select(x => ("CISA KEV", x.Clone())));
+            }
+            catch (Exception ex) { cveStatus.Text += (cveStatus.Text.Length == 0 ? "" : "\n") + "CISA KEV недоступен: " + Safe(ex.Message); }
+
+            RenderCveCards();
+            if (cveRows.Count > 0) cveStatus.Text = $"Получено записей: {cveRows.Count} · NVD: {nvdUpdated} · CISA: {kevUpdated} · серверное кеширование.";
+        }
+        cveControls.Children.Add(cveQuery); cveControls.Children.Add(refreshCves); cveControls.Children.Add(sourceFilter); cveControls.Children.Add(severityFilter);
+        body.Children.Add(new TextBlock { Text = "Публичные CVE", FontSize = 21, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 14, 0, 5) });
+        body.Children.Add(cveControls); body.Children.Add(cveStatus); body.Children.Add(cveCards);
+        refreshCves.Click += async (_, _) => await LoadCvesAsync();
+        sourceFilter.SelectionChanged += (_, _) => RenderCveCards();
+        severityFilter.SelectionChanged += (_, _) => RenderCveCards();
+        _ = LoadCvesAsync();
+
+        var iocProvider = new ComboBox { Width = 200 };
+        iocProvider.Items.Add("URLhaus"); iocProvider.Items.Add("ThreatFox"); iocProvider.SelectedIndex = 0;
+        var iocInput = new TextBox { PlaceholderText = "Публичный URL, SHA-256 или точный IOC", MaxLength = 2048, Width = 340 };
+        var iocTypeFilter = new ComboBox { Width = 180, PlaceholderText = "Тип угрозы" };
+        iocTypeFilter.Items.Add("Все типы угрозы"); iocTypeFilter.SelectedIndex = 0;
+        var iocConsent = new CheckBox { Content = "Согласен отправить этот IOC выбранному внешнему источнику", Foreground = Brush("#FBBF24") };
+        var iocResult = new TextBlock { Foreground = Brush("#CDD1DC"), TextWrapping = TextWrapping.Wrap };
+        var iocRows = new List<JsonElement>();
+        var iocCards = new StackPanel { Spacing = 6 };
+        void RenderIocRows()
+        {
+            iocCards.Children.Clear();
+            var selectedType = iocTypeFilter.SelectedItem?.ToString() ?? "Все типы угрозы";
+            var visibleRows = iocRows.Where(row =>
+            {
+                var value = row.TryGetProperty("threatType", out var threat) && threat.ValueKind == JsonValueKind.String ? threat.GetString() : null;
+                value ??= row.TryGetProperty("iocType", out var kind) && kind.ValueKind == JsonValueKind.String ? kind.GetString() : null;
+                return selectedType == "Все типы угрозы" || StringComparer.OrdinalIgnoreCase.Equals(selectedType, value);
+            }).Take(12);
+            foreach (var row in visibleRows)
+            {
+                var fields = new[] { "ioc", "iocType", "threatType", "malware", "confidence", "firstSeen", "lastSeen", "reference" }
+                    .Where(key => row.TryGetProperty(key, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                    .Select(key => $"{key}: {row.GetProperty(key).ToString()}");
+                iocCards.Children.Add(new Border { Background = Brush("#111218"), Padding = new Thickness(12), Child = new TextBlock { Text = string.Join("\n", fields), Foreground = Brush("#CDD1DC"), TextWrapping = TextWrapping.Wrap } });
+            }
+            if (iocRows.Count > 0 && iocCards.Children.Count == 0) iocCards.Children.Add(new TextBlock { Text = "Совпадений для выбранного типа нет.", Foreground = Brush("#AEB4C3") });
+        }
+        body.Children.Add(new TextBlock { Text = "Проверка IOC", FontSize = 21, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 18, 0, 5) });
+        var iocControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        iocControls.Children.Add(iocProvider); iocControls.Children.Add(iocInput); iocControls.Children.Add(iocTypeFilter); iocControls.Children.Add(Button("Искать", async () =>
+        {
+            if (iocConsent.IsChecked != true) { iocResult.Text = "Для отправки IOC сначала отметьте согласие."; return; }
+            if (string.IsNullOrWhiteSpace(iocInput.Text)) { iocResult.Text = "Введите один публичный индикатор."; return; }
+            iocResult.Text = "Отправка указанного IOC выбранному провайдеру…";
+            iocRows.Clear(); iocCards.Children.Clear(); iocTypeFilter.Items.Clear(); iocTypeFilter.Items.Add("Все типы угрозы"); iocTypeFilter.SelectedIndex = 0;
+            try
+            {
+                var provider = iocProvider.SelectedItem?.ToString();
+                var response = provider == "ThreatFox" ? await api.LookupThreatFoxAsync(iocInput.Text.Trim()) : await api.LookupUrlhausAsync(iocInput.Text.Trim());
+                var source = response.TryGetProperty("source", out var src) ? src.GetString() ?? provider ?? "IOC" : provider ?? "IOC";
+                var state = response.TryGetProperty("state", out var stateNode) ? stateNode.GetString() ?? "unknown" : "unknown";
+                var message = response.TryGetProperty("message", out var messageNode) ? messageNode.GetString() : null;
+                if (response.TryGetProperty("results", out var results) && results.ValueKind == JsonValueKind.Array)
+                {
+                    iocRows.AddRange(results.EnumerateArray().Take(30).Select(item => item.Clone()));
+                    var types = iocRows.Select(row => row.TryGetProperty("threatType", out var threat) && threat.ValueKind == JsonValueKind.String ? threat.GetString() : null)
+                        .Concat(iocRows.Select(row => row.TryGetProperty("iocType", out var kind) && kind.ValueKind == JsonValueKind.String ? kind.GetString() : null))
+                        .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(value => value, StringComparer.OrdinalIgnoreCase);
+                    foreach (var type in types) iocTypeFilter.Items.Add(type);
+                    iocTypeFilter.SelectedIndex = 0;
+                    iocResult.Text = $"{source} · {state} · совпадений: {iocRows.Count}" + (message is null ? "" : "\n" + message);
+                    RenderIocRows();
+                }
+                else
+                {
+                    var fields = new[] { "queryStatus", "urlStatus", "url", "host", "threat", "dateAdded", "payloadHash" }
+                        .Where(key => response.TryGetProperty(key, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                        .Select(key => $"{key}: {response.GetProperty(key).ToString()}");
+                    iocResult.Text = $"{source} · {state}" + (message is null ? "" : "\n" + message) + "\n" + string.Join("\n", fields.DefaultIfEmpty("Источник не вернул совпадение."));
+                }
+            }
+            catch (Exception ex) { iocResult.Text = "Источник недоступен: " + Safe(ex.Message); }
+            finally { iocConsent.IsChecked = false; }
+        }));
+        iocTypeFilter.SelectionChanged += (_, _) => RenderIocRows();
+        body.Children.Add(iocControls); body.Children.Add(iocConsent); body.Children.Add(iocResult); body.Children.Add(iocCards);
+        Card("Передача данных", "Только после отдельного согласия указанный IP отправляется в RDAP, а IOC — в выбранный ThreatFox или URLhaus. Ключи источников остаются на сервере. Не вводите частные данные.");
+
+        var countryAddress = new TextBox { PlaceholderText = "Публичный глобальный IP-адрес", MaxLength = 64, Width = 320 };
+        var countryConsent = new CheckBox { Content = "Согласен отправить этот IP в RDAP для определения страны регистрации", Foreground = Brush("#FBBF24") };
+        var countryStatus = new TextBlock { Foreground = Brush("#AEB4C3"), TextWrapping = TextWrapping.Wrap };
+        var countryDetail = new TextBlock { Foreground = Brush("#CDD1DC"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 6) };
+        var mapCanvas = new Canvas { Background = Brush("#101116"), Width = 900, Height = 420 };
+        var mapImage = new Image { Width = 900, Height = 420, Stretch = Microsoft.UI.Xaml.Media.Stretch.Fill, Opacity = 0.82 };
+        mapCanvas.Children.Add(mapImage);
+        var mapFrame = new Border { BorderBrush = Brush("#292B35"), BorderThickness = new Thickness(1), Child = mapCanvas, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 10) };
+        var geoControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        geoControls.Children.Add(countryAddress); geoControls.Children.Add(Button("Определить страну", async () =>
+        {
+            if (countryConsent.IsChecked != true) { countryStatus.Text = "Сначала подтвердите передачу IP в RDAP."; return; }
+            var rawAddress = countryAddress.Text.Trim();
+            if (!IPAddress.TryParse(rawAddress.Trim('[', ']'), out _)) { countryStatus.Text = "Введите IP-адрес, не домен."; return; }
+            countryStatus.Text = "Запрос авторитетного RDAP…"; mapCanvas.Children.Clear(); mapCanvas.Children.Add(mapImage); countryDetail.Text = "";
+            try
+            {
+                var response = await api.LookupRegistrationCountryAsync(rawAddress);
+                var state = response.TryGetProperty("state", out var stateNode) ? stateNode.GetString() : null;
+                if (state != "ready")
+                {
+                    countryStatus.Text = response.TryGetProperty("message", out var message) ? message.GetString() ?? "RDAP не вернул страну." : "RDAP не вернул страну.";
+                    countryConsent.IsChecked = false;
+                    return;
+                }
+                var code = response.TryGetProperty("countryCode", out var codeNode) ? codeNode.GetString() ?? "" : "";
+                var sourceUrl = response.TryGetProperty("sourceUrl", out var sourceNode) ? sourceNode.GetString() ?? "" : "";
+                if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Z]{2}$", RegexOptions.CultureInvariant) || !Uri.TryCreate(sourceUrl, UriKind.Absolute, out var sourceUri) || sourceUri.Scheme != Uri.UriSchemeHttps)
+                    throw new InvalidDataException("Ответ RDAP не содержит допустимый код страны и HTTPS источник.");
+                var labelsPath = Path.Combine(AppContext.BaseDirectory, "Intelligence", "world-country-labels.json");
+                using var labels = JsonDocument.Parse(await File.ReadAllTextAsync(labelsPath));
+                if (!labels.RootElement.TryGetProperty("points", out var points) || points.ValueKind != JsonValueKind.Array || points.GetArrayLength() > 300)
+                    throw new InvalidDataException("Файл координат Natural Earth имеет неверный формат.");
+                var country = points.EnumerateArray().FirstOrDefault(x => x.TryGetProperty("code", out var c) && c.GetString() == code);
+                if (country.ValueKind != JsonValueKind.Object || !country.TryGetProperty("longitude", out var lonNode) || !lonNode.TryGetDouble(out var longitude) || !country.TryGetProperty("latitude", out var latNode) || !latNode.TryGetDouble(out var latitude))
+                {
+                    countryStatus.Text = $"RDAP сообщил {code}, но для страны нет точки Natural Earth. Маркер не добавлен.";
+                    countryConsent.IsChecked = false;
+                    return;
+                }
+                var name = country.TryGetProperty("name", out var nameNode) ? nameNode.GetString() ?? code : code;
+                var marker = new Ellipse { Width = 15, Height = 15, Fill = Brush("#FF4D0D"), Stroke = Brush("#F5F5F7"), StrokeThickness = 2 };
+                Canvas.SetLeft(marker, Math.Clamp((longitude + 180) / 360 * mapCanvas.Width - 7.5, 0, mapCanvas.Width - 15));
+                Canvas.SetTop(marker, Math.Clamp((90 - latitude) / 180 * mapCanvas.Height - 7.5, 0, mapCanvas.Height - 15));
+                mapCanvas.Children.Add(marker);
+                var label = new Border { Background = Brush("#CC101116"), Padding = new Thickness(5, 2, 5, 2), Child = new TextBlock { Text = name, Foreground = Brush("#F5F5F7") } };
+                Canvas.SetLeft(label, Math.Clamp((longitude + 180) / 360 * mapCanvas.Width + 9, 0, mapCanvas.Width - 140));
+                Canvas.SetTop(label, Math.Clamp((90 - latitude) / 180 * mapCanvas.Height - 12, 0, mapCanvas.Height - 24));
+                mapCanvas.Children.Add(label);
+                countryStatus.Text = $"RDAP · {code} · страна регистрации диапазона";
+                countryDetail.Text = $"{response.GetProperty("address").GetString()} зарегистрирован в {name}. Точка Natural Earth служит справочным ориентиром, а не точной геолокацией узла или пользователя. Источник RDAP: {sourceUri.AbsoluteUri}";
+                countryConsent.IsChecked = false;
+            }
+            catch (Exception ex) { countryStatus.Text = "RDAP недоступен: " + Safe(ex.Message); countryConsent.IsChecked = false; }
+        }));
+        body.Children.Add(new TextBlock { Text = "Страна регистрации IP · RDAP", FontSize = 21, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 18, 0, 5) });
+        body.Children.Add(geoControls); body.Children.Add(countryConsent); body.Children.Add(countryStatus); body.Children.Add(countryDetail); body.Children.Add(mapFrame);
+        try
+        {
+            var mapPath = Path.Combine(AppContext.BaseDirectory, "Intelligence", "world-map.svg");
+            var file = await StorageFile.GetFileFromPathAsync(mapPath);
+            using var stream = await file.OpenReadAsync();
+            var svg = new SvgImageSource();
+            await svg.SetSourceAsync(stream);
+            mapImage.Source = svg;
+        }
+        catch (Exception ex) { countryStatus.Text = "Основа карты не загрузилась: " + Safe(ex.Message); }
+    }
+
+    private async Task BuildSystemStatusAsync()
+    {
+        Card("ASTAT System Status", "Актуальные измерения backend. Статус Maintenance отражает запланированные работы; Outage всегда остаётся видимым.");
+        body.Children.Add(Button("Обновить", () => { page = "System Status"; RenderPage(); }));
+        try
+        {
+            var response = await api.GetPublicSystemHealthAsync();
+            var checkedAt = response.TryGetProperty("checkedAt", out var checkedNode) && checkedNode.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(checkedNode.GetString(), out var checkedDate)
+                ? checkedDate.ToLocalTime().ToString("g") : "время проверки недоступно";
+            Card("Последний снимок", checkedAt);
+            if (!response.TryGetProperty("components", out var components) || components.ValueKind != JsonValueKind.Array || components.GetArrayLength() == 0)
+            {
+                Card("Компоненты не перечислены", "Health API не вернул измерения.");
+                return;
+            }
+            foreach (var component in components.EnumerateArray())
+            {
+                static string Read(JsonElement row, string key) => row.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                var name = Read(component, "name");
+                var state = Read(component, "status");
+                var message = Read(component, "message");
+                var color = state switch
+                {
+                    "Operational" => "#32D583",
+                    "Maintenance" => "#FFB020",
+                    "Degraded" => "#FF7040",
+                    "Outage" => "#FF4D5E",
+                    _ => "#9999AA"
+                };
+                var panel = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(16), Spacing = 7, Margin = new Thickness(0, 5, 0, 8) };
+                panel.Children.Add(new TextBlock { Text = $"{name} · {state}", FontSize = 17, Foreground = Brush(color) });
+                panel.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(message) ? "Подробности не опубликованы." : message, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#CDD1DC") });
+                body.Children.Add(panel);
+            }
+
+            Card("Сохранённая история", "Последние сохранённые измерения за 7 дней. Это выборка проверок, не расчёт uptime.");
+            try
+            {
+                var history = await api.GetPublicSystemHealthHistoryAsync(7);
+                if (!history.TryGetProperty("samples", out var samples) || samples.ValueKind != JsonValueKind.Array || samples.GetArrayLength() == 0)
+                {
+                    Card("История накапливается", "За выбранный период сервер ещё не сохранил измерения.");
+                    return;
+                }
+                var entries = samples.EnumerateArray()
+                    .Where(x => x.TryGetProperty("component", out var componentName) && componentName.ValueKind == JsonValueKind.String &&
+                                x.TryGetProperty("status", out var sampleState) && sampleState.ValueKind == JsonValueKind.String &&
+                                x.TryGetProperty("checkedAt", out var sampleDate) && sampleDate.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(sampleDate.GetString(), out _))
+                    .Select(x => new
+                    {
+                        Component = x.GetProperty("component").GetString()!,
+                        State = x.GetProperty("status").GetString()!,
+                        At = DateTimeOffset.Parse(x.GetProperty("checkedAt").GetString()!)
+                    })
+                    .GroupBy(x => x.Component, StringComparer.Ordinal)
+                    .OrderBy(x => x.Key, StringComparer.Ordinal);
+                foreach (var componentHistory in entries)
+                {
+                    var lines = componentHistory.OrderByDescending(x => x.At).Take(5)
+                        .Select(x => $"{x.At.ToLocalTime():g} · {x.State}");
+                    Card(componentHistory.Key, string.Join("\n", lines));
+                }
+            }
+            catch (Exception ex) { Card("История проверок недоступна", Explain(ex)); }
+        }
+        catch (Exception ex) { Card("Статус платформы недоступен", Explain(ex)); }
+    }
+
+    private void BuildPlans()
+    {
+        Card("Тарифы ASTAT", "Управление планами и доступом отображается только по данным действующего backend.");
+        Card("Платёжная система", "В текущем API нет подключённого каталога тарифов или обработки платежей. Поэтому здесь не показываются вымышленные цены и не предлагается неработающая оплата.");
+        Card("Доступ аккаунта", vm.HasProfileAccount
+            ? $"Вход выполнен: {vm.UserName}. Доступные функции платформы определяются серверной ролью и фактическими разрешениями аккаунта."
+            : "Гостевой режим. Войдите, чтобы использовать функции, доступные вашему аккаунту.");
+    }
+
+    private async Task BuildInvestigationsAsync()
+    {
+        var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        Card("Локальная область исследований", "Кейсы и исследовательские заметки сохраняются только в локальной базе этого устройства.");
+        var search = new TextBox { PlaceholderText = "Поиск по локальным кейсам и заметкам" };
+        var list = new StackPanel { Spacing = 8 };
+        body.Children.Add(search);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 12) };
+        actions.Children.Add(Button("＋ Новый кейс", async () => await EditLocalNoteAsync("Case · ", null)));
+        actions.Children.Add(Button("＋ Исследовательская заметка", async () => await EditLocalNoteAsync("Research · ", null)));
+        actions.Children.Add(Button("Связи в заметках", async () => await BuildLocalLinkGraphAsync(store)));
+        actions.Children.Add(Button("Лента событий", async () => await BuildLocalTimelineAsync(store)));
+        actions.Children.Add(Button("Сущности", async () => await BuildLocalEntityManagerAsync(store)));
+        actions.Children.Add(Button("＋ Добавить доказательство", async () =>
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add("*");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var selected = await picker.PickSingleFileAsync();
+            if (selected is null) return;
+            var file = new FileInfo(selected.Path);
+            const long maxEvidenceBytes = 100L * 1024 * 1024;
+            if (file.Length > maxEvidenceBytes) { status.Text = "Доказательство больше лимита локального хранилища: 100 МиБ."; return; }
+            var vault = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "EvidenceVault");
+            Directory.CreateDirectory(vault);
+            var destination = Path.Combine(vault, Guid.NewGuid().ToString("N") + Path.GetExtension(file.Name));
+            try
+            {
+                await using var source = File.OpenRead(selected.Path);
+                await using var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                var buffer = new byte[81920];
+                long copied = 0;
+                int read;
+                while ((read = await source.ReadAsync(buffer)) > 0)
+                {
+                    copied += read;
+                    if (copied > maxEvidenceBytes) throw new InvalidDataException("Файл превысил лимит 100 МиБ во время копирования.");
+                    await target.WriteAsync(buffer.AsMemory(0, read));
+                }
+            }
+            catch { if (File.Exists(destination)) File.Delete(destination); throw; }
+            string digest;
+            await using (var stored = File.OpenRead(destination))
+                digest = Convert.ToHexString(await SHA256.HashDataAsync(stored));
+            var note = new Note(Guid.NewGuid().ToString("N"), "Evidence · " + file.Name,
+                $"SHA-256: {digest}\nРазмер: {file.Length} байт\nДобавлено (UTC): {DateTimeOffset.UtcNow:O}\nЛокальная копия: {destination}\n\nИсходный файл не изменялся.", false, false, DateTimeOffset.UtcNow);
+            await store.SaveNoteAsync(note);
+            status.Text = "Доказательство сохранено локально; SHA-256 рассчитан по сохранённой копии.";
+            await Refresh();
+        }));
+        body.Children.Add(actions);
+        body.Children.Add(list);
+
+        async Task Refresh()
+        {
+            if (page != "Investigations") return;
+            list.Children.Clear();
+            var notes = await store.SearchNotesAsync(search.Text);
+            foreach (var note in notes)
+            {
+                var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(14), Spacing = 7 };
+                card.Children.Add(new TextBlock { Text = note.Title, FontSize = 17, Foreground = Brush("#FF7040") });
+                card.Children.Add(new TextBlock { Text = note.Content, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#CDD1DC"), MaxHeight = 110 });
+                card.Children.Add(new TextBlock { Text = $"Локально · обновлено {note.UpdatedAt.ToLocalTime():g} · SHA-256 можно посчитать в Arsenal", Foreground = Brush("#858C9E"), FontSize = 12 });
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(Button("Редактировать", async () => await EditLocalNoteAsync("", note)));
+                row.Children.Add(Button("Удалить", async () =>
+                {
+                    var ok = await new ContentDialog { Title = "Удалить локальную запись?", Content = note.Title, PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
+                    if (ok == ContentDialogResult.Primary) { await store.DeleteNoteAsync(note.Id); await Refresh(); }
+                }));
+                card.Children.Add(row); list.Children.Add(card);
+            }
+            if (list.Children.Count == 0) list.Children.Add(new TextBlock { Text = "Пока нет локальных кейсов и заметок.", Foreground = Brush("#8991A4") });
+        }
+        search.TextChanged += async (_, _) => await Refresh();
+        await Refresh();
+
+        async Task EditLocalNoteAsync(string prefix, Note? existing)
+        {
+            var title = await Prompt(existing is null ? "Название локального кейса" : "Название записи", existing?.Title ?? prefix);
+            if (string.IsNullOrWhiteSpace(title)) return;
+            var content = await Prompt("Содержание и исследовательские заметки", existing?.Content);
+            if (content is null) return;
+            var updated = new Note(existing?.Id ?? Guid.NewGuid().ToString("N"), title.Trim(), content, existing?.Pinned ?? false, existing?.Favorite ?? false, DateTimeOffset.UtcNow);
+            await store.SaveNoteAsync(updated);
+            await Refresh();
+            status.Text = "Запись сохранена локально на устройстве";
+        }
+    }
+
+    private async Task BuildLocalLinkGraphAsync(AstatRadon.Infrastructure.Persistence.LocalStore store)
+    {
+        body.Children.Clear();
+        body.Children.Add(new TextBlock { Text = "Локальный граф связей", FontSize = 28, Foreground = Brush("#F1F3F8") });
+        Card("Источники", "Связи строятся только из URL и CVE ID, явно записанных в локальных кейсах и заметках. Данные не отправляются в сеть; найденная связь не означает причинность.");
+        var notes = await store.SearchNotesAsync();
+        var links = new SortedDictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var pattern = new Regex(@"https?://[^\s<>""']+|\bCVE-\d{4}-\d{4,}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+        foreach (var note in notes)
+        {
+            foreach (Match match in pattern.Matches(note.Title + "\n" + note.Content))
+            {
+                var indicator = match.Value.TrimEnd('.', ',', ';', ')', ']', '}');
+                if (indicator.Length > 512) continue;
+                if (!links.TryGetValue(indicator, out var titles)) links[indicator] = titles = [];
+                if (!titles.Contains(note.Title, StringComparer.Ordinal)) titles.Add(note.Title);
+            }
+        }
+        if (links.Count == 0) { Card("Пока нет узлов", "Добавьте URL или идентификатор CVE в локальную заметку, чтобы увидеть связи."); return; }
+        foreach (var (indicator, titles) in links)
+        {
+            var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(12), Spacing = 5, Margin = new Thickness(0, 3, 0, 3) };
+            card.Children.Add(new TextBlock { Text = indicator, Foreground = Brush("#FF7040"), TextWrapping = TextWrapping.Wrap });
+            card.Children.Add(new TextBlock { Text = "Связанные локальные записи: " + string.Join(" · ", titles.Distinct(StringComparer.Ordinal).Take(8)), Foreground = Brush("#C7CBD6"), TextWrapping = TextWrapping.Wrap });
+            body.Children.Add(card);
+        }
+        body.Children.Add(Button("К кейсам и заметкам", () => { page = "Investigations"; RenderPage(); }));
+    }
+
+    private async Task BuildLocalTimelineAsync(AstatRadon.Infrastructure.Persistence.LocalStore store)
+    {
+        body.Children.Clear();
+        body.Children.Add(new TextBlock { Text = "Локальная лента событий", FontSize = 28, Foreground = Brush("#F1F3F8") });
+        Card("Временные метки", "Лента содержит даты, введённые вами вручную. Время изменения заметки не выдаётся за время события. Данные не покидают устройство.");
+        body.Children.Add(Button("＋ Добавить событие", async () =>
+        {
+            var rawDate = await Prompt("Дата и время события (ISO 8601)", DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz"));
+            if (rawDate is null) return;
+            if (!DateTimeOffset.TryParse(rawDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var eventTime))
+            { status.Text = "Не удалось распознать дату. Укажите ISO 8601, например 2026-11-29T14:30:00+01:00."; return; }
+            var summary = await Prompt("Название события");
+            if (string.IsNullOrWhiteSpace(summary)) return;
+            var details = await Prompt("Описание или ссылка на источник (необязательно)");
+            await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), $"Timeline · {eventTime:O} · {summary.Trim()}", details ?? "", false, false, DateTimeOffset.UtcNow));
+            await BuildLocalTimelineAsync(store);
+            status.Text = "Событие сохранено локально с введённой временной меткой.";
+        }));
+        var events = new List<(DateTimeOffset Time, Note Note)>();
+        foreach (var note in await store.SearchNotesAsync("Timeline · "))
+        {
+            var parts = note.Title.Split(" · ", 3, StringSplitOptions.TrimEntries);
+            if (parts.Length == 3 && DateTimeOffset.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at)) events.Add((at, note));
+        }
+        if (events.Count == 0) Card("Событий пока нет", "Добавьте событие с датой, полученной из вашего источника.");
+        foreach (var (at, note) in events.OrderByDescending(x => x.Time))
+        {
+            var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(12), Spacing = 5, Margin = new Thickness(0, 3, 0, 3) };
+            card.Children.Add(new TextBlock { Text = at.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz"), Foreground = Brush("#FF7040") });
+            card.Children.Add(new TextBlock { Text = note.Title.Split(" · ", 3)[2], Foreground = Brush("#F1F3F8"), FontSize = 17 });
+            if (!string.IsNullOrWhiteSpace(note.Content)) card.Children.Add(new TextBlock { Text = note.Content, Foreground = Brush("#C7CBD6"), TextWrapping = TextWrapping.Wrap });
+            body.Children.Add(card);
+        }
+        body.Children.Add(Button("К кейсам и заметкам", () => { page = "Investigations"; RenderPage(); }));
+    }
+
+    private async Task BuildLocalEntityManagerAsync(AstatRadon.Infrastructure.Persistence.LocalStore store)
+    {
+        body.Children.Clear();
+        body.Children.Add(new TextBlock { Text = "Локальный менеджер сущностей", FontSize = 28, Foreground = Brush("#F1F3F8") });
+        Card("Приватность", "Сущности — введённые вами исследовательские заметки. Они хранятся только в локальном SQLite; скрытого сбора и сетевой синхронизации нет.");
+        body.Children.Add(Button("＋ Добавить сущность", async () =>
+        {
+            var kind = await Prompt("Тип сущности (например, домен, организация, узел)", "Индикатор");
+            if (string.IsNullOrWhiteSpace(kind)) return;
+            var name = await Prompt("Имя или публичный идентификатор сущности");
+            if (string.IsNullOrWhiteSpace(name)) return;
+            var details = await Prompt("Источник и контекст (необязательно)");
+            await store.SaveNoteAsync(new Note(Guid.NewGuid().ToString("N"), $"Entity · {kind.Trim()} · {name.Trim()}", details ?? "", false, false, DateTimeOffset.UtcNow));
+            await BuildLocalEntityManagerAsync(store);
+            status.Text = "Сущность сохранена только локально.";
+        }));
+        var entities = (await store.SearchNotesAsync("Entity · ")).Where(n => n.Title.StartsWith("Entity · ", StringComparison.OrdinalIgnoreCase)).OrderBy(n => n.Title, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (entities.Length == 0) Card("Сущностей пока нет", "Добавьте домен, публичный идентификатор или другую сущность и укажите источник в заметке.");
+        foreach (var entity in entities)
+        {
+            var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(12), Spacing = 6, Margin = new Thickness(0, 3, 0, 3) };
+            card.Children.Add(new TextBlock { Text = entity.Title["Entity · ".Length..], Foreground = Brush("#FF7040"), FontSize = 17, TextWrapping = TextWrapping.Wrap });
+            if (!string.IsNullOrWhiteSpace(entity.Content)) card.Children.Add(new TextBlock { Text = entity.Content, Foreground = Brush("#C7CBD6"), TextWrapping = TextWrapping.Wrap });
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(Button("Изменить", async () =>
+            {
+                var title = await Prompt("Тип · имя сущности", entity.Title["Entity · ".Length..]);
+                if (string.IsNullOrWhiteSpace(title)) return;
+                var details = await Prompt("Источник и контекст", entity.Content);
+                if (details is null) return;
+                await store.SaveNoteAsync(entity with { Title = "Entity · " + title.Trim(), Content = details, UpdatedAt = DateTimeOffset.UtcNow });
+                await BuildLocalEntityManagerAsync(store);
+            }));
+            row.Children.Add(Button("Удалить", async () =>
+            {
+                var answer = await new ContentDialog { Title = "Удалить локальную сущность?", Content = entity.Title, PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
+                if (answer == ContentDialogResult.Primary) { await store.DeleteNoteAsync(entity.Id); await BuildLocalEntityManagerAsync(store); }
+            }));
+            card.Children.Add(row); body.Children.Add(card);
+        }
+        body.Children.Add(Button("К кейсам и заметкам", () => { page = "Investigations"; RenderPage(); }));
+    }
+
+    private async Task BuildEvidenceVerificationAsync(AstatRadon.Infrastructure.Persistence.LocalStore store)
+    {
+        body.Children.Clear();
+        body.Children.Add(new TextBlock { Text = "Проверка целостности Evidence Vault", FontSize = 28, Foreground = Brush("#F1F3F8") });
+        Card("Локальная проверка", "Пересчитывается SHA-256 каждой сохранённой копии и сравнивается с суммой, записанной при добавлении. Файлы за пределами каталога Evidence Vault не открываются.");
+        var records = (await store.SearchNotesAsync("Evidence · ")).Where(n => n.Title.StartsWith("Evidence · ", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (records.Length == 0) Card("Хранилище пусто", "Добавьте файл через Investigations → Добавить доказательство.");
+        foreach (var record in records)
+        {
+            var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(12), Spacing = 6, Margin = new Thickness(0, 3, 0, 3) };
+            card.Children.Add(new TextBlock { Text = record.Title, Foreground = Brush("#FF7040"), FontSize = 17 });
+            var result = new TextBlock { Text = "Проверка ещё не запускалась.", Foreground = Brush("#AEB4C3"), TextWrapping = TextWrapping.Wrap };
+            card.Children.Add(result);
+            card.Children.Add(Button("Проверить SHA-256", async () =>
+            {
+                result.Text = "Проверка…"; result.Foreground = Brush("#AEB4C3");
+                var verification = await VerifyEvidenceCopyAsync(record);
+                result.Text = verification.Message;
+                result.Foreground = Brush(verification.Match ? "#32D583" : "#FF5364");
+            }));
+            body.Children.Add(card);
+        }
+        body.Children.Add(Button("К расследованиям", () => { page = "Investigations"; RenderPage(); }));
+    }
+
+    private static async Task<(bool Match, string Message)> VerifyEvidenceCopyAsync(Note record)
+    {
+        var expectedMatch = Regex.Match(record.Content, "(?m)^SHA-256: ([A-Fa-f0-9]{64})$");
+        var pathMatch = Regex.Match(record.Content, "(?m)^Локальная копия: (.+)$");
+        if (!expectedMatch.Success || !pathMatch.Success) return (false, "Запись не содержит корректной контрольной суммы или пути.");
+        var root = Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "EvidenceVault")) + Path.DirectorySeparatorChar;
+        var path = Path.GetFullPath(pathMatch.Groups[1].Value.Trim());
+        if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return (false, "Путь выходит за пределы локального Evidence Vault; файл не открывался.");
+        if (!File.Exists(path)) return (false, "Локальная копия не найдена.");
+        var info = new FileInfo(path);
+        if (info.Length > 100L * 1024 * 1024) return (false, "Копия превышает допустимый размер проверки 100 МиБ.");
+        await using var stream = File.OpenRead(path);
+        var actual = await SHA256.HashDataAsync(stream);
+        var expected = Convert.FromHexString(expectedMatch.Groups[1].Value);
+        var matches = CryptographicOperations.FixedTimeEquals(actual, expected);
+        return matches
+            ? (true, $"Совпадает · SHA-256 {Convert.ToHexString(actual)} · {info.Length:N0} байт")
+            : (false, $"НЕ СОВПАДАЕТ · ожидалось {expectedMatch.Groups[1].Value.ToUpperInvariant()}, получено {Convert.ToHexString(actual)}");
+    }
+
+    private async Task BuildGitHubAsync()
+    {
+        try
+        {
+            var settings = await account.GetPlatformSettingsAsync();
+            var url = settings?.OfficialGitHubUrl;
+            Card("Официальный GitHub", string.IsNullOrWhiteSpace(url) ? "Официальная ссылка не настроена на backend." : url);
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https")
+                body.Children.Add(Button("Открыть официальный GitHub", async () => await Windows.System.Launcher.LaunchUriAsync(uri)));
+        }
+        catch (Exception ex) { Card("GitHub недоступен", Explain(ex)); }
+    }
+
+    private void BuildGateway()
+    {
+        body.Children.Add(new Border { Height = 55 });
+        body.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 44, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush("#FF4D0D"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 16) });
+        Card("ASTAT GATEWAY · ВХОД", "Войдите или создайте аккаунт. Имя пользователя закрепляется за ASTAT ID.");
+        Card("API endpoint", vm.ApiUrl+"\nИспользуйте официальный astatradon.online. Вход отправляет email и пароль на указанный сервер.");
+        body.Children.Add(Button("Настроить API адрес", async () =>
+        {
+            var value=await Prompt("HTTPS адрес API",vm.ApiUrl);
+            if(value is null)return;
+            try
+            {
+                if(!Uri.TryCreate(value.Trim(),UriKind.Absolute,out var parsed)||parsed.Scheme!="https"||!string.IsNullOrEmpty(parsed.UserInfo)||!string.IsNullOrEmpty(parsed.Query)||!string.IsNullOrEmpty(parsed.Fragment)||!(parsed.IdnHost.Equals("astatradon.online",StringComparison.OrdinalIgnoreCase)||parsed.IdnHost.EndsWith(".astatradon.online",StringComparison.OrdinalIgnoreCase)||parsed.IsLoopback))
+                    throw new ArgumentException("Разрешён только HTTPS astatradon.online, его поддомен или localhost для разработки.");
+                var normalizedApi = value.Trim();
+                if ((parsed.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || parsed.IdnHost.EndsWith(".astatradon.online", StringComparison.OrdinalIgnoreCase)) && parsed.AbsolutePath.TrimEnd('/').Equals("/api", StringComparison.OrdinalIgnoreCase))
+                    normalizedApi = parsed.GetLeftPart(UriPartial.Authority) + "/";
+                account.Configure(normalizedApi);vm.ApiUrl=normalizedApi.TrimEnd('/')+"/";
+                await App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>().SetSettingAsync("api",vm.ApiUrl);
+                status.Text="API адрес сохранён на этом устройстве";RenderPage();
+            }
+            catch(Exception ex){status.Text="API адрес не изменён: "+Safe(ex.Message);}
+        }));
+        var modes = new ComboBox { Width = 260, SelectedIndex = 0 };
+        foreach (var mode in new[] { "Вход", "Регистрация", "Восстановление" }) modes.Items.Add(mode);
+        body.Children.Add(modes);
+        var username = new TextBox { PlaceholderText = "Имя пользователя" }; body.Children.Add(username);
+        var email = new TextBox { PlaceholderText = "Email", Text = vm.Email }; body.Children.Add(email);
+        var password = new PasswordBox { PlaceholderText = "Пароль" }; body.Children.Add(password);
+        var confirm = new PasswordBox { PlaceholderText = "Повторите пароль" }; body.Children.Add(confirm);
+        var terms = new CheckBox { Content = "Принимаю условия использования и политику конфиденциальности", Foreground = Brush("#CDD1DC") }; body.Children.Add(terms);
+        var action = Button("Войти", async () =>
+        {
+            vm.Email = email.Text.Trim(); vm.UserName = username.Text.Trim();
+            try
+            {
+                account.Configure(vm.ApiUrl);
+                if (modes.SelectedIndex == 1) await vm.RegisterAsync(password.Password, confirm.Password, terms.IsChecked == true);
+                else if (modes.SelectedIndex == 2) await vm.ForgotCommand.ExecuteAsync(null);
+                else await vm.LoginAsync(password.Password);
+                if (vm.HasProfileAccount) { page = "Обзор"; RenderPage(); } else status.Text = vm.Status;
+            }
+            catch (Exception ex) { status.Text = Safe(ex.Message); }
+        }); body.Children.Add(action);
+        body.Children.Add(Button("Отправить письмо подтверждения повторно", async () =>
+        {
+            vm.Email = email.Text.Trim();
+            try { await vm.ResendCommand.ExecuteAsync(null); status.Text = vm.Status; }
+            catch (Exception ex) { status.Text = Safe(ex.Message); }
+        }));
+        body.Children.Add(Button("Продолжить как гость · локальные инструменты", () =>
+        {
+            guestMode = true;
+            page = "Arsenal";
+            status.Text = "Гостевой режим • локальные инструменты остаются на устройстве";
+            RenderPage();
+        }));
+        AddMotionPreference();
+        modes.SelectionChanged += (_, _) =>
+        {
+            var register = modes.SelectedIndex == 1; var reset = modes.SelectedIndex == 2;
+            username.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
+            password.Visibility = reset ? Visibility.Collapsed : Visibility.Visible;
+            confirm.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
+            terms.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
+            action.Content = reset ? "Отправить письмо" : register ? "Зарегистрироваться" : "Войти";
+        };
+        username.Visibility = Visibility.Collapsed; confirm.Visibility = Visibility.Collapsed; terms.Visibility = Visibility.Collapsed;
+    }
+
+    private void CreateConstellation(Canvas canvas)
+    {
+        var random = new Random(86421);
+        for (var i = 0; i < 58; i++)
+        {
+            var dot = new Ellipse { Width = i % 7 == 0 ? 4 : 2, Height = i % 7 == 0 ? 4 : 2, Fill = Brush(i % 4 == 0 ? "#FFFF4D0D" : "#FFD3294B") };
+            constellationNodes.Add((dot, random.NextDouble(), random.NextDouble(), random.NextDouble() * Math.PI * 2));
+        }
+        for (var i = 0; i < constellationNodes.Count; i++)
+            foreach (var j in new[] { i + 1, i + 6, i + 13 })
+            {
+                if (j >= constellationNodes.Count || random.NextDouble() > 0.48) continue;
+                var line = new Line { Stroke = Brush(i % 3 == 0 ? "#24FF4D0D" : "#20D3294B"), StrokeThickness = 0.65, IsHitTestVisible = false };
+                constellationLinks.Add((line, i, j)); canvas.Children.Add(line);
+            }
+        foreach (var node in constellationNodes) canvas.Children.Add(node.Dot);
+        for (var x = 0; x < 32; x++)
+        {
+            var line = new Line { Stroke = Brush("#0DADB4C4"), StrokeThickness = 0.35, IsHitTestVisible = false };
+            line.Tag = ("grid-v", x / 31d); canvas.Children.Insert(0, line);
+        }
+        for (var y = 0; y < 20; y++)
+        {
+            var line = new Line { Stroke = Brush("#0DADB4C4"), StrokeThickness = 0.35, IsHitTestVisible = false };
+            line.Tag = ("grid-h", y / 19d); canvas.Children.Insert(0, line);
+        }
+    }
+
+    private void RenderConstellation()
+    {
+        if (constellationCanvas is not { } canvas) return;
+        var width = shellRoot?.ActualWidth ?? 0; var height = shellRoot?.ActualHeight ?? 0;
+        if (width < 1 || height < 1) return;
+        canvas.Width = width; canvas.Height = height;
+        foreach (var line in canvas.Children.OfType<Line>().Where(x => x.Tag is ValueTuple<string, double>))
+        {
+            var grid = ((string Axis, double Fraction))line.Tag!;
+            if (grid.Axis == "grid-v") { var x = grid.Fraction * width; line.X1 = x; line.X2 = x; line.Y1 = 0; line.Y2 = height; line.Width = width; line.Height = height; }
+            else if (grid.Axis == "grid-h") { var y = grid.Fraction * height; line.X1 = 0; line.X2 = width; line.Y1 = y; line.Y2 = y; line.Width = width; line.Height = height; }
+        }
+        Windows.Foundation.Point GetPoint(int index)
+        {
+            var node = constellationNodes[index];
+            var driftX = reducedMotion ? 0 : Math.Sin(constellationTime * 0.48 + node.Phase) * 0.0025;
+            var driftY = reducedMotion ? 0 : Math.Cos(constellationTime * 0.38 + node.Phase) * 0.0025;
+            return new Windows.Foundation.Point(Math.Clamp(node.X + driftX, 0, 1) * width, Math.Clamp(node.Y + driftY, 0, 1) * height);
+        }
+        foreach (var (stroke, a, b) in constellationLinks)
+        {
+            var p1 = GetPoint(a); var p2 = GetPoint(b);
+            stroke.X1 = p1.X; stroke.Y1 = p1.Y; stroke.X2 = p2.X; stroke.Y2 = p2.Y; stroke.Width = width; stroke.Height = height;
+            stroke.Opacity = 0.35 + 0.55 * (0.5 + 0.5 * Math.Sin(constellationTime * 0.7 + a));
+        }
+        for (var index = 0; index < constellationNodes.Count; index++)
+        {
+            var (dot, _, _, phase) = constellationNodes[index]; var point = GetPoint(index);
+            Canvas.SetLeft(dot, point.X - dot.Width / 2); Canvas.SetTop(dot, point.Y - dot.Height / 2);
+            dot.Opacity = reducedMotion ? 0.55 : 0.45 + 0.55 * (0.5 + 0.5 * Math.Sin(constellationTime + phase));
+        }
+    }
+
+    private void UpdateConstellationAnimation(bool gatewayScreen)
+    {
+        if (gatewayScreen && !reducedMotion)
+        {
+            if (constellationTimer is null)
+            {
+                constellationTimer = DispatcherQueue.CreateTimer(); constellationTimer.Interval = TimeSpan.FromMilliseconds(100);
+                constellationTimer.Tick += (_, _) => { constellationTime += 0.12; RenderConstellation(); };
+            }
+            constellationTimer.Start();
+        }
+        else if (constellationTimer is not null) constellationTimer.Stop();
+        RenderConstellation();
+    }
+
+    private void AddMotionPreference()
+    {
+        var checkbox = new CheckBox { Content = "Снизить нагрузку · отключить движение фоновой сети", IsChecked = reducedMotion, Foreground = Brush("#AEB4C3"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 18) };
+        checkbox.Checked += async (_, _) => await SetReducedMotionAsync(true);
+        checkbox.Unchecked += async (_, _) => await SetReducedMotionAsync(false);
+        body.Children.Add(checkbox);
+    }
+
+    private async Task SetReducedMotionAsync(bool enabled)
+    {
+        reducedMotion = enabled;
+        await App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>().SetSettingAsync("ui:reduced-motion", enabled.ToString());
+        UpdateConstellationAnimation(!vm.HasProfileAccount && !guestMode);
+    }
+
+    private void BuildOverview()
+    {
+        Card("Nexus", "Общение сообщества, история каналов и поиск.");
+        Card("Dispatch", "Официальные объявления и обновления платформы.");
+        Card("Identity", "Публичный профиль и постоянный ASTAT ID.");
+        Card("Arsenal", "Локальные инструменты безопасности и анализа.");
+        Card("Аккаунт", string.IsNullOrWhiteSpace(vm.UserName) ? "Войдите через Gateway, чтобы синхронизировать аккаунт." : $"Подключён {vm.UserName} • {(vm.IsOwner ? "Владелец" : "пользователь")}");
+    }
+
+    private void BuildNexus()
+    {
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var channelBox = new ComboBox { Width = 190, PlaceholderText = "Канал" };
+        var roleBox = new ComboBox { Width = 180, PlaceholderText = "Фильтр ролей" };
+        foreach (var r in new[] { ("Все", "all"), ("Owner", "Owner"), ("Admin", "Admin"), ("Moderator", "Moderator"), ("Admin + Moderator", "AdminModerator"), ("Администрация", "AdminGroup"), ("Analyst", "Analyst"), ("Member", "Member") }) roleBox.Items.Add(new ComboBoxItem { Content = r.Item1, Tag = r.Item2 });
+        roleBox.SelectedIndex = 0; roleBox.SelectionChanged += async (_, _) => { roleFilter = (roleBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all"; nexusSearchActive = false; messageList.Clear(); await LoadMessages(false); };
+        var search = new TextBox { Width = 240, PlaceholderText = "Поиск в Nexus" };
+        var find = Button("Поиск", async () => await SearchMessages(search.Text));
+        var reload = Button("Обновить", async () => { nexusSearchActive = false; await LoadMessages(false); });
+        bar.Children.Add(channelBox); bar.Children.Add(roleBox); bar.Children.Add(search); bar.Children.Add(find); bar.Children.Add(reload); body.Children.Add(bar);
+        var messages = new StackPanel { Spacing = 8, Margin = new Thickness(0, 14, 0, 10) }; body.Children.Add(messages);
+        var input = new TextBox { PlaceholderText = "Сообщение… (Enter не отправляет автоматически)", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, Background = Brush("#111218"), Foreground = Brush("#F1F3F8") };
+        var bottom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+        var send = Button("Отправить", async () => { try { await api.SendMessageAsync(channel, input.Text, replyId); input.Text = ""; replyId = null; nexusSearchActive = false; messageList.Clear(); await LoadMessages(false); status.Text = "Сообщение опубликовано"; } catch (Exception ex) { status.Text = Safe(ex.Message); } });
+        var older = Button("Загрузить старые", async () => await LoadMessages(true)); bottom.Children.Add(send); bottom.Children.Add(older);
+        body.Children.Add(input); body.Children.Add(bottom);
+        _ = LoadChannels(channelBox, messages);
+    }
+
+    private async Task LoadChannels(ComboBox box, StackPanel messages)
+    {
+        try
+        {
+            var channels = await api.GetChannelsAsync(); box.Items.Clear();
+            foreach (var c in channels) box.Items.Add(new ComboBoxItem { Content = c.Title, Tag = c.Slug });
+            var index = channels.ToList().FindIndex(c => c.Slug == channel); box.SelectedIndex = Math.Max(0, index);
+            box.SelectionChanged += async (_, _) => { channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); StartNexusEventStream(); };
+            await LoadMessages(false);
+            StartNexusEventStream();
+        }
+        catch (Exception ex) { status.Text = "Nexus недоступен: " + Explain(ex); }
+    }
+
+    private void StartNexusEventStream()
+    {
+        nexusEventsCts?.Cancel();
+        nexusEventsCts?.Dispose();
+        var cancellation = new CancellationTokenSource();
+        nexusEventsCts = cancellation;
+        var selectedChannel = channel;
+        var dispatcher = DispatcherQueue.GetForCurrentThread();
+        _ = api.ListenForMessageEventsAsync(selectedChannel, messageId =>
+        {
+            dispatcher.TryEnqueue(() =>
+            {
+                if (page == "Nexus" && !nexusSearchActive && channel == selectedChannel)
+                    _ = LoadMessages(false, preserveHistory: true);
+            });
+        }, cancellation.Token);
+    }
+
+    private async Task BuildForumAsync()
+    {
+        Card("ASTAT Forum", "Общие темы, ответы, поиск и подписки связаны с тем же аккаунтом и PostgreSQL, что и сайт.");
+        var query=new TextBox{Width=260,PlaceholderText="Поиск по темам"};var category=new ComboBox{Width=190,PlaceholderText="Все категории"};var results=new StackPanel{Spacing=8};
+        foreach(var value in new[]{"Все категории","General","OSINT Research","Red Team","Blue Team","Digital Forensics","Programming","Tool Requests","Bug Reports","Showcase"})category.Items.Add(value);category.SelectedIndex=0;
+        var toolbar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};toolbar.Children.Add(query);toolbar.Children.Add(category);toolbar.Children.Add(Button("Обновить",async()=>await LoadTopics()));toolbar.Children.Add(Button("Новая тема",async()=>await CreateTopic()));body.Children.Add(toolbar);body.Children.Add(results);
+        async Task LoadTopics()
+        {
+            results.Children.Clear();try
+            {
+                var selectedCategory=category.SelectedItem?.ToString();var rows=await api.GetForumTopicsAsync(query.Text,selectedCategory=="Все категории"?null:selectedCategory);
+                foreach(var topic in rows)
+                {
+                    var card=new StackPanel{Spacing=5};var summary=new TextBlock{Text=$"{(topic.Pinned?"◆ ":"")}{topic.Category} · {topic.Replies} ответов · {topic.UpdatedAt.LocalDateTime:g}",Foreground=Brush("#9A9EAA"),TextWrapping=TextWrapping.Wrap};
+                    card.Children.Add(new TextBlock{Text=topic.Title,FontSize=17,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Foreground=Brush("#F2F4F8"),TextWrapping=TextWrapping.Wrap});var author=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};author.Children.Add(Button(topic.Author,async()=>await ShowProfile(topic.Author)));author.Children.Add(new TextBlock{Text=$"#{topic.AstatId:D15}",Foreground=Brush("#9A9EAA"),VerticalAlignment=VerticalAlignment.Center});card.Children.Add(author);card.Children.Add(summary);card.Children.Add(new TextBlock{Text=topic.Body,Foreground=Brush("#C1C5CF"),TextWrapping=TextWrapping.Wrap,MaxLines=4});if(topic.Tags is {Length:>0})card.Children.Add(new TextBlock{Text=string.Join("   ",topic.Tags.Select(x=>"#"+x)),Foreground=Brush("#FF8059"),TextWrapping=TextWrapping.Wrap});
+                    var votes=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};votes.Children.Add(Button($"{(topic.MyVote==true?"✓ ":"")}Полезно · {topic.Helpful}",async()=>{try{await api.VoteForumTopicAsync(topic.Id,topic.MyVote==true?null:true);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));votes.Children.Add(Button($"{(topic.MyVote==false?"✓ ":"")}Не полезно · {topic.NotHelpful}",async()=>{try{await api.VoteForumTopicAsync(topic.Id,topic.MyVote==false?null:false);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));card.Children.Add(votes);
+                    card.Children.Add(Button("Открыть тему",async()=>await OpenTopic(topic,card)));results.Children.Add(new Border{Child=card,Background=Brush("#111217"),BorderBrush=Brush("#292B35"),BorderThickness=new Thickness(1),Padding=new Thickness(14)});
+                }
+                if(rows.Count==0)Card("Темы не найдены","Создайте первую тему или измените фильтр.");
+            }
+            catch(Exception ex){Card("Форум пока недоступен",Safe(ex.Message));}
+        }
+        async Task CreateTopic()
+        {
+            var selectedCategory=await Prompt("Категория: General, OSINT Research, Red Team, Blue Team, Digital Forensics, Programming, Tool Requests, Bug Reports или Showcase","General");if(selectedCategory is null)return;
+            var title=await Prompt("Заголовок темы","");if(string.IsNullOrWhiteSpace(title))return;var text=await Prompt("Текст темы · безопасный Markdown","\n");if(string.IsNullOrWhiteSpace(text))return;var tagsText=await Prompt("Теги через запятую (необязательно)","");
+            try{await api.CreateForumTopicAsync(selectedCategory,title,text,(tagsText??"").Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Take(8).ToArray());await LoadTopics();}catch(Exception ex){Card("Не удалось создать тему",Safe(ex.Message));}
+        }
+        async Task OpenTopic(ForumTopicDto topic,StackPanel card)
+        {
+            card.Children.Add(new TextBlock{Text="Ответы · текст отображается безопасно, Markdown/HTML не исполняется",FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Foreground=Brush("#FF7548")});
+            IReadOnlyList<ForumPostDto> posts=[];try{posts=await api.GetForumPostsAsync(topic.Id);foreach(var post in posts){var postCard=new StackPanel{Spacing=4,Margin=new Thickness(0,3,0,8)};var header=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};header.Children.Add(Button(post.Author,async()=>await ShowProfile(post.Author)));header.Children.Add(new TextBlock{Text=$"#{post.AstatId:D15} · {post.CreatedAt.LocalDateTime:g}",Foreground=Brush("#9A9EAA"),VerticalAlignment=VerticalAlignment.Center});postCard.Children.Add(header);postCard.Children.Add(new TextBlock{Text=post.Body,TextWrapping=TextWrapping.Wrap,Foreground=Brush("#D5D8E0")});card.Children.Add(postCard);}}catch{}
+            card.Children.Add(Button(topic.Subscribed?"Отписаться":"Следить за темой",async()=>{try{await api.SubscribeForumTopicAsync(topic.Id,!topic.Subscribed);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
+            if(!topic.Locked)card.Children.Add(Button("Ответить",async()=>{var text=await Prompt("Ответ","\n");if(string.IsNullOrWhiteSpace(text))return;try{await api.PostForumReplyAsync(topic.Id,text);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
+            if(!topic.Locked&&posts.Count>0)card.Children.Add(Button("Цитировать последний ответ",async()=>{var quote=string.Join("\n",posts[^1].Body.Split('\n').Select(x=>"> "+x));var text=await Prompt("Ответ с цитатой",quote+"\n\n");if(string.IsNullOrWhiteSpace(text))return;try{await api.PostForumReplyAsync(topic.Id,text);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
+            card.Children.Add(Button("Пожаловаться",async()=>{var reason=await Prompt("Причина жалобы","");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ReportForumTopicAsync(topic.Id,reason);status.Text="Жалоба отправлена модераторам.";}catch(Exception ex){status.Text=Safe(ex.Message);}}));
+            if(vm.IsOwner||vm.CanManageRoles||vm.ProfileRoleName.Contains("модератор",StringComparison.OrdinalIgnoreCase))
+            {
+                card.Children.Add(Button(topic.Pinned?"Открепить тему":"Закрепить тему",async()=>{var reason=await Prompt("Причина закрепления","Moderation from Desktop");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ModerateForumTopicAsync(topic.Id,!topic.Pinned,topic.Locked,false,reason);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
+                card.Children.Add(Button(topic.Locked?"Открыть тему":"Закрыть тему",async()=>{var reason=await Prompt("Причина изменения статуса","Moderation from Desktop");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ModerateForumTopicAsync(topic.Id,topic.Pinned,!topic.Locked,false,reason);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
+                card.Children.Add(Button("Удалить тему",async()=>{var reason=await Prompt("Причина удаления","Нарушение правил сообщества");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ModerateForumTopicAsync(topic.Id,topic.Pinned,topic.Locked,true,reason);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
+            }
+        }
+        query.TextChanged+=async(_,_)=>await LoadTopics();category.SelectionChanged+=async(_,_)=>await LoadTopics();await LoadTopics();
+    }
+
+    private async Task LoadMessages(bool older, bool preserveHistory = false)
+    {
+        if (loading || page != "Nexus") return; loading = true;
+        try
+        {
+            var rows = await api.GetMessagesAsync(channel, roleFilter, older ? messageList.LastOrDefault()?.Id : null);
+            if (!older && !preserveHistory) nexusSearchActive = false;
+            if (!older && !preserveHistory) messageList.Clear();
+            foreach (var m in rows)
+            {
+                var existing = messageList.FindIndex(x => x.Id == m.Id);
+                if (existing >= 0) messageList[existing] = m;
+                else messageList.Add(m);
+            }
+            messageList.Sort((left, right) => { var order = right.CreatedAt.CompareTo(left.CreatedAt); return order != 0 ? order : right.Id.CompareTo(left.Id); });
+            RenderMessages();
+            if (preserveHistory) { nexusReconnectFailures = 0; if (refreshTimer is not null) refreshTimer.Interval = TimeSpan.FromSeconds(30); }
+            status.Text = $"Nexus • #{channel} • {messageList.Count} сообщений • синхронизировано";
+        }
+        catch (Exception ex)
+        {
+            if (preserveHistory)
+            {
+                nexusReconnectFailures = Math.Min(nexusReconnectFailures + 1, 4);
+                var seconds = Math.Min(120, 30 * (1 << Math.Min(nexusReconnectFailures - 1, 2)));
+                if (refreshTimer is not null) refreshTimer.Interval = TimeSpan.FromSeconds(seconds);
+                status.Text = $"Nexus не синхронизирован · повтор через {seconds} с · {Explain(ex)}";
+            }
+            else status.Text = "Nexus: " + Explain(ex);
+        }
+        finally { loading = false; }
+    }
+    private readonly List<MessageDto> messageList = [];
+    private void RenderMessages()
+    {
+        var panel = FindMessagesPanel(); if (panel is null) return; panel.Children.Clear();
+        foreach (var m in messageList)
+        {
+            var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(14), Spacing = 6 };
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            if (m.Avatar is { Length: < 2_000_000 } avatar && avatar.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(avatar, UriKind.Absolute, out var avatarUri))
+                head.Children.Add(new Image { Source = new BitmapImage(avatarUri), Width = 30, Height = 30, Stretch = Stretch.UniformToFill });
+            var user = new Button { Content = m.Author, Background = new SolidColorBrush(Colors.Transparent), Foreground = Brush("#FF7040"), Padding = new Thickness(0) }; user.Click += async (_, _) => await ShowProfile(m.Author);
+            head.Children.Add(user); head.Children.Add(new TextBlock { Text = $"#{m.AstatId:D15}  {m.Role}  {m.CreatedAt.ToLocalTime():g}" , Foreground = Brush("#8991A4"), VerticalAlignment = VerticalAlignment.Center });
+            if (m.Pinned) head.Children.Add(new TextBlock { Text = "PINNED", Foreground = Brush("#FF7040") });
+            card.Children.Add(head); card.Children.Add(new TextBlock { Text = m.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#E2E5ED") });
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            actions.Children.Add(Button("Ответить", () => { replyId = m.Id; status.Text = $"Ответ на #{m.Id}: введите сообщение ниже"; }));
+            actions.Children.Add(Button("Жалоба", async () => { var reason = await Prompt("Причина жалобы"); if (!string.IsNullOrWhiteSpace(reason)) try { await api.ReportMessageAsync(m.Id, reason); status.Text = "Жалоба отправлена модераторам"; } catch (Exception ex) { status.Text = Safe(ex.Message); } }));
+            if (m.Own) actions.Children.Add(Button("Изменить", async () => { var value = await Prompt("Изменить сообщение", m.Body); if (!string.IsNullOrWhiteSpace(value)) try { await api.EditMessageAsync(m.Id, value); await LoadMessages(false); } catch (Exception ex) { status.Text = Safe(ex.Message); } }));
+            if (m.Own || vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) actions.Children.Add(Button("Удалить", async () => { try { await api.DeleteMessageAsync(m.Id, "Moderation"); await LoadMessages(false); } catch (Exception ex) { status.Text = Safe(ex.Message); } }));
+            if (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) actions.Children.Add(Button(m.Pinned ? "Открепить" : "Закрепить", async () => { try { await api.PinMessageAsync(m.Id, !m.Pinned); await LoadMessages(false); } catch (Exception ex) { status.Text = Safe(ex.Message); } }));
+            card.Children.Add(actions); panel.Children.Add(card);
+        }
+    }
+    private StackPanel? FindMessagesPanel() => body.Children.OfType<StackPanel>().FirstOrDefault(s => s.Margin.Top == 14);
+    private async Task SearchMessages(string query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) { nexusSearchActive = false; await LoadMessages(false); return; }
+        try { var results = await api.SearchMessagesAsync(query, channel, roleFilter); nexusSearchActive = true; messageList.Clear(); messageList.AddRange(results.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)); RenderMessages(); status.Text = $"Результаты поиска: {results.Count} · автообновление приостановлено"; }
+        catch (Exception ex) { status.Text = Safe(ex.Message); }
+    }
+
+    private async Task BuildDispatchAsync()
+    {
+        try
+        {
+            var items = await api.GetNewsAsync();
+            var unread = items.Count(x => !x.Read);
+            Card("Официальные новости", $"Публикаций: {items.Count} • непрочитанных: {unread}");
+            if (vm.IsOwner) body.Children.Add(Button("＋ Новое объявление", async () => await EditNews(null)));
+            var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var query = new TextBox { Width = 300, PlaceholderText = "Поиск по новостям" };
+            var filter = new ComboBox { Width = 230, SelectedIndex = 0 }; filter.Items.Add("Все категории"); foreach (var category in new[] { "Platform Update", "Security Advisory", "Announcement", "New Tools", "Maintenance", "Research" }) filter.Items.Add(category);
+            controls.Children.Add(query); controls.Children.Add(filter); body.Children.Add(controls);
+            var list = new StackPanel { Spacing = 4 }; body.Children.Add(list);
+            void Draw()
+            {
+                list.Children.Clear();
+                var found = items.Where(n => (filter.SelectedIndex == 0 || n.Category == filter.SelectedItem?.ToString()) && (string.IsNullOrWhiteSpace(query.Text) || (n.Title + " " + n.Summary + " " + n.Body).Contains(query.Text, StringComparison.OrdinalIgnoreCase))).ToArray();
+                foreach (var n in found)
+                {
+                    var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(16), Spacing = 8, Margin = new Thickness(0, 6, 0, 6) };
+                    card.Children.Add(new TextBlock { Text = $"{(n.Pinned ? "◆ PINNED   " : "")}{n.Category.ToUpperInvariant()}  •  {n.CreatedAt.ToLocalTime():g}" , Foreground = Brush("#FF7040") });
+                    card.Children.Add(new TextBlock { Text = n.Title, FontSize = 21, Foreground = Brush("#F1F3F8") });
+                    if (Uri.TryCreate(n.ImageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == "https") card.Children.Add(new Image { Source = new BitmapImage(imageUri), Width = 620, Height = 230, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left });
+                    card.Children.Add(new TextBlock { Text = n.Summary + "\n\n" + n.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#C3C7D2") });
+                    card.Children.Add(Button($"{n.Author}  •  #{n.AstatId:D15}", async () => await ShowProfile(n.Author)));
+                    if (!n.Read) card.Children.Add(Button("Отметить прочитанным", async () => { await api.MarkNewsReadAsync(n.Id); page = "Dispatch"; RenderPage(); }));
+                    if (vm.IsOwner) { card.Children.Add(Button("Редактировать", async () => await EditNews(n))); card.Children.Add(Button("Удалить", async () => { try { await api.DeleteNewsAsync(n.Id); page = "Dispatch"; RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); } })); }
+                    list.Children.Add(card);
+                }
+                if (found.Length == 0) list.Children.Add(new TextBlock { Text = "Нет совпадающих публикаций.", Foreground = Brush("#8991A4"), Margin = new Thickness(0, 16, 0, 0) });
+            }
+            query.TextChanged += (_, _) => Draw(); filter.SelectionChanged += (_, _) => Draw(); Draw();
+        }
+        catch (Exception ex) { Card("Dispatch недоступен", Safe(ex.Message)); }
+    }
+    private async Task EditNews(NewsDto? item)
+    {
+        var title = await Prompt("Заголовок", item?.Title); if (string.IsNullOrWhiteSpace(title)) return;
+        var summary = await Prompt("Краткое описание", item?.Summary); if (string.IsNullOrWhiteSpace(summary)) return;
+        var text = await Prompt("Текст публикации", item?.Body); if (string.IsNullOrWhiteSpace(text)) return;
+        var cat = await Prompt("Категория: Platform Update, Security Advisory, Announcement, New Tools, Maintenance, Research", item?.Category ?? "Platform Update"); if (string.IsNullOrWhiteSpace(cat)) return;
+        var image = await Prompt("URL изображения (только HTTPS)", item?.ImageUrl); var version = await Prompt("Версия приложения, если относится", item?.AppVersion);
+        var pinned = await Prompt("Закрепить? yes/no", item?.Pinned == true ? "yes" : "no");
+        var req = new NewsWriteRequest(title, summary, text, cat, image, version, string.Equals(pinned, "yes", StringComparison.OrdinalIgnoreCase));
+        try { if (item is null) await api.CreateNewsAsync(req); else await api.UpdateNewsAsync(item.Id, req); RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); }
+    }
+
+    private async Task BuildIdentityAsync()
+    {
+        var username = requestedProfile ?? (string.IsNullOrWhiteSpace(vm.UserName) ? await Prompt("Имя пользователя профиля") : vm.UserName);
+        requestedProfile = null;
+        if (string.IsNullOrWhiteSpace(username)) { Card("Identity", "Для просмотра профиля укажите имя пользователя."); return; }
+        try
+        {
+            var p = await api.GetProfileAsync(username);
+            if (p.BannerData is { Length: < 1_500_000 } banner && banner.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(banner, UriKind.Absolute, out var bannerUri)) body.Children.Add(new Image { Source = new BitmapImage(bannerUri), Height = 150, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Stretch });
+            Card(p.DisplayName ?? p.Username, $"@{p.Username}    •    {p.Role}    •    зарегистрирован {p.CreatedAt:yyyy-MM-dd}");
+            if (p.AvatarData is { Length: < 2_000_000 } avatar && avatar.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(avatar, UriKind.Absolute, out var avatarUri)) body.Children.Add(new Image { Source = new BitmapImage(avatarUri), Width = 128, Height = 128, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left });
+            var astatId = $"#{p.AstatId:D15}"; Card("ASTAT ID", astatId);
+            if (p.Level is int level) Card("ASTAT Rank", $"{p.Rank ?? "Recruit"} · уровень {level} · {p.Xp ?? 0} XP");
+            if (p.Achievements is { Length: > 0 }) foreach (var badge in p.Achievements) Card($"⬡ {badge.Title} · {badge.Rarity}", badge.Description);
+            if (p.Activity is { Length: > 0 })
+            {
+                Card("Публичная активность форума", $"Владелец профиля разрешил показывать последние {p.Activity.Length} активных тем и ответов.");
+                foreach (var item in p.Activity.Take(20)) Card($"{item.Kind} · {item.Category} · {item.CreatedAt.ToLocalTime():d}", item.Title);
+            }
+            body.Children.Add(Button("Копировать ASTAT ID", () => { var data = new DataPackage(); data.SetText(astatId); Clipboard.SetContent(data); status.Text = "ASTAT ID скопирован"; }));
+            if (!string.IsNullOrWhiteSpace(p.Specialization)) Card("Специализация", p.Specialization);
+            if (!string.IsNullOrWhiteSpace(p.About)) Card("О себе", p.About);
+            TagLine("Навыки", p.Skills, "#FF4D0D"); TagLine("Языки программирования", p.Languages, "#22D3EE"); TagLine("Операционные системы", p.OperatingSystems, "#38BDF8"); TagLine("Профессиональные интересы", p.Interests, "#A78BFA");
+            if (string.Equals(p.Username, vm.UserName, StringComparison.OrdinalIgnoreCase))
+            {
+                body.Children.Add(Button("Редактировать публичный профиль", async () => await EditProfile(p)));
+                var images = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                images.Children.Add(Button("Загрузить аватар", async () => await UpdateProfileImageAsync(p, false)));
+                images.Children.Add(Button("Загрузить баннер", async () => await UpdateProfileImageAsync(p, true)));
+                images.Children.Add(Button("Удалить аватар", async () => await ClearProfileImageAsync(p, false)));
+                images.Children.Add(Button("Удалить баннер", async () => await ClearProfileImageAsync(p, true)));
+                body.Children.Add(images);
+            }
+            if (p.Level is null && (p.Achievements is null || p.Achievements.Length == 0)) Card("Уровень и достижения", "Поля скрыты владельцем профиля или пока не подтверждены сервером.");
+        }
+        catch (Exception ex) { Card("Профиль не найден", Safe(ex.Message)); }
+    }
+    private async Task ShowProfile(string username) { requestedProfile = username; page = "Identity"; RenderPage(); }
+    private async Task EditProfile(PublicProfileDto p)
+    {
+        var visibility = p.Visibility?.ToDictionary(k => k.Key, v => v.Value) ?? new Dictionary<string, bool>();
+        var fields = new StackPanel { Spacing = 10, Margin = new Thickness(4, 2, 12, 12) };
+        fields.Children.Add(new TextBlock { Text = $"Username: {p.Username} · ASTAT ID: #{p.AstatId:D15}\nUsername и ASTAT ID изменить нельзя.", Foreground = Brush("#9299AA"), TextWrapping = TextWrapping.Wrap });
+
+        TextBox AddField(string label, string? initial, bool multiline = false)
+        {
+            var group = new StackPanel { Spacing = 4 };
+            group.Children.Add(new TextBlock { Text = label, Foreground = Brush("#B7BDCC") });
+            var editor = new TextBox { Text = initial ?? "", AcceptsReturn = multiline, TextWrapping = TextWrapping.Wrap, MinHeight = multiline ? 72 : 38 };
+            group.Children.Add(editor);
+            fields.Children.Add(group);
+            return editor;
+        }
+
+        var display = AddField("Отображаемое имя", p.DisplayName);
+        var about = AddField("О себе", p.About, true);
+        var specialization = AddField("Специализация", p.Specialization);
+        var skills = AddField("Навыки · через запятую", string.Join(", ", p.Skills ?? []));
+        var languages = AddField("Языки программирования · через запятую", string.Join(", ", p.Languages ?? []));
+        var systems = AddField("Операционные системы · через запятую", string.Join(", ", p.OperatingSystems ?? []));
+        var interests = AddField("Профессиональные интересы · через запятую", string.Join(", ", p.Interests ?? []));
+        var github = AddField("Личный GitHub URL", p.Github);
+        var experience = AddField("Опыт", p.Experience, true);
+
+        fields.Children.Add(new TextBlock { Text = "Публичная видимость", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#FF7040"), Margin = new Thickness(0, 8, 0, 0) });
+        fields.Children.Add(new TextBlock { Text = "Выберите, какие дополнительные поля будут доступны другим пользователям. Закрытые поля не передаются в публичную карточку.", Foreground = Brush("#9299AA"), TextWrapping = TextWrapping.Wrap });
+        var visibilityControls = new Dictionary<string, CheckBox>(StringComparer.Ordinal)
+        {
+            ["about"] = new() { Content = "О себе", IsChecked = visibility.GetValueOrDefault("about") },
+            ["specialization"] = new() { Content = "Специализация", IsChecked = visibility.GetValueOrDefault("specialization") },
+            ["skills"] = new() { Content = "Навыки", IsChecked = visibility.GetValueOrDefault("skills") },
+            ["languages"] = new() { Content = "Языки программирования", IsChecked = visibility.GetValueOrDefault("languages") },
+            ["operatingSystems"] = new() { Content = "Операционные системы", IsChecked = visibility.GetValueOrDefault("operatingSystems") },
+            ["interests"] = new() { Content = "Профессиональные интересы", IsChecked = visibility.GetValueOrDefault("interests") },
+            ["github"] = new() { Content = "GitHub", IsChecked = visibility.GetValueOrDefault("github") },
+            ["experience"] = new() { Content = "Опыт", IsChecked = visibility.GetValueOrDefault("experience") },
+            ["avatar"] = new() { Content = "Аватар", IsChecked = visibility.GetValueOrDefault("avatar") },
+            ["banner"] = new() { Content = "Баннер", IsChecked = visibility.GetValueOrDefault("banner") },
+            ["achievements"] = new() { Content = "Уровень и достижения", IsChecked = visibility.GetValueOrDefault("achievements") },
+            ["activity"] = new() { Content = "Публичная активность форума", IsChecked = visibility.GetValueOrDefault("activity") }
+        };
+        var visibilityGrid = new Grid { ColumnSpacing = 20, RowSpacing = 2 };
+        visibilityGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        visibilityGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var row = 0; row < 6; row++) visibilityGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var index = 0;
+        foreach (var control in visibilityControls.Values)
+        {
+            Grid.SetRow(control, index / 2);
+            Grid.SetColumn(control, index % 2);
+            visibilityGrid.Children.Add(control);
+            index++;
+        }
+        fields.Children.Add(visibilityGrid);
+
+        var dialog = new ContentDialog
+        {
+            Title = "Редактирование ASTAT Identity",
+            Content = new ScrollViewer { Content = fields, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620 },
+            PrimaryButtonText = "Сохранить профиль",
+            CloseButtonText = "Отмена",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = Content.XamlRoot
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
+        foreach (var (key, control) in visibilityControls) visibility[key] = control.IsChecked == true;
+        try
+        {
+            await api.UpdateProfileAsync(new ProfileWriteRequest(
+                display.Text, about.Text, specialization.Text, Split(skills.Text), Split(languages.Text),
+                Split(systems.Text), Split(interests.Text), github.Text, experience.Text,
+                p.AvatarData, visibility, p.BannerData));
+            status.Text = "Профиль и настройки видимости сохранены.";
+            RenderPage();
+        }
+        catch (Exception ex) { status.Text = "Профиль: " + Explain(ex); }
+    }
+    private async Task UpdateProfileImageAsync(PublicProfileDto p, bool banner)
+    {
+        try
+        {
+            var data = await PickProfileImageAsync(banner ? 1_000_000 : 360_000);
+            if (data is null) return;
+            await api.UpdateProfileAsync(new ProfileWriteRequest(p.DisplayName, p.About, p.Specialization, p.Skills, p.Languages, p.OperatingSystems, p.Interests, p.Github, p.Experience, banner ? p.AvatarData : data, p.Visibility ?? new Dictionary<string, bool>(), banner ? data : p.BannerData));
+            status.Text = banner ? "Баннер профиля обновлён" : "Аватар профиля обновлён"; RenderPage();
+        }
+        catch (Exception ex) { status.Text = "Изображение профиля: " + Safe(ex.Message); }
+    }
+    private async Task ClearProfileImageAsync(PublicProfileDto p, bool banner)
+    {
+        var answer = await new ContentDialog
+        {
+            Title = banner ? "Удалить баннер профиля?" : "Удалить аватар профиля?",
+            Content = "Изображение будет удалено из общего профиля сайта и приложения.",
+            PrimaryButtonText = "Удалить",
+            CloseButtonText = "Отмена",
+            XamlRoot = Content.XamlRoot
+        }.ShowAsync();
+        if (answer != ContentDialogResult.Primary) return;
+        try
+        {
+            await api.UpdateProfileAsync(new ProfileWriteRequest(p.DisplayName, p.About, p.Specialization, p.Skills, p.Languages, p.OperatingSystems, p.Interests, p.Github, p.Experience, banner ? p.AvatarData : null, p.Visibility ?? new Dictionary<string, bool>(), banner ? null : p.BannerData));
+            status.Text = banner ? "Баннер удалён из общего профиля" : "Аватар удалён из общего профиля";
+            RenderPage();
+        }
+        catch (Exception ex) { status.Text = "Удаление изображения: " + Explain(ex); }
+    }
+    private async Task<string?> PickProfileImageAsync(int maxBytes)
+    {
+        var picker = new FileOpenPicker();
+        foreach (var extension in new[] { ".png", ".jpg", ".jpeg", ".webp" }) picker.FileTypeFilter.Add(extension);
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+        var file = await picker.PickSingleFileAsync();
+        if (file is null) return null;
+        var properties = await file.GetBasicPropertiesAsync();
+        if (properties.Size is 0 || properties.Size > (ulong)maxBytes) throw new InvalidDataException($"Изображение должно быть меньше {maxBytes / 1024} КБ.");
+        var buffer = await FileIO.ReadBufferAsync(file);
+        var bytes = new byte[checked((int)buffer.Length)]; using (var reader = Windows.Storage.Streams.DataReader.FromBuffer(buffer)) reader.ReadBytes(bytes);
+        var mime = Path.GetExtension(file.Name).ToLowerInvariant() switch { ".png" => "image/png", ".webp" => "image/webp", _ => "image/jpeg" };
+        return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+    }
+    private void TagLine(string title, string[]? values, string color)
+    {
+        var panel = new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 8) }; panel.Children.Add(new TextBlock { Text = title, Foreground = Brush("#9299AA") });
+        var tags = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        foreach (var value in (values ?? []).Take(12)) tags.Children.Add(new Border { Background = Brush("#191A20"), BorderBrush = Brush(color), BorderThickness = new Thickness(1), Padding = new Thickness(8, 4, 8, 4), Child = new TextBlock { Text = value, Foreground = Brush(color), FontSize = 12 } });
+        if (tags.Children.Count == 0) tags.Children.Add(new TextBlock { Text = "Не указано", Foreground = Brush("#737B8F") }); panel.Children.Add(tags); body.Children.Add(panel);
+    }
+
+    private async Task BuildArsenalAsync()
+    {
+        Card("ASTAT Arsenal", "Локальные операции запускаются средствами существующего ToolEngine. Внешние источники без API интеграции явно помечены.");
+        var category = new ComboBox { Width = 260, PlaceholderText = "Категория" };
+        var tool = new ComboBox { Width = 360, PlaceholderText = "Инструмент" };
+        var viewFilter = new ComboBox { Width = 150, PlaceholderText = "Показать" };
+        foreach (var option in new[] { "Все", "Избранное", "Недавно" }) viewFilter.Items.Add(option);
+        viewFilter.SelectedIndex = 0;
+        foreach (var c in new[] { "OSINT Intelligence", "Digital Investigations", "Network Security", "Web Security", "Digital Forensics", "Threat Intelligence", "Cryptography", "System Security", "Developer Utilities" }) category.Items.Add(c);
+        category.SelectedIndex = 0;
+        var categoryColors = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["OSINT Intelligence"] = "#FF4D0D", ["Digital Investigations"] = "#D3294B", ["Network Security"] = "#38BDF8",
+            ["Web Security"] = "#A78BFA", ["Digital Forensics"] = "#FBBF24", ["Threat Intelligence"] = "#F04438",
+            ["Cryptography"] = "#32D583", ["System Security"] = "#94A3B8", ["Developer Utilities"] = "#22D3EE"
+        };
+        var categoryAccent = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var statusLabel = new TextBlock { Foreground = Brush("#32D583"), VerticalAlignment = VerticalAlignment.Center };
+        var selector = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 }; selector.Children.Add(category); selector.Children.Add(categoryAccent); selector.Children.Add(tool); selector.Children.Add(statusLabel); selector.Children.Add(viewFilter); body.Children.Add(selector);
+        var toolDescription = new TextBlock { Foreground = Brush("#A4A9B8"), TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(2, 2, 2, 8) }; body.Children.Add(toolDescription);
+        var search = new TextBox { PlaceholderText = "Поиск по каталогу" }; body.Children.Add(search);
+        var input = new TextBox { PlaceholderText = "Входные данные", AcceptsReturn = true, MinHeight = 90, TextWrapping = TextWrapping.Wrap }; body.Children.Add(input);
+        var authorization = new CheckBox { Content = "Подтверждаю, что владею целью или имею явное разрешение на сетевую проверку", Foreground = Brush("#FBBF24"), Visibility = Visibility.Collapsed };
+        body.Children.Add(authorization);
+        var output = new TextBox { PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; body.Children.Add(output);
+        Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");
+        var urlhausReady = HasCredential(CredentialResource("URLhaus"));
+        var threatFoxReady = HasCredential(CredentialResource("ThreatFox"));
+        var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
+        {
+            ["OSINT Intelligence"] = [("Domain Intelligence · DNS", "dns.lookup", "Установлено"), ("IP Intelligence · RIPEstat routing", "ripe.ip", "Установлено · публичный RIPEstat"), ("ASN Lookup · RIPEstat AS Overview", "ripe.asn", "Установлено · публичный RIPEstat"), ("RDAP Domain Lookup · public", "rdap.lookup", "Установлено · RDAP"), ("DNS Intelligence", "dns.lookup", "Установлено"), ("Certificate Search · crt.sh (best effort)", "cert.search", "Установлено · CT"), ("Public Profile Research · точное имя", "profile.lookup", "Установлено · публичные поля"), ("Metadata Inspector", "file.inspect", "Установлено"), ("Source Verification · HTTPS / TLS / headers", "source.verify", "Установлено · публичный хост")],
+            ["Digital Investigations"] = [("Case Manager · локально", "case.manager", "Установлено · локально"), ("Evidence Vault · локально", "evidence.vault", "Установлено · локально"), ("Link Graph · локальные заметки", "link.graph", "Установлено · локально"), ("Timeline Builder · локально", "timeline.local", "Установлено · локально"), ("Entity Manager · локально", "entities.local", "Установлено · локально"), ("Research Notes · локально", "research.notes", "Установлено · локально"), ("Evidence Integrity · SHA-256", "sha256", "Установлено")],
+            ["Network Security"] = [("Network Interfaces", "network.interfaces", "Установлено"), ("DNS Lookup", "dns.lookup", "Установлено"), ("Authorized Port Audit · explicit ports", "port.audit", "Установлено · только по разрешению"), ("Service Inspector · banner read only", "service.inspect", "Установлено · явное разрешение"), ("Ping Monitor · 4 пробы", "ping.monitor", "Установлено · локально"), ("Traceroute · до 20 переходов", "network.trace", "Установлено · локально")],
+            ["Web Security"] = [("HTTP Inspector · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Security Headers", "headers.inspect", "Установлено · ручной ввод"), ("TLS Inspector · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Cookie Analyzer", "cookies.inspect", "Установлено · ручной ввод"), ("URL Analyzer", "url.inspect", "Установлено"), ("Web Configuration Audit", "web.audit", "Установлено · с разрешением")],
+            ["Digital Forensics"] = [("File Inspector · локально", "file.inspect", "Установлено · локально"), ("File Hash Analyzer · SHA-256", "file.hash", "Установлено"), ("File Signature Inspector", "file.signature", "Установлено"), ("EXIF Inspector · JPEG", "file.exif", "Установлено"), ("Log Analyzer", "logs.file", "Установлено · локально"), ("Evidence Verification · Vault", "evidence.verify", "Установлено · локально")],
+            ["Threat Intelligence"] = [("IOC Lookup · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("IP Reputation · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Domain Reputation · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("URL Reputation · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Hash Reputation · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("CVE Explorer · NVD", "cve.search", "Установлено · NVD"), ("Threat Feed Viewer · CISA KEV", "kev.feed", "Установлено · CISA")],
+            ["Cryptography"] = [("Password Generator · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Base64 Encode", "base64.encode", "Установлено"), ("Base64 Decode", "base64.decode", "Установлено"), ("UUID Generator", "uuid", "Установлено"), ("Encoding Inspector", "utf8", "Установлено")],
+            ["System Security"] = [("System Information", "system.info", "Установлено"), ("Process Inspector", "system.processes", "Установлено"), ("Local Security Audit · Defender + Firewall", "system.security.audit", "Установлено · локально, только чтение"), ("Network Configuration", "network.interfaces", "Установлено"), ("System Logs · выбранный локальный файл", "logs.file", "Установлено · локально")],
+            ["Developer Utilities"] = [("JSON Formatter", "json.pretty", "Установлено"), ("XML Formatter", "xml.pretty", "Установлено"), ("Regex Tester", "regex.test", "Установлено"), ("Timestamp Converter", "timestamp.convert", "Установлено"), ("Code Templates", "code.template", "Установлено"), ("Text Analyzer", "analyze", "Установлено"), ("URL Encode", "url.encode", "Установлено"), ("URL Decode", "url.decode", "Установлено")]
+        };
+        var toolDescriptions = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["dns.lookup"] = "Запрашивает публичные DNS-записи A, AAAA, CNAME, MX, NS и TXT через общий API; ответы кешируются.",
+            ["ripe.ip"] = "Показывает публичный маршрут и объявляющие ASN по RIPEstat. Данные не являются геолокацией или атрибуцией.",
+            ["ripe.asn"] = "Показывает публичные сведения RIPEstat об ASN и наблюдаемости его маршрутов.",
+            ["rdap.lookup"] = "Получает публичные сведения о регистрации домена по IANA RDAP bootstrap; персональные контактные поля скрыты.",
+            ["cert.search"] = "Ищет публичные записи Certificate Transparency для домена; результаты могут быть неполными.",
+            ["profile.lookup"] = "Проверяет только публичный профиль по точному имени пользователя AstatRadon.",
+            ["source.verify"] = "Проверяет разрешённый публичный HTTPS-хост, TLS и выбранные заголовки; тело ответа не читается.",
+            ["file.inspect"] = "Читает выбранный файл локально и показывает ограниченные метаданные; файл не загружается.",
+            ["case.manager"] = "Открывает локальные дела и заметки в существующем хранилище приложения.",
+            ["evidence.vault"] = "Сохраняет локальные материалы дела в защищённом хранилище приложения.",
+            ["link.graph"] = "Строит локальный граф связей из объектов и ссылок материалов расследования.",
+            ["timeline.local"] = "Формирует временную шкалу по датам, указанным исследователем.",
+            ["entities.local"] = "Создаёт и связывает сущности локального исследования.",
+            ["research.notes"] = "Хранит исследовательские заметки локально, не отправляя их внешнему источнику.",
+            ["evidence.verify"] = "Сверяет целостность сохранённых материалов по SHA-256.",
+            ["file.hash"] = "Вычисляет SHA-256 выбранного файла локально.",
+            ["file.signature"] = "Показывает сигнатуру и начальные байты выбранного файла.",
+            ["file.exif"] = "Читает поддерживаемые JPEG EXIF-поля локально; GPS-координаты не извлекаются.",
+            ["logs.file"] = "Подсчитывает типы событий выбранного журнала; содержимое не отправляется и не выводится.",
+            ["port.audit"] = "Проверяет только явно перечисленные TCP-порты после подтверждения разрешения владельца цели.",
+            ["service.inspect"] = "Считывает ограниченный баннер сервиса на явно разрешённом порту без отправки протокольных команд.",
+            ["ping.monitor"] = "Выполняет четыре ограниченные ICMP-пробы выбранной цели после подтверждения разрешения.",
+            ["network.trace"] = "Строит ограниченный IPv4 traceroute до 20 переходов после подтверждения разрешения.",
+            ["network.interfaces"] = "Показывает сетевые интерфейсы локального устройства.",
+            ["http.inspect"] = "Запрашивает только HTTP-заголовки у публичного разрешённого хоста; содержимое страницы не читается.",
+            ["headers.inspect"] = "Анализирует вручную введённые заголовки безопасности без сетевого запроса.",
+            ["tls.inspect"] = "Считывает сведения TLS-сертификата у публичного разрешённого хоста.",
+            ["cookies.inspect"] = "Проверяет атрибуты cookie в предоставленном вручную тексте.",
+            ["url.inspect"] = "Разбирает структуру URL локально; репутация назначения не проверяется.",
+            ["web.audit"] = "Проверяет ограниченный набор публичных настроек только с явным разрешением владельца.",
+            ["threatfox.lookup"] = "Ищет точный IOC в ThreatFox; необходим сохранённый API-ключ.",
+            ["urlhaus.lookup"] = "Проверяет точный IOC через URLhaus; необходим сохранённый API-ключ.",
+            ["cve.search"] = "Ищет уязвимости по NVD и отображает опубликованные исходные сведения.",
+            ["kev.feed"] = "Показывает уязвимости из каталога CISA Known Exploited Vulnerabilities.",
+            ["password.generate"] = "Создаёт случайный пароль средствами криптографического генератора системы.",
+            ["sha256"] = "Вычисляет SHA-256 для введённых данных локально.", ["sha512"] = "Вычисляет SHA-512 для введённых данных локально.",
+            ["base64.encode"] = "Кодирует введённый текст в Base64 локально.", ["base64.decode"] = "Декодирует корректный Base64 в UTF-8 локально.",
+            ["uuid"] = "Генерирует UUID средствами криптографического генератора.", ["utf8"] = "Проверяет и показывает представление текста в UTF-8.",
+            ["system.info"] = "Показывает сведения об операционной системе и среде приложения.",
+            ["system.processes"] = "Показывает локальные процессы без передачи списка на сервер.",
+            ["system.security.audit"] = "Читает состояние Microsoft Defender и активного Windows Firewall без изменений конфигурации.",
+            ["json.pretty"] = "Проверяет и форматирует JSON локально.", ["xml.pretty"] = "Проверяет и форматирует XML локально.",
+            ["regex.test"] = "Выполняет регулярное выражение в изолированном процессе с ограничением времени.",
+            ["timestamp.convert"] = "Преобразует Unix timestamp и дату ISO-8601 локально.", ["code.template"] = "Создаёт шаблон кода локально без сетевого запроса.",
+            ["analyze"] = "Считает характеристики и безопасные шаблоны в тексте локально.",
+            ["url.encode"] = "Кодирует строку для безопасного использования в URL.", ["url.decode"] = "Декодирует URL-кодированную строку локально."
+        };
+        var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        var favorites = new HashSet<string>((await localStore.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+        var recent = (await localStore.GetSettingAsync("arsenal:recent") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+        string Key((string Label, string? Id, string State) item) => (category.SelectedItem?.ToString() ?? "OSINT Intelligence") + "::" + item.Label;
+        bool RequiresAuthorization(string? id) => id is "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or "web.audit" or "source.verify" or "ping.monitor" or "network.trace";
+        Button? favoriteButton = null;
+        favoriteButton = Button("☆ Избранное", async () =>
+        {
+            if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) return;
+            var key = Key(entry);
+            if (!favorites.Add(key)) favorites.Remove(key);
+            await localStore.SetSettingAsync("arsenal:favorites", string.Join('\n', favorites));
+            RefreshCatalog(); UpdateToolStatus();
+        });
+        selector.Children.Add(favoriteButton);
+        void RefreshCatalog()
+        {
+            var items = catalog[category.SelectedItem?.ToString() ?? "OSINT Intelligence"]
+                .Where(x => string.IsNullOrWhiteSpace(search.Text) || x.Label.Contains(search.Text, StringComparison.OrdinalIgnoreCase))
+                .Where(x => viewFilter.SelectedIndex switch { 1 => favorites.Contains(Key(x)), 2 => recent.Contains(Key(x)), _ => true }).ToArray();
+            tool.Items.Clear(); foreach (var item in items) tool.Items.Add(new ComboBoxItem { Content = item.Label, Tag = item }); if (tool.Items.Count > 0) tool.SelectedIndex = 0;
+        }
+        void UpdateCategoryAccent()
+        {
+            var selectedCategory = category.SelectedItem?.ToString() ?? "OSINT Intelligence";
+            categoryAccent.Text = "●";
+            categoryAccent.Foreground = Brush(categoryColors.GetValueOrDefault(selectedCategory, "#94A3B8"));
+        }
+        category.SelectionChanged += (_, _) => { RefreshCatalog(); UpdateCategoryAccent(); }; search.TextChanged += (_, _) => RefreshCatalog(); viewFilter.SelectionChanged += (_, _) => RefreshCatalog(); RefreshCatalog(); UpdateCategoryAccent();
+        void UpdateToolStatus()
+        {
+            if (tool.SelectedItem is ComboBoxItem i && i.Tag is ValueTuple<string, string?, string> tuple)
+            {
+                statusLabel.Text = tuple.Item3;
+                statusLabel.Foreground = Brush(tuple.Item3.StartsWith("Установлено", StringComparison.Ordinal) ? "#32D583" : tuple.Item3.StartsWith("API Required", StringComparison.Ordinal) ? "#FBBF24" : "#94A3B8");
+                toolDescription.Text = tuple.Item2 is null ? tuple.Item3 : toolDescriptions.GetValueOrDefault(tuple.Item2, "Инструмент обрабатывает данные в рамках выбранной категории.");
+                authorization.Visibility = RequiresAuthorization(tuple.Item2) ? Visibility.Visible : Visibility.Collapsed;
+                input.PlaceholderText = tuple.Item2 switch
+                {
+                    "http.inspect" => "HTTPS URL и разрешённый hostname, по одной строке",
+                    "tls.inspect" => "Hostname цели и тот же разрешённый hostname, по одной строке",
+                    "web.audit" => "Hostname цели и тот же разрешённый hostname, по одной строке",
+                    "port.audit" => "Hostname/IP, затем явный список TCP-портов через запятую",
+                    "service.inspect" => "Hostname/IP, затем явный список TCP-портов (максимум 16); сетевой payload не отправляется",
+                    "ping.monitor" or "network.trace" => "Один IP-адрес или hostname, на проверку которого есть разрешение",
+                    "ripe.ip" => "Публичный IP-адрес; он будет отправлен в RIPEstat",
+                    "ripe.asn" => "Номер публичной AS, например AS3333; запрос RIPEstat покажет holder и статус объявления",
+                    "profile.lookup" => "Точный username AstatRadon; проверяется только публичный профиль",
+                    "source.verify" => "HTTPS URL и точное имя публичного hostname, по одной строке; один GET без чтения содержимого",
+                    "logs.file" => "Выберите локальный .log, .txt или .csv до 5 МиБ; строки не загружаются в сеть",
+                    _ => "Входные данные"
+                };
+                if (favoriteButton is not null) favoriteButton.Content = favorites.Contains(Key(tuple)) ? "★ В избранном" : "☆ Избранное";
+            }
+        }
+        tool.SelectionChanged += (_, _) => UpdateToolStatus();
+        UpdateToolStatus();
+        body.Children.Add(Button("Выполнить", async () =>
+        {
+            if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) { status.Text = "Выберите инструмент из каталога."; return; }
+            if (entry.Item2 is null) { status.Text = "Этот инструмент пока обозначен как " + (entry.Item3 == "API Required" ? "API Required." : "Coming Soon."); return; }
+            if (entry.Item3 == "API Required") { status.Text = "Сохраните локальный ключ источника в Settings, чтобы использовать этот инструмент."; return; }
+            if (entry.Item2 == "link.graph") { await BuildLocalLinkGraphAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
+            if (entry.Item2 == "timeline.local") { await BuildLocalTimelineAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
+            if (entry.Item2 == "entities.local") { await BuildLocalEntityManagerAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
+            if (entry.Item2 == "evidence.verify") { await BuildEvidenceVerificationAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
+            if (RequiresAuthorization(entry.Item2))
+            {
+                if (authorization.IsChecked != true) { status.Text = "Для сетевой проверки подтвердите владение целью или явное разрешение."; return; }
+                authorization.IsChecked = false;
+            }
+            if (entry.Item2 is "case.manager" or "research.notes" or "evidence.vault") { page = "Investigations"; RenderPage(); status.Text = entry.Item2 == "evidence.vault" ? "Локальный Evidence Vault: добавьте доказательство, чтобы сохранить копию и контрольную сумму." : "Открыты локальные кейсы и исследовательские заметки."; return; }
+            try
+            {
+                if (entry.Item2 == "password.generate")
+                {
+                    var lengthText = await Prompt("Длина пароля (8–128)", string.IsNullOrWhiteSpace(input.Text) ? "24" : input.Text.Trim());
+                    if (!int.TryParse(lengthText, out var length) || length is < 8 or > 128) throw new ArgumentException("Введите целую длину от 8 до 128 символов.");
+                    output.Text = PasswordGenerator.Generate(new PasswordOptions(length, Count: 1))[0];
+                }
+                else if (entry.Item2 is "file.inspect" or "file.hash" or "file.signature" or "file.exif")
+                {
+                    var picker = new FileOpenPicker(); picker.FileTypeFilter.Add("*"); InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var file = await picker.PickSingleFileAsync(); if (file is null) return;
+                    var fileInfo = new FileInfo(file.Path); if (fileInfo.Length > 100L * 1024 * 1024) throw new InvalidDataException("Для локального анализа поддерживаются файлы до 100 МиБ.");
+                    var data = await File.ReadAllBytesAsync(file.Path); var hash = Convert.ToHexString(SHA256.HashData(data));
+                    output.Text = entry.Item2 switch
+                    {
+                        "file.hash" => $"Файл: {file.Name}\nРазмер: {fileInfo.Length:N0} байт\nSHA-256: {hash}",
+                        "file.signature" => InspectSignature(file.Name, data),
+                        "file.exif" => InspectJpegExif(file.Name, data),
+                        _ => $"Имя: {file.Name}\nРасширение: {fileInfo.Extension}\nРазмер: {fileInfo.Length:N0} байт\nСоздан: {fileInfo.CreationTimeUtc:O}\nИзменён: {fileInfo.LastWriteTimeUtc:O}\nSHA-256: {hash}"
+                    };
+                }
+                else if (entry.Item2 == "logs.file")
+                {
+                    var picker = new FileOpenPicker(); foreach (var extension in new[] { ".log", ".txt", ".csv" }) picker.FileTypeFilter.Add(extension);
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this)); var file = await picker.PickSingleFileAsync(); if (file is null) return;
+                    var info = new FileInfo(file.Path); if (info.Length > 5L * 1024 * 1024) throw new InvalidDataException("Лимит локального журнала — 5 МиБ.");
+                    var text = await File.ReadAllTextAsync(file.Path); var lines = text.Split('\n');
+                    static int Count(string source, string pattern) => Regex.Matches(source, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250)).Count;
+                    output.Text = $"Локальный журнал: {file.Name}\nСтрок: {lines.Length:N0}\nРазмер: {info.Length:N0} байт\nCritical/Fatal: {Count(text, @"\b(critical|fatal|emergency|alert)\b")}\nErrors: {Count(text, @"\b(error|err|failed|failure)\b")}\nWarnings: {Count(text, @"\b(warn|warning)\b")}\nПустых строк: {lines.Count(string.IsNullOrWhiteSpace):N0}\nАнализ выполнялся локально. Содержимое и отдельные строки не показаны и не отправлены.";
+                }
+                else if (entry.Item2 == "cve.search")
+                    output.Text = await SearchNvdAsync(input.Text);
+                else if (entry.Item2 == "rdap.lookup")
+                    output.Text = await SearchRdapAsync(input.Text);
+                else if (entry.Item2 == "ripe.ip")
+                    output.Text = await SearchRipeNetworkAsync(input.Text);
+                else if (entry.Item2 == "ripe.asn")
+                    output.Text = await SearchRipeAsnAsync(input.Text);
+                else if (entry.Item2 == "cert.search")
+                    output.Text = await SearchCertificatesAsync(input.Text);
+                else if (entry.Item2 == "kev.feed")
+                    output.Text = await SearchCisaKevAsync(input.Text);
+                else if (entry.Item2 == "threatfox.lookup")
+                    output.Text = await SearchThreatFoxAsync(input.Text);
+                else if (entry.Item2 == "urlhaus.lookup")
+                    output.Text = await SearchUrlhausAsync(input.Text);
+                else if (entry.Item2 == "system.security.audit")
+                    output.Text = await RunWindowsSecurityAuditAsync();
+                else if (entry.Item2 == "profile.lookup")
+                    output.Text = await ReadPublicProfileAsync(input.Text);
+                else if (entry.Item2 == "source.verify")
+                    output.Text = await VerifyPublicSourceAsync(input.Text);
+                else if (entry.Item2 == "ping.monitor")
+                    output.Text = await PingMonitorAsync(input.Text);
+                else if (entry.Item2 == "network.trace")
+                    output.Text = await TraceRouteAsync(input.Text);
+                else if (entry.Item2 == "port.audit")
+                    output.Text = await AuthorizedPortAuditAsync(input.Text);
+                else if (entry.Item2 == "service.inspect")
+                    output.Text = await InspectAuthorizedServicesAsync(input.Text);
+                else if (entry.Item2 == "http.inspect")
+                    output.Text = await App.Services.GetRequiredService<AuthorizedHttpHeaderChecker>().InspectAsync(input.Text);
+                else if (entry.Item2 == "tls.inspect")
+                    output.Text = await App.Services.GetRequiredService<AuthorizedHttpHeaderChecker>().InspectTlsAsync(input.Text);
+                else if (entry.Item2 == "web.audit")
+                {
+                    var checker = App.Services.GetRequiredService<AuthorizedHttpHeaderChecker>();
+                    var scope = input.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    if (scope.Length != 2) throw new ArgumentException("Укажите HTTPS URL и точный разрешённый hostname, каждый на отдельной строке.");
+                    var headers = await checker.InspectAsync(input.Text);
+                    var tls = await checker.InspectTlsAsync(scope[1] + "\n" + scope[1]);
+                    output.Text = "HTTPS configuration · response headers\n" + headers + "\n\nTLS certificate\n" + tls;
+                }
+                else if (entry.Item2 is "system.info" or "system.processes" or "regex.test" or "timestamp.convert" or "dns.lookup" or "url.inspect" or "headers.inspect" or "cookies.inspect")
+                    output.Text = await Task.Run(() => RunLocalArsenal(entry.Item2, input.Text));
+                else
+                {
+                    var source = entry.Item2 == "bytes" && string.IsNullOrWhiteSpace(input.Text) ? "32" : input.Text;
+                    output.Text = await Task.Run(() => ToolEngine.Execute(entry.Item2, source));
+                }
+                var key = Key(entry); recent.Remove(key); recent.Insert(0, key); if (recent.Count > 20) recent.RemoveRange(20, recent.Count - 20);
+                await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent));
+                status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
+            }
+            catch (Exception ex) { status.Text = "Ошибка: " + Safe(ex.Message); }
+        }));
+        Card("API Required / Coming Soon", "Сетевые репутационные сервисы и функции без действующей интеграции не подменяются фиктивными результатами.");
+    }
+
+    private static string RunLocalArsenal(string operation, string input) => operation switch
+    {
+        "system.info" => $"ОС: {RuntimeInformation.OSDescription}\nАрхитектура ОС: {RuntimeInformation.OSArchitecture}\nАрхитектура процесса: {RuntimeInformation.ProcessArchitecture}\n.NET: {RuntimeInformation.FrameworkDescription}\nКомпьютер: {Environment.MachineName}\nПроцессоры: {Environment.ProcessorCount}\n64-битная ОС: {Environment.Is64BitOperatingSystem}\nПапка приложения: {AppContext.BaseDirectory}",
+        "system.processes" => string.Join(Environment.NewLine, Process.GetProcesses().OrderBy(p => p.ProcessName).Select(p =>
+        {
+            try { return $"{p.Id,7}  {p.ProcessName,-32}  {p.WorkingSet64 / 1024 / 1024,6:N0} MiB"; }
+            catch { return $"{p.Id,7}  {p.ProcessName,-32}  недоступно"; }
+            finally { p.Dispose(); }
+        }).Take(250)),
+        "regex.test" => RunRegexTest(input),
+        "timestamp.convert" => ConvertTimestamp(input),
+        "dns.lookup" => LookupDns(input),
+        "url.inspect" => InspectUrl(input),
+        "headers.inspect" => InspectHeaders(input),
+        "cookies.inspect" => InspectCookies(input),
+        _ => throw new ArgumentException("Неизвестный локальный инструмент.")
+    };
+
+    private static async Task<string> RunWindowsSecurityAuditAsync()
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Проверка состояния Windows доступна только в Windows.");
+        var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!File.Exists(powershell)) throw new FileNotFoundException("Windows PowerShell не найден; состояние защиты не проверено.");
+
+        const string script = @"
+$ErrorActionPreference = 'Stop'
+$defenderAvailable = $false
+$defender = $null
+try {
+  $d = Get-MpComputerStatus -ErrorAction Stop
+  $defenderAvailable = $true
+  $defender = [ordered]@{
+    antivirusEnabled = [bool]$d.AntivirusEnabled
+    realTimeProtectionEnabled = [bool]$d.RealTimeProtectionEnabled
+    signaturesUpdated = [bool]$d.AntivirusSignatureVersion
+    signatureUpdatedAt = if ($d.AntivirusSignatureLastUpdated) { $d.AntivirusSignatureLastUpdated.ToUniversalTime().ToString('o') } else { $null }
+  }
+} catch { }
+$firewallAvailable = $false
+$firewall = @()
+try {
+  $firewall = @(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop | Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction)
+  $firewallAvailable = $firewall.Count -gt 0
+} catch { }
+[ordered]@{ defenderAvailable = $defenderAvailable; defender = $defender; firewallAvailable = $firewallAvailable; firewall = $firewall } | ConvertTo-Json -Depth 4 -Compress
+";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var start = new ProcessStartInfo
+        {
+            FileName = powershell,
+            Arguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + encoded,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        using var process = new Process { StartInfo = start };
+        if (!process.Start()) throw new InvalidOperationException("Не удалось запустить локальную проверку Windows Security.");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch { }
+            throw new TimeoutException("Проверка Defender и Firewall превысила 10 секунд; результат не готов.");
+        }
+        var json = await process.StandardOutput.ReadToEndAsync();
+        _ = await process.StandardError.ReadToEndAsync();
+        if (json.Length is 0 or > 16_384) throw new InvalidDataException("Windows Security вернул пустой или слишком большой ответ.");
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        static bool Flag(JsonElement item, string name) => item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+        var lines = new List<string> { "Локальная проверка Windows Security · только чтение", "Данные не отправлялись в сеть." };
+        var defenderAvailable = Flag(root, "defenderAvailable");
+        lines.Add(defenderAvailable ? "Microsoft Defender:" : "Microsoft Defender: состояние недоступно (модуль или разрешение Windows отсутствует).");
+        if (defenderAvailable && root.TryGetProperty("defender", out var defender) && defender.ValueKind == JsonValueKind.Object)
+        {
+            lines.Add($"  Антивирус активен: {(Flag(defender, "antivirusEnabled") ? "да" : "нет")}");
+            lines.Add($"  Защита в реальном времени: {(Flag(defender, "realTimeProtectionEnabled") ? "да" : "нет")}");
+            var updatedAt = defender.TryGetProperty("signatureUpdatedAt", out var updated) && updated.ValueKind == JsonValueKind.String ? updated.GetString() : null;
+            lines.Add($"  Обновление сигнатур: {(Flag(defender, "signaturesUpdated") ? "версия доступна" : "нет данных")}{(string.IsNullOrWhiteSpace(updatedAt) ? "" : " · " + updatedAt)}");
+        }
+        if (Flag(root, "firewallAvailable") && root.TryGetProperty("firewall", out var profiles) && profiles.ValueKind == JsonValueKind.Array)
+        {
+            lines.Add("Профили Windows Firewall:");
+            foreach (var profile in profiles.EnumerateArray())
+            {
+                var name = profile.TryGetProperty("Name", out var n) ? n.GetString() : "unknown";
+                var enabled = Flag(profile, "Enabled");
+                var inbound = profile.TryGetProperty("DefaultInboundAction", out var i) ? i.ToString() : "unknown";
+                var outbound = profile.TryGetProperty("DefaultOutboundAction", out var o) ? o.ToString() : "unknown";
+                lines.Add($"  {name}: {(enabled ? "включён" : "выключен")} · входящие по умолчанию: {inbound} · исходящие: {outbound}");
+            }
+        }
+        else lines.Add("Windows Firewall: состояние профилей недоступно.");
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private async Task<string> ReadPublicProfileAsync(string input)
+    {
+        var username = input.Trim();
+        if (username.Length is < 1 or > 40 || !Regex.IsMatch(username, @"\A[A-Za-z0-9_.-]+\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)))
+            throw new ArgumentException("Введите точный username (1–40 символов: буквы, цифры, точка, дефис или подчёркивание).");
+        var profile = await api.GetProfileAsync(username);
+        var lines = new List<string>
+        {
+            "Публичный профиль AstatRadon · серверные настройки приватности соблюдены",
+            $"Имя: {profile.DisplayName ?? profile.Username}",
+            $"Username: {profile.Username}",
+            $"ASTAT ID: #{profile.AstatId:D15}",
+            $"Роль: {profile.Role}",
+            $"Регистрация: {profile.CreatedAt.ToLocalTime():yyyy-MM-dd}"
+        };
+        static void Add(List<string> target, string label, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) target.Add($"{label}: {value}");
+        }
+        Add(lines, "О себе", profile.About);
+        Add(lines, "Специализация", profile.Specialization);
+        Add(lines, "Навыки", profile.Skills is { Length: > 0 } skills ? string.Join(", ", skills) : null);
+        Add(lines, "Языки программирования", profile.Languages is { Length: > 0 } languages ? string.Join(", ", languages) : null);
+        Add(lines, "Операционные системы", profile.OperatingSystems is { Length: > 0 } systems ? string.Join(", ", systems) : null);
+        Add(lines, "Интересы", profile.Interests is { Length: > 0 } interests ? string.Join(", ", interests) : null);
+        Add(lines, "GitHub", profile.Github);
+        Add(lines, "Опыт", profile.Experience);
+        if (profile.Level is int level) lines.Add($"Уровень: {level}{(profile.Rank is null ? "" : " · " + profile.Rank)}");
+        if (profile.Achievements is { Length: > 0 } achievements)
+        {
+            lines.Add("Публичные серверные достижения:");
+            lines.AddRange(achievements.Take(20).Select(item => $"  • {item.Title} · {item.Rarity}"));
+        }
+        if (!string.IsNullOrWhiteSpace(profile.AvatarData)) lines.Add("Публичный аватар: доступен");
+        if (!string.IsNullOrWhiteSpace(profile.BannerData)) lines.Add("Публичный баннер: доступен");
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private static async Task<string> VerifyPublicSourceAsync(string input)
+    {
+        var rows = input.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (rows.Length != 2 || !Uri.TryCreate(rows[0], UriKind.Absolute, out var uri)
+            || uri.Scheme != Uri.UriSchemeHttps || uri.Port != 443 || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Fragment)
+            || !string.Equals(uri.IdnHost.TrimEnd('.'), rows[1].Trim().TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Укажите HTTPS URL на порту 443 и точный hostname на второй строке. Учётные данные и фрагменты URL запрещены.");
+        if (!IsPublicLookupHost(uri.IdnHost)) throw new ArgumentException("Source Verification разрешает только публичные DNS-хосты и публичные IP-адреса.");
+
+        await SourceVerificationGate.WaitAsync();
+        try
+        {
+            var delay = TimeSpan.FromSeconds(3) - (DateTimeOffset.UtcNow - lastSourceVerification);
+            if (delay > TimeSpan.Zero) await Task.Delay(delay);
+            lastSourceVerification = DateTimeOffset.UtcNow;
+
+            IPAddress[] addresses = IPAddress.TryParse(uri.IdnHost, out var literal)
+                ? [literal]
+                : await Dns.GetHostAddressesAsync(uri.IdnHost).WaitAsync(TimeSpan.FromSeconds(4));
+            if (addresses.Length == 0 || addresses.Any(address => !IsPublicLookupHost(address.ToString())))
+                throw new InvalidOperationException("DNS вернул частный, локальный или зарезервированный адрес. Запрос отменён.");
+            var pinnedAddress = addresses[0];
+
+            string? certSubject = null, certIssuer = null, certFingerprint = null, certExpiry = null;
+            using var handler = new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(5) };
+            handler.ConnectCallback = async (context, cancellationToken) =>
+            {
+                if (context.DnsEndPoint.Port != 443) throw new InvalidOperationException("Разрешено соединение только с HTTPS-портом 443.");
+                var socket = new TcpClient(pinnedAddress.AddressFamily) { NoDelay = true };
+                try
+                {
+                    await socket.ConnectAsync(pinnedAddress, 443, cancellationToken);
+                    return socket.GetStream();
+                }
+                catch { socket.Dispose(); throw; }
+            };
+            handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
+            {
+                if (certificate is not null)
+                {
+                    using var parsed = new System.Security.Cryptography.X509Certificates.X509Certificate2(certificate);
+                    certSubject = parsed.Subject;
+                    certIssuer = parsed.Issuer;
+                    certFingerprint = parsed.GetCertHashString(HashAlgorithmName.SHA256);
+                    certExpiry = parsed.NotAfter.ToUniversalTime().ToString("O");
+                }
+                return errors == SslPolicyErrors.None;
+            };
+            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.UserAgent.ParseAdd("AstatRadon-Source-Verification/1.0");
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            var headers = new[] { "Strict-Transport-Security", "Content-Security-Policy", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy" }
+                .Select(name => new { name, present = response.Headers.Contains(name) || response.Content.Headers.Contains(name) });
+            return JsonSerializer.Serialize(new
+            {
+                source = uri.GetLeftPart(UriPartial.Authority),
+                resolvedAddress = pinnedAddress.ToString(),
+                dnsAddressesChecked = addresses.Length,
+                tlsCertificateTrusted = certFingerprint is not null,
+                certificateSubject = certSubject,
+                certificateIssuer = certIssuer,
+                certificateSha256 = certFingerprint,
+                certificateExpiresUtc = certExpiry,
+                httpStatus = (int)response.StatusCode,
+                redirectFollowed = false,
+                securityHeaders = headers,
+                responseBodyRead = false,
+                notice = "Одна проверка публичного источника. HTTP-тело не загружалось. Сертификат и заголовки не подтверждают достоверность содержания или репутацию владельца домена."
+            }, new JsonSerializerOptions { WriteIndented = true });
+        }
+        finally { SourceVerificationGate.Release(); }
+    }
+
+    private static async Task<string> PingMonitorAsync(string input)
+    {
+        var host = input.Trim();
+        if (host.Length is < 1 or > 253 || host.Any(char.IsWhiteSpace)) throw new ArgumentException("Введите один IP-адрес или доменное имя.");
+        using var ping = new System.Net.NetworkInformation.Ping();
+        var payload = new byte[32];
+        var lines = new List<string>();
+        for (var i = 1; i <= 4; i++)
+        {
+            try
+            {
+                var reply = await ping.SendPingAsync(host, 1200, payload).WaitAsync(TimeSpan.FromSeconds(2));
+                lines.Add(reply.Status == System.Net.NetworkInformation.IPStatus.Success
+                    ? $"Проба {i}: {reply.Address} · {reply.RoundtripTime} мс"
+                    : $"Проба {i}: {reply.Status}");
+            }
+            catch (Exception ex) when (ex is PingException or TimeoutException or System.Net.Sockets.SocketException)
+            { lines.Add($"Проба {i}: тайм-аут или ошибка сети"); }
+        }
+        return $"Ping · {host} · 4 пробы, тайм-аут 1,2 с\n" + string.Join("\n", lines);
+    }
+
+    private static async Task<string> TraceRouteAsync(string input)
+    {
+        var host = input.Trim();
+        if (host.Length is < 1 or > 253 || host.Any(char.IsWhiteSpace)) throw new ArgumentException("Введите один IP-адрес или доменное имя.");
+        IPAddress address;
+        if (IPAddress.TryParse(host, out var parsed)) address = parsed;
+        else
+        {
+            var resolved = await Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(4));
+            address = resolved.FirstOrDefault(x => x.AddressFamily == AddressFamily.InterNetwork)
+                ?? throw new InvalidOperationException("Для traceroute сейчас поддерживаются IPv4 адреса; IPv4 для этого имени не найден.");
+        }
+        if (address.AddressFamily != AddressFamily.InterNetwork) throw new ArgumentException("Traceroute сейчас поддерживает IPv4.");
+        using var ping = new System.Net.NetworkInformation.Ping();
+        var payload = new byte[32];
+        var lines = new List<string> { $"Traceroute · {host} → {address} · максимум 20 переходов" };
+        for (var ttl = 1; ttl <= 20; ttl++)
+        {
+            var watch = Stopwatch.StartNew();
+            try
+            {
+                var reply = await ping.SendPingAsync(address, 1000, payload, new System.Net.NetworkInformation.PingOptions(ttl, true)).WaitAsync(TimeSpan.FromSeconds(2));
+                lines.Add(reply.Status == System.Net.NetworkInformation.IPStatus.TtlExpired
+                    ? $"{ttl,2}  {reply.Address}  {watch.ElapsedMilliseconds} мс"
+                    : reply.Status == System.Net.NetworkInformation.IPStatus.Success
+                        ? $"{ttl,2}  {reply.Address}  {watch.ElapsedMilliseconds} мс · достигнута цель"
+                        : $"{ttl,2}  *  {reply.Status}");
+                if (reply.Status == System.Net.NetworkInformation.IPStatus.Success) break;
+            }
+            catch (Exception ex) when (ex is PingException or TimeoutException or System.Net.Sockets.SocketException)
+            { lines.Add($"{ttl,2}  *  тайм-аут"); }
+        }
+        return string.Join("\n", lines);
+    }
+
+    private static async Task<string> AuthorizedPortAuditAsync(string input)
+    {
+        var lines = input.Split('\n', 2, StringSplitOptions.TrimEntries);
+        if (lines.Length != 2) throw new ArgumentException("Первая строка — адрес цели, вторая — явный список портов через запятую (например: 22,80,443).");
+        var host = lines[0].TrimEnd('\r');
+        if (host.Length is < 1 or > 253 || host.Any(char.IsWhiteSpace)) throw new ArgumentException("Введите один IP-адрес или доменное имя.");
+        var ports = lines[1].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => int.TryParse(p, out var port) ? port : 0).Distinct().ToArray();
+        if (ports.Length is < 1 or > 32 || ports.Any(p => p is < 1 or > 65535)) throw new ArgumentException("Разрешено указать от 1 до 32 явных TCP-портов (1–65535).");
+        IPAddress[] addresses;
+        if (IPAddress.TryParse(host, out var parsed)) addresses = [parsed];
+        else addresses = await Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(4));
+        var address = addresses.FirstOrDefault(x => x.AddressFamily == AddressFamily.InterNetwork) ?? addresses.FirstOrDefault()
+            ?? throw new InvalidOperationException("Имя не разрешилось в IP-адрес.");
+        using var gate = new SemaphoreSlim(4, 4);
+        var results = await Task.WhenAll(ports.Order().Select(async port =>
+        {
+            await gate.WaitAsync();
+            try
+            {
+                using var socket = new TcpClient(address.AddressFamily);
+                await socket.ConnectAsync(address, port).WaitAsync(TimeSpan.FromMilliseconds(900));
+                return $"TCP/{port}: открыт";
+            }
+            catch (TimeoutException) { return $"TCP/{port}: тайм-аут / фильтрация"; }
+            catch (SocketException ex) { return $"TCP/{port}: {(ex.SocketErrorCode == SocketError.ConnectionRefused ? "закрыт" : "недоступен · " + ex.SocketErrorCode)}"; }
+            finally { gate.Release(); }
+        }));
+        return $"Ограниченный TCP-аудит · {host} ({address}) · {ports.Length} указанных портов · запросы ограничены до 4 одновременно\n" + string.Join("\n", results);
+    }
+
+    private static async Task<string> InspectAuthorizedServicesAsync(string input)
+    {
+        var lines=input.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
+        if(lines.Length!=2)throw new ArgumentException("Первая строка — hostname/IP, вторая — явные TCP-порты через запятую.");
+        var host=lines[0];if(host.Length>253||host.Any(char.IsWhiteSpace))throw new ArgumentException("Некорректный hostname/IP.");
+        var ports=lines[1].Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x=>int.TryParse(x,out var n)?n:0).Distinct().ToArray();
+        if(ports.Length is <1 or >16||ports.Any(p=>p is <1 or >65535))throw new ArgumentException("Укажите от 1 до 16 явных TCP-портов.");
+        IPAddress[] addresses=IPAddress.TryParse(host,out var parsed)?[parsed]:await Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(4));
+        var address=addresses.FirstOrDefault(x=>x.AddressFamily==AddressFamily.InterNetwork)??addresses.FirstOrDefault()??throw new InvalidOperationException("Имя не разрешилось в IP-адрес.");
+        var gate=new SemaphoreSlim(4,4);
+        var results=await Task.WhenAll(ports.Order().Select(async port=>
+        {
+            await gate.WaitAsync();
+            try
+            {
+                using var client=new TcpClient(address.AddressFamily);await client.ConnectAsync(address,port).WaitAsync(TimeSpan.FromMilliseconds(900));
+                using var timeout=new CancellationTokenSource(TimeSpan.FromMilliseconds(900));var buffer=new byte[512];
+                try{var read=await client.GetStream().ReadAsync(buffer.AsMemory(),timeout.Token);if(read==0)return $"TCP/{port}: соединено; сервер не прислал приветствие.";var banner=Encoding.ASCII.GetString(buffer,0,read);banner=new string(banner.Where(c=>c=='\t'||c=='\r'||c=='\n'||c>=32&&c<=126).Take(220).ToArray()).Trim();return $"TCP/{port}: соединено; начальный баннер: {(banner.Length==0?"нечитаемый/пустой":banner)}";}
+                catch(OperationCanceledException){return $"TCP/{port}: соединено; баннер не получен за 900 мс.";}
+                catch(IOException){return $"TCP/{port}: соединено; баннер недоступен.";}
+            }
+            catch(TimeoutException){return $"TCP/{port}: тайм-аут/фильтрация.";}
+            catch(SocketException ex){return $"TCP/{port}: {(ex.SocketErrorCode==SocketError.ConnectionRefused?"закрыт":"недоступен · "+ex.SocketErrorCode)}";}
+            finally{gate.Release();}
+        }));
+        gate.Dispose();
+        return $"Service Inspector · {host} ({address}) · только явные порты · сетевые данные не отправлялись; выполнены TCP connect/read · проверка подтверждена владельцем/оператором\n"+string.Join("\n",results);
+    }
+
+    private static string RunRegexTest(string input)
+    {
+        var separator = input.IndexOf('\n');
+        if (separator <= 0) throw new ArgumentException("Первая строка — регулярное выражение, остальные строки — проверяемый текст.");
+        var pattern = input[..separator].TrimEnd('\r'); var content = input[(separator + 1)..];
+        if (pattern.Length > 512 || content.Length > 50_000) throw new ArgumentException("Лимит: выражение до 512 и текст до 50 000 символов.");
+        var matches = Regex.Matches(content, pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
+        return $"Совпадений: {matches.Count}\n" + string.Join("\n", matches.Cast<Match>().Take(100).Select(m => $"{m.Index}: {m.Value}"));
+    }
+
+    private static string ConvertTimestamp(string input)
+    {
+        var value = input.Trim(); if (value.Length == 0) throw new ArgumentException("Введите Unix timestamp (секунды/миллисекунды) или дату ISO 8601.");
+        DateTimeOffset date;
+        if (long.TryParse(value, out var number)) date = value.Length >= 13 ? DateTimeOffset.FromUnixTimeMilliseconds(number) : DateTimeOffset.FromUnixTimeSeconds(number);
+        else if (!DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out date)) throw new FormatException("Не удалось распознать timestamp или дату ISO 8601.");
+        return $"UTC: {date.UtcDateTime:O}\nЛокально: {date.ToLocalTime():F}\nUnix (секунды): {date.ToUnixTimeSeconds()}\nUnix (миллисекунды): {date.ToUnixTimeMilliseconds()}";
+    }
+
+    private static string LookupDns(string input)
+    {
+        var host = input.Trim(); if (host.Length is 0 or > 253 || host.Any(char.IsWhiteSpace)) throw new ArgumentException("Введите домен или IP-адрес без пробелов.");
+        if (Uri.CheckHostName(host) == UriHostNameType.Unknown) throw new ArgumentException("Некорректное имя хоста.");
+        var addresses = Dns.GetHostAddressesAsync(host).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+        return $"Хост: {host}\nАдресов: {addresses.Length}\n" + string.Join("\n", addresses.Select(a => $"{a.AddressFamily}: {a}"));
+    }
+
+    private static string InspectUrl(string input)
+    {
+        if (!Uri.TryCreate(input.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) throw new ArgumentException("Введите полный URL с протоколом http:// или https://.");
+        var queryKeys = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(q => Uri.UnescapeDataString(q.Split('=', 2)[0])).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return $"Схема: {uri.Scheme}\nХост: {uri.IdnHost}\nПорт: {uri.Port}\nПуть: {uri.AbsolutePath}\nПараметров запроса: {queryKeys.Length}\nИмена параметров: {(queryKeys.Length == 0 ? "нет" : string.Join(", ", queryKeys))}\nФрагмент: {(string.IsNullOrEmpty(uri.Fragment) ? "нет" : "присутствует")}\nУчетные данные в URL: {(string.IsNullOrEmpty(uri.UserInfo) ? "нет" : "есть — скрыты")}\nСетевой запрос не выполнялся; значения query не раскрываются.";
+    }
+
+    private static async Task<byte[]> ReadBoundedContentAsync(HttpContent content, int maxBytes)
+    {
+        if (content.Headers.ContentLength is long length && length > maxBytes) throw new InvalidDataException($"Ответ превышает {maxBytes / 1024 / 1024} МиБ.");
+        await using var source = await content.ReadAsStreamAsync();
+        using var buffer = new MemoryStream(Math.Min(maxBytes, content.Headers.ContentLength is long size ? checked((int)size) : 32 * 1024));
+        var chunk = new byte[32 * 1024];
+        while (true)
+        {
+            var read = await source.ReadAsync(chunk.AsMemory());
+            if (read == 0) return buffer.ToArray();
+            if (buffer.Length + read > maxBytes) throw new InvalidDataException($"Ответ превышает {maxBytes / 1024 / 1024} МиБ.");
+            await buffer.WriteAsync(chunk.AsMemory(0, read));
+        }
+    }
+
+    private static string ValidatePublicDomain(string input)
+    {
+        var host=input.Trim().TrimEnd('.').ToLowerInvariant();
+        if(host.Length>253||!host.Contains('.')||IPAddress.TryParse(host,out _)||host.Split('.').Last().Length<2||Regex.IsMatch(host,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||host.Split('.').Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)))throw new ArgumentException("Введите корректный публичный домен.");
+        return host;
+    }
+
+    private static string FormatIntelligenceResult(JsonElement result) => JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true });
+
+    private async Task<string> SearchRipeNetworkAsync(string input) => FormatIntelligenceResult(await api.LookupRipeIpAsync(input));
+    private async Task<string> SearchRipeAsnAsync(string input) => FormatIntelligenceResult(await api.LookupRipeAsnAsync(input));
+    private async Task<string> SearchRdapAsync(string input)
+    {
+        var domain = ValidatePublicDomain(input);
+        return FormatIntelligenceResult(await api.LookupRdapDomainAsync(domain));
+    }
+    private static async Task<string> SearchCertificatesAsync(string input)
+    {
+        var host=ValidatePublicDomain(input);using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(12)};client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " public-intelligence-client");
+        var query=Uri.EscapeDataString("%."+host);using var response=await client.GetAsync("https://crt.sh/?q="+query+"&output=json",HttpCompletionOption.ResponseHeadersRead);if(!response.IsSuccessStatusCode)throw new HttpRequestException("Certificate Transparency временно недоступен (HTTP "+(int)response.StatusCode+").");using var doc=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000));var lines=new List<string>();
+        foreach(var item in doc.RootElement.EnumerateArray().Take(200))
+        {
+            if(!item.TryGetProperty("name_value",out var namesNode)||namesNode.ValueKind!=JsonValueKind.String)continue;
+            var names=namesNode.GetString()!.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x=>x.TrimStart('*','.').TrimEnd('.').ToLowerInvariant()).Where(name=>name.Length<=253&&(name==host||name.EndsWith("."+host,StringComparison.Ordinal))&&name.Split('.').All(label=>label.Length is >0 and <=63&&Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant))).Distinct().Take(20).ToArray();if(names.Length==0)continue;
+            var id=item.TryGetProperty("id",out var idNode)?idNode.ToString():"?";var logged=item.TryGetProperty("entry_timestamp",out var timeNode)?timeNode.ToString():"дата неизвестна";lines.Add($"#{id} · {logged}{Environment.NewLine}  "+string.Join(", ",names));if(lines.Count>=50)break;
+        }
+        return lines.Count==0?$"crt.sh: сертификатов с DNS-именами для {host} не найдено.":$"Certificate Transparency · crt.sh · {host} · показаны до 50 записей{Environment.NewLine}{Environment.NewLine}"+string.Join(Environment.NewLine,lines)+Environment.NewLine+Environment.NewLine+"Выводит только DNS-имена; персональные контактные поля исключены.";
+    }
+    private static async Task<string> SearchCisaKevAsync(string input)
+    {
+        var query=input.Trim();if(query.Length>120||query.Any(char.IsControl))throw new ArgumentException("Поиск ограничен 120 символами.");
+        using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(15)};client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " public-intelligence-client");
+        using var response=await client.GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",HttpCompletionOption.ResponseHeadersRead);if(!response.IsSuccessStatusCode)throw new HttpRequestException("Каталог CISA KEV недоступен (HTTP "+(int)response.StatusCode+").");using var json=JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,5_000_000));if(!json.RootElement.TryGetProperty("vulnerabilities",out var rows))return "CISA KEV не вернул записи.";
+        static string Read(JsonElement item,string name)=>item.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?value.GetString()??"":"";
+        var results=rows.EnumerateArray().Where(x=>query.Length==0||new[]{"cveID","vendorProject","product","vulnerabilityName","shortDescription"}.Any(field=>Read(x,field).Contains(query,StringComparison.OrdinalIgnoreCase))).OrderByDescending(x=>Read(x,"dateAdded"),StringComparer.Ordinal).Take(25).Select(x=>$"{Read(x,"cveID")} · {Read(x,"dateAdded")} · {Read(x,"vendorProject")} / {Read(x,"product")}{Environment.NewLine}{Read(x,"shortDescription")}{Environment.NewLine}Ransomware campaign: {Read(x,"knownRansomwareCampaignUse")} · remediation due: {Read(x,"dueDate")}").ToArray();
+        return results.Length==0?"CISA KEV: совпадений нет.":$"CISA Known Exploited Vulnerabilities · {results.Length} записей{Environment.NewLine}{Environment.NewLine}"+string.Join(Environment.NewLine+Environment.NewLine,results);
+    }
+    private static async Task<string> SearchThreatFoxAsync(string input)
+    {
+        var query = input.Trim();
+        if (query.Length is < 3 or > 512 || query.Any(char.IsControl)) throw new ArgumentException("Введите один URL, IP, домен или хэш длиной до 512 символов.");
+        var key = ReadCredential(CredentialResource("ThreatFox"));
+        if (string.IsNullOrWhiteSpace(key)) throw new InvalidOperationException("Для ThreatFox нужен Auth-Key. Сохраните его в Settings.");
+        var body = JsonSerializer.Serialize(new { query = "search_ioc", search_term = query, exact_match = true });
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://threatfox-api.abuse.ch/api/v1/");
+        request.Headers.Add("Auth-Key", key);
+        request.Headers.UserAgent.ParseAdd(ProductUserAgent + " (ThreatFox IOC lookup)");
+        request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        var (code, bytes) = await SendAbuseChAsync(request);
+        if (code is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new InvalidOperationException("ThreatFox отклонил ключ. Проверьте сохранённый Auth-Key.");
+        if ((int)code is < 200 or >= 300) throw new HttpRequestException($"ThreatFox недоступен (HTTP {(int)code}).");
+        using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 48 });
+        var root = document.RootElement;
+        var state = root.TryGetProperty("query_status", out var statusNode) ? statusNode.GetString() ?? "unknown" : "unknown";
+        if (state is "no_result" or "no_results") return "ThreatFox · точных совпадений нет.";
+        if (state != "ok") return $"ThreatFox · статус: {state} · провайдер не подтвердил результат.";
+        if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array || data.GetArrayLength() == 0) return "ThreatFox · совпадений нет.";
+        var records = data.EnumerateArray().Take(20).Select(x => x.GetRawText());
+        return $"Источник: ThreatFox · совпадений: {data.GetArrayLength()}\nСверьте тип IOC и дату наблюдения перед выводами.\n\n" + string.Join("\n", records);
+    }
+
+    private static async Task<string> SearchUrlhausAsync(string input)
+    {
+        var query = input.Trim();
+        if (query.Length is < 8 or > 2048 || query.Any(char.IsControl)) throw new ArgumentException("Введите URL (до 2048 символов) или SHA-256 хэш.");
+        var key = ReadCredential(CredentialResource("URLhaus"));
+        if (string.IsNullOrWhiteSpace(key)) throw new InvalidOperationException("Для URLhaus нужен Auth-Key. Сохраните его в Settings.");
+        string endpoint; string field; string value;
+        if (Regex.IsMatch(query, "^[A-Fa-f0-9]{64}$", RegexOptions.CultureInvariant))
+        {
+            endpoint = "https://urlhaus-api.abuse.ch/v1/payload/"; field = "sha256_hash"; value = query.ToLowerInvariant();
+        }
+        else
+        {
+            if (!Uri.TryCreate(query, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Fragment))
+                throw new ArgumentException("Укажите полный HTTP(S) URL без credentials и фрагмента либо SHA-256.");
+            if (!IsPublicLookupHost(uri.Host)) throw new ArgumentException("Нельзя отправлять URL с localhost, частным или зарезервированным IP/hostname.");
+            endpoint = "https://urlhaus-api.abuse.ch/v1/url/"; field = "url"; value = query;
+        }
+        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+        request.Headers.Add("Auth-Key", key);
+        request.Headers.UserAgent.ParseAdd(ProductUserAgent + " (URLhaus IOC lookup)");
+        request.Content = new FormUrlEncodedContent(new Dictionary<string, string> { [field] = value });
+        var (code, bytes) = await SendAbuseChAsync(request);
+        if (code is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new InvalidOperationException("URLhaus отклонил ключ. Проверьте сохранённый Auth-Key.");
+        if ((int)code is < 200 or >= 300) throw new HttpRequestException($"URLhaus недоступен (HTTP {(int)code}).");
+        using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 48 });
+        var state = document.RootElement.TryGetProperty("query_status", out var statusNode) ? statusNode.GetString() ?? "unknown" : "unknown";
+        return state == "no_results" ? "URLhaus · индикатор не найден." : "Источник: URLhaus\n" + document.RootElement.GetRawText();
+    }
+
+    private static bool IsPublicLookupHost(string host)
+    {
+        var normalized = host.Trim('[', ']').TrimEnd('.').ToLowerInvariant();
+        if (normalized is "localhost" or "local" || new[] { ".localhost", ".local", ".internal", ".test", ".invalid", ".example" }.Any(suffix => normalized.EndsWith(suffix, StringComparison.Ordinal)) || !normalized.Contains('.')) return false;
+        if (!IPAddress.TryParse(normalized, out var address)) return Uri.CheckHostName(normalized) == UriHostNameType.Dns;
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        if (IPAddress.IsLoopback(address) || address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6Multicast || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any)) return false;
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            var b = address.GetAddressBytes();
+            if (address.ScopeId != 0 || (b[0] & 0xE0) != 0x20) return false;
+            if (b[0] == 0x3F && b[1] == 0xFF && (b[2] & 0xF0) == 0x00) return false; // Documentation 3fff::/20.
+            return !(b[0] == 0x20 && b[1] == 0x01 && (b[2] <= 0x01 || (b[2] == 0x0D && b[3] == 0xB8) || (b[2] == 0x00 && b[3] == 0x02) || (b[2] == 0x00 && (b[3] & 0xF0) == 0x20)))
+                && !(b[0] == 0x20 && b[1] == 0x02); // Teredo, IETF special assignments, benchmark, ORCHID and 6to4.
+        }
+        var v4 = address.GetAddressBytes();
+        return v4[0] != 0 && v4[0] != 10 && v4[0] != 127 && v4[0] < 224
+            && !(v4[0] == 169 && v4[1] == 254) && !(v4[0] == 172 && v4[1] is >= 16 and <= 31)
+            && !(v4[0] == 192 && v4[1] == 168) && !(v4[0] == 100 && v4[1] is >= 64 and <= 127)
+            && !(v4[0] == 192 && v4[1] == 0 && v4[2] == 0) && !(v4[0] == 192 && v4[1] == 0 && v4[2] == 2)
+            && !(v4[0] == 198 && v4[1] is 18 or 19) && !(v4[0] == 198 && v4[1] == 51 && v4[2] == 100)
+            && !(v4[0] == 192 && v4[1] == 88 && v4[2] == 99)
+            && !(v4[0] == 203 && v4[1] == 0 && v4[2] == 113);
+    }
+
+    private static async Task<(HttpStatusCode Status, byte[] Body)> SendAbuseChAsync(HttpRequestMessage request)
+    {
+        await AbuseChRequestGate.WaitAsync();
+        try
+        {
+            var delay = TimeSpan.FromSeconds(2) - (DateTimeOffset.UtcNow - lastAbuseChRequest);
+            if (delay > TimeSpan.Zero) await Task.Delay(delay);
+            lastAbuseChRequest = DateTimeOffset.UtcNow;
+            using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromSeconds(15) };
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            return (response.StatusCode, await ReadBoundedContentAsync(response.Content, 2_000_000));
+        }
+        finally { AbuseChRequestGate.Release(); }
+    }
+
+    private static async Task<string> SearchNvdAsync(string input)
+    {
+        var query = input.Trim();
+        if (query.Length is < 3 or > 120 || query.Any(char.IsControl)) throw new ArgumentException("Введите CVE ID или поисковую фразу длиной 3–120 символов.");
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(ProductUserAgent + " (NVD public CVE lookup)");
+        var parameter = Regex.IsMatch(query, "^CVE-\\d{4}-\\d{4,}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            ? "cveId=" + Uri.EscapeDataString(query.ToUpperInvariant())
+            : "keywordSearch=" + Uri.EscapeDataString(query) + "&resultsPerPage=8";
+        using var response = await client.GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?" + parameter,HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await ReadBoundedContentAsync(response.Content,2_000_000),new JsonDocumentOptions { MaxDepth = 48 });
+        if (!json.RootElement.TryGetProperty("vulnerabilities", out var vulnerabilities)) return "NVD не вернул список уязвимостей.";
+        var results = new List<string>();
+        foreach (var item in vulnerabilities.EnumerateArray().Take(8))
+        {
+            if (!item.TryGetProperty("cve", out var cve)) continue;
+            var id = cve.TryGetProperty("id", out var idNode) ? idNode.GetString() : "неизвестно";
+            string? description = null;
+            if (cve.TryGetProperty("descriptions", out var descriptions) && descriptions.ValueKind == JsonValueKind.Array)
+            {
+                var values = descriptions.EnumerateArray().ToArray();
+                var english = values.FirstOrDefault(x => x.TryGetProperty("lang", out var lang) && lang.GetString() == "en");
+                var selected = english.ValueKind == JsonValueKind.Object ? english : values.FirstOrDefault(x => x.ValueKind == JsonValueKind.Object);
+                if (selected.ValueKind == JsonValueKind.Object && selected.TryGetProperty("value", out var text)) description = text.GetString();
+            }
+            var published = cve.TryGetProperty("published", out var date) ? date.GetString() : "";
+            results.Add($"{id} · опубликовано {published}\n{description ?? "Описание недоступно."}\nhttps://nvd.nist.gov/vuln/detail/{id}");
+        }
+        return results.Count == 0 ? "Совпадений нет. Источник: NIST National Vulnerability Database (NVD)." : $"Источник: NIST NVD · результатов в ответе: {results.Count}\n\n" + string.Join("\n\n", results);
+    }
+
+    private static string InspectHeaders(string input)
+    {
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in input.Split('\n'))
+        {
+            var split = line.TrimEnd('\r').IndexOf(':');
+            if (split > 0) headers[line[..split].Trim()] = line[(split + 1)..].Trim();
+        }
+        if (headers.Count == 0) throw new ArgumentException("Вставьте заголовки HTTP в формате Name: Value (сетевой запрос не выполняется).");
+        var checks = new (string Name, string Advice)[]
+        {
+            ("Strict-Transport-Security", "HSTS"), ("Content-Security-Policy", "CSP"), ("X-Content-Type-Options", "X-Content-Type-Options"),
+            ("X-Frame-Options", "X-Frame-Options"), ("Referrer-Policy", "Referrer-Policy"), ("Permissions-Policy", "Permissions-Policy")
+        };
+        return "Обнаруженные заголовки: " + headers.Count + "\n" + string.Join("\n", checks.Select(c => $"{c.Advice}: {(headers.ContainsKey(c.Name) ? "присутствует" : "не найден")}")) + "\n\nЗначения заголовков не копируются в отчёт.";
+    }
+
+    private static string InspectCookies(string input)
+    {
+        var line = input.Trim();
+        var marker = line.IndexOf("set-cookie:", StringComparison.OrdinalIgnoreCase);
+        if (marker >= 0) line = line[(marker + "set-cookie:".Length)..].Trim();
+        var attributes = line.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (attributes.Length == 0 || !attributes[0].Contains('=')) throw new ArgumentException("Вставьте один заголовок Set-Cookie; значение cookie будет скрыто.");
+        var pairs = attributes.Skip(1).Select(a => a.Split('=', 2)).ToDictionary(p => p[0].Trim(), p => p.Length > 1 ? p[1].Trim() : "", StringComparer.OrdinalIgnoreCase);
+        var name = attributes[0].Split('=', 2)[0].Trim();
+        var secure = pairs.ContainsKey("Secure"); var httpOnly = pairs.ContainsKey("HttpOnly");
+        return $"Имя cookie: {name}\nЗначение: скрыто\nSecure: {(secure ? "да" : "нет")}\nHttpOnly: {(httpOnly ? "да" : "нет")}\nSameSite: {pairs.GetValueOrDefault("SameSite", "не указан")}\nDomain: {pairs.GetValueOrDefault("Domain", "host-only")}\nPath: {pairs.GetValueOrDefault("Path", "не указан")}\nMax-Age/Expires: {(pairs.TryGetValue("Max-Age", out var age) ? age : pairs.GetValueOrDefault("Expires", "не указан"))}";
+    }
+
+    private static string InspectJpegExif(string name, byte[] jpeg)
+    {
+        if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8) throw new ArgumentException("EXIF Inspector принимает JPEG. Исходный файл не изменяется.");
+        var position = 2;
+        while (position + 4 <= jpeg.Length)
+        {
+            if (jpeg[position++] != 0xFF) break;
+            var marker = jpeg[position++];
+            if (marker is 0xD9 or 0xDA) break;
+            var size = (jpeg[position] << 8) | jpeg[position + 1];
+            if (size < 2 || position + size > jpeg.Length) break;
+            var start = position + 2; var payloadLength = size - 2;
+            if (marker == 0xE1 && payloadLength >= 14 && Encoding.ASCII.GetString(jpeg, start, 6) == "Exif\0\0")
+                return ReadExifDirectory(name, jpeg, start + 6, payloadLength - 6);
+            position += size;
+        }
+        return $"Файл: {name}\nEXIF APP1: не найден\nВозможно, метаданные удалены или формат не содержит EXIF.";
+    }
+
+    private static string ReadExifDirectory(string name, byte[] bytes, int tiff, int length)
+    {
+        var little = tiff + 2 < bytes.Length && bytes[tiff] == (byte)'I' && bytes[tiff + 1] == (byte)'I';
+        if (!little && !(bytes[tiff] == (byte)'M' && bytes[tiff + 1] == (byte)'M')) throw new InvalidDataException("Некорректный TIFF byte order в EXIF.");
+        var end = tiff + length;
+        ushort U16(int p) { if (p < tiff || p + 2 > end) throw new InvalidDataException("EXIF offset выходит за размер файла."); return little ? (ushort)(bytes[p] | bytes[p + 1] << 8) : (ushort)(bytes[p] << 8 | bytes[p + 1]); }
+        uint U32(int p) { if (p < tiff || p + 4 > end) throw new InvalidDataException("EXIF offset выходит за размер файла."); return little ? (uint)(bytes[p] | bytes[p + 1] << 8 | bytes[p + 2] << 16 | bytes[p + 3] << 24) : (uint)(bytes[p] << 24 | bytes[p + 1] << 16 | bytes[p + 2] << 8 | bytes[p + 3]); }
+        if (U16(tiff + 2) != 42) throw new InvalidDataException("Неподдерживаемый EXIF TIFF header.");
+        var ifdOffset = checked((int)U32(tiff + 4)); var dir = tiff + ifdOffset; var count = U16(dir);
+        if (count > 512 || dir + 2L + count * 12L > end) throw new InvalidDataException("EXIF IFD имеет некорректный размер.");
+        var fields = new Dictionary<ushort, string>(); var gpsPresent = false;
+        for (var i = 0; i < count; i++)
+        {
+            var entry = dir + 2 + i * 12; var tag = U16(entry); var type = U16(entry + 2); var n = U32(entry + 4);
+            if (tag == 0x8825) gpsPresent = true;
+            if (tag is not (0x010F or 0x0110 or 0x0112 or 0x0131 or 0x0132 or 0x9003 or 0x9004 or 0xA002 or 0xA003)) continue;
+            if (n > 2048) continue;
+            var unit = type switch { 1 or 2 or 7 => 1, 3 => 2, 4 or 9 => 4, 5 or 10 => 8, _ => 0 };
+            if (unit == 0) continue;
+            var total = checked((int)n * unit); var data = total <= 4 ? entry + 8 : checked(tiff + (int)U32(entry + 8));
+            if (data < tiff || data + total > end) continue;
+            string value = type switch
+            {
+                2 => Encoding.ASCII.GetString(bytes, data, total).TrimEnd('\0', ' '),
+                3 => string.Join(", ", Enumerable.Range(0, Math.Min((int)n, 16)).Select(k => U16(data + k * 2))),
+                4 => string.Join(", ", Enumerable.Range(0, Math.Min((int)n, 16)).Select(k => U32(data + k * 4))),
+                _ => "данные присутствуют"
+            };
+            fields[tag] = value;
+        }
+        var labels = new (ushort Tag, string Label)[] { (0x010F, "Производитель"), (0x0110, "Модель"), (0x0112, "Ориентация"), (0x0131, "ПО"), (0x0132, "Дата изменения"), (0x9003, "Дата съёмки"), (0x9004, "Дата оцифровки"), (0xA002, "Ширина изображения"), (0xA003, "Высота изображения") };
+        return $"Файл: {name}\n" + string.Join("\n", labels.Where(x => fields.ContainsKey(x.Tag)).Select(x => $"{x.Label}: {fields[x.Tag]}")) + $"\nGPS-блок: {(gpsPresent ? "присутствует (координаты не показываются)" : "не найден")}\nEXIF прочитан локально; метаданные могут содержать личную информацию.";
+    }
+
+    private static string InspectSignature(string name, byte[] bytes)
+    {
+        var signature = bytes.Length >= 8 ? Convert.ToHexString(bytes.AsSpan(0, 8)) : Convert.ToHexString(bytes);
+        var detected = bytes switch
+        {
+            [0x89, 0x50, 0x4E, 0x47, ..] => "PNG image",
+            [0xFF, 0xD8, 0xFF, ..] => "JPEG image",
+            [0x47, 0x49, 0x46, 0x38, ..] => "GIF image",
+            [0x25, 0x50, 0x44, 0x46, ..] => "PDF document",
+            [0x50, 0x4B, 0x03, 0x04, ..] => "ZIP archive (или ZIP-based format)",
+            [0x4D, 0x5A, ..] => "Windows PE executable",
+            [0x7F, 0x45, 0x4C, 0x46, ..] => "ELF executable",
+            [0x52, 0x61, 0x72, 0x21, ..] => "RAR archive",
+            _ => "Неизвестная или не поддержанная сигнатура"
+        };
+        var hash = Convert.ToHexString(SHA256.HashData(bytes));
+        return $"Имя: {name}\nОпределённый тип: {detected}\nРасширение: {Path.GetExtension(name)}\nПервые байты: {signature}\nSHA-256: {hash}\nТип определён по содержимому; расширению файла не доверяем.";
+    }
+
+    private async Task BuildSettingsAsync()
+    {
+        Card("Доступность интерфейса", "Анимация фоновой сети работает только на экране Gateway. Режим сниженной нагрузки отключает её движение.");
+        AddMotionPreference();
+        AddThreatFeedCredentialSettings();
+        try
+        {
+            var settings = await account.GetPlatformSettingsAsync();
+            if (settings is null) { Card("Настройки платформы", "Сервер не вернул настройки."); return; }
+            Card("Официальные контакты", $"Сайт: {settings.OfficialWebsiteUrl}\nEmail: {settings.SupportEmail}\nGitHub: {settings.OfficialGitHubUrl}\nПлатформа: {settings.PlatformName}");
+            if (vm.IsOwner) body.Children.Add(Button("Изменить официальные контакты", async () =>
+            {
+                var email = await Prompt("Support email", settings.SupportEmail);
+                var github = await Prompt("Official GitHub URL", settings.OfficialGitHubUrl);
+                var website = await Prompt("Official website URL", settings.OfficialWebsiteUrl);
+                var name = await Prompt("Platform name", settings.PlatformName);
+                try { await account.UpdatePlatformSettingsAsync(new PlatformSettingsRequest(email, github, website, name)); page = "Настройки"; RenderPage(); }
+                catch (Exception ex) { status.Text = Safe(ex.Message); }
+            }));
+        }
+        catch (Exception ex) { Card("Настройки платформы", Safe(ex.Message)); }
+    }
+
+    private void AddThreatFeedCredentialSettings()
+    {
+        Card("Локальные ключи Threat Intelligence", "URLhaus и ThreatFox требуют Auth-Key. Ключи хранятся в Windows Credential Locker и не синхронизируются с сайтом. Введённый IOC отправляется только выбранному провайдеру.");
+        AddCredentialEditor("URLhaus", "URLhaus", "URLhaus · API key");
+        AddCredentialEditor("ThreatFox", "ThreatFox", "ThreatFox · API key");
+
+        void AddCredentialEditor(string label, string resource, string header)
+        {
+            var row = new StackPanel { Spacing = 6, Margin = new Thickness(0, 8, 0, 10) };
+            row.Children.Add(new TextBlock { Text = $"{label}: {(HasCredential(resource) ? "ключ сохранён" : "API Required")}", Foreground = Brush(HasCredential(resource) ? "#32D583" : "#FBBF24") });
+            var entry = new PasswordBox { Header = header, PlaceholderText = "Вставьте личный ключ; он не показывается после сохранения" };
+            row.Children.Add(entry);
+            row.Children.Add(Button("Сохранить ключ локально", async () =>
+            {
+                try
+                {
+                    if (entry.Password.Length is < 8 or > 512 || entry.Password.Any(char.IsControl)) throw new ArgumentException("Ключ должен содержать 8–512 символов без управляющих знаков.");
+                    SaveCredential(resource, entry.Password);
+                    entry.Password = string.Empty;
+                    row.Children[0] = new TextBlock { Text = $"{label}: ключ сохранён", Foreground = Brush("#32D583") };
+                    status.Text = $"Ключ {label} сохранён только в Windows Credential Locker.";
+                }
+                catch (Exception ex) { status.Text = "Ключ не сохранён: " + Safe(ex.Message); }
+            }));
+            row.Children.Add(Button("Удалить сохранённый ключ", () =>
+            {
+                try { DeleteCredential(resource); row.Children[0] = new TextBlock { Text = $"{label}: API Required", Foreground = Brush("#FBBF24") }; status.Text = $"Ключ {label} удалён из локального хранилища."; }
+                catch (Exception ex) { status.Text = "Ключ не удалён: " + Safe(ex.Message); }
+            }));
+            body.Children.Add(row);
+        }
+    }
+
+    private static string CredentialResource(string name) => "AstatRadon." + name;
+
+    private static bool HasCredential(string resource)
+    {
+        try { return new PasswordVault().Retrieve(resource, "api-key") is not null; }
+        catch { return false; }
+    }
+
+    private static string? ReadCredential(string resource)
+    {
+        try { var credential = new PasswordVault().Retrieve(resource, "api-key"); credential.RetrievePassword(); return credential.Password; }
+        catch { return null; }
+    }
+
+    private static void SaveCredential(string resource, string value)
+    {
+        DeleteCredential(resource);
+        new PasswordVault().Add(new PasswordCredential(resource, "api-key", value));
+    }
+
+    private static void DeleteCredential(string resource)
+    {
+        try { var vault = new PasswordVault(); foreach (var existing in vault.FindAllByResource(resource)) vault.Remove(existing); }
+        catch { }
+    }
+    private async Task BuildModerationAsync()
+    {
+        if (!vm.IsOwner && !vm.CanManageRoles && !vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) { Card("Доступ ограничен", "Очередь модерации доступна ролям Moderator, Admin и Owner."); return; }
+        try
+        {
+            var reports=await api.GetReportsAsync();foreach(var r in reports){Card($"Жалоба чата #{r.Id} • #{r.MessageId} • {r.Channel}",$"Причина: {r.Reason}\n{r.Body}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу чата",async()=>{var reason=await Prompt("Решение модератора","Проверено");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ResolveChatReportAsync(r.Id,reason);page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
+            var forumReports=await api.GetForumReportsAsync();foreach(var r in forumReports){Card($"Форум • жалоба #{r.Id} • тема #{r.TopicId}",$"{r.Title}\nПричина: {r.Reason}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу",async()=>{try{await api.ResolveForumReportAsync(r.Id,"Reviewed in Desktop moderation");page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
+            if(reports.Count==0&&forumReports.Count==0)Card("Очередь пуста","Новых жалоб нет.");
+            await BuildUserModerationAsync();
+        }
+        catch (Exception ex) { Card("Модерация недоступна", Safe(ex.Message)); }
+    }
+
+    private async Task BuildUserModerationAsync()
+    {
+        Card("Каталог пользователей","Поиск по username, email, ASTAT ID или UUID. Каждое изменение разрешает или отклоняет backend.");
+        var query=new TextBox{Width=340,PlaceholderText="Username, ASTAT ID или UUID"};var results=new StackPanel{Spacing=8};
+        async Task Search()
+        {
+            var term=query.Text.Trim();if(term.Length<2){status.Text="Введите минимум два символа для поиска.";return;}
+            try
+            {
+                var users=await account.SearchUsersAsync(term);results.Children.Clear();
+                if(users.Count==0){results.Children.Add(new TextBlock{Text="Пользователи не найдены.",Foreground=Brush("#9299AA")});return;}
+                foreach(var user in users)
+                {
+                    var card=new StackPanel{Background=Brush("#111218"),Padding=new Thickness(12),Spacing=7};
+                    card.Children.Add(new TextBlock{Text=$"{user.UserName} · #{user.AstatId:D15} · {user.RoleSummary}",Foreground=Brush("#FF7040"),FontSize=16});
+                    card.Children.Add(new TextBlock{Text=$"{user.Email}{(user.EmailConfirmed?"":" · email не подтверждён")} · {user.ModerationStatus} · {user.WarningSummary}",Foreground=Brush("#C1C5CF"),TextWrapping=TextWrapping.Wrap});
+                    if(user.IsBlocked&&!string.IsNullOrWhiteSpace(user.BlockReason))card.Children.Add(new TextBlock{Text="Причина блокировки: "+user.BlockReason,Foreground=Brush("#F04438"),TextWrapping=TextWrapping.Wrap});
+                    if(user.ReviewRequired&&!string.IsNullOrWhiteSpace(user.ReviewReason))card.Children.Add(new TextBlock{Text="Требуется проверка: "+user.ReviewReason,Foreground=Brush("#FBBF24"),TextWrapping=TextWrapping.Wrap});
+                    var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};var action=new ComboBox{Width=190,SelectedIndex=0};
+                    foreach(var item in new[]{("Предупредить","warn"),("Временная блокировка","suspend"),("Постоянная блокировка","block"),("Ограничить сообщения","mute"),("Снять ограничение","unmute"),("Снять блокировку","unblock"),("Отозвать сессии","revoke_sessions")})action.Items.Add(new ComboBoxItem{Content=item.Item1,Tag=item.Item2});
+                    var duration=new TextBox{Width=80,Text="60",PlaceholderText="Минут"};var reason=new TextBox{Width=200,PlaceholderText="Причина, обязательна",MaxLength=500};row.Children.Add(action);row.Children.Add(duration);row.Children.Add(reason);
+                    row.Children.Add(Button("Применить",async()=>
+                    {
+                        var why=reason.Text.Trim();if(why.Length<3){status.Text="Укажите причину (не менее 3 символов).";return;}
+                        var selected=(action.SelectedItem as ComboBoxItem)?.Tag?.ToString()??"warn";int? minutes=null;
+                        if(selected is "suspend" or "mute"){if(!int.TryParse(duration.Text,out var parsed)||parsed<1||parsed>(selected=="mute"?43200:525600)){status.Text="Срок должен быть от 1 минуты до максимума API.";return;}minutes=parsed;}
+                        try{await account.ModerateUserAsync(new ModerationRequest(user.UserName,selected,why,minutes));status.Text="Действие применено и записано в Audit Logs.";await Search();}catch(Exception ex){status.Text="Модерация: "+Explain(ex);}
+                    }));
+                    if(vm.IsOwner||vm.CanManageRoles)
+                    {
+                        var role=new ComboBox{Width=145,PlaceholderText="Назначить роль"};foreach(var value in new[]{"Admin","Moderator","Analyst","Member","Guest"})role.Items.Add(value);role.SelectedIndex=3;row.Children.Add(role);
+                        row.Children.Add(Button("Назначить",async()=>{try{await account.AssignRoleAsync(user.UserName,role.SelectedItem?.ToString()??"Member");status.Text="Роль изменена и записана в аудит.";await Search();}catch(Exception ex){status.Text="Смена роли: "+Explain(ex);}}));
+                    }
+                    card.Children.Add(row);results.Children.Add(card);
+                }
+            }
+            catch(Exception ex){results.Children.Clear();results.Children.Add(new TextBlock{Text="Поиск пользователей: "+Explain(ex),Foreground=Brush("#F04438"),TextWrapping=TextWrapping.Wrap});}
+        }
+        Card("Активная очередь", "Подтверждённые аккаунты с блокировками, ограничениями чата, проверками или предупреждениями.");
+        try
+        {
+            var queue=await api.GetModerationQueueAsync();
+            if(queue.Count==0)Card("Очередь пуста","Активных случаев модерации нет.");
+            foreach(var item in queue)
+            {
+                var state=new List<string>();if(item.Blocked)state.Add("Постоянная блокировка");if(item.SuspendedUntil is DateTimeOffset suspended)state.Add("Блокировка до "+suspended.ToLocalTime().ToString("g"));if(item.MutedUntil is DateTimeOffset muted)state.Add("Мут до "+muted.ToLocalTime().ToString("g"));if(item.ReviewRequired)state.Add("Требуется проверка");if(item.WarningCount>0)state.Add("Предупреждений: "+item.WarningCount);
+                var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Margin=new Thickness(0,4,0,4)};
+                row.Children.Add(new TextBlock{Text=$"{item.Name} · #{item.AstatId:D15} · {item.Role} · {string.Join("; ",state)}",Foreground=Brush("#C1C5CF"),TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});
+                if(!string.IsNullOrWhiteSpace(item.ReviewReason??item.LatestWarning))row.Children.Add(new TextBlock{Text=item.ReviewReason??item.LatestWarning,Foreground=Brush("#FBBF24"),TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});
+                row.Children.Add(Button("Открыть действия",async()=>{query.Text=item.Name;await Search();}));body.Children.Add(row);
+            }
+        }
+        catch(Exception ex){Card("Очередь недоступна",Explain(ex));}
+        var toolbar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};toolbar.Children.Add(query);toolbar.Children.Add(Button("Найти",async()=>await Search()));body.Children.Add(toolbar);body.Children.Add(results);
+    }
+
+    private async Task BuildAcademyAsync()
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "Academy", "courses.json");
+            if (!File.Exists(path)) { Card("Academy недоступна", "В поставке не найден каталог курсов."); return; }
+            var catalogJson = await File.ReadAllTextAsync(path);
+            if (vm.HasProfileAccount)
+            {
+                try { catalogJson = (await api.GetAcademyCatalogAsync()).GetRawText(); }
+                catch { /* Keep the bundled lesson text when the shared catalog route is unavailable. */ }
+            }
+            using var document = JsonDocument.Parse(catalogJson);
+            var courses = document.RootElement.EnumerateArray().Select((course, index) => (Course: course.Clone(), Index: index)).ToArray();
+            var local = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+            var saved = await local.GetSettingAsync("academy:completed-v2") ?? "";
+            var completed = new HashSet<string>(saved.Split('\n', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+            var serverCompleted = new HashSet<string>(StringComparer.Ordinal);
+            ProgressionDto? progression = null;
+            if (vm.HasProfileAccount)
+            {
+                try { progression = await api.GetProgressionAsync(); foreach (var completion in progression.Completions) { completed.Add(completion.CourseId); serverCompleted.Add(completion.CourseId); } }
+                catch { }
+            }
+            var synced = progression is not null;
+            var progressText = synced ? $" · {progression!.Rank} · {progression.Xp} XP · уровень {progression.Level}" : " · Серверный прогресс пока недоступен";
+            Card("ASTAT Academy", $"{completed.Count} из {courses.Length} курсов завершено{progressText}. Локальные отметки сохраняются на устройстве.");
+            var ctfDone = new HashSet<string>(progression?.CtfCompletions ?? [], StringComparer.Ordinal);
+            foreach (var item in courses)
+            {
+                var course = item.Course;
+                var title = course.GetProperty("title").GetString() ?? "Курс";
+                var level = course.GetProperty("level").GetString() ?? "INTRO";
+                var summary = course.GetProperty("summary").GetString() ?? "";
+                var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(15), Spacing = 7, Margin = new Thickness(0, 4, 0, 6) };
+                var courseId = course.GetProperty("id").GetString() ?? item.Index.ToString();
+                card.Children.Add(new TextBlock { Text = $"{(completed.Contains(courseId) ? "ЗАВЕРШЕНО  ·  " : "")}{level}", Foreground = Brush("#FF7040") });
+                card.Children.Add(new TextBlock { Text = title, FontSize = 18, Foreground = Brush("#F1F3F8") });
+                card.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#B4BAC8") });
+                card.Children.Add(Button(completed.Contains(courseId) ? "Повторить урок" : "Начать урок", async () => await OpenAcademyCourseAsync(course, courseId, completed, serverCompleted, local)));
+                body.Children.Add(card);
+            }
+            var ctfPath = Path.Combine(AppContext.BaseDirectory, "Academy", "ctf.json");
+            if (File.Exists(ctfPath))
+            {
+                Card("Изолированная CTF лаборатория", "Только учебные данные из встроенных материалов. Никаких сетевых целей или пользовательской инфраструктуры.");
+                using var ctfDoc = JsonDocument.Parse(await File.ReadAllTextAsync(ctfPath));
+                foreach (var challenge in ctfDoc.RootElement.EnumerateArray().Select(x => x.Clone()))
+                {
+                    var challengeId = challenge.GetProperty("id").GetString()!; var isDone = ctfDone.Contains(challengeId);
+                    Card($"{challenge.GetProperty("difficulty").GetString()} · {challenge.GetProperty("xp").GetInt32()} XP · {challenge.GetProperty("title").GetString()}", challenge.GetProperty("prompt").GetString() + "\n\n" + challenge.GetProperty("artifact").GetString() + "\n\nПодсказка: " + challenge.GetProperty("hint").GetString());
+                    var answer = new TextBox { PlaceholderText = isDone ? "Задание уже завершено" : "Ответ", IsEnabled = !isDone };
+                    var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#32D583") };
+                    Button submit = null!;
+                    submit = Button(isDone ? "✓ Завершено" : "Отправить ответ", async () =>
+                    {
+                        if (!vm.HasProfileAccount) { result.Text = "Войдите в подтверждённый аккаунт, чтобы сервер проверил ответ и начислил XP."; return; }
+                        try
+                        {
+                            var award = await api.SubmitCtfAsync(challengeId, answer.Text);
+                            result.Text = award.AlreadyCompleted ? "Задание уже было зачтено; повторный XP не начислен." : $"Верно · +{award.XpAdded} XP · {award.Rank}, уровень {award.Level}.";
+                            ctfDone.Add(challengeId); answer.IsEnabled = false; submit.IsEnabled = false;
+                        }
+                        catch (Exception ex) { result.Text = "Ответ не принят или CTF API ещё не обновлён: " + Explain(ex); }
+                    });
+                    body.Children.Add(answer); body.Children.Add(submit); body.Children.Add(result);
+                }
+            }
+        }
+        catch (Exception ex) { Card("Academy недоступна", Safe(ex.Message)); }
+    }
+
+    private async Task OpenAcademyCourseAsync(JsonElement course, string courseId, HashSet<string> completed, HashSet<string> serverCompleted, AstatRadon.Infrastructure.Persistence.LocalStore local)
+    {
+        body.Children.Clear();
+        body.Children.Add(new TextBlock { Text = "Academy / курс", FontSize = 24, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 12) });
+        body.Children.Add(Button("← Все курсы", async () => { page = "Academy"; RenderPage(); await Task.CompletedTask; }));
+        var title = course.GetProperty("title").GetString() ?? "Курс";
+        Card(title, course.GetProperty("summary").GetString() ?? "");
+        foreach (var section in course.GetProperty("sections").EnumerateArray())
+        {
+            var pair = section.EnumerateArray().ToArray(); if (pair.Length != 2) continue;
+            var content = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(15), Spacing = 7, Margin = new Thickness(0, 4, 0, 6) };
+            content.Children.Add(new TextBlock { Text = pair[0].GetString() ?? "Раздел", FontSize = 17, Foreground = Brush("#FF7040") });
+            foreach (var line in pair[1].EnumerateArray()) content.Children.Add(new TextBlock { Text = "• " + line.GetString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D1D5DF") });
+            body.Children.Add(content);
+        }
+        Card("Проверка знаний", course.GetProperty("q").GetString() ?? "Выберите верный ответ.");
+        var answers = course.GetProperty("a").EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
+        int? selectedAnswer = null;
+        var result = new TextBlock { Foreground = Brush("#32D583"), Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        Button finish = null!;
+        finish = Button(serverCompleted.Contains(courseId) ? "Урок уже учтён на сервере" : completed.Contains(courseId) ? "Синхронизировать прогресс" : "Сохранить прогресс", async () =>
+        {
+            string? syncMessage = null;
+            if (vm.HasProfileAccount)
+            {
+                try
+                {
+                    if (selectedAnswer is not int answer) { syncMessage = "Выберите и подтвердите правильный ответ."; return; }
+                    var response = await api.CompleteCourseAsync(courseId, answer);
+                    syncMessage = response.AlreadyCompleted ? "Курс уже учтён сервером." : response.XpAdded == 75 ? $"Урок +25 XP, тест +50 XP · {response.Rank} · уровень {response.Level}." : $"Сервер записал {response.XpAdded} XP · уровень {response.Level}.";
+                    serverCompleted.Add(courseId);
+                }
+                catch (Exception ex) { syncMessage = $"Серверный прогресс недоступен ({Explain(ex)})."; }
+            }
+            completed.Add(courseId); await local.SetSettingAsync("academy:completed-v2", string.Join("\n", completed.Order(StringComparer.Ordinal)));
+            result.Text = (syncMessage is null ? "Войдите в аккаунт для синхронизации. " : syncMessage + " ") + "Локальная отметка сохранена на устройстве.";
+            finish.IsEnabled = false;
+        });
+        finish.IsEnabled = false;
+        for (var i = 0; i < answers.Length; i++)
+        {
+            var answerIndex = i;
+            var choice = Button(answers[i], async () =>
+            {
+                if (!vm.HasProfileAccount) { result.Text = "Войдите в подтверждённый аккаунт, чтобы проверить ответ и сохранить прогресс."; result.Foreground = Brush("#FFB020"); return; }
+                foreach (var button in actions.Children.OfType<Button>()) button.IsEnabled = false;
+                try
+                {
+                    var verdict = await api.CheckAcademyAnswerAsync(courseId, answerIndex);
+                    selectedAnswer = verdict.Correct ? answerIndex : null;
+                    result.Text = verdict.Correct ? "Верно. Теперь сохраните прогресс этого курса." : "Пока неверно. Перечитайте раздел и попробуйте ещё раз.";
+                    result.Foreground = Brush(verdict.Correct ? "#32D583" : "#FF5364");
+                    finish.IsEnabled = verdict.Correct && !serverCompleted.Contains(courseId);
+                }
+                catch (Exception ex) { result.Text = "Проверка ответа недоступна: " + Explain(ex); result.Foreground = Brush("#FFB020"); }
+                finally { foreach (var button in actions.Children.OfType<Button>()) button.IsEnabled = true; }
+            });
+            actions.Children.Add(choice);
+        }
+        body.Children.Add(actions); body.Children.Add(finish); body.Children.Add(result);
+    }
+
+    private async Task BuildAchievementsAsync()
+    {
+        try
+        {
+            var progress = await api.GetProgressionAsync();
+            Card("ASTAT Rank", $"{progress.Rank} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
+            try { var leaderboard = await api.GetRankLeaderboardAsync(); Card("Лидерборд", leaderboard.Count == 0 ? "Публичных записей нет." : string.Join("\n", leaderboard.Select(x => $"#{x.Place}  {x.Username} · #{x.AstatId:D15} · {x.Rank} {x.Level} · {x.Xp} XP"))); }
+            catch (Exception ex) { Card("Лидерборд", "Эта функция появится после обновления серверного API. " + Safe(ex.Message)); }
+            try { var history = await api.GetProgressionHistoryAsync(); Card("История XP", history.Count == 0 ? "Подтверждённых начислений пока нет." : string.Join("\n", history.Select(x => $"+{x.Xp} XP · {(x.Source == "academy_course" ? "Курс Academy" : x.Source)} · {x.CreatedAt.ToLocalTime():g}"))); }
+            catch (Exception ex) { Card("История XP", "Эта функция появится после обновления серверного API. " + Safe(ex.Message)); }
+            foreach (var badge in progress.Achievements)
+                Card($"⬡ {badge.Title} · {badge.Rarity}", badge.Description + $"\nПолучено: {badge.EarnedAt.ToLocalTime():d}");
+            if (progress.Achievements.Count == 0) Card("Достижений пока нет", "Они появятся после подтверждённого события платформы.");
+        }
+        catch (Exception ex) { Card("Данные достижений недоступны", Explain(ex)); }
+    }
+
+    private async Task BuildSupportAsync()
+    {
+        Card("ASTAT Support", "Обращения сохраняются в общей базе сайта и настольного приложения. Их видят только владелец обращения и уполномоченная администрация.");
+        body.Children.Add(Button("＋ Создать обращение", async () =>
+        {
+            var categories = new[] { ("Техническая проблема", "Technical"), ("Аккаунт", "Account"), ("Безопасность", "Security"), ("Предложение", "Suggestion"), ("Жалоба", "Report"), ("Обжалование блокировки", "Appeal") };
+            var picker = new ComboBox { SelectedIndex = 0, MinWidth = 240 };
+            foreach (var item in categories) picker.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
+            var subject = new TextBox { Header = "Тема", PlaceholderText = "Кратко опишите вопрос" };
+            var message = new TextBox { Header = "Сообщение", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110, PlaceholderText = "Не отправляйте пароли, коды входа или секретные ключи." };
+            var panel = new StackPanel { Spacing = 12 }; panel.Children.Add(picker); panel.Children.Add(subject); panel.Children.Add(message);
+            var dialog = new ContentDialog { Title = "Новое обращение", Content = panel, PrimaryButtonText = "Отправить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            try
+            {
+                await api.CreateTicketAsync((picker.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Technical", subject.Text, message.Text);
+                status.Text = "Обращение создано"; page = "Support"; RenderPage();
+            }
+            catch (Exception ex) { status.Text = "Support: " + Explain(ex); }
+        }));
+        try
+        {
+            var tickets = await api.GetTicketsAsync();
+            try
+            {
+                var notifications=await api.GetSupportNotificationsAsync();
+                foreach(var notification in notifications)
+                {
+                    var alert=new StackPanel{Background=Brush("#1B1715"),Padding=new Thickness(12),Spacing=5,Margin=new Thickness(0,4,0,4)};
+                    alert.Children.Add(new TextBlock{Text=$"Уведомление · #{notification.TicketId} · {notification.Subject}",Foreground=Brush("#FF7040"),TextWrapping=TextWrapping.Wrap});
+                    alert.Children.Add(new TextBlock{Text=$"{notification.Summary} · {notification.CreatedAt.ToLocalTime():g}",Foreground=Brush("#D4D7DF"),TextWrapping=TextWrapping.Wrap});
+                    var target=tickets.FirstOrDefault(ticket=>ticket.Id==notification.TicketId);
+                    if(target is not null)alert.Children.Add(Button("Открыть обращение",async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);await OpenSupportTicketAsync(target);page="Support";RenderPage();}));
+                    body.Children.Add(alert);
+                }
+            }
+            catch(Exception ex){Card("Уведомления поддержки недоступны",Explain(ex));}
+            if (tickets.Count == 0) Card("Пока нет обращений", "Создайте обращение, если нужна помощь.");
+            foreach (var ticket in tickets)
+            {
+                var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(14), Spacing = 6, Margin = new Thickness(0, 5, 0, 5) };
+                card.Children.Add(new TextBlock { Text = $"#{ticket.Id}  •  {ticket.Status}  •  {ticket.Priority}", Foreground = Brush("#FF7040") });
+                card.Children.Add(new TextBlock { Text = ticket.Subject, FontSize = 18, Foreground = Brush("#E9EBF2") });
+                card.Children.Add(new TextBlock { Text = $"{ticket.Category} · обновлено {ticket.UpdatedAt.ToLocalTime():g} · сообщений {ticket.Messages}", Foreground = Brush("#9299AA") });
+                if(vm.IsOwner||vm.CanManageRoles||vm.ProfileRoleName.Contains("модератор",StringComparison.OrdinalIgnoreCase))card.Children.Add(new TextBlock{Text=ticket.Assignee is null?"Ответственный: не назначен":"Ответственный: "+ticket.Assignee,Foreground=Brush("#9299AA")});
+                card.Children.Add(Button("Открыть переписку", async () => await OpenSupportTicketAsync(ticket)));
+                body.Children.Add(card);
+            }
+        }
+        catch (Exception ex) { Card("Список обращений недоступен", Explain(ex)); }
+    }
+
+    private async Task OpenSupportTicketAsync(SupportTicketDto ticket)
+    {
+        try
+        {
+            var messages = await api.GetTicketMessagesAsync(ticket.Id);
+            var panel = new StackPanel { Spacing = 10 };
+            panel.Children.Add(new TextBlock { Text = $"#{ticket.Id} · {ticket.Subject} · {ticket.Status}", FontSize = 19, Foreground = Brush("#FF7040") });
+            foreach (var message in messages)
+            {
+                var item = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(12), Spacing = 5 };
+                item.Children.Add(new TextBlock { Text = $"{message.Sender}  •  #{message.SenderAstatId:D15}  •  {message.CreatedAt.ToLocalTime():g}", Foreground = Brush("#9299AA") });
+                item.Children.Add(new TextBlock { Text = message.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#E9EBF2") }); panel.Children.Add(item);
+                if(message.AttachmentId is long attachmentId&&message.AttachmentName is string attachmentName)
+                    panel.Children.Add(Button("Скачать вложение: "+attachmentName,async()=>await DownloadSupportAttachmentAsync(ticket.Id,attachmentId,attachmentName)));
+            }
+            if (ticket.Status is not ("Resolved" or "Closed"))
+            {
+                var reply = new TextBox { PlaceholderText = "Ответ…", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
+                panel.Children.Add(reply); panel.Children.Add(Button("Отправить ответ", async () => { await api.PostTicketMessageAsync(ticket.Id, reply.Text); await OpenSupportTicketAsync(ticket); }));
+                panel.Children.Add(Button("＋ Приложить .txt / .log / .csv / .json",async()=>await AttachSupportFileAsync(ticket)));
+            }
+            if (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase))
+            {
+                var states = new ComboBox { SelectedItem = ticket.Status, MinWidth = 200 };
+                foreach (var state in new[] { "Open", "In Progress", "Waiting for User", "Resolved", "Closed" }) states.Items.Add(state);
+                states.SelectedItem = ticket.Status; panel.Children.Add(new TextBlock{Text="Статус",Foreground=Brush("#9299AA")});panel.Children.Add(states);
+                var priorities=new ComboBox{MinWidth=200};foreach(var priority in new[]{"Low","Normal","High","Urgent"})priorities.Items.Add(priority);priorities.SelectedItem=ticket.Priority;panel.Children.Add(new TextBlock{Text="Приоритет",Foreground=Brush("#9299AA")});panel.Children.Add(priorities);
+                var assignees=new ComboBox{MinWidth=300};assignees.Items.Add(new ComboBoxItem{Content="Без изменений",Tag="keep"});assignees.Items.Add(new ComboBoxItem{Content="Снять ответственного",Tag="clear"});
+                try
+                {
+                    foreach(var candidate in await api.GetSupportAssigneesAsync())assignees.Items.Add(new ComboBoxItem{Content=$"{candidate.Username} · #{candidate.AstatId:D15} · {candidate.Role}",Tag=candidate.Id});
+                    if(ticket.AssigneeId is Guid current){var selected=assignees.Items.OfType<ComboBoxItem>().FirstOrDefault(x=>x.Tag is Guid id&&id==current);if(selected is not null)assignees.SelectedItem=selected;}
+                }
+                catch(Exception ex){status.Text="Список ответственных недоступен: "+Explain(ex);}
+                if(assignees.SelectedItem is null)assignees.SelectedIndex=0;panel.Children.Add(new TextBlock{Text="Ответственный сотрудник",Foreground=Brush("#9299AA")});panel.Children.Add(assignees);
+                panel.Children.Add(Button("Сохранить статус, приоритет и назначение", async () => { var choice=assignees.SelectedItem as ComboBoxItem;var mode=choice?.Tag as string;var assigned=choice?.Tag is Guid chosen?chosen:(Guid?)null;await api.UpdateTicketAsync(ticket.Id,states.SelectedItem?.ToString()??ticket.Status,priorities.SelectedItem?.ToString()??ticket.Priority,assigned,string.Equals(mode,"clear",StringComparison.Ordinal)); page="Support";RenderPage(); }));
+            }
+            var dialog = new ContentDialog { Title = "Обращение в поддержку", Content = new ScrollViewer { Content = panel, MaxHeight = 620 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+            await dialog.ShowAsync();
+        }
+        catch (Exception ex) { status.Text = "Обращение: " + Explain(ex); }
+    }
+
+    private async Task AttachSupportFileAsync(SupportTicketDto ticket)
+    {
+        try
+        {
+            var picker=new FileOpenPicker();foreach(var ext in new[]{".txt",".log",".csv",".json"})picker.FileTypeFilter.Add(ext);
+            InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));var file=await picker.PickSingleFileAsync();if(file is null)return;
+            var properties=await file.GetBasicPropertiesAsync();if(properties.Size is 0 or >131072)throw new InvalidDataException("Разрешены текстовые вложения до 128 КиБ.");
+            var buffer=await FileIO.ReadBufferAsync(file);var content=new byte[checked((int)buffer.Length)];using(var reader=Windows.Storage.Streams.DataReader.FromBuffer(buffer))reader.ReadBytes(content);
+            await api.UploadTicketAttachmentAsync(ticket.Id,file.Name,content);status.Text="Вложение отправлено; сервер вычислил SHA-256.";await OpenSupportTicketAsync(ticket);
+        }
+        catch(Exception ex){status.Text="Вложение: "+Explain(ex);}
+    }
+
+    private async Task DownloadSupportAttachmentAsync(long ticketId,long attachmentId,string fileName)
+    {
+        try
+        {
+            var extension=Path.GetExtension(fileName).ToLowerInvariant();var picker=new FileSavePicker();picker.FileTypeChoices.Add("Текстовый файл",new List<string>{extension});picker.SuggestedFileName=Path.GetFileName(fileName);InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));var file=await picker.PickSaveFileAsync();if(file is null)return;
+            var content=await api.DownloadTicketAttachmentAsync(ticketId,attachmentId);await FileIO.WriteBytesAsync(file,content);status.Text="Вложение сохранено локально.";
+        }
+        catch(Exception ex){status.Text="Загрузка вложения: "+Explain(ex);}
+    }
+
+    private void Card(string title, string description)
+    {
+        var panel = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(16), Spacing = 7, Margin = new Thickness(0, 5, 0, 8) };
+        panel.Children.Add(new TextBlock { Text = title, FontSize = 17, Foreground = Brush("#FF7040") }); panel.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#CDD1DC") }); body.Children.Add(panel);
+    }
+    private Button Button(string text, Action action) { var b = new Button { Content = text, Background = Brush("#1A1B22"), Foreground = Brush("#E9EBF2"), BorderBrush = Brush("#333641"), Padding = new Thickness(11, 7, 11, 7) }; b.Click += (_, _) => action(); return b; }
+    private Button Button(string text, Func<Task> action) { var b = Button(text, () => { _ = Run(action); }); return b; }
+    private static async Task Run(Func<Task> action) { try { await action(); } catch { } }
+    private static SolidColorBrush Brush(string value)
+    {
+        if (value.Length == 7) return new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, Convert.ToByte(value[1..3], 16), Convert.ToByte(value[3..5], 16), Convert.ToByte(value[5..7], 16)));
+        if (value.Length == 9) return new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(Convert.ToByte(value[1..3], 16), Convert.ToByte(value[3..5], 16), Convert.ToByte(value[5..7], 16), Convert.ToByte(value[7..9], 16)));
+        throw new ArgumentException("Цвет должен иметь формат #RRGGBB или #AARRGGBB.", nameof(value));
+    }
+    private static string Safe(string s) => s.Length > 280 ? s[..280] : s;
+    private static string Explain(Exception ex) => ex is AccountApiException apiError ? $"HTTP {(int)apiError.StatusCode}: {apiError.Message}" : Safe(ex.Message);
+    private static string[] Split(string? s) => (s ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Take(30).ToArray();
+    private static async Task<string?> Prompt(string title, string? initial = null)
+    {
+        var box = new TextBox { Text = initial ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 42 };
+        var dialog = new ContentDialog { Title = title, Content = box, PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена", XamlRoot = App.Services.GetRequiredService<MainWindow>().Content.XamlRoot };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary ? box.Text : null;
+    }
+}
+
+
+
+
+
