@@ -227,3 +227,9 @@ Homepage workspace preview is interactive across seven product sections; its Ars
 - The shared shell now displays translated page headings and a Russian platform subtitle. Primary static cards for Releases, Roadmap, Intelligence Map, System Status, Forum, Academy, Arsenal, Support, and Rank use Russian names; internal route IDs remain unchanged.
 - Added a smoke source guard for the shared header and card-title translation path. This is a focused localization increment; broader English-copy discovery and correction remain open.
 - Full Release solution rebuild passes with 0 warnings and 0 errors; the smoke suite passes all 42 checks after the localization update.
+
+## Resume · 2026-11-30 · Authentication request throttling
+
+- Added a separate 10-request/minute fixed-window limiter for each server-observed client IP and sensitive authentication route: registration, confirmation, resend, forgotten/reset password, password login, and Device Trust challenge/login. HTTP 429 responses carry `Retry-After: 60`; the setting is configurable as `AuthenticationRateLimit__RequestsPerMinute`.
+- The limiter is in-process and per API instance. A multi-instance deployment still needs an edge or shared-store limit; production configuration was not changed.
+- Server Release build succeeds with 0 warnings/errors. The complete isolated PostgreSQL/API suite passed and its final repeated-invalid-login check verified the new 429 response.

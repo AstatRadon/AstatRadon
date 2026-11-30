@@ -428,6 +428,15 @@ try {
     if($disabledStatus.enabled){throw 'MFA remained enabled after disable.'}
     Invoke-WebRequest ($base+'auth/logout') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$passwordLogin.refreshToken}|ConvertTo-Json -Compress)|Out-Null
     Write-Output 'PASS password re-authentication for MFA removal and session revocation'
+
+    $authThrottleReached=$false
+    $invalidLoginBody=@{email='rate-limit-probe@invalid.example';password='deliberately-invalid-password'}|ConvertTo-Json -Compress
+    for($attempt=0;$attempt -lt 20;$attempt++){
+        $authProbe=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body $invalidLoginBody -SkipHttpErrorCheck
+        if([int]$authProbe.StatusCode -eq 429){$authThrottleReached=$true;break}
+    }
+    if(!$authThrottleReached){throw 'Authentication endpoint did not enforce its per-IP request limit.'}
+    Write-Output 'PASS authentication endpoint per-IP rate limit'
 }
 finally {
     if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}

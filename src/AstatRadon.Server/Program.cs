@@ -118,6 +118,21 @@ var hasher = new PasswordHasher<string>();
 using var throttle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
     RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "local",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimit:RequestsPerMinute", 30), Window = TimeSpan.FromMinutes(1) }));
+var authenticationThrottlePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+{
+    "/auth/register", "/auth/confirm", "/auth/resend", "/auth/forgot", "/auth/login", "/auth/reset",
+    "/auth/device/challenge", "/auth/device/login"
+};
+using var authenticationThrottle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        $"{ctx.Connection.RemoteIpAddress?.ToString() ?? "local"}:{ctx.Request.Path.Value ?? ""}",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("AuthenticationRateLimit:RequestsPerMinute", 10),
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
 if (args.Contains("--migrate"))
 {
     if (db is null) throw new InvalidOperationException("Configure ConnectionStrings__Accounts.");
@@ -472,6 +487,16 @@ app.UseForwardedHeaders();
 app.Use(async (ctx, next) =>
 {
     if (!ctx.Request.IsHttps) {ctx.Response.StatusCode = 400; return;}
+    if (authenticationThrottlePaths.Contains(ctx.Request.Path.Value ?? ""))
+    {
+        using var authenticationLease = authenticationThrottle.AttemptAcquire(ctx);
+        if (!authenticationLease.IsAcquired)
+        {
+            ctx.Response.Headers.RetryAfter = "60";
+            ctx.Response.StatusCode = 429;
+            return;
+        }
+    }
     using var lease = throttle.AttemptAcquire(ctx);
     if (!lease.IsAcquired) {ctx.Response.StatusCode = 429; return;}
     try { await next(); }
