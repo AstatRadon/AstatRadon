@@ -88,6 +88,10 @@ try {
     if(!$ready){throw 'Source API did not become ready on its loopback test port.'}
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
+    $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'
+    $oversizedResponse=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body $oversizedJson -SkipHttpErrorCheck
+    Assert-Status $oversizedResponse 413 'Kestrel rejects request bodies larger than 3 MiB'
+    $oversizedJson=$null
 
     $memberProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
     if($memberProfile.capabilities.canModerateCommunity -or $memberProfile.capabilities.canManageRoles -or $memberProfile.capabilities.isOwner){throw 'Member profile exposed administrative capabilities.'}

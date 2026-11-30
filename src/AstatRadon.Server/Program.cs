@@ -21,6 +21,7 @@ using Npgsql;
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
 builder.WebHost.UseUrls(cfg["urls"] ?? "https://localhost:7043");
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 3 * 1024 * 1024);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
