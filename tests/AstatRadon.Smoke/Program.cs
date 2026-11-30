@@ -245,8 +245,10 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       mainWindowSource.Contains("● Выполняется…", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var localInput = input.Text;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RunLocalArsenal(entry.Item2, localInput)", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Копия не шифруется приложением", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Копии Evidence Vault хранятся локально", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Windows DPAPI", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SaveEncryptedCopyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("VerifyEncryptedCopyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("файл не включается в SQLite-резервную копию", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Отменить выполнение", StringComparison.Ordinal) &&
       mainWindowSource.Contains("CancellationTokenSource(TimeSpan.FromMinutes(2))", StringComparison.Ordinal) &&
       mainWindowSource.Contains("arsenal:history-enabled", StringComparison.Ordinal) &&
@@ -279,6 +281,35 @@ Check(mainWindowSource.Contains("Поиск по настройкам", StringCo
 var directory = Directory.CreateTempSubdirectory("astatradon-smoke-");
 try
 {
+    if (OperatingSystem.IsWindows())
+    {
+        var evidenceSource = Path.Combine(directory.FullName, "evidence-source.bin");
+        var evidenceEncrypted = Path.Combine(directory.FullName, "evidence.arve");
+        var evidenceTampered = Path.Combine(directory.FullName, "evidence-tampered.arve");
+        var evidenceBytes = Enumerable.Range(0, 180_000).Select(i => (byte)((i * 31 + 17) & 255)).ToArray();
+        await File.WriteAllBytesAsync(evidenceSource, evidenceBytes);
+        var savedEvidence = await EvidenceVaultStore.SaveEncryptedCopyAsync(evidenceSource, evidenceEncrypted);
+        Check(savedEvidence.Size == evidenceBytes.Length && savedEvidence.Sha256 == Convert.ToHexString(SHA256.HashData(evidenceBytes)) && EvidenceVaultStore.IsEncryptedCopy(evidenceEncrypted), "Evidence Vault encrypts local copies with DPAPI and records the source SHA-256");
+        var encryptedFileBytes = await File.ReadAllBytesAsync(evidenceEncrypted);
+        Check(encryptedFileBytes.AsSpan().IndexOf(evidenceBytes) < 0, "Evidence Vault files do not contain the plaintext source bytes");
+        var verifiedEvidence = await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceEncrypted, savedEvidence.Sha256);
+        Check(verifiedEvidence.Match && verifiedEvidence.Size == evidenceBytes.Length, "Evidence Vault verifies encrypted content without writing plaintext copies");
+        var emptyEvidence = Path.Combine(directory.FullName, "empty.bin");
+        var emptyEncrypted = Path.Combine(directory.FullName, "empty.arve");
+        await File.WriteAllBytesAsync(emptyEvidence, []);
+        var savedEmpty = await EvidenceVaultStore.SaveEncryptedCopyAsync(emptyEvidence, emptyEncrypted);
+        var verifiedEmpty = await EvidenceVaultStore.VerifyEncryptedCopyAsync(emptyEncrypted, savedEmpty.Sha256);
+        Check(verifiedEmpty.Match && verifiedEmpty.Size == 0, "Evidence Vault handles empty files");
+        File.Copy(evidenceEncrypted, evidenceTampered);
+        var tamperedBytes = await File.ReadAllBytesAsync(evidenceTampered);
+        tamperedBytes[200] ^= 0x40;
+        await File.WriteAllBytesAsync(evidenceTampered, tamperedBytes);
+        var tamperingRejected = false;
+        try { tamperingRejected = !(await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceTampered, savedEvidence.Sha256)).Match; }
+        catch (CryptographicException) { tamperingRejected = true; }
+        Check(tamperingRejected, "Evidence Vault rejects modified DPAPI-protected chunks");
+    }
+
     var path = Path.Combine(directory.FullName, "test.sqlite");
     var store = new LocalStore(path);
     await store.InitializeAsync();

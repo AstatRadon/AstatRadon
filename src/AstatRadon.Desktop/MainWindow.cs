@@ -723,7 +723,7 @@ public sealed class MainWindow : Window
     private async Task BuildInvestigationsAsync()
     {
         var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
-        Card("Локальная область исследований", "Кейсы и исследовательские заметки сохраняются только в локальной базе этого устройства. Копии Evidence Vault хранятся локально в папке приложения и не шифруются приложением; учитывайте защиту учётной записи Windows и диска.");
+        Card("Локальная область исследований", "Кейсы и заметки остаются на устройстве. Новые копии Evidence Vault шифруются Windows DPAPI и доступны только текущему профилю Windows. Файлы хранятся отдельно от SQLite-резервной копии; сохраните их отдельно. Ранее сохранённые незашифрованные копии остаются на месте и проверяются как раньше.");
         var search = new TextBox { PlaceholderText = "Поиск по локальным кейсам и заметкам", Text = pendingInvestigationSearch ?? "" };
         pendingInvestigationSearch = null;
         var list = new StackPanel { Spacing = 8 };
@@ -736,40 +736,34 @@ public sealed class MainWindow : Window
         actions.Children.Add(Button("Сущности", async () => await BuildLocalEntityManagerAsync(store)));
         actions.Children.Add(Button("＋ Добавить доказательство", async () =>
         {
-            var picker = new FileOpenPicker();
-            picker.FileTypeFilter.Add("*");
-            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-            var selected = await picker.PickSingleFileAsync();
-            if (selected is null) return;
-            var file = new FileInfo(selected.Path);
-            const long maxEvidenceBytes = 100L * 1024 * 1024;
-            if (file.Length > maxEvidenceBytes) { status.Text = "Доказательство больше лимита локального хранилища: 100 МиБ."; return; }
-            var vault = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "EvidenceVault");
-            Directory.CreateDirectory(vault);
-            var destination = Path.Combine(vault, Guid.NewGuid().ToString("N") + Path.GetExtension(file.Name));
+            string? destination = null;
+            var noteSaved = false;
             try
             {
-                await using var source = File.OpenRead(selected.Path);
-                await using var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-                var buffer = new byte[81920];
-                long copied = 0;
-                int read;
-                while ((read = await source.ReadAsync(buffer)) > 0)
-                {
-                    copied += read;
-                    if (copied > maxEvidenceBytes) throw new InvalidDataException("Файл превысил лимит 100 МиБ во время копирования.");
-                    await target.WriteAsync(buffer.AsMemory(0, read));
-                }
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add("*");
+                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                var selected = await picker.PickSingleFileAsync();
+                if (selected is null) return;
+                var file = new FileInfo(selected.Path);
+                if (file.Length > AstatRadon.Infrastructure.Persistence.EvidenceVaultStore.MaxEvidenceBytes) { status.Text = "Доказательство больше лимита локального хранилища: 100 МиБ."; return; }
+                var vault = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "EvidenceVault");
+                Directory.CreateDirectory(vault);
+                destination = Path.Combine(vault, Guid.NewGuid().ToString("N") + ".arve");
+                var storedEvidence = await AstatRadon.Infrastructure.Persistence.EvidenceVaultStore.SaveEncryptedCopyAsync(selected.Path, destination);
+                var note = new Note(Guid.NewGuid().ToString("N"), "Evidence · " + file.Name,
+                    $"SHA-256: {storedEvidence.Sha256}\nРазмер: {storedEvidence.Size} байт\nШифрование: Windows DPAPI · текущий профиль\nДобавлено (UTC): {DateTimeOffset.UtcNow:O}\nЛокальная копия: {destination}\nДоступ привязан к профилю Windows; файл не включается в SQLite-резервную копию.\n\nИсходный файл не изменялся.", false, false, DateTimeOffset.UtcNow, "Evidence");
+                await store.SaveNoteAsync(note);
+                noteSaved = true;
+                status.Text = "Доказательство зашифровано DPAPI и сохранено локально; SHA-256 рассчитан по исходным байтам.";
+                await Refresh();
             }
-            catch { if (File.Exists(destination)) File.Delete(destination); throw; }
-            string digest;
-            await using (var stored = File.OpenRead(destination))
-                digest = Convert.ToHexString(await SHA256.HashDataAsync(stored));
-            var note = new Note(Guid.NewGuid().ToString("N"), "Evidence · " + file.Name,
-                $"SHA-256: {digest}\nРазмер: {file.Length} байт\nДобавлено (UTC): {DateTimeOffset.UtcNow:O}\nЛокальная копия: {destination}\n\nИсходный файл не изменялся.", false, false, DateTimeOffset.UtcNow, "Evidence");
-            await store.SaveNoteAsync(note);
-            status.Text = "Доказательство сохранено локально; SHA-256 рассчитан по сохранённой копии.";
-            await Refresh();
+            catch (Exception ex)
+            {
+                if (!noteSaved && destination is not null && File.Exists(destination))
+                    try { File.Delete(destination); } catch { }
+                status.Text = "Не удалось зашифровать или сохранить доказательство: " + Explain(ex);
+            }
         }));
         body.Children.Add(actions);
         body.Children.Add(list);
@@ -1011,7 +1005,7 @@ public sealed class MainWindow : Window
     {
         body.Children.Clear();
         body.Children.Add(new TextBlock { Text = "Проверка целостности Evidence Vault", FontSize = 28, Foreground = Brush("#F1F3F8") });
-        Card("Локальная проверка", "Пересчитывается SHA-256 каждой сохранённой копии и сравнивается с суммой, записанной при добавлении. Файлы за пределами каталога Evidence Vault не открываются.");
+        Card("Локальная проверка", "Новые копии расшифровываются потоково через Windows DPAPI только для пересчёта SHA-256. Старые незашифрованные копии тоже поддерживаются. Файлы за пределами каталога Evidence Vault не открываются.");
         var records = (await store.SearchNotesAsync("Evidence · ")).Where(n => n.Title.StartsWith("Evidence · ", StringComparison.OrdinalIgnoreCase)).ToArray();
         if (records.Length == 0) Card("Хранилище пусто", "Добавьте файл через Investigations → Добавить доказательство.");
         foreach (var record in records)
@@ -1041,6 +1035,18 @@ public sealed class MainWindow : Window
         var path = Path.GetFullPath(pathMatch.Groups[1].Value.Trim());
         if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return (false, "Путь выходит за пределы локального Evidence Vault; файл не открывался.");
         if (!File.Exists(path)) return (false, "Локальная копия не найдена.");
+        if (AstatRadon.Infrastructure.Persistence.EvidenceVaultStore.IsEncryptedCopy(path))
+        {
+            try
+            {
+                var encrypted = await AstatRadon.Infrastructure.Persistence.EvidenceVaultStore.VerifyEncryptedCopyAsync(path, expectedMatch.Groups[1].Value);
+                if (!encrypted.Match) return (false, $"НЕ СОВПАДАЕТ · ожидаемая SHA-256 {expectedMatch.Groups[1].Value.ToUpperInvariant()}, получено {encrypted.Sha256}");
+                return (true, $"Совпадает · SHA-256 {encrypted.Sha256} · {encrypted.Size:N0} байт · DPAPI");
+            }
+            catch (CryptographicException) { return (false, "Не удалось расшифровать копию текущей учётной записью Windows или данные повреждены."); }
+            catch (InvalidDataException ex) { return (false, "Зашифрованная копия повреждена: " + Safe(ex.Message)); }
+            catch (IOException ex) { return (false, "Не удалось прочитать зашифрованную копию: " + Safe(ex.Message)); }
+        }
         var info = new FileInfo(path);
         if (info.Length > 100L * 1024 * 1024) return (false, "Копия превышает допустимый размер проверки 100 МиБ.");
         await using var stream = File.OpenRead(path);
@@ -1977,7 +1983,7 @@ public sealed class MainWindow : Window
             ["source.verify"] = "Проверяет разрешённый публичный HTTPS-хост, TLS и выбранные заголовки; тело ответа не читается.",
             ["file.inspect"] = "Читает выбранный файл локально и показывает ограниченные метаданные; файл не загружается.",
             ["case.manager"] = "Открывает локальные дела и заметки в существующем хранилище приложения.",
-            ["evidence.vault"] = "Сохраняет локальную копию материала и SHA-256 в папке приложения. Копия не шифруется приложением.",
+            ["evidence.vault"] = "Сохраняет локальную копию материала, зашифрованную Windows DPAPI для текущей учётной записи, и SHA-256.",
             ["link.graph"] = "Строит локальный граф связей из объектов и ссылок материалов расследования.",
             ["timeline.local"] = "Формирует временную шкалу по датам, указанным исследователем.",
             ["entities.local"] = "Создаёт и связывает сущности локального исследования.",

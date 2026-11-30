@@ -206,3 +206,10 @@ Homepage workspace preview is interactive across seven product sections; its Ars
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive` reported no vulnerable NuGet packages across all eight projects. The outdated-package report shows only newer major versions (most .NET 11 packages while projects target .NET 10) and Windows App SDK 2.7.0; no major dependency jump was made without compatibility review.
 - Security/content review found that native Desktop Evidence Vault copies are stored in LocalAppData as plaintext while Arsenal help described them as protected. Updated both the tool help and Investigations screen to state clearly that the app does not encrypt these copies and to account for Windows account/disk protection. Added smoke guards for this disclosure.
 - Full Release rebuild passes with 0 warnings/errors; smoke suite passes all 36 checks. This resolves the inaccurate security claim; encrypted-at-rest evidence storage is still not implemented and is not claimed.
+
+## Resume · 2026-11-30 · Encrypted local Evidence Vault
+
+- New evidence copies are now written as bounded 64 KiB Windows DPAPI-protected chunks, bound to the current Windows profile. SHA-256 is calculated over the original bytes while copying; verification decrypts in memory one chunk at a time and compares the stored digest. Empty files and tampered encrypted content are handled by the verifier.
+- Existing plaintext Evidence Vault copies are not rewritten or deleted; the old-path verifier remains supported. The UI explains that legacy copies remain plaintext and that new DPAPI files live outside the SQLite backup and are tied to the Windows profile.
+- Evidence persistence cleans up the encrypted file if its metadata note cannot be committed and surfaces DPAPI/storage errors in the UI.
+- Full Release rebuild: 0 warnings, 0 errors. Smoke suite passes all 41 checks, including current-user DPAPI save/verify, plaintext absence, empty-file handling, and tamper rejection. TPM testing remains unavailable on this host.
