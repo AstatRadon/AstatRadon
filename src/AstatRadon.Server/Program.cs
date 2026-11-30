@@ -408,15 +408,18 @@ app.MapGet("/intel/providers", () => Results.Ok(new
         new { id = "URLhaus", state = string.IsNullOrWhiteSpace(cfg["ThreatFeeds:UrlhausAuthKey"]) ? "api_required" : "ready" }
     }
 }));
-app.MapGet("/intel/dns", async (string? domain, IMemoryCache cache, IHttpClientFactory clients, CancellationToken ct) =>
+app.MapGet("/intel/dns", async (string? domain, string? types, IMemoryCache cache, IHttpClientFactory clients, CancellationToken ct) =>
 {
     var host=(domain??"").Trim().TrimEnd('.').ToLowerInvariant();
     if(host.Length>253||!host.Contains('.')||host.Split('.').Last().Length<2||Regex.IsMatch(host,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||host.Split('.').Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)))return Results.BadRequest(new{message="Укажите корректный публичный домен."});
-    var key="public-dns:"+host;if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
+    var allowedTypes=new HashSet<string>(["A","AAAA","CNAME","MX","NS","TXT"],StringComparer.OrdinalIgnoreCase);
+    var requestedTypes=string.IsNullOrWhiteSpace(types)?["A","AAAA","CNAME","MX","NS","TXT"]:types.Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries).Select(x=>x.ToUpperInvariant()).Distinct(StringComparer.Ordinal).ToArray();
+    if(requestedTypes.Length is <1 or >6||requestedTypes.Any(x=>!allowedTypes.Contains(x)))return Results.BadRequest(new{message="DNS record types must be selected from A, AAAA, CNAME, MX, NS and TXT."});
+    Array.Sort(requestedTypes,StringComparer.Ordinal);
+    var key="public-dns:"+host+":"+string.Join(',',requestedTypes);if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
     try
     {
-        var types=new[]{"A","AAAA","CNAME"};
-        var records=await Task.WhenAll(types.Select(async type=>
+        var records=await Task.WhenAll(requestedTypes.Select(async type=>
         {
             using var response=await clients.CreateClient("PublicDns").GetAsync("https://cloudflare-dns.com/dns-query?name="+Uri.EscapeDataString(host)+"&type="+type,HttpCompletionOption.ResponseHeadersRead,ct);
             if(!response.IsSuccessStatusCode)throw new HttpRequestException("Cloudflare DNS query failed",null,response.StatusCode);

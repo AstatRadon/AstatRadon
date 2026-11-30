@@ -155,3 +155,6 @@ Owner задаётся через защищённый серверный пар
 - Public DNS, RIPE IP/ASN and domain RDAP lookups in Desktop and Website must use the existing backend routes so the current per-IP request throttle and server cache are shared. Keep provider hosts fixed, validate public inputs, bound response sizes, and omit RDAP contact/vCard fields.
 - Browser Workspace network lookups use the same API routes. Keep the mirrored `src/AstatRadon.Server/wwwroot/workspace/workspace.js` synchronized with the Website source.
 - Do not deploy these provider integrations without isolated verification and the owner's separate production approval.
+
+- DNS lookups accept only the six allowlisted record types A, AAAA, CNAME, MX, NS and TXT. Canonicalize their order and include the complete type set in the cache key.
+

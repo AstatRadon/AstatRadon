@@ -1,3 +1,8 @@
+## Latest candidate · 0.4.80 · complete DNS record set
+
+- Shared `/intel/dns` validates and accepts A, AAAA, CNAME, MX, NS and TXT only, caps selection at six and caches by domain plus canonical record-type set. Desktop, Website tools and Workspace request the same six types.
+- Desktop/API SHA-256 `0DCC3F78963FDB5EAAA1EC14577EA24839FAF2A776981CA21E39BA3C4CF1E155`; Website SHA-256 `ABA0EFA1227743602FDD474A817F1A6594A51215AC11C9A8B0285A502E363EAA`; server-preparation ZIP SHA-256 `A129E94169FCFD9A43429E94BE0A48BDF29A0894F23600C2811A5EA50AF6ADFC`.
+- Build succeeded. Functional checks were not run. The shortcut targets 0.4.80; taskbar pin still needs Windows UI. Production untouched; integration and release gates remain open.
 ## Latest Desktop/API candidate · 0.4.79 · shared public intelligence routes
 
 - Desktop Arsenal, Website tools and browser Workspace now call shared backend routes for DNS, RIPEstat IP/ASN and domain RDAP. The API validates inputs, applies memory caching and the existing global per-IP request throttle; domain RDAP is discovered through IANA bootstrap and returns redacted registry fields.
