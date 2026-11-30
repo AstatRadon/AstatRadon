@@ -21,6 +21,13 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<JsonElement> GetPublicSystemHealthHistoryAsync(int days = 7, CancellationToken ct = default) =>
         account.GetPublicAsync<JsonElement>($"status/health/history?days={Math.Clamp(days, 1, 30)}", ct);
 
+    public Task<JsonElement> GetIntelligenceProvidersAsync(CancellationToken ct = default) => account.GetPublicAsync<JsonElement>("intel/providers", ct);
+    public Task<JsonElement> GetCveFeedAsync(string query = "", CancellationToken ct = default) => account.GetPublicAsync<JsonElement>("intel/cve?q=" + Uri.EscapeDataString(query.Trim()), ct);
+    public Task<JsonElement> GetKevFeedAsync(string query = "", CancellationToken ct = default) => account.GetPublicAsync<JsonElement>("intel/kev?q=" + Uri.EscapeDataString(query.Trim()), ct);
+    public Task<JsonElement> LookupThreatFoxAsync(string ioc, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/threatfox", new { ioc }, ct);
+    public Task<JsonElement> LookupUrlhausAsync(string ioc, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/urlhaus", new { ioc }, ct);
+    public Task<JsonElement> LookupRegistrationCountryAsync(string address, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/registration-country", new { address }, ct);
+
     public Task<IReadOnlyList<ChannelDto>> GetChannelsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ChannelDto>>("community/channels", ct);
 

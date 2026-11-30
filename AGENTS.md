@@ -110,3 +110,9 @@ Owner задаётся через защищённый серверный пар
 ## Desktop public endpoints · 0.4.67
 - Public roadmap and health views use AccountClient.GetPublicAsync, which permits only validated relative paths and never attaches a bearer token. Keep private calls on SendAuthorizedAsync.
 
+
+## Native Intelligence Map · 0.4.68
+- Desktop uses the existing public NVD/KEV, ThreatFox, URLhaus and RDAP API routes; do not embed provider keys. IOC and IP lookup require visible, per-query user consent.
+- Only plot country points after an RDAP ISO code and HTTPS source URL validate. Describe the Natural Earth point as the registration country; do not infer endpoint or threat-actor location.
+- World outline and label points come from sites/astatradon/src/intelligence; package both files under Intelligence/ in Desktop.
+

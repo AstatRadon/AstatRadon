@@ -581,3 +581,11 @@
 - Local candidates packaged; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.67; taskbar pin requires manual Windows UI action.
 
 
+## 2026-11-30 · Native Intelligence Map · 0.4.68 local only
+
+- Desktop now shares the current public NVD and CISA KEV feeds with search, source/severity filters, and the existing IOC provider routes. Provider inputs are sent only after explicit consent; API keys remain server-side. The RDAP map plots only a Natural Earth registration-country point after separate IP consent and validates the returned country code and HTTPS provenance.
+- Packager accepts an optional build label to retain partial failed outputs without overwriting them; default package path is unchanged.
+- Desktop/API archive SHA-256 `35938DDC35E61095A1810CEE6E434CCE12459B292820A7744566D70DA32254BB`; Website candidate SHA-256 `B16EA18E704BBB7E05ED07AD9D38179D37630ACEA5ADCC4E1D9C1BDBD925F88E`; server-preparation ZIP SHA-256 `26051BEFB03E19B1C0E9ED0C39F5436D7F038A326275E1EDB3E792FC2603E91A`.
+- Local candidates packaged; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.68; taskbar pin requires manual Windows UI action.
+
+

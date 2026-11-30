@@ -1,7 +1,7 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[string]$LauncherVersion='auth-root-20261129-01')
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[string]$LauncherVersion='auth-root-20261129-01',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
-$package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-build62/AstatRadon"
+$package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon"
 if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
 New-Item -ItemType Directory -Path $package -Force | Out-Null
 $desktopTarget=Join-Path $package 'artifacts/owner-profile/desktop'

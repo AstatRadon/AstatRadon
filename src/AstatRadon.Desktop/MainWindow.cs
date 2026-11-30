@@ -38,7 +38,7 @@ public sealed class MainWindow : Window
     private static DateTimeOffset lastAbuseChRequest = DateTimeOffset.MinValue;
     private static readonly SemaphoreSlim SourceVerificationGate = new(1, 1);
     private static DateTimeOffset lastSourceVerification = DateTimeOffset.MinValue;
-    private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Nexus", "Forum", "Dispatch", "Identity", "Academy", "Achievements", "Releases", "Roadmap", "System Status", "Plans", "Support", "GitHub", "Settings", "Moderation"];
+    private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Intelligence Map", "Nexus", "Forum", "Dispatch", "Identity", "Academy", "Achievements", "Releases", "Roadmap", "System Status", "Plans", "Support", "GitHub", "Settings", "Moderation"];
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
     private readonly CommunityApiClient api;
@@ -198,6 +198,7 @@ public sealed class MainWindow : Window
             case "Настройки": if (RequireAccount()) _ = BuildSettingsAsync(); break;
             case "Модерация": if (RequireAccount()) _ = BuildModerationAsync(); break;
             case "Investigations": _ = BuildInvestigationsAsync(); break;
+            case "Intelligence Map": _ = BuildIntelligenceMapAsync(); break;
             case "Academy": _ = BuildAcademyAsync(); break;
             case "Achievements": if (RequireAccount()) _ = BuildAchievementsAsync(); break;
             case "Releases": _ = BuildReleasesAsync(); break;
@@ -320,6 +321,204 @@ public sealed class MainWindow : Window
             }
         }
         catch (Exception ex) { Card("Roadmap временно недоступен", Explain(ex)); }
+    }
+
+    private async Task BuildIntelligenceMapAsync()
+    {
+        Card("ASTAT Intelligence Map", "Общие CVE и IOC поступают из NIST NVD, CISA KEV и настроенных серверных источников. Геометки разрешены только по проверенной записи RDAP после отдельного согласия.");
+
+        var providerState = new TextBlock { Foreground = Brush("#AEB4C3"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12) };
+        body.Children.Add(providerState);
+        try
+        {
+            var providers = await api.GetIntelligenceProvidersAsync();
+            if (providers.TryGetProperty("providers", out var providerRows) && providerRows.ValueKind == JsonValueKind.Array)
+            {
+                var states = providerRows.EnumerateArray().Select(x =>
+                {
+                    var id = x.TryGetProperty("id", out var name) ? name.GetString() ?? "Источник" : "Источник";
+                    var state = x.TryGetProperty("state", out var statusNode) ? statusNode.GetString() ?? "unknown" : "unknown";
+                    return $"{id}: {(state == "ready" ? "готов" : "API Required")}";
+                });
+                providerState.Text = string.Join("   ·   ", states);
+            }
+            else providerState.Text = "Сервер не перечислил доступность threat feeds.";
+        }
+        catch (Exception ex) { providerState.Text = "Статус IOC-источников недоступен: " + Safe(ex.Message); }
+
+        var cveQuery = new TextBox { PlaceholderText = "CVE ID или ключевые слова", MaxLength = 120, Width = 320 };
+        var sourceFilter = new ComboBox { Width = 170, PlaceholderText = "Источник" };
+        foreach (var value in new[] { "Все источники", "NIST NVD", "CISA KEV" }) sourceFilter.Items.Add(value);
+        sourceFilter.SelectedIndex = 0;
+        var severityFilter = new ComboBox { Width = 160, PlaceholderText = "Критичность" };
+        foreach (var value in new[] { "Все уровни", "Critical", "High", "Medium", "Low", "Unknown" }) severityFilter.Items.Add(value);
+        severityFilter.SelectedIndex = 0;
+        var cveStatus = new TextBlock { Foreground = Brush("#8B93A7"), TextWrapping = TextWrapping.Wrap };
+        var cveRows = new List<(string Source, JsonElement Data)>();
+        var cveCards = new StackPanel { Spacing = 6 };
+        var cveControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        void RenderCveCards()
+        {
+            cveCards.Children.Clear();
+            var selectedSource = sourceFilter.SelectedItem?.ToString() ?? "Все источники";
+            var selectedSeverity = severityFilter.SelectedItem?.ToString() ?? "Все уровни";
+            var visible = cveRows.Where(row => selectedSource == "Все источники" || row.Source == selectedSource)
+                .Where(row =>
+                {
+                    var severity = row.Data.TryGetProperty("severity", out var node) && node.ValueKind == JsonValueKind.String ? node.GetString() ?? "Unknown" : "Unknown";
+                    return selectedSeverity == "Все уровни" || StringComparer.OrdinalIgnoreCase.Equals(severity, selectedSeverity);
+                }).Take(12).ToArray();
+            if (visible.Length == 0) cveCards.Children.Add(new TextBlock { Text = "Нет публичных записей для выбранных фильтров.", Foreground = Brush("#AEB4C3") });
+            foreach (var row in visible)
+            {
+                string Read(string key) => row.Data.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                var score = row.Data.TryGetProperty("score", out var scoreNode) && scoreNode.ValueKind == JsonValueKind.Number ? scoreNode.ToString() : "";
+                var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(14), Spacing = 5 };
+                card.Children.Add(new TextBlock { Text = $"{Read("id")} · {row.Source} · {Read("severity")}{(score.Length == 0 ? "" : " · CVSS " + score)}", Foreground = Brush("#FF7040"), FontSize = 16 });
+                card.Children.Add(new TextBlock { Text = Read("description").Length == 0 ? Read("vulnerability") : Read("description"), Foreground = Brush("#CDD1DC"), TextWrapping = TextWrapping.Wrap });
+                var date = Read("published");
+                card.Children.Add(new TextBlock { Text = date.Length == 0 ? "Дата не указана" : date, Foreground = Brush("#8B93A7"), FontSize = 12 });
+                cveCards.Children.Add(card);
+            }
+        }
+        var refreshCves = new Button { Content = "Загрузить CVE / KEV", Background = Brush("#1A1B22"), Foreground = Brush("#E9EBF2"), BorderBrush = Brush("#333641"), Padding = new Thickness(11, 7, 11, 7) };
+        async Task LoadCvesAsync()
+        {
+            cveStatus.Text = "Запрос NIST NVD и CISA KEV…";
+            cveRows.Clear();
+            try
+            {
+                var nvd = await api.GetCveFeedAsync(cveQuery.Text);
+                if (nvd.TryGetProperty("results", out var nvdRows) && nvdRows.ValueKind == JsonValueKind.Array)
+                    cveRows.AddRange(nvdRows.EnumerateArray().Select(x => ("NIST NVD", x.Clone())));
+            }
+            catch (Exception ex) { cveStatus.Text = "NIST NVD недоступен: " + Safe(ex.Message); }
+            try
+            {
+                var kev = await api.GetKevFeedAsync(cveQuery.Text);
+                if (kev.TryGetProperty("results", out var kevRows) && kevRows.ValueKind == JsonValueKind.Array)
+                    cveRows.AddRange(kevRows.EnumerateArray().Select(x => ("CISA KEV", x.Clone())));
+            }
+            catch (Exception ex) { cveStatus.Text += (cveStatus.Text.Length == 0 ? "" : "\n") + "CISA KEV недоступен: " + Safe(ex.Message); }
+
+            RenderCveCards();
+            if (cveRows.Count > 0) cveStatus.Text = $"Получено записей: {cveRows.Count} · кеширование выполняется сервером.";
+        }
+        cveControls.Children.Add(cveQuery); cveControls.Children.Add(refreshCves); cveControls.Children.Add(sourceFilter); cveControls.Children.Add(severityFilter);
+        body.Children.Add(new TextBlock { Text = "Публичные CVE", FontSize = 21, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 14, 0, 5) });
+        body.Children.Add(cveControls); body.Children.Add(cveStatus); body.Children.Add(cveCards);
+        refreshCves.Click += async (_, _) => await LoadCvesAsync();
+        sourceFilter.SelectionChanged += (_, _) => RenderCveCards();
+        severityFilter.SelectionChanged += (_, _) => RenderCveCards();
+        _ = LoadCvesAsync();
+
+        var iocProvider = new ComboBox { Width = 200 };
+        iocProvider.Items.Add("URLhaus"); iocProvider.Items.Add("ThreatFox"); iocProvider.SelectedIndex = 0;
+        var iocInput = new TextBox { PlaceholderText = "Публичный URL, SHA-256 или точный IOC", MaxLength = 2048, Width = 340 };
+        var iocConsent = new CheckBox { Content = "Согласен отправить этот IOC выбранному внешнему источнику", Foreground = Brush("#FBBF24") };
+        var iocResult = new TextBlock { Foreground = Brush("#CDD1DC"), TextWrapping = TextWrapping.Wrap };
+        body.Children.Add(new TextBlock { Text = "Проверка IOC", FontSize = 21, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 18, 0, 5) });
+        var iocControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        iocControls.Children.Add(iocProvider); iocControls.Children.Add(iocInput); iocControls.Children.Add(Button("Искать", async () =>
+        {
+            if (iocConsent.IsChecked != true) { iocResult.Text = "Для отправки IOC сначала отметьте согласие."; return; }
+            if (string.IsNullOrWhiteSpace(iocInput.Text)) { iocResult.Text = "Введите один публичный индикатор."; return; }
+            iocResult.Text = "Отправка указанного IOC выбранному провайдеру…";
+            try
+            {
+                var provider = iocProvider.SelectedItem?.ToString();
+                var response = provider == "ThreatFox" ? await api.LookupThreatFoxAsync(iocInput.Text.Trim()) : await api.LookupUrlhausAsync(iocInput.Text.Trim());
+                var source = response.TryGetProperty("source", out var src) ? src.GetString() ?? provider ?? "IOC" : provider ?? "IOC";
+                var state = response.TryGetProperty("state", out var stateNode) ? stateNode.GetString() ?? "unknown" : "unknown";
+                var message = response.TryGetProperty("message", out var messageNode) ? messageNode.GetString() : null;
+                if (response.TryGetProperty("results", out var results) && results.ValueKind == JsonValueKind.Array)
+                {
+                    var lines = results.EnumerateArray().Take(12).Select(item => string.Join(" · ", new[] { "ioc", "iocType", "malware", "threatType", "confidence", "firstSeen", "lastSeen", "reference" }
+                        .Where(key => item.TryGetProperty(key, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                        .Select(key => $"{key}: {item.GetProperty(key).ToString()}"))).Where(x => x.Length > 0);
+                    iocResult.Text = $"{source} · {state}" + (message is null ? "" : "\n" + message) + "\n" + string.Join("\n", lines.DefaultIfEmpty("Совпадений нет."));
+                }
+                else
+                {
+                    var fields = new[] { "queryStatus", "urlStatus", "url", "host", "threat", "dateAdded", "payloadHash" }
+                        .Where(key => response.TryGetProperty(key, out var value) && value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                        .Select(key => $"{key}: {response.GetProperty(key).ToString()}");
+                    iocResult.Text = $"{source} · {state}" + (message is null ? "" : "\n" + message) + "\n" + string.Join("\n", fields.DefaultIfEmpty("Источник не вернул совпадение."));
+                }
+            }
+            catch (Exception ex) { iocResult.Text = "Источник недоступен: " + Safe(ex.Message); }
+            finally { iocConsent.IsChecked = false; }
+        }));
+        body.Children.Add(iocControls); body.Children.Add(iocConsent); body.Children.Add(iocResult);
+        Card("Передача данных", "Только после отдельного согласия указанный IP отправляется в RDAP, а IOC — в выбранный ThreatFox или URLhaus. Ключи источников остаются на сервере. Не вводите частные данные.");
+
+        var countryAddress = new TextBox { PlaceholderText = "Публичный глобальный IP-адрес", MaxLength = 64, Width = 320 };
+        var countryConsent = new CheckBox { Content = "Согласен отправить этот IP в RDAP для определения страны регистрации", Foreground = Brush("#FBBF24") };
+        var countryStatus = new TextBlock { Foreground = Brush("#AEB4C3"), TextWrapping = TextWrapping.Wrap };
+        var countryDetail = new TextBlock { Foreground = Brush("#CDD1DC"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 6) };
+        var mapCanvas = new Canvas { Background = Brush("#101116"), Width = 900, Height = 420 };
+        var mapImage = new Image { Width = 900, Height = 420, Stretch = Microsoft.UI.Xaml.Media.Stretch.Fill, Opacity = 0.82 };
+        mapCanvas.Children.Add(mapImage);
+        var mapFrame = new Border { BorderBrush = Brush("#292B35"), BorderThickness = new Thickness(1), Child = mapCanvas, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 10) };
+        var geoControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        geoControls.Children.Add(countryAddress); geoControls.Children.Add(Button("Определить страну", async () =>
+        {
+            if (countryConsent.IsChecked != true) { countryStatus.Text = "Сначала подтвердите передачу IP в RDAP."; return; }
+            var rawAddress = countryAddress.Text.Trim();
+            if (!IPAddress.TryParse(rawAddress.Trim('[', ']'), out _)) { countryStatus.Text = "Введите IP-адрес, не домен."; return; }
+            countryStatus.Text = "Запрос авторитетного RDAP…"; mapCanvas.Children.Clear(); mapCanvas.Children.Add(mapImage); countryDetail.Text = "";
+            try
+            {
+                var response = await api.LookupRegistrationCountryAsync(rawAddress);
+                var state = response.TryGetProperty("state", out var stateNode) ? stateNode.GetString() : null;
+                if (state != "ready")
+                {
+                    countryStatus.Text = response.TryGetProperty("message", out var message) ? message.GetString() ?? "RDAP не вернул страну." : "RDAP не вернул страну.";
+                    countryConsent.IsChecked = false;
+                    return;
+                }
+                var code = response.TryGetProperty("countryCode", out var codeNode) ? codeNode.GetString() ?? "" : "";
+                var sourceUrl = response.TryGetProperty("sourceUrl", out var sourceNode) ? sourceNode.GetString() ?? "" : "";
+                if (!System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Z]{2}$", RegexOptions.CultureInvariant) || !Uri.TryCreate(sourceUrl, UriKind.Absolute, out var sourceUri) || sourceUri.Scheme != Uri.UriSchemeHttps)
+                    throw new InvalidDataException("Ответ RDAP не содержит допустимый код страны и HTTPS источник.");
+                var labelsPath = Path.Combine(AppContext.BaseDirectory, "Intelligence", "world-country-labels.json");
+                using var labels = JsonDocument.Parse(await File.ReadAllTextAsync(labelsPath));
+                if (!labels.RootElement.TryGetProperty("points", out var points) || points.ValueKind != JsonValueKind.Array || points.GetArrayLength() > 300)
+                    throw new InvalidDataException("Файл координат Natural Earth имеет неверный формат.");
+                var country = points.EnumerateArray().FirstOrDefault(x => x.TryGetProperty("code", out var c) && c.GetString() == code);
+                if (country.ValueKind != JsonValueKind.Object || !country.TryGetProperty("longitude", out var lonNode) || !lonNode.TryGetDouble(out var longitude) || !country.TryGetProperty("latitude", out var latNode) || !latNode.TryGetDouble(out var latitude))
+                {
+                    countryStatus.Text = $"RDAP сообщил {code}, но для страны нет точки Natural Earth. Маркер не добавлен.";
+                    countryConsent.IsChecked = false;
+                    return;
+                }
+                var name = country.TryGetProperty("name", out var nameNode) ? nameNode.GetString() ?? code : code;
+                var marker = new Ellipse { Width = 15, Height = 15, Fill = Brush("#FF4D0D"), Stroke = Brush("#F5F5F7"), StrokeThickness = 2 };
+                Canvas.SetLeft(marker, Math.Clamp((longitude + 180) / 360 * mapCanvas.Width - 7.5, 0, mapCanvas.Width - 15));
+                Canvas.SetTop(marker, Math.Clamp((90 - latitude) / 180 * mapCanvas.Height - 7.5, 0, mapCanvas.Height - 15));
+                mapCanvas.Children.Add(marker);
+                var label = new Border { Background = Brush("#CC101116"), Padding = new Thickness(5, 2, 5, 2), Child = new TextBlock { Text = name, Foreground = Brush("#F5F5F7") } };
+                Canvas.SetLeft(label, Math.Clamp((longitude + 180) / 360 * mapCanvas.Width + 9, 0, mapCanvas.Width - 140));
+                Canvas.SetTop(label, Math.Clamp((90 - latitude) / 180 * mapCanvas.Height - 12, 0, mapCanvas.Height - 24));
+                mapCanvas.Children.Add(label);
+                countryStatus.Text = $"RDAP · {code} · страна регистрации диапазона";
+                countryDetail.Text = $"{response.GetProperty("address").GetString()} зарегистрирован в {name}. Точка Natural Earth служит справочным ориентиром, а не точной геолокацией узла или пользователя. Источник: {sourceUri.Host}.";
+                countryConsent.IsChecked = false;
+            }
+            catch (Exception ex) { countryStatus.Text = "RDAP недоступен: " + Safe(ex.Message); countryConsent.IsChecked = false; }
+        }));
+        body.Children.Add(new TextBlock { Text = "Страна регистрации IP · RDAP", FontSize = 21, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 18, 0, 5) });
+        body.Children.Add(geoControls); body.Children.Add(countryConsent); body.Children.Add(countryStatus); body.Children.Add(countryDetail); body.Children.Add(mapFrame);
+        try
+        {
+            var mapPath = Path.Combine(AppContext.BaseDirectory, "Intelligence", "world-map.svg");
+            var file = await StorageFile.GetFileFromPathAsync(mapPath);
+            using var stream = await file.OpenReadAsync();
+            var svg = new SvgImageSource();
+            await svg.SetSourceAsync(stream);
+            mapImage.Source = svg;
+        }
+        catch (Exception ex) { countryStatus.Text = "Основа карты не загрузилась: " + Safe(ex.Message); }
     }
 
     private async Task BuildSystemStatusAsync()

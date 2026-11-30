@@ -24,6 +24,8 @@
   <ItemGroup>
     <Content Include="../../sites/astatradon/src/academy/courses.json" Link="Academy/courses.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../sites/astatradon/src/academy/ctf.json" Link="Academy/ctf.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../sites/astatradon/src/intelligence/world-map.svg" Link="Intelligence/world-map.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../sites/astatradon/src/intelligence/world-country-labels.json" Link="Intelligence/world-country-labels.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.4" />

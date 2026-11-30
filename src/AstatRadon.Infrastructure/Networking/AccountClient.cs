@@ -181,6 +181,20 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<T>(ct) ?? throw new InvalidDataException("Пустой ответ публичного API.");
 	}
 
+	public async Task<T> PostPublicAsync<T>(string relativePath, object payload, CancellationToken ct = default)
+	{
+		if (string.IsNullOrWhiteSpace(relativePath) || relativePath.StartsWith('/') ||
+			Uri.TryCreate(relativePath, UriKind.Absolute, out _) || relativePath.Contains("..", StringComparison.Ordinal) ||
+			relativePath.Contains('\\'))
+		{
+			throw new ArgumentException("Укажите относительный путь API.", nameof(relativePath));
+		}
+
+		using var response = await client.PostAsJsonAsync(CreateRequestUri(relativePath), payload, ct);
+		await CheckAsync(response, ct);
+		return await response.Content.ReadFromJsonAsync<T>(ct) ?? throw new InvalidDataException("Пустой ответ публичного API.");
+	}
+
 	public Task<HttpResponseMessage> SendAuthorizedStreamingAsync(HttpMethod method, string relativePath, CancellationToken ct = default)
 	{
 		if (string.IsNullOrWhiteSpace(relativePath) || relativePath.StartsWith('/') ||
