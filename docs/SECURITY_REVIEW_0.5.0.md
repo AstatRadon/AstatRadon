@@ -22,3 +22,7 @@ These checks cover four specific ownership cases. They do not prove every authen
 ## Production MFA configuration gate
 
 - A read-only check on 2026-12-01 confirmed the active production API service does not have `Security__TotpEncryptionKey` configured. No key material was read or disclosed, and production configuration was not changed. MFA remains fail-closed until secure provisioning and backup/restore are verified.
+
+## Profile privacy regression
+
+- The isolated Community API suite now confirms that an authenticated account other than the profile owner cannot see XP or achievements when the owner disables achievement visibility. Anonymous and owner-view checks remain in place. The complete isolated API suite passed on 2026-12-01; this adds one focused case and does not complete the broader authorization review.
