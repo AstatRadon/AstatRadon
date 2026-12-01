@@ -1,6 +1,6 @@
 ## 2026-12-01 · Email confirmation CSP compatibility · 0.5.0 overhaul
 
-- Reviewed the live `/confirm` HTML after deploying strict CSP and found its single inline email-confirmation script. Added only the exact SHA-256 script hash to the static/API CSP; arbitrary inline scripts remain blocked. Live script hash matches CSP, Nginx configuration test/reload passed, and the confirmation route plus nine representative public/API routes returned 200. No account data, API binary, secrets, or database were changed.
+- Reviewed the live `/confirm` HTML after deploying strict CSP and found its single inline email-confirmation script. Added only the exact SHA-256 script hash to the static/API CSP; arbitrary inline scripts remain blocked. Live script hash matches CSP, headless Chrome rendered `/confirm` without a CSP violation, Nginx configuration test/reload passed, and the confirmation route plus nine representative public/API routes returned 200. No account data, API binary, secrets, or database were changed.
 
 ## 2026-12-01 · Production static-site security headers · 0.5.0 overhaul
 
