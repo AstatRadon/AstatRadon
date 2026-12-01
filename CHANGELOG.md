@@ -1,3 +1,7 @@
+# 2026-12-01 · Reset localization load order · 0.5.0
+
+- Marked the shared reset-page localization script `defer` so it runs after the browser creates `document.body`. The final site release verifies all 65 candidate file hashes and passes HTTPS checks; site-only rollback snapshots are retained. Production API, database, Nginx configuration, and environment were not changed.
+
 # 2026-12-01 · Reset page localization · 0.5.0
 
 - The public password-reset page now loads the shared Russian localization resource. The page inventory regression guard tracks all 15 website entry points, and the five existing website checks pass. The rebuilt static candidate was published with a backup and verified over HTTPS; API, Nginx configuration, environment, and PostgreSQL were not changed.
