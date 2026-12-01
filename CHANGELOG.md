@@ -1,3 +1,8 @@
+## 2026-12-01 · External email confirmation script · 0.5.0 overhaul
+
+- Moved email confirmation JavaScript out of the `/confirm` HTML into same-origin `/confirm.js`, avoiding the production CSP inline-script exception. Added API packaging and integration guards; the new checks passed within the isolated API suite. The suite later stopped at a public RIPEstat ASN request after HTTP 504, so the complete integration rerun is incomplete.
+- Refreshed the public static site at `/srv/astatradon/releases/site-20261201-confirm-r1/root`. Candidate ZIP SHA-256 `ACBC24CB50D8D1E251A59FDAB91552404F416E0E1695F2F7ED25BE3FE69A70FF`; all 70 files were verified against a per-file manifest before the atomic switch. Root-only recovery snapshot: `/srv/astatradon/backups/site-deploy-20261201-confirm-r1`. Public `/confirm.js`, release manifest, and API health returned 200/ready. Production API binary, environment, Nginx, and PostgreSQL were not changed.
+
 ## 2026-12-01 · Email confirmation CSP compatibility · 0.5.0 overhaul
 
 - Reviewed the live `/confirm` HTML after deploying strict CSP and found its single inline email-confirmation script. Added only the exact SHA-256 script hash to the static/API CSP; arbitrary inline scripts remain blocked. Live script hash matches CSP, headless Chrome rendered `/confirm` without a CSP violation, Nginx configuration test/reload passed, and the confirmation route plus nine representative public/API routes returned 200. No account data, API binary, secrets, or database were changed.
