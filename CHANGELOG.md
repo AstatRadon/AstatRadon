@@ -1,3 +1,119 @@
+## 2026-12-02 · Homepage demo browser compatibility · 0.5.0 overhaul
+
+- Reproduced a production browser error in `/demo.js`: the top-level `const location` collided with the browser's built-in `window.location`, preventing the interactive homepage preview from initializing. Renamed the binding to `demoLocation`; verified the preview rendered without JavaScript errors on the local candidate.
+- Merged GitHub PR #24 as `d4ef37694f4e4e88f2eedb9d1de7987734248f9c`.
+- Published the static fix at `/srv/astatradon/releases/site-20261202-demo-hotfix-r1/root`; only `demo.js` differs from the preceding immutable release. SHA-256: `CB3749EF7744F768832CB91BC2515F6958EF26D949041C4B06D8A382963E4F9B`. Recovery snapshot: `/root/astatradon/backups/site-demo-hotfix-20261201T224815Z`; all captured files and the PostgreSQL dump passed checksum verification.
+- Post-deploy HTTPS checks returned 200 for `/`, `/demo.js`, `/health`, `/workspace/`, and `/control/`. The public `/demo.js` hash matches the staged file. The API binary, environment, Nginx, and database were not changed. Browser automation timed out during the final live-browser recheck; production bytes and HTTP checks were verified independently.
+
+## 2026-12-01 · Workspace certificate intelligence compatibility · 0.5.0 overhaul
+
+- Live production certificate API currently rejects POST with HTTP 405 while its same-origin GET route responds (invalid-domain probe: HTTP 400). The Workspace now retries only certificate lookup through same-origin GET after POST 405; other operations and errors are unchanged.
+- GitHub PR #23 was merged to main as `d1ee6c47879e7d350327ada328f5387d4321414a`. It restores the corrupted main-branch `website/tools/tools.js`, restores the missing Workspace certificate catalog handler, and applies the bounded compatibility fallback. `Test-IntelRouting.cjs`, JavaScript syntax checks, and `git diff --check` passed.
+- Site candidate `AstatRadon-Website-0.5.0-cert405-r1-candidate.zip`: 148,449,765 bytes; SHA-256 `9A19F3EEB4322EEEC50271FE3061601A60D1CCCEEE8AC6326B5EAF53BC514653`. Its 12 release chunks match the Desktop archive in size and hash.
+- Release verification also passed: `dotnet build AstatRadon.sln -c Release --no-restore` (0 warnings/errors), Desktop smoke suite, and ServerChecks (TOTP protection/role policy/authentication failure paths). Candidate only; production was not changed. Deployment remains gated on locating the SSH private-key file, checking candidate-wide live API compatibility, and taking a fresh recovery snapshot.
+## 2026-12-01 · External intelligence test resilience · 0.5.0 overhaul
+
+- The isolated Community API integration suite no longer treats a temporary upstream 429/502/503/504 as an application regression. It validates response contracts when public intelligence providers return 200 and clearly reports provider outages as degraded checks; it never substitutes fixture data. The full suite then passed with RIPE IP, RIPE ASN and RDAP live responses, and a post-run query confirmed zero generated test accounts and zero fixture announcements remain.
+- Updated the GitHub implementation PR with this regression-harness change.
+
+## 2026-12-01 · External email confirmation script · 0.5.0 overhaul
+
+- Moved the email confirmation JavaScript out of the `/confirm` HTML into same-origin `/confirm.js`, avoiding the production CSP inline-script exception. Added API packaging and integration guards; the new checks passed within the isolated API suite. The suite later stopped at a public RIPEstat ASN request after HTTP 504, so the complete integration rerun is incomplete.
+- Refreshed the public static site at `/srv/astatradon/releases/site-20261201-confirm-r1/root`. Candidate ZIP SHA-256 `ACBC24CB50D8D1E251A59FDAB91552404F416E0E1695F2F7ED25BE3FE69A70FF`; all 70 files were verified against a per-file manifest before the atomic switch. Root-only recovery snapshot: `/srv/astatradon/backups/site-deploy-20261201-confirm-r1`. Public `/confirm.js`, release manifest, and API health returned 200/ready. Production API binary, environment, Nginx, and PostgreSQL were not changed.
+
+## 2026-12-01 · Email confirmation CSP compatibility · 0.5.0 overhaul
+
+- Reviewed the live `/confirm` HTML after deploying strict CSP and found its single inline email-confirmation script. Added only the exact SHA-256 script hash to the static/API CSP; arbitrary inline scripts remain blocked. Live script hash matches CSP, headless Chrome rendered `/confirm` without a CSP violation, Nginx configuration test/reload passed, and the confirmation route plus nine representative public/API routes returned 200. No account data, API binary, secrets, or database were changed.
+## 2026-12-01 · Production static-site security headers · 0.5.0 overhaul
+
+- Read-only review found static pages were not covered by the API security middleware. Updated the active TLS virtual host to send HSTS (one year), `nosniff`, frame denial, `no-referrer`, a restrictive Permissions Policy and CSP for static responses. The CSP permits same-origin connections and blob workers used by the local regex tool. Nginx configuration test passed and was reloaded; homepage and Workspace return 200 with all six headers, and `/api/health` remains ready. API, environment, database, TLS certificate configuration and static assets were unchanged. Root-only rollback copy: `/root/astatradon-nginx-pre-security-headers-d2f3c398f05a.conf`.
+- GitHub default branch updated with this production security review and changelog entry.
+## 2026-12-01 · Desktop owner-settings localization · 0.5.0 Beta candidate
+
+- Localized the four owner-only prompts for editing support email, GitHub URL, official site URL, and platform name. Forum-report closure now writes a Russian audit reason. Added a smoke regression check for the owner contact prompts.
+- Release build completed with 0 warnings and 0 errors; Desktop smoke suite passed. Portable archive: `artifacts/AstatRadon-0.5.0-win-x64-localization-r1.zip`, 149,006,415 bytes, SHA-256 `421B6D6092C665A8A38FACCEF9DC39447DFCBB81DA735DAAA8216ED3EDE3EBC7`; no PDB files. Website candidate: 69 files, SHA-256 `AA9A88EF027B5ADB366B660951CF4BCC6869C00FD99E8E232D4F7F7A3A773ECC`; its 12 download parts reconstruct the Desktop archive size and match its hash.
+- Published at `/srv/astatradon/releases/site-20261201-localization-r1/root`; the root-only rollback record is `/srv/astatradon/backups/site-deploy-20261201-localization-r1`, previous target r13. A first staging switch exposed directory permissions that blocked Nginx reads; it was rolled back immediately, permissions were corrected before reactivation, and public HTTPS checks then returned 200 for core pages, API health, and all 12 parts. API, Nginx configuration, environment, and PostgreSQL were not changed.
+
+## 2026-12-01 · API suite rerun and fixture cleanup · 0.5.0 overhaul
+
+- Re-ran the complete isolated Community API integration suite after the r13 refresh; it exited 0 against loopback PostgreSQL and the isolated API port. A post-run query confirmed zero generated test accounts and zero Dispatch fixture announcements remain. Production was not used.
+- GitHub PR #20 merged as `1485da13b935bd734db0dce99e0bf93a3284c0a0`. Production MFA key provisioning/backup, TPM hardware validation (TPM unavailable on this host), remaining audit coverage, and 0.5.0 release acceptance remain open.
+
+## 2026-12-01 · API ownership regression coverage · Device Trust boundary · 0.5.0 Beta candidate
+
+- Added and passed a cross-account Device Trust revoke check: the non-owner receives 404 even with a valid password, and the device remains active in the actual owner's inventory. The full isolated API suite passed; production was not used.
+
+## 2026-12-01 · API ownership regression coverage · Dispatch read state · 0.5.0 Beta candidate
+
+- Added and passed a two-account Dispatch read-state test: one account marks a fixture announcement read while the other still sees it as unread. Fixed suite cleanup to remove its fixture announcement before deleting its generated accounts. Full API suite passed; post-run checks found no `nexustest_`/`nexusother_` accounts or fixture announcements. Production was not used.
+
+## 2026-12-01 · API ownership regression coverage · notification isolation · 0.5.0 Beta candidate
+
+- Added and passed cross-account support-notification and login-history read-state checks. A second account cannot read another user's notification or login event; denied attempts leave the event unread, and the owner can mark it read. Full isolated API integration suite passed; production was not used.
+
+## 2026-12-01 · API ownership regression coverage · 0.5.0 Beta candidate
+
+- Added and passed isolated API regression cases for cross-account Nexus message edit/delete denial and per-account forum subscription isolation. Raised the general request limit in the test harness so the expanded full suite can finish while retaining the separate authentication throttle check. Production was not used.
+- GitHub PR #9 was merged as `19b45a08024c62fc88a834ff6f4ef54be2c64da5`.
+
+## 2026-12-01 · Gateway usability update · 0.5.0 Beta candidate
+
+- Desktop sign-in, registration, and password recovery were reviewed visually in the packaged app. Added password show/hide controls to sign-in and both registration password fields, plus a local strength hint aligned with the existing 8–256 character server policy. No credentials were entered during the UI review.
+- Startup Release build completed with 0 warnings and 0 errors. Rebuilt portable Windows x64 archive: 98,612,339 bytes, 550 entries, zero PDB files; SHA-256 `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`.
+- Refreshed the Website candidate to serve the rebuilt Desktop archive in 8 chunks; Website ZIP SHA-256 `644194819A3B199DF44A08346309FCA03D1355AAF84BA9CCF885B1C68F2B862F`. Deployed to `/srv/astatradon/releases/site-20261201-gateway-pass-ui-r1/root`; manifest and reconstructed Desktop archive hashes match. Homepage, Workspace, Control Center and all eight parts returned HTTPS 200; API health returned `ready`. API, Nginx configuration, environment and PostgreSQL were not changed.
+- GitHub PR #5 was merged as `5eb4fd95ede8e8f6257ed357433804d41f5c3bbc`, carrying the Gateway controls and current candidate checksums.
+
+## 2026-12-01 · Website Beta candidate published · 0.5.0 local candidate
+
+- Published the prepared static site candidate to `/srv/astatradon/releases/site-20261201-overhaul-pdbclean-r1`; the website now advertises the 0.5.0 Beta Desktop archive with its 12 verified download chunks. Candidate website ZIP SHA-256 `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; Desktop ZIP SHA-256 `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA`.
+- Before switching, the exact active site, Nginx vhost, API target/unit were captured in root-only `/root/astatradon-site-update-20261201-pdbclean`; backup hashes verified. The website ZIP and all 12 reconstructed Desktop chunks were verified before activation.
+- The first upload to VPS `/tmp` filled its tmpfs and triggered OOM kills, including Nginx. The incomplete upload was removed, the ZIP was transferred to the disk-backed release directory, `nginx -t` passed, and Nginx was restarted. External HTTPS now returns 200 for `/`, `/workspace/`, `/control/`, `/download/release.json`, and `/api/health`; all 12 chunk URLs return 200. API remains `api-20261130-0483g`; no API, Nginx configuration, environment, or database release was applied. Broad account UI acceptance remains open.
+- GitHub PR #3 merged as `58bf9623bd3fd6270e0b6c9613ad2b03abfb8eb0`, adding the PDB exclusion/archive guard and candidate checksums to the main repository.
+- Refreshed the API+Website preparation bundle with the publication and recovery note in its guide: SHA-256 `DB71BDAF2EAE56A6CA9930290F9973E3BDD8197896D1054AE89F7C9A79D623E1` (130 entries, zero PDB files; staging only).
+
+## 2026-12-01 · Portable package symbol cleanup · 0.5.0 local candidate
+
+- The Windows portable packager now excludes PDB files from the Desktop, launcher, and diagnostic probe payloads, then inspects the finished ZIP and fails if any symbol file remains. Source/build symbols are kept for local debugging.
+- Smoke suite passed after adding a source guard for package symbol exclusion. Rebuilt the self-contained candidate: 778 ZIP entries, zero `.pdb` files, SHA-256 `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA`.
+- Refreshed the Website candidate to serve that archive in 12 chunks: SHA-256 `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`.
+- Refreshed the server preparation package from the current site candidate and release guide: SHA-256 `DB71BDAF2EAE56A6CA9930290F9973E3BDD8197896D1054AE89F7C9A79D623E1`. The 130-entry archive contains no PDB files; it remains staging only and production API/database were not modified.
+
+## 2026-12-01 · Server package with profile image decoder · 0.5.0 local work
+
+- Added SkiaSharp 4.158.0 image decoding and runtime-specific native assets. The Windows integration suite passed PNG, JPEG, and WebP profile upload, visibility, malformed input, and dimension-limit cases; the Linux x64 API publish includes its matching native library.
+- Prepared a separately labelled server archive `artifacts/AstatRadon-Server-Release-0.5.0-imgdecode2-preparation.zip`: SHA-256 `5ACCF0B8DDD189AFED5B476D7046FE7D92832E8F96F84238D054E78B187FA505`.
+- Extracted and verified all 37 API and 67 site manifest entries (108 files total), confirmed the embedded guide names this candidate, and found no PDBs or secret-looking files. Previous preparation archives were preserved; no production service or data was changed.
+
+## Локальный кандидат 0.5.0 · 2026-12-01 · build66
+
+- Изолированная Community API suite прошла на loopback PostgreSQL, включая тесты запрета чужого ответа/вложения, привязки attachment к ticket и отсутствия изменений после отклонённых записей.
+- Исправлен режим Startup `--inspect`/`--gateway-only`: диагностический запуск больше не удаляет legacy `session.dat`; обычный интерактивный запуск по-прежнему очищает старую сессию и требует новый вход.
+- `dotnet run --project tests/AstatRadon.Smoke -c Release` прошёл все проверки; `dotnet build AstatRadon.sln -c Release --no-restore` завершился с 0 предупреждений и 0 ошибок.
+- Упакованный build66 / launcher r12 Gateway проверен визуально в режиме `--gateway-only`; `session.dat` отсутствовал до и после проверки. `--inspect` завершился с кодом 0 и не создал файл сессии.
+- Self-contained Windows x64 ZIP, build66 / launcher `overhaul-20261201-r12`: SHA-256 `99A6D12D4C0C1B58333E395B779EE0BEBF6A8CB6E14FEC544B5F8E40FBF9EF23`.
+- Website candidate с обновлёнными 12 частями Desktop ZIP: SHA-256 `09B144B694085BC08EEE61AB8CEDEFAFC01F9DA0D77A0B8B3D01E894BDF5E57D`.
+- Server preparation ZIP пересобран с build66 Desktop/site и обновлённым Deployment Guide: SHA-256 `F7D47A4CEA7C2AE03FB59C9C858F8515FF0980B3EBDBD40057EC7895F20330C4`. Production не изменён.
+
+## Исторический локальный кандидат 0.5.0 · 2026-12-01 · build65 (заменён build66)
+
+- Интеграционная матрица авторизации покрывает 42 административных маршрута (401 без сессии; 403 для Member) и все 20 недоступных анонимно маршрутов `/account/*` (401); контроль полноты сверяет матрицу с объявлениями маршрутов в исходниках.
+- Server preparation ZIP пересобран после обновления Deployment Guide: `artifacts/AstatRadon-Server-Release-0.5.0-preparation.zip`, SHA-256 `482FC071CDF4C9D84BBD03EA5AD10C9289C010ECEAEBCDA9C659DDE202DD43F6`. Архив содержит 107 файлов, руководство и manifest; PDB и секретов нет.
+- Desktop: подпись навигации Nexus и начальные причины модерации переведены на русский; внутренний ключ маршрута и отправляемые значения API не изменены. Smoke-проверки проходят.
+- Self-contained Windows x64 ZIP, build65 / launcher `overhaul-20261201-r11`: SHA-256 `06C5C2FD8437290C70F38DA3B9C8DF0AF8C6803E659C34C4D060EC15E2B3B1F1`.
+- Website candidate с обновлёнными 12 частями Desktop ZIP: SHA-256 `85F1F0555338D7F9185C6480E6D9450C3B61D24D17B129EE90178050EF80432A`.
+- Server preparation ZIP пересобран из Linux x64 API publish и этого Website candidate: SHA-256 `482FC071CDF4C9D84BBD03EA5AD10C9289C010ECEAEBCDA9C659DDE202DD43F6`. Проверены манифест, руководство, отсутствие PDB и секретов. Production не изменён.
+
+## Локальный кандидат 0.5.0 · 2026-12-01 · overhaul-r11
+
+- В «Настройки → Конфиденциальность» добавлено управление локальной историей Arsenal. При отключении список названий недавних инструментов очищается; введённые данные и результаты не сохраняются.
+- Self-contained Windows x64 ZIP: 787 файлов, SHA-256 `A8764A7454015A044FDBB98D276F9AE41C2A520CD66F8A31649FC4398E97AA9E`. Проверка launcher `--inspect` прошла; Server DLL в пакет не входит.
+- Website candidate: `artifacts/AstatRadon-Website-0.5.0-candidate.zip`, SHA-256 `143E34D8EF0F044351F98362BE5AEBF592528D72DF95DB73608255894BC892D1`. Academy/CTF have Russian labels; localization regression scans static labels on all 14 entry pages. Workspace Evidence Vault encrypts/decrypts local files in authenticated AES-GCM `.arve` containers; Workspace logout also revokes the backend refresh session. The packager changes only isolated candidate staging.
+- API отклоняет известные запросы больше 3 МиБ как структурированную ошибку `payload_too_large` с HTTP 413. Последний полный интеграционный запуск прошёл 255 проверок на loopback-only PostgreSQL test service (порт 55432): все 16 административных GET- и 26 изменяющих маршрутов вернули 401 без сессии и 403 для роли Member; 20 пользовательских `/account/*` маршрутов вернули 401 без сессии.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-preparation.zip`, SHA-256 `17D191D5A96E7B0D9E7EECF6ED9F4DE566EEC12A0BBCD0564A6C038C02173662`; archive includes the release guide and was checked for secrets and debug symbols.
+- Workspace regression checks cover server-side refresh-session revocation on logout and clearing both client credentials. Evidence Vault checks pass encryption/decryption round trip, wrong password, ciphertext tampering, filename privacy, and catalog wiring. The passphrase and files are not posted to the server or persisted by the tool.
+- Entity Manager, Timeline Builder, and Link Graph now use a separate browser-local investigation store. Entity search/edit/delete, explicit relation editing and SVG zoomable graph, chronological event editing, JSON backup export, and add-only merge import are implemented. The graph makes no inferred causal claims; tests cover persistence, validation, cascade behavior, and preservation of existing same-ID records.
+- Это локальные кандидаты, не production-релиз. Полный аудит, принятие критериев и production-секреты остаются открытыми; production не изменён.
+
 ## Выпуск 0.4.83 · 2026-11-30 · опубликован
 
 - Новая WinUI x64-сборка установлена в `Desktop\AstatRadon-0.4.83`; ярлык `AstatRadon.lnk` перенаправлен на неё. Автоматическое закрепление на панели задач Windows недоступно из shell-сеанса.
@@ -37,6 +153,12 @@
 - Server preparation ZIP SHA-256: `9418617EB53800790ACC4AB2265A1918428E8701E6164205E573249CC0180E99`.
 - Desktop shortcut обновлён; закрепление на панели задач осталось ручным действием Windows. Сборка прошла; функциональные проверки не запускались. Production не изменялся. Изолированная интеграционная проверка и согласование перед публикацией остаются обязательными.
 # Changelog
+
+## 2026-12-01 · Profile image dimension validation · 0.5.0 local work
+
+- Server-side avatar and banner checks now parse PNG, JPEG, and WebP dimension headers and reject dimensions above 4096 px per side or 8,388,608 total pixels, limiting oversized decode allocations while retaining the existing byte caps.
+- Server-side SkiaSharp decoding now rejects malformed images before profile storage. Native assets are selected by runtime identifier (Win32 for local Windows builds, Linux x64 for the server candidate) to avoid shipping unrelated platform binaries.
+- Isolated API coverage passed for PNG/JPEG/WebP decoding, valid avatar/banner persistence and public rendering, hidden image privacy with owner access, malformed-image rejection, and rejection of an oversized PNG dimension declaration. Server Release build and Linux x64 publish completed with 0 warnings and 0 errors; the server package has no vulnerable dependencies in the current NuGet advisory source. No production service or data was changed.
 
 ## 2026-11-30 · Role catalog and custom RBAC API · 0.5.0 local work
 
@@ -717,3 +839,111 @@
 - Local candidate only; no runtime verification or production changes. Desktop shortcut targets 0.4.74; taskbar pin requires manual Windows UI.
 
 
+## Локальный кандидат 0.5.0 · 2026-12-01 · portable overhaul-r10
+
+- Portable Windows x64 ZIP пересобран из текущего исходного дерева: `F:\AstatRadon-Overhaul-Work\artifacts\AstatRadon-0.5.0-win-x64.zip`. Включает централизованные русские состояния доступности Arsenal. В архиве 787 файлов, launcher и Desktop self-contained, Linux Server DLL отсутствует.
+- SHA-256 ZIP: `C6F58F4C86A3CC25F4BF014F47C79425B402FEFB43FF01A983B44285DE1D5E76`; размер 149,219,707 байт. Launcher `--inspect` завершился с кодом 0. Desktop managed DLL SHA-256: `19B279D1557E6C14E085144858878DAD0243B0C084B118AF8CF41606B68ACC06`; Core DLL: `718C4CB46568679D58A82C51A02E46CE5F233F3F9FA6F4B816ADFC5B4EBEA0CF`.
+- Полная Release-сборка прошла без предупреждений и ошибок; smoke-набор прошёл 52 проверки. Кандидат не развёрнут и не принят как завершённый релиз 0.5.0; проверка всех страниц, производственных конфигураций и остальных требований спецификации продолжается.
+
+## Локальный кандидат 0.5.0 · 2026-12-01 · подготовка portable ZIP
+
+- Подготовлен отдельный Windows x64 ZIP `F:\AstatRadon-0.5.0-win-x64-r9b.zip` на основе проверенного self-contained payload r8; README пакета уточняет минимальную версию Windows (10 1809 x64). Пакет содержит 786 файлов и не включает Linux Server DLL.
+- SHA-256 ZIP: `C4BDC04D7911B259CD408EAAE059721BB371E63174FBDA02EDC2638A9B2F0D0D`; размер 149,219,892 байта. Исполняемые файлы и DLL сверены со staging-каталогом; `--inspect` завершился с кодом 0 и подтвердил соединение с публичным `/health`.
+- Это отдельный локальный кандидат, собранный из r8 payload без перекомпиляции исходников. Основная сборка r9 на C: не завершилась из-за исчерпания свободного места. Производство не менялось; кандидат не следует считать принятым релизом.
+
+
+## 0.5.0 local candidate · Workspace Web Configuration Audit
+
+- Replaced the Workspace placeholder with local analysis of pasted HTTP response headers or a JSON header object. The bounded parser accepts up to 64 KiB, 200 header values, and 8192 characters per value.
+- Checks include common response-header omissions, limited CSP patterns, wildcard credentialed CORS, Set-Cookie attributes, duplicate headers, and `Referrer-Policy: unsafe-url`. It never requests the target site and discloses that TLS, live server behavior, and full CSP correctness are not assessed.
+- `sites/astatradon/tools/test-web-config-audit.cjs` passes parsing, bounds, findings, catalog/script wiring, and no-network checks. Visual browser QA remains open.
+
+## 2026-12-01 · Workspace RDAP routing · 0.5.0 local candidate
+
+- Workspace Domain Intelligence now sends the domain in a JSON POST to the shared `/intel/rdap/domain` API instead of putting it into a direct third-party browser URL. This reuses the backend IANA bootstrap, redaction, and cached result path.
+- All five Website regression scripts pass, including the new RDAP routing guard. Full Release rebuild: 0 warnings and 0 errors; Desktop smoke suite and isolated Community API/PostgreSQL suite pass.
+- Refreshed Website candidate: `artifacts/AstatRadon-Website-0.5.0-candidate.zip`, SHA-256 `98825573D4C7E921D453BA10A819476DEE10FB2B7D8392AA9856ED5836D36611`. Prior candidate preserved as `artifacts/AstatRadon-Website-0.5.0-pre-rdap.zip`.
+- Refreshed Server preparation candidate: `artifacts/AstatRadon-Server-Release-0.5.0-rdap1-preparation.zip`, SHA-256 `97A269D4C37B2792546DED60DB7F8CB12B796132DD46AFFAC887063C87992AAF`. All 125 API/site manifest entries match; no PDB or secret-looking files were found. No production service or data was touched.
+## 2026-12-01 · Workspace Certificate Intelligence · 0.5.0 local work
+
+- Connected the Workspace Certificate Intelligence tool to the shared `/intel/certificates` API using a bounded JSON POST body; retained the API's GET compatibility. Added routing regression assertions. Website scripts and the Release solution build pass; the Community API integration suite passed against the isolated local PostgreSQL service.
+- Refreshed `artifacts/AstatRadon-Website-0.5.0-candidate.zip` after fixing public Tools/Map runtime errors (SHA-256 `E1AB344AD2DBE18AF26CC7A02CDEEA1F7DA3BD1D7D2EC12A52BF7AC6FF2130F2`, 148,661,837 bytes). All 21 JavaScript files in the candidate pass `node --check`.
+- GitHub PR [#1](https://github.com/AstatRadon/AstatRadon/pull/1) was merged to `main` as `53c613f6dd8f88876d6be9686b66269fee81321c`, updating the certificate POST route, public Tools/Map scripts, server catalog asset path, and integration checks. This does not update the production VPS.
+- Production deployment remains pending: a read-only request to the live API returned HTTP 405 for certificate JSON POST. A read-only SSH connection could not proceed because the VPS host key is not cached and no independently verified fingerprint is recorded locally. No production service or data changed.
+
+
+## 2026-12-01 · Website compatibility update · 0.5.0
+
+- Added a same-origin GET fallback for Certificate Intelligence only when the older production API responds 405 to JSON POST; the fallback still uses the shared API, never a third-party host. CVE requests retain their normal error path.
+- Rebuilt the Website candidate: SHA-256 `43B83F9215C824E609F4E1A0E291013F1F882F18F8EE0F1526101EE06C9E75DE` (148,661,902 bytes). All five website regression scripts and all candidate JavaScript syntax checks pass.
+- Refreshed the verified API+Website preparation bundle: SHA-256 `7BB611503EE26632DCDB6B3F96EF4A38525B41D1CC0908FFC6D120AA8C3A36C5`. Production not changed in this preparation step.
+
+## Production static site update · 2026-12-01
+
+- Deployed `tools/tools.js` and `intelligence/map.js` to `/srv/astatradon/releases/site-20261201-tool-runtime-r1`, switched `/srv/astatradon/current` atomically, and verified both HTTPS asset hashes against the candidate.
+- API health endpoint and `astatradon-api.service` remained healthy. API release, Nginx config, environment file, and database were not changed.
+- Root-only backup: `/root/astatradon-site-update-20261201-01` (active site/API archives, Nginx sites-enabled snapshot, service unit, PostgreSQL custom dump, and checksums). Rollback target is `/srv/astatradon/releases/site-20261130-authfix1`.
+- GitHub PR #2 was merged to `main` (`0c19875b91bd21f2fdc9caf372e9969ef01a8534`); website candidate SHA-256 `43B83F9215C824E609F4E1A0E291013F1F882F18F8EE0F1526101EE06C9E75DE`; server preparation ZIP SHA-256 `7BB611503EE26632DCDB6B3F96EF4A38525B41D1CC0908FFC6D120AA8C3A36C5`.
+## 2026-12-01 · Website password reset usability · 0.5.0 Beta candidate
+
+- Added accessible show/hide control and local password-length guidance to the reset page; its browser minimum now matches API validation at 8 characters (maximum 256). Password values are never used by the hint logic or sent until the user submits the form.
+- Mirrored `/reset/` into the versioned website source and the API static source. Website candidate SHA-256 `65D1230CD8F9065F52624DCC65C9848CD03FC61ACC2F3B68CCB77F55D3F1405F`; the 8-part manifest still matches the unchanged Desktop ZIP. Deployed at `/srv/astatradon/releases/site-20261201-reset-pass-ui-r1/root`; public HTTPS returned 200 for `/`, `/reset/`, `/reset/reset.js`, `/download/release.json`, and `/api/health`. Root-only active-site backup: `/root/astatradon-site-update-20261201-reset-pass-ui`. API release, Nginx config, environment, and PostgreSQL were not changed.
+# 2026-12-01 · Production MFA release gate · 0.5.0
+
+- A read-only check confirmed the active production API service has no `Security__TotpEncryptionKey`; no secret contents were exposed and no production configuration was changed. Production MFA remains fail-closed until secure provisioning and backup/restore verification.
+
+
+## 2026-12-01 · Website localization guard · 0.5.0 Beta candidate
+
+- Updated the website localization regression guard to enumerate the exact 15 public entry pages. The new `/reset/` page now loads the shared Russian localization resource; all five website checks pass.
+- Rebuilt and deployed the 65-file static site to `/srv/astatradon/releases/site-20261201-reset-localization-r1` after archiving the previous release and Nginx configuration in root-only `/srv/astatradon/backups/site-deploy-20261201-localization1`. Website archive SHA-256: `524BADC862C6981F90603457B689FE868CEE68FEFA86CCB0E00DFF2C45D0CF5E`.
+- Public HTTPS checks passed for the homepage, Workspace, Control Center, reset page, locale file, reset script, release manifest, API health, and all eight Desktop chunks. The Desktop archive remains `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`. API, Nginx configuration, environment, and PostgreSQL were not modified.
+- GitHub PR #14 merged as `14a88821ffdc9d4ee98ee3541465be01f7971e4b`.
+
+## 2026-12-01 · Reset localization load-order correction · 0.5.0 Beta candidate
+
+- Updated the reset page to load the shared locale with `defer`; this ensures the localization runtime sees a parsed `document.body`. The 15-page inventory guard now checks that ordering, and all five website checks pass.
+- Rebuilt the 65-file Website candidate. SHA-256: `1746D911984524835806A9FAA9100ED92E9BDD289DECEE183484B4AAEA2DE919`. Every candidate file hash was checked against the staged release before activation. The unchanged Desktop archive still has SHA-256 `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303` across eight chunks.
+- Active site: `/srv/astatradon/releases/site-20261201-reset-localization-r2`. The prior release and Nginx config were archived under root-only `/srv/astatradon/backups/site-deploy-20261201-localization2`; checksums were verified. HTTPS checks passed for the homepage, Workspace, Control Center, reset page, locale file, reset script, release manifest, API health, and all chunks. Backend, Nginx configuration, environment, and database were not changed.
+- GitHub PR #15 merged as `b1b244f55c3fa521cef5d992d2d691967aa2fd8e`.
+## 2026-12-01 · Release candidate metadata correction · 0.5.0
+
+- Corrected the Website archive SHA-256 in `docs/PRODUCTION_RELEASE_0.5.0.md` to match the verified 65-file candidate (`1746D911984524835806A9FAA9100ED92E9BDD289DECEE183484B4AAEA2DE919`).
+- Published the current Server API from source to a fresh Linux x64 directory and prepared `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-r2-preparation.zip`. SHA-256: `F70002C29229A71382BC336BD8300640B49DA0534F17C0A2F7433E46489232DE`. Its manifest covers 58 API and 65 Website files; all manifest hashes and the Desktop/Website archive hashes match, and no PDB or secret-looking files are present. This remains a local preparation artifact; production API/database were not changed.
+
+
+## 2026-12-01 · Gateway r13 site and desktop refresh
+
+- Rebuilt the self-contained Windows x64 Desktop package with Launcher `overhaul-20261201-r13`; sign-in and registration password visibility controls were inspected in the packaged app.
+- Desktop `artifacts/AstatRadon-0.5.0-win-x64.zip`: 149,006,436 bytes, SHA-256 `C5B62F035ED7B3B7FDC4D70FA06A3EF446D872DE9BA85512C0CFDDCD2AF07D03`.
+- Website candidate: 69 files, SHA-256 `B424C65181F6840DAFC20402292A99D2DB21F89176CB542581BE5DB966767DC1`; its 12 parts total 149,006,436 bytes and its manifest matches the Desktop SHA-256.
+- Deployed static release `/srv/astatradon/releases/site-20261201-gateway-r13/root`; all 69 file hashes verified before atomic activation. Root-only backup: `/srv/astatradon/backups/site-deploy-20261201-gateway-r13`.
+- HTTPS checks returned 200 for homepage, Workspace, Control Center, reset page, reset/localization assets, release manifest, API health, and all 12 download parts. Production API, Nginx configuration, environment, and PostgreSQL were not changed.
+- Website localization, evidence vault, Intel routing, investigation tools, and web configuration audit checks passed. Broad release audit remains open.
+- Server preparation: `AstatRadon-Server-Release-0.5.0-gateway-r13-preparation.zip` · SHA-256 `102A0E15806FEB7D28C093794CD6C83CE416011010F35C2AC661DA8B795D34E8` (58 API files; 69 Website files; per-file manifest verified; no PDB/secret entries).
+
+## 2026-12-01 · 0.5.0 overhaul64 local candidates
+
+- Rebuilt the portable Windows Desktop with the current source and existing Launcher r13. Release build completed with 0 warnings/errors, the Desktop smoke suite passed, and packaged Launcher `--inspect` exited 0. Desktop ZIP SHA-256: `C240E12929F9B87A459ABBD438A903D5CAD8D423079A09B7EE3F14C378DA9C21` (149,006,429 bytes).
+- Built the matching 12-part Website candidate; all five website behavior checks and JavaScript syntax checks passed. Website ZIP SHA-256: `036A2798742F3E603B87B4A534BF5D14B31124E55E7D168357FC63CCFC5A1D17`. The 12 parts match the Desktop archive size and checksum.
+- Prepared a Linux x64 API + Website + Desktop release bundle with a verified per-file manifest and no PDB/secret-looking entries. Server preparation ZIP SHA-256: `75604478B4888C6AA043DCA91CD13AB92A776EC9A17F8EF5AC1DA9CE737B7E64`.
+- Local candidates only. Production still serves `0.5.0-confirm-r1`; this update did not contact or change the API server, environment, Nginx, or PostgreSQL. Remaining UI/security, hardware TPM, production MFA-key backup/restore and release-acceptance gates remain open.
+
+## 2026-12-01 · Workspace certificate intelligence compatibility · 0.5.0 Beta
+
+- Confirmed the live API returns HTTP 405 for certificate-search JSON POST and accepts the legacy same-origin GET form (invalid test domain returns structured HTTP 400). Workspace and public Tools now retry as GET only after POST returns 405; other failures keep their original error handling.
+- Restored valid JavaScript in the GitHub `website/tools/tools.js` source after finding captured console truncation text committed at its start and mid-function. Added a mocked same-origin fallback regression check. `scripts/Test-IntelRouting.cjs` and Node syntax checks pass.
+- Built a new Website candidate with 12 Desktop chunks matching `AstatRadon-0.5.0-win-x64-overhaul64.zip` (149,006,429 bytes; SHA-256 `C240E12929F9B87A459ABBD438A903D5CAD8D423079A09B7EE3F14C378DA9C21`). Website ZIP SHA-256 `9A19F3EEB4322EEEC50271FE3061601A60D1CCCEEE8AC6326B5EAF53BC514653`. This is a local candidate pending the required compatibility/recovery checks; production has not been changed.
+
+## 2026-12-01 · Nonlinear ASTAT progression and twelve ranks · 0.5.0 overhaul
+
+- Replaced the fixed 100-XP level step with a cumulative nonlinear schedule. Existing XP totals are retained; level, rank, remaining XP, public profile, leaderboard, Academy, and CTF responses now share one server-side calculation.
+- Added the full 12-rank progression from Recruit through Legend and Russian display labels for Desktop and website. Administrative permissions remain role-based and rank-independent.
+- Release solution build passed with 0 warnings/errors. ServerChecks, Desktop Smoke, Website localization, and the complete isolated Community API/PostgreSQL suite passed; the API suite verified course/CTF awards, public profile, leaderboard, history, and fixture cleanup.
+
+
+## 2026-12-01 · Nonlinear ASTAT progression · 0.5.0 candidate
+
+- Added progressive XP thresholds and twelve server-authoritative ASTAT ranks; XP balances remain unchanged. Desktop, Website, public/private API profiles and tests use the shared rank model.
+- Release build, ServerChecks, Desktop Smoke, website localization checks, and isolated Community API integration passed. Desktop archive SHA-256: `82D94BBBD7A9EEF34F418E3F147BEE0D902D7A179A4EA0E14333621A7C119902`; Website candidate SHA-256: `8854488BAB8BC8DC4D8E9A2FEE6DA0CBB315B485A3E03FD5E819320BB7687482`.
+- Local candidates only; no production deployment.
