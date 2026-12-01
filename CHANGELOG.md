@@ -1,3 +1,7 @@
+## 2026-12-01 · External intelligence test resilience · 0.5.0 overhaul
+
+- The isolated Community API integration suite now reports temporary upstream 429/502/503/504 responses as degraded checks while contract-checking successful 200 responses. It never substitutes fixture data. The full suite then passed with live RIPE IP, RIPE ASN and RDAP responses; post-run verification found no generated accounts or fixture announcements.
+
 ## 2026-12-01 · External email confirmation script · 0.5.0 overhaul
 
 - Moved email confirmation JavaScript out of the `/confirm` HTML into same-origin `/confirm.js`, avoiding the production CSP inline-script exception. Added API packaging and integration guards; the new checks passed within the isolated API suite. The suite later stopped at a public RIPEstat ASN request after HTTP 504, so the complete integration rerun is incomplete.
