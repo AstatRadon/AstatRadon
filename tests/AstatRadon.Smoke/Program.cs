@@ -10,6 +10,15 @@ static void Check(bool passed, string test)
     Console.WriteLine($"PASS {test}");
 }
 
+var desktopSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+Check(desktopSource.Contains("Prompt(\"Официальный email поддержки\"", StringComparison.Ordinal) &&
+      desktopSource.Contains("Prompt(\"Официальный URL GitHub\"", StringComparison.Ordinal) &&
+      desktopSource.Contains("Prompt(\"URL официального сайта\"", StringComparison.Ordinal) &&
+      desktopSource.Contains("Prompt(\"Название платформы\"", StringComparison.Ordinal) &&
+      !desktopSource.Contains("Prompt(\"Support email\"", StringComparison.Ordinal),
+    "Owner platform-contact prompts are Russian");
+
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
