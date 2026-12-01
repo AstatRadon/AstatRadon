@@ -1,3 +1,8 @@
+# 2026-12-01 · Current-source server preparation r2 · 0.5.0
+
+- Published API source into an isolated Linux x64 output and prepared `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-r2-preparation.zip`, SHA-256 `F70002C29229A71382BC336BD8300640B49DA0534F17C0A2F7433E46489232DE`. Its manifest covers 58 API and 65 Website files; manifest hashes, Desktop/Website archive checksums, and native Linux SkiaSharp presence were verified. No PDB or secret-looking entries were found. Preparation only; production API/database were not changed.
+- The release packager now accepts `-ApiSourceDirectory` for current or separately staged API publish outputs.
+
 # 2026-12-01 · Website candidate r2 · 0.5.0
 
 - Published Website candidate SHA-256 `1746D911984524835806A9FAA9100ED92E9BDD289DECEE183484B4AAEA2DE919`; 65 site-file hashes verified before activation at `/srv/astatradon/releases/site-20261201-reset-localization-r2`. The reset page uses deferred Russian localization. Site-only rollback snapshot and Nginx config are checksummed under `/srv/astatradon/backups/site-deploy-20261201-localization2`.
