@@ -1,3 +1,8 @@
+## 2026-12-01 · API suite rerun and fixture cleanup · 0.5.0 overhaul
+
+- Re-ran the complete isolated Community API integration suite after the r13 refresh; it exited 0 against loopback PostgreSQL and the isolated API port. A post-run query confirmed zero generated test accounts and zero Dispatch fixture announcements remain. Production was not used.
+- GitHub PR #20 merged as `1485da13b935bd734db0dce99e0bf93a3284c0a0`. Production MFA key provisioning/backup, TPM hardware validation (TPM unavailable on this host), remaining audit coverage, and 0.5.0 release acceptance remain open.
+
 # 2026-12-01 · Current-source server preparation r2 · 0.5.0
 
 - Published API source into an isolated Linux x64 output and prepared `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-r2-preparation.zip`, SHA-256 `F70002C29229A71382BC336BD8300640B49DA0534F17C0A2F7433E46489232DE`. Its manifest covers 58 API and 65 Website files; manifest hashes, Desktop/Website archive checksums, and native Linux SkiaSharp presence were verified. No PDB or secret-looking entries were found. Preparation only; production API/database were not changed.
