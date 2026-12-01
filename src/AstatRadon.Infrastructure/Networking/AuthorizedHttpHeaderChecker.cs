@@ -30,7 +30,7 @@ public sealed class AuthorizedHttpHeaderChecker(HttpClient client)
 		{
 			throw new ArgumentException("Укажите две строки: HTTPS URL и точное имя хоста в разрешённой области.");
 		}
-		if (!Uri.TryCreate(array[0], UriKind.Absolute, out Uri uri) || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Fragment))
+		if (!Uri.TryCreate(array[0], UriKind.Absolute, out Uri? uri) || uri is null || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Fragment))
 		{
 			throw new ArgumentException("Цель должна быть HTTPS URL без учётных данных и фрагмента.");
 		}
@@ -145,11 +145,11 @@ public sealed class AuthorizedHttpHeaderChecker(HttpClient client)
 			timeout.CancelAfter(TimeSpan.FromSeconds(10L));
 			using TcpClient tcp = new TcpClient();
 			await tcp.ConnectAsync(host, 443, timeout.Token);
-			string subject = null;
-			string issuer = null;
-			string fingerprint = null;
-			string notBefore = null;
-			string notAfter = null;
+			string? subject = null;
+			string? issuer = null;
+			string? fingerprint = null;
+			string? notBefore = null;
+			string? notAfter = null;
 			string policyErrors = "None";
 			using SslStream tls = new SslStream(tcp.GetStream(), leaveInnerStreamOpen: false, (object _, X509Certificate? certificate, X509Chain? _, SslPolicyErrors errors) =>
 			{
