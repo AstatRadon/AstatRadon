@@ -2347,10 +2347,10 @@ try {
             Card("Официальные контакты", $"Сайт: {settings.OfficialWebsiteUrl}\nEmail: {settings.SupportEmail}\nGitHub: {settings.OfficialGitHubUrl}\nПлатформа: {settings.PlatformName}");
             if (vm.IsOwner) body.Children.Add(Button("Изменить официальные контакты", async () =>
             {
-                var email = await Prompt("Support email", settings.SupportEmail);
-                var github = await Prompt("Official GitHub URL", settings.OfficialGitHubUrl);
-                var website = await Prompt("Official website URL", settings.OfficialWebsiteUrl);
-                var name = await Prompt("Platform name", settings.PlatformName);
+                var email = await Prompt("Официальный email поддержки", settings.SupportEmail);
+                var github = await Prompt("Официальный URL GitHub", settings.OfficialGitHubUrl);
+                var website = await Prompt("URL официального сайта", settings.OfficialWebsiteUrl);
+                var name = await Prompt("Название платформы", settings.PlatformName);
                 try { await account.UpdatePlatformSettingsAsync(new PlatformSettingsRequest(email, github, website, name)); page = "Настройки"; RenderPage(); }
                 catch (Exception ex) { status.Text = Safe(ex.Message); }
             }));
@@ -2422,7 +2422,7 @@ try {
         try
         {
             var reports=await api.GetReportsAsync();foreach(var r in reports){Card($"Жалоба чата #{r.Id} • #{r.MessageId} • {r.Channel}",$"Причина: {r.Reason}\n{r.Body}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу чата",async()=>{var reason=await Prompt("Решение модератора","Проверено");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ResolveChatReportAsync(r.Id,reason);page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
-            var forumReports=await api.GetForumReportsAsync();foreach(var r in forumReports){Card($"Форум • жалоба #{r.Id} • тема #{r.TopicId}",$"{r.Title}\nПричина: {r.Reason}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу",async()=>{try{await api.ResolveForumReportAsync(r.Id,"Reviewed in Desktop moderation");page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
+            var forumReports=await api.GetForumReportsAsync();foreach(var r in forumReports){Card($"Форум • жалоба #{r.Id} • тема #{r.TopicId}",$"{r.Title}\nПричина: {r.Reason}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу",async()=>{try{await api.ResolveForumReportAsync(r.Id,"Проверено в модерации Desktop");page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
             if(reports.Count==0&&forumReports.Count==0)Card("Очередь пуста","Новых жалоб нет.");
             await BuildUserModerationAsync();
         }
