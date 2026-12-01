@@ -86,3 +86,13 @@ Release artifacts:
 - Restored valid JavaScript in the public Tools and Intelligence Map scripts, implemented the referenced RDAP/certificate/CVE handlers, and corrected the server project's academy catalog content path so a clean clone builds.
 - Verification: Release solution build succeeded (0 errors; 23 existing nullable warnings in a clean build); Smoke and ServerChecks passed; the API integration suite passed against the isolated PostgreSQL service; 14 website JavaScript files passed syntax checks.
 - The public deployment remains pending because the live API currently returns HTTP 405 for certificate JSON POST. Publishing the client before the matching API update would break this tool.
+
+## 2026-12-01 · Gateway r13 site and desktop refresh
+
+- Rebuilt the self-contained Windows x64 Desktop package with Launcher `overhaul-20261201-r13`; sign-in and registration password visibility controls were inspected in the packaged app.
+- Desktop `artifacts/AstatRadon-0.5.0-win-x64.zip`: 149,006,436 bytes, SHA-256 `C5B62F035ED7B3B7FDC4D70FA06A3EF446D872DE9BA85512C0CFDDCD2AF07D03`.
+- Website candidate: 69 files, SHA-256 `B424C65181F6840DAFC20402292A99D2DB21F89176CB542581BE5DB966767DC1`; its 12 parts total 149,006,436 bytes and its manifest matches the Desktop SHA-256.
+- Deployed static release `/srv/astatradon/releases/site-20261201-gateway-r13/root`; all 69 file hashes verified before atomic activation. Root-only backup: `/srv/astatradon/backups/site-deploy-20261201-gateway-r13`.
+- HTTPS checks returned 200 for homepage, Workspace, Control Center, reset page, reset/localization assets, release manifest, API health, and all 12 download parts. Production API, Nginx configuration, environment, and PostgreSQL were not changed.
+- Website localization, evidence vault, Intel routing, investigation tools, and web configuration audit checks passed. Broad release audit remains open.
+- Refreshed server preparation: `AstatRadon-Server-Release-0.5.0-gateway-r13-preparation.zip`, SHA-256 `102A0E15806FEB7D28C093794CD6C83CE416011010F35C2AC661DA8B795D34E8`.
