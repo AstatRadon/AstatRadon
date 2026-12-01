@@ -20,3 +20,9 @@ Release artifacts:
 ## 0.4.82
 
 - DNS, RIPE IP/ASN and RDAP lookups use JSON POST bodies in the desktop, website tools and browser workspace. The backend validates and caches requests; GET compatibility remains for older clients.
+## 2026-12-01 · Certificate Intelligence routing and website runtime repair
+
+- The public tools client sends certificate lookup domains in a bounded JSON POST to the shared API; GET compatibility remains for older clients. Added a 400 validation regression check.
+- Restored valid JavaScript in the public Tools and Intelligence Map scripts, implemented the referenced RDAP/certificate/CVE handlers, and corrected the server project's academy catalog content path so a clean clone builds.
+- Verification: Release solution build succeeded (0 errors; 23 existing nullable warnings in a clean build); Smoke and ServerChecks passed; the API integration suite passed against the isolated PostgreSQL service; 14 website JavaScript files passed syntax checks.
+- The public deployment remains pending because the live API currently returns HTTP 405 for certificate JSON POST. Publishing the client before the matching API update would break this tool.

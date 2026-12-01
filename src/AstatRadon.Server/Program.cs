@@ -680,8 +680,15 @@ app.MapGet("/intel/kev",async(string? q,IMemoryCache cache,IHttpClientFactory cl
     }
     catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
     static string? Read(JsonElement item,string name)=>item.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?value.GetString():null;
-});app.MapGet("/intel/certificates",async(string? domain,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+});app.MapMethods("/intel/certificates",["GET","POST"],async(HttpContext context,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
+    JsonElement? lookupBody=null;
+    if(HttpMethods.IsPost(context.Request.Method))
+    {
+        lookupBody=await ReadIntelLookupBodyAsync(context,ct);
+        if(lookupBody is null)return Results.BadRequest(new{message="Lookup JSON body is invalid or exceeds 4 KiB."});
+    }
+    var domain=HttpMethods.IsPost(context.Request.Method)?ReadIntelLookupString(lookupBody,"domain"):context.Request.Query["domain"].ToString();
     var host=(domain??"").Trim().TrimEnd('.').ToLowerInvariant();
     if(host.Length>253||!host.Contains('.')||host.Split('.').Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant))||host.Split('.').Last().Length<2||Regex.IsMatch(host,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant))return Results.BadRequest(new{message="Provide a public DNS domain."});
     var key="ct:"+host;if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
