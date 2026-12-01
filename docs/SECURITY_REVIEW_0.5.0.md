@@ -9,6 +9,7 @@ Date: 2026-12-01. This records specific regression coverage, not an exhaustive s
 - A SupportAgent reply created a notification for the owner of the other account's ticket. The other account's attempt to mark that notification read returned 404 and left it unread; its owner marked it read with HTTP 204.
 - A seeded login-history event was visible to its account. Another account's mark-read request returned 404 and left the event unread; the owner marked it read with HTTP 204.
 - A test-only Dispatch announcement started unread for both accounts. After the first account marked it read, its API view was read while the second account still saw it unread.
+- A device created for the second account could not be revoked by the first account, even with its own valid password. The request returned 404 and the owner's device list remained active.
 - The full `scripts/Test-CommunityApi.ps1` integration suite passed against loopback PostgreSQL and API port 17043 on 2026-12-01. Test fixtures were cleaned. It used the local development credential from the separate AstatRadon-Recovery checkout; no production API or database was contacted.
 
 The integration harness raises its general request budget for the larger suite and keeps its dedicated per-IP authentication throttle check enabled.

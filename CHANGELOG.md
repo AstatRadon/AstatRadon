@@ -1,3 +1,7 @@
+## 0.5.0 Beta candidate · 2026-12-01 · Device Trust ownership
+
+- Added and passed a cross-account Device Trust revoke check. A Member with the correct password receives 404 for another account's device, which remains active in the actual owner's inventory. The full isolated API suite passed; production was not used.
+
 ## 0.5.0 Beta candidate · 2026-12-01 · Dispatch read-state isolation
 
 - Added and passed a two-account API test proving that one account can mark a fixture announcement read while the other account still sees it as unread. The full local API suite passed; fixture account and announcement cleanup was verified. Production was not used.
