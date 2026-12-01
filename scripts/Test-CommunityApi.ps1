@@ -90,6 +90,14 @@ try {
     if(!$created.id){throw 'Nexus message create returned no id.'}
     Write-Output 'PASS Nexus message create'
 
+    $foreignEdit=Invoke-WebRequest ($base+'community/messages/'+$created.id) -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body='Unauthorized cross-account edit'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $foreignEdit 403 'Nexus cross-account message edit denied'
+    $foreignDelete=Invoke-WebRequest ($base+'community/messages/'+$created.id+'?reason=fixture') -Method Delete -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $foreignDelete 403 'Nexus cross-account message delete denied'
+    $unchanged=Invoke-RestMethod ($base+'community/channels/general/messages?roleFilter=all') -SkipCertificateCheck -Headers $headers
+    if(!(@($unchanged)|Where-Object {$_.id -eq $created.id -and $_.body -eq $messageText})){throw 'Denied cross-account message mutation changed the owner message.'}
+    Write-Output 'PASS denied cross-account message mutations preserve owner content'
+
     $editedText='Nexus edited fixture '+$suffix
     $edit=Invoke-WebRequest ($base+'community/messages/'+$created.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body=$editedText}|ConvertTo-Json)
     Assert-Status $edit 204 'Nexus own-message edit'
@@ -137,6 +145,15 @@ try {
     Assert-Status $forumReply 201 'Forum reply create'
     $forumSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)
     Assert-Status $forumSubscribe 204 'Forum topic subscription'
+    $otherSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)
+    Assert-Status $otherSubscribe 204 'Second account forum subscription'
+    $otherUnsubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{subscribed=$false}|ConvertTo-Json)
+    Assert-Status $otherUnsubscribe 204 'Second account removes only its subscription'
+    $forumAfterUnsubscribe=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $headers
+    if(!(@($forumAfterUnsubscribe)|Where-Object {$_.id -eq $forumTopic.id -and $_.subscribed})){throw 'Another account unsubscribe removed the original account subscription.'}
+    $otherForumAfterUnsubscribe=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $otherHeaders
+    if(!(@($otherForumAfterUnsubscribe)|Where-Object {$_.id -eq $forumTopic.id -and !$_.subscribed})){throw 'Unsubscribe did not clear the requesting account subscription.'}
+    Write-Output 'PASS forum subscription ownership isolation between accounts'
     $forumReport=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/reports') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='fixture report'}|ConvertTo-Json)
     Assert-Status $forumReport 202 'Forum report submission'
     $forumReportId=($forumReport.Content|ConvertFrom-Json).id
