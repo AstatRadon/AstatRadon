@@ -1,3 +1,9 @@
+## 2026-12-01 · Desktop owner-settings localization · 0.5.0 Beta candidate
+
+- Localized the owner-only prompts for editing support email, GitHub URL, official site URL, and platform name. Forum-report closure now writes a Russian audit reason. Added a smoke regression check.
+- Release build completed with 0 warnings and 0 errors; Desktop smoke suite passed. Portable archive: `artifacts/AstatRadon-0.5.0-win-x64-localization-r1.zip`, 149,006,415 bytes, SHA-256 `421B6D6092C665A8A38FACCEF9DC39447DFCBB81DA735DAAA8216ED3EDE3EBC7`; no PDB files. Website candidate SHA-256 `AA9A88EF027B5ADB366B660951CF4BCC6869C00FD99E8E232D4F7F7A3A773ECC`, 69 files; 12 chunks match the Desktop archive.
+- Published at `/srv/astatradon/releases/site-20261201-localization-r1/root`. Root-only rollback record `/srv/astatradon/backups/site-deploy-20261201-localization-r1` points to prior r13. Final HTTPS returned 200 for core pages, API health, and all 12 parts. API, Nginx configuration, environment, and PostgreSQL were not changed.
+
 ## 2026-12-01 · API suite rerun and fixture cleanup · 0.5.0 overhaul
 
 - Re-ran the complete isolated Community API integration suite after the r13 refresh; it exited 0 against loopback PostgreSQL and the isolated API port. A post-run query confirmed zero generated test accounts and zero Dispatch fixture announcements remain. Production was not used.
