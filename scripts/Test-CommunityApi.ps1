@@ -32,12 +32,14 @@ $refreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.Ge
 $otherAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherAccess)))).Replace('-','')
 $otherRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherRefresh)))).Replace('-','')
 $sha.Dispose()
+$historyFixtureFamily=[guid]::NewGuid().ToString()
 $seed=@"
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','integration-fixture',true);
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day');
 INSERT INTO astatradon.profiles(account,visibility) VALUES('$fixtureId','{"achievements":true}'::jsonb);
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$otherFixtureId','$otherUsername','$otherEmail','integration-fixture',true);
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$otherAccessHash','hex'),decode('$otherRefreshHash','hex'),'$otherFixtureId',now()+interval '10 minutes',now()+interval '1 day');
+INSERT INTO astatradon.account_login_history(account,session_family,login_type,device_name,operating_system,app_version,ip_address) VALUES('$otherFixtureId','$historyFixtureFamily','password','Other security history fixture','Windows test','0.5.0','198.51.100.8'::inet);
 "@
 $apiLog=Join-Path $env:TEMP 'astatradon-community-api-test.log'
 $apiError=Join-Path $env:TEMP 'astatradon-community-api-test-error.log'
@@ -66,6 +68,16 @@ try {
     if(!$ready){throw 'Source API did not become ready on its loopback test port.'}
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
+    $otherLoginHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers $otherHeaders
+    $otherLoginEvent=@($otherLoginHistory.items|Where-Object {$_.deviceName -eq 'Other security history fixture'}|Select-Object -First 1)
+    if($otherLoginEvent.Count -ne 1 -or $otherLoginEvent[0].readAt){throw 'Other account login-history fixture was missing or already read.'}
+    $foreignLoginHistoryRead=Invoke-WebRequest ($base+'account/security/login-history/'+$otherLoginEvent[0].id+'/read') -Method Put -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $foreignLoginHistoryRead 404 'Other-account login history cannot be marked read'
+    $ownerLoginHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers $otherHeaders
+    if(@($ownerLoginHistory.items|Where-Object {$_.id -eq $otherLoginEvent[0].id -and !$_.readAt}).Count -ne 1){throw 'Denied login-history mutation changed the other account event.'}
+    $ownLoginHistoryRead=Invoke-WebRequest ($base+'account/security/login-history/'+$otherLoginEvent[0].id+'/read') -Method Put -SkipCertificateCheck -Headers $otherHeaders
+    Assert-Status $ownLoginHistoryRead 204 'Login-history owner marks event read'
+    Write-Output 'PASS login-history visibility and read-state ownership isolation'
 
     $safeHealth=Invoke-RestMethod ($base+'api/health') -SkipCertificateCheck
     if($safeHealth.status -ne 'ready' -or $safeHealth.PSObject.Properties.Name -contains 'buildHash'){throw 'Public health check did not report readiness safely.'};Write-Output 'PASS public API health and information minimization'
@@ -167,6 +179,23 @@ try {
 
     $ticket=Invoke-RestMethod ($base+'support/tickets') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='Technical';subject='Integration support fixture '+$suffix;body='Initial support message'}|ConvertTo-Json)
     if(!$ticket.id){throw 'Support ticket create returned no id.'};Write-Output 'PASS support ticket create'
+    $otherTicket=Invoke-RestMethod ($base+'support/tickets') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{category='Technical';subject='Other support fixture '+$suffix;body='Other account support message'}|ConvertTo-Json)
+    Invoke-Sql "UPDATE astatradon.accounts SET role='SupportAgent' WHERE id='$fixtureId'"
+    $staffReply=Invoke-WebRequest ($base+'support/tickets/'+$otherTicket.id+'/messages') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body='Staff notification fixture'}|ConvertTo-Json)
+    Assert-Status $staffReply 201 'Support staff reply creates account notification'
+    $ownerNotifications=Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $otherHeaders
+    $ownerNotification=@($ownerNotifications|Where-Object {$_.ticketId -eq $otherTicket.id}|Select-Object -First 1)
+    if($ownerNotification.Count -ne 1){throw 'Support reply notification was not delivered to its ticket owner.'}
+    $foreignNotificationRead=Invoke-WebRequest ($base+'account/notifications/'+$ownerNotification[0].id+'/read') -Method Put -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $foreignNotificationRead 404 'Other-account support notification cannot be read or marked read'
+    $ownerNotificationStillUnread=Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $otherHeaders
+    if(!(@($ownerNotificationStillUnread)|Where-Object {$_.id -eq $ownerNotification[0].id})){throw 'Denied cross-account notification mutation changed its read state.'}
+    $ownNotificationRead=Invoke-WebRequest ($base+'account/notifications/'+$ownerNotification[0].id+'/read') -Method Put -SkipCertificateCheck -Headers $otherHeaders
+    Assert-Status $ownNotificationRead 204 'Notification owner marks support reply read'
+    $unreadAfterOwnerRead=Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $otherHeaders
+    if(@($unreadAfterOwnerRead|Where-Object {$_.id -eq $ownerNotification[0].id}).Count -ne 0){throw 'Read support notification remained in the unread list.'}
+    Write-Output 'PASS support notification visibility and read-state ownership isolation'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'"
     $ticketList=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $headers
     if(!(@($ticketList)|Where-Object {$_.id -eq $ticket.id -and $_.subject -like '*'+$suffix})){throw 'User ticket list did not contain its ticket.'};Write-Output 'PASS owner-only support ticket list'
     $otherTickets=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $otherHeaders
