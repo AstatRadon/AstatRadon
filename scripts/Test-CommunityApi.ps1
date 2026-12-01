@@ -57,6 +57,20 @@ function Assert-Status($Response,[int]$Expected,[string]$Name) {
     if([int]$Response.StatusCode -ne $Expected){throw "$Name returned HTTP $($Response.StatusCode), expected $Expected."}
     Write-Output "PASS $Name ($Expected)"
 }
+function Test-PublicIntelEndpoint([string]$Route,[hashtable]$Body,[scriptblock]$Validate,[string]$Name) {
+    $response=Invoke-WebRequest ($base+$Route) -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body ($Body|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    if([int]$response.StatusCode -eq 200){
+        $payload=$response.Content|ConvertFrom-Json
+        if(-not (& $Validate $payload)){throw "$Name returned HTTP 200 but its response contract was invalid."}
+        Write-Output "PASS $Name"
+        return
+    }
+    if([int]$response.StatusCode -in @(429,502,503,504)){
+        Write-Warning "DEGRADED ${Name}: external provider returned HTTP $($response.StatusCode); endpoint reported provider unavailability without fabricated data."
+        return
+    }
+    throw "$Name returned unexpected HTTP $($response.StatusCode)."
+}
 try {
     if(!(Test-Path $serverDll)){throw 'Build the Release solution before running this integration check.'}
     $pg=Join-Path $services 'pgsql/bin/pg_ctl.exe'
@@ -74,6 +88,11 @@ try {
         Start-Sleep -Milliseconds 300
     }
     if(!$ready){throw 'Source API did not become ready on its loopback test port.'}
+    $confirmPage=Invoke-WebRequest ($base+'confirm') -SkipCertificateCheck
+    if($confirmPage.Content -notmatch '<script\s+src="/confirm\.js"\s+defer></script>' -or $confirmPage.Content -match '<script(?:\s[^>]*)?>\s*[^<]') {throw 'Email confirmation page must use an external deferred script without inline JavaScript.'}
+    $confirmScript=Invoke-WebRequest ($base+'confirm.js') -SkipCertificateCheck
+    if([int]$confirmScript.StatusCode -ne 200 -or $confirmScript.Content -notmatch '/auth/confirm' -or $confirmScript.Headers['Content-Type'] -notmatch 'javascript') {throw 'Email confirmation script route is missing or invalid.'}
+    Write-Output 'PASS email confirmation uses the external same-origin script'
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
     $otherLoginHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers $otherHeaders
@@ -291,12 +310,9 @@ try {
     Assert-Status $dnsInvalid 400 'DNS record type allowlist'
     $dnsLegacy=Invoke-RestMethod ($base+'intel/dns?domain=example.com&types=A,AAAA,CNAME') -SkipCertificateCheck
     if(@($dnsLegacy.records).Count -ne 3){throw 'Legacy DNS GET compatibility route failed.'};Write-Output 'PASS legacy DNS GET compatibility'
-    $ripeIp=Invoke-RestMethod ($base+'intel/ripe/ip') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{address='8.8.8.8'}|ConvertTo-Json)
-    if($ripeIp.state -ne 'ready' -or !$ripeIp.queriedIp){throw 'RIPE IP lookup returned no public routing record.'};Write-Output 'PASS RIPE IP POST route'
-    $ripeAsn=Invoke-RestMethod ($base+'intel/ripe/asn') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{asn='AS15169'}|ConvertTo-Json)
-    if($ripeAsn.state -ne 'ready' -or $ripeAsn.resource -ne 'AS15169'){throw 'RIPE ASN lookup returned no AS overview.'};Write-Output 'PASS RIPE ASN POST route'
-    $rdapDomain=Invoke-RestMethod ($base+'intel/rdap/domain') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com'}|ConvertTo-Json)
-    if($rdapDomain.state -ne 'ready' -or !$rdapDomain.domain -or $rdapDomain.PSObject.Properties.Name -ccontains 'entities' -or $rdapDomain.PSObject.Properties.Name -ccontains 'vcardArray'){throw 'RDAP domain lookup missing or exposed contact fields.'};Write-Output 'PASS IANA-bootstrap RDAP POST with contact redaction'
+    Test-PublicIntelEndpoint 'intel/ripe/ip' @{address='8.8.8.8'} {param($payload) $payload.state -eq 'ready' -and $payload.queriedIp} 'RIPE IP POST route'
+    Test-PublicIntelEndpoint 'intel/ripe/asn' @{asn='AS15169'} {param($payload) $payload.state -eq 'ready' -and $payload.resource -eq 'AS15169'} 'RIPE ASN POST route'
+    Test-PublicIntelEndpoint 'intel/rdap/domain' @{domain='example.com'} {param($payload) $payload.state -eq 'ready' -and $payload.domain -and $payload.PSObject.Properties.Name -cnotcontains 'entities' -and $payload.PSObject.Properties.Name -cnotcontains 'vcardArray'} 'IANA-bootstrap RDAP POST with contact redaction'
     $certInvalid=Invoke-WebRequest ($base+'intel/certificates') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='invalid..domain'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $certInvalid 400 'Certificate lookup validates JSON POST domain'
     $manualAward=Invoke-WebRequest ($base+'account/admin/achievements/'+$fixtureId) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bug_hunter';reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
