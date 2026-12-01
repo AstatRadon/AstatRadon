@@ -1,7 +1,13 @@
+## 0.5.0 Beta candidate · 2026-12-01
+
+- Published the current Windows x64 Beta candidate on the main website. Archive SHA-256: `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA` (778 entries; PDB symbols excluded).
+- Website candidate SHA-256: `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; the download manifest has 12 chunks matching the archive size and hash.
+- Five website regression checks and the Desktop smoke suite pass. This remains a Beta candidate; full 0.5.0 audit and acceptance are still in progress.
+
 ## 2026-12-01 · Portable package symbol cleanup · 0.5.0 local candidate
 
 - The Windows portable packager excludes PDB diagnostic symbols from packaged components and verifies the finished ZIP contains none. Local source/build symbols remain available for debugging.
-- The current overhaul candidate was rebuilt with 778 ZIP entries and zero `.pdb` files (SHA-256 `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA`). Website candidate SHA-256 `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; server preparation SHA-256 `C23E3E1B5EE178F0FE3CA8F71F399640C464B882BAE96EBA6352F7F0542DD522`.
+- The current overhaul candidate was rebuilt with 778 ZIP entries and zero `.pdb` files (SHA-256 `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA`). Website candidate SHA-256 `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; server preparation SHA-256 `DB71BDAF2EAE56A6CA9930290F9973E3BDD8197896D1054AE89F7C9A79D623E1`.
 - Smoke checks pass. These are local Beta candidates; the 0.5.0 release audit remains open.
 
 # Changelog
