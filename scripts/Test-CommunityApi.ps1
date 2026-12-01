@@ -19,6 +19,12 @@ $env:AuthenticationRateLimit__RequestsPerMinute='60'
 $api=$null;$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString()
 $suffix=[guid]::NewGuid().ToString('N').Substring(0,10)
 $username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test'
+$dotnetDirectory=Split-Path (Get-Command dotnet.exe).Source
+$aspRuntime=(Get-ChildItem (Join-Path $dotnetDirectory 'shared/Microsoft.AspNetCore.App') -Directory|Sort-Object Name -Descending|Select-Object -First 1).FullName
+[void][Reflection.Assembly]::LoadFrom((Join-Path $aspRuntime 'Microsoft.Extensions.Identity.Core.dll'))
+$fixturePassword='TestPassword-'+$suffix+'!'
+$fixtureHasher=[Microsoft.AspNetCore.Identity.PasswordHasher[string]]::new()
+$fixturePasswordHash=$fixtureHasher.HashPassword($email,$fixturePassword)
 $rng=[Security.Cryptography.RandomNumberGenerator]::Create()
 $accessBytes=New-Object byte[] 32;$refreshBytes=New-Object byte[] 32;$otherAccessBytes=New-Object byte[] 32;$otherRefreshBytes=New-Object byte[] 32
 $rng.GetBytes($accessBytes);$rng.GetBytes($refreshBytes);$rng.GetBytes($otherAccessBytes);$rng.GetBytes($otherRefreshBytes);$rng.Dispose()
@@ -34,7 +40,7 @@ $otherRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UT
 $sha.Dispose()
 $historyFixtureFamily=[guid]::NewGuid().ToString()
 $seed=@"
-INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','integration-fixture',true);
+INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','$fixturePasswordHash',true);
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day');
 INSERT INTO astatradon.profiles(account,visibility) VALUES('$fixtureId','{"achievements":true}'::jsonb);
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$otherFixtureId','$otherUsername','$otherEmail','integration-fixture',true);
@@ -80,6 +86,13 @@ try {
     $ownLoginHistoryRead=Invoke-WebRequest ($base+'account/security/login-history/'+$otherLoginEvent[0].id+'/read') -Method Put -SkipCertificateCheck -Headers $otherHeaders
     Assert-Status $ownLoginHistoryRead 204 'Login-history owner marks event read'
     Write-Output 'PASS login-history visibility and read-state ownership isolation'
+    $otherTrustedDeviceId=[guid]::NewGuid().ToString()
+    Invoke-Sql "INSERT INTO astatradon.trusted_devices(id,account,name,os,app_version,public_key,expires_at) VALUES('$otherTrustedDeviceId','$otherFixtureId','Other account trust fixture','Windows test','0.5.0',decode('00','hex'),now()+interval '30 days')"
+    $foreignDeviceRevoke=Invoke-WebRequest ($base+'account/device-trust/revoke') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{deviceId=$otherTrustedDeviceId;password=$fixturePassword}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $foreignDeviceRevoke 404 'Other-account trusted device cannot be revoked'
+    $otherTrustList=Invoke-RestMethod ($base+'account/device-trust') -SkipCertificateCheck -Headers $otherHeaders
+    if(!(@($otherTrustList)|Where-Object {$_.deviceId -eq $otherTrustedDeviceId -and !$_.revoked}).Count){throw 'Denied trusted-device revocation changed the other account device.'}
+    Write-Output 'PASS trusted-device inventory and revocation ownership isolation'
     $dispatchOwnerInitial=Invoke-RestMethod ($base+'dispatch') -SkipCertificateCheck -Headers $headers
     $dispatchOtherInitial=Invoke-RestMethod ($base+'dispatch') -SkipCertificateCheck -Headers $otherHeaders
     if(@($dispatchOwnerInitial|Where-Object {$_.id -eq [long]$dispatchFixtureId -and !$_.read}).Count -ne 1 -or @($dispatchOtherInitial|Where-Object {$_.id -eq [long]$dispatchFixtureId -and !$_.read}).Count -ne 1){throw 'Dispatch fixture did not start unread for both accounts.'}
