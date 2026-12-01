@@ -1,13 +1,13 @@
-param([int]$Port=17043)
+param([int]$Port=17043,[int]$PgPort=55432,[string]$ServicesPath='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
-$services=Join-Path $root '.tools/services'
+$services=if([string]::IsNullOrWhiteSpace($ServicesPath)){Join-Path $root '.tools/services'}else{[IO.Path]::GetFullPath($ServicesPath)}
 $credential=Import-Clixml (Join-Path $services 'local-pg.xml')
 $password=$credential.GetNetworkCredential().Password
 $env:PGPASSWORD=$password
 $psql=Join-Path $services 'pgsql/bin/psql.exe'
 $serverDll=Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'
-$connection="Host=127.0.0.1;Port=55432;Database=postgres;Username=astat_dev;Password=$password"
+$connection="Host=127.0.0.1;Port=$PgPort;Database=postgres;Username=astat_dev;Password=$password"
 $env:ConnectionStrings__Accounts=$connection
 $env:ASPNETCORE_URLS="https://localhost:$Port"
 $env:PublicOrigin=$env:ASPNETCORE_URLS
@@ -41,7 +41,7 @@ INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VA
 $apiLog=Join-Path $env:TEMP 'astatradon-community-api-test.log'
 $apiError=Join-Path $env:TEMP 'astatradon-community-api-test-error.log'
 function Invoke-Sql([string]$Sql) {
-    & $psql -X -w -h 127.0.0.1 -p 55432 -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql | Out-Null
+    & $psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql | Out-Null
     if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture operation failed.'}
 }
 function Assert-Status($Response,[int]$Expected,[string]$Name) {
@@ -224,6 +224,8 @@ try {
     if($ripeAsn.state -ne 'ready' -or $ripeAsn.resource -ne 'AS15169'){throw 'RIPE ASN lookup returned no AS overview.'};Write-Output 'PASS RIPE ASN POST route'
     $rdapDomain=Invoke-RestMethod ($base+'intel/rdap/domain') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com'}|ConvertTo-Json)
     if($rdapDomain.state -ne 'ready' -or !$rdapDomain.domain -or $rdapDomain.PSObject.Properties.Name -ccontains 'entities' -or $rdapDomain.PSObject.Properties.Name -ccontains 'vcardArray'){throw 'RDAP domain lookup missing or exposed contact fields.'};Write-Output 'PASS IANA-bootstrap RDAP POST with contact redaction'
+    $certInvalid=Invoke-WebRequest ($base+'intel/certificates') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='invalid..domain'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $certInvalid 400 'Certificate lookup validates JSON POST domain'
     $manualAward=Invoke-WebRequest ($base+'account/admin/achievements/'+$fixtureId) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bug_hunter';reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $manualAward 403 'Manual achievement Owner-only'
 }
