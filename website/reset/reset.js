@@ -8,7 +8,7 @@ toggle.addEventListener('click',()=>{
   toggle.setAttribute('aria-pressed',String(reveal));
 });
 password.addEventListener('input',()=>{
-  const length=[...password.value].length;
+  const length=password.value.length;
   const valid=length>=8&&length<=256;
   hint.textContent=length===0?'От 8 до 256 символов.':valid?'Длина подходит.':'Нужно от 8 до 256 символов.';
   hint.dataset.valid=String(valid);
