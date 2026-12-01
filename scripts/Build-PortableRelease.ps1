@@ -16,7 +16,9 @@ $startupRoot=Join-Path $root 'artifacts/startup'
 New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe') -Force | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $startupRoot 'probe') | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse
 $launcher=Join-Path $startupRoot "releases/$LauncherVersion"
-Get-ChildItem -LiteralPath $launcher -File | Copy-Item -Destination $package
+Get-ChildItem -LiteralPath $launcher -File | Where-Object Extension -ne '.pdb' | Copy-Item -Destination $package
+# Keep symbols in local build outputs, never in the distributed package.
+Get-ChildItem -LiteralPath $package -File -Recurse -Filter '*.pdb' | Remove-Item -Force
 $manifest=foreach($part in 'desktop','server') {
     $base=Join-Path $package "artifacts/owner-profile/$part"
     foreach($file in Get-ChildItem -LiteralPath $base -File -Recurse) {
@@ -55,6 +57,14 @@ AstatRadon $Version · Intelligence Desktop
 "@ | Set-Content -LiteralPath (Join-Path $package 'README-START.txt') -Encoding utf8
 $archive=Join-Path $root "artifacts/AstatRadon-$Version-win-x64.zip"
 Compress-Archive -Path (Join-Path $package '*') -DestinationPath $archive -CompressionLevel Optimal -Force
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip=[System.IO.Compression.ZipFile]::OpenRead($archive)
+try {
+    $symbols=$zip.Entries | Where-Object { [IO.Path]::GetExtension($_.FullName) -ieq '.pdb' }
+    if($symbols){throw "Portable archive unexpectedly contains PDB symbols: $($symbols.FullName -join ', ')"}
+} finally {
+    $zip.Dispose()
+}
 Get-FileHash -LiteralPath $archive -Algorithm SHA256 | Select-Object Algorithm,Hash,Path
 
 

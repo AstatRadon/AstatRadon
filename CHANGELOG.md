@@ -1,3 +1,9 @@
+## 2026-12-01 · Portable package symbol cleanup · 0.5.0 local candidate
+
+- The Windows portable packager excludes PDB diagnostic symbols from packaged components and verifies the finished ZIP contains none. Local source/build symbols remain available for debugging.
+- The current overhaul candidate was rebuilt with 778 ZIP entries and zero `.pdb` files (SHA-256 `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA`). Website candidate SHA-256 `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; server preparation SHA-256 `C23E3E1B5EE178F0FE3CA8F71F399640C464B882BAE96EBA6352F7F0542DD522`.
+- Smoke checks pass. These are local Beta candidates; the 0.5.0 release audit remains open.
+
 # Changelog
 
 ## 0.4.83 · 2026-11-30
