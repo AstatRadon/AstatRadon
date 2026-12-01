@@ -74,6 +74,11 @@ try {
         Start-Sleep -Milliseconds 300
     }
     if(!$ready){throw 'Source API did not become ready on its loopback test port.'}
+    $confirmPage=Invoke-WebRequest ($base+'confirm') -SkipCertificateCheck
+    if($confirmPage.Content -notmatch '<script\s+src="/confirm\.js"\s+defer></script>' -or $confirmPage.Content -match '<script(?:\s[^>]*)?>\s*[^<]') {throw 'Email confirmation page must use an external deferred script without inline JavaScript.'}
+    $confirmScript=Invoke-WebRequest ($base+'confirm.js') -SkipCertificateCheck
+    if([int]$confirmScript.StatusCode -ne 200 -or $confirmScript.Content -notmatch '/auth/confirm' -or $confirmScript.Headers['Content-Type'] -notmatch 'javascript') {throw 'Email confirmation script route is missing or invalid.'}
+    Write-Output 'PASS email confirmation uses the external same-origin script'
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
     $otherLoginHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers $otherHeaders
