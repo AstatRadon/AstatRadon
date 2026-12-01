@@ -1,3 +1,8 @@
+## 2026-12-02 · Control Center form controls · 0.5.0 overhaul
+
+- Applied the dark platform palette to native inputs, selects, textareas, options, and keyboard focus rings, including controls created dynamically by admin views.
+- The update changes only static CSS; it requires no API, database, or Nginx changes.
+
 ## 2026-12-02 · CISA KEV upstream cache · 0.5.0 overhaul
 
 - The public `/intel/kev` route now normalizes and caches one bounded CISA catalog for 15 minutes, then applies each search locally. This avoids refetching the full upstream feed for each distinct query and prevents unbounded per-query cache entries.
