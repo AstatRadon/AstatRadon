@@ -59,6 +59,8 @@ try {
     & dotnet $serverDll --migrate
     if($LASTEXITCODE -ne 0){throw 'Local test database migration failed.'}
     Invoke-Sql $seed
+    Invoke-Sql "INSERT INTO astatradon.news(title,summary,body,category,author) VALUES('Dispatch ownership fixture $suffix','Per-account read-state fixture','Test-only announcement body','Announcement','$fixtureId')"
+    $dispatchFixtureId=Read-Sql "SELECT id FROM astatradon.news WHERE title='Dispatch ownership fixture $suffix' AND author='$fixtureId'"
     $api=Start-Process -FilePath (Get-Command dotnet.exe).Source -ArgumentList @('"'+$serverDll+'"') -WorkingDirectory (Join-Path $root 'src/AstatRadon.Server') -WindowStyle Hidden -PassThru -RedirectStandardOutput $apiLog -RedirectStandardError $apiError
     $base="https://localhost:$Port/";$ready=$false
     for($i=0;$i -lt 20;$i++) {
@@ -78,6 +80,15 @@ try {
     $ownLoginHistoryRead=Invoke-WebRequest ($base+'account/security/login-history/'+$otherLoginEvent[0].id+'/read') -Method Put -SkipCertificateCheck -Headers $otherHeaders
     Assert-Status $ownLoginHistoryRead 204 'Login-history owner marks event read'
     Write-Output 'PASS login-history visibility and read-state ownership isolation'
+    $dispatchOwnerInitial=Invoke-RestMethod ($base+'dispatch') -SkipCertificateCheck -Headers $headers
+    $dispatchOtherInitial=Invoke-RestMethod ($base+'dispatch') -SkipCertificateCheck -Headers $otherHeaders
+    if(@($dispatchOwnerInitial|Where-Object {$_.id -eq [long]$dispatchFixtureId -and !$_.read}).Count -ne 1 -or @($dispatchOtherInitial|Where-Object {$_.id -eq [long]$dispatchFixtureId -and !$_.read}).Count -ne 1){throw 'Dispatch fixture did not start unread for both accounts.'}
+    $dispatchRead=Invoke-WebRequest ($base+'dispatch/'+$dispatchFixtureId+'/read') -Method Post -SkipCertificateCheck -Headers $headers
+    Assert-Status $dispatchRead 204 'Dispatch read state is account-scoped'
+    $dispatchOwnerAfter=Invoke-RestMethod ($base+'dispatch') -SkipCertificateCheck -Headers $headers
+    $dispatchOtherAfter=Invoke-RestMethod ($base+'dispatch') -SkipCertificateCheck -Headers $otherHeaders
+    if(@($dispatchOwnerAfter|Where-Object {$_.id -eq [long]$dispatchFixtureId -and $_.read}).Count -ne 1 -or @($dispatchOtherAfter|Where-Object {$_.id -eq [long]$dispatchFixtureId -and !$_.read}).Count -ne 1){throw 'Reading Dispatch as one account changed the other account read-state.'}
+    Write-Output 'PASS Dispatch read-state isolation between accounts'
 
     $safeHealth=Invoke-RestMethod ($base+'api/health') -SkipCertificateCheck
     if($safeHealth.status -ne 'ready' -or $safeHealth.PSObject.Properties.Name -contains 'buildHash'){throw 'Public health check did not report readiness safely.'};Write-Output 'PASS public API health and information minimization'
@@ -279,6 +290,6 @@ try {
 finally {
     if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
-    try {Invoke-Sql "DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
+    try {Invoke-Sql "DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
     Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute,Env:AuthenticationRateLimit__RequestsPerMinute -ErrorAction SilentlyContinue
 }

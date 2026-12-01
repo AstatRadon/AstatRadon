@@ -1,3 +1,7 @@
+## 0.5.0 Beta candidate · 2026-12-01 · Dispatch read-state isolation
+
+- Added and passed a two-account API test proving that one account can mark a fixture announcement read while the other account still sees it as unread. The full local API suite passed; fixture account and announcement cleanup was verified. Production was not used.
+
 ## 0.5.0 Beta candidate · 2026-12-01 · Private record ownership
 
 - Added and passed cross-account support-notification and login-history read-state checks. A second account cannot read another user's notification or login event; denied attempts leave the event unread, and the owner can mark it read. Full isolated API integration suite passed; production was not used.
