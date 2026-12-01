@@ -1,3 +1,8 @@
+## 0.5.0 Beta candidate · 2026-12-01 · Password reset usability
+
+- Added accessible show/hide control and local password-length guidance to the web reset page. Its minimum now matches API validation at 8 characters (maximum 256); the hint never reads or sends the password to a service.
+- Added the route to the versioned website source. Website candidate SHA-256 `8570F83912806D3517DA173449DA1500C0DCDF1A24C79587340E1F5AA6531287`; Desktop archive is unchanged at `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`. Full 0.5.0 acceptance remains in progress.
+
 ## 0.5.0 Beta candidate · 2026-12-01 · Gateway usability
 
 - Added password show/hide controls to Desktop sign-in and registration, plus a local advisory password-strength hint that follows the existing 8–256 character server policy.
