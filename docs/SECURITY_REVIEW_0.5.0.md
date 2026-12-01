@@ -16,7 +16,7 @@ The integration harness raises its general request budget for the larger suite a
 
 ## Remaining scope
 
-These checks cover four specific ownership cases. They do not prove every authenticated role boundary or object IDOR path. Full route-by-route authorization review,  dependency assessment, penetration testing, TPM-backed runtime validation, and 0.5.0 acceptance remain open.
+These checks cover four specific ownership cases. They do not prove every authenticated role boundary or object IDOR path. Full route-by-route authorization review, dependency assessment, penetration testing, TPM-backed runtime validation, and 0.5.0 acceptance remain open.
 
 
 ## Production MFA configuration gate
@@ -26,13 +26,6 @@ These checks cover four specific ownership cases. They do not prove every authen
 ## Profile privacy regression
 
 - The isolated Community API suite now confirms that an authenticated account other than the profile owner cannot see XP or achievements when the owner disables achievement visibility. Anonymous and owner-view checks remain in place. The complete isolated API suite passed on 2026-12-01; this adds one focused case and does not complete the broader authorization review.
-
-## Production static-site response headers
-
-- On 2026-12-01, read-only inspection confirmed that Nginx serves static pages directly while ASP.NET security middleware covers API responses. Static HTML previously had no security response headers. The TLS virtual host now sends one-year HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a Permissions Policy disabling camera, microphone, and geolocation, and a restrictive CSP. Source review confirms same-origin scripts/connections, inline styles, data/blob images, and blob workers used by local tools. Nginx configuration test passed before reload; `/` and `/workspace/` returned 200 with all six headers; API health returned ready. Only static `location /` changed. API, environment, database, and TLS certificates were not changed.
-- Active Nginx configuration SHA-256: `D148B3B97EB7F16729DB7C8DD3F21510AB2826F51C5A830C99C91AD224CE4A12`. Root-only rollback copy: `/root/astatradon-nginx-pre-security-headers-d2f3c398f05a.conf`.
-- This closes the production proxy configuration spot-check, not a full TLS cipher review, proxy spoofing penetration test, exhaustive authorization review, or release acceptance.
-
 
 ## Production static-site and API response headers
 
