@@ -1,7 +1,7 @@
 ## 0.5.0 Beta candidate · 2026-12-01 · Password reset usability
 
 - Added accessible show/hide control and local password-length guidance to the web reset page. Its minimum now matches API validation at 8 characters (maximum 256); the hint compares JavaScript UTF-16 length with the server's .NET length rule and sends nothing to a service.
-- Added the route to the versioned website source. Website candidate SHA-256 `65D1230CD8F9065F52624DCC65C9848CD03FC61ACC2F3B68CCB77F55D3F1405F`; Desktop archive is unchanged at `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`. Full 0.5.0 acceptance remains in progress.
+- Added the route to the versioned website source. Website candidate SHA-256 `65D1230CD8F9065F52624DCC65C9848CD03FC61ACC2F3B68CCB77F55D3F1405F`; Desktop archive is unchanged at `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`. The site is active at `/srv/astatradon/releases/site-20261201-reset-pass-ui-r1/root`; HTTPS returned 200 for `/`, `/reset/`, `/reset/reset.js`, `/download/release.json`, and `/api/health`. A root-only active-site backup was verified at `/root/astatradon-site-update-20261201-reset-pass-ui`. API release, Nginx config, environment, and PostgreSQL are unchanged. Full 0.5.0 acceptance remains in progress.
 
 ## 0.5.0 Beta candidate · 2026-12-01 · Gateway usability
 
