@@ -1,3 +1,7 @@
+# 2026-12-01 · Production MFA release gate · 0.5.0
+
+- A read-only check confirmed the active production API service has no `Security__TotpEncryptionKey`; no secret contents were exposed and no production configuration was changed. Production MFA remains fail-closed until secure provisioning and backup/restore verification.
+
 ## 0.5.0 Beta candidate · 2026-12-01 · Device Trust ownership
 
 - Added and passed a cross-account Device Trust revoke check. A Member with the correct password receives 404 for another account's device, which remains active in the actual owner's inventory. The full isolated API suite passed; production was not used.
