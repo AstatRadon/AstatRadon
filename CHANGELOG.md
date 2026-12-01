@@ -1,3 +1,7 @@
+## 2026-12-01 · Email confirmation CSP compatibility · 0.5.0 overhaul
+
+- Reviewed the live `/confirm` HTML after deploying strict CSP and found its single inline email-confirmation script. Added only the exact SHA-256 script hash to the static/API CSP; arbitrary inline scripts remain blocked. Live script hash matches CSP, Nginx configuration test/reload passed, and the confirmation route plus nine representative public/API routes returned 200. No account data, API binary, secrets, or database were changed.
+
 ## 2026-12-01 · Production static-site security headers · 0.5.0 overhaul
 
 - Read-only review found static pages bypassed the API security middleware. Updated the active TLS virtual host and all 28 proxied API locations to send one-year HSTS, `nosniff`, frame denial, `no-referrer`, a restrictive Permissions Policy and CSP. The CSP permits same-origin connections and blob workers used by the local regex tool. Nginx configuration test passed and was reloaded; homepage, Workspace, `/api/health`, `/health`, `/intel/providers`, and `/status/health` return 200 with all six headers; API health remains ready. API, environment, database, TLS certificate configuration and static assets were unchanged. Root-only rollback copies are retained for the site config and API route snippet, and the shared header snippet is `/etc/nginx/snippets/astatradon-security-headers.conf`.
