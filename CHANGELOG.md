@@ -1,3 +1,7 @@
+## 0.5.0 Beta candidate · 2026-12-01 · Private record ownership
+
+- Added and passed cross-account support-notification and login-history read-state checks. A second account cannot read another user's notification or login event; denied attempts leave the event unread, and the owner can mark it read. Full isolated API integration suite passed; production was not used.
+
 ## 0.5.0 Beta candidate · 2026-12-01 · API ownership regression coverage
 
 - Added and passed isolated API regression cases for cross-account Nexus message edit/delete denial and per-account forum subscription isolation. Raised the general request limit in the test harness so the expanded full suite can finish while retaining the separate authentication throttle check. Production was not used. Full 0.5.0 acceptance remains in progress.
