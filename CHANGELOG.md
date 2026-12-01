@@ -1,3 +1,8 @@
+## 0.5.0 Beta candidate · 2026-12-01 · Gateway usability
+
+- Added password show/hide controls to Desktop sign-in and registration, plus a local advisory password-strength hint that follows the existing 8–256 character server policy.
+- Portable Windows x64 Desktop ZIP: SHA-256 `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303` (98,612,339 bytes; 550 entries; no PDB files). Website candidate SHA-256 `644194819A3B199DF44A08346309FCA03D1355AAF84BA9CCF885B1C68F2B862F`, with 8 verified chunks. Candidate is live on the main website; full 0.5.0 acceptance is still in progress.
+
 ## 0.5.0 Beta candidate · 2026-12-01
 
 - Published the current Windows x64 Beta candidate on the main website. Archive SHA-256: `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA` (778 entries; PDB symbols excluded).
