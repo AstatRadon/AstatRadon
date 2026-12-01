@@ -124,3 +124,9 @@ Release artifacts:
 - HTTPS checks returned 200 for homepage, Workspace, Control Center, reset page, reset/localization assets, release manifest, API health, and all 12 download parts. Production API, Nginx configuration, environment, and PostgreSQL were not changed.
 - Website localization, evidence vault, Intel routing, investigation tools, and web configuration audit checks passed. Broad release audit remains open.
 - Refreshed server preparation: `AstatRadon-Server-Release-0.5.0-gateway-r13-preparation.zip`, SHA-256 `102A0E15806FEB7D28C093794CD6C83CE416011010F35C2AC661DA8B795D34E8`.
+
+## 2026-12-02 · Homepage demo initialization hotfix · 0.5.0 Beta
+
+- Fixed the homepage demo script's top-level `location` binding, which conflicted with the browser's built-in global and stopped the interactive preview from initializing. The change is merged as PR #24 (`d4ef37694f4e4e88f2eedb9d1de7987734248f9c`).
+- Published the static-site fix at `/srv/astatradon/releases/site-20261202-demo-hotfix-r1/root`; only `/demo.js` differs from the preceding immutable release. Its deployed SHA-256 is `CB3749EF7744F768832CB91BC2515F6958EF26D949041C4B06D8A382963E4F9B`.
+- HTTPS checks returned 200 for `/`, `/demo.js`, `/health`, `/workspace/`, and `/control/`. A root-only recovery snapshot was verified before activation. API, Nginx configuration, environment, and PostgreSQL were not changed. The wider 0.5.0 audit and acceptance remain open.
