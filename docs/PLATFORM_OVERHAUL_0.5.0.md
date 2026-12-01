@@ -223,3 +223,5 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Server preparation archive `AstatRadon-Server-Release-0.5.0-gateway-r13-preparation.zip` SHA-256 `102A0E15806FEB7D28C093794CD6C83CE416011010F35C2AC661DA8B795D34E8`; manifest hashes match all 58 API and 69 Website files, with no PDB/secret entries.
 
+
+- Externalized the email confirmation JavaScript as same-origin `confirm.js`, included it in the API publish output and the static website, and added isolated API integration assertions. The Release solution build succeeded with 0 warnings/errors. The suite passed these assertions and all earlier checks before a public RIPEstat ASN request returned HTTP 504, so this run is incomplete. Website candidate SHA-256 `ACBC24CB50D8D1E251A59FDAB91552404F416E0E1695F2F7ED25BE3FE69A70FF` (70 files) is active at `/srv/astatradon/releases/site-20261201-confirm-r1/root`; the recovery snapshot with verified checksums is `/srv/astatradon/backups/site-deploy-20261201-confirm-r1`. Public `/confirm.js`, release manifest and API health were verified. API binary, production environment and database were not changed.
