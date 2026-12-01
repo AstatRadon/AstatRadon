@@ -14,7 +14,8 @@ $env:PublicOrigin=$env:ASPNETCORE_URLS
 $env:ASPNETCORE_ENVIRONMENT='Development'
 $env:Smtp__Host='127.0.0.1';$env:Smtp__Port='11025';$env:Smtp__From='AstatRadon <test@localhost.test>'
 $env:Smtp__Username='';$env:Smtp__Password=''
-$env:RateLimit__RequestsPerMinute='120'
+$env:RateLimit__RequestsPerMinute='1200'
+$env:AuthenticationRateLimit__RequestsPerMinute='60'
 $api=$null;$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString()
 $suffix=[guid]::NewGuid().ToString('N').Substring(0,10)
 $username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test'
@@ -90,6 +91,14 @@ try {
     if(!$created.id){throw 'Nexus message create returned no id.'}
     Write-Output 'PASS Nexus message create'
 
+    $foreignEdit=Invoke-WebRequest ($base+'community/messages/'+$created.id) -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body='Unauthorized cross-account edit'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $foreignEdit 403 'Nexus cross-account message edit denied'
+    $foreignDelete=Invoke-WebRequest ($base+'community/messages/'+$created.id+'?reason=fixture') -Method Delete -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $foreignDelete 403 'Nexus cross-account message delete denied'
+    $unchanged=Invoke-RestMethod ($base+'community/channels/general/messages?roleFilter=all') -SkipCertificateCheck -Headers $headers
+    if(!(@($unchanged)|Where-Object {$_.id -eq $created.id -and $_.body -eq $messageText})){throw 'Denied cross-account message mutation changed the owner message.'}
+    Write-Output 'PASS denied cross-account message mutations preserve owner content'
+
     $editedText='Nexus edited fixture '+$suffix
     $edit=Invoke-WebRequest ($base+'community/messages/'+$created.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body=$editedText}|ConvertTo-Json)
     Assert-Status $edit 204 'Nexus own-message edit'
@@ -137,6 +146,15 @@ try {
     Assert-Status $forumReply 201 'Forum reply create'
     $forumSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)
     Assert-Status $forumSubscribe 204 'Forum topic subscription'
+    $otherSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)
+    Assert-Status $otherSubscribe 204 'Second account forum subscription'
+    $otherUnsubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{subscribed=$false}|ConvertTo-Json)
+    Assert-Status $otherUnsubscribe 204 'Second account removes only its subscription'
+    $forumAfterUnsubscribe=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $headers
+    if(!(@($forumAfterUnsubscribe)|Where-Object {$_.id -eq $forumTopic.id -and $_.subscribed})){throw 'Another account unsubscribe removed the original account subscription.'}
+    $otherForumAfterUnsubscribe=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $otherHeaders
+    if(!(@($otherForumAfterUnsubscribe)|Where-Object {$_.id -eq $forumTopic.id -and !$_.subscribed})){throw 'Unsubscribe did not clear the requesting account subscription.'}
+    Write-Output 'PASS forum subscription ownership isolation between accounts'
     $forumReport=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/reports') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='fixture report'}|ConvertTo-Json)
     Assert-Status $forumReport 202 'Forum report submission'
     $forumReportId=($forumReport.Content|ConvertFrom-Json).id
@@ -233,5 +251,5 @@ finally {
     if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
     try {Invoke-Sql "DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
-    Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute -ErrorAction SilentlyContinue
+    Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute,Env:AuthenticationRateLimit__RequestsPerMinute -ErrorAction SilentlyContinue
 }

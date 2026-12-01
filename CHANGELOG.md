@@ -1,3 +1,7 @@
+## 0.5.0 Beta candidate · 2026-12-01 · API ownership regression coverage
+
+- Added and passed isolated API regression cases for cross-account Nexus message edit/delete denial and per-account forum subscription isolation. Raised the general request limit in the test harness so the expanded full suite can finish while retaining the separate authentication throttle check. Production was not used. Full 0.5.0 acceptance remains in progress.
+
 ## 0.5.0 Beta candidate · 2026-12-01 · Password reset usability
 
 - Added accessible show/hide control and local password-length guidance to the web reset page. Its minimum now matches API validation at 8 characters (maximum 256); the hint compares JavaScript UTF-16 length with the server's .NET length rule and sends nothing to a service.
@@ -14,7 +18,7 @@
 - Website candidate SHA-256: `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; the download manifest has 12 chunks matching the archive size and hash.
 - Five website regression checks and the Desktop smoke suite pass. This remains a Beta candidate; full 0.5.0 audit and acceptance are still in progress.
 
-## 2026-12-01 · Portable package symbol cleanup · 0.5.0 local candidate
+## 2026-12-01 · Portable package symbol cleanup · 0.5.0 Beta candidate
 
 - The Windows portable packager excludes PDB diagnostic symbols from packaged components and verifies the finished ZIP contains none. Local source/build symbols remain available for debugging.
 - The current overhaul candidate was rebuilt with 778 ZIP entries and zero `.pdb` files (SHA-256 `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA`). Website candidate SHA-256 `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; server preparation SHA-256 `DB71BDAF2EAE56A6CA9930290F9973E3BDD8197896D1054AE89F7C9A79D623E1`.
