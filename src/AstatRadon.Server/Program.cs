@@ -946,10 +946,10 @@ app.MapGet("/confirm", (HttpContext ctx) => {
     return Results.Content("""
         <!doctype html><html lang="ru"><meta charset="utf-8"><title>AstatRadon</title>
         <h1>Подтверждение почты AstatRadon</h1><label>Код из письма <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label><button>Подтвердить адрес</button><p></p>
-        <script>const token=location.hash.slice(1);history.replaceState(null,"",location.pathname);
-        document.querySelector("button").onclick=async()=>{const r=await fetch("/auth/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,code:document.getElementById("code").value})});document.querySelector("p").textContent=r.ok?"Почта подтверждена. Вернитесь в приложение.":"Ссылка недействительна или истекла.";};</script></html>
+        <script src="/confirm.js" defer></script></html>
         ""","text/html; charset=utf-8");
 });
+app.MapGet("/confirm.js", () => Results.Content(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"wwwroot","confirm.js")),"text/javascript; charset=utf-8"));
 app.MapPost("/auth/confirm", async (Confirmation r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     if (r.Token?.Length != 43) return Results.BadRequest();
