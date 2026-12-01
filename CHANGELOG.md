@@ -1,3 +1,7 @@
+## 2026-12-02 · Server Control Center stylesheet parity · 0.5.0 overhaul
+
+- Synced the server-packaged `/control/control.css` with the native form styling used by the static website, so an API bundle built from current source will keep the same control palette and focus indicators. This is source-only; the production API was not deployed.
+
 ## 2026-12-02 · Control Center form controls · 0.5.0 overhaul
 
 - Applied the dark platform palette to native inputs, selects, textareas, options, and keyboard focus rings, including controls created dynamically by admin views.
