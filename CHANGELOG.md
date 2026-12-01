@@ -1,3 +1,7 @@
+## 0.5.0 Beta candidate · 2026-12-01 · API ownership regression coverage
+
+- Added isolated two-account regression cases for denied cross-account Nexus message edits/deletes and forum subscription ownership. Execution is pending restoration of the local test PostgreSQL credential file; production was not used. Full 0.5.0 acceptance remains in progress.
+
 ## 0.5.0 Beta candidate · 2026-12-01 · Password reset usability
 
 - Added accessible show/hide control and local password-length guidance to the web reset page. Its minimum now matches API validation at 8 characters (maximum 256); the hint compares JavaScript UTF-16 length with the server's .NET length rule and sends nothing to a service.
