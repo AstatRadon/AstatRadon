@@ -1,3 +1,8 @@
+# 2026-12-01 · Website candidate r2 · 0.5.0
+
+- Published Website candidate SHA-256 `1746D911984524835806A9FAA9100ED92E9BDD289DECEE183484B4AAEA2DE919`; 65 site-file hashes verified before activation at `/srv/astatradon/releases/site-20261201-reset-localization-r2`. The reset page uses deferred Russian localization. Site-only rollback snapshot and Nginx config are checksummed under `/srv/astatradon/backups/site-deploy-20261201-localization2`.
+- Five website regression checks and public HTTPS checks passed, including all eight Desktop archive chunks. Desktop candidate SHA-256 remains `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`. API, database, Nginx configuration, and production environment were not changed.
+
 # 2026-12-01 · Reset localization load order · 0.5.0
 
 - Marked the shared reset-page localization script `defer` so it runs after the browser creates `document.body`. The final site release verifies all 65 candidate file hashes and passes HTTPS checks; site-only rollback snapshots are retained. Production API, database, Nginx configuration, and environment were not changed.
