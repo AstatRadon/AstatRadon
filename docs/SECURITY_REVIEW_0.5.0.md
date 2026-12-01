@@ -17,3 +17,8 @@ The integration harness raises its general request budget for the larger suite a
 ## Remaining scope
 
 These checks cover four specific ownership cases. They do not prove every authenticated role boundary or object IDOR path. Full route-by-route authorization review, production proxy configuration review, dependency assessment, penetration testing, TPM-backed runtime validation, and 0.5.0 acceptance remain open.
+
+
+## Production MFA configuration gate
+
+- A read-only check on 2026-12-01 confirmed the active production API service does not have `Security__TotpEncryptionKey` configured. No key material was read or disclosed, and production configuration was not changed. MFA remains fail-closed until secure provisioning and backup/restore are verified.
