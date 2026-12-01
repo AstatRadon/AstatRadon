@@ -1,3 +1,7 @@
+# 2026-12-01 · Reset page localization · 0.5.0
+
+- The public password-reset page now loads the shared Russian localization resource. The page inventory regression guard tracks all 15 website entry points, and the five existing website checks pass. The rebuilt static candidate was published with a backup and verified over HTTPS; API, Nginx configuration, environment, and PostgreSQL were not changed.
+
 # 2026-12-01 · Production MFA release gate · 0.5.0
 
 - A read-only check confirmed the active production API service has no `Security__TotpEncryptionKey`; no secret contents were exposed and no production configuration was changed. Production MFA remains fail-closed until secure provisioning and backup/restore verification.
