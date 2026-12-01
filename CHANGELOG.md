@@ -1,3 +1,7 @@
+## 2026-12-01 · Production static-site security headers · 0.5.0 overhaul
+
+- Read-only review found static pages bypassed the API security middleware. Updated the active TLS virtual host to send one-year HSTS, `nosniff`, frame denial, `no-referrer`, a restrictive Permissions Policy and CSP for static responses. The CSP permits same-origin connections and blob workers used by the local regex tool. Nginx configuration test passed and was reloaded; homepage and Workspace return 200 with all six headers, and `/api/health` remains ready. API, environment, database, TLS certificate configuration and static assets were unchanged. Root-only rollback copy: `/root/astatradon-nginx-pre-security-headers-d2f3c398f05a.conf`.
+
 ## 2026-12-01 · Desktop owner-settings localization · 0.5.0 Beta candidate
 
 - Localized the owner-only prompts for editing support email, GitHub URL, official site URL, and platform name. Forum-report closure now writes a Russian audit reason. Added a smoke regression check.
