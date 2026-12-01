@@ -1,3 +1,8 @@
+## 2026-12-02 · CISA KEV upstream cache · 0.5.0 overhaul
+
+- The public `/intel/kev` route now normalizes and caches one bounded CISA catalog for 15 minutes, then applies each search locally. This avoids refetching the full upstream feed for each distinct query and prevents unbounded per-query cache entries.
+- Added deterministic ServerChecks coverage for projection, case-insensitive filtering, source labeling, and newest-first ordering. The production API has not been deployed; this is a repository candidate pending the broader release gates.
+
 ## 2026-12-01 · External intelligence test resilience · 0.5.0 overhaul
 
 - The isolated Community API integration suite now reports temporary upstream 429/502/503/504 responses as degraded checks while contract-checking successful 200 responses. It never substitutes fixture data. The full suite then passed with live RIPE IP, RIPE ASN and RDAP responses; post-run verification found no generated accounts or fixture announcements.

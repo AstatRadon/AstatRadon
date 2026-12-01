@@ -661,25 +661,23 @@ app.MapGet("/intel/cve",async(string? q,IMemoryCache cache,IHttpClientFactory cl
 });
 app.MapGet("/intel/kev",async(string? q,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
-    var query=(q??"").Trim();if(query.Length>120||query.Any(char.IsControl))return Results.BadRequest(new{message="Search query must be at most 120 characters."});var key="cisa:kev:"+(query.Length==0?"latest":query.ToUpperInvariant());if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
+    var query=(q??"").Trim();if(query.Length>120||query.Any(char.IsControl))return Results.BadRequest(new{message="Search query must be at most 120 characters."});
+    const string catalogKey="cisa:kev:catalog:v1";
     try
     {
-        using var response=await clients.CreateClient("CisaKev").GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",HttpCompletionOption.ResponseHeadersRead,ct);
-        if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==System.Net.HttpStatusCode.TooManyRequests?429:503);
-        var body=await ReadBoundedResponseAsync(response.Content,5_000_000,ct);if(body is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=32});
-        if(!json.RootElement.TryGetProperty("vulnerabilities",out var records)||records.ValueKind!=JsonValueKind.Array)return Results.StatusCode(502);
-        var results=records.EnumerateArray().Select(item=>new
+        if(!cache.TryGetValue<JsonElement>(catalogKey,out var catalog))
         {
-            id=Read(item,"cveID"),vendor=Read(item,"vendorProject"),product=Read(item,"product"),
-            vulnerability=Read(item,"vulnerabilityName"),published=Read(item,"dateAdded"),
-            description=Read(item,"shortDescription"),dueDate=Read(item,"dueDate"),
-            ransomware=Read(item,"knownRansomwareCampaignUse"),source="CISA KEV"
-        }).Where(x=>!string.IsNullOrWhiteSpace(x.id)).Where(x=>query.Length==0||new[]{x.id,x.vendor,x.product,x.vulnerability,x.description}.Any(value=>value?.Contains(query,StringComparison.OrdinalIgnoreCase)==true)).OrderByDescending(x=>x.published).Take(30).ToArray();
-        var payload=JsonSerializer.SerializeToElement(new{source="CISA Known Exploited Vulnerabilities Catalog",updatedAt=DateTimeOffset.UtcNow,results});
-        cache.Set(key,payload,new MemoryCacheEntryOptions{AbsoluteExpirationRelativeToNow=TimeSpan.FromHours(1),Size=1});return Results.Ok(payload);
+            using var response=await clients.CreateClient("CisaKev").GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",HttpCompletionOption.ResponseHeadersRead,ct);
+            if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==System.Net.HttpStatusCode.TooManyRequests?429:503);
+            var body=await ReadBoundedResponseAsync(response.Content,5_000_000,ct);if(body is null)return Results.StatusCode(502);
+            using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=32});
+            if(!json.RootElement.TryGetProperty("vulnerabilities",out var records)||records.ValueKind!=JsonValueKind.Array)return Results.StatusCode(502);
+            catalog=KnownExploitedVulnerabilities.NormalizeCatalog(json.RootElement);
+            cache.Set(catalogKey,catalog,TimeSpan.FromMinutes(15));
+        }
+        return Results.Ok(KnownExploitedVulnerabilities.Filter(catalog,query,DateTimeOffset.UtcNow));
     }
     catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
-    static string? Read(JsonElement item,string name)=>item.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?value.GetString():null;
 });app.MapMethods("/intel/certificates",["GET","POST"],async(HttpContext context,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
     JsonElement? lookupBody=null;
