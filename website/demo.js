@@ -1,6 +1,6 @@
 const preview = document.querySelector('#appPreview');
 const panel = document.querySelector('#demoPanel');
-const location = document.querySelector('#demoLocation');
+const demoLocation = document.querySelector('#demoLocation');
 
 const examples = Object.freeze({
   workspace: {
@@ -84,7 +84,7 @@ function renderCards(items) {
 
 function renderStaticView(key) {
   const view = examples[key];
-  location.textContent = `ASTATRADON / ${view.label}`;
+  demoLocation.textContent = `ASTATRADON / ${view.label}`;
   panel.replaceChildren(
     element('span', 'demoFlag', 'ДЕМО · ПРИМЕР'),
     element('h3', '', view.title),
@@ -94,7 +94,7 @@ function renderStaticView(key) {
 }
 
 function renderArsenal() {
-  location.textContent = 'ASTATRADON / ARSENAL';
+  demoLocation.textContent = 'ASTATRADON / ARSENAL';
   const container = element('div', 'demoPanel');
   container.append(
     element('span', 'demoFlag', 'ЛОКАЛЬНЫЙ ПРИМЕР · БЕЗ СЕТЕВОГО ЗАПРОСА'),
