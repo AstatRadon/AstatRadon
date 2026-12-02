@@ -72,13 +72,17 @@ Check(catalogLabels.Length >= 50 && catalogLabels.All(translatedLabels.Contains)
 Check(desktopSource.Contains("var catalogHost = new Grid { ColumnSpacing = 12, RowSpacing = 12 }", StringComparison.Ordinal) &&
       desktopSource.Contains("catalogHost.ActualWidth < 620", StringComparison.Ordinal) &&
       desktopSource.Contains("categoriesBar.Children.Add(tab)", StringComparison.Ordinal) &&
+      desktopSource.Contains("AutomationProperties.SetName(previousCategoryButton, \"Прокрутить категории влево\")", StringComparison.Ordinal) &&
+      desktopSource.Contains("AutomationProperties.SetName(nextCategoryButton, \"Прокрутить категории вправо\")", StringComparison.Ordinal) &&
+      desktopSource.Contains("HorizontalScrollMode = ScrollMode.Enabled", StringComparison.Ordinal) &&
+      desktopSource.Contains("categoryScroller.ChangeView", StringComparison.Ordinal) &&
       desktopSource.Contains("cardContent.Children.Add(actions)", StringComparison.Ordinal) &&
       desktopSource.Contains("ToolTipService.SetToolTip(info", StringComparison.Ordinal) &&
       desktopSource.Contains("Сетевой запрос. Передаются только данные", StringComparison.Ordinal) &&
       desktopSource.Contains("Перед запуском нужно подтвердить владение целью", StringComparison.Ordinal) &&
       desktopSource.Contains("var category = new ComboBox { Visibility = Visibility.Collapsed", StringComparison.Ordinal) &&
       desktopSource.Contains("var tool = new ComboBox { Visibility = Visibility.Collapsed", StringComparison.Ordinal),
-    "Desktop Arsenal uses responsive visual cards, Russian categories, per-tool details, and explicit network-permission guidance");
+    "Desktop Arsenal uses responsive visual cards, scrollable accessible category controls, Russian labels, per-tool details, and explicit network-permission guidance");
 
 Check(desktopSource.Contains("private async Task OpenGlobalSearchAsync()", StringComparison.Ordinal) &&
       desktopSource.Contains("private async Task<(List<GlobalSearchHit> Hits, List<string> Failures)> SearchGlobalSourcesAsync", StringComparison.Ordinal) &&

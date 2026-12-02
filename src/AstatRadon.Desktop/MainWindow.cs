@@ -2067,7 +2067,20 @@ public sealed class MainWindow : Window
         }
         var categoriesBar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         foreach (var tab in categoryTabs.Values) categoriesBar.Children.Add(tab);
-        body.Children.Add(new ScrollViewer { Content = categoriesBar, Height = 44, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        var categoryScroller = new ScrollViewer { Content = categoriesBar, Height = 44, HorizontalScrollMode = ScrollMode.Enabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        var previousCategoryButton = Button("‹", () => categoryScroller.ChangeView(Math.Max(0, categoryScroller.HorizontalOffset - 240), null, null));
+        var nextCategoryButton = Button("›", () => categoryScroller.ChangeView(Math.Min(Math.Max(0, categoryScroller.ExtentWidth - categoryScroller.ViewportWidth), categoryScroller.HorizontalOffset + 240), null, null));
+        AutomationProperties.SetName(previousCategoryButton, "Прокрутить категории влево");
+        AutomationProperties.SetName(nextCategoryButton, "Прокрутить категории вправо");
+        ToolTipService.SetToolTip(previousCategoryButton, "Прокрутить категории влево");
+        ToolTipService.SetToolTip(nextCategoryButton, "Прокрутить категории вправо");
+        var categoryNavigation = new Grid { ColumnSpacing = 6, Height = 44 };
+        categoryNavigation.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        categoryNavigation.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        categoryNavigation.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(previousCategoryButton, 0); Grid.SetColumn(categoryScroller, 1); Grid.SetColumn(nextCategoryButton, 2);
+        categoryNavigation.Children.Add(previousCategoryButton); categoryNavigation.Children.Add(categoryScroller); categoryNavigation.Children.Add(nextCategoryButton);
+        body.Children.Add(categoryNavigation);
         var filters = new Grid { ColumnSpacing = 10 };
         filters.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         filters.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

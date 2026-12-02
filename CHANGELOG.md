@@ -1,3 +1,8 @@
+## 2026-12-02 · Desktop Arsenal category navigation · 0.5.0 overhaul
+
+- Added always-visible, keyboard-accessible previous/next buttons around the horizontally scrollable category strip. This makes clipped categories discoverable at reduced window widths while retaining direct category selection.
+- Visual verification on the fresh Release build at 1426 px and snapped 960 px confirmed both controls are visible, selecting the right arrow scrolls the category row, and two-column cards remain readable. Desktop Release build completed with 0 warnings/errors; all 25 Desktop Smoke checks passed. The deployed Website has no corresponding source change; production Desktop package was not replaced.
+
 ## 2026-12-02 · Web Workspace Arsenal discovery · 0.5.0 overhaul
 
 - Fixed duplicate renderer/runner declarations and the pre-catalog render call that stopped Workspace JavaScript before its catalog initialized.

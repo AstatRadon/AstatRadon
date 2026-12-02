@@ -3,6 +3,12 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Arsenal category navigation at narrow widths
+
+- Visual inspection found that the Arsenal category row clipped offscreen tabs without a visible cue. Added explicit previous/next buttons with Russian accessibility names and enabled horizontal scrolling; the controls scroll the existing category strip without changing category IDs or tool behavior.
+- Checked the fresh Release build in guest mode at 1426 px and snapped 960 px. Both arrows remained visible, the right arrow moved the row, the full category set remained reachable, and the two-column cards stayed readable. The Desktop Release build completed with 0 warnings/errors, all 25 Desktop Smoke checks passed, and `git diff --check` passed.
+- This change only affects Desktop source; no website asset changed. Production Desktop package publication remains pending the server's previously measured free-space constraint.
+
 ## 2026-12-02 — Desktop Arsenal visual cards
 
 - Replaced visible category and tool dropdowns with a horizontally scrollable Russian category row and responsive tool cards. Each card includes availability, a localized description, favorite toggle, launch action, and a details dialog that explains local versus network processing, required API keys, and authorization prompts.
