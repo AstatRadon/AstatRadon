@@ -16,9 +16,9 @@ internal static class CommunityEndpoints
     private static readonly string[] LegacyForumCategories = ["Research", "Questions", "Tools", "Security", "Community"];
     private static readonly IReadOnlyDictionary<string,(int Answer,string? Achievement)> Courses = new Dictionary<string,(int,string?)>(StringComparer.Ordinal)
     {
-        ["osint-fundamentals"]=(1,"investigator"), ["ethical-hacking"]=(1,null), ["digital-forensics"]=(1,null),
+        ["osint-fundamentals"]=(1,"investigator"), ["ethical-hacking"]=(1,"ethical_hacker"), ["digital-forensics"]=(1,"forensics_analyst"),
         ["network-security"]=(0,"network_hunter"), ["web-security"]=(1,"cyber_defender"),
-        ["linux-fundamentals"]=(1,null), ["programming"]=(1,"code_master"), ["ctf-challenges"]=(1,null),
+        ["linux-fundamentals"]=(1,"linux_operator"), ["programming"]=(1,"code_master"), ["ctf-challenges"]=(1,"ctf_student"),
         ["digital-privacy"]=(1,"digital_ghost")
     };
     private static readonly IReadOnlyDictionary<string,(string Answer,string Difficulty,int Xp)> CtfChallenges = new Dictionary<string,(string,string,int)>(StringComparer.Ordinal)
@@ -27,23 +27,99 @@ internal static class CommunityEndpoints
         ["lab-evidence-sha256"]=("7C14DC8C50F0ECD91F49F037DFBF50101FAB322866029A3D4E49E3A655E6BA3B","Medium",250),
         ["lab-auth-pattern"]=("password-spray","Hard",500)
     };
-    private static readonly IReadOnlyDictionary<string,(string Title,string Description,string Rarity)> AchievementCatalog = new Dictionary<string,(string,string,string)>(StringComparer.Ordinal)
-    {
-        ["first_trace"]=("First Trace","Первый завершённый учебный модуль.","Common"),
-        ["network_hunter"]=("Network Hunter","Завершён курс сетевой безопасности.","Rare"),
-        ["code_master"]=("Code Master","Завершён курс безопасного программирования.","Rare"),
-        ["cyber_defender"]=("Cyber Defender","Завершён курс веб-безопасности.","Epic"),
-        ["digital_ghost"]=("Digital Ghost","Завершён курс защиты системы и приватности.","Epic"),
-        ["early_access"]=("Early Access","Раннее участие подтверждено владельцем.","Rare"),
-        ["bug_hunter"]=("Bug Hunter","Полезный отчёт об ошибке подтверждён владельцем.","Epic"),
-        ["investigator"]=("Investigator","Завершён курс основ OSINT.","Rare"),
-        ["astat_veteran"]=("ASTAT Veteran","Год подтверждённого участия в платформе.","Legendary"),
-        ["founder"]=("Founder","Подтверждённый аккаунт владельца платформы.","Legendary")
-    };
+    private static readonly DateTimeOffset CurrentSeasonStart = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset CurrentSeasonEnd = new(2027, 2, 1, 0, 0, 0, TimeSpan.Zero);
 
+    private static async Task<Dictionary<(AchievementMetric Metric, string? Filter), long>?> ReadAchievementMetricsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid account, CancellationToken ct)
+    {
+        var metrics = new Dictionary<(AchievementMetric, string?), long>();
+        await using (var command = new NpgsqlCommand("SELECT floor(EXTRACT(EPOCH FROM (now()-created_at))/86400)::bigint,xp FROM astatradon.accounts WHERE id=$1 AND confirmed AND deleted_at IS NULL", connection, transaction))
+        {
+            command.Parameters.AddWithValue(account);
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            if (!await reader.ReadAsync(ct)) return null;
+            metrics[(AchievementMetric.AccountAgeDays, null)] = reader.GetInt64(0);
+            metrics[(AchievementMetric.TotalXp, null)] = reader.GetInt64(1);
+        }
+        await using (var command = new NpgsqlCommand("SELECT count(*) FROM astatradon.academy_completions WHERE account=$1", connection, transaction))
+        {
+            command.Parameters.AddWithValue(account);
+            metrics[(AchievementMetric.AcademyCourseCount, null)] = (long)(await command.ExecuteScalarAsync(ct) ?? 0L);
+        }
+        await using (var command = new NpgsqlCommand("SELECT course FROM astatradon.academy_completions WHERE account=$1", connection, transaction))
+        {
+            command.Parameters.AddWithValue(account);
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) metrics[(AchievementMetric.AcademyCourse, reader.GetString(0))] = 1;
+        }
+        await using (var command = new NpgsqlCommand("SELECT challenge,difficulty FROM astatradon.academy_ctf_completions WHERE account=$1", connection, transaction))
+        {
+            command.Parameters.AddWithValue(account);
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            var total = 0L;
+            var difficultyCounts = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            while (await reader.ReadAsync(ct))
+            {
+                total++;
+                metrics[(AchievementMetric.CtfChallenge, reader.GetString(0))] = 1;
+                var difficulty = reader.GetString(1);
+                difficultyCounts[difficulty] = difficultyCounts.GetValueOrDefault(difficulty) + 1;
+            }
+            metrics[(AchievementMetric.CtfCount, null)] = total;
+            foreach (var item in difficultyCounts) metrics[(AchievementMetric.CtfDifficulty, item.Key)] = item.Value;
+        }
+        await using (var command = new NpgsqlCommand("SELECT t.category,count(v.account) FILTER (WHERE v.helpful AND v.account<>$1),count(DISTINCT t.id) FILTER (WHERE v.helpful AND v.account<>$1) FROM astatradon.forum_topics t LEFT JOIN astatradon.forum_votes v ON v.topic=t.id WHERE t.author=$1 AND t.deleted_at IS NULL GROUP BY t.category", connection, transaction))
+        {
+            command.Parameters.AddWithValue(account);
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            var total = 0L;
+            var categories = 0L;
+            while (await reader.ReadAsync(ct))
+            {
+                var votes = reader.GetInt64(1);
+                var topics = reader.GetInt64(2);
+                total += votes;
+                if (topics > 0) categories++;
+                metrics[(AchievementMetric.HelpfulTopicsByCategory, reader.GetString(0))] = topics;
+            }
+            metrics[(AchievementMetric.HelpfulVotesReceived, null)] = total;
+            metrics[(AchievementMetric.MultiTopicHelper, null)] = categories;
+        }
+        await using (var command = new NpgsqlCommand("SELECT CASE WHEN display_name IS NOT NULL AND btrim(display_name)<>'' THEN 1 ELSE 0 END + CASE WHEN about IS NOT NULL AND btrim(about)<>'' THEN 1 ELSE 0 END + CASE WHEN specialization IS NOT NULL AND btrim(specialization)<>'' THEN 1 ELSE 0 END + CASE WHEN skills<>'[]'::jsonb THEN 1 ELSE 0 END + CASE WHEN languages<>'[]'::jsonb THEN 1 ELSE 0 END + CASE WHEN operating_systems<>'[]'::jsonb THEN 1 ELSE 0 END + CASE WHEN interests<>'[]'::jsonb THEN 1 ELSE 0 END + CASE WHEN github_url IS NOT NULL AND btrim(github_url)<>'' THEN 1 ELSE 0 END + CASE WHEN experience IS NOT NULL AND btrim(experience)<>'' THEN 1 ELSE 0 END + CASE WHEN avatar_data IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN banner_data IS NOT NULL THEN 1 ELSE 0 END FROM astatradon.profiles WHERE account=$1", connection, transaction))
+        {
+            command.Parameters.AddWithValue(account);
+            metrics[(AchievementMetric.ProfileFields, null)] = Convert.ToInt64(await command.ExecuteScalarAsync(ct) ?? 0);
+        }
+        await using (var command = new NpgsqlCommand("SELECT COALESCE(sum(amount),0) FROM astatradon.xp_events WHERE account=$1 AND created_at >= $2 AND created_at < $3", connection, transaction))
+        {
+            command.Parameters.AddWithValue(account);
+            command.Parameters.AddWithValue(CurrentSeasonStart);
+            command.Parameters.AddWithValue(CurrentSeasonEnd);
+            metrics[(AchievementMetric.SeasonalXp, null)] = (long)(await command.ExecuteScalarAsync(ct) ?? 0L);
+        }
+        metrics[(AchievementMetric.FieldReady, null)] =
+            metrics.GetValueOrDefault((AchievementMetric.AcademyCourseCount, null)) >= 9 &&
+            metrics.GetValueOrDefault((AchievementMetric.CtfCount, null)) >= 3 ? 1 : 0;
+        return metrics;
+    }
     public static void Map(WebApplication app, NpgsqlDataSource? db, Guid? ownerAccountId)
     {
-        app.MapGet("/achievements/catalog", () => Results.Ok(AchievementCatalog.Select(item => new { code = item.Key, title = item.Value.Title, description = item.Value.Description, rarity = item.Value.Rarity }).ToArray()));
+        app.MapGet("/achievements/catalog", () => Results.Ok(AchievementDefinitions.All.Select((item,index) => new
+        {
+            code = item.Hidden ? $"hidden_{index + 1}" : item.Code,
+            title = item.Hidden ? "Скрытое достижение" : item.Title,
+            description = item.Hidden ? "Условие пока не раскрывается." : item.Description,
+            category = item.Category,
+            rarity = item.Rarity,
+            icon = item.Hidden ? "hidden" : item.Icon,
+            criteria = item.Hidden ? null : item.Criteria,
+            hidden = item.Hidden,
+            limited = item.Limited,
+            scope = "ServerVerified",
+            availableFrom = item.AvailableFrom,
+            availableUntil = item.AvailableUntil
+        }).ToArray()));
         app.MapGet("/academy/catalog", async (HttpContext ctx,CancellationToken ct) =>
         {
             if (db is null) return Results.StatusCode(503);
@@ -444,7 +520,7 @@ internal static class CommunityEndpoints
                 if(ownerAccountId==profileId&&rd.GetString(2)=="Owner")achievements.Add(("founder",new DateTimeOffset(createdAt.ToUniversalTime())));
                 if(createdAt<=DateTime.UtcNow.AddDays(-365))achievements.Add(("astat_veteran",new DateTimeOffset(createdAt.ToUniversalTime()).AddDays(365)));
             }
-            var publicAchievements=achievements.Where(b=>AchievementCatalog.ContainsKey(b.Code)).GroupBy(b=>b.Code,StringComparer.Ordinal).Select(g=>g.First()).OrderBy(b=>b.EarnedAt).Select(b=>new{code=b.Code,title=AchievementCatalog[b.Code].Title,description=AchievementCatalog[b.Code].Description,rarity=AchievementCatalog[b.Code].Rarity,earnedAt=b.EarnedAt}).ToArray();
+            var publicAchievements=achievements.Where(b=>AchievementDefinitions.ByCode.ContainsKey(b.Code)).GroupBy(b=>b.Code,StringComparer.Ordinal).Select(g=>g.First()).OrderBy(b=>b.EarnedAt).Select(g=>{var definition=AchievementDefinitions.ByCode[g.Code];return new{code=g.Code,title=definition.Title,description=definition.Description,category=definition.Category,icon=definition.Icon,rarity=definition.Rarity,earnedAt=g.EarnedAt};}).ToArray();
             var publicXp=show("achievements")?rd.GetInt64(16):(long?)null;var publicLevel=publicXp is long value?1+(int)(value/100):(int?)null;
             var publicName=rd.GetString(0);var astatId=rd.GetInt64(1);var role=rd.GetString(2);var displayName=rd.IsDBNull(4)?null:rd.GetString(4);
             var about=optional(5,"about");var specialization=optional(6,"specialization");var skills=json(7,"skills");var languages=json(8,"languages");var systems=json(9,"operatingSystems");var interests=json(10,"interests");var github=optional(11,"github");var experience=optional(12,"experience");var avatar=show("avatar")&&!rd.IsDBNull(13)?rd.GetString(13):null;var banner=show("banner")&&!rd.IsDBNull(15)?rd.GetString(15):null;
@@ -679,12 +755,52 @@ internal static class CommunityEndpoints
             {cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))awards[rd.GetString(0)]=rd.GetFieldValue<DateTimeOffset>(1);}
             if(ownerAccountId==actor.Value.Id&&actor.Value.Role=="Owner")awards.TryAdd("founder",joined);
             if(joined<=DateTimeOffset.UtcNow.AddDays(-365))awards.TryAdd("astat_veteran",joined.AddDays(365));
-            var badges=awards.Where(x=>AchievementCatalog.ContainsKey(x.Key)).Select(x=>new{code=x.Key,title=AchievementCatalog[x.Key].Title,description=AchievementCatalog[x.Key].Description,rarity=AchievementCatalog[x.Key].Rarity,earnedAt=x.Value}).OrderBy(x=>x.earnedAt).ToArray();
+            var badges=awards.Where(x=>AchievementDefinitions.ByCode.ContainsKey(x.Key)).Select(x=>{var definition=AchievementDefinitions.ByCode[x.Key];return new{code=x.Key,title=definition.Title,description=definition.Description,category=definition.Category,icon=definition.Icon,rarity=definition.Rarity,earnedAt=x.Value};}).OrderBy(x=>x.earnedAt).ToArray();
             var completions=new List<object>();
             await using(var cmd=db.CreateCommand("SELECT course,score,completed_at FROM astatradon.academy_completions WHERE account=$1 ORDER BY completed_at"))
             {cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))completions.Add(new{courseId=rd.GetString(0),score=rd.GetInt32(1),completedAt=rd.GetFieldValue<DateTimeOffset>(2)});}
             var ctfCompletions=new List<string>();await using(var cmd=db.CreateCommand("SELECT challenge FROM astatradon.academy_ctf_completions WHERE account=$1 ORDER BY completed_at")){cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))ctfCompletions.Add(rd.GetString(0));}
             var level=LevelForXp(xp);return Results.Ok(new{xp,level,rank=RankForLevel(level),xpToNextLevel=100-(xp%100),achievements=badges,completions,ctfCompletions});
+        });
+        app.MapGet("/account/achievements/progress", async (HttpContext ctx,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            var metrics=await ReadAchievementMetricsAsync(connection,tx,actor.Value.Id,ct);if(metrics is null)return Results.NotFound();
+            var earned=new Dictionary<string,DateTimeOffset>(StringComparer.Ordinal);
+            await using(var cmd=new NpgsqlCommand("SELECT code,earned_at FROM astatradon.achievements WHERE account=$1",connection,tx))
+            {cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))earned[rd.GetString(0)]=rd.GetFieldValue<DateTimeOffset>(1);}
+            var isOwner=IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId);
+            DateTimeOffset? founderEarnedAt=null;
+            if(isOwner){await using var joined=new NpgsqlCommand("SELECT created_at FROM astatradon.accounts WHERE id=$1",connection,tx);joined.Parameters.AddWithValue(actor.Value.Id);await using var joinedReader=await joined.ExecuteReaderAsync(ct);if(await joinedReader.ReadAsync(ct))founderEarnedAt=joinedReader.GetFieldValue<DateTimeOffset>(0);}
+            var now=DateTimeOffset.UtcNow;
+            var rows=AchievementDefinitions.All.Select((definition,index)=>
+            {
+                var founderAward=definition.Code=="founder"&&isOwner;
+                var hasEarned=founderAward||earned.TryGetValue(definition.Code,out _);
+                var hidden=definition.Hidden&&!hasEarned;
+                var value=definition.Metric is AchievementMetric metric?metrics.GetValueOrDefault((metric,definition.Filter)):0;
+                DateTimeOffset? earnedAt=earned.TryGetValue(definition.Code,out var earnedDate)?earnedDate:founderAward?founderEarnedAt:null;
+                var available=(definition.AvailableFrom is null||now>=definition.AvailableFrom)&&(definition.AvailableUntil is null||now<definition.AvailableUntil);
+                return new{code=definition.Hidden?$"hidden_{index+1}":definition.Code,title=hidden?"Скрытое достижение":definition.Title,description=hidden?"Условие пока не раскрывается.":definition.Description,category=definition.Category,rarity=definition.Rarity,icon=hidden?"hidden":definition.Icon,criteria=hidden?null:definition.Criteria,scope="ServerVerified",manual=definition.Manual,hidden=definition.Hidden,limited=definition.Limited,available,earned=hasEarned,earnedAt,progress=hidden||definition.Manual?null:(long?)Math.Min(value,definition.Target),target=hidden||definition.Manual?null:(long?)definition.Target,percent=hidden||definition.Manual||definition.Target<=0?null:(int?)Math.Clamp(value*100/definition.Target,0,100)};
+            }).ToArray();
+            await tx.CommitAsync(ct);return Results.Ok(rows);
+        });
+        app.MapPost("/account/achievements/evaluate", async (HttpContext ctx,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            var metrics=await ReadAchievementMetricsAsync(connection,tx,actor.Value.Id,ct);if(metrics is null)return Results.NotFound();
+            var now=DateTimeOffset.UtcNow;var awarded=new List<string>();
+            foreach(var definition in AchievementDefinitions.All.Where(x=>!x.Manual&&x.Metric is not null&&x.Target>0))
+            {
+                if(definition.AvailableFrom is not null&&now<definition.AvailableFrom||definition.AvailableUntil is not null&&now>=definition.AvailableUntil)continue;
+                if(metrics.GetValueOrDefault((definition.Metric!.Value,definition.Filter))<definition.Target)continue;
+                await using var cmd=new NpgsqlCommand("INSERT INTO astatradon.achievements(account,code,reason) VALUES($1,$2,$3) ON CONFLICT(account,code) DO NOTHING RETURNING code",connection,tx);
+                cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(definition.Code);cmd.Parameters.AddWithValue("Verified criteria: "+definition.Code);
+                if(await cmd.ExecuteScalarAsync(ct) is string code)awarded.Add(code);
+            }
+            await tx.CommitAsync(ct);return Results.Ok(new{awarded,checkedAt=now});
         });
         app.MapGet("/account/progression/history",async(HttpContext ctx,CancellationToken ct)=>
         {
@@ -739,7 +855,7 @@ internal static class CommunityEndpoints
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(!IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId))return Results.StatusCode(StatusCodes.Status403Forbidden);
-            if(request.Code is not("early_access" or "bug_hunter")||request.Reason is null||request.Reason.Trim().Length is <3 or >500)return Results.BadRequest();
+            if(request.Code is null||!AchievementDefinitions.ByCode.TryGetValue(request.Code,out var manualAchievement)||!manualAchievement.Manual||request.Code=="founder"||request.Reason is null||request.Reason.Trim().Length is <3 or >500)return Results.BadRequest();
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
             await using var award=new NpgsqlCommand("INSERT INTO astatradon.achievements(account,code,actor,reason) SELECT $1,$2,$3,$4 WHERE EXISTS(SELECT 1 FROM astatradon.accounts WHERE id=$1 AND confirmed AND deleted_at IS NULL) ON CONFLICT DO NOTHING RETURNING code",connection,tx);
             award.Parameters.AddWithValue(target);award.Parameters.AddWithValue(request.Code);award.Parameters.AddWithValue(actor.Value.Id);award.Parameters.AddWithValue(request.Reason.Trim());
@@ -816,7 +932,7 @@ internal static class CommunityEndpoints
                 }
                 foreach(var answer in answers.EnumerateArray())if(answer.ValueKind!=JsonValueKind.String||answer.GetString() is not string answerText||answerText.Length is <1 or >300||answerText.Any(char.IsControl))return false;
                 if(!ReadString(course,"title",1,120,out var title)||title.Any(char.IsControl)||!ReadString(course,"level",1,60,out var level)||level.Any(char.IsControl)||!ReadString(course,"summary",1,800,out var summary)||summary.Any(char.IsControl)||!ReadString(course,"q",1,500,out var question)||question.Any(char.IsControl))return false;
-                if(course.TryGetProperty("achievement",out var achievement)&&achievement.ValueKind!=JsonValueKind.Null&&(achievement.ValueKind!=JsonValueKind.String||!AchievementCatalog.ContainsKey(achievement.GetString()??"")))return false;
+                if(course.TryGetProperty("achievement",out var achievement)&&achievement.ValueKind!=JsonValueKind.Null&&(achievement.ValueKind!=JsonValueKind.String||!AchievementDefinitions.ByCode.ContainsKey(achievement.GetString()??"")))return false;
                 count++;
             }
             return Courses.Keys.All(ids.Contains);

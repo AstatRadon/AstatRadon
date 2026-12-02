@@ -1,0 +1,41 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '../..');
+const definitions = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/AchievementDefinitions.cs'), 'utf8');
+const endpoints = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/CommunityEndpoints.cs'), 'utf8');
+const adminHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/control/index.html'), 'utf8');
+const catalogJs = fs.readFileSync(path.join(root, 'website/achievements/achievements.js'), 'utf8');
+const catalogHtml = fs.readFileSync(path.join(root, 'website/achievements/index.html'), 'utf8');
+const profileJs = fs.readFileSync(path.join(root, 'website/profile/profile.js'), 'utf8');
+const profileHtml = fs.readFileSync(path.join(root, 'website/profile/index.html'), 'utf8');
+const profileCss = fs.readFileSync(path.join(root, 'website/profile/profile.css'), 'utf8');
+
+for (const rarity of ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Unique']) {
+  assert.match(definitions, new RegExp(`"${rarity}"`), `server catalog should include ${rarity}`);
+  assert.ok(catalogJs.includes(`${rarity}:`), `website catalog should render ${rarity}`);
+  assert.ok(profileJs.includes(`${rarity}:`), `public profiles should render ${rarity}`);
+}
+assert.match(definitions, /limited:\s*true/);
+assert.match(definitions, /AchievementMetric\.HelpfulVotesReceived/);
+assert.match(definitions, /AchievementMetric\.SeasonalXp/);
+assert.match(endpoints, /hidden_\{index \+ 1\}/, 'unearned hidden awards should receive opaque public identifiers');
+assert.match(endpoints, /achievement_awarded/);
+assert.match(endpoints, /IsOwner\(actor\.Value\.Id,actor\.Value\.Role,ownerAccountId\)/);
+for (const code of ['early_access', 'bug_hunter', 'responsible_disclosure', 'official_partner', 'unique_contribution', 'closed_beta', 'platform_developer']) {
+  assert.ok(adminHtml.includes(`value="${code}"`), `owner award selector should expose ${code}`);
+}
+assert.doesNotMatch(adminHtml, /value="founder"/, 'Founder must remain system assigned');
+assert.match(catalogJs, /item\.limited \|\| item\.available === false/);
+assert.match(catalogHtml, /achievements\.js\?v=20261202-server-progress/);
+assert.match(profileJs, /items\.slice\(0,100\)/, 'profile should show the full 67-entry achievement catalog');
+assert.match(profileJs, /if\(item\.earnedAt\)/, 'public profile should show award dates');
+for (const label of ['Обычное', 'Необычное', 'Редкое', 'Эпическое', 'Легендарное', 'Мифическое', 'Уникальное']) {
+  assert.ok(profileJs.includes(label), `public profiles should localize ${label} rarity`);
+}
+assert.match(profileCss, /achievementBadge\.mythic/);
+assert.match(profileCss, /achievementBadge\.unique/);
+assert.match(profileHtml, /profile\.js\?v=20261202-achievement-catalog/);
+
+console.log('PASS server verified achievement catalog, hidden metadata, owner controls, rarity rendering, and full public profile badges');

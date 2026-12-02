@@ -53,6 +53,11 @@ function Invoke-Sql([string]$Sql) {
     & $psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql | Out-Null
     if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture operation failed.'}
 }
+function Read-Sql([string]$Sql) {
+    $value=& $psql -X -w -A -t -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql
+    if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture query failed.'}
+    return ([string]($value|Select-Object -First 1)).Trim()
+}
 function Assert-Status($Response,[int]$Expected,[string]$Name) {
     if([int]$Response.StatusCode -ne $Expected){throw "$Name returned HTTP $($Response.StatusCode), expected $Expected."}
     Write-Output "PASS $Name ($Expected)"
@@ -277,6 +282,17 @@ try {
     $ticketStatus=Invoke-WebRequest ($base+'account/admin/support/tickets/'+$ticket.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{status='Resolved';priority='Normal'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $ticketStatus 403 'Support status staff-only'
 
+    $achievementCatalog=Invoke-RestMethod ($base+'achievements/catalog') -SkipCertificateCheck
+    $achievementCodes=@($achievementCatalog|ForEach-Object {$_.code})
+    if(@($achievementCatalog).Count -lt 60 -or @($achievementCodes|Select-Object -Unique).Count -ne @($achievementCodes).Count){throw 'Achievement catalog must contain at least 60 unique entries.'}
+    foreach($item in $achievementCatalog){if(!$item.code -or !$item.title -or !$item.category -or !$item.rarity -or !$item.icon -or !$item.scope -or $item.scope -ne 'ServerVerified'){throw 'Achievement catalog entry is missing required metadata or server verification scope.'}}
+    if(@($achievementCatalog|Where-Object {$_.hidden -and ($_.title -ne 'Скрытое достижение' -or $_.description -ne 'Условие пока не раскрывается.' -or $_.criteria -or $_.icon -ne 'hidden' -or $_.code -match 'founder|responsible|partner|contribution|beta|developer')}).Count){throw 'Un-earned hidden achievement metadata was exposed.'}
+    $rarities=@($achievementCatalog|ForEach-Object {$_.rarity}|Select-Object -Unique)
+    if(@($rarities).Count -ne 7 -or @($achievementCatalog|Where-Object {$_.limited}).Count -eq 0){throw 'Achievement catalogue must cover all seven rarities and limited awards.'}
+    Write-Output "PASS achievement catalogue metadata, rarity coverage, and unique count ($(@($achievementCatalog).Count))"
+    $anonymousAchievementProgress=Invoke-WebRequest ($base+'account/achievements/progress') -SkipCertificateCheck -SkipHttpErrorCheck
+    Assert-Status $anonymousAchievementProgress 401 'Achievement progress authentication'
+
     $progress=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
     if($progress.xp -ne 0){throw 'Fixture progression did not start at zero XP.'};Write-Output 'PASS progression read'
     $course=Invoke-RestMethod ($base+'academy/complete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{courseId='osint-fundamentals';answerIndex=1}|ConvertTo-Json)
@@ -299,13 +315,21 @@ try {
     if($ctfHard.xpAdded -ne 500 -or $ctfHard.difficulty -ne 'Hard' -or $ctfHard.level -ne 11 -or $ctfHard.rank -ne 'Operator'){throw 'CTF Hard award or Rank threshold was invalid.'};Write-Output 'PASS CTF Hard award and Rank boundary'
     $finalProgress=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
     if($finalProgress.xp -ne 1000 -or $finalProgress.level -ne 11 -or $finalProgress.rank -ne 'Operator' -or @($finalProgress.ctfCompletions).Count -ne 3 -or @($finalProgress.achievements).Count -ne 3 -or @($finalProgress.completions).Count -ne 2){throw 'Progression did not reflect persisted XP, Rank, CTF, course completions and achievements.'};Write-Output 'PASS synced Rank, CTF, course and achievement state'
+    $evaluated=Invoke-RestMethod ($base+'account/achievements/evaluate') -Method Post -SkipCertificateCheck -Headers $headers
+    $requiredAwards=@('rank_recruit','rank_operator','rank_analyst','ctf_first_flag','ctf_all_labs','ctf_auth_source','ctf_evidence_sha256','ctf_auth_pattern','ctf_difficulty_easy','ctf_difficulty_medium','ctf_difficulty_hard')
+    foreach($code in $requiredAwards){if(@($evaluated.awarded) -notcontains $code){throw "Verified progression/CTF events did not award '$code'."}}
+    $awardRepeat=Invoke-RestMethod ($base+'account/achievements/evaluate') -Method Post -SkipCertificateCheck -Headers $headers
+    if(@($awardRepeat.awarded).Count -ne 0){throw 'Achievement evaluation is not idempotent.'}
+    $achievementProgress=Invoke-RestMethod ($base+'account/achievements/progress') -SkipCertificateCheck -Headers $headers
+    if(@($achievementProgress).Count -ne @($achievementCatalog).Count -or @($achievementProgress|Where-Object {$_.manual -and $_.progress -ne $null}).Count -ne 0 -or @($achievementProgress|Where-Object {$_.code -eq 'ctf_all_labs' -and (!$_.earned -or $_.progress -ne 3 -or $_.target -ne 3 -or $_.percent -ne 100)}).Count -ne 1 -or @($achievementProgress|Where-Object {$null -ne $_.percent -and ($_.percent -lt 0 -or $_.percent -gt 100)}).Count -ne 0){throw 'Achievement progress or manual-award boundaries are incorrect.'}
+    $expectedPublicBadgeCount=@($achievementProgress|Where-Object {$_.earned}).Count;Write-Output "PASS verified achievement evaluation, progress, and idempotency ($expectedPublicBadgeCount earned)"
     $xpHistory=Invoke-RestMethod ($base+'account/progression/history') -SkipCertificateCheck -Headers $headers
     if(@($xpHistory).Count -ne 5 -or (@($xpHistory)|Measure-Object -Property xp -Sum).Sum -ne 1000){throw 'XP history did not return the account-specific awards.'};Write-Output 'PASS private idempotent XP history'
     $rankBoard=Invoke-RestMethod ($base+'rank/leaderboard') -SkipCertificateCheck -Headers $headers
     if(@($rankBoard).PSObject.Properties.Name -ccontains 'userName'){throw 'Rank leaderboard unexpectedly returned an unapproved identity property.'}
     if(@($rankBoard).username -notcontains $username){throw 'Rank leaderboard omitted the public account.'};Write-Output 'PASS privacy-aware Rank leaderboard'
     $publicProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
-    if($publicProfile.xp -ne 1000 -or $publicProfile.level -ne 11 -or $publicProfile.rank -ne 'Operator' -or @($publicProfile.achievements).Count -ne 3 -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile progression and email privacy'
+    if($publicProfile.xp -ne 1000 -or $publicProfile.level -ne 11 -or $publicProfile.rank -ne 'Operator' -or @($publicProfile.achievements).Count -ne $expectedPublicBadgeCount -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile progression and email privacy'
     $privateProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{achievements=$false}}|ConvertTo-Json -Depth 6
     $savedPrivacy=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $privateProfile
     Assert-Status $savedPrivacy 204 'Profile achievements privacy save'

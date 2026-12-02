@@ -3,6 +3,14 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Server-verified achievements
+
+- The server now publishes 67 stable achievement entries across Common, Uncommon, Rare, Epic, Legendary, Mythic, and Unique. Criteria read server-owned account tenure, XP events, Academy completions, CTF completions, helpful votes on active forum topics, and profile fields. Seven seasonal thresholds run from 2026-12-01 through 2027-02-01; owner/manual awards require an audit reason. Local-only tool and investigation actions are expressly excluded.
+- Authenticated `GET /account/achievements/progress` returns earned dates and bounded progress; `POST /account/achievements/evaluate` awards qualifying non-manual entries idempotently. Hidden unearned entries expose only opaque codes and masked metadata. The Owner Control Center can assign all supported manual awards except system-managed Founder.
+- The Website catalog displays seven localized rarity tiers, earned state, progress, and limited availability dates. The public profile displays up to 100 earned badges with rarity labels and award dates. Desktop renders server-verified progress and localizes rarity labels.
+- Verification: `dotnet build AstatRadon.sln -c Release --no-restore -v:q` completed with 0 warnings/errors; Desktop Smoke and ServerChecks passed; all eight `tests/Website/test-*.cjs` checks and the achievement UI contract passed; Website achievement/profile JavaScript syntax checks passed. `scripts/Test-AchievementsApi.ps1` passed against loopback PostgreSQL, exercising the 67-entry catalog, hidden metadata masking, anonymous denial, verified criteria, 44 fixture awards, bounded progress, earned dates, and idempotency.
+- `scripts/Test-CommunityApi.ps1` remains unable to pass against this branch: it currently stops at its pre-existing login-history ownership check because `/account/security/login-history` returns 404. The corresponding Device Trust endpoints are also absent from this branch even though prior security notes reference them. Do not treat the wider authentication/session integration gate as complete. No production API or database was changed for this achievement update.
+
 ## 2026-12-02 — Ready Workspace tool audit and production API incident
 
 - Connected the `URL Encoder` action to bounded `encodeURIComponent` / `decodeURIComponent` processing (1 MiB input cap), and connected `IOC Lookup` to the local IOC normalizer with an explicit notice that no external reputation is queried. Updated the Workspace script cache-buster and synchronized the canonical assets into the API build copy. The ready-tool audit now covers all 33 enabled tools and flags intentional UI delegates separately from missing handlers.

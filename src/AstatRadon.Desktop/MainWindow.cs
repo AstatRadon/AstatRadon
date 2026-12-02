@@ -2942,12 +2942,32 @@ try {
             catch (Exception ex) { Card("Лидерборд", "Эта функция появится после обновления серверного API. " + Safe(ex.Message)); }
             try { var history = await api.GetProgressionHistoryAsync(); Card("История XP", history.Count == 0 ? "Подтверждённых начислений пока нет." : string.Join("\n", history.Select(x => $"+{x.Xp} XP · {(x.Source == "academy_course" ? "Курс Academy" : x.Source)} · {x.CreatedAt.ToLocalTime():g}"))); }
             catch (Exception ex) { Card("История XP", "Эта функция появится после обновления серверного API. " + Safe(ex.Message)); }
-            foreach (var badge in progress.Achievements)
-                Card($"⬡ {badge.Title} · {badge.Rarity}", badge.Description + $"\nПолучено: {badge.EarnedAt.ToLocalTime():d}");
-            if (progress.Achievements.Count == 0) Card("Достижений пока нет", "Они появятся после подтверждённого события платформы.");
+            try
+            {
+                await api.EvaluateAchievementsAsync();
+                var catalog = await api.GetAchievementProgressAsync();
+                var earnedCount = catalog.Count(item => item.Earned);
+                var lines = catalog.Select(item =>
+                {
+                    var state = item.Earned && item.EarnedAt is DateTimeOffset earnedAt
+                        ? $"получено {earnedAt.ToLocalTime():d}"
+                        : item.Manual ? "выдаётся владельцем после проверки" : $"прогресс {item.Progress ?? 0}/{item.Target ?? 0}";
+                    var condition = item.Criteria is null ? "условие скрыто" : item.Criteria;
+                    return $"⬡ {item.Title} · {RarityLabel(item.Rarity)} · {state}\n{condition}";
+                });
+                Card($"Каталог достижений · {earnedCount}/{catalog.Count}", string.Join("\n\n", lines) + "\n\nЛокальные отметки Arsenal и Investigations хранятся на устройстве и не считаются серверными наградами.");
+            }
+            catch (Exception ex) { Card("Прогресс достижений временно недоступен", "Серверные награды не подменяются локальными значениями. " + Safe(ex.Message)); }
         }
         catch (Exception ex) { Card("Данные достижений недоступны", Explain(ex)); }
     }
+
+    private static string RarityLabel(string rarity) => rarity switch
+    {
+        "Common" => "Обычное", "Uncommon" => "Необычное", "Rare" => "Редкое",
+        "Epic" => "Эпическое", "Legendary" => "Легендарное", "Mythic" => "Мифическое",
+        "Unique" => "Уникальное", _ => rarity
+    };
 
     private async Task BuildSupportAsync()
     {

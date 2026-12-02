@@ -2,6 +2,11 @@
 
 Date: 2026-12-01. This records specific regression coverage, not an exhaustive security review or production assessment.
 
+## Current branch recheck · 2026-12-02
+
+- The historical full-suite pass below used the separate `AstatRadon-Recovery` checkout. Re-running `scripts/Test-CommunityApi.ps1` against the current `main`-based source stops at `/account/security/login-history` with HTTP 404. The current server source also has no `/account/device-trust` routes. Treat login history and Device Trust as missing from this branch until they are ported and the suite passes here; the earlier result is not evidence for the current binary.
+- The separate achievement integration check passes on the current branch; it covers the 67-entry server-verified catalog, hidden metadata masking, authenticated progress, Owner-only manual boundaries, criterion awards, and idempotency. This does not close the authentication/session review.
+
 ## Verified in isolated integration tests
 
 - Two separate Member sessions were created. Cross-account edit and delete attempts against a Nexus message returned HTTP 403; the owner's original message body remained unchanged.
