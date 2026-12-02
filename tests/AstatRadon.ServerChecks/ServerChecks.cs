@@ -55,6 +55,29 @@ internal static class ServerChecks
         catch (AccountApiException error) when (error.StatusCode == HttpStatusCode.Unauthorized && error.Message == "Введите код второго фактора.") { }
         if (challengeClient.Session is not null) throw new InvalidOperationException("MFA challenge unexpectedly created a client session");
         Console.WriteLine("PASS API client exposes MFA login challenge and stays signed out");
+        await using (var throttleHost = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:Accounts", "");
+            builder.UseSetting("RateLimit:RequestsPerMinute", "1");
+        }))
+        {
+            using var throttleHttp = throttleHost.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            for (var index = 0; index < 3; index++)
+            {
+                using var asset = await throttleHttp.GetAsync("/workspace/workspace.js");
+                if (asset.StatusCode != HttpStatusCode.OK)
+                    throw new InvalidOperationException($"Static Workspace asset request {index + 1} returned {asset.StatusCode}");
+            }
+            Console.WriteLine("PASS static website assets do not consume the API request limit");
+            using var limitedHostHealth = await throttleHttp.GetAsync("/health");
+            if (limitedHostHealth.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"Health returned {limitedHostHealth.StatusCode}");
+            using var limitedHealth = await throttleHttp.GetAsync("/health");
+            if (limitedHealth.StatusCode != HttpStatusCode.TooManyRequests || !limitedHealth.Headers.Contains("Retry-After"))
+                throw new InvalidOperationException($"Rate-limited health returned {limitedHealth.StatusCode} without retry guidance");
+            Console.WriteLine("PASS dynamic API request limit returns 429 with Retry-After");
+        }
+
         await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(
             builder => builder.UseSetting("ConnectionStrings:Accounts", ""));
         using var http = host.CreateClient(new() { BaseAddress = new Uri("https://localhost") });

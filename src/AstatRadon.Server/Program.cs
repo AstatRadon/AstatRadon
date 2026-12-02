@@ -478,14 +478,23 @@ if (args.Contains("--migrate"))
 app.UseForwardedHeaders();
 app.Use(async (ctx, next) =>
 {
-    if (!ctx.Request.IsHttps) {ctx.Response.StatusCode = 400; return;}
-    using var lease = throttle.AttemptAcquire(ctx);
-    if (!lease.IsAcquired) {ctx.Response.StatusCode = 429; return;}
-    try { await next(); }
-    catch (NpgsqlException) {ctx.Response.StatusCode = 503;}
+    if (!ctx.Request.IsHttps) { ctx.Response.StatusCode = 400; return; }
+    await next();
 });
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.Use(async (ctx, next) =>
+{
+    using var lease = throttle.AttemptAcquire(ctx);
+    if (!lease.IsAcquired)
+    {
+        ctx.Response.Headers.RetryAfter = "60";
+        ctx.Response.StatusCode = 429;
+        return;
+    }
+    try { await next(); }
+    catch (NpgsqlException) { ctx.Response.StatusCode = 503; }
+});
 CommunityEndpoints.Map(app, db, ownerAccountId);
 app.MapGet("/intel/providers", () => Results.Ok(new
 {

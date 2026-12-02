@@ -494,3 +494,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Audited all eight projects in `AstatRadon.sln`, including transitive dependencies, against NuGet.org with `dotnet list package --vulnerable --include-transitive`. No vulnerable packages were reported.
 - The first attempt failed because the system drive had no free space for NuGet's advisory cache. Repeated the audit with NuGet package and HTTP caches redirected to the separate artifact drive; the completed command exited successfully. Nothing on the full system drive was removed.
+
+## 2026-12-03 — Static-site request throttling
+
+- The server applied one 30-request/minute per-IP limiter before static-file handling. This could make ordinary page loads intermittently fail with 429 when a browser loads several assets or multiple visitors share an IP. Moved the dynamic-request limiter after static file handling, retained HTTPS enforcement before both, and added a `Retry-After: 60` response for limited requests.
+- ServerChecks passed the regression scenario: three Workspace JavaScript requests succeed with a one-request dynamic limit; the first health request reaches its handler and the next receives 429 plus `Retry-After`. ServerChecks Release build completed with 0 warnings/errors.
+- The report is consistent with the rate-limit behavior, but the live outage was not reproduced and this server change is not deployed. A full Community API/PostgreSQL integration run could not start because this checkout lacks `.tools/services/local-pg.xml`; no production data was used. Current public HTTPS probes still return 200 and API health reports `ready`.

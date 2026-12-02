@@ -1,3 +1,9 @@
+## 2026-12-03 · Website static assets bypass API throttling · 0.5.0 overhaul
+
+- Moved the global dynamic-request limiter after static-file middleware while keeping the HTTPS check ahead of all routes. Website pages and assets no longer consume the same per-IP quota as API/auth requests; throttled requests now include `Retry-After: 60`.
+- ServerChecks exercised three static asset requests under a one-request API limit, then verified the dynamic API still returned 429 with retry guidance. Release build completed with 0 warnings/errors.
+- This is a plausible cause of intermittent page-load failures when many assets or users share an IP; production behavior was not changed or confirmed because this server update has not been deployed.
+
 ## 2026-12-02 · Dependency vulnerability audit · 0.5.0 overhaul
 
 - Audited all 8 projects in `AstatRadon.sln` with `dotnet list package --vulnerable --include-transitive` against NuGet.org. No vulnerable direct or transitive packages were reported.
