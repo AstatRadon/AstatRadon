@@ -182,3 +182,9 @@ Release artifacts:
 - Added an API build target that synchronizes canonical Workspace, localization, and confirmation-page assets from `website/` into API `wwwroot`, preventing the Desktop-served copy from drifting again. The Release solution build completed with 0 warnings and 0 errors; Desktop Smoke, ServerChecks, and all 5 Website regression scripts passed.
 - Production website source-route publication and API deployment are tracked separately; this change does not modify production API/database configuration.
 
+# 2026-12-02 — Website source reconciliation published
+
+- Atomically activated `/srv/astatradon/releases/site-20261202-source-sync-r1/root` after verifying a root-only backup at `/srv/astatradon/backups/site-deploy-20261202-source-sync-r1`. Seven static files changed; all other existing site files, including the 0.5.0 manifest and all 15 Desktop archive parts, remained byte-identical.
+- Homepage, Workspace, Academy, Forum, localization, added Workspace modules, release manifest, API health, and public status returned HTTPS 200. API health remained `ready`; the API binary, environment, Nginx configuration, and PostgreSQL were unchanged.
+- Website candidate SHA-256: `96E291EC39BB1B0FDB93FD068CF5DE2B98251766F9E02480146E7EEECC424A4E` (73 files). Full 0.5.0 release acceptance remains open.
+
