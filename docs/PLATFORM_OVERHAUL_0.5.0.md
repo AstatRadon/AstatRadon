@@ -338,3 +338,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Hardened `scripts/Test-CommunityApi.ps1` against transient public-provider failures: successful 200 responses are contract-checked; upstream 429/502/503/504 responses are explicitly reported as degraded without fabricated payloads. The full isolated Community API/PostgreSQL run passed (exit 0), including confirmation page, 42 admin routes, 20 account routes, ownership, MFA, Device Trust and live RIPE IP/ASN/RDAP checks. Post-run SQL confirmed zero `nexustest_`/`nexusother_` accounts and zero fixture Dispatch announcements. The wider UI/security/TPM/release acceptance gates remain open.
 
 - Runtime visual review of packaged Desktop Gateway r13 at 1920×1080 confirmed Russian sign-in, registration and recovery screens render within the viewport with password visibility controls and navigation. No credentials were entered and no account action was submitted. This targeted Gateway check does not cover signed-in pages or multi-DPI/window-resize behavior.
+## 2026-12-02 · Desktop shell localization follow-up
+
+- Localized the main page heading, context rail label, and account/owner labels in the Desktop shell. Route keys remain unchanged; a smoke guard covers the rendered label mappings.
+- Desktop Release build succeeded with 0 warnings/errors, and the complete Desktop Smoke suite passed including the new heading-label guard. Build output was written to a separate directory; no running Desktop executable or production deployment was changed.
+

@@ -245,7 +245,7 @@ public sealed class MainWindow : Window
         Grid.SetColumn(main, 1); Grid.SetRow(main, 0); root.Children.Add(main);
         var context = new StackPanel { Background = Brush("#101116"), Padding = new Thickness(14, 22, 12, 12), Spacing = 8 };
         shellContext = context;
-        context.Children.Add(new TextBlock { Text = "CONTEXT", FontSize = 11, Foreground = Brush("#737B8F") });
+        context.Children.Add(new TextBlock { Text = "КОНТЕКСТ", FontSize = 11, Foreground = Brush("#737B8F") });
         context.Children.Add(new TextBlock { Text = "Платформа", FontSize = 18, Foreground = Brush("#E8EAF1") });
         context.Children.Add(new TextBlock { Text = "API · astatradon.online", Foreground = Brush("#9BA2B2"), TextWrapping = TextWrapping.Wrap });
         context.Children.Add(new TextBlock { Text = "Состояние соединения отображается в строке состояния.", Foreground = Brush("#777F92"), TextWrapping = TextWrapping.Wrap });
@@ -341,8 +341,8 @@ public sealed class MainWindow : Window
     private void RenderPage()
     {
         if (page != "Nexus") { nexusEventsCts?.Cancel(); nexusEventsCts?.Dispose(); nexusEventsCts = null; }
-        pageHeading.Text = "ASTATRADON  /  " + page.ToUpperInvariant();
-        accountIdentity.Text = "ACCOUNT  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  OWNER" : ""));
+        pageHeading.Text = "ASTATRADON  /  " + NavigationLabel(page).ToUpperInvariant();
+        accountIdentity.Text = "АККАУНТ  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  ВЛАДЕЛЕЦ" : ""));
         contextSession.Text = !vm.HasProfileAccount ? "Требуется вход" : vm.UserName + " • " + vm.ProfileRoleName;
         var moderationButton = navigationButtons.FirstOrDefault(b => Equals(b.Tag, "Moderation"));
         if (moderationButton is not null)
@@ -365,7 +365,7 @@ public sealed class MainWindow : Window
             BuildGateway();
             return;
         }
-        body.Children.Add(new TextBlock { Text = page, FontSize = 30, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 6) });
+        body.Children.Add(new TextBlock { Text = NavigationLabel(page), FontSize = 30, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 6) });
         body.Children.Add(new TextBlock { Text = "AstatRadon Intelligence • Ваше рабочее пространство", Foreground = Brush("#858C9E"), Margin = new Thickness(0, 0, 0, 20) });
         switch (page)
         {

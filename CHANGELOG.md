@@ -1,3 +1,7 @@
+## 2026-12-02 · Desktop shell Russian display labels · 0.5.0 overhaul
+
+- Localized the Desktop page headings, context label, and account role display while keeping internal route identifiers unchanged. Smoke coverage checks these user-visible labels.
+
 ## 2026-12-02 · Desktop operation error visibility · 0.5.0 overhaul
 
 - Shared synchronous and asynchronous button handlers now report operation exceptions in the Desktop status bar instead of silently swallowing them. The smoke suite guards both paths.

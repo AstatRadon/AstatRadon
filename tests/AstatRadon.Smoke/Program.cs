@@ -85,6 +85,13 @@ Check(desktopSource.Contains("private async Task Run(Func<Task> action)", String
       !desktopSource.Contains("private static async Task Run(Func<Task> action) { try { await action(); } catch { } }", StringComparison.Ordinal),
     "Desktop sync and async button failures are surfaced in the status bar instead of being silently swallowed");
 
+Check(desktopSource.Contains("NavigationLabel(page).ToUpperInvariant()", StringComparison.Ordinal) &&
+      desktopSource.Contains("Text = NavigationLabel(page)", StringComparison.Ordinal) &&
+      desktopSource.Contains("Text = \"КОНТЕКСТ\"", StringComparison.Ordinal) &&
+      desktopSource.Contains("АККАУНТ  •  ", StringComparison.Ordinal) &&
+      desktopSource.Contains("/  ВЛАДЕЛЕЦ", StringComparison.Ordinal),
+    "Desktop shell headings and account context use Russian display labels without changing route identifiers");
+
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
