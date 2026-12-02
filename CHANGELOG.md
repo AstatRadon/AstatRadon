@@ -1,3 +1,9 @@
+## 2026-12-02 · Default Desktop version metadata · 0.5.0 overhaul
+
+- Set the Desktop project version to `0.5.0`, so ordinary development Release builds and their Updates screen no longer inherit the SDK default `1.0.0`. The portable release builder continues to override this value for explicitly versioned candidates.
+- Desktop Release build completed with 0 warnings/errors; assembly metadata reports `0.5.0.0`. The complete Desktop Smoke suite passed. A first `--no-restore` smoke invocation lacked `ProtectedData` in its test output and failed during cleanup; the normal restored invocation passed all checks.
+- Read-only public checks returned HTTP 200 for the homepage, Workspace, Control Center, health endpoint, release API, and download manifest. The live release API currently advertises Beta `0.4.83`, while the static download manifest names `0.5.0`; publishing a matching 0.5.0 server release remains gated on production release capacity and acceptance.
+
 ## 2026-12-02 · Admin API authorization matrix · 0.5.0 overhaul
 
 - Expanded the isolated Community API integration runner with explicit Member-denial checks for every one of the 33 current `/account/admin/*` route shapes and HTTP methods across `Program.cs` and `CommunityEndpoints.cs`. Cases use valid request bodies where handlers validate input before authorization; the platform-settings case submits its existing baseline values.

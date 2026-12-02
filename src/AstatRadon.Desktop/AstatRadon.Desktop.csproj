@@ -12,6 +12,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>14.0</LangVersion>
     <AssemblyName>AstatRadon.Desktop</AssemblyName>
+    <Version>0.5.0</Version>
     <RootNamespace>AstatRadon.Desktop</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
