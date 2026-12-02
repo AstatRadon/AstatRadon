@@ -287,3 +287,9 @@ Release artifacts:
 - Prepared `AstatRadon-Server-Release-0.5.0-imgdecode5-preparation.zip` (194,828,128 bytes; SHA-256 `0A7FB111FED4CB1FB512FE06642CB2DEAE497A9501D423BF9E6FAC6B2BDE9B4B`) with the Linux x64 API publish, verified Website candidate, release guide, and manifest.
 - Rehashed all 137 manifest-listed API/Website entries in the archive: 0 mismatches. Confirmed SkiaSharp Linux native runtime is present and the archive contains no PDB or secret-like files. Verified the package carries 15 Desktop download parts and the current website manifest. This is a local preparation artifact; production API remains unchanged and is not approved for deployment.
 
+
+## 2026-12-02 · Full Community API regression pass · 0.5.0 overhaul
+
+- Re-ran the complete Community API integration suite against the loopback-only PostgreSQL test service on `127.0.0.1:55432`, using an API Release DLL built under `A:\AstatRadon-artifacts` to avoid writing large native-runtime copies to the nearly full F: drive. All session rotation/replay, Device Trust, MFA/TOTP/recovery, authorization, Nexus, Forum, Support uploads/IDOR, Academy/CTF, 67-achievement catalog, profile privacy/image validation, DNS, RIPEstat, and RDAP checks passed (exit 0). The script's `finally` block stopped the test API and removed generated fixtures; no production service was contacted.
+- All 8 Website regression scripts, Desktop Smoke, and ServerChecks passed from existing Release outputs. A default full build was not completed because F: had only 1,208,320 bytes free; relocating the test output exposed the harness's dependence on standard solution-relative output discovery. The release-wide build gate remains open.
+- No production files or databases changed in this validation pass. Workspace assets remain at the previously verified site release; GitHub records this validation.
