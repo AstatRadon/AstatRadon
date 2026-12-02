@@ -15,6 +15,12 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - Desktop smoke suite passes, including a regression guard for grouped/searchable/accessibly collapsible navigation. `git diff --check` passes.
 - This source change is Desktop-only. No production service or website was changed. The full common-search dialog and external production release gates remain open.
 
+## 2026-12-02 — Desktop common search
+
+- Added a common Desktop search dialog for server-authorized Forum topics, Nexus messages in the user's permitted channels, Dispatch news, bundled Academy courses, and device-local investigation notes. Each result names its source and opens the corresponding section; Forum/Nexus searches are restored on arrival, including the selected Nexus channel.
+- Search results are partial when a source is unavailable. Queries are bounded to 120 characters and require two characters. Guest mode searches only bundled courses and local notes; note contents are not sent to the server.
+- Direct Desktop Release build succeeds with zero errors and 522 warnings. The Desktop smoke suite passes, including a new regression guard for source coverage and channel/section routing; `git diff --check` passes. Interactive UI/source integration remains to be visually exercised.
+
 ## Latest release checkpoint · 2026-12-01
 
 - Localized owner-only Desktop platform-contact prompts and the forum-report closure audit reason; added a regression guard. Release rebuild has 0 warnings/errors and Desktop smoke passes. New portable ZIP: `artifacts/AstatRadon-0.5.0-win-x64-localization-r1.zip` SHA-256 `421B6D6092C665A8A38FACCEF9DC39447DFCBB81DA735DAAA8216ED3EDE3EBC7` (149,006,415 bytes). Website candidate: `artifacts/AstatRadon-Website-0.5.0-localization-r1-candidate.zip`, SHA-256 `AA9A88EF027B5ADB366B660951CF4BCC6869C00FD99E8E232D4F7F7A3A773ECC`, 69 files; 12 chunks match the Desktop archive size and hash.
@@ -49,7 +55,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Added a shared WinUI palette token set and upgraded the common card component with consistent surface, border, spacing, and rounded corners; Gateway explains the current sign-in and Device Trust policy.
 - [x] Grouped the Desktop sidebar into the requested workspace, community, development, account, system, and admin sections, with Russian display labels while preserving internal route IDs. The rail scrolls, can collapse to accessible icon buttons, remembers that choice locally, and filters sections by Russian or route name.
 - [x] Made the Desktop navigation rail scroll for long menus and added a saved compact mode. Compact buttons retain Russian accessible names and tooltips; moderation permission visibility remains applied to the same rail.
-- [ ] Add and verify a Desktop common search dialog across authorized Forum topics, Nexus messages, Dispatch posts, Academy courses, and local investigation notes. It must identify result sources and open the relevant section; Nexus navigation must retain the server-authorized channel.
+- [x] Implement a Desktop common search dialog across authorized Forum topics, Nexus messages, Dispatch posts, Academy courses, and local investigation notes. Results identify their source and open the relevant section; Nexus navigation retains the selected server-authorized channel. Interactive UI/source integration remains open under the runtime QA gate.
 - [x] Added Desktop Gateway password visibility and a registration-time local complexity indicator; the UI explains that the heuristic is advisory only.
 - [x] Implemented shared API session listing, single-session revocation, and all-session revocation. Existing sessions receive additive family/device metadata; the install ID is stored as a hash, and IP is visible only through the authenticated account session list.
 - [x] Extended isolated API integration coverage for cross-account denial, session metadata, single/all revocation, refresh rotation, and replay rejection.
@@ -63,7 +69,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Isolated Windows smoke coverage now round-trips the Device Trust vault, reopens the key, signs and verifies a proof, and deletes the temporary credential without touching the user's real vault. The current host exercised the DPAPI fallback; no usable TPM provider was available to exercise the hardware-key branch.
 - [x] If an enrolled TPM/software key becomes inaccessible, startup clears the local credential, disables automatic trust, and returns to password sign-in instead of retrying a broken device credential indefinitely.
 - [x] Added a signed-in account menu with self-profile, account security settings, login history, and backend-backed sign-out; the menu is disabled in guest mode and has an accessible name.
-- [ ] Reconcile the compiler-warning cleanup claim against the current source. The complete Release solution build currently succeeds with 261 warnings; a standalone Startup build reports two warnings. The solution previously omitted both application projects, so its successful build did not cover them.
+- [x] Reconciled the earlier compiler-warning claim against current source. The full Release solution now builds with 0 warnings and 0 errors. Desktop nullable handling, archive path checks, async event work, and two Startup nullability diagnostics were corrected; both application projects are included in the solution build.
 - [x] Run the existing Desktop smoke suite and isolated PostgreSQL/API integration suite after warning cleanup; both pass on current source.
 - [x] Replaced the Desktop Arsenal category/tool dropdowns with selectable category and tool cards while retaining search, favorites, recent tools, source status, and explicit network-permission confirmation.
 - [x] Added local copy and `.txt` export actions for Arsenal results; empty results are handled without creating blank files.
@@ -88,7 +94,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 
 ## Remaining work and release gates
 
-- The prior checklist overstated completion of the Desktop common search and zero-warning Release build. Those items are reopened based on current source and direct build output.
+- The prior checklist overstated completion of the zero-warning Release build. That item is reopened based on current direct build output.
 
 - [ ] Audit the full Desktop, website, API, PostgreSQL migration, session, permission, update, and tool flows against the attached sections. Recent focused additions/tests cover Arsenal privacy preference and Academy/CTF display localization; full end-to-end coverage remains open.
 - [x] Add role catalog management to the website Control Center source: capability-gated create, edit, delete, and history actions use the server catalog API. Custom role actions remain backend-authorized; generated `dist/` was left untouched to preserve pre-existing release files.

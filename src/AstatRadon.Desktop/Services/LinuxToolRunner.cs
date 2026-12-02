@@ -75,7 +75,7 @@ public sealed class LinuxToolRunner(ToolPackageStore packages)
 		{
 			throw new InvalidOperationException("Файл запуска отсутствует в ZIP или не входит в список разрешённых точек запуска.");
 		}
-		string extraction = null;
+		string? extraction = null;
 		try
 		{
 			extraction = await packages.ExtractTemporaryAsync(package, ct);
