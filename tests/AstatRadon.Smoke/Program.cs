@@ -13,6 +13,9 @@ static void Check(bool passed, string test)
 
 var desktopSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+Check(desktopSource.Contains("PlaceholderText = \"Электронная почта\"", StringComparison.Ordinal) &&
+      !desktopSource.Contains("PlaceholderText = \"Email\"", StringComparison.Ordinal),
+    "Native Desktop sign-in, registration, and recovery email field is Russian");
 Check(desktopSource.Contains("Prompt(\"Официальный email поддержки\"", StringComparison.Ordinal) &&
       desktopSource.Contains("Prompt(\"Официальный URL GitHub\"", StringComparison.Ordinal) &&
       desktopSource.Contains("Prompt(\"URL официального сайта\"", StringComparison.Ordinal) &&
