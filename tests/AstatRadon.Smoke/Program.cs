@@ -144,6 +144,8 @@ Check(startupSource.Contains("PipeOptions.CurrentUserOnly", StringComparison.Ord
       !gatewaySource.Contains("GatewaySessionVault", StringComparison.Ordinal) &&
       gatewaySource.Contains("File.Delete(SessionPath)", StringComparison.Ordinal),
     "Startup transfers the authenticated session once over a local pipe and removes legacy disk sessions");
+Check(gatewaySource.Contains("Text = \"AstatRadon · ASTAT Gateway\"", StringComparison.Ordinal),
+    "Launcher title changes from loading to Gateway when sign-in is ready");
 
 var portableReleaseSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "scripts", "Build-PortableRelease.ps1"));
