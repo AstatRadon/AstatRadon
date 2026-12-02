@@ -176,7 +176,9 @@ public sealed class CommunityApiClient(AccountClient account)
         GetAsync<IReadOnlyList<ForumTopicDto>>("forum/topics?limit=50"+(string.IsNullOrWhiteSpace(query)?"":"&q="+Uri.EscapeDataString(query))+ (string.IsNullOrWhiteSpace(category)?"":"&category="+Uri.EscapeDataString(category)),ct);
     public Task<IReadOnlyList<ForumPostDto>> GetForumPostsAsync(long id,CancellationToken ct=default) => GetAsync<IReadOnlyList<ForumPostDto>>($"forum/topics/{id}/posts",ct);
     public Task<CreatedForumTopicDto> CreateForumTopicAsync(string category,string title,string body,string[]? tags=null,CancellationToken ct=default) => PostAsync<CreatedForumTopicDto>("forum/topics",new{category,title,body,tags},ct);
+    public Task UpdateForumTopicAsync(long id,string category,string title,string body,string[]? tags=null,CancellationToken ct=default) => SendAsync(HttpMethod.Put,$"forum/topics/{id}",new{category,title,body,tags},ct);
     public Task PostForumReplyAsync(long id,string body,CancellationToken ct=default) => SendAsync(HttpMethod.Post,$"forum/topics/{id}/posts",new{body},ct);
+    public Task UpdateForumReplyAsync(long id,long postId,string body,CancellationToken ct=default) => SendAsync(HttpMethod.Put,$"forum/topics/{id}/posts/{postId}",new{body},ct);
     public Task SubscribeForumTopicAsync(long id,bool subscribed,CancellationToken ct=default) => SendAsync(HttpMethod.Put,$"forum/topics/{id}/subscription",new{subscribed},ct);
     public Task VoteForumTopicAsync(long id,bool? helpful,CancellationToken ct=default) => SendAsync(HttpMethod.Put,$"forum/topics/{id}/vote",new{helpful},ct);
     public Task ReportForumTopicAsync(long id,string reason,CancellationToken ct=default) => SendAsync(HttpMethod.Post,$"forum/topics/{id}/reports",new{reason},ct);

@@ -193,12 +193,23 @@ try {
 
     $forumTopic=Invoke-RestMethod ($base+'forum/topics') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='OSINT Research';title='Forum integration '+$suffix;body='Fixture topic body'}|ConvertTo-Json)
     if(!$forumTopic.id){throw 'Forum topic create returned no id.'};Write-Output 'PASS forum topic creation'
+    $forumTopicEdit=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='OSINT Research';title='Forum integration '+$suffix+' edited';body='Fixture topic edited body';tags=@('fixture','edit')}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $forumTopicEdit 204 'Forum topic owner can edit own topic'
+    $forumTopicEditDenied=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id) -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{category='OSINT Research';title='Unauthorized edit '+$suffix;body='Should not persist'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $forumTopicEditDenied 404 'Other account cannot edit topic'
     $forumList=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $headers
     if(!(@($forumList)|Where-Object {$_.id -eq $forumTopic.id -and $_.own})){throw 'Forum topic missing from own filtered list.'};Write-Output 'PASS forum topic search and list'
     $forumOther=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $otherHeaders
     if(!(@($forumOther)|Where-Object {$_.id -eq $forumTopic.id -and $_.author -eq $username})){throw 'Shared forum topic was not visible to other members.'};Write-Output 'PASS shared forum topic visibility'
     $forumReply=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/posts') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body='Member response fixture'}|ConvertTo-Json)
     Assert-Status $forumReply 201 'Forum reply create'
+    $forumReplyId=($forumReply.Content|ConvertFrom-Json).id
+    $forumReplyEditDenied=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/posts/'+$forumReplyId) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body='Unauthorized reply edit'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $forumReplyEditDenied 404 'Other account cannot edit forum reply'
+    $forumReplyEdit=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/posts/'+$forumReplyId) -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body='Member response edited'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $forumReplyEdit 204 'Forum reply owner can edit own reply'
+    $forumPosts=Invoke-RestMethod ($base+'forum/topics/'+$forumTopic.id+'/posts') -SkipCertificateCheck -Headers $headers
+    if(!(@($forumPosts)|Where-Object {$_.id -eq $forumReplyId -and $_.body -eq 'Member response edited' -and $_.editedAt})){throw 'Edited forum reply body or edit timestamp was not returned.'};Write-Output 'PASS forum reply edit persists an edit timestamp'
     $forumSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)
     Assert-Status $forumSubscribe 204 'Forum topic subscription'
     $otherSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)
