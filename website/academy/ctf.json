@@ -22,8 +22,8 @@
     "title": "Authentication Log: Pattern Classification",
     "difficulty": "Hard",
     "xp": 500,
-    "prompt": "Определи тип паттерна в симулированной телеметрии и введи классификацию: credential-stuffing, brute-force или password-spray.",
-    "artifact": "source=203.0.113.8 user=account-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-02 result=AUTH-FAIL\nsource=203.0.113.8 user=account-03 result=AUTH-FAIL\nsource=203.0.113.8 user=account-04 result=AUTH-FAIL\nsource=203.0.113.8 user=account-05 result=AUTH-FAIL",
-    "hint": "Сопоставь: один аккаунт/много паролей; много аккаунтов/один пароль; или повтор паролей по разным аккаунтам."
+    "prompt": "Определи тип паттерна в симулированной телеметрии и введи классификацию: credential-stuffing, brute-force или password-spray. Учитывай отпечаток проверяемых учётных данных.",
+    "artifact": "source=203.0.113.8 user=account-01 credential_fingerprint=sha256:4f8d2a result=AUTH-FAIL\nsource=203.0.113.8 user=account-02 credential_fingerprint=sha256:4f8d2a result=AUTH-FAIL\nsource=203.0.113.8 user=account-03 credential_fingerprint=sha256:4f8d2a result=AUTH-FAIL\nsource=203.0.113.8 user=account-04 credential_fingerprint=sha256:4f8d2a result=AUTH-FAIL\nsource=203.0.113.8 user=account-05 credential_fingerprint=sha256:4f8d2a result=AUTH-FAIL",
+    "hint": "Сгруппируй события по источнику и отпечатку: один источник проверяет один и тот же пароль для нескольких аккаунтов."
   }
 ]

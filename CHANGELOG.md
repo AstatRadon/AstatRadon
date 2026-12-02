@@ -1,3 +1,10 @@
+## 2026-12-03 · Academy CTF evidence repair · 0.5.0 overhaul
+
+- Clarified the Hard authentication-pattern exercise: the simulated log now shows one source checking an identical credential fingerprint across five accounts, supporting the expected `password-spray` classification.
+- Added `test-academy-ctf-contract.cjs`. It checks that public challenge IDs/difficulty/XP match the authoritative server validator, the Easy answer is tied to the `AUTH-FAIL` record, the Medium answer hashes the exact displayed UTF-8 bytes, and the Hard evidence demonstrates the stated pattern. All 10 Website checks and Desktop Smoke passed.
+- Rebuilt the portable Desktop package (185,834,235 bytes; SHA-256 `EC3DBFD761A6E55C0A64C4439542D6C529760F5F04B37F9036280ABF63FD2136`) and Website candidate (185,164,320 bytes; SHA-256 `8D77A213CC854F5887EFADF0756BAB1DB556A59B7255AE88D30174EB243A5BC6`).
+- Rebuilt the combined API+Website+Desktop preparation archive: 194,856,107 bytes; SHA-256 `F20D71792B6EB528226D53E1A0CCC8991E7518B229749B119099303066977997`. Reopened it and verified 63 API + 73 Website files with 0 mismatches; no PDB, key, credential, token, or dump files.
+- Candidate only; not deployed. Local PostgreSQL integration and interactive TPM-backed startup remain unverified; no production data was used.
 ## 2026-12-03 · Full Release verification and combined candidate · 0.5.0 overhaul
 
 - Rebuilt all projects in `AstatRadon.sln` in Release configuration on the artifact drive: 0 warnings, 0 errors. `AstatRadon.ServerChecks` and `AstatRadon.Smoke` both exited 0.
