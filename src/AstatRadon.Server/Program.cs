@@ -174,6 +174,19 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS session_refresh_history_family ON astatradon.session_refresh_history(family);
         CREATE INDEX IF NOT EXISTS session_refresh_history_created ON astatradon.session_refresh_history(created_at);
+        CREATE TABLE IF NOT EXISTS astatradon.account_login_history (
+            id bigserial PRIMARY KEY,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            session_family uuid NOT NULL,
+            login_type text NOT NULL CHECK(login_type IN ('password','trusted_device')),
+            device_name text NOT NULL,
+            operating_system text NOT NULL,
+            app_version text NOT NULL,
+            ip_address inet,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            read_at timestamptz);
+        CREATE INDEX IF NOT EXISTS account_login_history_account_time ON astatradon.account_login_history(account,created_at DESC);
+        CREATE INDEX IF NOT EXISTS account_login_history_unread ON astatradon.account_login_history(account,created_at DESC) WHERE read_at IS NULL;
         CREATE TABLE IF NOT EXISTS astatradon.role_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             actor uuid NOT NULL REFERENCES astatradon.accounts(id),
@@ -1051,12 +1064,17 @@ app.MapPost("/auth/login", async (HttpContext ctx,LoginRequest r,CancellationTok
     var deviceName=string.IsNullOrWhiteSpace(r.DeviceName)?"Неизвестное устройство":new string(r.DeviceName.Where(c=>!char.IsControl(c)).Take(80).ToArray()).Trim();
     if(string.IsNullOrWhiteSpace(deviceName))deviceName="Неизвестное устройство";
     var deviceHash=Guid.TryParseExact(r.DeviceId,"N",out var parsedDeviceId)?Digest(parsedDeviceId.ToString("N")):(byte[]?)null;
+    var operatingSystem=new string((r.OperatingSystem??"Unknown").Where(c=>!char.IsControl(c)).Take(64).ToArray()).Trim();
+    var appVersion=new string((r.AppVersion??"Unknown").Where(c=>!char.IsControl(c)).Take(32).ToArray()).Trim();
+    if(string.IsNullOrWhiteSpace(operatingSystem))operatingSystem="Unknown";
+    if(string.IsNullOrWhiteSpace(appVersion))appVersion="Unknown";
     await using var connection=await db.OpenConnectionAsync(ct);
     await using var transaction=await connection.BeginTransactionAsync(ct);
     await using var save=new NpgsqlCommand("INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,device_hash,device_name,last_ip) VALUES($1,$2,$3,$4,now()+interval '30 days',$5,$6,$7::inet) RETURNING family",connection,transaction);
     Add(save,Digest(session.AccessToken),Digest(session.RefreshToken),id,session.ExpiresAt,(object?)deviceHash??DBNull.Value,deviceName,(object?)ctx.Connection.RemoteIpAddress??DBNull.Value);
     var family=(Guid)(await save.ExecuteScalarAsync(ct))!;
     await using(var history=new NpgsqlCommand("INSERT INTO astatradon.session_refresh_history(token_hash,family) VALUES($1,$2)",connection,transaction)){Add(history,Digest(session.RefreshToken),family);await history.ExecuteNonQueryAsync(ct);}
+    await using(var loginEvent=new NpgsqlCommand("INSERT INTO astatradon.account_login_history(account,session_family,login_type,device_name,operating_system,app_version,ip_address) VALUES($1,$2,'password',$3,$4,$5,$6::inet)",connection,transaction)){Add(loginEvent,id,family,deviceName,operatingSystem,appVersion,(object?)ctx.Connection.RemoteIpAddress??DBNull.Value);await loginEvent.ExecuteNonQueryAsync(ct);}
     await transaction.CommitAsync(ct);
     return Results.Ok(session);
 });
@@ -1161,6 +1179,31 @@ app.MapPost("/account/revoke-all",async(HttpContext ctx,CancellationToken ct)=>{
     Add(cmd,Digest(auth[7..]));
     if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.Unauthorized();
     return Results.NoContent();
+});
+app.MapGet("/account/security/login-history",async(HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var auth=ctx.Request.Headers.Authorization.ToString();
+    if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
+    Guid? accountId=null;
+    await using(var actor=db.CreateCommand("SELECT a.id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))"))
+    {Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)accountId=id;}
+    if(accountId is null)return Results.Unauthorized();
+    await using var unread=db.CreateCommand("SELECT count(*) FROM astatradon.account_login_history WHERE account=$1 AND read_at IS NULL");
+    Add(unread,accountId.Value);var unreadCount=Convert.ToInt32(await unread.ExecuteScalarAsync(ct),System.Globalization.CultureInfo.InvariantCulture);
+    await using var cmd=db.CreateCommand("SELECT id,session_family,login_type,device_name,operating_system,app_version,host(ip_address),created_at,read_at FROM astatradon.account_login_history WHERE account=$1 ORDER BY created_at DESC,id DESC LIMIT 50");
+    Add(cmd,accountId.Value);await using var reader=await cmd.ExecuteReaderAsync(ct);var items=new List<object>();
+    while(await reader.ReadAsync(ct))
+    {
+        items.Add(new{id=reader.GetInt64(0),sessionFamily=reader.GetGuid(1),loginType=reader.GetString(2),deviceName=reader.GetString(3),operatingSystem=reader.GetString(4),appVersion=reader.GetString(5),ipAddress=reader.IsDBNull(6)?null:reader.GetString(6),createdAt=reader.GetDateTime(7),readAt=reader.IsDBNull(8)?(DateTime?)null:reader.GetDateTime(8)});
+    }
+    return Results.Ok(new{unreadCount,items});
+});
+app.MapPut("/account/security/login-history/{id:long}/read",async(HttpContext ctx,long id,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var auth=ctx.Request.Headers.Authorization.ToString();
+    if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
+    await using var cmd=db.CreateCommand("WITH actor AS (SELECT a.id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))) UPDATE astatradon.account_login_history h SET read_at=COALESCE(h.read_at,now()) FROM actor WHERE h.id=$2 AND h.account=actor.id");
+    Add(cmd,Digest(auth[7..]),id);return await cmd.ExecuteNonQueryAsync(ct)>0?Results.NoContent():Results.NotFound();
 });
 app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
@@ -1679,6 +1722,8 @@ _ = Task.Run(async () =>
                 await expiredSessions.ExecuteNonQueryAsync(monitorStop);
                 await using var oldRefreshHistory=db.CreateCommand("DELETE FROM astatradon.session_refresh_history WHERE created_at<now()-interval '90 days'");
                 await oldRefreshHistory.ExecuteNonQueryAsync(monitorStop);
+                await using var oldLoginHistory=db.CreateCommand("DELETE FROM astatradon.account_login_history WHERE created_at<now()-interval '180 days'");
+                await oldLoginHistory.ExecuteNonQueryAsync(monitorStop);
             }
         }
         catch (OperationCanceledException) when (monitorStop.IsCancellationRequested) { break; }

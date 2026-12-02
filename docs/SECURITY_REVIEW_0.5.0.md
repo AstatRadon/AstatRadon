@@ -4,8 +4,7 @@ Date: 2026-12-01. This records specific regression coverage, not an exhaustive s
 
 ## Current branch recheck · 2026-12-02
 
-- The historical full-suite pass below used the separate `AstatRadon-Recovery` checkout. Re-running `scripts/Test-CommunityApi.ps1` against the current `main`-based source stops at `/account/security/login-history` with HTTP 404. The current server source also has no `/account/device-trust` routes. Treat login history and Device Trust as missing from this branch until they are ported and the suite passes here; the earlier result is not evidence for the current binary.
-- The current feature branch now adds server-backed session inventory/revocation, device labels, and refresh-token replay detection. Build passed, but the integration assertion is pending; login history and Device Trust remain absent and the full session gate remains open.
+- The historical full-suite pass below used the separate `AstatRadon-Recovery` checkout. The current feature branch now adds session inventory/revocation, refresh-token replay detection, and account-scoped login history/read state. Its first integration run passed the rotation/replay assertions before reaching the next missing feature, `/account/device-trust` (404). The earlier full-suite result is not evidence for this branch.
 - The separate achievement integration check passes on the current branch; it covers the 67-entry server-verified catalog, hidden metadata masking, authenticated progress, Owner-only manual boundaries, criterion awards, and idempotency. This does not close the authentication/session review.
 
 ## Verified in isolated integration tests
