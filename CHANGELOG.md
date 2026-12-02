@@ -1,3 +1,9 @@
+## 2026-12-03 · Full Release verification and combined candidate · 0.5.0 overhaul
+
+- Rebuilt all projects in `AstatRadon.sln` in Release configuration on the artifact drive: 0 warnings, 0 errors. `AstatRadon.ServerChecks` and `AstatRadon.Smoke` both exited 0.
+- Refreshed combined API+Website+Desktop preparation archive: `A:\AstatRadon-support-localization-build\server-release-role-labels-r1\AstatRadon-Server-Release-0.5.0-preparation.zip` · 194,855,964 bytes · SHA-256 `53FFD70A31AA85148FB0AB4D07DD19B781864CAED083BF674485D2E9F9FCDE0E`.
+- Reopened the archive and verified all 63 API and 73 Website files against the embedded size/SHA-256 manifests: 0 mismatches. No PDB, key, credential, token, or dump files were packaged.
+- Full PostgreSQL/API integration remains unavailable in this checkout because `.tools/services/local-pg.xml` is absent. Windows screen inspection also could not initialize because the system drive is full; nothing was deleted. Candidate remains undeployed.
 ## 2026-12-03 · Russian role labels and site status · 0.5.0 overhaul
 
 - Localized backend role codes in Workspace sign-in, message search/feed, public profiles, and Control Center role summaries. Added localization regression assertions and synchronized the API-served Workspace JavaScript.

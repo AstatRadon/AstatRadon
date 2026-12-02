@@ -513,3 +513,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - All 9 Website CJS tests passed, including localization, tooling, release catalog, and browser security-header checks. JavaScript syntax checks passed for the changed clients and localization test.
 - Refreshed Website candidate: `A:\AstatRadon-support-localization-build\site-role-labels-r1\site-release-candidate-0.5.0`; SHA-256 `B01A1BE71F081F8840531AA162043FD46194CBF24B9BC85C17D0F04F9706FAE3`. Candidate only; not deployed.
 - Live HTTPS probes for `/`, `/workspace/`, `/control/`, and `/api/health` all returned HTTP 200; health reported `ready`. The user-reported outage could not be reproduced, so the static-asset rate-limit issue remains a likely but unconfirmed explanation.
+
+## 2026-12-03 — Full Release verification and combined candidate
+
+- Rebuilt all projects in `AstatRadon.sln` in Release configuration on the artifact drive: 0 warnings and 0 errors. `AstatRadon.ServerChecks` and `AstatRadon.Smoke` both exited 0. All 9 Website scripts had passed on the current source checkpoint.
+- Refreshed the combined API+Website+Desktop preparation archive at `A:\AstatRadon-support-localization-build\server-release-role-labels-r1\AstatRadon-Server-Release-0.5.0-preparation.zip` (194,855,964 bytes; SHA-256 `53FFD70A31AA85148FB0AB4D07DD19B781864CAED083BF674485D2E9F9FCDE0E`). Archive verification found 0 mismatches across 63 API and 73 Website entries and no PDB, private key, credential, token, or database dump paths.
+- This confirms build and packaging integrity only. The Community API/PostgreSQL integration suite remains unavailable because `.tools/services/local-pg.xml` is absent. Windows screen automation could not initialize because the system drive is full; no files were deleted. No production service or data changed.
