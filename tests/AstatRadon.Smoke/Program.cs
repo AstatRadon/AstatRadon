@@ -3,6 +3,7 @@ using AstatRadon.Application.Tools;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
 using AstatRadon.Infrastructure.Persistence;
+using System.Text.RegularExpressions;
 
 static void Check(bool passed, string test)
 {
@@ -46,6 +47,27 @@ Check(desktopSource.Contains("ApplyResponsiveShellLayout", StringComparison.Ordi
       desktopSource.Contains("VirtualKey.K", StringComparison.Ordinal) &&
       desktopSource.Contains("Modifiers = Windows.System.VirtualKeyModifiers.Control", StringComparison.Ordinal),
     "Desktop shell adapts its panels and navigation to window width and exposes Ctrl+K search");
+
+Check(desktopSource.Contains("ArsenalToolLabels", StringComparison.Ordinal) &&
+      desktopSource.Contains("Расследования", StringComparison.Ordinal) &&
+      desktopSource.Contains("Требуется API-ключ", StringComparison.Ordinal) &&
+      desktopSource.Contains("Источники с API-ключом", StringComparison.Ordinal) &&
+      !desktopSource.Contains("API Required / Coming Soon", StringComparison.Ordinal) &&
+      !desktopSource.Contains("BuildComingSoon(", StringComparison.Ordinal),
+    "Desktop Arsenal localizes visible categories, tools, and availability while keeping unavailable-source messaging truthful");
+
+var arsenalCatalogStart = desktopSource.IndexOf("var catalog = new Dictionary", StringComparison.Ordinal);
+var arsenalCatalogEnd = desktopSource.IndexOf("var toolDescriptions =", arsenalCatalogStart, StringComparison.Ordinal);
+var arsenalLabelsStart = desktopSource.IndexOf("ArsenalToolLabels =", StringComparison.Ordinal);
+var arsenalLabelsEnd = desktopSource.IndexOf("private readonly ShellViewModel", arsenalLabelsStart, StringComparison.Ordinal);
+var arsenalCatalog = desktopSource[arsenalCatalogStart..arsenalCatalogEnd];
+var arsenalLabelMap = desktopSource[arsenalLabelsStart..arsenalLabelsEnd];
+var catalogLabels = Regex.Matches(arsenalCatalog, "\\(\"([^\"]+)\",\\s*\"[^\"]+\"")
+    .Cast<Match>().Select(match => match.Groups[1].Value).Distinct(StringComparer.Ordinal).ToArray();
+var translatedLabels = Regex.Matches(arsenalLabelMap, "\\[\"([^\"]+)\"\\]\\s*=")
+    .Cast<Match>().Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+Check(catalogLabels.Length >= 50 && catalogLabels.All(translatedLabels.Contains),
+    "Every current Desktop Arsenal tool has a Russian display label");
 
 Check(desktopSource.Contains("private async Task OpenGlobalSearchAsync()", StringComparison.Ordinal) &&
       desktopSource.Contains("private async Task<(List<GlobalSearchHit> Hits, List<string> Failures)> SearchGlobalSourcesAsync", StringComparison.Ordinal) &&

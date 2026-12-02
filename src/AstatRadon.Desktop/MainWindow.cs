@@ -50,6 +50,70 @@ public sealed class MainWindow : Window
         ("СИСТЕМА", ["Releases", "Roadmap", "System Status", "GitHub", "Settings"]),
         ("АДМИНИСТРИРОВАНИЕ", ["Moderation"])
     ];
+    private static readonly IReadOnlyDictionary<string, string> ArsenalToolLabels = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Domain Intelligence · DNS"] = "Анализ домена · DNS",
+        ["IP Intelligence · RIPEstat routing"] = "Сведения об IP · маршруты RIPEstat",
+        ["ASN Lookup · RIPEstat AS Overview"] = "Поиск ASN · обзор RIPEstat",
+        ["RDAP Domain Lookup · public"] = "Поиск домена в RDAP",
+        ["DNS Intelligence"] = "Анализ DNS",
+        ["Certificate Search · crt.sh (best effort)"] = "Поиск сертификатов · crt.sh",
+        ["Public Profile Research · точное имя"] = "Поиск публичного профиля · точное имя",
+        ["Metadata Inspector"] = "Анализ метаданных",
+        ["Source Verification · HTTPS / TLS / headers"] = "Проверка источника · HTTPS / TLS / заголовки",
+        ["Case Manager · локально"] = "Управление локальными делами",
+        ["Evidence Vault · локально"] = "Локальное хранилище доказательств",
+        ["Link Graph · локальные заметки"] = "Граф связей · локальные заметки",
+        ["Timeline Builder · локально"] = "Хронология · локально",
+        ["Entity Manager · локально"] = "Управление сущностями · локально",
+        ["Research Notes · локально"] = "Исследовательские заметки · локально",
+        ["Evidence Integrity · SHA-256"] = "Целостность доказательств · SHA-256",
+        ["Network Interfaces"] = "Сетевые интерфейсы",
+        ["DNS Lookup"] = "Поиск DNS-записей",
+        ["Authorized Port Audit · explicit ports"] = "Проверка разрешённых портов",
+        ["Service Inspector · banner read only"] = "Анализ баннера службы · только чтение",
+        ["Ping Monitor · 4 пробы"] = "Проверка доступности · 4 запроса",
+        ["Traceroute · до 20 переходов"] = "Маршрут до узла · до 20 переходов",
+        ["HTTP Inspector · разрешённый домен"] = "Анализ HTTP · разрешённый домен",
+        ["Security Headers"] = "Заголовки безопасности",
+        ["TLS Inspector · разрешённый домен"] = "Анализ TLS · разрешённый домен",
+        ["Cookie Analyzer"] = "Анализ cookie",
+        ["URL Analyzer"] = "Анализ URL",
+        ["Web Configuration Audit"] = "Аудит настроек веб-сервера",
+        ["File Inspector · локально"] = "Анализ файла · локально",
+        ["File Hash Analyzer · SHA-256"] = "Хэш файла · SHA-256",
+        ["File Signature Inspector"] = "Анализ сигнатуры файла",
+        ["EXIF Inspector · JPEG"] = "Анализ EXIF · JPEG",
+        ["Log Analyzer"] = "Анализ журнала",
+        ["Evidence Verification · Vault"] = "Проверка доказательств · Vault",
+        ["IOC Lookup · ThreatFox"] = "Поиск индикатора · ThreatFox",
+        ["IP Reputation · ThreatFox"] = "Репутация IP · ThreatFox",
+        ["Domain Reputation · ThreatFox"] = "Репутация домена · ThreatFox",
+        ["URL Reputation · URLhaus"] = "Репутация URL · URLhaus",
+        ["Hash Reputation · URLhaus"] = "Репутация хэша · URLhaus",
+        ["CVE Explorer · NVD"] = "Поиск CVE · NVD",
+        ["Threat Feed Viewer · CISA KEV"] = "Каталог угроз · CISA KEV",
+        ["Password Generator · CSPRNG"] = "Генератор паролей · CSPRNG",
+        ["SHA-256"] = "SHA-256",
+        ["SHA-512"] = "SHA-512",
+        ["Base64 Encode"] = "Кодирование Base64",
+        ["Base64 Decode"] = "Декодирование Base64",
+        ["UUID Generator"] = "Генератор UUID",
+        ["Encoding Inspector"] = "Проверка кодировки",
+        ["System Information"] = "Сведения о системе",
+        ["Process Inspector"] = "Список процессов",
+        ["Local Security Audit · Defender + Firewall"] = "Локальный аудит · Defender и брандмауэр",
+        ["Network Configuration"] = "Настройки сети",
+        ["System Logs · выбранный локальный файл"] = "Системный журнал · локальный файл",
+        ["JSON Formatter"] = "Форматирование JSON",
+        ["XML Formatter"] = "Форматирование XML",
+        ["Regex Tester"] = "Проверка регулярного выражения",
+        ["Timestamp Converter"] = "Преобразование времени",
+        ["Code Templates"] = "Шаблоны кода",
+        ["Text Analyzer"] = "Анализ текста",
+        ["URL Encode"] = "Кодирование URL",
+        ["URL Decode"] = "Декодирование URL"
+    };
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
     private readonly CommunityApiClient api;
@@ -349,6 +413,40 @@ public sealed class MainWindow : Window
         _ => route
     };
 
+    private static string ArsenalCategoryLabel(string category) => category switch
+    {
+        "OSINT Intelligence" => "OSINT",
+        "Digital Investigations" => "Расследования",
+        "Network Security" => "Сетевая безопасность",
+        "Web Security" => "Веб-безопасность",
+        "Digital Forensics" => "Цифровая криминалистика",
+        "Threat Intelligence" => "Анализ угроз",
+        "Cryptography" => "Криптография",
+        "System Security" => "Безопасность системы",
+        "Developer Utilities" => "Инструменты разработчика",
+        _ => category
+    };
+
+    private static string ArsenalStateLabel(string state) => state switch
+    {
+        "Установлено" => "Доступен",
+        "Установлено · локально" => "Доступен · локально",
+        "Установлено · публичный RIPEstat" => "Доступен · публичный RIPEstat",
+        "Установлено · RIPEstat AS Overview" => "Доступен · RIPEstat AS Overview",
+        "Установлено · RDAP" => "Доступен · RDAP",
+        "Установлено · CT" => "Доступен · Certificate Transparency",
+        "Установлено · публичные поля" => "Доступен · публичные поля",
+        "Установлено · публичный хост" => "Доступен · публичный хост",
+        "Установлено · только по разрешению" => "Доступен · только с разрешения",
+        "Установлено · явное разрешение" => "Доступен · требуется явное разрешение",
+        "Установлено · с разрешением" => "Доступен · с разрешением",
+        "Установлено · ручной ввод" => "Доступен · ручной ввод",
+        "Установлено · локально, только чтение" => "Доступен · локально, только чтение",
+        "API Required" => "Требуется API-ключ",
+        "Coming Soon" => "Пока недоступен",
+        _ => state
+    };
+
     private void ApplyNavigationFilter()
     {
         foreach (var button in navigationButtons)
@@ -432,11 +530,6 @@ public sealed class MainWindow : Window
         Card("Нужен аккаунт ASTAT", "Войдите, чтобы синхронизировать эту страницу с общей платформой.");
         body.Children.Add(Button("Открыть Gateway", () => { guestMode = false; RenderPage(); }));
         return false;
-    }
-
-    private void BuildComingSoon(string title, string text)
-    {
-        Card(title, text); Card("Статус", "Coming Soon · функция пока не подключена.");
     }
 
     private async Task BuildReleasesAsync()
@@ -1787,8 +1880,10 @@ public sealed class MainWindow : Window
         var viewFilter = new ComboBox { Width = 150, PlaceholderText = "Показать" };
         foreach (var option in new[] { "Все", "Избранное", "Недавно" }) viewFilter.Items.Add(option);
         viewFilter.SelectedIndex = 0;
-        foreach (var c in new[] { "OSINT Intelligence", "Digital Investigations", "Network Security", "Web Security", "Digital Forensics", "Threat Intelligence", "Cryptography", "System Security", "Developer Utilities" }) category.Items.Add(c);
+        foreach (var c in new[] { "OSINT Intelligence", "Digital Investigations", "Network Security", "Web Security", "Digital Forensics", "Threat Intelligence", "Cryptography", "System Security", "Developer Utilities" })
+            category.Items.Add(new ComboBoxItem { Content = ArsenalCategoryLabel(c), Tag = c });
         category.SelectedIndex = 0;
+        string SelectedCategory() => category.SelectedItem is ComboBoxItem selected && selected.Tag is string key ? key : "OSINT Intelligence";
         var categoryColors = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["OSINT Intelligence"] = "#FF4D0D", ["Digital Investigations"] = "#D3294B", ["Network Security"] = "#38BDF8",
@@ -1871,7 +1966,7 @@ public sealed class MainWindow : Window
         var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         var favorites = new HashSet<string>((await localStore.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
         var recent = (await localStore.GetSettingAsync("arsenal:recent") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
-        string Key((string Label, string? Id, string State) item) => (category.SelectedItem?.ToString() ?? "OSINT Intelligence") + "::" + item.Label;
+        string Key((string Label, string? Id, string State) item) => SelectedCategory() + "::" + item.Label;
         bool RequiresAuthorization(string? id) => id is "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or "web.audit" or "source.verify" or "ping.monitor" or "network.trace";
         Button? favoriteButton = null;
         favoriteButton = Button("☆ Избранное", async () =>
@@ -1885,14 +1980,14 @@ public sealed class MainWindow : Window
         selector.Children.Add(favoriteButton);
         void RefreshCatalog()
         {
-            var items = catalog[category.SelectedItem?.ToString() ?? "OSINT Intelligence"]
-                .Where(x => string.IsNullOrWhiteSpace(search.Text) || x.Label.Contains(search.Text, StringComparison.OrdinalIgnoreCase))
+            var items = catalog[SelectedCategory()]
+                .Where(x => string.IsNullOrWhiteSpace(search.Text) || x.Label.Contains(search.Text, StringComparison.OrdinalIgnoreCase) || ArsenalToolLabels.GetValueOrDefault(x.Label, x.Label).Contains(search.Text, StringComparison.CurrentCultureIgnoreCase))
                 .Where(x => viewFilter.SelectedIndex switch { 1 => favorites.Contains(Key(x)), 2 => recent.Contains(Key(x)), _ => true }).ToArray();
-            tool.Items.Clear(); foreach (var item in items) tool.Items.Add(new ComboBoxItem { Content = item.Label, Tag = item }); if (tool.Items.Count > 0) tool.SelectedIndex = 0;
+            tool.Items.Clear(); foreach (var item in items) tool.Items.Add(new ComboBoxItem { Content = ArsenalToolLabels.GetValueOrDefault(item.Label, item.Label), Tag = item }); if (tool.Items.Count > 0) tool.SelectedIndex = 0;
         }
         void UpdateCategoryAccent()
         {
-            var selectedCategory = category.SelectedItem?.ToString() ?? "OSINT Intelligence";
+            var selectedCategory = SelectedCategory();
             categoryAccent.Text = "●";
             categoryAccent.Foreground = Brush(categoryColors.GetValueOrDefault(selectedCategory, "#94A3B8"));
         }
@@ -1901,9 +1996,9 @@ public sealed class MainWindow : Window
         {
             if (tool.SelectedItem is ComboBoxItem i && i.Tag is ValueTuple<string, string?, string> tuple)
             {
-                statusLabel.Text = tuple.Item3;
+                statusLabel.Text = ArsenalStateLabel(tuple.Item3);
                 statusLabel.Foreground = Brush(tuple.Item3.StartsWith("Установлено", StringComparison.Ordinal) ? "#32D583" : tuple.Item3.StartsWith("API Required", StringComparison.Ordinal) ? "#FBBF24" : "#94A3B8");
-                toolDescription.Text = tuple.Item2 is null ? tuple.Item3 : toolDescriptions.GetValueOrDefault(tuple.Item2, "Инструмент обрабатывает данные в рамках выбранной категории.");
+                toolDescription.Text = tuple.Item2 is null ? ArsenalStateLabel(tuple.Item3) : toolDescriptions.GetValueOrDefault(tuple.Item2, "Инструмент обрабатывает данные в рамках выбранной категории.");
                 authorization.Visibility = RequiresAuthorization(tuple.Item2) ? Visibility.Visible : Visibility.Collapsed;
                 input.PlaceholderText = tuple.Item2 switch
                 {
@@ -1928,8 +2023,8 @@ public sealed class MainWindow : Window
         body.Children.Add(Button("Выполнить", async () =>
         {
             if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) { status.Text = "Выберите инструмент из каталога."; return; }
-            if (entry.Item2 is null) { status.Text = "Этот инструмент пока обозначен как " + (entry.Item3 == "API Required" ? "API Required." : "Coming Soon."); return; }
-            if (entry.Item3 == "API Required") { status.Text = "Сохраните локальный ключ источника в Settings, чтобы использовать этот инструмент."; return; }
+            if (entry.Item2 is null) { status.Text = "Инструмент пока недоступен. Статус: " + ArsenalStateLabel(entry.Item3) + "."; return; }
+            if (entry.Item3 == "API Required") { status.Text = "Для инструмента нужен API-ключ источника. Сохраните его в настройках безопасности."; return; }
             if (entry.Item2 == "link.graph") { await BuildLocalLinkGraphAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "timeline.local") { await BuildLocalTimelineAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "entities.local") { await BuildLocalEntityManagerAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
@@ -2027,7 +2122,7 @@ public sealed class MainWindow : Window
             }
             catch (Exception ex) { status.Text = "Ошибка: " + Safe(ex.Message); }
         }));
-        Card("API Required / Coming Soon", "Сетевые репутационные сервисы и функции без действующей интеграции не подменяются фиктивными результатами.");
+        Card("Источники с API-ключом", "Для поиска репутации IOC требуется личный ключ URLhaus или ThreatFox. Пока ключ не сохранён, эти сетевые запросы недоступны; платформа не показывает вымышленные оценки.");
     }
 
     private static string RunLocalArsenal(string operation, string input) => operation switch

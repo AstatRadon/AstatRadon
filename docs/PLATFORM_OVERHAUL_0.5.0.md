@@ -3,6 +3,11 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Desktop Arsenal localization
+
+- Translated all current Desktop Arsenal category and tool labels plus availability states to Russian. Internal catalog keys remain unchanged; search matches both translated display names and technical source names, preserving saved favorites and recent-tool lookup.
+- Replaced the English API-required/coming-soon notice with an explicit Russian explanation of the URLhaus/ThreatFox key requirement. Removed the unused `BuildComingSoon` helper and added a smoke assertion for these UI contracts.
+
 ## 2026-12-02 — Responsive Desktop shell
 
 - Added width-aware WinUI shell layout: the context rail hides below 1220 DIPs, navigation switches to an icon rail below 960 DIPs, and global search becomes a compact accessible control below 800 DIPs. Ctrl+K opens global search.

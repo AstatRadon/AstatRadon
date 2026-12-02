@@ -1,3 +1,8 @@
+## 2026-12-02 · Desktop Arsenal Russian catalog · 0.5.0 overhaul
+
+- Localized the visible Arsenal categories, all current tool names, and API availability labels while retaining stable catalog keys for favorites and execution. Search accepts Russian display labels and existing technical names. Replaced the English placeholder notice with a truthful Russian API-key requirement and removed an unused Coming Soon helper.
+- Desktop Smoke now checks the localized catalog and truthful unavailable-source state. Release build and smoke checks passed; no production files were changed.
+
 ## 2026-12-02 · Adaptive Desktop shell · 0.5.0 overhaul
 
 - The Desktop shell now hides its context rail below 1220 DIPs, compacts the navigation below 960 DIPs, and reduces global search to an accessible icon below 800 DIPs. Ctrl+K opens global search; these changes preserve account and route authorization behavior.
