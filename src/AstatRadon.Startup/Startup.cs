@@ -5,7 +5,10 @@ using System.IO;
 using System.Linq;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+using System.IO.Pipes;
 using System.Security.Cryptography;
+using System.Text.Json;
+using AstatRadon.Core.Models;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -20,6 +23,7 @@ internal sealed partial class Startup : Form
     readonly bool inspect;
     readonly bool gatewayOnly;
     bool localReady;
+    SessionResponse? pendingStartupSession;
     static readonly Color Orange = Color.FromArgb(255, 77, 13);
     static readonly Color Green = Color.FromArgb(102, 224, 139);
     static readonly Color Red = Color.FromArgb(255, 105, 112);
@@ -185,7 +189,29 @@ internal sealed partial class Startup : Form
         if(opening) return;
         opening=true; proceed.Enabled=false;
         try {
-            using(var app=Process.Start(new ProcessStartInfo(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe")) {WorkingDirectory=DesktopPath})) {
+            string? pipeName = null;
+            if (pendingStartupSession is not null) pipeName = "AstatRadon-" + Guid.NewGuid().ToString("N");
+            using var sessionPipe = pipeName is null ? null : new NamedPipeServerStream(pipeName, PipeDirection.Out, 1, PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            using(var app=Process.Start(CreateDesktopStartInfo(pipeName)) ?? throw new InvalidOperationException("Не удалось запустить клиент.")) {
+                if (sessionPipe is not null)
+                {
+                    using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+                    {
+                        await sessionPipe.WaitForConnectionAsync(timeout.Token);
+                        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(pendingStartupSession);
+                        try
+                        {
+                            if (payload.Length is < 1 or > 16_384) throw new InvalidDataException("Недопустимый размер сессии.");
+                            byte[] length = BitConverter.GetBytes(payload.Length);
+                            await sessionPipe.WriteAsync(length, timeout.Token);
+                            await sessionPipe.WriteAsync(payload, timeout.Token);
+                            await sessionPipe.FlushAsync(timeout.Token);
+                            pendingStartupSession = null;
+                        }
+                        finally { CryptographicOperations.ZeroMemory(payload); }
+                    }
+                }
                 var wait=Stopwatch.StartNew();
                 IntPtr hwnd;
                 while(true) {
@@ -225,6 +251,20 @@ internal sealed partial class Startup : Form
             status.Text="> Ошибка запуска"; Row("Клиент",e.Message,Red);
             proceed.Visible=true; proceed.Enabled=true;
         }
+    }
+
+    ProcessStartInfo CreateDesktopStartInfo(string? pipeName)
+    {
+        var startInfo = new ProcessStartInfo(Path.Combine(DesktopPath, "AstatRadon.Desktop.exe"))
+        {
+            WorkingDirectory = DesktopPath
+        };
+        if (!string.IsNullOrWhiteSpace(pipeName))
+        {
+            startInfo.ArgumentList.Add("--astat-session-pipe");
+            startInfo.ArgumentList.Add(pipeName);
+        }
+        return startInfo;
     }
     void Row(string label,string value,Color color)
     {
