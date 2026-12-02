@@ -1,3 +1,8 @@
+## 2026-12-02 · Owner-only Forum editing · 0.5.0 overhaul
+
+- Merged GitHub PR #29 as `68007d082382d71e6e94c525d2e1ceaf8b1ad139`: authenticated authors can edit their own forum topics and replies; edits are denied for other authors and locked topics. Desktop controls and isolated API regression cases were added. Local website controls are ready, but coordinated production publication is deferred until the accepted API release can include these routes.
+- Release build completed with 0 warnings and 0 errors. Desktop smoke and full isolated PostgreSQL/API integration suites passed; external RIPE ASN returned 504 during one run and the API returned an explicit unavailable response without fabricated data.
+
 ## 2026-12-02 · Server Control Center stylesheet parity · 0.5.0 overhaul
 
 - Synced the server-packaged `/control/control.css` with the native form styling used by the static website, so an API bundle built from current source will keep the same control palette and focus indicators. This is source-only; the production API was not deployed.
