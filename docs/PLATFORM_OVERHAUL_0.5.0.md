@@ -11,15 +11,21 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 ## 2026-12-02 — Desktop navigation and build coverage
 
 - Reorganized the Desktop rail into Russian workspace, community, development, account, system, and administration groups. Added section filtering by Russian display name or stable route ID, a scrollable rail, accessible compact icon buttons, and locally persisted collapse state. Existing route IDs remain unchanged.
-- Added Desktop and Startup to `AstatRadon.sln`; before this change the standard solution build omitted both shipped application projects. The Release solution build now covers all seven projects and succeeds with zero errors. It reports 261 warnings, so the former zero-warning checklist claim remains open. The standalone Startup build reports two warnings.
-- Desktop smoke suite passes, including a regression guard for grouped/searchable/accessibly collapsible navigation. `git diff --check` passes.
-- This source change is Desktop-only. No production service or website was changed. The full common-search dialog and external production release gates remain open.
+- Added Desktop and Startup to `AstatRadon.sln`; the Release solution build now covers all seven projects and succeeds with 0 warnings and 0 errors after nullable diagnostics were fixed.
+- Desktop smoke suite passes, including regression guards for grouped/searchable navigation and cross-module common search. `git diff --check` passes.
+- PR #37 merged this stage to `main` as `137a2d17c9932d84eebb5354591af5b1cf291d87`. Production was not changed; interactive sign-in, TPM hardware, and other release gates remain open.
 
 ## 2026-12-02 — Desktop common search
 
 - Added a common Desktop search dialog for server-authorized Forum topics, Nexus messages in the user's permitted channels, Dispatch news, bundled Academy courses, and device-local investigation notes. Each result names its source and opens the corresponding section; Forum/Nexus searches are restored on arrival, including the selected Nexus channel.
 - Search results are partial when a source is unavailable. Queries are bounded to 120 characters and require two characters. Guest mode searches only bundled courses and local notes; note contents are not sent to the server.
-- Direct Desktop Release build succeeds with zero errors and 522 warnings. The Desktop smoke suite passes, including a new regression guard for source coverage and channel/section routing; `git diff --check` passes. Interactive UI/source integration remains to be visually exercised.
+- The common-search implementation and Startup nullability fixes are merged in PR #37. Full Release solution build succeeds with 0 warnings and 0 errors; Desktop smoke checks pass, including source coverage and channel/section routing. Interactive search-source integration remains to be visually exercised.
+
+## 2026-12-02 — Production site availability check
+
+- Verified production HTTPS responses for the homepage, every local route linked from the homepage, Workspace, Control Center, confirmation/reset pages, and System Status; all returned HTTP 200. Homepage data endpoints `/dispatch/public`, `/roadmap/items`, `/intel/providers`, and `/status/health` returned HTTP 200.
+- The live health endpoint reported Website, API, Authentication, Community, Database, Email Service, and Downloads as Operational. Checked production responses for CSP, HSTS, and `X-Content-Type-Options: nosniff` headers.
+- `node --check` passed for all seven tracked website/API-served JavaScript files. The browser visual check could not be completed because the Windows browser helper could not confidently identify the current Chrome URL; no sign-in or production mutation was attempted.
 
 ## Latest release checkpoint · 2026-12-01
 
@@ -94,7 +100,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 
 ## Remaining work and release gates
 
-- The prior checklist overstated completion of the zero-warning Release build. That item is reopened based on current direct build output.
+- The earlier warning-count note was corrected after bringing Desktop and Startup into the standard solution build; the current full Release build is clean.
 
 - [ ] Audit the full Desktop, website, API, PostgreSQL migration, session, permission, update, and tool flows against the attached sections. Recent focused additions/tests cover Arsenal privacy preference and Academy/CTF display localization; full end-to-end coverage remains open.
 - [x] Add role catalog management to the website Control Center source: capability-gated create, edit, delete, and history actions use the server catalog API. Custom role actions remain backend-authorized; generated `dist/` was left untouched to preserve pre-existing release files.
