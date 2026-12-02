@@ -463,6 +463,12 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Before deployment, created and verified root-only backup `/srv/astatradon/backups/site-deploy-20261202-release-catalog-r1` including current symlink target, Nginx vhost, API systemd unit, and PostgreSQL custom-format dump. `pg_restore -l` succeeded. Production download manifest remained byte-identical to source; package parts, API, database contents, environment, and Nginx were not changed.
 - After activation, `/`, `/workspace/`, `/control/`, `/api/health`, `/api/releases`, `/download/release.json`, and `/releases/` returned HTTP 200. Health remains `ready`; browser showed no console warnings/errors. The API catalog itself still returns 0.4.83, and the website now bridges that stale catalog to the current download manifest.
 
+## 2026-12-02 — r21 portable and Website candidate
+
+- Built a fresh self-contained Windows x64 portable archive from the current source as `A:\AstatRadon-release-candidates\AstatRadon-0.5.0-win-x64-r21.zip` (185,833,614 bytes; SHA-256 `3368819CCC391374B31FCEFDD5A0BBD5E91B45BD6BC97B091C22FA6523E69CD0`). ZIP inspection found 965 entries and no PDBs; all 543 Desktop manifest file hashes match. Packaged Startup `--inspect` exited 0, validated local dependencies and tools, and reported `/api/health` available.
+- Built the corresponding 73-file Website candidate at `A:\AstatRadon-release-candidates\site-candidate-r21-final\AstatRadon-Website-0.5.0-candidate.zip` (185,164,172 bytes; SHA-256 `C71B4DA92DF2A9189EE487A2CAFDE8DA598C81090A678B264E8B8C8E5744F91F`). Its 15 download parts reconstruct the portable ZIP exactly; its manifest uses the canonical download filename, matching size and SHA-256.
+- A fresh read-only production check still returns API health `ready`, while `/download/release.json` advertises the previous package (185,782,926 bytes; SHA-256 `ff678bfb27e3bccdbed9f2e51e7de459af2fdee2751081db6e9ff9e841908246`). Neither candidate was deployed. Production release acceptance and all deployed API/security gates remain open.
+
 ## 2026-12-02 — Desktop Russian UI and regression checkpoint
 
 - Replaced the remaining English Desktop shell tagline, pinned-message/Dispatch labels, and Academy course breadcrumb with Russian UI text. Added a Desktop Smoke regression guard for these labels.
