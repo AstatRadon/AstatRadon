@@ -347,3 +347,7 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Updated `docs/ACCOUNT_API.md` against the current server route handlers and Desktop client. It now documents Device Trust enrollment/login/revocation, lifetimes and protections, context checks, TOTP behavior, and the required production TOTP encryption key; removed stale statements claiming these features are unimplemented.
 - Documentation-only change; no API, database, or production state was modified.
+## 2026-12-02 — Authentication source comment correction
+
+- Updated Gateway comments to match current behavior: ordinary sessions remain process-memory-only, while separately enrolled Device Trust credentials use the dedicated protected vault.
+- Comment-only clarification; no runtime behavior changed.

@@ -33,8 +33,8 @@ public sealed partial class GatewayViewModel : ObservableObject
     {
         await RunAsync(async () =>
         {
-            // Until cryptographic Device Trust exists, saved refresh tokens must never
-            // restore an authenticated account at process startup.
+            // Legacy saved sessions never restore an account. Optional trusted sign-in
+            // uses the separate cryptographic Device Trust flow and vault.
             account.Restore(null);
             await vault.SaveAsync(null);
             IsAuthenticated = false;
@@ -97,8 +97,8 @@ public sealed partial class GatewayViewModel : ObservableObject
         Email = Profile.Email;
         UserName = Profile.UserName;
         IsAuthenticated = true;
-        // Session tokens remain in memory for this process only. Persistent sign-in
-        // will be enabled only through the Device Trust flow.
+        // Standard Gateway sessions remain in memory for this process only. The
+        // separate opt-in Device Trust flow owns persistent device credentials.
         await vault.SaveAsync(null);
     }
 

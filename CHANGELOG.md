@@ -1,3 +1,7 @@
+## 2026-12-02 · Authentication documentation comments · 0.5.0 overhaul
+
+- Corrected stale Gateway source comments that described Device Trust as future work. Comments now distinguish memory-only standard sessions from the separate opt-in trusted-device vault.
+
 ## 2026-12-02 · Account API documentation correction · 0.5.0 overhaul
 
 - Reconciled `docs/ACCOUNT_API.md` with the current server and Desktop Device Trust implementation, documenting actual routes, challenge/token lifetime, key protection, context binding, TOTP requirement, and the production encryption-key requirement. Removed obsolete claims that these features were missing.
