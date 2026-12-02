@@ -16,6 +16,7 @@ $env:Smtp__Host='127.0.0.1';$env:Smtp__Port='11025';$env:Smtp__From='AstatRadon 
 $env:Smtp__Username='';$env:Smtp__Password=''
 $env:RateLimit__RequestsPerMinute='1200'
 $env:AuthenticationRateLimit__RequestsPerMinute='60'
+$env:Security__TotpEncryptionKey=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $api=$null;$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString()
 $suffix=[guid]::NewGuid().ToString('N').Substring(0,10)
 $username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test'
@@ -61,6 +62,16 @@ function Read-Sql([string]$Sql) {
 function Assert-Status($Response,[int]$Expected,[string]$Name) {
     if([int]$Response.StatusCode -ne $Expected){throw "$Name returned HTTP $($Response.StatusCode), expected $Expected."}
     Write-Output "PASS $Name ($Expected)"
+}
+function ConvertFrom-Base32([string]$Text) {
+    $alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';$bytes=[Collections.Generic.List[byte]]::new();$buffer=0;$bits=0
+    foreach($character in $Text.ToUpperInvariant().Replace('=','').ToCharArray()){$value=$alphabet.IndexOf($character);if($value -lt 0){throw 'Invalid Base32 test secret.'};$buffer=($buffer -shl 5) -bor $value;$bits+=5;if($bits -ge 8){$bits-=8;$bytes.Add([byte](($buffer -shr $bits) -band 255));$buffer=$buffer -band ((1 -shl $bits)-1)}}
+    return ,$bytes.ToArray()
+}
+function Get-Totp([string]$Secret,[long]$StepOffset=0) {
+    $secretBytes=ConvertFrom-Base32 $Secret;$step=[long][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30)+$StepOffset;$counter=[BitConverter]::GetBytes($step);if([BitConverter]::IsLittleEndian){[Array]::Reverse($counter)}
+    $hmac=[Security.Cryptography.HMACSHA1]::new($secretBytes);try{$hash=$hmac.ComputeHash($counter)}finally{$hmac.Dispose();[Security.Cryptography.CryptographicOperations]::ZeroMemory($secretBytes)}
+    $offset=$hash[$hash.Length-1] -band 15;$binary=(($hash[$offset] -band 127) -shl 24) -bor (($hash[$offset+1] -band 255) -shl 16) -bor (($hash[$offset+2] -band 255) -shl 8) -bor ($hash[$offset+3] -band 255);return ($binary%1000000).ToString('D6')
 }
 function Test-PublicIntelEndpoint([string]$Route,[hashtable]$Body,[scriptblock]$Validate,[string]$Name) {
     $response=Invoke-WebRequest ($base+$Route) -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body ($Body|ConvertTo-Json -Compress) -SkipHttpErrorCheck
@@ -132,6 +143,27 @@ try {
     $otherTrustList=Invoke-RestMethod ($base+'account/device-trust') -SkipCertificateCheck -Headers $otherHeaders
     if(!(@($otherTrustList)|Where-Object {$_.deviceId -eq $otherTrustedDeviceId -and !$_.revoked}).Count){throw 'Denied trusted-device revocation changed the other account device.'}
     Write-Output 'PASS trusted-device inventory and revocation ownership isolation'
+    $enrollChallenge=Invoke-RestMethod ($base+'account/device-trust/challenges/enroll') -Method Post -SkipCertificateCheck -Headers $headers
+    $ecdsa=[Security.Cryptography.ECDsa]::Create();$ecdsa.GenerateKey([Security.Cryptography.ECCurve]::CreateFromFriendlyName('nistP256'))
+    try {
+        $nonceBytes=[Convert]::FromBase64String(($enrollChallenge.challenge.Replace('-','+').Replace('_','/')+'====').Substring(0,[Math]::Ceiling($enrollChallenge.challenge.Length/4.0)*4))
+        $sidPseudonym=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+        $installationId=[guid]::NewGuid().ToString('N')
+        $enrollSignature=[Convert]::ToBase64String($ecdsa.SignData($nonceBytes,[Security.Cryptography.HashAlgorithmName]::SHA256))
+        $enrollment=Invoke-RestMethod ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId=$enrollChallenge.challengeId;password=$fixturePassword;publicKeySpki=[Convert]::ToBase64String($ecdsa.ExportSubjectPublicKeyInfo());signature=$enrollSignature;name='API integration device';operatingSystem='Windows test';appVersion='0.5.0';installationId=$installationId;sidPseudonym=$sidPseudonym}|ConvertTo-Json -Compress)
+        $deviceList=Invoke-RestMethod ($base+'account/device-trust') -SkipCertificateCheck -Headers $headers
+        if(!(@($deviceList)|Where-Object {$_.deviceId -eq $enrollment.deviceId -and !$_.revoked}).Count){throw 'Newly enrolled device was not listed.'}
+        $loginChallenge=Invoke-RestMethod ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$enrollment.deviceId;trustToken=$enrollment.trustToken;installationId=$installationId;sidPseudonym=$sidPseudonym}|ConvertTo-Json -Compress)
+        $canonical=([guid]$loginChallenge.challengeId).ToString('N')+':'+$loginChallenge.challenge
+        $loginSignature=[Convert]::ToBase64String($ecdsa.SignData([Text.Encoding]::UTF8.GetBytes($canonical),[Security.Cryptography.HashAlgorithmName]::SHA256))
+        $trustedLogin=Invoke-RestMethod ($base+'auth/device/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{challengeId=$loginChallenge.challengeId;deviceId=$enrollment.deviceId;trustToken=$enrollment.trustToken;signature=$loginSignature;installationId=$installationId;sidPseudonym=$sidPseudonym}|ConvertTo-Json -Compress)
+        if(!$trustedLogin.accessToken -or !$trustedLogin.trustToken -or $trustedLogin.trustToken -eq $enrollment.trustToken){throw 'Trusted login did not issue a session and rotate the trust token.'}
+        $oldTokenReplay=Invoke-WebRequest ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$enrollment.deviceId;trustToken=$enrollment.trustToken;installationId=$installationId;sidPseudonym=$sidPseudonym}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+        Assert-Status $oldTokenReplay 401 'Previously used device token is rejected'
+        $revokedDevices=Invoke-RestMethod ($base+'account/device-trust') -SkipCertificateCheck -Headers $headers
+        if(!(@($revokedDevices)|Where-Object {$_.deviceId -eq $enrollment.deviceId -and $_.revoked}).Count){throw 'Trust-token replay did not revoke the device.'}
+        Write-Output 'PASS trusted-device challenge, proof, login, token rotation, and replay revocation'
+    } finally { if($ecdsa){$ecdsa.Dispose()} }
     $dispatchOwnerInitial=Invoke-RestMethod ($base+'dispatch') -SkipCertificateCheck -Headers $headers
     $dispatchOtherInitial=Invoke-RestMethod ($base+'dispatch') -SkipCertificateCheck -Headers $otherHeaders
     if(@($dispatchOwnerInitial|Where-Object {$_.id -eq [long]$dispatchFixtureId -and !$_.read}).Count -ne 1 -or @($dispatchOtherInitial|Where-Object {$_.id -eq [long]$dispatchFixtureId -and !$_.read}).Count -ne 1){throw 'Dispatch fixture did not start unread for both accounts.'}
@@ -273,7 +305,7 @@ try {
     $ticketList=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $headers
     if(!(@($ticketList)|Where-Object {$_.id -eq $ticket.id -and $_.subject -like '*'+$suffix})){throw 'User ticket list did not contain its ticket.'};Write-Output 'PASS owner-only support ticket list'
     $otherTickets=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $otherHeaders
-    if(@($otherTickets).Count -ne 0){throw 'A different member can see another account ticket.'};Write-Output 'PASS support ticket isolation between accounts'
+    if(!(@($otherTickets)|Where-Object {$_.id -eq $otherTicket.id}) -or @($otherTickets|Where-Object {$_.id -eq $ticket.id}).Count -ne 0){throw 'Support ticket list exposed another account ticket or omitted the member''s own ticket.'};Write-Output 'PASS support ticket isolation between accounts'
     $privateTicket=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/messages') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
     Assert-Status $privateTicket 404 'Other-account support thread isolation'
     $ticketMessages=Invoke-RestMethod ($base+'support/tickets/'+$ticket.id+'/messages') -SkipCertificateCheck -Headers $headers
@@ -336,7 +368,7 @@ try {
     $awardRepeat=Invoke-RestMethod ($base+'account/achievements/evaluate') -Method Post -SkipCertificateCheck -Headers $headers
     if(@($awardRepeat.awarded).Count -ne 0){throw 'Achievement evaluation is not idempotent.'}
     $achievementProgress=Invoke-RestMethod ($base+'account/achievements/progress') -SkipCertificateCheck -Headers $headers
-    if(@($achievementProgress).Count -ne @($achievementCatalog).Count -or @($achievementProgress|Where-Object {$_.manual -and $_.progress -ne $null}).Count -ne 0 -or @($achievementProgress|Where-Object {$_.code -eq 'ctf_all_labs' -and (!$_.earned -or $_.progress -ne 3 -or $_.target -ne 3 -or $_.percent -ne 100)}).Count -ne 1 -or @($achievementProgress|Where-Object {$null -ne $_.percent -and ($_.percent -lt 0 -or $_.percent -gt 100)}).Count -ne 0){throw 'Achievement progress or manual-award boundaries are incorrect.'}
+    $allLabs=@($achievementProgress|Where-Object {$_.code -eq 'ctf_all_labs'}|Select-Object -First 1);$manualProgress=@($achievementProgress|Where-Object {$_.manual -and $_.progress -ne $null}).Count;$badPercent=@($achievementProgress|Where-Object {$null -ne $_.percent -and ($_.percent -lt 0 -or $_.percent -gt 100)}).Count; if(@($achievementProgress).Count -ne @($achievementCatalog).Count -or $manualProgress -ne 0 -or $allLabs.Count -ne 1 -or !$allLabs[0].earned -or $allLabs[0].progress -ne 3 -or $allLabs[0].target -ne 3 -or $allLabs[0].percent -ne 100 -or $badPercent -ne 0){throw ('Achievement progress mismatch: catalog='+@($achievementCatalog).Count+' progress='+@($achievementProgress).Count+' manualProgress='+$manualProgress+' badPercent='+$badPercent+' ctfAllLabs='+($allLabs|ConvertTo-Json -Compress))}
     $expectedPublicBadgeCount=@($achievementProgress|Where-Object {$_.earned}).Count;Write-Output "PASS verified achievement evaluation, progress, and idempotency ($expectedPublicBadgeCount earned)"
     $xpHistory=Invoke-RestMethod ($base+'account/progression/history') -SkipCertificateCheck -Headers $headers
     if(@($xpHistory).Count -ne 5 -or (@($xpHistory)|Measure-Object -Property xp -Sum).Sum -ne 1000){throw 'XP history did not return the account-specific awards.'};Write-Output 'PASS private idempotent XP history'
@@ -367,10 +399,39 @@ try {
     Assert-Status $certInvalid 400 'Certificate lookup validates JSON POST domain'
     $manualAward=Invoke-WebRequest ($base+'account/admin/achievements/'+$fixtureId) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bug_hunter';reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $manualAward 403 'Manual achievement Owner-only'
+    $mfaEnrollment=Invoke-RestMethod ($base+'account/mfa/enroll') -Method Post -SkipCertificateCheck -Headers $headers
+    if($mfaEnrollment.secret -notmatch '^[A-Z2-7]{32,64}$' -or $mfaEnrollment.otpauthUri -notmatch '^otpauth://totp/'){throw 'MFA enrollment response was invalid.'}
+    $badMfaConfirm=Invoke-WebRequest ($base+'account/mfa/confirm') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='000000'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $badMfaConfirm 400 'Invalid MFA enrollment proof'
+    $confirmCode=Get-Totp $mfaEnrollment.secret
+    $mfaConfirm=Invoke-RestMethod ($base+'account/mfa/confirm') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code=$confirmCode}|ConvertTo-Json -Compress)
+    if(!$mfaConfirm.enabled -or @($mfaConfirm.recoveryCodes).Count -ne 10){throw 'MFA confirmation did not issue ten recovery codes.'}
+    $passwordOnly=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    if([int]$passwordOnly.StatusCode -ne 401 -or $passwordOnly.Content -notmatch 'totp_required'){throw 'MFA-enabled login did not require a second factor.'}
+    Write-Output 'PASS MFA enrollment and mandatory second-factor challenge'
+    $wrongMfa=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode='000000'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $wrongMfa 401 'Incorrect MFA login proof'
+    $currentStep=[long][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30);$waitSeconds=[int](30-([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()%30)+1);Start-Sleep -Seconds $waitSeconds
+    $freshCode=Get-Totp $mfaEnrollment.secret
+    $mfaLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$freshCode}|ConvertTo-Json -Compress)
+    $mfaHeaders=@{Authorization='Bearer '+$mfaLogin.accessToken}
+    $replayedTotp=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$freshCode}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $replayedTotp 401 'Replayed TOTP proof'
+    $recoveryCode=$mfaConfirm.recoveryCodes[0]
+    $recoveryLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$recoveryCode}|ConvertTo-Json -Compress)
+    $recoveryHeaders=@{Authorization='Bearer '+$recoveryLogin.accessToken}
+    $recoveryReplay=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$recoveryCode}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $recoveryReplay 401 'Replayed recovery code'
+    $mfaStatus=Invoke-RestMethod ($base+'account/mfa/status') -SkipCertificateCheck -Headers $mfaHeaders
+    if(!$mfaStatus.enabled -or $mfaStatus.recoveryCodesRemaining -ne 9){throw 'Recovery code was not consumed exactly once.'}
+    $disableCode=$mfaConfirm.recoveryCodes[1]
+    $disable=Invoke-WebRequest ($base+'account/mfa/disable') -Method Post -SkipCertificateCheck -Headers $recoveryHeaders -ContentType 'application/json' -Body (@{password=$fixturePassword;code=$disableCode}|ConvertTo-Json -Compress)
+    Assert-Status $disable 204 'MFA disable requires password and fresh recovery proof'
+    Write-Output 'PASS TOTP replay protection, one-use recovery, and MFA disable'
 }
 finally {
     if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
     try {Invoke-Sql "DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId');"} catch {}
-    Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute,Env:AuthenticationRateLimit__RequestsPerMinute -ErrorAction SilentlyContinue
+    Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute,Env:AuthenticationRateLimit__RequestsPerMinute,Env:Security__TotpEncryptionKey -ErrorAction SilentlyContinue
 }

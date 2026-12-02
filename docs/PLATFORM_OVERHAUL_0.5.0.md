@@ -3,6 +3,15 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Account security and trusted devices
+
+- Added the account MFA API and shared Website controls for enrollment/status/disable. TOTP secrets use AES-GCM encryption with a server-only `Security__TotpEncryptionKey`; replayed time steps are rejected, recovery codes are stored hashed and consumed once, disable requires password plus a fresh factor, and disabling revokes all active sessions. Missing/invalid server key causes enrollment and MFA login to fail closed.
+- Added complete server-side Device Trust routes and additive PostgreSQL schema. Enrollment requires an authenticated session, password re-check, and ECDSA P-256 proof against a short-lived single-use challenge. Login validates device key possession, token, installation and SID pseudonym, optionally strict IP, keeps TOTP as a second factor, rotates the trust token, and records the session/login event transactionally. Reuse of a rotated token revokes the device and its sessions.
+- Added Windows `DeviceTrustVault`: TPM non-exportable signing keys where supported, otherwise private-key material protected with DPAPI CurrentUser; install ID and keyed SID pseudonym remain local. Gateway trust is opt-in. Retired legacy session files are removed; the startup pipe still passes a successful new session only to the current user.
+- Added the `SupportAgent` role to role assignment and ticket visibility/reply/attachment access without granting moderation or admin rank. Updated the cross-account support test to distinguish a member's own ticket from another member's ticket.
+- Verification on the current GitHub-based feature branch: full Release solution build succeeded with 0 warnings/errors; ServerChecks passed (including TOTP and fail-closed encryption tests); Desktop Smoke passed; the complete isolated `scripts/Test-CommunityApi.ps1` passed, including support ownership and attachment safety, MFA replay/recovery/disable, device proof/token rotation/replay revocation, session rotation/replay, and other community API checks. No production API, database, or site was changed in this phase.
+- Production configuration still has no `Security__TotpEncryptionKey`; MFA remains unavailable there until a key is securely provisioned and backed up. Publish the Website controls only with the corresponding configured API release.
+
 ## 2026-12-02 — Server-verified achievements
 
 - The server now publishes 67 stable achievement entries across Common, Uncommon, Rare, Epic, Legendary, Mythic, and Unique. Criteria read server-owned account tenure, XP events, Academy completions, CTF completions, helpful votes on active forum topics, and profile fields. Seven seasonal thresholds run from 2026-12-01 through 2027-02-01; owner/manual awards require an audit reason. Local-only tool and investigation actions are expressly excluded.

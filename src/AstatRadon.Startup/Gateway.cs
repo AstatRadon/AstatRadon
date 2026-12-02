@@ -25,6 +25,8 @@ internal sealed partial class Startup
     private readonly Panel recoveryPage = new();
     private readonly TextBox loginEmail = new();
     private readonly TextBox loginPassword = new();
+    private readonly TextBox loginTotp = new();
+    private readonly CheckBox trustThisDevice = new();
     private readonly TextBox registerName = new();
     private readonly TextBox registerEmail = new();
     private readonly TextBox registerPassword = new();
@@ -68,9 +70,16 @@ internal sealed partial class Startup
         ConfigurePage(loginPage);
         AddField(loginPage, "Электронная почта", loginEmail, 18, 18);
         AddField(loginPage, "Пароль", loginPassword, 18, 102, true);
+        AddField(loginPage, "Код authenticator или recovery code (если включена 2FA)", loginTotp, 18, 186);
+        loginTotp.MaxLength = 40;
         AddPasswordVisibility(loginPage, loginPasswordVisibility, loginPassword);
-        AddAction(loginPage, "Войти", 18, 190, LoginFromGateway);
-        AddAction(loginPage, "Отправить письмо подтверждения повторно", 18, 238, ResendFromGateway, secondary: true);
+        trustThisDevice.Text = "Доверять этому устройству (до 90 дней)";
+        trustThisDevice.ForeColor = Color.FromArgb(190, 190, 201);
+        trustThisDevice.BackColor = Color.Transparent;
+        trustThisDevice.SetBounds(18, 240, 400, 24);
+        loginPage.Controls.Add(trustThisDevice);
+        AddAction(loginPage, "Войти", 18, 276, LoginFromGateway);
+        AddAction(loginPage, "Отправить письмо подтверждения повторно", 18, 324, ResendFromGateway, secondary: true);
 
         ConfigurePage(registerPage);
         AddField(registerPage, "Имя пользователя", registerName, 18, 12);
@@ -225,7 +234,7 @@ internal sealed partial class Startup
     {
         if (gatewayPanel.IsDisposed) return;
         int width = Math.Min(460, Math.Max(360, ClientSize.Width - 40));
-        int height = registerPage.Visible ? 600 : loginPage.Visible ? 510 : 460;
+        int height = registerPage.Visible ? 570 : loginPage.Visible ? 550 : 460;
         int top = Math.Max(16, (ClientSize.Height - height) / 2 + 56);
         top = Math.Min(top, Math.Max(16, ClientSize.Height - height - 16));
         gatewayPanel.SetBounds((ClientSize.Width - width) / 2, top, width, height);
@@ -234,12 +243,13 @@ internal sealed partial class Startup
         tabRegister.SetBounds(26 + (width - 52) / 3, 48, (width - 52) / 3, 34);
         tabRecovery.SetBounds(34 + 2 * (width - 52) / 3, 48, (width - 52) / 3, 34);
         foreach (var page in new[] { loginPage, registerPage, recoveryPage })
-            page.SetBounds(18, 94, width - 36, page == registerPage ? 438 : page == loginPage ? 342 : 300);
-        foreach (var textBox in new[] { loginEmail, loginPassword, registerName, registerEmail, registerPassword, registerConfirmation, recoveryEmail })
+            page.SetBounds(18, 94, width - 36, page == registerPage ? 408 : page == loginPage ? 390 : 300);
+        foreach (var textBox in new[] { loginEmail, loginPassword, loginTotp, registerName, registerEmail, registerPassword, registerConfirmation, recoveryEmail })
             textBox.Width = width - 74;
         foreach (var button in new[] { loginPage, registerPage, recoveryPage }.SelectMany(page => page.Controls.OfType<Button>()))
             button.Width = width - 74;
         acceptTerms.Width = width - 74;
+        trustThisDevice.Width = width - 74;
         foreach (var (input, button) in new[]
         {
             (loginPassword, loginPasswordVisibility),
@@ -360,13 +370,26 @@ internal sealed partial class Startup
             var profile = await Task.Run(async () =>
             {
                 AccountClient account = await CreateAccountClientAsync();
-                await account.LoginAsync(new LoginRequest(email, password));
+                await account.LoginAsync(new LoginRequest(email, password, TotpCode: loginTotp.Text.Trim()));
                 var result = await account.ProfileAsync();
                 if (!result.EmailConfirmed) throw new InvalidOperationException("Сначала подтвердите адрес по ссылке из письма.");
+                if (trustThisDevice.Checked)
+                {
+                    try
+                    {
+                        await account.EnrollTrustedDeviceAsync(CreateDeviceTrustVault(), password, strictIp: false);
+                    }
+                    catch (Exception trustError)
+                    {
+                        LogGatewayFailure("device-trust-enroll", trustError);
+                        BeginInvoke(() => SetGatewayMessage("Вход выполнен, но устройство не сохранено для следующих запусков.", true));
+                    }
+                }
                 pendingStartupSession = account.Session ?? throw new InvalidOperationException("Сервер не вернул сессию.");
                 return result;
             });
             loginPassword.Clear();
+            loginTotp.Clear();
             SetGatewayMessage("Здравствуйте, " + profile.UserName + ". Открываю AstatRadon…", false);
             await OpenDesktop();
         }
@@ -441,13 +464,35 @@ internal sealed partial class Startup
 
     private async Task<bool> TryRestoreGatewaySessionAsync()
     {
-        // Device Trust is not implemented yet; discard legacy disk sessions and require a fresh login.
+        // Remove the retired plaintext/DPAPI session artifact; device credentials live in the separate DPAPI vault.
         try { if (File.Exists(SessionPath)) File.Delete(SessionPath); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-        await Task.CompletedTask;
-        return false;
+        try
+        {
+            var vault = CreateDeviceTrustVault();
+            if (await vault.LoadAsync() is null) return false;
+            var account = await CreateAccountClientAsync();
+            await account.LoginTrustedDeviceAsync(vault);
+            var profile = await account.ProfileAsync();
+            if (!profile.EmailConfirmed) return false;
+            pendingStartupSession = account.Session;
+            return pendingStartupSession is not null;
+        }
+        catch (AccountApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            CreateDeviceTrustVault().Delete();
+            LogGatewayFailure("device-trust-login", ex);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            LogGatewayFailure("device-trust-login", ex);
+            return false;
+        }
     }
+
+    private static DeviceTrustVault CreateDeviceTrustVault() => new();
 
     private static string ExplainGatewayError(Exception exception)
     {
@@ -458,7 +503,7 @@ internal sealed partial class Startup
         {
             return apiException.StatusCode switch
             {
-                System.Net.HttpStatusCode.Unauthorized => "Вход не выполнен. Проверьте пароль и подтвердите email по ссылке из письма.",
+                System.Net.HttpStatusCode.Unauthorized => apiException.Message,
                 System.Net.HttpStatusCode.BadRequest => "Сервер отклонил введённые данные (HTTP 400). Проверьте email и заполненные поля.",
                 System.Net.HttpStatusCode.NotFound => "Маршрут авторизации не найден (HTTP 404). Обновите адрес API в настройках приложения.",
                 System.Net.HttpStatusCode.TooManyRequests => "Слишком много попыток. Подождите и попробуйте снова.",

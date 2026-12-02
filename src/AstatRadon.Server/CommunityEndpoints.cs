@@ -11,7 +11,7 @@ namespace AstatRadon.Server;
 internal static class CommunityEndpoints
 {
     private static readonly string[] NewsCategories = ["Platform Update", "Security Advisory", "Announcement", "New Tools", "Maintenance", "Research"];
-    private static readonly string[] Roles = ["Owner", "Admin", "Moderator", "Analyst", "Member", "Guest"];
+    private static readonly string[] Roles = ["Owner", "Admin", "Moderator", "SupportAgent", "Analyst", "Member", "Guest"];
     private static readonly string[] ForumCategories = ["General", "OSINT Research", "Red Team", "Blue Team", "Digital Forensics", "Programming", "Tool Requests", "Bug Reports", "Showcase"];
     private static readonly string[] LegacyForumCategories = ["Research", "Questions", "Tools", "Security", "Community"];
     private static readonly IReadOnlyDictionary<string,(int Answer,string? Achievement)> Courses = new Dictionary<string,(int,string?)>(StringComparer.Ordinal)
@@ -603,7 +603,7 @@ internal static class CommunityEndpoints
         {
             if (db is null) return Results.StatusCode(503);
             var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
-            var staff = Rank(actor.Value.Role) >= Rank("Moderator");
+            var staff = actor.Value.Role == "SupportAgent" || Rank(actor.Value.Role) >= Rank("Moderator");
             await using var cmd = db.CreateCommand("""
                 SELECT t.id,t.category,t.subject,t.status,t.priority,t.created_at,t.updated_at,a.name,a.public_id,t.assignee,assignee.name,
                        (SELECT count(*) FROM astatradon.support_messages m WHERE m.ticket=t.id)
@@ -654,7 +654,7 @@ internal static class CommunityEndpoints
             if (db is null) return Results.StatusCode(503);
             var actor=await Actor(db,ctx,ct); if(actor is null)return Results.Unauthorized();
             if(request.Body is null||request.Body.Trim().Length is <1 or >8000)return Results.BadRequest();
-            var staff=Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))>=Rank("Moderator");
+            var effectiveRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var staff=effectiveRole=="SupportAgent"||Rank(effectiveRole)>=Rank("Moderator");
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
             await using var cmd=connection.CreateCommand();cmd.Transaction=tx;cmd.CommandText="INSERT INTO astatradon.support_messages(ticket,sender,body) SELECT t.id,$2,$3 FROM astatradon.support_tickets t WHERE t.id=$1 AND (t.owner=$2 OR $4) AND t.status NOT IN ('Resolved','Closed') RETURNING id";
             cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Body.Trim());cmd.Parameters.AddWithValue(staff);
@@ -680,7 +680,7 @@ internal static class CommunityEndpoints
             if(content.Length is <1 or >131072)return Results.BadRequest();
             string text;try{text=new UTF8Encoding(false,true).GetString(content);}catch(DecoderFallbackException){return Results.BadRequest();}
             if(text.Any(c=>char.IsControl(c)&&c is not '\r' and not '\n' and not '\t'))return Results.BadRequest();
-            var digest=SHA256.HashData(content);var staff=Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))>=Rank("Moderator");
+            var digest=SHA256.HashData(content);var effectiveRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var staff=effectiveRole=="SupportAgent"||Rank(effectiveRole)>=Rank("Moderator");
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);string ticketStatus;
             await using(var check=new NpgsqlCommand("SELECT status FROM astatradon.support_tickets WHERE id=$1 AND (owner=$2 OR $3) FOR UPDATE",connection,tx))
             {check.Parameters.AddWithValue(id);check.Parameters.AddWithValue(actor.Value.Id);check.Parameters.AddWithValue(staff);var value=await check.ExecuteScalarAsync(ct);if(value is not string found)return Results.NotFound();ticketStatus=found;}
@@ -697,7 +697,7 @@ internal static class CommunityEndpoints
         });
         app.MapGet("/support/tickets/{id:long}/attachments/{attachmentId:long}",async(HttpContext ctx,long id,long attachmentId,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();var staff=Rank(actor.Value.Role)>=Rank("Moderator");
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();var staff=actor.Value.Role=="SupportAgent"||Rank(actor.Value.Role)>=Rank("Moderator");
             await using var cmd=db.CreateCommand("SELECT x.file_name,x.sha256,x.content FROM astatradon.support_attachments x JOIN astatradon.support_messages m ON m.id=x.message JOIN astatradon.support_tickets t ON t.id=m.ticket WHERE t.id=$1 AND x.id=$2 AND (t.owner=$3 OR $4)");
             cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(attachmentId);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(staff);
             await using var rd=await cmd.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();var fileName=rd.GetString(0);var hash=Convert.ToHexString((byte[])rd[1]);var content=(byte[])rd[2];

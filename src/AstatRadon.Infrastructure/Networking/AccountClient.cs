@@ -4,6 +4,9 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
+using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -101,6 +104,68 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		using (await PostAsync("auth/resend", new EmailRequest(email), ct))
 		{
 		}
+	}
+
+	[SupportedOSPlatform("windows")]
+	public async Task<Guid> EnrollTrustedDeviceAsync(DeviceTrustVault vault,string password,bool strictIp,CancellationToken ct=default)
+	{
+		ArgumentNullException.ThrowIfNull(vault);
+		var sid=await vault.CreateSidPseudonymAsync(ct);
+		var installId=await vault.GetInstallIdAsync(ct);
+		using var challengeResponse=await AuthorizedAsync(HttpMethod.Post,"account/device-trust/challenges/enroll",null,ct);
+		var challenge=await challengeResponse.Content.ReadFromJsonAsync<DeviceTrustChallenge>(ct)??throw new InvalidDataException("Пустой ответ проверки устройства.");
+		byte[] nonce=FromBase64Url(challenge.Challenge);
+		using var key=vault.CreateKeyPair();
+		try
+		{
+			var proof=Convert.ToBase64String(key.SignData(nonce,HashAlgorithmName.SHA256));
+			var request=new{challengeId=challenge.ChallengeId,password,publicKeySpki=Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()),signature=proof,name=deviceName,operatingSystem=Environment.OSVersion.VersionString,appVersion="0.5.0",strictIp,sidPseudonym=sid,installationId=installId};
+			using var response=await AuthorizedAsync(HttpMethod.Post,"account/device-trust/enroll",JsonContent.Create(request),ct);
+			var result=await response.Content.ReadFromJsonAsync<DeviceTrustEnrollment>(ct)??throw new InvalidDataException("Пустой ответ регистрации устройства.");
+			try{await vault.SaveAsync(result.DeviceId,result.TrustToken,key,sid,strictIp,ct);}
+			catch{try{using var revoke=await AuthorizedAsync(HttpMethod.Post,"account/device-trust/revoke",JsonContent.Create(new{deviceId=result.DeviceId,password}),ct);}catch{}throw;}
+			return result.DeviceId;
+		}
+		catch
+		{
+			vault.DeleteTemporaryKey(key);
+			throw;
+		}
+	}
+
+	[SupportedOSPlatform("windows")]
+	public async Task<SessionResponse> LoginTrustedDeviceAsync(DeviceTrustVault vault,string? totpCode=null,CancellationToken ct=default)
+	{
+		var credential=await vault.LoadAsync(ct)??throw new InvalidOperationException("Доверенное устройство не настроено.");
+		var installId=await vault.GetInstallIdAsync(ct);var currentSid=await vault.CreateSidPseudonymAsync(ct);
+		var challenge=await PostPublicAsync<DeviceTrustChallenge>("auth/device/challenge",new{deviceId=credential.DeviceId,trustToken=credential.TrustToken,sidPseudonym=currentSid,installationId=installId},ct);
+		byte[] nonce=FromBase64Url(challenge.Challenge);string canonical=challenge.ChallengeId.ToString("N")+":"+challenge.Challenge;
+		using var key=vault.OpenKey(credential);
+		try
+		{
+			var signature=Convert.ToBase64String(key.SignData(Encoding.UTF8.GetBytes(canonical),HashAlgorithmName.SHA256));
+			var result=await PostPublicAsync<DeviceTrustLoginResponse>("auth/device/login",new{challengeId=challenge.ChallengeId,deviceId=credential.DeviceId,trustToken=credential.TrustToken,signature,totpCode,sidPseudonym=currentSid,installationId=installId},ct);
+			var session=new SessionResponse(result.AccessToken,result.RefreshToken,result.ExpiresAt);Session=session;
+			await vault.SaveAsync(credential.DeviceId,result.TrustToken,key,currentSid,credential.StrictIp,ct);
+			return session;
+		}
+		finally{CryptographicOperations.ZeroMemory(nonce);}
+	}
+
+	public async Task<IReadOnlyList<TrustedDeviceInfo>> TrustedDevicesAsync(CancellationToken ct=default)
+	{
+		using var response=await AuthorizedAsync(HttpMethod.Get,"account/device-trust",null,ct);
+		return await response.Content.ReadFromJsonAsync<List<TrustedDeviceInfo>>(ct)??[];
+	}
+
+	public async Task RevokeTrustedDeviceAsync(Guid deviceId,string password,CancellationToken ct=default)
+	{
+		using(await AuthorizedAsync(HttpMethod.Post,"account/device-trust/revoke",JsonContent.Create(new{deviceId,password}),ct)){}
+	}
+
+	public async Task RevokeAllTrustedDevicesAsync(string password,CancellationToken ct=default)
+	{
+		using(await AuthorizedAsync(HttpMethod.Post,"account/device-trust/revoke-all",JsonContent.Create(new{password}),ct)){}
 	}
 
 	public async Task<IReadOnlyList<SessionInfo>> SessionsAsync(CancellationToken ct = default(CancellationToken))
@@ -297,7 +362,13 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		}
 	}
 
-	private Uri CreateRequestUri(string path)
+	private static byte[] FromBase64Url(string value)
+{
+    string base64=value.Replace('-','+').Replace('_','/');
+    base64=base64.PadRight(base64.Length+(4-base64.Length%4)%4,'=');
+    return Convert.FromBase64String(base64);
+}
+private Uri CreateRequestUri(string path)
 	{
 		return new Uri(apiBaseAddress ?? throw new InvalidOperationException("Задайте HTTPS-адрес backend в настройках."), path);
 	}
@@ -346,6 +417,22 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 			{
 			}
 		}
+		if (response.StatusCode == HttpStatusCode.Unauthorized)
+		{
+			try
+			{
+				using JsonDocument body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+				if (body.RootElement.TryGetProperty("code", out JsonElement code) && code.GetString() == "totp_required" &&
+				    body.RootElement.TryGetProperty("message", out JsonElement detail) && detail.ValueKind == JsonValueKind.String)
+					message = detail.GetString()!;
+			}
+			catch (JsonException) { }
+		}
 		throw new AccountApiException(response.StatusCode, message);
 	}
 }
+
+public sealed record DeviceTrustChallenge(Guid ChallengeId,string Challenge,int ExpiresInSeconds);
+public sealed record DeviceTrustEnrollment(Guid DeviceId,string TrustToken,int ExpiresInDays,bool StrictIp);
+public sealed record DeviceTrustLoginResponse(string AccessToken,string RefreshToken,DateTimeOffset ExpiresAt,string TrustToken,Guid DeviceId);
+public sealed record TrustedDeviceInfo(Guid DeviceId,string Name,string OperatingSystem,string AppVersion,DateTime CreatedAt,DateTime? LastUsedAt,string? LastIp,string? BoundIp,bool StrictIp,DateTime ExpiresAt,bool Revoked);

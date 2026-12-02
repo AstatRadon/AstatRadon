@@ -4,8 +4,9 @@ Date: 2026-12-01. This records specific regression coverage, not an exhaustive s
 
 ## Current branch recheck · 2026-12-02
 
-- The historical full-suite pass below used the separate `AstatRadon-Recovery` checkout. The current feature branch now adds session inventory/revocation, refresh-token replay detection, and account-scoped login history/read state. Its first integration run passed the rotation/replay assertions before reaching the next missing feature, `/account/device-trust` (404). The earlier full-suite result is not evidence for this branch.
-- The separate achievement integration check passes on the current branch; it covers the 67-entry server-verified catalog, hidden metadata masking, authenticated progress, Owner-only manual boundaries, criterion awards, and idempotency. This does not close the authentication/session review.
+- The current GitHub-based feature branch has session inventory/revocation, refresh-token replay detection, account-scoped login history, TOTP MFA, and Device Trust. The full isolated `scripts/Test-CommunityApi.ps1` suite passed on 2026-12-02 against loopback PostgreSQL, including MFA replay/one-use recovery/disable, device proof and trust-token replay revocation, support attachment/IDOR boundaries, and all existing community checks. ServerChecks and Desktop Smoke also passed. This is branch-local evidence; it does not demonstrate production deployment or runtime use of a hardware TPM.
+- Production still lacks the server-only `Security__TotpEncryptionKey` (read-only verification on 2026-12-01). Production MFA remains fail-closed. No key was read or provisioned, and the Website MFA control must ship with a server release configured with a durable, backed-up key.
+- The earlier 2026-12-02 achievement note records an initial incomplete run before the session/device endpoints were ported; it is superseded by this recheck for current-branch status. Achievement catalog and progress assertions also pass in the complete Community API suite.
 
 ## Verified in isolated integration tests
 

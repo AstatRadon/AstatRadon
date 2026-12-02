@@ -7,6 +7,7 @@ public static class RoleHierarchy
         "Owner" => 6,
         "Admin" => 5,
         "Moderator" => 4,
+        "SupportAgent" => 3,
         "Analyst" => 3,
         "Member" => 2,
         "Guest" => 1,

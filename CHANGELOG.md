@@ -1,3 +1,11 @@
+## 2026-12-02 · Account security and trusted-device sign-in · 0.5.0 overhaul
+
+- Added replay-protected TOTP enrollment, login, one-use recovery codes, and password-plus-factor MFA disable. Authenticator secrets are encrypted server-side with AES-GCM; enrollment and MFA login fail closed if `Security__TotpEncryptionKey` is missing or invalid.
+- Added PostgreSQL-backed trusted-device challenges, ECDSA P-256 proof-of-possession, 90-day rotating trust tokens, replay-triggered device/session revocation, optional strict-IP binding, install-ID/SID pseudonym binding, password re-authentication for enrollment/revocation, and account-scoped device inventory. Windows stores the private key with TPM protection where available or DPAPI CurrentUser protection; trusted sign-in is opt-in in ASTAT Gateway and uses a one-time current-user pipe to pass the resulting session to Desktop.
+- Added the dedicated `SupportAgent` role to role assignment and support-only access while keeping it below Moderator for moderation/admin permissions. Fixed the API integration isolation assertion so each account's own support request remains visible while foreign tickets stay hidden.
+- `dotnet build AstatRadon.sln -c Release --no-restore` passed with 0 warnings/errors. ServerChecks and Desktop Smoke passed. `scripts/Test-CommunityApi.ps1` passed against isolated PostgreSQL, including support attachment validation/ownership, session and trust-token replay, MFA enrollment, TOTP/recovery replay rejection, and MFA disable/session revocation.
+- No production API, PostgreSQL, or site was changed in this paired update. Production still lacks the AES-GCM MFA key; do not enable MFA until the key is securely provisioned and backed up. Website source is updated in this branch, but publish it together with the configured server release.
+
 ## 2026-12-02 · Server-verified achievement catalog · 0.5.0 overhaul
 
 - Replaced the 10-entry achievement placeholder with 67 catalog entries across seven rarity tiers. Server-computed conditions now cover account tenure, XP milestones, nine Academy courses, three CTF labs and difficulty levels, helpful forum votes, profile completeness, seasonal XP, and combined Academy/CTF completion. Local Workspace, Arsenal, and Investigations activity remains device-local and is not presented as server-verified progress.
