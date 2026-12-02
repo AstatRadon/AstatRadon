@@ -1,3 +1,9 @@
+## 2026-12-02 · Portable 0.5.0 candidate and Gateway ready state
+
+- Rebuilt the portable candidate with the current Startup launcher and Desktop version metadata. The Gateway screen now shows `AstatRadon · ASTAT Gateway` when ready instead of keeping the startup/loading title.
+- Candidate: `AstatRadon-0.5.0-win-x64-r18.zip` · 188,284,830 bytes · SHA-256 `5BFE56DB76177662AA30E51E8B69411A983298EC42B8CA316AFE16AC5201C5C1`. Archive inspection found 1,015 entries and no PDB symbols. After extraction into a clean directory, packaged `--inspect` exited 0.
+- Verified the login, registration, and password recovery screens visually with empty fields; no account action was submitted. Desktop Release build and all 28 Desktop Smoke checks passed. Candidate remains local and production was not changed.
+
 ## 2026-12-02 · Default Desktop version metadata · 0.5.0 overhaul
 
 - Set the Desktop project version to `0.5.0`, so ordinary development Release builds and their Updates screen no longer inherit the SDK default `1.0.0`. The portable release builder continues to override this value for explicitly versioned candidates.

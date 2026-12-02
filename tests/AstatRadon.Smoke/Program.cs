@@ -147,6 +147,10 @@ Check(startupSource.Contains("PipeOptions.CurrentUserOnly", StringComparison.Ord
     "Startup transfers the authenticated session once over a local pipe and removes legacy disk sessions");
 Check(gatewaySource.Contains("Text = \"AstatRadon · ASTAT Gateway\"", StringComparison.Ordinal),
     "Launcher title changes from loading to Gateway when sign-in is ready");
+var desktopProject = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "AstatRadon.Desktop.csproj"));
+Check(desktopProject.Contains("<Version>0.5.0</Version>", StringComparison.Ordinal),
+    "Desktop development builds default to the current 0.5.0 version");
 
 if (OperatingSystem.IsWindows())
 {
