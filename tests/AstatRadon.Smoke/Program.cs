@@ -26,6 +26,16 @@ Check(desktopSource.Contains("CornerRadius = new CornerRadius(8)", StringCompari
       desktopSource.Contains("button.PointerExited", StringComparison.Ordinal),
     "Shared Desktop cards and buttons use rounded surfaces, accessible hit height, and hover feedback");
 
+Check(desktopSource.Contains("РАБОЧАЯ СРЕДА", StringComparison.Ordinal) &&
+      desktopSource.Contains("СООБЩЕСТВО", StringComparison.Ordinal) &&
+      desktopSource.Contains("РАЗВИТИЕ", StringComparison.Ordinal) &&
+      desktopSource.Contains("АДМИНИСТРИРОВАНИЕ", StringComparison.Ordinal) &&
+      desktopSource.Contains("Поиск по разделам", StringComparison.Ordinal) &&
+      desktopSource.Contains("ui:navigation-collapsed", StringComparison.Ordinal) &&
+      desktopSource.Contains("SetNavigationCollapsed", StringComparison.Ordinal) &&
+      desktopSource.Contains("AutomationProperties.SetName(button, NavigationLabel(item))", StringComparison.Ordinal),
+    "Desktop navigation is grouped, searchable, keyboard-accessible, and remembers collapsed state");
+
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
