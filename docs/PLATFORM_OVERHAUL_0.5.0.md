@@ -262,6 +262,13 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Workspace Web Configuration Audit analyzes pasted headers/JSON locally with bounded parsing, common header and CSP checks, wildcard credentialed CORS, cookie flags, duplicate headers, and risky referrer policy. It performs no site fetch and states its limits. Regression tests pass; visual review remains open.
 
+## 2026-12-02 — Public release catalog consistency
+
+- The homepage, Workspace, Control Center, and health API returned HTTP 200, but browser inspection found the Releases page advertised only the API's 0.4.83 entry while the download manifest advertised 0.5.0. No JavaScript console errors were present on the main page.
+- Updated the release UI to merge the current download manifest with the API catalog, use the manifest's exact size/hash, retain older API entries, and gracefully show the current package when the API fails. Added script cache busting and regression coverage for stale, mismatched, and unavailable API cases.
+- Kept the source download manifest aligned with the published Desktop archive (185,782,926 bytes; SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`); r20 remains a separate unpublished Desktop candidate. The website candidate's 15 parts reconstruct that published archive exactly. Website ZIP hash: `62FFD92226BAF69D3E273B18CEDC0399A1D0DC63F814634C5ED1A095FF2BE695`.
+- All 9 Website regression tests pass. Local visual review confirms the 0.5.0 card renders once with the correct SHA-256. Static-only production deployment is being prepared; the API database still needs a matching owner-published release entry, which is not part of this website change.
+
 ### Desktop localization follow-up · 2026-12-01
 
 - Desktop navigation now renders Nexus as «Нексус»; default moderation reasons are Russian. Route keys, API values, and user-entered reasons are unchanged.
@@ -435,3 +442,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Expanded `scripts/Test-CommunityApi.ps1` to exercise Member denial for every current admin route method: 33 method/path shapes across `Program.cs` and `CommunityEndpoints.cs`. Added a source-derived guard that fails if a future admin route lacks exactly one matching case.
 - The PowerShell parser reported zero syntax errors; runtime execution against the isolated loopback PostgreSQL service passed all 33 Member-denial cases. The matrix reads the existing platform settings and submits those same values so the authorization check cannot unintentionally change settings if a guard regresses. The complete Community API/PostgreSQL suite exited 0, including session/token replay, account-ownership, Nexus, Forum, Support attachment, Academy/CTF, profile/image, public-intelligence and MFA/Device Trust checks. No production API or database was contacted.
 - A fresh read-only production check returned HTTP 200 for `/`, `/workspace/`, `/control/`, and `/api/health`; the main site rendered in a browser with no JavaScript console errors. The reported loading failure was not reproducible during this check. Runtime Desktop inspection then confirmed the portable launcher had reached Gateway and the separate guest Desktop window rendered Arsenal and Academy; only the launcher's title still said `Загрузка`. Updated the title on Gateway display and added a smoke guard. Startup Release build completed with 0 warnings/errors and Desktop Smoke passed. No account data was entered or changed.
+
+## 2026-12-02 — Production release catalog bridge
+
+- Deployed only `/releases/index.html` and `/releases/releases.js` to immutable site root `/srv/astatradon/releases/site-20261202-release-catalog-r1/root`, then switched `/srv/astatradon/current` atomically. Live browser now shows Beta 0.5.0 with SHA-256 `ff678bfb27e3bccdbed9f2e51e7de459af2fdee2751081db6e9ff9e841908246`, plus historical 0.4.83.
+- Before deployment, created and verified root-only backup `/srv/astatradon/backups/site-deploy-20261202-release-catalog-r1` including current symlink target, Nginx vhost, API systemd unit, and PostgreSQL custom-format dump. `pg_restore -l` succeeded. Production download manifest remained byte-identical to source; package parts, API, database contents, environment, and Nginx were not changed.
+- After activation, `/`, `/workspace/`, `/control/`, `/api/health`, `/api/releases`, `/download/release.json`, and `/releases/` returned HTTP 200. Health remains `ready`; browser showed no console warnings/errors. The API catalog itself still returns 0.4.83, and the website now bridges that stale catalog to the current download manifest.

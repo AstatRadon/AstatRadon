@@ -1,3 +1,10 @@
+## 2026-12-02 · Release catalog matches the downloadable Desktop package
+
+- The public release API still advertises 0.4.83 while the downloadable package manifest advertises 0.5.0. Updated the release page to reconcile its API list with the current download manifest, prefer the manifest's exact size and SHA-256, show the current package if the API is stale or unreachable, and avoid duplicate version text. Added a cache-busting script URL.
+- Kept the source download manifest aligned with the currently published 0.5.0 Desktop package: 185,782,926 bytes, SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`. The newer r20 ZIP remains a separate, not-yet-published candidate.
+- Extended `Build-SiteReleaseCandidate.ps1` to accept a separate artifact root and absolute archive input. Built a website candidate on the spacious artifact drive because the source workspace drive has only 80 MB free. The site ZIP is 185,113,125 bytes; its 15 embedded parts reconstruct the currently published Desktop ZIP exactly.
+- All 9 Website regression tests pass. Local browser review confirmed the release page renders one correctly titled 0.5.0 card with the exact manifest hash when the API catalog is unavailable. Production deployment is being prepared as a small static-only update; no executable or API release is included in this change.
+
 ## 2026-12-02 · Portable release builder uses current launcher sources
 
 - Changed `Build-PortableRelease.ps1` to publish the Desktop, Startup launcher, and diagnostic Probe from the current source checkout into the chosen artifact root. Relative archive output paths now resolve under that artifact root, including external artifact directories. Added smoke guards for these release-builder contracts.
@@ -343,3 +350,8 @@ Release artifacts:
 - Visual review of the freshly built guest Desktop exposed a light system `ContentDialog` against the dark shell. The global search dialog now explicitly requests `ElementTheme.Dark`; Desktop Smoke guards this theme contract.
 - Desktop Release build completed with 0 warnings/errors and the complete Desktop Smoke suite passed. Reopened the rebuilt app and confirmed the search dialog now renders with a black surface and readable light text. No sign-in, user data, or network-backed write was used.
 - This focused Desktop change is committed to the GitHub feature branch. The public website/package was not changed in this validation step; production disk capacity still prevents safely replacing the full Desktop archive.
+
+## 2026-12-02 · Production release catalog bridge · 0.5.0 overhaul
+
+- Deployed the tested release-page catalog reconciliation to the public site using a new immutable site root and atomic symlink switch. The page now shows the current 0.5.0 package and retains 0.4.83 history although the API catalog is still stale.
+- Captured and verified a root-only PostgreSQL/configuration backup before switching. The public package manifest and chunks, API, database state, environment, and Nginx were left unchanged. Homepage, Workspace, Control Center, API health/releases, download manifest, and Releases endpoints all returned HTTP 200; browser showed the expected 0.5.0 SHA-256 and no console warnings/errors.

@@ -19,8 +19,14 @@ function render() {
 
   for (const item of rows) {
     const card = make('article', 'release');
-    const meta = make('small', '', `${window.astatText?.(item.channel) ?? item.channel} · ${new Date(item.publishedAt).toLocaleString('ru-RU')}`);
-    const title = make('h2', '', `AstatRadon ${item.version} · ${item.title}`);
+    const published = item.publishedAt
+      ? new Date(item.publishedAt).toLocaleString('ru-RU')
+      : 'Текущая версия · каталог загрузок';
+    const meta = make('small', '', `${window.astatText?.(item.channel) ?? item.channel} · ${published}`);
+    const releaseTitle = item.title?.startsWith(`AstatRadon ${item.version}`)
+      ? item.title
+      : `AstatRadon ${item.version} · ${item.title}`;
+    const title = make('h2', '', releaseTitle);
     const notes = make('p', '', item.notes);
     const size = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(item.sizeBytes / 1048576);
     const platform = make('small', '', `Windows · ${item.minOs} · ${size} МиБ`);
@@ -90,14 +96,50 @@ function render() {
 }
 
 async function load() {
-  try {
-    const response = await fetch('/releases', { cache: 'no-store' });
-    if (!response.ok) throw Error(`HTTP ${response.status}`);
-    releases = await response.json();
-    render();
-  } catch (error) {
-    root.textContent = `Не удалось загрузить список выпусков (${error.message}).`;
+  const [catalogResult, manifestResult] = await Promise.allSettled([
+    fetch('/releases', { cache: 'no-store' }).then((response) => {
+      if (!response.ok) throw Error(`HTTP ${response.status}`);
+      return response.json();
+    }),
+    fetch('/download/release.json', { cache: 'no-store' }).then((response) => {
+      if (!response.ok) throw Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+  ]);
+
+  releases = catalogResult.status === 'fulfilled' && Array.isArray(catalogResult.value)
+    ? catalogResult.value
+    : [];
+
+  if (manifestResult.status === 'fulfilled') {
+    const manifest = manifestResult.value;
+    if (typeof manifest.version === 'string'
+      && typeof manifest.channel === 'string'
+      && /^[a-f\d]{64}$/i.test(manifest.sha256)
+      && Number.isSafeInteger(manifest.size)
+      && manifest.size > 0) {
+      const current = releases.find((item) => item.version === manifest.version);
+      const currentRelease = {
+        version: manifest.version,
+        channel: manifest.channel,
+        title: current?.title ?? 'Desktop',
+        notes: current?.notes ?? 'Текущий портативный выпуск Windows x64. Сверьте SHA-256 после загрузки.',
+        downloadUrl: '/#download',
+        sha256: manifest.sha256,
+        sizeBytes: manifest.size,
+        minOs: current?.minOs ?? 'Windows x64',
+        publishedAt: current?.publishedAt ?? null
+      };
+      if (current) Object.assign(current, currentRelease);
+      else releases.unshift(currentRelease);
+    }
   }
+
+  if (!releases.length) {
+    root.textContent = 'Каталог выпусков сейчас недоступен.';
+    return;
+  }
+  render();
 }
 
 channel.addEventListener('change', render);

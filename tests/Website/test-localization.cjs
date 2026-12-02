@@ -112,6 +112,8 @@ assert.match(statusClient, /state\.dataset\.state\s*=\s*item\.state/, 'health st
 const releaseClient = fs.readFileSync(path.join(root, 'releases/releases.js'), 'utf8');
 assert.match(releaseClient, /astatText\?\.\(item\.channel\)/, 'release channel names should be localized at render time');
 assert.match(releaseClient, /МиБ/, 'release sizes should use Russian unit labels');
+const releasePage = fs.readFileSync(path.join(root, 'releases/index.html'), 'utf8');
+assert.match(releasePage, /releases\.js\?v=20261202-catalog-bridge-r1/, 'release catalog changes should bypass stale browser-cached scripts');
 const roadmapClient = fs.readFileSync(path.join(root, 'roadmap/roadmap.js'), 'utf8');
 assert.match(roadmapClient, /heading\.textContent=tr\(status\)/, 'roadmap statuses should be localized without changing filter keys');
 const academyClient = fs.readFileSync(path.join(root, 'academy/academy.js'), 'utf8');
