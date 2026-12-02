@@ -476,3 +476,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Build-time asset synchronization brought the API-served Workspace locale into byte-for-byte parity with canonical website localization. The source, API-served asset, and live production locale all have SHA-256 `37EE9515FDC9109697D81ACD51977888D4B9EAC6D1251815AFDCF3963FB45C2E`; no static-site deployment was necessary.
 - Opened the freshly built native Desktop app at the current 1425×914 window size in guest mode. Visually confirmed the Russian platform tagline/navigation and readable, unclipped dark Arsenal cards. No account was signed in and no user data was changed.
 - This is a focused localization and test checkpoint, not 0.5.0 release acceptance. Signed-in multi-DPI visual coverage, TPM-backed runtime validation, production MFA-key provisioning, and the remaining full-platform audit remain open. No production service or database was changed.
+
+## 2026-12-02 — Desktop responsive visual check
+
+- Reviewed the native guest app at its normal 1425×914 window and Windows snapped width of about 960 px. Arsenal remains in two columns at the tested widths; at about 960 px the navigation becomes an icon rail, and card text/actions remain visible without clipping. Category tabs remain horizontally navigable.
+- The 960 px check was visual only; narrower breakpoints and signed-in UI/DPI behavior remain open. No account data was entered or changed. The live public website remained reachable during the separate availability check; no website source change was indicated by this finding.
