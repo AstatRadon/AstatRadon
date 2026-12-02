@@ -448,6 +448,36 @@ public sealed class MainWindow : Window
         _ => difficulty ?? "Уровень не указан"
     };
 
+    private static string SupportStatusLabel(string? status) => status switch
+    {
+        "Open" => "Открыто",
+        "In Progress" => "В работе",
+        "Waiting for User" => "Ожидает ответа пользователя",
+        "Resolved" => "Решено",
+        "Closed" => "Закрыто",
+        _ => status ?? "Статус не указан"
+    };
+
+    private static string SupportPriorityLabel(string? priority) => priority switch
+    {
+        "Low" => "Низкий",
+        "Normal" => "Обычный",
+        "High" => "Высокий",
+        "Urgent" => "Срочный",
+        _ => priority ?? "Приоритет не указан"
+    };
+
+    private static string SupportCategoryLabel(string? category) => category switch
+    {
+        "Technical" => "Техническая проблема",
+        "Account" => "Аккаунт",
+        "Security" => "Безопасность",
+        "Suggestion" => "Предложение",
+        "Report" => "Жалоба",
+        "Appeal" => "Обжалование блокировки",
+        _ => category ?? "Категория не указана"
+    };
+
     private static string ArsenalCategoryLabel(string category) => category switch
     {
         "OSINT Intelligence" => "OSINT",
@@ -3270,9 +3300,9 @@ try {
             foreach (var ticket in tickets)
             {
                 var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(14), Spacing = 6, Margin = new Thickness(0, 5, 0, 5) };
-                card.Children.Add(new TextBlock { Text = $"#{ticket.Id}  •  {ticket.Status}  •  {ticket.Priority}", Foreground = Brush("#FF7040") });
+                card.Children.Add(new TextBlock { Text = $"#{ticket.Id}  •  {SupportStatusLabel(ticket.Status)}  •  {SupportPriorityLabel(ticket.Priority)}", Foreground = Brush("#FF7040") });
                 card.Children.Add(new TextBlock { Text = ticket.Subject, FontSize = 18, Foreground = Brush("#E9EBF2") });
-                card.Children.Add(new TextBlock { Text = $"{ticket.Category} · обновлено {ticket.UpdatedAt.ToLocalTime():g} · сообщений {ticket.Messages}", Foreground = Brush("#9299AA") });
+                card.Children.Add(new TextBlock { Text = $"{SupportCategoryLabel(ticket.Category)} · обновлено {ticket.UpdatedAt.ToLocalTime():g} · сообщений {ticket.Messages}", Foreground = Brush("#9299AA") });
                 if(vm.IsOwner||vm.CanManageRoles||vm.ProfileRoleName.Contains("модератор",StringComparison.OrdinalIgnoreCase))card.Children.Add(new TextBlock{Text=ticket.Assignee is null?"Ответственный: не назначен":"Ответственный: "+ticket.Assignee,Foreground=Brush("#9299AA")});
                 card.Children.Add(Button("Открыть переписку", async () => await OpenSupportTicketAsync(ticket)));
                 body.Children.Add(card);
@@ -3287,7 +3317,7 @@ try {
         {
             var messages = await api.GetTicketMessagesAsync(ticket.Id);
             var panel = new StackPanel { Spacing = 10 };
-            panel.Children.Add(new TextBlock { Text = $"#{ticket.Id} · {ticket.Subject} · {ticket.Status}", FontSize = 19, Foreground = Brush("#FF7040") });
+            panel.Children.Add(new TextBlock { Text = $"#{ticket.Id} · {ticket.Subject} · {SupportStatusLabel(ticket.Status)}", FontSize = 19, Foreground = Brush("#FF7040") });
             foreach (var message in messages)
             {
                 var item = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(12), Spacing = 5 };
@@ -3304,10 +3334,13 @@ try {
             }
             if (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase))
             {
-                var states = new ComboBox { SelectedItem = ticket.Status, MinWidth = 200 };
-                foreach (var state in new[] { "Open", "In Progress", "Waiting for User", "Resolved", "Closed" }) states.Items.Add(state);
-                states.SelectedItem = ticket.Status; panel.Children.Add(new TextBlock{Text="Статус",Foreground=Brush("#9299AA")});panel.Children.Add(states);
-                var priorities=new ComboBox{MinWidth=200};foreach(var priority in new[]{"Low","Normal","High","Urgent"})priorities.Items.Add(priority);priorities.SelectedItem=ticket.Priority;panel.Children.Add(new TextBlock{Text="Приоритет",Foreground=Brush("#9299AA")});panel.Children.Add(priorities);
+                var states = new ComboBox { MinWidth = 200 };
+                foreach (var state in new[] { "Open", "In Progress", "Waiting for User", "Resolved", "Closed" }) states.Items.Add(new ComboBoxItem { Content = SupportStatusLabel(state), Tag = state });
+                states.SelectedItem = states.Items.OfType<ComboBoxItem>().FirstOrDefault(item => string.Equals(item.Tag as string, ticket.Status, StringComparison.Ordinal));
+                panel.Children.Add(new TextBlock{Text="Статус",Foreground=Brush("#9299AA")});panel.Children.Add(states);
+                var priorities=new ComboBox{MinWidth=200};foreach(var priority in new[]{"Low","Normal","High","Urgent"})priorities.Items.Add(new ComboBoxItem{Content=SupportPriorityLabel(priority),Tag=priority});
+                priorities.SelectedItem=priorities.Items.OfType<ComboBoxItem>().FirstOrDefault(item=>string.Equals(item.Tag as string,ticket.Priority,StringComparison.Ordinal));
+                panel.Children.Add(new TextBlock{Text="Приоритет",Foreground=Brush("#9299AA")});panel.Children.Add(priorities);
                 var assignees=new ComboBox{MinWidth=300};assignees.Items.Add(new ComboBoxItem{Content="Без изменений",Tag="keep"});assignees.Items.Add(new ComboBoxItem{Content="Снять ответственного",Tag="clear"});
                 try
                 {
@@ -3316,7 +3349,7 @@ try {
                 }
                 catch(Exception ex){status.Text="Список ответственных недоступен: "+Explain(ex);}
                 if(assignees.SelectedItem is null)assignees.SelectedIndex=0;panel.Children.Add(new TextBlock{Text="Ответственный сотрудник",Foreground=Brush("#9299AA")});panel.Children.Add(assignees);
-                panel.Children.Add(Button("Сохранить статус, приоритет и назначение", async () => { var choice=assignees.SelectedItem as ComboBoxItem;var mode=choice?.Tag as string;var assigned=choice?.Tag is Guid chosen?chosen:(Guid?)null;await api.UpdateTicketAsync(ticket.Id,states.SelectedItem?.ToString()??ticket.Status,priorities.SelectedItem?.ToString()??ticket.Priority,assigned,string.Equals(mode,"clear",StringComparison.Ordinal)); page="Support";RenderPage(); }));
+                panel.Children.Add(Button("Сохранить статус, приоритет и назначение", async () => { var choice=assignees.SelectedItem as ComboBoxItem;var mode=choice?.Tag as string;var assigned=choice?.Tag is Guid chosen?chosen:(Guid?)null;var selectedStatus=(states.SelectedItem as ComboBoxItem)?.Tag as string??ticket.Status;var selectedPriority=(priorities.SelectedItem as ComboBoxItem)?.Tag as string??ticket.Priority;await api.UpdateTicketAsync(ticket.Id,selectedStatus,selectedPriority,assigned,string.Equals(mode,"clear",StringComparison.Ordinal)); page="Support";RenderPage(); }));
             }
             var dialog = new ContentDialog { Title = "Обращение в поддержку", Content = new ScrollViewer { Content = panel, MaxHeight = 620 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
             await dialog.ShowAsync();

@@ -26,6 +26,17 @@ Check(desktopSource.Contains("Prompt(\"Официальный email поддер
       !desktopSource.Contains("Prompt(\"Support email\"", StringComparison.Ordinal),
     "Owner platform-contact prompts are Russian");
 
+Check(desktopSource.Contains("private static string SupportStatusLabel(", StringComparison.Ordinal) &&
+      desktopSource.Contains("\"Waiting for User\" => \"Ожидает ответа пользователя\"", StringComparison.Ordinal) &&
+      desktopSource.Contains("private static string SupportPriorityLabel(", StringComparison.Ordinal) &&
+      desktopSource.Contains("private static string SupportCategoryLabel(", StringComparison.Ordinal) &&
+      desktopSource.Contains("SupportCategoryLabel(ticket.Category)", StringComparison.Ordinal) &&
+      desktopSource.Contains("Content = SupportStatusLabel(state), Tag = state", StringComparison.Ordinal) &&
+      desktopSource.Contains("Content=SupportPriorityLabel(priority),Tag=priority", StringComparison.Ordinal) &&
+      desktopSource.Contains("var selectedStatus=(states.SelectedItem as ComboBoxItem)?.Tag as string??ticket.Status", StringComparison.Ordinal) &&
+      desktopSource.Contains("var selectedPriority=(priorities.SelectedItem as ComboBoxItem)?.Tag as string??ticket.Priority", StringComparison.Ordinal),
+    "Support workflow displays Russian status and priority labels while preserving backend values");
+
 Check(desktopSource.Contains("CornerRadius = new CornerRadius(8)", StringComparison.Ordinal) &&
       desktopSource.Contains("MinHeight = 36", StringComparison.Ordinal) &&
       desktopSource.Contains("button.PointerEntered", StringComparison.Ordinal) &&

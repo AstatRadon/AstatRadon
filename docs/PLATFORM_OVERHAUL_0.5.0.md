@@ -481,3 +481,11 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Reviewed the native guest app at its normal 1425×914 window and Windows snapped width of about 960 px. Arsenal remains in two columns at the tested widths; at about 960 px the navigation becomes an icon rail, and card text/actions remain visible without clipping. Category tabs remain horizontally navigable.
 - The 960 px check was visual only; narrower breakpoints and signed-in UI/DPI behavior remain open. No account data was entered or changed. The live public website remained reachable during the separate availability check; no website source change was indicated by this finding.
+
+## 2026-12-02 — Desktop Support localization and site availability
+
+- Localized Support ticket status, priority, and category labels in the Desktop UI while retaining the canonical backend values when saving changes. Added a Desktop Smoke regression check for Russian labels and backend value preservation.
+- Release build and Desktop Smoke completed successfully with 0 warnings and 0 errors. All 9 Website regression scripts passed.
+- Built a fresh portable Desktop archive (185,834,042 bytes; SHA-256 `215022D0D24585E1B5AA6BBCDE53DD55F818AE00E60DA766F1A40AAEAD097686`) and Website release candidate (185,164,099 bytes; SHA-256 `7D93E3D8FDBDF27A13CB6503C9DDC88FCDAF5AAF1FC0B2111E3EFAE9203FA06F`). The candidate manifest matches the archive name, size, and hash and contains 15 package parts. Candidate is not deployed.
+- A fresh availability probe returned HTTP 200 for `/`, `/workspace/`, `/control/`, and `/api/health`; the API health response is `ready`. The reported site loading problem was not reproducible from this connection, so its earlier cause remains undetermined.
+- No website source changed in this focused Desktop localization update. Production static assets, API, and database were not changed. Broader release acceptance and security/visual audit gates remain open.
