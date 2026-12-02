@@ -100,6 +100,21 @@ try {
     Write-Output 'PASS email confirmation uses the external same-origin script'
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
+    $deviceId=[guid]::NewGuid().ToString('N')
+    $freshLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;deviceId=$deviceId;deviceName='Session rotation fixture'}|ConvertTo-Json -Compress)
+    $freshHeaders=@{Authorization='Bearer '+$freshLogin.accessToken}
+    $sessionInventory=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $freshHeaders
+    if(@($sessionInventory).Count -lt 2 -or !(@($sessionInventory)|Where-Object {$_.isCurrent -and $_.deviceName -eq 'Session rotation fixture'})){throw 'New login was not represented in its session inventory.'}
+    $oldRefresh=$freshLogin.refreshToken
+    $rotated=Invoke-RestMethod ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$oldRefresh}|ConvertTo-Json -Compress)
+    if(!$rotated.accessToken -or $rotated.refreshToken -eq $oldRefresh){throw 'Refresh token was not rotated.'}
+    $replayed=Invoke-WebRequest ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$oldRefresh}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $replayed 401 'Previously used refresh token is rejected'
+    $revokedSession=Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$rotated.accessToken} -SkipHttpErrorCheck
+    Assert-Status $revokedSession 401 'Refresh-token reuse revokes its session family'
+    $otherSessionInventory=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $headers
+    if(@($otherSessionInventory).Count -lt 1){throw 'Refresh-token replay affected a separate account session.'}
+    Write-Output 'PASS session inventory, refresh rotation, replay detection, and family revocation'
     $otherLoginHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers $otherHeaders
     $otherLoginEvent=@($otherLoginHistory.items|Where-Object {$_.deviceName -eq 'Other security history fixture'}|Select-Object -First 1)
     if($otherLoginEvent.Count -ne 1 -or $otherLoginEvent[0].readAt){throw 'Other account login-history fixture was missing or already read.'}

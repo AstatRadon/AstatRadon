@@ -167,6 +167,13 @@ if (args.Contains("--migrate"))
         CREATE UNIQUE INDEX IF NOT EXISTS sessions_family ON astatradon.sessions(family);
         CREATE INDEX IF NOT EXISTS sessions_account_created ON astatradon.sessions(account,created_at DESC);
         CREATE INDEX IF NOT EXISTS sessions_refresh_until ON astatradon.sessions(refresh_until);
+        CREATE TABLE IF NOT EXISTS astatradon.session_refresh_history (
+            token_hash bytea PRIMARY KEY,
+            family uuid NOT NULL,
+            used_at timestamptz,
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS session_refresh_history_family ON astatradon.session_refresh_history(family);
+        CREATE INDEX IF NOT EXISTS session_refresh_history_created ON astatradon.session_refresh_history(created_at);
         CREATE TABLE IF NOT EXISTS astatradon.role_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             actor uuid NOT NULL REFERENCES astatradon.accounts(id),
@@ -1044,24 +1051,49 @@ app.MapPost("/auth/login", async (HttpContext ctx,LoginRequest r,CancellationTok
     var deviceName=string.IsNullOrWhiteSpace(r.DeviceName)?"Неизвестное устройство":new string(r.DeviceName.Where(c=>!char.IsControl(c)).Take(80).ToArray()).Trim();
     if(string.IsNullOrWhiteSpace(deviceName))deviceName="Неизвестное устройство";
     var deviceHash=Guid.TryParseExact(r.DeviceId,"N",out var parsedDeviceId)?Digest(parsedDeviceId.ToString("N")):(byte[]?)null;
-    await using var save=db.CreateCommand("INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,device_hash,device_name,last_ip) VALUES($1,$2,$3,$4,now()+interval '30 days',$5,$6,$7::inet)");
+    await using var connection=await db.OpenConnectionAsync(ct);
+    await using var transaction=await connection.BeginTransactionAsync(ct);
+    await using var save=new NpgsqlCommand("INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,device_hash,device_name,last_ip) VALUES($1,$2,$3,$4,now()+interval '30 days',$5,$6,$7::inet) RETURNING family",connection,transaction);
     Add(save,Digest(session.AccessToken),Digest(session.RefreshToken),id,session.ExpiresAt,(object?)deviceHash??DBNull.Value,deviceName,(object?)ctx.Connection.RemoteIpAddress??DBNull.Value);
-    await save.ExecuteNonQueryAsync(ct);
+    var family=(Guid)(await save.ExecuteScalarAsync(ct))!;
+    await using(var history=new NpgsqlCommand("INSERT INTO astatradon.session_refresh_history(token_hash,family) VALUES($1,$2)",connection,transaction)){Add(history,Digest(session.RefreshToken),family);await history.ExecuteNonQueryAsync(ct);}
+    await transaction.CommitAsync(ct);
     return Results.Ok(session);
 });
 app.MapPost("/auth/refresh", async (HttpContext ctx,TokenRequest r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     if (r.Token?.Length!=43) return Results.Unauthorized();
+    var oldHash=Digest(r.Token);
     var session=new SessionResponse(Token(),Token(),DateTimeOffset.UtcNow.AddMinutes(15));
-    await using var cmd=db.CreateCommand("""
-        UPDATE astatradon.sessions s SET access=$1,refresh=$2,expires=$3,last_seen_at=now(),last_ip=COALESCE($5::inet,s.last_ip)
-        FROM astatradon.accounts a
-        WHERE s.account=a.id AND s.refresh=$4 AND s.refresh_until>now() AND a.confirmed AND a.deleted_at IS NULL
-          AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state m
-                          WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
-        """);
-    Add(cmd,Digest(session.AccessToken),Digest(session.RefreshToken),session.ExpiresAt,Digest(r.Token),(object?)ctx.Connection.RemoteIpAddress??DBNull.Value);
-    return await cmd.ExecuteNonQueryAsync(ct)==1 ? Results.Ok(session) : Results.Unauthorized();
+    await using var connection=await db.OpenConnectionAsync(ct);
+    await using var transaction=await connection.BeginTransactionAsync(ct);
+    Guid? family=null;
+    await using(var find=new NpgsqlCommand("""
+        SELECT s.family FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account
+        WHERE s.refresh=$1 AND s.refresh_until>now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        FOR UPDATE OF s
+        """,connection,transaction))
+    {Add(find,oldHash);var value=await find.ExecuteScalarAsync(ct);if(value is Guid activeFamily)family=activeFamily;}
+    if(family is null)
+    {
+        await using var replay=new NpgsqlCommand("SELECT family FROM astatradon.session_refresh_history WHERE token_hash=$1 AND used_at IS NOT NULL FOR UPDATE",connection,transaction);
+        Add(replay,oldHash);
+        var value=await replay.ExecuteScalarAsync(ct);
+        if(value is Guid replayedFamily)
+        {
+            await using var revoke=new NpgsqlCommand("DELETE FROM astatradon.sessions WHERE family=$1",connection,transaction);
+            Add(revoke,replayedFamily);await revoke.ExecuteNonQueryAsync(ct);
+        }
+        await transaction.CommitAsync(ct);
+        return Results.Unauthorized();
+    }
+    await using(var rotate=new NpgsqlCommand("UPDATE astatradon.sessions SET access=$1,refresh=$2,expires=$3,last_seen_at=now(),last_ip=COALESCE($4::inet,last_ip) WHERE family=$5 AND refresh=$6",connection,transaction))
+    {Add(rotate,Digest(session.AccessToken),Digest(session.RefreshToken),session.ExpiresAt,(object?)ctx.Connection.RemoteIpAddress??DBNull.Value,family.Value,oldHash);if(await rotate.ExecuteNonQueryAsync(ct)!=1){await transaction.RollbackAsync(ct);return Results.Unauthorized();}}
+    await using(var markUsed=new NpgsqlCommand("UPDATE astatradon.session_refresh_history SET used_at=COALESCE(used_at,now()) WHERE token_hash=$1",connection,transaction)){Add(markUsed,oldHash);await markUsed.ExecuteNonQueryAsync(ct);}
+    await using(var remember=new NpgsqlCommand("INSERT INTO astatradon.session_refresh_history(token_hash,family) VALUES($1,$2)",connection,transaction)){Add(remember,Digest(session.RefreshToken),family.Value);await remember.ExecuteNonQueryAsync(ct);}
+    await transaction.CommitAsync(ct);
+    return Results.Ok(session);
 });
 app.MapPost("/auth/logout", async (TokenRequest r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
@@ -1645,6 +1677,8 @@ _ = Task.Run(async () =>
             {
                 await using var expiredSessions=db.CreateCommand("DELETE FROM astatradon.sessions WHERE refresh_until<=now()");
                 await expiredSessions.ExecuteNonQueryAsync(monitorStop);
+                await using var oldRefreshHistory=db.CreateCommand("DELETE FROM astatradon.session_refresh_history WHERE created_at<now()-interval '90 days'");
+                await oldRefreshHistory.ExecuteNonQueryAsync(monitorStop);
             }
         }
         catch (OperationCanceledException) when (monitorStop.IsCancellationRequested) { break; }
