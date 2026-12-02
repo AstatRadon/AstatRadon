@@ -156,7 +156,7 @@ public sealed class MainWindow : Window
         var railFooter = new StackPanel { Padding = new Thickness(14, 8, 12, 14), Spacing = 4 };
         navigationFooter = railFooter;
         railFooter.Children.Add(new Border { Height = 1, Background = Brush("#292B35"), Margin = new Thickness(4, 2, 4, 6) });
-        railFooter.Children.Add(new TextBlock { Text = "YOUR SECURITY. YOUR CONTROL.", FontSize = 9, Foreground = Brush("#737B8F"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5) });
+        railFooter.Children.Add(new TextBlock { Text = "ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", FontSize = 9, Foreground = Brush("#737B8F"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5) });
         Grid.SetRow(railFooter, 2); rail.Children.Add(railFooter);
         shellRail = rail;
         ApplyNavigationFilter();

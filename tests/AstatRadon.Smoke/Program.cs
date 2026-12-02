@@ -101,6 +101,11 @@ Check(gatewaySource.Contains("AddField(loginPage, \"Электронная по�
       gatewaySource.Contains("AddField(registerPage, \"Электронная почта\"", StringComparison.Ordinal) &&
       gatewaySource.Contains("AddField(recoveryPage, \"Электронная почта\"", StringComparison.Ordinal),
     "Gateway email field labels are fully localized in Russian");
+Check(startupSource.Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", StringComparison.Ordinal) &&
+      !startupSource.Contains("YOUR SECURITY. YOUR CONTROL.", StringComparison.Ordinal) &&
+      (await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs")))
+          .Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", StringComparison.Ordinal),
+    "Desktop and Gateway brand taglines use the Russian interface language");
 
 var siteReleaseSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "scripts", "Build-SiteReleaseCandidate.ps1"));
