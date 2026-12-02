@@ -4,11 +4,17 @@ param(
     [string]$ApiSourceDirectory='',
     [string]$WebsiteArchivePath='',
     [string]$DesktopArchivePath='',
+    [string]$ArtifactRoot='',
     [string]$OutputArchivePath=''
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
-$artifacts=(Resolve-Path (Join-Path $root 'artifacts')).Path
+$repoArtifacts=(Resolve-Path (Join-Path $root 'artifacts')).Path
+if([string]::IsNullOrWhiteSpace($ArtifactRoot)){$artifacts=$repoArtifacts}else{
+    $artifactPath=[IO.Path]::GetFullPath($ArtifactRoot)
+    New-Item -ItemType Directory -Path $artifactPath -Force|Out-Null
+    $artifacts=(Resolve-Path -LiteralPath $artifactPath).Path
+}
 $apiSource=if([string]::IsNullOrWhiteSpace($ApiSourceDirectory)){Join-Path $artifacts "portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon/artifacts/owner-profile/server"}else{[IO.Path]::GetFullPath($ApiSourceDirectory)}
 $siteArchive=if([string]::IsNullOrWhiteSpace($WebsiteArchivePath)){Join-Path $artifacts "AstatRadon-Website-$Version-candidate.zip"}else{[IO.Path]::GetFullPath($WebsiteArchivePath)}
 $desktopArchive=if([string]::IsNullOrWhiteSpace($DesktopArchivePath)){Join-Path $artifacts "AstatRadon-$Version-win-x64.zip"}else{[IO.Path]::GetFullPath($DesktopArchivePath)}
@@ -78,7 +84,7 @@ Never copy /etc/astatradon/api.env into the bundle or overwrite it during deploy
 "@
 Set-Content -LiteralPath (Join-Path $stage 'DEPLOYMENT-PREPARATION.txt') -Value $notes -Encoding utf8
 $zip=if([string]::IsNullOrWhiteSpace($OutputArchivePath)){Join-Path $artifacts "AstatRadon-Server-Release-$Version-preparation.zip"}else{[IO.Path]::GetFullPath($OutputArchivePath)}
-$zipPrefix=$artifacts+[IO.Path]::DirectorySeparatorChar;if(!$zip.StartsWith($zipPrefix,[StringComparison]::OrdinalIgnoreCase)){throw 'Output archive must stay inside artifacts.'};if(Test-Path -LiteralPath $zip){throw "Refusing to overwrite an existing archive: $zip"}
+$zipPrefix=$artifacts.TrimEnd([IO.Path]::DirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar;if(!$zip.StartsWith($zipPrefix,[StringComparison]::OrdinalIgnoreCase)){throw 'Output archive must stay inside the artifact root.'};if(Test-Path -LiteralPath $zip){throw "Refusing to overwrite an existing archive: $zip"}
 $compressArgs=@{Path=(Join-Path $stage '*');DestinationPath=$zip;CompressionLevel='Optimal'};Compress-Archive @compressArgs
 Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Select-Object Algorithm,Hash,Path
 Write-Output "Prepared files: $stage"

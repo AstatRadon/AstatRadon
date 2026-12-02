@@ -1,3 +1,9 @@
+## 2026-12-03 · Rate-limit fix server release candidate · 0.5.0 overhaul
+
+- Prepared a Linux x64 API + Website + portable Desktop server bundle after the static-request throttling fix. API and Website manifest entries rehash with 0 mismatches; package contains no PDBs or secret-looking files.
+- Refreshed bundle including the latest production deployment guide: `AstatRadon-Server-Release-0.5.0-preparation.zip` · 194,855,851 bytes · SHA-256 `9DB0FCB0817C9FBDDB0653E9B19172C619DE2579624B8D334DA1FC88CD6A6496`. Embedded Desktop is 185,834,042 bytes (`215022D0D24585E1B5AA6BBCDE53DD55F818AE00E60DA766F1A40AAEAD097686`); Website candidate is 185,164,099 bytes (`7D93E3D8FDBDF27A13CB6503C9DDC88FCDAF5AAF1FC0B2111E3EFAE9203FA06F`).
+- The bundle is local preparation only. VPS connectivity/capacity and the missing isolated Community API test credential have not been resolved; production was not contacted.
+
 ## 2026-12-03 · Website static assets bypass API throttling · 0.5.0 overhaul
 
 - Moved the global dynamic-request limiter after static-file middleware while keeping the HTTPS check ahead of all routes. Website pages and assets no longer consume the same per-IP quota as API/auth requests; throttled requests now include `Retry-After: 60`.

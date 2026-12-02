@@ -243,11 +243,17 @@ Check(desktopSource.Contains("private static string AcademyTitle(", StringCompar
 
 var siteReleaseSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "scripts", "Build-SiteReleaseCandidate.ps1"));
+var serverReleaseSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "scripts", "Prepare-ServerRelease.ps1"));
 Check(siteReleaseSource.Contains("$source=Join-Path $root 'website'", StringComparison.Ordinal) &&
       siteReleaseSource.Contains("if(Test-Path -LiteralPath $existing)", StringComparison.Ordinal) &&
       !siteReleaseSource.Contains("Set-Content -LiteralPath $sourceIndex", StringComparison.Ordinal) &&
       !siteReleaseSource.Contains("Join-Path $source 'download/release.json'", StringComparison.Ordinal),
     "Website release builder packages the tracked source without requiring a missing nested checkout or modifying source files");
+Check(serverReleaseSource.Contains("[string]$ArtifactRoot=''", StringComparison.Ordinal) &&
+      serverReleaseSource.Contains("$artifactPath=[IO.Path]::GetFullPath($ArtifactRoot)", StringComparison.Ordinal) &&
+      serverReleaseSource.Contains("Output archive must stay inside the artifact root.", StringComparison.Ordinal),
+    "Server release preparation can use external artifact storage without allowing output paths outside it");
 
 var model = new ToolViewModel
 {
