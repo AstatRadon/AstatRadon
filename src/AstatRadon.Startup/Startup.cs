@@ -177,7 +177,7 @@ internal sealed partial class Startup : Form
             }
         }
         if(gatewayVisible) {
-            const string line="YOUR SECURITY. YOUR CONTROL.";
+            const string line="ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.";
             using(var subtitle=new Font("Consolas",12,FontStyle.Regular,GraphicsUnit.Pixel))
             using(var brush=new SolidBrush(Color.FromArgb(156,156,170))) {
                 var measured=g.MeasureString(line,subtitle);

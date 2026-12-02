@@ -41,6 +41,12 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - Candidate `artifacts/AstatRadon-0.5.0-win-x64-candidate-codex6.zip`: 185,782,901 bytes, SHA-256 `4E1BD63F758FC05ED39465AB55C7899FB8B5C2658B7EE95140404E1F09932A05`. Packaged Startup `--inspect` exited 0 and reported the live public API available.
 - No website files changed in this localization fix; the production site is being checked separately and remains on its current accepted download manifest.
 
+## 2026-12-02 — Desktop brand tagline localization
+
+- Replaced the remaining English `YOUR SECURITY. YOUR CONTROL.` tagline in the Startup Gateway and Desktop navigation rail with `ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.`. The Gateway appearance was visually confirmed at 1920×1080; smoke checks guard both source locations.
+- Release solution build succeeded with 0 warnings and 0 errors; Desktop smoke passed. Packaged Startup `--inspect` exited 0 and reported the public API available.
+- Candidate `artifacts/AstatRadon-0.5.0-win-x64-candidate-codex7.zip`: 185,782,912 bytes, SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`. Production website source and active download manifest remain unchanged; the site and API were checked separately and are operational.
+
 ## Latest release checkpoint · 2026-12-01
 
 - Localized owner-only Desktop platform-contact prompts and the forum-report closure audit reason; added a regression guard. Release rebuild has 0 warnings/errors and Desktop smoke passes. New portable ZIP: `artifacts/AstatRadon-0.5.0-win-x64-localization-r1.zip` SHA-256 `421B6D6092C665A8A38FACCEF9DC39447DFCBB81DA735DAAA8216ED3EDE3EBC7` (149,006,415 bytes). Website candidate: `artifacts/AstatRadon-Website-0.5.0-localization-r1-candidate.zip`, SHA-256 `AA9A88EF027B5ADB366B660951CF4BCC6869C00FD99E8E232D4F7F7A3A773ECC`, 69 files; 12 chunks match the Desktop archive size and hash.
