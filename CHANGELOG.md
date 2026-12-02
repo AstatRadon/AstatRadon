@@ -1,3 +1,8 @@
+## 2026-12-02 · Desktop operation error visibility · 0.5.0 overhaul
+
+- The shared asynchronous button handler now reports operation exceptions in the Desktop status bar instead of silently swallowing them. The smoke suite guards this behavior.
+- The isolated Desktop Release build and complete Desktop Smoke suite passed with 0 warnings/errors. The active application was left running and its output file was not overwritten.
+
 ## 2026-12-02 · Desktop Arsenal Russian catalog · 0.5.0 overhaul
 
 - Localized the visible Arsenal categories, all current tool names, and API availability labels while retaining stable catalog keys for favorites and execution. Search accepts Russian display labels and existing technical names. Replaced the English placeholder notice with a truthful Russian API-key requirement and removed an unused Coming Soon helper.

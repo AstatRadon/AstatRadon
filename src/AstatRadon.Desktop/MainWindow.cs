@@ -3241,7 +3241,11 @@ try {
         return button;
     }
     private Button Button(string text, Func<Task> action) { var b = Button(text, () => { _ = Run(action); }); return b; }
-    private static async Task Run(Func<Task> action) { try { await action(); } catch { } }
+    private async Task Run(Func<Task> action)
+    {
+        try { await action(); }
+        catch (Exception ex) { status.Text = "Операция не выполнена: " + Explain(ex); }
+    }
     private static SolidColorBrush Brush(string value)
     {
         if (value.Length == 7) return new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, Convert.ToByte(value[1..3], 16), Convert.ToByte(value[3..5], 16), Convert.ToByte(value[5..7], 16)));

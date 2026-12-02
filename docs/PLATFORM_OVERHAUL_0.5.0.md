@@ -3,6 +3,11 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Desktop async error visibility
+
+- The shared asynchronous button wrapper now places unexpected operation errors in the Russian status bar instead of swallowing exceptions. Desktop Smoke checks the source contract.
+- The isolated Desktop Release build completed with 0 warnings/errors and Desktop Smoke passed. Build output went to a separate directory because a Desktop process still held the earlier executable open.
+
 ## 2026-12-02 — Desktop Arsenal localization
 
 - Translated all current Desktop Arsenal category and tool labels plus availability states to Russian. Internal catalog keys remain unchanged; search matches both translated display names and technical source names, preserving saved favorites and recent-tool lookup.

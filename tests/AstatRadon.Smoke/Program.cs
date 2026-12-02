@@ -79,6 +79,11 @@ Check(desktopSource.Contains("private async Task OpenGlobalSearchAsync()", Strin
       desktopSource.Contains("pendingForumSearch = term", StringComparison.Ordinal),
     "Desktop common search queries authorized server modules and local data, then opens the matching channel or section");
 
+Check(desktopSource.Contains("private async Task Run(Func<Task> action)", StringComparison.Ordinal) &&
+      desktopSource.Contains("Операция не выполнена: \" + Explain(ex)", StringComparison.Ordinal) &&
+      !desktopSource.Contains("private static async Task Run(Func<Task> action) { try { await action(); } catch { } }", StringComparison.Ordinal),
+    "Desktop asynchronous button failures are surfaced in the status bar instead of being silently swallowed");
+
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
