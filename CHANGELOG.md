@@ -1,3 +1,13 @@
+## 2026-12-02 · Dependency vulnerability audit · 0.5.0 overhaul
+
+- Audited all 8 projects in `AstatRadon.sln` with `dotnet list package --vulnerable --include-transitive` against NuGet.org. No vulnerable direct or transitive packages were reported.
+- The first audit attempt could not write NuGet's advisory cache because the system drive was full; reran with package and HTTP caches on the spacious artifact drive. No caches or user data were deleted.
+
+## 2026-12-02 · Desktop Support localization · 0.5.0 overhaul
+
+- Localized Support ticket status, priority, and category display in Desktop. Administrative selectors now show Russian labels while submitting the original canonical status and priority values to the API.
+- Desktop Release build and Smoke passed with 0 warnings/errors; all 9 Website regression scripts passed. Updated portable and Website release candidates are prepared locally; they have not been deployed.
+
 ## 2026-12-02 · Release catalog matches the downloadable Desktop package
 
 - The public release API still advertises 0.4.83 while the downloadable package manifest advertises 0.5.0. Updated the release page to reconcile its API list with the current download manifest, prefer the manifest's exact size and SHA-256, show the current package if the API is stale or unreachable, and avoid duplicate version text. Added a cache-busting script URL.

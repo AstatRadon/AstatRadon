@@ -489,3 +489,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Built a fresh portable Desktop archive (185,834,042 bytes; SHA-256 `215022D0D24585E1B5AA6BBCDE53DD55F818AE00E60DA766F1A40AAEAD097686`) and Website release candidate (185,164,099 bytes; SHA-256 `7D93E3D8FDBDF27A13CB6503C9DDC88FCDAF5AAF1FC0B2111E3EFAE9203FA06F`). The candidate manifest matches the archive name, size, and hash and contains 15 package parts. Candidate is not deployed.
 - A fresh availability probe returned HTTP 200 for `/`, `/workspace/`, `/control/`, and `/api/health`; the API health response is `ready`. The reported site loading problem was not reproducible from this connection, so its earlier cause remains undetermined.
 - No website source changed in this focused Desktop localization update. Production static assets, API, and database were not changed. Broader release acceptance and security/visual audit gates remain open.
+
+## 2026-12-02 — NuGet dependency advisory audit
+
+- Audited all eight projects in `AstatRadon.sln`, including transitive dependencies, against NuGet.org with `dotnet list package --vulnerable --include-transitive`. No vulnerable packages were reported.
+- The first attempt failed because the system drive had no free space for NuGet's advisory cache. Repeated the audit with NuGet package and HTTP caches redirected to the separate artifact drive; the completed command exited successfully. Nothing on the full system drive was removed.
