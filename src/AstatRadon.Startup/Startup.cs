@@ -98,7 +98,7 @@ internal sealed partial class Startup : Form
             else if(!animation.Enabled) animation.Start();
         };
         LayoutIntro();
-        KeyDown+=delegate(object sender,KeyEventArgs e) {if(e.KeyCode==Keys.Escape && !opening) Close();};
+        KeyDown+=delegate(object? sender,KeyEventArgs e) {if(e.KeyCode==Keys.Escape && !opening) Close();};
         animation.Tick+=delegate {Invalidate();};
         FormClosed+=delegate {animation.Dispose();};
         Shown+=async delegate {
@@ -290,6 +290,7 @@ internal sealed partial class Startup : Form
         try {
             if (Path.GetFileName(exe).Equals("powershell.exe",StringComparison.OrdinalIgnoreCase)) start.EnvironmentVariables.Remove("PSModulePath");
             using(var p=Process.Start(start)) {
+                if(p is null) return false;
                 var stdout=p.StandardOutput.ReadToEndAsync();
                 var stderr=p.StandardError.ReadToEndAsync();
                 if(!p.WaitForExit(timeout)) {p.Kill();return false;}
