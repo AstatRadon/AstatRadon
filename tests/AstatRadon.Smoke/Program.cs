@@ -39,6 +39,14 @@ Check(desktopSource.Contains("РАБОЧАЯ СРЕДА", StringComparison.Ordin
       desktopSource.Contains("AutomationProperties.SetName(button, NavigationLabel(item))", StringComparison.Ordinal),
     "Desktop navigation is grouped, searchable, keyboard-accessible, and remembers collapsed state");
 
+Check(desktopSource.Contains("ApplyResponsiveShellLayout", StringComparison.Ordinal) &&
+      desktopSource.Contains("width < 1220", StringComparison.Ordinal) &&
+      desktopSource.Contains("width < 960", StringComparison.Ordinal) &&
+      desktopSource.Contains("width < 800", StringComparison.Ordinal) &&
+      desktopSource.Contains("VirtualKey.K", StringComparison.Ordinal) &&
+      desktopSource.Contains("Modifiers = Windows.System.VirtualKeyModifiers.Control", StringComparison.Ordinal),
+    "Desktop shell adapts its panels and navigation to window width and exposes Ctrl+K search");
+
 Check(desktopSource.Contains("private async Task OpenGlobalSearchAsync()", StringComparison.Ordinal) &&
       desktopSource.Contains("private async Task<(List<GlobalSearchHit> Hits, List<string> Failures)> SearchGlobalSourcesAsync", StringComparison.Ordinal) &&
       desktopSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&

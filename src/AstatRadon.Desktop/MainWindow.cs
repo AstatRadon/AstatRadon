@@ -69,6 +69,9 @@ public sealed class MainWindow : Window
     private Grid? shellRoot;
     private Grid? shellHeader;
     private Grid? shellRail;
+    private ColumnDefinition? navigationColumn;
+    private ColumnDefinition? contextColumn;
+    private Button? globalSearchButton;
     private StackPanel? navigationHeader;
     private StackPanel? navigationFooter;
     private TextBlock? navigationProductTitle;
@@ -96,16 +99,18 @@ public sealed class MainWindow : Window
         try { AppWindow.Resize(new SizeInt32(1440, 920)); } catch { }
         var root = new Grid { Background = Brush("#090A0E"), RequestedTheme = ElementTheme.Dark };
         shellRoot = root;
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
+        navigationColumn = new ColumnDefinition { Width = new GridLength(236) };
+        root.ColumnDefinitions.Add(navigationColumn);
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
+        contextColumn = new ColumnDefinition { Width = new GridLength(236) };
+        root.ColumnDefinitions.Add(contextColumn);
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var constellation = new Canvas { IsHitTestVisible = false, Opacity = 0.28 };
         constellationCanvas = constellation;
         Grid.SetColumnSpan(constellation, 3); Grid.SetRowSpan(constellation, 2); root.Children.Add(constellation);
         CreateConstellation(constellation);
-        root.SizeChanged += (_, _) => RenderConstellation();
+        root.SizeChanged += (_, args) => { RenderConstellation(); ApplyResponsiveShellLayout(args.NewSize.Width); };
         var rail = new Grid { Background = Brush("#101116") };
         rail.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         rail.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -167,6 +172,7 @@ public sealed class MainWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(pageHeading);
         var commonSearchButton = Button("⌕  Общий поиск", () => _ = OpenGlobalSearchAsync());
+        globalSearchButton = commonSearchButton;
         commonSearchButton.Margin = new Thickness(0, 0, 14, 0);
         AutomationProperties.SetName(commonSearchButton, "Общий поиск по платформе");
         Grid.SetColumn(commonSearchButton, 1); header.Children.Add(commonSearchButton);
@@ -187,6 +193,10 @@ public sealed class MainWindow : Window
         Grid.SetColumn(context, 2); Grid.SetRow(context, 0); root.Children.Add(context);
         Grid.SetColumn(status, 1); Grid.SetRow(status, 1); root.Children.Add(status);
         Content = root; RenderPage();
+        ApplyResponsiveShellLayout(root.ActualWidth > 0 ? root.ActualWidth : 1440);
+        var searchAccelerator = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.K, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+        searchAccelerator.Invoked += (sender, args) => { args.Handled = true; if (vm.HasProfileAccount || guestMode) _ = OpenGlobalSearchAsync(); };
+        root.KeyboardAccelerators.Add(searchAccelerator);
         refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += async (_, _) => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); }; refreshTimer.Start();
     }
 
@@ -277,13 +287,7 @@ public sealed class MainWindow : Window
         var gatewayScreen = !vm.HasProfileAccount && !guestMode;
         if (shellRoot is not null)
         {
-            if (shellRoot.ColumnDefinitions.Count >= 3)
-            {
-                shellRoot.ColumnDefinitions[0].Width = new GridLength(gatewayScreen ? 0 : 236);
-                shellRoot.ColumnDefinitions[2].Width = new GridLength(gatewayScreen ? 0 : 236);
-            }
-            if (shellRail is not null) shellRail.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
-            if (shellContext is not null) shellContext.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
+            ApplyResponsiveShellLayout(shellRoot.ActualWidth);
             if (shellHeader is not null) shellHeader.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
             status.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
             body.HorizontalAlignment = gatewayScreen ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
@@ -358,8 +362,9 @@ public sealed class MainWindow : Window
         foreach (var label in navigationGroupLabels)
         {
             var routes = label.Tag as string[] ?? [];
+            var compact = navigationCollapsed || (shellRoot?.ActualWidth ?? 1440) < 960;
             label.Visibility = routes.Any(route => navigationButtons.Any(button => Equals(button.Tag, route) && button.Visibility == Visibility.Visible))
-                ? (navigationCollapsed ? Visibility.Collapsed : Visibility.Visible)
+                ? (compact ? Visibility.Collapsed : Visibility.Visible)
                 : Visibility.Collapsed;
         }
     }
@@ -367,30 +372,48 @@ public sealed class MainWindow : Window
     private void SetNavigationCollapsed(bool collapsed)
     {
         navigationCollapsed = collapsed;
-        if (shellRoot is not null && shellRoot.ColumnDefinitions.Count > 0)
-            shellRoot.ColumnDefinitions[0].Width = new GridLength(collapsed ? 72 : 236);
+        ApplyResponsiveShellLayout(shellRoot?.ActualWidth ?? 1440);
+    }
+
+    private void ApplyResponsiveShellLayout(double width)
+    {
+        if (shellRoot is null || navigationColumn is null || contextColumn is null) return;
+        var gatewayScreen = !vm.HasProfileAccount && !guestMode;
+        var compact = navigationCollapsed || width < 960;
+        var hideContext = width < 1220;
+        navigationColumn.Width = new GridLength(gatewayScreen ? 0 : compact ? 72 : 236);
+        contextColumn.Width = new GridLength(gatewayScreen || hideContext ? 0 : 236);
+        if (shellRail is not null) shellRail.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
+        if (shellContext is not null) shellContext.Visibility = gatewayScreen || hideContext ? Visibility.Collapsed : Visibility.Visible;
+        if (globalSearchButton is not null)
+        {
+            globalSearchButton.Content = width < 800 ? "⌕" : "⌕  Общий поиск";
+            globalSearchButton.MinWidth = width < 800 ? 38 : 0;
+            globalSearchButton.Margin = new Thickness(0, 0, width < 800 ? 6 : 14, 0);
+        }
         if (navigationToggle is not null)
         {
-            navigationToggle.Content = collapsed ? "»" : "☰";
-            var accessibleName = collapsed ? "Развернуть меню" : "Свернуть меню";
+            navigationToggle.Visibility = width < 960 ? Visibility.Collapsed : Visibility.Visible;
+            navigationToggle.Content = navigationCollapsed ? "»" : "☰";
+            var accessibleName = navigationCollapsed ? "Развернуть меню" : "Свернуть меню";
             ToolTipService.SetToolTip(navigationToggle, accessibleName);
             AutomationProperties.SetName(navigationToggle, accessibleName);
         }
-        if (navigationProductTitle is not null) navigationProductTitle.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
-        if (navigationSearchBox is not null) navigationSearchBox.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
-        if (navigationHeader is not null) navigationHeader.Padding = new Thickness(collapsed ? 8 : 14, 18, collapsed ? 8 : 12, 10);
+        if (navigationProductTitle is not null) navigationProductTitle.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        if (navigationSearchBox is not null) navigationSearchBox.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        if (navigationHeader is not null) navigationHeader.Padding = new Thickness(compact ? 8 : 14, 18, compact ? 8 : 12, 10);
         if (navigationFooter is not null)
         {
-            navigationFooter.Padding = new Thickness(collapsed ? 8 : 14, 8, collapsed ? 8 : 12, 14);
-            if (navigationFooter.Children.LastOrDefault() is TextBlock footerText) footerText.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+            navigationFooter.Padding = new Thickness(compact ? 8 : 14, 8, compact ? 8 : 12, 14);
+            if (navigationFooter.Children.LastOrDefault() is TextBlock footerText) footerText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         }
         foreach (var button in navigationButtons)
         {
             var route = button.Tag?.ToString() ?? "";
-            button.Content = collapsed ? NavigationGlyph(route) : NavigationLabel(route);
+            button.Content = compact ? NavigationGlyph(route) : NavigationLabel(route);
             ToolTipService.SetToolTip(button, NavigationLabel(route));
-            button.HorizontalContentAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-            button.Padding = new Thickness(collapsed ? 4 : 11, 8, collapsed ? 4 : 8, 8);
+            button.HorizontalContentAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            button.Padding = new Thickness(compact ? 4 : 11, 8, compact ? 4 : 8, 8);
         }
         ApplyNavigationFilter();
     }

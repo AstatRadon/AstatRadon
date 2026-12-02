@@ -1,3 +1,8 @@
+## 2026-12-02 · Adaptive Desktop shell · 0.5.0 overhaul
+
+- The Desktop shell now hides its context rail below 1220 DIPs, compacts the navigation below 960 DIPs, and reduces global search to an accessible icon below 800 DIPs. Ctrl+K opens global search; these changes preserve account and route authorization behavior.
+- Added a Desktop smoke guard for the responsive breakpoints and keyboard shortcut. Release solution build completed with 0 warnings and 0 errors; ServerChecks and Desktop Smoke passed. Native visual review across resized windows and DPI scales remains open.
+
 ## 2026-12-02 · Account security and trusted-device sign-in · 0.5.0 overhaul
 
 - Added replay-protected TOTP enrollment, login, one-use recovery codes, and password-plus-factor MFA disable. Authenticator secrets are encrypted server-side with AES-GCM; enrollment and MFA login fail closed if `Security__TotpEncryptionKey` is missing or invalid.

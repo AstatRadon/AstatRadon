@@ -3,6 +3,11 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Responsive Desktop shell
+
+- Added width-aware WinUI shell layout: the context rail hides below 1220 DIPs, navigation switches to an icon rail below 960 DIPs, and global search becomes a compact accessible control below 800 DIPs. Ctrl+K opens global search.
+- Added a smoke assertion for all three breakpoints and the shortcut. The full Release solution builds with 0 warnings/errors; ServerChecks and Desktop Smoke pass. Visual validation at multiple window sizes and DPI scales is still required; an attempted native review did not complete.
+
 ## 2026-12-02 — Account security and trusted devices
 
 - Added the account MFA API and shared Website controls for enrollment/status/disable. TOTP secrets use AES-GCM encryption with a server-only `Security__TotpEncryptionKey`; replayed time steps are rejected, recovery codes are stored hashed and consumed once, disable requires password plus a fresh factor, and disabling revokes all active sessions. Missing/invalid server key causes enrollment and MFA login to fail closed.
