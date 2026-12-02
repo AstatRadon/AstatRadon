@@ -3,6 +3,12 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Username Research opt-in search links
+
+- Replaced the Website Workspace `Username Research` placeholder with a bounded manual search-link builder for GitHub, GitLab, and Reddit. AstatRadon does not fetch profiles or report matches. The UI warns that a selected provider receives the query only after the user opens its link; links use a new tab with `noopener noreferrer`.
+- Added a Website regression guard for input bounds, encoded query parameters, provider links, the disclosure, safe tab attributes, and the absence of automatic `fetch`. The Workspace JavaScript syntax check and all six Website regression scripts passed. Release solution build succeeded with 0 warnings/errors and synchronized the canonical script into the server build copy (both SHA-256 `EA121DC1DAC1555B20DC7210A4BC239E0F5B70C045AC2D12402EFB26EBC8F2DD`).
+- Published the static change at `/srv/astatradon/releases/site-20261202-username-research-r1/root`; rollback root `/srv/astatradon/releases/site-20261202-desktop-codex8-r1/root` remains intact. Public Workspace JavaScript matched the expected hash; homepage, Workspace, download manifest, status health, and API health returned 200. API health remained `ready`; no API/database changes were made.
+
 ## 2026-12-02 — Desktop Beta package refresh
 
 - Rebuilt the self-contained Windows x64 Desktop candidate at `artifacts/AstatRadon-0.5.0-win-x64.zip` (`185,782,926` bytes; SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`) after localizing the native sign-in email field. The Release solution build and Desktop Smoke suite passed; the packaged sign-in screen was visually checked without submitting credentials.
