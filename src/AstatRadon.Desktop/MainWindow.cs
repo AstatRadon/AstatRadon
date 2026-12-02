@@ -1115,7 +1115,7 @@ public sealed class MainWindow : Window
         foreach (var mode in new[] { "Вход", "Регистрация", "Восстановление" }) modes.Items.Add(mode);
         body.Children.Add(modes);
         var username = new TextBox { PlaceholderText = "Имя пользователя" }; body.Children.Add(username);
-        var email = new TextBox { PlaceholderText = "Email", Text = vm.Email }; body.Children.Add(email);
+        var email = new TextBox { PlaceholderText = "Электронная почта", Text = vm.Email }; body.Children.Add(email);
         var password = new PasswordBox { PlaceholderText = "Пароль" }; body.Children.Add(password);
         var confirm = new PasswordBox { PlaceholderText = "Повторите пароль" }; body.Children.Add(confirm);
         var terms = new CheckBox { Content = "Принимаю условия использования и политику конфиденциальности", Foreground = Brush("#CDD1DC") }; body.Children.Add(terms);

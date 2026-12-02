@@ -188,3 +188,8 @@ Release artifacts:
 - Homepage, Workspace, Academy, Forum, localization, added Workspace modules, release manifest, API health, and public status returned HTTPS 200. API health remained `ready`; the API binary, environment, Nginx configuration, and PostgreSQL were unchanged.
 - Website candidate SHA-256: `96E291EC39BB1B0FDB93FD068CF5DE2B98251766F9E02480146E7EEECC424A4E` (73 files). Full 0.5.0 release acceptance remains open.
 
+# 2026-12-02 — Native Desktop email-field localization
+
+- Runtime review found the native WinUI sign-in, registration, and recovery form still used the English `Email` placeholder. The existing Russian-label check covered only the separate Startup Gateway. Updated the native form to `Электронная почта` and added a smoke regression guard.
+- Release solution build succeeded with 0 warnings and 0 errors; all Desktop Smoke checks passed. Candidate package `artifacts/AstatRadon-0.5.0-win-x64-candidate-codex8.zip`: 185,782,926 bytes, SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`; ZIP has 965 entries and no PDB symbols. Website publication is pending.
+

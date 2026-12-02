@@ -43,8 +43,13 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 
 ## 2026-12-02 — Desktop Gateway Russian labels
 
-- Runtime review of the packaged Gateway at 1920×1080 found the email fields still displayed as `Email` on sign-in, registration, and recovery. Replaced all three visible labels with `Электронная почта` and added a smoke regression check.
-- The updated packaged candidate was visually checked on all three Gateway tabs with empty fields; no credentials or account actions were submitted. Release build and the full Desktop smoke suite pass. This does not cover signed-in pages or DPI/resizable-window behavior.
+- Runtime review of the separate Startup Gateway at 1920×1080 found the email labels untranslated; those three labels were localized and covered by the Gateway smoke check. A later review of the native WinUI form found its shared email placeholder still said `Email`; it is now `Электронная почта`, with a separate native-form smoke guard.
+- All three Startup Gateway tabs were visually checked with empty fields; no credentials or account actions were submitted. The current native-form fix passes the Release solution build with 0 warnings/errors and the full Desktop smoke suite. Signed-in pages and DPI/resizable-window behavior remain unverified.
+
+## 2026-12-02 — Native Desktop email-field localization
+
+- Runtime visual review of the packaged native app exposed the missed English placeholder. Corrected the WinUI sign-in/registration/recovery field and added a smoke regression test.
+- The updated candidate archive has 965 ZIP entries, no PDB symbols, SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`, and size 185,782,926 bytes. Website publication remains pending.
 - Candidate `artifacts/AstatRadon-0.5.0-win-x64-candidate-codex6.zip`: 185,782,901 bytes, SHA-256 `4E1BD63F758FC05ED39465AB55C7899FB8B5C2658B7EE95140404E1F09932A05`. Packaged Startup `--inspect` exited 0 and reported the live public API available.
 - No website files changed in this localization fix; the production site is being checked separately and remains on its current accepted download manifest.
 
