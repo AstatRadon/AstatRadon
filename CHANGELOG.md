@@ -1,3 +1,8 @@
+## 2026-12-02 · Shared Desktop card and button styling · 0.5.0 overhaul
+
+- Updated shared card surfaces with a subtle border and rounded corners. Shared action buttons now have a consistent minimum height, rounded shape, and pointer hover feedback while retaining the platform keyboard focus behavior.
+- Desktop Release build succeeded with 522 warnings and no errors; all Desktop Smoke checks passed, including the shared-style guard. This phase changes no website files or production services.
+
 ## 2026-12-02 · Interactive sign-in session handoff · 0.5.0 overhaul
 
 - Disabled persistent session restoration in Desktop and Startup; a fresh sign-in is required on each application launch. After a successful Startup Gateway login, the session is passed once to Desktop over a random Windows named pipe restricted to the current user, validated for expiry, and kept in memory only. Legacy `session.dat` is removed; refresh tokens are not written for automatic sign-in.
