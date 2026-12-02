@@ -147,6 +147,12 @@
 
 # Changelog
 
+## 0.5.0 Beta candidate · 2026-12-02 · Ready Workspace tools and production health
+
+- Implemented local URL encode/decode and local IOC normalization for the two enabled Workspace actions that previously had no action handler. IOC Lookup explicitly states it does not query external reputation. Added a 33-tool action coverage regression script and a Workspace JavaScript cache-buster. Website and API-packaged assets are synchronized.
+- Release solution build succeeded with 0 warnings and 0 errors; all seven Website regression scripts passed, including the new Ready-tool action check. Workspace JavaScript SHA-256: `C4CE14D5ADF3348A05A8BBBB254B9CA9072C7119A3F7A090389A0243C798FEB3`; HTML SHA-256: `4C25ADFCC280EFCA2DAF4080EA1529B37DB53369917CAE57C937E2EBEB96E309`.
+- Static assets were published at `/srv/astatradon/releases/site-20261202-ready-tool-audit-r1/root`; the previous root remains intact. Homepage and Workspace returned HTTP 200. Follow-up checks found API health timing out while the VPS root disk was full, memory availability was about 29 MiB, and load average reached 9.66 on one vCPU; Kestrel logged heartbeat delays. API, Nginx configuration, PostgreSQL, and user data were not changed. Seven old staging package directories were identified but retained pending explicit cleanup approval.
+
 ## 0.4.83 · 2026-11-30
 
 - Desktop and Website send DNS, RIPEstat IP/ASN, and domain RDAP lookups in bounded JSON request bodies. Validated GET compatibility remains available.
