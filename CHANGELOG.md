@@ -1,3 +1,9 @@
+## 2026-12-03 · Russian role labels and site status · 0.5.0 overhaul
+
+- Localized backend role codes in Workspace sign-in, message search/feed, public profiles, and Control Center role summaries. Added localization regression assertions and synchronized the API-served Workspace JavaScript.
+- `node --check` passed for Workspace, Control Center, and localization test code; all 9 `tests/Website/*.cjs` suites passed.
+- Refreshed the Website candidate at `A:\AstatRadon-support-localization-build\site-role-labels-r1\site-release-candidate-0.5.0`; SHA-256 `B01A1BE71F081F8840531AA162043FD46194CBF24B9BC85C17D0F04F9706FAE3`. Candidate only; not deployed.
+- Live probes on 2026-12-03 returned HTTP 200 for `/`, `/workspace/`, `/control/`, and `/api/health`; health reported `ready`. The earlier outage still was not reproduced. The static-asset rate-limit fix remains a plausible cause pending production deployment/observation.
 ## 2026-12-03 · Rate-limit fix server release candidate · 0.5.0 overhaul
 
 - Prepared a Linux x64 API + Website + portable Desktop server bundle after the static-request throttling fix. API and Website manifest entries rehash with 0 mismatches; package contains no PDBs or secret-looking files.

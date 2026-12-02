@@ -43,6 +43,10 @@ assert.equal(option.value, 'Stable', 'visible option translation must preserve i
 assert.equal(placeholder.attributes.placeholder, 'Имя пользователя');
 assert.equal(window.astatText('Alpha'), 'Альфа');
 assert.equal(window.astatRole('Admin'), 'Администратор');
+const workspaceClient = fs.readFileSync(path.join(root, 'workspace/workspace.js'), 'utf8');
+const controlClient = fs.readFileSync(path.join(root, 'control/control.js'), 'utf8');
+for (const usage of ['roleLabel(currentRole)', 'roleLabel(m.role)', 'roleLabel(p.role)']) assert.ok(workspaceClient.includes(usage), 'Workspace role label usage ' + usage + ' must be translated');
+assert.match(controlClient, /roleLabel\(user\.role\).*roleLabel\(role\)/s, 'Control role labels must be translated');
 assert.equal(window.astatAcademyLevel('INTRO · 8 МИН'), 'ВВЕДЕНИЕ · 8 МИН');
 assert.equal(window.astatAcademyLevel('SANDBOX · 6 МИН'), 'ПРАКТИКУМ · 6 МИН');
 assert.equal(window.astatAcademyLevel('ADVANCED · 10 МИН'), 'ADVANCED · 10 МИН', 'unknown future course levels should remain visible');

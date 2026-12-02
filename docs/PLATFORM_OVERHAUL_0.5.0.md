@@ -506,3 +506,10 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Published the API for `linux-x64` and prepared a combined API/Website/Desktop bundle at `A:\AstatRadon-support-localization-build\server-release-ratelimit-r2\AstatRadon-Server-Release-0.5.0-preparation.zip` (194,855,851 bytes; SHA-256 `9DB0FCB0817C9FBDDB0653E9B19172C619DE2579624B8D334DA1FC88CD6A6496`).
 - Reopened the package and verified 63 API and 73 Website files against the embedded size/SHA-256 manifest: 0 mismatches. The package has no PDB files or secret-like paths. The embedded portable package is 185,834,042 bytes; the corresponding Website candidate includes its 15 matching package chunks.
 - Local artifact only; no VPS connection or production modification occurred. Deployment remains gated on a usable SSH key path, fresh capacity/rollback checks, and successful isolated Community API/PostgreSQL integration tests.
+
+## 2026-12-03 — Russian role labels and live availability check
+
+- Workspace now translates roles in sign-in identity, feed/search result headings, and public profile summaries. Control Center translates role labels in support assignee choices and account/professional-status search summaries. Added source regression checks; the API-served Workspace JS copy is kept byte-identical to the Website source.
+- All 9 Website CJS tests passed, including localization, tooling, release catalog, and browser security-header checks. JavaScript syntax checks passed for the changed clients and localization test.
+- Refreshed Website candidate: `A:\AstatRadon-support-localization-build\site-role-labels-r1\site-release-candidate-0.5.0`; SHA-256 `B01A1BE71F081F8840531AA162043FD46194CBF24B9BC85C17D0F04F9706FAE3`. Candidate only; not deployed.
+- Live HTTPS probes for `/`, `/workspace/`, `/control/`, and `/api/health` all returned HTTP 200; health reported `ready`. The user-reported outage could not be reproduced, so the static-asset rate-limit issue remains a likely but unconfirmed explanation.
