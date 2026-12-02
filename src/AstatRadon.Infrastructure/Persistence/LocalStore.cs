@@ -15,7 +15,7 @@ public sealed class LocalStore(string path)
 
 	private SqliteConnection Open()
 	{
-		Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+		Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)) ?? throw new InvalidOperationException("Локальная база должна иметь путь к каталогу."));
 		SqliteConnection sqliteConnection = new SqliteConnection(new SqliteConnectionStringBuilder
 		{
 			DataSource = path,

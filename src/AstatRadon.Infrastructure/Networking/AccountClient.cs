@@ -30,7 +30,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 
 	public void Configure(string url)
 	{
-		if (!Uri.TryCreate(url, UriKind.Absolute, out Uri result) || result.Scheme != "https" || !string.IsNullOrEmpty(result.UserInfo))
+		if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? result) || result is null || result.Scheme != "https" || !string.IsNullOrEmpty(result.UserInfo))
 		{
 			throw new ArgumentException("Адрес API должен использовать HTTPS.");
 		}
@@ -61,21 +61,29 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 
 	public async Task RefreshAsync(CancellationToken ct = default(CancellationToken))
 	{
-		if ((object)Session == null)
+		SessionResponse? session = Session;
+		if (session is null)
 		{
 			return;
 		}
-		using HttpResponseMessage response = await PostAsync("auth/refresh", new TokenRequest(Session.RefreshToken), ct);
-		Session = await response.Content.ReadFromJsonAsync<SessionResponse>(ct);
+		using HttpResponseMessage response = await PostAsync("auth/refresh", new TokenRequest(session.RefreshToken), ct);
+		SessionResponse? refreshedSession = await response.Content.ReadFromJsonAsync<SessionResponse>(ct);
+		if (refreshedSession is null)
+		{
+			Session = null;
+			throw new InvalidOperationException("Некорректный ответ сервера при обновлении сессии.");
+		}
+		Session = refreshedSession;
 	}
 
 	public async Task LogoutAsync(CancellationToken ct = default(CancellationToken))
 	{
-		if ((object)Session == null)
+		SessionResponse? session = Session;
+		if (session is null)
 		{
 			return;
 		}
-		using (await PostAsync("auth/logout", new TokenRequest(Session.RefreshToken), ct))
+		using (await PostAsync("auth/logout", new TokenRequest(session.RefreshToken), ct))
 		{
 			Session = null;
 		}
@@ -153,7 +161,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	public async Task<ProfileResponse> ProfileAsync(CancellationToken ct = default(CancellationToken))
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/profile", null, ct);
-		return await response.Content.ReadFromJsonAsync<ProfileResponse>(ct);
+		return await response.Content.ReadFromJsonAsync<ProfileResponse>(ct) ?? throw new InvalidOperationException("Некорректный ответ сервера для профиля.");
 	}
 
 	public Task<HttpResponseMessage> SendAuthorizedAsync(HttpMethod method, string relativePath, HttpContent? content = null, CancellationToken ct = default)
@@ -243,7 +251,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	public async Task<AdminUserInfo> RenameManagedUserAsync(string userName, string newUserName, CancellationToken ct = default(CancellationToken))
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, "account/admin/profile/rename", JsonContent.Create(new AdminRenameRequest(userName, newUserName)), ct);
-		return await response.Content.ReadFromJsonAsync<AdminUserInfo>(ct);
+		return await response.Content.ReadFromJsonAsync<AdminUserInfo>(ct) ?? throw new InvalidOperationException("Некорректный ответ сервера для профиля пользователя.");
 	}
 
 	public async Task<AdminUserInfo> ModerateUserAsync(ModerationRequest request, CancellationToken ct = default(CancellationToken))
@@ -265,15 +273,17 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		{
 			Content = content
 		};
-		if ((object)Session == null)
+		SessionResponse? session = Session;
+		if (session is null)
 		{
 			throw new InvalidOperationException("Сначала войдите в аккаунт.");
 		}
-		if (Session.ExpiresAt <= DateTimeOffset.UtcNow.AddSeconds(30.0))
+		if (session.ExpiresAt <= DateTimeOffset.UtcNow.AddSeconds(30.0))
 		{
 			await RefreshAsync(ct);
+			session = Session ?? throw new InvalidOperationException("Сессия завершилась во время обновления.");
 		}
-		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Session.AccessToken);
+		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
 		HttpResponseMessage response = await client.SendAsync(request, completionOption, ct);
 		try
 		{
@@ -326,7 +336,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		{
 			try
 			{
-				ModerationResponse moderationResponse = await response.Content.ReadFromJsonAsync<ModerationResponse>(ct);
+				ModerationResponse? moderationResponse = await response.Content.ReadFromJsonAsync<ModerationResponse>(ct);
 				if (!string.IsNullOrWhiteSpace(moderationResponse?.Message))
 				{
 					message = moderationResponse.Message;

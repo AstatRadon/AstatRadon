@@ -17,7 +17,7 @@ public static partial class AccountValidation
 
 	public static void ValidateEmail(string value)
 	{
-		if (value.Length > 254 || !MailAddress.TryCreate(value.Trim(), out MailAddress result) || result.Address != value.Trim())
+		if (value.Length > 254 || !MailAddress.TryCreate(value.Trim(), out MailAddress? result) || result is null || result.Address != value.Trim())
 		{
 			throw new ArgumentException("Введите корректный адрес электронной почты.");
 		}
