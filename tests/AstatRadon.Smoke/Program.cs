@@ -69,6 +69,17 @@ var translatedLabels = Regex.Matches(arsenalLabelMap, "\\[\"([^\"]+)\"\\]\\s*=")
 Check(catalogLabels.Length >= 50 && catalogLabels.All(translatedLabels.Contains),
     "Every current Desktop Arsenal tool has a Russian display label");
 
+Check(desktopSource.Contains("var catalogHost = new Grid { ColumnSpacing = 12, RowSpacing = 12 }", StringComparison.Ordinal) &&
+      desktopSource.Contains("catalogHost.ActualWidth < 620", StringComparison.Ordinal) &&
+      desktopSource.Contains("categoriesBar.Children.Add(tab)", StringComparison.Ordinal) &&
+      desktopSource.Contains("cardContent.Children.Add(actions)", StringComparison.Ordinal) &&
+      desktopSource.Contains("ToolTipService.SetToolTip(info", StringComparison.Ordinal) &&
+      desktopSource.Contains("Сетевой запрос. Передаются только данные", StringComparison.Ordinal) &&
+      desktopSource.Contains("Перед запуском нужно подтвердить владение целью", StringComparison.Ordinal) &&
+      desktopSource.Contains("var category = new ComboBox { Visibility = Visibility.Collapsed", StringComparison.Ordinal) &&
+      desktopSource.Contains("var tool = new ComboBox { Visibility = Visibility.Collapsed", StringComparison.Ordinal),
+    "Desktop Arsenal uses responsive visual cards, Russian categories, per-tool details, and explicit network-permission guidance");
+
 Check(desktopSource.Contains("private async Task OpenGlobalSearchAsync()", StringComparison.Ordinal) &&
       desktopSource.Contains("private async Task<(List<GlobalSearchHit> Hits, List<string> Failures)> SearchGlobalSourcesAsync", StringComparison.Ordinal) &&
       desktopSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&

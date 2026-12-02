@@ -3,6 +3,12 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Desktop Arsenal visual cards
+
+- Replaced visible category and tool dropdowns with a horizontally scrollable Russian category row and responsive tool cards. Each card includes availability, a localized description, favorite toggle, launch action, and a details dialog that explains local versus network processing, required API keys, and authorization prompts.
+- The first visual review exposed a scrollbar that covered category tabs and a light-themed tool dialog. Both were corrected. The rebuilt application was checked in guest mode: category switching updated the cards, the dark details dialog was readable, and launching Case Manager opened the local Investigations page without a network request.
+- Release solution build passed with zero warnings/errors; Desktop Smoke and isolated ServerChecks passed. No API binary, production environment, Nginx configuration, or PostgreSQL changes were made.
+
 ## 2026-12-02 — Desktop async error visibility
 
 - Shared synchronous and asynchronous button handlers now place unexpected operation errors in the Russian status bar instead of swallowing exceptions. Desktop Smoke checks both paths.

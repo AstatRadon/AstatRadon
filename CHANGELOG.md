@@ -1,3 +1,9 @@
+## 2026-12-02 · Desktop Arsenal card catalog · 0.5.0 overhaul
+
+- Replaced the visible category and tool selectors with a scrollable Russian category strip and responsive three/two/one-column tool cards. Cards expose localized availability, descriptions, favorites, and data-flow/permission details while reusing the existing ToolEngine execution path.
+- Visual testing found and fixed an overlapping horizontal scrollbar and light themed details dialog. The rebuilt Arsenal now shows clear spacing and a dark dialog; category switching and launching the local Case Manager were exercised in guest mode without sending network data.
+- Release solution build passed with 0 warnings/errors. Desktop Smoke and ServerChecks passed. Built the updated self-contained Desktop candidate (185,831,840 bytes; SHA-256 `B872C0BB3B29B90FEA57AEEE86BB31577E9B51D19B200B6D50A7BC91216B078F`) and assembled the 73-file Website candidate (SHA-256 `B4EF09CEFD9F5612617CF5B60A2F464E62190EF71457F86E6B01D648234F316F`). Site publication is pending: the live VPS reports 157,282,304 bytes free, below the package size required for an immutable static release. The prior live package/site remain intact; no production files were modified. See `docs/PRODUCTION_RELEASE_0.5.0.md`.
+
 ## 2026-12-02 · Static website release and profile image validation · 0.5.0 overhaul
 
 - Published the verified 73-file website candidate at `/srv/astatradon/releases/site-20261202-overhaul-achievements-r1/root`. Its root-only rollback backup is `/srv/astatradon/backups/site-deploy-20261202-overhaul-achievements-r1`; previous root `/srv/astatradon/releases/site-20261202-ready-tool-audit-r1/root` is preserved. Public routes, the exact 185,782,926-byte Desktop archive manifest, and all 15 download parts were checked over HTTPS. API, Nginx configuration, environment, and PostgreSQL were not changed.

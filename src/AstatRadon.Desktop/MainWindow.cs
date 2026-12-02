@@ -1875,12 +1875,13 @@ public sealed class MainWindow : Window
     private async Task BuildArsenalAsync()
     {
         Card("ASTAT Arsenal", "Локальные операции запускаются средствами существующего ToolEngine. Внешние источники без API интеграции явно помечены.");
-        var category = new ComboBox { Width = 260, PlaceholderText = "Категория" };
-        var tool = new ComboBox { Width = 360, PlaceholderText = "Инструмент" };
+        var categories = new[] { "OSINT Intelligence", "Digital Investigations", "Network Security", "Web Security", "Digital Forensics", "Threat Intelligence", "Cryptography", "System Security", "Developer Utilities" };
+        var category = new ComboBox { Visibility = Visibility.Collapsed, IsTabStop = false };
+        var tool = new ComboBox { Visibility = Visibility.Collapsed, IsTabStop = false };
         var viewFilter = new ComboBox { Width = 150, PlaceholderText = "Показать" };
         foreach (var option in new[] { "Все", "Избранное", "Недавно" }) viewFilter.Items.Add(option);
         viewFilter.SelectedIndex = 0;
-        foreach (var c in new[] { "OSINT Intelligence", "Digital Investigations", "Network Security", "Web Security", "Digital Forensics", "Threat Intelligence", "Cryptography", "System Security", "Developer Utilities" })
+        foreach (var c in categories)
             category.Items.Add(new ComboBoxItem { Content = ArsenalCategoryLabel(c), Tag = c });
         category.SelectedIndex = 0;
         string SelectedCategory() => category.SelectedItem is ComboBoxItem selected && selected.Tag is string key ? key : "OSINT Intelligence";
@@ -1890,16 +1891,12 @@ public sealed class MainWindow : Window
             ["Web Security"] = "#A78BFA", ["Digital Forensics"] = "#FBBF24", ["Threat Intelligence"] = "#F04438",
             ["Cryptography"] = "#32D583", ["System Security"] = "#94A3B8", ["Developer Utilities"] = "#22D3EE"
         };
-        var categoryAccent = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         var statusLabel = new TextBlock { Foreground = Brush("#32D583"), VerticalAlignment = VerticalAlignment.Center };
-        var selector = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 }; selector.Children.Add(category); selector.Children.Add(categoryAccent); selector.Children.Add(tool); selector.Children.Add(statusLabel); selector.Children.Add(viewFilter); body.Children.Add(selector);
-        var toolDescription = new TextBlock { Foreground = Brush("#A4A9B8"), TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(2, 2, 2, 8) }; body.Children.Add(toolDescription);
-        var search = new TextBox { PlaceholderText = "Поиск по каталогу" }; body.Children.Add(search);
-        var input = new TextBox { PlaceholderText = "Входные данные", AcceptsReturn = true, MinHeight = 90, TextWrapping = TextWrapping.Wrap }; body.Children.Add(input);
+        var toolDescription = new TextBlock { Foreground = Brush("#A4A9B8"), TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(2, 2, 2, 8) };
+        var search = new TextBox { PlaceholderText = "Поиск по каталогу" };
+        var input = new TextBox { PlaceholderText = "Входные данные", AcceptsReturn = true, MinHeight = 90, TextWrapping = TextWrapping.Wrap };
         var authorization = new CheckBox { Content = "Подтверждаю, что владею целью или имею явное разрешение на сетевую проверку", Foreground = Brush("#FBBF24"), Visibility = Visibility.Collapsed };
-        body.Children.Add(authorization);
-        var output = new TextBox { PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap }; body.Children.Add(output);
-        Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");
+        var output = new TextBox { PlaceholderText = "Результат", AcceptsReturn = true, MinHeight = 120, IsReadOnly = true, TextWrapping = TextWrapping.Wrap };
         var urlhausReady = HasCredential(CredentialResource("URLhaus"));
         var threatFoxReady = HasCredential(CredentialResource("ThreatFox"));
         var catalog = new Dictionary<string, (string Label, string? Id, string State)[]>
@@ -1968,30 +1965,127 @@ public sealed class MainWindow : Window
         var recent = (await localStore.GetSettingAsync("arsenal:recent") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
         string Key((string Label, string? Id, string State) item) => SelectedCategory() + "::" + item.Label;
         bool RequiresAuthorization(string? id) => id is "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or "web.audit" or "source.verify" or "ping.monitor" or "network.trace";
-        Button? favoriteButton = null;
-        favoriteButton = Button("☆ Избранное", async () =>
+        bool IsNetworkTool(string? id) => id is "dns.lookup" or "ripe.ip" or "ripe.asn" or "rdap.lookup" or "cert.search" or "profile.lookup" or "source.verify" or "cve.search" or "kev.feed" or "threatfox.lookup" or "urlhaus.lookup" or "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or "web.audit" or "ping.monitor" or "network.trace";
+        var categoryTabs = new Dictionary<string, Button>(StringComparer.Ordinal);
+        var catalogHost = new Grid { ColumnSpacing = 12, RowSpacing = 12 };
+        var visibleItems = Array.Empty<(string Label, string? Id, string State)>();
+        var renderedColumns = 0;
+        void SelectTool((string Label, string? Id, string State) item)
         {
-            if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) return;
-            var key = Key(entry);
-            if (!favorites.Add(key)) favorites.Remove(key);
-            await localStore.SetSettingAsync("arsenal:favorites", string.Join('\n', favorites));
-            RefreshCatalog(); UpdateToolStatus();
-        });
-        selector.Children.Add(favoriteButton);
+            var index = tool.Items.OfType<ComboBoxItem>().ToList().FindIndex(option => option.Tag is ValueTuple<string, string?, string> candidate && candidate.Equals(item));
+            if (index >= 0) tool.SelectedIndex = index;
+        }
+        async Task ShowToolInfoAsync((string Label, string? Id, string State) item)
+        {
+            var displayName = ArsenalToolLabels.GetValueOrDefault(item.Label, item.Label);
+            var operation = item.Id;
+            var flow = IsNetworkTool(operation)
+                ? "Сетевой запрос. Передаются только данные, указанные в описании инструмента; результат зависит от доступности источника."
+                : "Обработка выполняется локально на этом устройстве.";
+            var permission = RequiresAuthorization(operation)
+                ? "Перед запуском нужно подтвердить владение целью или явное разрешение её владельца."
+                : "Дополнительное подтверждение разрешения не требуется для этой операции.";
+            var apiRequirement = item.State == "API Required"
+                ? "Требуется личный API-ключ в настройках безопасности; без ключа запрос не отправляется."
+                : "Отдельный API-ключ не требуется.";
+            var description = operation is null
+                ? "Инструмент пока недоступен."
+                : toolDescriptions.GetValueOrDefault(operation, "Инструмент обрабатывает данные в рамках выбранной категории.");
+            var details = new StackPanel { Spacing = 10, MaxWidth = 640 };
+            details.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap });
+            details.Children.Add(new TextBlock { Text = $"Категория: {ArsenalCategoryLabel(SelectedCategory())}\nСтатус: {ArsenalStateLabel(item.State)}\n\n{flow}\n{apiRequirement}\n{permission}", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#A4A9B8") });
+            await new ContentDialog
+            {
+                Title = displayName,
+                Content = details,
+                CloseButtonText = "Закрыть",
+                RequestedTheme = ElementTheme.Dark,
+                XamlRoot = Content.XamlRoot
+            }.ShowAsync();
+        }
+        void UpdateCards()
+        {
+            var columns = catalogHost.ActualWidth < 620 ? 1 : catalogHost.ActualWidth < 1080 ? 2 : 3;
+            renderedColumns = columns;
+            catalogHost.Children.Clear(); catalogHost.ColumnDefinitions.Clear(); catalogHost.RowDefinitions.Clear();
+            for (var column = 0; column < columns; column++) catalogHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            if (visibleItems.Length == 0)
+            {
+                catalogHost.Children.Add(new TextBlock { Text = viewFilter.SelectedIndex == 1 ? "В этой категории пока нет избранных инструментов." : viewFilter.SelectedIndex == 2 ? "В этой категории ещё нет недавно запущенных инструментов." : "Инструменты не найдены. Измените запрос поиска.", Foreground = Brush("#929BAD"), Margin = new Thickness(4, 12, 4, 18) });
+                return;
+            }
+            for (var row = 0; row < (visibleItems.Length + columns - 1) / columns; row++) catalogHost.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (var index = 0; index < visibleItems.Length; index++)
+            {
+                var item = visibleItems[index];
+                var cardContent = new StackPanel { Spacing = 8 };
+                cardContent.Children.Add(new TextBlock { Text = ArsenalCategoryLabel(SelectedCategory()).ToUpperInvariant(), Foreground = Brush(categoryColors.GetValueOrDefault(SelectedCategory(), "#FF4D0D")), FontSize = 10, CharacterSpacing = 120 });
+                cardContent.Children.Add(new TextBlock { Text = ArsenalToolLabels.GetValueOrDefault(item.Label, item.Label), Foreground = Brush("#F1F3F5"), FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+                cardContent.Children.Add(new TextBlock { Text = toolDescriptions.GetValueOrDefault(item.Id ?? "", item.Id is null ? "Инструмент пока недоступен." : "Инструмент обрабатывает данные в рамках выбранной категории."), Foreground = Brush("#A4A9B8"), FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxLines = 3 });
+                var status = new TextBlock { Text = ArsenalStateLabel(item.State), Foreground = Brush(item.State.StartsWith("Установлено", StringComparison.Ordinal) ? "#32D583" : item.State == "API Required" ? "#FBBF24" : "#929BAD"), FontSize = 11, TextWrapping = TextWrapping.Wrap };
+                cardContent.Children.Add(status);
+                var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                actions.Children.Add(Button("Запустить", async () => { SelectTool(item); await RunSelectedToolAsync(); }));
+                actions.Children.Add(Button(favorites.Contains(Key(item)) ? "★" : "☆", async () =>
+                {
+                    var key = Key(item);
+                    if (!favorites.Add(key)) favorites.Remove(key);
+                    await localStore.SetSettingAsync("arsenal:favorites", string.Join('\n', favorites));
+                    RefreshCatalog();
+                }));
+                var info = Button("i", async () => await ShowToolInfoAsync(item));
+                ToolTipService.SetToolTip(info, "Что делает инструмент и какие данные он использует");
+                actions.Children.Add(info);
+                cardContent.Children.Add(actions);
+                var card = new Border { Background = Brush("#151922"), BorderBrush = Brush("#292F3A"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(14), MinHeight = 190, Child = cardContent };
+                Grid.SetColumn(card, index % columns); Grid.SetRow(card, index / columns); catalogHost.Children.Add(card);
+            }
+        }
         void RefreshCatalog()
         {
-            var items = catalog[SelectedCategory()]
-                .Where(x => string.IsNullOrWhiteSpace(search.Text) || x.Label.Contains(search.Text, StringComparison.OrdinalIgnoreCase) || ArsenalToolLabels.GetValueOrDefault(x.Label, x.Label).Contains(search.Text, StringComparison.CurrentCultureIgnoreCase))
-                .Where(x => viewFilter.SelectedIndex switch { 1 => favorites.Contains(Key(x)), 2 => recent.Contains(Key(x)), _ => true }).ToArray();
-            tool.Items.Clear(); foreach (var item in items) tool.Items.Add(new ComboBoxItem { Content = ArsenalToolLabels.GetValueOrDefault(item.Label, item.Label), Tag = item }); if (tool.Items.Count > 0) tool.SelectedIndex = 0;
+            visibleItems = catalog[SelectedCategory()]
+                .Where(item => string.IsNullOrWhiteSpace(search.Text) || item.Label.Contains(search.Text, StringComparison.OrdinalIgnoreCase) || ArsenalToolLabels.GetValueOrDefault(item.Label, item.Label).Contains(search.Text, StringComparison.CurrentCultureIgnoreCase))
+                .Where(item => viewFilter.SelectedIndex switch { 1 => favorites.Contains(Key(item)), 2 => recent.Contains(Key(item)), _ => true }).ToArray();
+            tool.Items.Clear(); foreach (var item in visibleItems) tool.Items.Add(new ComboBoxItem { Content = ArsenalToolLabels.GetValueOrDefault(item.Label, item.Label), Tag = item });
+            tool.SelectedIndex = visibleItems.Length > 0 ? 0 : -1;
+            foreach (var pair in categoryTabs)
+            {
+                var active = pair.Key == SelectedCategory();
+                pair.Value.Background = Brush(active ? "#1C222D" : "#10131A");
+                pair.Value.BorderBrush = Brush(active ? categoryColors.GetValueOrDefault(pair.Key, "#FF4D0D") : "#292F3A");
+            }
+            UpdateCards(); UpdateToolStatus();
         }
-        void UpdateCategoryAccent()
+        foreach (var c in categories)
         {
-            var selectedCategory = SelectedCategory();
-            categoryAccent.Text = "●";
-            categoryAccent.Foreground = Brush(categoryColors.GetValueOrDefault(selectedCategory, "#94A3B8"));
+            var tab = Button(ArsenalCategoryLabel(c), () =>
+            {
+                var index = category.Items.OfType<ComboBoxItem>().ToList().FindIndex(item => Equals(item.Tag, c));
+                if (index >= 0 && category.SelectedIndex != index) category.SelectedIndex = index;
+            });
+            categoryTabs.Add(c, tab);
         }
-        category.SelectionChanged += (_, _) => { RefreshCatalog(); UpdateCategoryAccent(); }; search.TextChanged += (_, _) => RefreshCatalog(); viewFilter.SelectionChanged += (_, _) => RefreshCatalog(); RefreshCatalog(); UpdateCategoryAccent();
+        var categoriesBar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        foreach (var tab in categoryTabs.Values) categoriesBar.Children.Add(tab);
+        body.Children.Add(new ScrollViewer { Content = categoriesBar, Height = 44, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        var filters = new Grid { ColumnSpacing = 10 };
+        filters.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        filters.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(search, 0); Grid.SetColumn(viewFilter, 1); filters.Children.Add(search); filters.Children.Add(viewFilter); body.Children.Add(filters);
+        body.Children.Add(catalogHost);
+        var detailRow = new StackPanel { Spacing = 4, Margin = new Thickness(0, 4, 0, 4) };
+        detailRow.Children.Add(statusLabel); detailRow.Children.Add(toolDescription); body.Children.Add(detailRow);
+        body.Children.Add(input); body.Children.Add(authorization); body.Children.Add(output);
+        body.Children.Add(Button("Выполнить выбранный инструмент", RunSelectedToolAsync));
+        Card("Публичные источники", "Запрошенный IOC передаётся выбранному URLhaus/ThreatFox; введённый публичный IP — RIPEstat для сведений о маршрутизации. Не отправляйте секреты или частные данные. RIPEstat не используется для геолокации или атрибуции.");
+        catalogHost.SizeChanged += (_, args) =>
+        {
+            var columns = args.NewSize.Width < 620 ? 1 : args.NewSize.Width < 1080 ? 2 : 3;
+            if (columns != renderedColumns) UpdateCards();
+        };
+        category.SelectionChanged += (_, _) => RefreshCatalog();
+        search.TextChanged += (_, _) => RefreshCatalog();
+        viewFilter.SelectionChanged += (_, _) => RefreshCatalog();
         void UpdateToolStatus()
         {
             if (tool.SelectedItem is ComboBoxItem i && i.Tag is ValueTuple<string, string?, string> tuple)
@@ -2015,12 +2109,12 @@ public sealed class MainWindow : Window
                     "logs.file" => "Выберите локальный .log, .txt или .csv до 5 МиБ; строки не загружаются в сеть",
                     _ => "Входные данные"
                 };
-                if (favoriteButton is not null) favoriteButton.Content = favorites.Contains(Key(tuple)) ? "★ В избранном" : "☆ Избранное";
             }
+            else { statusLabel.Text = "Инструмент не выбран"; statusLabel.Foreground = Brush("#929BAD"); toolDescription.Text = "Выберите карточку инструмента, чтобы увидеть его описание и подготовить запуск."; authorization.Visibility = Visibility.Collapsed; }
         }
         tool.SelectionChanged += (_, _) => UpdateToolStatus();
-        UpdateToolStatus();
-        body.Children.Add(Button("Выполнить", async () =>
+        RefreshCatalog();
+        async Task RunSelectedToolAsync()
         {
             if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) { status.Text = "Выберите инструмент из каталога."; return; }
             if (entry.Item2 is null) { status.Text = "Инструмент пока недоступен. Статус: " + ArsenalStateLabel(entry.Item3) + "."; return; }
@@ -2121,7 +2215,7 @@ public sealed class MainWindow : Window
                 status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
             }
             catch (Exception ex) { status.Text = "Ошибка: " + Safe(ex.Message); }
-        }));
+        }
         Card("Источники с API-ключом", "Для поиска репутации IOC требуется личный ключ URLhaus или ThreatFox. Пока ключ не сохранён, эти сетевые запросы недоступны; платформа не показывает вымышленные оценки.");
     }
 
