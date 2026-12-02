@@ -1,3 +1,7 @@
+## 2026-12-02 · MFA with trusted-device integration coverage · 0.5.0 overhaul
+
+- Extended the isolated API suite to verify that Device Trust cannot bypass enabled MFA: missing TOTP is rejected with `totp_required`, while a fresh valid TOTP permits login and rotates the device token. The Release API build had 0 warnings/errors, the complete Community API suite passed, and the post-run isolated database cleanup check found zero test accounts, forum topics, and support tickets.
+
 ## 2026-12-02 · MFA API reference completion · 0.5.0 overhaul
 
 - Added the current MFA route family and enrollment, confirmation, recovery-code, replay, disable, and session-revocation behavior to `docs/ACCOUNT_API.md`, checked against the server handlers.

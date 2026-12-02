@@ -1,4 +1,4 @@
-param([int]$Port=17043,[int]$PgPort=55432,[string]$ServicesPath='')
+param([int]$Port=17043,[int]$PgPort=55432,[string]$ServicesPath='',[string]$ServerDllPath='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $services=if([string]::IsNullOrWhiteSpace($ServicesPath)){Join-Path $root '.tools/services'}else{[IO.Path]::GetFullPath($ServicesPath)}
@@ -6,7 +6,7 @@ $credential=Import-Clixml (Join-Path $services 'local-pg.xml')
 $password=$credential.GetNetworkCredential().Password
 $env:PGPASSWORD=$password
 $psql=Join-Path $services 'pgsql/bin/psql.exe'
-$serverDll=Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'
+$serverDll=if([string]::IsNullOrWhiteSpace($ServerDllPath)){Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'}else{[IO.Path]::GetFullPath($ServerDllPath)}
 $connection="Host=127.0.0.1;Port=$PgPort;Database=postgres;Username=astat_dev;Password=$password"
 $env:ConnectionStrings__Accounts=$connection
 $env:ASPNETCORE_URLS="https://localhost:$Port"
@@ -417,6 +417,29 @@ try {
     $mfaHeaders=@{Authorization='Bearer '+$mfaLogin.accessToken}
     $replayedTotp=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$freshCode}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $replayedTotp 401 'Replayed TOTP proof'
+    $mfaDeviceEnrollmentChallenge=Invoke-RestMethod ($base+'account/device-trust/challenges/enroll') -Method Post -SkipCertificateCheck -Headers $mfaHeaders
+    $mfaDeviceKey=[Security.Cryptography.ECDsa]::Create();$mfaDeviceKey.GenerateKey([Security.Cryptography.ECCurve]::CreateFromFriendlyName('nistP256'))
+    try {
+        $mfaDeviceNonce=[Convert]::FromBase64String(($mfaDeviceEnrollmentChallenge.challenge.Replace('-','+').Replace('_','/')+'====').Substring(0,[Math]::Ceiling($mfaDeviceEnrollmentChallenge.challenge.Length/4.0)*4))
+        $mfaDeviceSid=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+        $mfaDeviceInstall=[guid]::NewGuid().ToString('N')
+        $mfaDeviceProof=[Convert]::ToBase64String($mfaDeviceKey.SignData($mfaDeviceNonce,[Security.Cryptography.HashAlgorithmName]::SHA256))
+        $mfaDeviceEnrollment=Invoke-RestMethod ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $mfaHeaders -ContentType 'application/json' -Body (@{challengeId=$mfaDeviceEnrollmentChallenge.challengeId;password=$fixturePassword;publicKeySpki=[Convert]::ToBase64String($mfaDeviceKey.ExportSubjectPublicKeyInfo());signature=$mfaDeviceProof;name='MFA trusted-device fixture';operatingSystem='Windows test';appVersion='0.5.0';installationId=$mfaDeviceInstall;sidPseudonym=$mfaDeviceSid}|ConvertTo-Json -Compress)
+        $deviceMfaChallenge=Invoke-RestMethod ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$mfaDeviceEnrollment.deviceId;trustToken=$mfaDeviceEnrollment.trustToken;installationId=$mfaDeviceInstall;sidPseudonym=$mfaDeviceSid}|ConvertTo-Json -Compress)
+        $deviceMfaCanonical=([guid]$deviceMfaChallenge.challengeId).ToString('N')+':'+$deviceMfaChallenge.challenge
+        $deviceMfaSignature=[Convert]::ToBase64String($mfaDeviceKey.SignData([Text.Encoding]::UTF8.GetBytes($deviceMfaCanonical),[Security.Cryptography.HashAlgorithmName]::SHA256))
+        $deviceMfaMissing=Invoke-WebRequest ($base+'auth/device/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{challengeId=$deviceMfaChallenge.challengeId;deviceId=$mfaDeviceEnrollment.deviceId;trustToken=$mfaDeviceEnrollment.trustToken;signature=$deviceMfaSignature;installationId=$mfaDeviceInstall;sidPseudonym=$mfaDeviceSid}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+        Assert-Status $deviceMfaMissing 401 'Trusted-device login still requires TOTP'
+        if($deviceMfaMissing.Content -notmatch 'totp_required'){throw 'Trusted-device login omitted the explicit TOTP challenge.'}
+        $deviceChallengeRetry=Invoke-RestMethod ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$mfaDeviceEnrollment.deviceId;trustToken=$mfaDeviceEnrollment.trustToken;installationId=$mfaDeviceInstall;sidPseudonym=$mfaDeviceSid}|ConvertTo-Json -Compress)
+        $deviceRetryCanonical=([guid]$deviceChallengeRetry.challengeId).ToString('N')+':'+$deviceChallengeRetry.challenge
+        $deviceRetrySignature=[Convert]::ToBase64String($mfaDeviceKey.SignData([Text.Encoding]::UTF8.GetBytes($deviceRetryCanonical),[Security.Cryptography.HashAlgorithmName]::SHA256))
+        $stepWait=[int](30-([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()%30)+1);Start-Sleep -Seconds $stepWait
+        $deviceTotp=Get-Totp $mfaEnrollment.secret
+        $mfaTrustedLogin=Invoke-RestMethod ($base+'auth/device/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{challengeId=$deviceChallengeRetry.challengeId;deviceId=$mfaDeviceEnrollment.deviceId;trustToken=$mfaDeviceEnrollment.trustToken;signature=$deviceRetrySignature;installationId=$mfaDeviceInstall;sidPseudonym=$mfaDeviceSid;totpCode=$deviceTotp}|ConvertTo-Json -Compress)
+        if(!$mfaTrustedLogin.accessToken -or !$mfaTrustedLogin.trustToken -or $mfaTrustedLogin.trustToken -eq $mfaDeviceEnrollment.trustToken){throw 'TOTP-protected trusted login did not issue a session and rotate the device token.'}
+        Write-Output 'PASS trusted-device login requires and accepts fresh TOTP when MFA is enabled'
+    } finally { if($mfaDeviceKey){$mfaDeviceKey.Dispose()} }
     $recoveryCode=$mfaConfirm.recoveryCodes[0]
     $recoveryLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$recoveryCode}|ConvertTo-Json -Compress)
     $recoveryHeaders=@{Authorization='Bearer '+$recoveryLogin.accessToken}

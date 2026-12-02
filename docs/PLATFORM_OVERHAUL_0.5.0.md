@@ -355,3 +355,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Documented the actual account MFA routes and TOTP setup/confirmation lifecycle, one-time recovery codes, replay rejection, and password-protected disable/session revocation in `docs/ACCOUNT_API.md`.
 - Source-checked against the current ASP.NET route handlers; documentation only.
+## 2026-12-02 — Device Trust MFA integration guard
+
+- Extended `scripts/Test-CommunityApi.ps1` so the same isolated account first enrolls Device Trust, then enables MFA. The test verifies a trusted proof without TOTP returns `401 totp_required`, then a fresh code permits sign-in and rotates the trust token.
+- The API Release build completed with 0 warnings/errors and the full isolated Community API/PostgreSQL suite passed. A post-run SQL cleanup check found zero test accounts, forum topics, and support tickets.
+- Added optional `ServerDllPath` to the integration script so builds can be tested from a separate output directory without overwriting a running local Desktop/API binary.

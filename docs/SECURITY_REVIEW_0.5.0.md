@@ -4,7 +4,7 @@ Date: 2026-12-01. This records specific regression coverage, not an exhaustive s
 
 ## Current branch recheck · 2026-12-02
 
-- The current GitHub-based feature branch has session inventory/revocation, refresh-token replay detection, account-scoped login history, TOTP MFA, and Device Trust. The full isolated `scripts/Test-CommunityApi.ps1` suite passed on 2026-12-02 against loopback PostgreSQL, including MFA replay/one-use recovery/disable, device proof and trust-token replay revocation, support attachment/IDOR boundaries, and all existing community checks. ServerChecks and Desktop Smoke also passed. This is branch-local evidence; it does not demonstrate production deployment or runtime use of a hardware TPM.
+- The current GitHub-based feature branch has session inventory/revocation, refresh-token replay detection, account-scoped login history, TOTP MFA, and Device Trust. The full isolated `scripts/Test-CommunityApi.ps1` suite passed on 2026-12-02 against loopback PostgreSQL, including MFA replay/one-use recovery/disable, device proof and trust-token replay revocation, and the requirement for a fresh TOTP during trusted-device login when MFA is enabled. Support attachment/IDOR boundaries and existing community checks also passed. This is branch-local evidence; it does not demonstrate production deployment or runtime use of a hardware TPM.
 - Production still lacks the server-only `Security__TotpEncryptionKey` (read-only verification on 2026-12-01). Production MFA remains fail-closed. No key was read or provisioned, and the Website MFA control must ship with a server release configured with a durable, backed-up key.
 - The earlier 2026-12-02 achievement note records an initial incomplete run before the session/device endpoints were ported; it is superseded by this recheck for current-branch status. Achievement catalog and progress assertions also pass in the complete Community API suite.
 
@@ -22,7 +22,7 @@ The integration harness raises its general request budget for the larger suite a
 
 ## Remaining scope
 
-These checks cover four specific ownership cases. They do not prove every authenticated role boundary or object IDOR path. Full route-by-route authorization review, dependency assessment, penetration testing, TPM-backed runtime validation, and 0.5.0 acceptance remain open.
+The named tests cover the specific ownership paths listed above, not every authenticated role boundary or object IDOR path. Full route-by-route authorization review, dependency assessment, penetration testing, TPM-backed runtime validation, and 0.5.0 acceptance remain open.
 
 
 ## Production MFA configuration gate
