@@ -110,6 +110,15 @@ Check(desktopSource.Contains("NavigationLabel(page).ToUpperInvariant()", StringC
       desktopSource.Contains("/  ВЛАДЕЛЕЦ", StringComparison.Ordinal),
     "Desktop shell headings and account context use Russian display labels without changing route identifiers");
 
+Check(desktopSource.Contains("ИНТЕЛЛЕКТУАЛЬНАЯ ПЛАТФОРМА", StringComparison.Ordinal) &&
+      desktopSource.Contains("Text = \"ЗАКРЕПЛЕНО\"", StringComparison.Ordinal) &&
+      desktopSource.Contains("◆ ЗАКРЕПЛЕНО", StringComparison.Ordinal) &&
+      desktopSource.Contains("Text = \"Академия / курс\"", StringComparison.Ordinal) &&
+      !desktopSource.Contains("INTELLIGENCE PLATFORM", StringComparison.Ordinal) &&
+      !desktopSource.Contains("PINNED", StringComparison.Ordinal) &&
+      !desktopSource.Contains("Academy / курс", StringComparison.Ordinal),
+    "Desktop shell, pinned-item, and Academy course labels are Russian");
+
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");

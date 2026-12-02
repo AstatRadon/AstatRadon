@@ -211,7 +211,7 @@ public sealed class MainWindow : Window
             catch { status.Text = "Не удалось сохранить состояние меню."; }
         };
         railTop.Children.Add(railTitle);
-        var platformLabel = new TextBlock { Text = "INTELLIGENCE PLATFORM", FontSize = 10, Foreground = Brush("#737B8F"), Margin = new Thickness(3, 0, 0, 0) };
+        var platformLabel = new TextBlock { Text = "ИНТЕЛЛЕКТУАЛЬНАЯ ПЛАТФОРМА", FontSize = 10, Foreground = Brush("#737B8F"), Margin = new Thickness(3, 0, 0, 0) };
         railTop.Children.Add(platformLabel);
         navigationSearchBox = new TextBox { PlaceholderText = "Поиск по разделам", Height = 34, FontSize = 12, Margin = new Thickness(0, 6, 0, 2) };
         AutomationProperties.SetName(navigationSearchBox, "Поиск по разделам навигации");
@@ -1671,7 +1671,7 @@ public sealed class MainWindow : Window
                 head.Children.Add(new Image { Source = new BitmapImage(avatarUri), Width = 30, Height = 30, Stretch = Stretch.UniformToFill });
             var user = new Button { Content = m.Author, Background = new SolidColorBrush(Colors.Transparent), Foreground = Brush("#FF7040"), Padding = new Thickness(0) }; user.Click += async (_, _) => await ShowProfile(m.Author);
             head.Children.Add(user); head.Children.Add(new TextBlock { Text = $"#{m.AstatId:D15}  {m.Role}  {m.CreatedAt.ToLocalTime():g}" , Foreground = Brush("#8991A4"), VerticalAlignment = VerticalAlignment.Center });
-            if (m.Pinned) head.Children.Add(new TextBlock { Text = "PINNED", Foreground = Brush("#FF7040") });
+            if (m.Pinned) head.Children.Add(new TextBlock { Text = "ЗАКРЕПЛЕНО", Foreground = Brush("#FF7040") });
             card.Children.Add(head); card.Children.Add(new TextBlock { Text = m.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#E2E5ED") });
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             actions.Children.Add(Button("Ответить", () => { replyId = m.Id; status.Text = $"Ответ на #{m.Id}: введите сообщение ниже"; }));
@@ -1710,7 +1710,7 @@ public sealed class MainWindow : Window
                 foreach (var n in found)
                 {
                     var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(16), Spacing = 8, Margin = new Thickness(0, 6, 0, 6) };
-                    card.Children.Add(new TextBlock { Text = $"{(n.Pinned ? "◆ PINNED   " : "")}{n.Category.ToUpperInvariant()}  •  {n.CreatedAt.ToLocalTime():g}" , Foreground = Brush("#FF7040") });
+                    card.Children.Add(new TextBlock { Text = $"{(n.Pinned ? "◆ ЗАКРЕПЛЕНО   " : "")}{n.Category.ToUpperInvariant()}  •  {n.CreatedAt.ToLocalTime():g}" , Foreground = Brush("#FF7040") });
                     card.Children.Add(new TextBlock { Text = n.Title, FontSize = 21, Foreground = Brush("#F1F3F8") });
                     if (Uri.TryCreate(n.ImageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == "https") card.Children.Add(new Image { Source = new BitmapImage(imageUri), Width = 620, Height = 230, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left });
                     card.Children.Add(new TextBlock { Text = n.Summary + "\n\n" + n.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#C3C7D2") });
@@ -3132,7 +3132,7 @@ try {
     private async Task OpenAcademyCourseAsync(JsonElement course, string courseId, HashSet<string> completed, HashSet<string> serverCompleted, AstatRadon.Infrastructure.Persistence.LocalStore local)
     {
         body.Children.Clear();
-        body.Children.Add(new TextBlock { Text = "Academy / курс", FontSize = 24, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 12) });
+        body.Children.Add(new TextBlock { Text = "Академия / курс", FontSize = 24, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 12) });
         body.Children.Add(Button("← Все курсы", async () => { page = "Academy"; RenderPage(); await Task.CompletedTask; }));
         var title = AcademyTitle(course.GetProperty("title").GetString());
         Card(title, course.GetProperty("summary").GetString() ?? "");
