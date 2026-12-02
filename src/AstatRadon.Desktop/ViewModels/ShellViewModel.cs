@@ -1375,9 +1375,8 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return AccountAction(async () =>
 		{
-			if ((object)SelectedSession != null)
+			if (SelectedSession is SessionInfo selected)
 			{
-				SessionInfo selected = SelectedSession;
 				await account.RevokeSessionAsync(selected);
 				Sessions.Remove(selected);
 				if (selected.IsCurrent)
@@ -1447,7 +1446,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return AccountAction(async () =>
 		{
-			if ((object)SelectedAdminUser == null)
+			if (SelectedAdminUser is null)
 			{
 				throw new ArgumentException("Выберите пользователя.");
 			}
@@ -1460,7 +1459,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return AccountAction(async () =>
 		{
-			if ((object)SelectedAdminUser == null)
+			if (SelectedAdminUser is null)
 			{
 				throw new ArgumentException("Выберите пользователя.");
 			}
@@ -1472,7 +1471,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return AccountAction(async () =>
 		{
-			if ((object)SelectedAdminUser == null)
+			if (SelectedAdminUser is null)
 			{
 				throw new ArgumentException("Выберите пользователя.");
 			}
@@ -1511,7 +1510,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 
 	public async Task PollModerationStatusAsync()
 	{
-		if (!HasProfileAccount || IsApplicationLocked || (object)account.Session == null)
+		if (!HasProfileAccount || IsApplicationLocked || account.Session is null)
 		{
 			return;
 		}
@@ -1581,7 +1580,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		if (!loadingNote)
 		{
-			if (pendingSaves.Remove(noteId, out CancellationTokenSource value))
+			if (pendingSaves.Remove(noteId, out CancellationTokenSource? value) && value is not null)
 			{
 				value.Cancel();
 			}
@@ -1614,7 +1613,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		}
 		finally
 		{
-			if (pendingSaves.TryGetValue(snapshot.Id, out CancellationTokenSource value) && value == cancellation)
+			if (pendingSaves.TryGetValue(snapshot.Id, out CancellationTokenSource? value) && value is not null && value == cancellation)
 			{
 				pendingSaves.Remove(snapshot.Id);
 			}
@@ -1681,7 +1680,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		await Guard(async () =>
 		{
 			await store.InitializeAsync();
-			string deviceId = await store.GetSettingAsync("deviceId");
+			string? deviceId = await store.GetSettingAsync("deviceId");
 			if (string.IsNullOrWhiteSpace(deviceId))
 			{
 				deviceId = Guid.NewGuid().ToString("N");
@@ -1764,7 +1763,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return Guard(async () =>
 		{
-			if (ApiUrl.Length > 0 && (!Uri.TryCreate(ApiUrl, UriKind.Absolute, out Uri result) || result.Scheme != "https"))
+			if (ApiUrl.Length > 0 && (!Uri.TryCreate(ApiUrl, UriKind.Absolute, out Uri? result) || result.Scheme != "https"))
 			{
 				throw new ArgumentException("API должен использовать HTTPS.");
 			}
@@ -1950,7 +1949,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return Guard(async () =>
 		{
-			string id = SelectedNote?.Id;
+		string? id = SelectedNote?.Id;
 			if (id != null)
 			{
 				await FlushNotesAsync();
@@ -2019,7 +2018,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 				throw new InvalidOperationException("Войдите в профиль, чтобы добавить аватар.");
 			}
 			await avatarStore.SaveAsync(ProfileAccountId, file);
-			BitmapImage profileAvatar = await avatarStore.LoadAsync(ProfileAccountId);
+		BitmapImage? profileAvatar = await avatarStore.LoadAsync(ProfileAccountId);
 			ProfileAvatar = profileAvatar;
 		}, "Аватар сохранён на этом компьютере.");
 	}
@@ -2051,7 +2050,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		LinuxEntryFiles.Clear();
 		SelectedLinuxEntryFile = null;
-		if ((object)package == null)
+		if (package is null)
 		{
 			return;
 		}
@@ -2093,7 +2092,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return Guard(async () =>
 		{
-			if ((object)SelectedImportedPackage == null || string.IsNullOrWhiteSpace(SelectedLinuxDistro) || string.IsNullOrWhiteSpace(SelectedLinuxEntryFile))
+			if (SelectedImportedPackage is null || string.IsNullOrWhiteSpace(SelectedLinuxDistro) || string.IsNullOrWhiteSpace(SelectedLinuxEntryFile))
 			{
 				throw new ArgumentException("Выберите ZIP-пакет, дистрибутив WSL и файл запуска.");
 			}
@@ -2127,7 +2126,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return Guard(async () =>
 		{
-			if ((object)SelectedImportedPackage == null)
+			if (SelectedImportedPackage is null)
 			{
 				throw new ArgumentException("Выберите пакет в каталоге.");
 			}
@@ -2162,7 +2161,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 
 	private async Task LoadOperations(string key, ObservableCollection<ToolOperation> target)
 	{
-		string text = await store.GetSettingAsync(key);
+		string? text = await store.GetSettingAsync(key);
 		if (text == null)
 		{
 			return;
@@ -2171,8 +2170,8 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			foreach (string id in (JsonSerializer.Deserialize<string[]>(text) ?? Array.Empty<string>()).Distinct().Take(100))
 			{
-				ToolOperation toolOperation = ToolEngine.Operations.FirstOrDefault((ToolOperation o) => o.Id == id);
-				if ((object)toolOperation != null)
+				ToolOperation? toolOperation = ToolEngine.Operations.FirstOrDefault((ToolOperation o) => o.Id == id);
+				if (toolOperation is not null)
 				{
 					target.Add(toolOperation);
 				}
@@ -2185,9 +2184,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		}
 	}
 
-	private void OnToolCompleted(ToolOperation operation)
+	private async void OnToolCompleted(ToolOperation operation)
 	{
-		TrackRecentAsync(operation);
+		await TrackRecentAsync(operation);
 	}
 
 	private async Task TrackRecentAsync(ToolOperation operation)
@@ -2213,7 +2212,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		return Guard(async () =>
 		{
 			ToolOperation selectedOperation = Tool.SelectedOperation;
-			if ((object)selectedOperation != null)
+			if (selectedOperation is not null)
 			{
 				if (!FavoriteOperations.Remove(selectedOperation))
 				{
@@ -2270,7 +2269,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	private void OnSelectedNoteChanged(Note? value)
 	{
-		if ((object)value == null)
+		if (value is null)
 		{
 			return;
 		}
@@ -2314,8 +2313,8 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	}
 
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
-	private void OnSelectedImportedPackageChanged(ImportedToolPackage? value)
+	private async void OnSelectedImportedPackageChanged(ImportedToolPackage? value)
 	{
-		LoadLinuxEntryFilesAsync(value);
+		await LoadLinuxEntryFilesAsync(value);
 	}
 }
