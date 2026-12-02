@@ -1,6 +1,6 @@
 ## 2026-12-02 · Admin API authorization matrix · 0.5.0 overhaul
 
-- Expanded the isolated Community API integration runner with explicit Member-denial checks for every one of the 33 current `/account/admin/*` route shapes and HTTP methods across `Program.cs` and `CommunityEndpoints.cs`. Empty JSON bodies ensure denied mutations stop before validation or database changes.
+- Expanded the isolated Community API integration runner with explicit Member-denial checks for every one of the 33 current `/account/admin/*` route shapes and HTTP methods across `Program.cs` and `CommunityEndpoints.cs`. Cases use valid request bodies where handlers validate input before authorization; the platform-settings case submits its existing baseline values.
 - Added a source-derived guard that requires one matching Member denial case per admin route, so newly added admin endpoints fail the integration run until covered.
 - PowerShell parser reported zero syntax errors; the full loopback Community API/PostgreSQL suite exited 0, including HTTP 403 for all 33 Member-denial cases. Production was not contacted or changed.
 
@@ -8,6 +8,10 @@
 
 - Runtime inspection clarified that the portable launcher had completed initialization and exposed the Gateway; the Desktop window was already running in guest mode with Arsenal and Academy rendering. Its window title incorrectly remained `AstatRadon · Загрузка`, which made the ready state ambiguous.
 - The Gateway now updates the launcher title to `AstatRadon · ASTAT Gateway`. Desktop Smoke passed with the new regression guard, and the Startup Release build completed with 0 warnings/errors. No account data was entered or changed.
+
+## 2026-12-02 · Device Trust software-key runtime check · 0.5.0 overhaul
+
+- Windows reports no TPM present on this host. Extended Desktop Smoke to exercise the supported software-key path in a unique temporary directory: generate P-256 key, sign a challenge, save the credential using CurrentUser DPAPI, reload it, and verify the signature. The round-trip passed and the temporary credential was removed. TPM-backed signing and trusted-startup UI on TPM hardware remain unverified.
 
 ## 2026-12-02 · Desktop Arsenal category navigation · 0.5.0 overhaul
 

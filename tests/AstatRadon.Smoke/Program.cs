@@ -2,6 +2,7 @@ using AstatRadon.Application.Authentication;
 using AstatRadon.Application.Tools;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
+using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
 using System.Text.RegularExpressions;
 
@@ -146,6 +147,31 @@ Check(startupSource.Contains("PipeOptions.CurrentUserOnly", StringComparison.Ord
     "Startup transfers the authenticated session once over a local pipe and removes legacy disk sessions");
 Check(gatewaySource.Contains("Text = \"AstatRadon · ASTAT Gateway\"", StringComparison.Ordinal),
     "Launcher title changes from loading to Gateway when sign-in is ready");
+
+if (OperatingSystem.IsWindows())
+{
+    var deviceTrustPath = Path.Combine(Path.GetTempPath(), "AstatRadon-Smoke-" + Guid.NewGuid().ToString("N"));
+    var deviceTrustVault = new DeviceTrustVault(deviceTrustPath);
+    try
+    {
+        using var signingKey = deviceTrustVault.CreateKeyPair();
+        var challenge = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        var signature = signingKey.SignData(challenge, System.Security.Cryptography.HashAlgorithmName.SHA256);
+        var deviceId = Guid.NewGuid();
+        await deviceTrustVault.SaveAsync(deviceId, "smoke-only-trust-token", signingKey, "smoke-sid-pseudonym", strictIp: false);
+        var savedCredential = await deviceTrustVault.LoadAsync() ?? throw new InvalidOperationException("Device Trust credential was not restored.");
+        using var restoredKey = deviceTrustVault.OpenKey(savedCredential);
+        Check(savedCredential.DeviceId == deviceId && !savedCredential.TpmProtected &&
+              restoredKey.VerifyData(challenge, signature, System.Security.Cryptography.HashAlgorithmName.SHA256),
+            "Device Trust software-key fallback round-trips through current-user DPAPI");
+        deviceTrustVault.Delete();
+    }
+    finally
+    {
+        deviceTrustVault.Delete();
+        if (Directory.Exists(deviceTrustPath)) Directory.Delete(deviceTrustPath, recursive: true);
+    }
+}
 
 var portableReleaseSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "scripts", "Build-PortableRelease.ps1"));
