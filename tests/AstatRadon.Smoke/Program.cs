@@ -20,6 +20,12 @@ Check(desktopSource.Contains("Prompt(\"Официальный email поддер
       !desktopSource.Contains("Prompt(\"Support email\"", StringComparison.Ordinal),
     "Owner platform-contact prompts are Russian");
 
+Check(desktopSource.Contains("CornerRadius = new CornerRadius(8)", StringComparison.Ordinal) &&
+      desktopSource.Contains("MinHeight = 36", StringComparison.Ordinal) &&
+      desktopSource.Contains("button.PointerEntered", StringComparison.Ordinal) &&
+      desktopSource.Contains("button.PointerExited", StringComparison.Ordinal),
+    "Shared Desktop cards and buttons use rounded surfaces, accessible hit height, and hover feedback");
+
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");

@@ -2796,10 +2796,39 @@ try {
 
     private void Card(string title, string description)
     {
-        var panel = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(16), Spacing = 7, Margin = new Thickness(0, 5, 0, 8) };
-        panel.Children.Add(new TextBlock { Text = title, FontSize = 17, Foreground = Brush("#FF7040") }); panel.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#CDD1DC") }); body.Children.Add(panel);
+        var panel = new StackPanel { Spacing = 7 };
+        panel.Children.Add(new TextBlock { Text = title, FontSize = 17, Foreground = Brush("#FF7040") });
+        panel.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#CDD1DC") });
+        body.Children.Add(new Border
+        {
+            Background = Brush("#151922"),
+            BorderBrush = Brush("#292B35"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(16),
+            Margin = new Thickness(0, 5, 0, 8),
+            Child = panel
+        });
     }
-    private Button Button(string text, Action action) { var b = new Button { Content = text, Background = Brush("#1A1B22"), Foreground = Brush("#E9EBF2"), BorderBrush = Brush("#333641"), Padding = new Thickness(11, 7, 11, 7) }; b.Click += (_, _) => action(); return b; }
+    private Button Button(string text, Action action)
+    {
+        const string baseColor = "#1A1B22";
+        var button = new Button
+        {
+            Content = text,
+            Background = Brush(baseColor),
+            Foreground = Brush("#E9EBF2"),
+            BorderBrush = Brush("#333641"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            MinHeight = 36,
+            Padding = new Thickness(12, 8, 12, 8)
+        };
+        button.PointerEntered += (_, _) => button.Background = Brush("#242A35");
+        button.PointerExited += (_, _) => button.Background = Brush(baseColor);
+        button.Click += (_, _) => action();
+        return button;
+    }
     private Button Button(string text, Func<Task> action) { var b = Button(text, () => { _ = Run(action); }); return b; }
     private static async Task Run(Func<Task> action) { try { await action(); } catch { } }
     private static SolidColorBrush Brush(string value)
