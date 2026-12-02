@@ -24,7 +24,7 @@ The integration harness raises its general request budget for the larger suite a
 
 The named tests cover the specific ownership paths listed above, not every authenticated role boundary or object IDOR path. Full route-by-route authorization review, dependency assessment, penetration testing, TPM-backed runtime validation, and 0.5.0 acceptance remain open.
 
-The Community API runner now includes a source-derived Member-denial matrix for all 33 current administrative route shapes. Its source-coverage guard was statically checked on 2026-12-02; the new HTTP cases still require execution against the isolated PostgreSQL test service before they count as runtime evidence.
+The Community API runner includes a source-derived Member-denial matrix for all 33 current administrative route shapes. On 2026-12-02, every case passed with HTTP 403 against the isolated loopback PostgreSQL service, and the complete Community API integration suite exited 0. The guard checks source coverage, while the tests cover Member access only; these results do not complete exhaustive authorization, IDOR, penetration, TPM, or release acceptance work.
 
 
 ## Production MFA configuration gate

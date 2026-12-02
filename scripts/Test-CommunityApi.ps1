@@ -48,8 +48,9 @@ INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$otherAccessHash','hex'),decode('$otherRefreshHash','hex'),'$otherFixtureId',now()+interval '10 minutes',now()+interval '1 day');
 INSERT INTO astatradon.account_login_history(account,session_family,login_type,device_name,operating_system,app_version,ip_address) VALUES('$otherFixtureId','$historyFixtureFamily','password','Other security history fixture','Windows test','0.5.0','198.51.100.8'::inet);
 "@
-$apiLog=Join-Path $env:TEMP 'astatradon-community-api-test.log'
-$apiError=Join-Path $env:TEMP 'astatradon-community-api-test-error.log'
+$testRunId=[guid]::NewGuid().ToString('N')
+$apiLog=Join-Path $env:TEMP ("astatradon-community-api-test-$testRunId.log")
+$apiError=Join-Path $env:TEMP ("astatradon-community-api-test-error-$testRunId.log")
 function Invoke-Sql([string]$Sql) {
     & $psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql | Out-Null
     if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture operation failed.'}
@@ -112,6 +113,13 @@ try {
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
     $deviceId=[guid]::NewGuid().ToString('N')
+    $settingsBaseline=Invoke-RestMethod ($base+'platform/settings') -SkipCertificateCheck
+    $settingsGuardBody=@{
+        supportEmail=if($null -eq $settingsBaseline.supportEmail){''}else{$settingsBaseline.supportEmail}
+        officialGitHubUrl=if($null -eq $settingsBaseline.officialGitHubUrl){''}else{$settingsBaseline.officialGitHubUrl}
+        officialWebsiteUrl=if($null -eq $settingsBaseline.officialWebsiteUrl){''}else{$settingsBaseline.officialWebsiteUrl}
+        platformName=if($null -eq $settingsBaseline.platformName){''}else{$settingsBaseline.platformName}
+    }
     $memberAdminGuardCases=@(
         @{Method='GET';Path='account/admin/academy/catalog'},
         @{Method='PUT';Path='account/admin/academy/catalog'},
@@ -136,16 +144,16 @@ try {
         @{Method='PUT';Path='account/admin/community/reports/1'},
         @{Method='GET';Path='account/admin/support/assignees'},
         @{Method='PUT';Path='account/admin/support/tickets/1'},
-        @{Method='POST';Path='account/admin/roles'},
+        @{Method='POST';Path='account/admin/roles';Body=@{userName=$username;role='Analyst'}},
         @{Method='GET';Path='account/admin/moderation/queue'},
-        @{Method='POST';Path='account/admin/moderation'},
-        @{Method='POST';Path='account/admin/reset'},
-        @{Method='POST';Path='account/admin/delete'},
+        @{Method='POST';Path='account/admin/moderation';Body=@{userName=$username;action='warn';reason='isolated authorization test'}},
+        @{Method='POST';Path='account/admin/reset';Body=@{userName=$username;reason='isolated authorization test'}},
+        @{Method='POST';Path='account/admin/delete';Body=@{userName=$username;confirmation=$username;reason='isolated authorization test'}},
         @{Method='GET';Path=('account/admin/history?userName='+[uri]::EscapeDataString($username))},
         @{Method='GET';Path='account/admin/overview'},
         @{Method='GET';Path=('account/admin/users?query='+[uri]::EscapeDataString($username))},
         @{Method='GET';Path='account/admin/audit'},
-        @{Method='PUT';Path='account/admin/platform-settings'}
+        @{Method='PUT';Path='account/admin/platform-settings';Body=$settingsGuardBody}
     )
     $sourceAdminRoutes=@()
     foreach($sourceFile in @((Join-Path $root 'src/AstatRadon.Server/Program.cs'),(Join-Path $root 'src/AstatRadon.Server/CommunityEndpoints.cs'))){
@@ -165,7 +173,7 @@ try {
     }
     foreach($case in $memberAdminGuardCases){
         $request=@{Uri=($base+$case.Path);Method=$case.Method;SkipCertificateCheck=$true;Headers=$headers;SkipHttpErrorCheck=$true}
-        if($case.Method -ne 'GET'){$request.ContentType='application/json';$request.Body='{}'}
+        if($case.Method -ne 'GET'){$request.ContentType='application/json';$request.Body=if($case.Body){$case.Body|ConvertTo-Json -Compress}else{'{}'}}
         $response=Invoke-WebRequest @request
         Assert-Status $response 403 ("Member denied $($case.Method) $($case.Path)")
     }
