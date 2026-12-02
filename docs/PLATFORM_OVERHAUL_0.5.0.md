@@ -3,6 +3,13 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Ready Workspace tool audit and production API incident
+
+- Connected the `URL Encoder` action to bounded `encodeURIComponent` / `decodeURIComponent` processing (1 MiB input cap), and connected `IOC Lookup` to the local IOC normalizer with an explicit notice that no external reputation is queried. Updated the Workspace script cache-buster and synchronized the canonical assets into the API build copy. The ready-tool audit now covers all 33 enabled tools and flags intentional UI delegates separately from missing handlers.
+- The Release solution build succeeded with 0 warnings and 0 errors. All seven Website regression scripts passed, including `test-ready-tool-actions.cjs`; JavaScript syntax and `git diff --check` passed. Website and API-packaged Workspace script SHA-256: `C4CE14D5ADF3348A05A8BBBB254B9CA9072C7119A3F7A090389A0243C798FEB3`; HTML SHA-256: `4C25ADFCC280EFCA2DAF4080EA1529B37DB53369917CAE57C937E2EBEB96E309`.
+- Published the static update at `/srv/astatradon/releases/site-20261202-ready-tool-audit-r1/root`; previous active root `/srv/astatradon/releases/site-20261202-username-research-r1/root` remains the rollback target. Public homepage and `/workspace/` returned HTTP 200 after publication. No API binary, environment, Nginx configuration, database, or user data was changed.
+- Follow-up production health checks found the API unresponsive: public `/api/health` timed out after 60 seconds and loopback requests to Kestrel on `127.0.0.1:7043` timed out after 10 seconds. The API and Nginx services reported running, PostgreSQL was listening, but the root filesystem was 100% full (about 56 MiB available), memory availability was about 29 MiB, and load average reached 9.66 on the one-vCPU VPS. Kestrel logged repeated heartbeat delays consistent with thread-pool starvation. This evidence indicates host resource exhaustion; it does not isolate a single triggering process. Seven old staging package directories (75 MiB each) were found, comprising two groups with matching release-manifest hashes; none is an active site/API symlink target. No staging files were deleted, and the API/database were not restarted or modified.
+
 ## 2026-12-02 — Username Research opt-in search links
 
 - Replaced the Website Workspace `Username Research` placeholder with a bounded manual search-link builder for GitHub, GitLab, and Reddit. AstatRadon does not fetch profiles or report matches. The UI warns that a selected provider receives the query only after the user opens its link; links use a new tab with `noopener noreferrer`.
