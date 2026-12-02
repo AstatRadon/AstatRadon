@@ -219,19 +219,38 @@
     'Instructor': 'Инструктор',
     'JuniorModerator': 'Младший модератор',
     'Recruit': 'Новобранец',
+    'Intern': 'Стажёр',
+    'Operator': 'Оператор',
+    'Researcher': 'Исследователь',
+    'Analyst': 'Аналитик',
+    'SeniorAnalyst': 'Старший аналитик',
     'Professional': 'Специалист',
-    'Specialist': 'Эксперт',
-    'Legend': 'Легенда',
+    'Specialist': 'Специалист',
+    'Expert': 'Эксперт',
+    'LeadExpert': 'Ведущий эксперт',
+    'Master': 'Мастер',
+    'EliteSpecialist': 'Элитный специалист',
+    'Legend': 'Легенда ASTAT',
+    'Ghost': 'Призрак',
+    'Elite': 'Элита',
+    'Phantom': 'Фантом',
     'ONLINE': 'В СЕТИ'
   });
 
-  const translate = (value) => strings[value] ?? value;
+  const translate = (value) => {
+    if (Object.hasOwn(strings, value)) return strings[value];
+    const windowsRelease = value.match(/^(Windows x64) · (.+) · Beta$/);
+    if (windowsRelease) return `${windowsRelease[1]} · ${windowsRelease[2]} · Бета`;
+    const windowsReleaseUpper = value.match(/^(WINDOWS x64) · (.+) · BETA$/);
+    if (windowsReleaseUpper) return `${windowsReleaseUpper[1]} · ${windowsReleaseUpper[2]} · БЕТА`;
+    return value;
+  };
   const skipTags = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA']);
   const translateTextNode = (node) => {
     if (skipTags.has(node.parentElement?.tagName)) return;
     const raw = node.nodeValue ?? '';
     const key = raw.trim();
-    if (!key || !Object.hasOwn(strings, key)) return;
+    if (!key || translate(key) === key) return;
     const start = raw.indexOf(key);
     if (node.parentElement?.tagName === 'OPTION' && !node.parentElement.hasAttribute('value')) {
       node.parentElement.value = key;
@@ -243,7 +262,7 @@
     for (const attribute of ['placeholder', 'title', 'aria-label', 'alt']) {
       if (!element.hasAttribute(attribute)) continue;
       const value = element.getAttribute(attribute);
-      if (value && Object.hasOwn(strings, value)) element.setAttribute(attribute, translate(value));
+      if (value && translate(value) !== value) element.setAttribute(attribute, translate(value));
     }
   };
 
@@ -276,4 +295,3 @@
   window.astatLocale = 'ru-RU';
   document.title = translate(document.title);
 })();
-

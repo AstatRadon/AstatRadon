@@ -22,4 +22,3 @@ form.addEventListener('submit',async event=>{
     form.reset();result.textContent='Пароль обновлён. Все активные сессии завершены.';
   }catch(error){result.style.color='#f04438';result.textContent=error.message;}
 });
-

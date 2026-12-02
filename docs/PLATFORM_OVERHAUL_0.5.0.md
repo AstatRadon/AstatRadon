@@ -80,6 +80,9 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 
 ## Completed
 
+- [x] Reconciled the root repository website source with the current production website snapshot and restored the live Workspace modules/localization into version control. The website builder emitted a 73-file candidate with 15 archive parts that exactly reconstruct the published Desktop Beta archive (185,782,912 bytes; SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`). Candidate ZIP SHA-256: `96E291EC39BB1B0FDB93FD068CF5DE2B98251766F9E02480146E7EEECC424A4E`.
+- [x] Added an API build-time asset sync from canonical `website/workspace`, `website/localization/ru-RU.js`, and `website/confirm.js` to the Desktop-served `wwwroot` copy. Release solution build: 0 warnings/errors; Desktop Smoke, ServerChecks, and all five Website regression scripts pass. Remaining full platform acceptance gates stay open.
+
 - [x] Created a dedicated Git work branch without staging or resetting the pre-existing nested website work.
 - [x] Disabled automatic Desktop session restoration from legacy saved sessions. Each launch requires fresh email/password unless the user separately opted into cryptographic Device Trust.
 - [x] Changed Desktop and Application auth defaults to avoid persisting a session unless an explicit future trust flow enables it.

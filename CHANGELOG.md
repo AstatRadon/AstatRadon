@@ -176,3 +176,9 @@ Release artifacts:
 - Fixed the homepage demo script's top-level `location` binding, which conflicted with the browser's built-in global and stopped the interactive preview from initializing. The change is merged as PR #24 (`d4ef37694f4e4e88f2eedb9d1de7987734248f9c`).
 - Published the static-site fix at `/srv/astatradon/releases/site-20261202-demo-hotfix-r1/root`; only `/demo.js` differs from the preceding immutable release. Its deployed SHA-256 is `CB3749EF7744F768832CB91BC2515F6958EF26D949041C4B06D8A382963E4F9B`.
 - HTTPS checks returned 200 for `/`, `/demo.js`, `/health`, `/workspace/`, and `/control/`. A root-only recovery snapshot was verified before activation. API, Nginx configuration, environment, and PostgreSQL were not changed. The wider 0.5.0 audit and acceptance remain open.
+# 2026-12-02 — Website/Desktop static asset parity (0.5.0 overhaul)
+
+- Reconciled the tracked website source with the production website snapshot, restoring the live Workspace tools, localization resources, and other routes to the root repository. The website candidate contains 73 files and its 15 Desktop archive parts match the published 0.5.0 Beta archive (185,782,912 bytes; SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`). Candidate ZIP SHA-256: `96E291EC39BB1B0FDB93FD068CF5DE2B98251766F9E02480146E7EEECC424A4E`.
+- Added an API build target that synchronizes canonical Workspace, localization, and confirmation-page assets from `website/` into API `wwwroot`, preventing the Desktop-served copy from drifting again. The Release solution build completed with 0 warnings and 0 errors; Desktop Smoke, ServerChecks, and all 5 Website regression scripts passed.
+- Production website source-route publication and API deployment are tracked separately; this change does not modify production API/database configuration.
+
