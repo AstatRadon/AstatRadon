@@ -416,3 +416,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Visual QA of the freshly built guest application found that the native global-search dialog inherited a light system theme, clashing with the dark AstatRadon shell. Set its requested theme to dark and added a smoke assertion.
 - The Desktop Release build completed with 0 warnings/errors. Desktop Smoke passed, and the rebuilt dialog was visually rechecked in guest mode with a dark surface and readable text. No account data or network mutation was involved.
 - The public site and Desktop archive were not republished in this step. Production storage remains insufficient for atomic replacement of the full Desktop archive; the existing public release was not modified.
+
+## 2026-12-02 — Public site availability recheck
+
+- A read-only probe confirmed the public homepage, Workspace, Control Center, stylesheet, demo script, and main site script return HTTP 200; `/api/health` reports `ready`. The browser rendered the homepage and its local-only demo. The report that the site was not loading was not reproducible from this connection.
+- The production API still returns 404 for account sessions, MFA status, Device Trust, and login-history routes that exist in the current source. See `docs/PRODUCTION_RELEASE_0.5.0.md`; the static website is reachable, but these account-security features cannot work against the deployed API until its separately gated release.
+- A local portable Desktop window was also visually checked: Arsenal rendered in guest mode. Three PuTTYgen command-line error dialogs (`unrecognised option '-L'`/`'-l'`) had obscured it and were dismissed; no Desktop account was signed in or changed.
