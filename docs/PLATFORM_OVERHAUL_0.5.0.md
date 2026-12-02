@@ -34,6 +34,13 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - Full Release solution build succeeded with 0 warnings and 0 errors; the Desktop smoke suite passed. Candidate archive `artifacts/AstatRadon-0.5.0-win-x64-candidate-codex5.zip`: 185,782,911 bytes, SHA-256 `A7B265DDFE56699579345664805A2F179FCA66665C6FF9FAF36F6EFA97F50FF4`. Its packaged Startup `--inspect` exited 0 and reported the public API available; ZIP inspection found 965 entries, no server files, and no PDB symbols.
 - Production website and release manifest were not changed: the package remains a candidate pending the broader 0.5.0 release gates. Public site and health checks still return HTTP 200; current public component status is Operational.
 
+## 2026-12-02 — Desktop Gateway Russian labels
+
+- Runtime review of the packaged Gateway at 1920×1080 found the email fields still displayed as `Email` on sign-in, registration, and recovery. Replaced all three visible labels with `Электронная почта` and added a smoke regression check.
+- The updated packaged candidate was visually checked on all three Gateway tabs with empty fields; no credentials or account actions were submitted. Release build and the full Desktop smoke suite pass. This does not cover signed-in pages or DPI/resizable-window behavior.
+- Candidate `artifacts/AstatRadon-0.5.0-win-x64-candidate-codex6.zip`: 185,782,901 bytes, SHA-256 `4E1BD63F758FC05ED39465AB55C7899FB8B5C2658B7EE95140404E1F09932A05`. Packaged Startup `--inspect` exited 0 and reported the live public API available.
+- No website files changed in this localization fix; the production site is being checked separately and remains on its current accepted download manifest.
+
 ## Latest release checkpoint · 2026-12-01
 
 - Localized owner-only Desktop platform-contact prompts and the forum-report closure audit reason; added a regression guard. Release rebuild has 0 warnings/errors and Desktop smoke passes. New portable ZIP: `artifacts/AstatRadon-0.5.0-win-x64-localization-r1.zip` SHA-256 `421B6D6092C665A8A38FACCEF9DC39447DFCBB81DA735DAAA8216ED3EDE3EBC7` (149,006,415 bytes). Website candidate: `artifacts/AstatRadon-Website-0.5.0-localization-r1-candidate.zip`, SHA-256 `AA9A88EF027B5ADB366B660951CF4BCC6869C00FD99E8E232D4F7F7A3A773ECC`, 69 files; 12 chunks match the Desktop archive size and hash.

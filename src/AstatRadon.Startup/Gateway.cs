@@ -66,7 +66,7 @@ internal sealed partial class Startup
         AddTab(tabRecovery, "Восстановление", 298, () => SelectGatewayPage(recoveryPage));
 
         ConfigurePage(loginPage);
-        AddField(loginPage, "Email", loginEmail, 18, 18);
+        AddField(loginPage, "Электронная почта", loginEmail, 18, 18);
         AddField(loginPage, "Пароль", loginPassword, 18, 102, true);
         AddPasswordVisibility(loginPage, loginPasswordVisibility, loginPassword);
         AddAction(loginPage, "Войти", 18, 190, LoginFromGateway);
@@ -74,7 +74,7 @@ internal sealed partial class Startup
 
         ConfigurePage(registerPage);
         AddField(registerPage, "Имя пользователя", registerName, 18, 12);
-        AddField(registerPage, "Email", registerEmail, 18, 88);
+        AddField(registerPage, "Электронная почта", registerEmail, 18, 88);
         AddField(registerPage, "Пароль", registerPassword, 18, 164, true);
         AddPasswordVisibility(registerPage, registerPasswordVisibility, registerPassword);
         registerPasswordStrength.Text = "Минимум 8 символов; длинная уникальная фраза надёжнее.";
@@ -94,7 +94,7 @@ internal sealed partial class Startup
         AddAction(registerPage, "Создать аккаунт", 18, 366, RegisterFromGateway);
 
         ConfigurePage(recoveryPage);
-        AddField(recoveryPage, "Email", recoveryEmail, 18, 18);
+        AddField(recoveryPage, "Электронная почта", recoveryEmail, 18, 18);
         AddAction(recoveryPage, "Восстановить пароль", 18, 102, ResetFromGateway);
         AddAction(recoveryPage, "Переотправить подтверждение", 18, 150, ResendFromGateway, secondary: true);
 

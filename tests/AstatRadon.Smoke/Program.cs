@@ -97,6 +97,10 @@ Check(gatewaySource.Contains("https://astatradon.online/", StringComparison.Ordi
       startupSource.Contains("new Uri(PublicApi+\"api/health\")", StringComparison.Ordinal) &&
       startupSource.Contains("Публичный API · HTTPS /health", StringComparison.Ordinal),
     "Portable startup reports live public API health without blocking local tools");
+Check(gatewaySource.Contains("AddField(loginPage, \"Электронная почта\"", StringComparison.Ordinal) &&
+      gatewaySource.Contains("AddField(registerPage, \"Электронная почта\"", StringComparison.Ordinal) &&
+      gatewaySource.Contains("AddField(recoveryPage, \"Электронная почта\"", StringComparison.Ordinal),
+    "Gateway email field labels are fully localized in Russian");
 
 var siteReleaseSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "scripts", "Build-SiteReleaseCandidate.ps1"));
