@@ -1,3 +1,9 @@
+## 2026-12-03 · Release manifest reconciliation · 0.5.0 overhaul
+
+- Updated the tracked Website download manifest to the newly built and verified Desktop package: 185,834,235 bytes, SHA-256 `ec3dbfd761a6e55c0a64c4439542d6c529760f5f04b37f9036280abf63fd2136`, 15 package parts.
+- Rebuilt the Website candidate ZIP: 185,164,320 bytes, SHA-256 `EBCDAA9A580ACA57205C797D03D93821D14FEBA349F6E682DC56B6AF9EAF217D`. Recomputed the 15 part streams and verified exact size/hash parity with the Desktop archive.
+- Rebuilt the API+Website+Desktop preparation ZIP: 194,856,106 bytes, SHA-256 `ABED16F4413BBAECCCFE8090D0214DC2CE8041AFD327341CBA23A1DBECFF94AC`. The embedded 63 API and 73 Website files match the manifest; no mismatches or secret-looking files.
+- All 10 Website checks pass. Production was not changed; the repository source, release candidates and GitHub now agree, while the live download remains on the previously published package until a VPS deployment is possible.
 ## 2026-12-03 · Academy CTF evidence repair · 0.5.0 overhaul
 
 - Clarified the Hard authentication-pattern exercise: the simulated log now shows one source checking an identical credential fingerprint across five accounts, supporting the expected `password-spray` classification.

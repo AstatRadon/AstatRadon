@@ -526,3 +526,10 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Added `tests/Website/test-academy-ctf-contract.cjs` to compare published challenge IDs/difficulty/XP with the server answer catalog, recompute the stated Evidence SHA-256, tie the Easy answer to its AUTH-FAIL row, and require adequate password-spray evidence. All 10 Website checks and Desktop Smoke passed.
 - Rebuilt the portable Desktop package (185,834,235 bytes; SHA-256 `EC3DBFD761A6E55C0A64C4439542D6C529760F5F04B37F9036280ABF63FD2136`), Website candidate (185,164,320 bytes; SHA-256 `8D77A213CC854F5887EFADF0756BAB1DB556A59B7255AE88D30174EB243A5BC6`), and combined API+Website+Desktop preparation archive (194,856,107 bytes; SHA-256 `F20D71792B6EB528226D53E1A0CCC8991E7518B229749B119099303066977997`). The reopened bundle's 63 API and 73 Website manifest entries match with zero mismatches; no PDB, private key, credential, token, or database dump paths were found.
 - The artifacts are local candidates only. PostgreSQL integration is unavailable without `.tools/services/local-pg.xml`; screen/TPM runtime remains unverified. Production was not changed.
+
+## 2026-12-03 — Release manifest reconciliation
+
+- Synchronized the tracked Website download manifest with the rebuilt 0.5.0 Desktop ZIP: 185,834,235 bytes; SHA-256 `ec3dbfd761a6e55c0a64c4439542d6c529760f5f04b37f9036280abf63fd2136`; 15 chunks.
+- Rebuilt Website candidate: 185,164,320 bytes; SHA-256 `EBCDAA9A580ACA57205C797D03D93821D14FEBA349F6E682DC56B6AF9EAF217D`. Independently streamed all 15 package parts and confirmed exact byte-count and SHA-256 match with the Desktop ZIP.
+- Rebuilt combined API+Website+Desktop preparation ZIP: 194,856,106 bytes; SHA-256 `ABED16F4413BBAECCCFE8090D0214DC2CE8041AFD327341CBA23A1DBECFF94AC`. Rechecked all 63 API and 73 Website manifest entries: zero mismatches, no PDB/private key/credential/token/database-dump entries.
+- All 10 Website scripts pass. The source and release candidates are reconciled and ready; production still serves the previously published package because VPS access is unavailable. No production service or data changed.
