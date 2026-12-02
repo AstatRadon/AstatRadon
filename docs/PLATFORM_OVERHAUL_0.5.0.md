@@ -3,11 +3,11 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
-## 2026-12-02 — Portable candidate with corrected Gateway ready state
+## 2026-12-02 — Reproducible portable candidate from current sources
 
 - Set the Desktop project's default `Version` to `0.5.0`; its normal Release build now reports assembly version `0.5.0.0` instead of SDK default `1.0.0.0`. The Release build completed with 0 warnings and 0 errors, and the complete Desktop Smoke suite passed.
-- Rebuilt the launcher from current source, replacing the older prebuilt launcher in a fresh portable candidate. Visually verified the login screen and the corrected `AstatRadon · ASTAT Gateway` ready title; registration and recovery screens were also inspected with empty fields. No credentials were entered and no account action was submitted.
-- Prepared `AstatRadon-0.5.0-win-x64-r18.zip` locally at `A:\AstatRadon-release-candidates\overhaul-0.5.0-20261202-r16` (188,284,830 bytes; SHA-256 `5BFE56DB76177662AA30E51E8B69411A983298EC42B8CA316AFE16AC5201C5C1`). The archive contains 1,015 entries, no PDB files, and the packaged launcher. After extraction into a clean directory, packaged `--inspect` exited 0.
+- Updated `Build-PortableRelease.ps1` to build the Desktop, launcher, and diagnostic probe from current source under the selected artifact root instead of copying a potentially stale prebuilt launcher. Relative archive paths now resolve under that artifact root. Added smoke guards for both behaviors.
+- Prepared `AstatRadon-0.5.0-win-x64-r20.zip` locally at `A:\AstatRadon-release-candidates\overhaul-0.5.0-20261202-r20` (185,832,995 bytes; SHA-256 `5AE5DD69F805A57B54497634BD451FDE2F48DBE88672E5873F59A64E8E118766`). The archive contains 965 entries and no PDB files; Desktop assembly version is `0.5.0.0`. After extraction into a clean directory, packaged `--inspect` exited 0. Visual check of the extracted package confirmed the Gateway-ready title and Russian sign-in UI.
 - Production remains unchanged. Read-only public checks returned HTTP 200 for the homepage, Workspace, Control Center, health endpoint, release API, and download manifest. The live API release list still advertises Beta `0.4.83`, while the static download manifest names `0.5.0`; the new ZIP is not published and release acceptance remains open.
 
 ## 2026-12-02 — Release validation checkpoint

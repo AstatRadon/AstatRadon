@@ -183,6 +183,10 @@ var startupBuildSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "scripts", "Build-Startup.ps1"));
 Check(portableReleaseSource.Contains("-r win-x64 --self-contained true", StringComparison.Ordinal) &&
       !portableReleaseSource.Contains("src/AstatRadon.Server", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("src/AstatRadon.Startup/Probe/Probe.csproj", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("src/AstatRadon.Startup/AstatRadon.Startup.csproj", StringComparison.Ordinal) &&
+      !portableReleaseSource.Contains("LauncherVersion", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("Join-Path $artifactsRoot $OutputArchive", StringComparison.Ordinal) &&
       startupBuildSource.Contains("Probe -c Release -r win-x64 --self-contained true", StringComparison.Ordinal) &&
       startupBuildSource.Contains("AstatRadon.Startup.csproj -c Release -r win-x64 --self-contained true", StringComparison.Ordinal) &&
       startupSource.Contains("if(!serverIncluded)", StringComparison.Ordinal),

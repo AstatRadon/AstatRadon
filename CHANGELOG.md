@@ -1,3 +1,9 @@
+## 2026-12-02 · Portable release builder uses current launcher sources
+
+- Changed `Build-PortableRelease.ps1` to publish the Desktop, Startup launcher, and diagnostic Probe from the current source checkout into the chosen artifact root. Relative archive output paths now resolve under that artifact root, including external artifact directories. Added smoke guards for these release-builder contracts.
+- The complete script produced `AstatRadon-0.5.0-win-x64-r20.zip` · 185,832,995 bytes · SHA-256 `5AE5DD69F805A57B54497634BD451FDE2F48DBE88672E5873F59A64E8E118766`. Archive inspection found 965 entries and no PDB files; Desktop assembly version is `0.5.0.0`.
+- All 28 Desktop Smoke checks passed; PowerShell syntax validation reported zero errors. Extracted package `--inspect` exited 0, and visual inspection confirmed the Russian Gateway screen and correct ready title. The candidate is local; production remains unchanged.
+
 ## 2026-12-02 · Portable 0.5.0 candidate and Gateway ready state
 
 - Rebuilt the portable candidate with the current Startup launcher and Desktop version metadata. The Gateway screen now shows `AstatRadon · ASTAT Gateway` when ready instead of keeping the startup/loading title.

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[string]$LauncherVersion='overhaul-20261202-r7',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='',[string]$ArtifactRoot='')
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='',[string]$ArtifactRoot='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $repoArtifactsRoot=(Resolve-Path -LiteralPath (Join-Path $root 'artifacts')).Path
@@ -15,11 +15,16 @@ New-Item -ItemType Directory -Path $desktopTarget -Force | Out-Null
 $assemblyVersion="$Version.0"
 dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 --self-contained true --artifacts-path $buildArtifactsRoot -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
 if($LASTEXITCODE){throw 'Native WinUI desktop publish failed.'}
-$startupRoot=Join-Path $root 'artifacts/startup'
-New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe') -Force | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $startupRoot 'probe') | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse
-$launcher=Join-Path $startupRoot "releases/$LauncherVersion"
-Get-ChildItem -LiteralPath $launcher -File | Where-Object Extension -ne '.pdb' | Copy-Item -Destination $package
+$probeTarget=Join-Path $buildArtifactsRoot 'portable-probe'
+dotnet publish (Join-Path $root 'src/AstatRadon.Startup/Probe/Probe.csproj') -c Release -r win-x64 --self-contained true --artifacts-path $buildArtifactsRoot -o $probeTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
+if($LASTEXITCODE){throw 'Diagnostic probe publish failed.'}
+$probePackage=Join-Path $package 'artifacts/startup/probe'
+New-Item -ItemType Directory -Path $probePackage -Force | Out-Null
+Get-ChildItem -LiteralPath $probeTarget -File | Copy-Item -Destination $probePackage
+$launcherTarget=Join-Path $buildArtifactsRoot 'portable-launcher'
+dotnet publish (Join-Path $root 'src/AstatRadon.Startup/AstatRadon.Startup.csproj') -c Release -r win-x64 --self-contained true --artifacts-path $buildArtifactsRoot -o $launcherTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
+if($LASTEXITCODE){throw 'Gateway launcher publish failed.'}
+Get-ChildItem -LiteralPath $launcherTarget -File | Where-Object Extension -ne '.pdb' | Copy-Item -Destination $package
 # Keep symbols in local build outputs, never in the distributed package.
 Get-ChildItem -LiteralPath $package -File -Recurse -Filter '*.pdb' | Remove-Item -Force
 $manifest=foreach($part in 'desktop') {
@@ -59,7 +64,7 @@ AstatRadon $Version · Intelligence Desktop
 
 Чтобы обновиться, распакуйте новый архив в отдельную папку и запустите AstatRadon.exe.
 "@ | Set-Content -LiteralPath (Join-Path $package 'README-START.txt') -Encoding utf8
-$archive=if([string]::IsNullOrWhiteSpace($OutputArchive)){Join-Path $artifactsRoot "AstatRadon-$Version-win-x64.zip"}elseif([IO.Path]::IsPathRooted($OutputArchive)){[IO.Path]::GetFullPath($OutputArchive)}else{[IO.Path]::GetFullPath((Join-Path $root $OutputArchive))}
+$archive=if([string]::IsNullOrWhiteSpace($OutputArchive)){Join-Path $artifactsRoot "AstatRadon-$Version-win-x64.zip"}elseif([IO.Path]::IsPathRooted($OutputArchive)){[IO.Path]::GetFullPath($OutputArchive)}else{[IO.Path]::GetFullPath((Join-Path $artifactsRoot $OutputArchive))}
 if(!$archive.StartsWith($artifactsRoot.TrimEnd([IO.Path]::DirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Portable archive output must stay inside the artifact root.'}
 if(Test-Path -LiteralPath $archive){throw "Portable archive output already exists: $archive"}
 Compress-Archive -Path (Join-Path $package '*') -DestinationPath $archive -CompressionLevel Optimal -Force
