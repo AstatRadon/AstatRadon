@@ -3,6 +3,11 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Desktop layout visual checkpoint
+
+- Visually checked the source-built Desktop Academy in guest mode at a 1424×914 window and a resized 1003×768 window. At the narrower size the context rail disappeared, course cards wrapped, and the page remained vertically scrollable without horizontal clipping; the primary navigation remained readable. No account or course progress was changed.
+- The 960-DIP icon-navigation and 800-DIP compact-search thresholds, plus Windows scaling at multiple DPI settings, are still unverified. The CUA window resize did not reach those smaller widths reliably, so this is a partial visual check rather than sign-off for the responsive shell.
+
 ## 2026-12-02 — Локализация Академии Desktop и сайта
 
 - Переведены все существующие заголовки курсов и CTF, уровни курсов и категории сложности в Desktop и веб-Академии. Ключи курсов и значения ответов остались неизменными.
