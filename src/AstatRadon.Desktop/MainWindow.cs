@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using System.Globalization;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -58,6 +59,8 @@ public sealed class MainWindow : Window
     private readonly TextBlock contextSession = new() { Foreground = Brush("#FF7040"), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock pageHeading = new() { Foreground = Brush("#AEB4C3"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
     private string page = "Обзор", channel = "general", roleFilter = "all";
+    private string? pendingNexusSearch;
+    private string? pendingForumSearch;
     private long? replyId;
     private string? requestedProfile;
     private DispatcherQueueTimer? refreshTimer;
@@ -161,9 +164,13 @@ public sealed class MainWindow : Window
         var main = new Grid(); main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var header = new Grid { Padding = new Thickness(24, 18, 24, 14), Background = Brush("#0E0F14") };
         shellHeader = header;
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(pageHeading);
-        Grid.SetColumn(accountIdentity, 1); header.Children.Add(accountIdentity); Grid.SetRow(header, 0); main.Children.Add(header);
+        var commonSearchButton = Button("⌕  Общий поиск", () => _ = OpenGlobalSearchAsync());
+        commonSearchButton.Margin = new Thickness(0, 0, 14, 0);
+        AutomationProperties.SetName(commonSearchButton, "Общий поиск по платформе");
+        Grid.SetColumn(commonSearchButton, 1); header.Children.Add(commonSearchButton);
+        Grid.SetColumn(accountIdentity, 2); header.Children.Add(accountIdentity); Grid.SetRow(header, 0); main.Children.Add(header);
         var scroller = new ScrollViewer { Content = body, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(scroller, 1); main.Children.Add(scroller);
         Grid.SetColumn(main, 1); Grid.SetRow(main, 0); root.Children.Add(main);
         var context = new StackPanel { Background = Brush("#101116"), Padding = new Thickness(14, 22, 12, 12), Spacing = 8 };
@@ -1251,6 +1258,120 @@ public sealed class MainWindow : Window
         Card("Аккаунт", string.IsNullOrWhiteSpace(vm.UserName) ? "Войдите через Gateway, чтобы синхронизировать аккаунт." : $"Подключён {vm.UserName} • {(vm.IsOwner ? "Владелец" : "пользователь")}");
     }
 
+    private sealed record GlobalSearchHit(string Source, string Title, string Detail, string Route, string? TargetId = null);
+
+    private async Task OpenGlobalSearchAsync()
+    {
+        var query = new TextBox { PlaceholderText = "Темы, сообщения, новости, курсы или локальные заметки", MaxLength = 120, MinWidth = 480 };
+        var results = new StackPanel { Spacing = 8 };
+        var resultScroll = new ScrollViewer { Content = results, MaxHeight = 480, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var content = new StackPanel { Spacing = 10 };
+        var searchBar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        searchBar.Children.Add(query);
+        content.Children.Add(searchBar);
+        content.Children.Add(new TextBlock { Text = vm.HasProfileAccount ? "Серверные результаты ограничены разрешёнными вам разделами. Расследования и заметки ищутся только локально." : "Войдите, чтобы искать серверные темы, сообщения и новости. Курсы и заметки остаются доступны локально.", Foreground = Brush("#929BAD"), TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(resultScroll);
+        var dialog = new ContentDialog { Title = "Общий поиск", Content = content, PrimaryButtonText = "Закрыть", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
+        var lastRun = 0;
+
+        async Task Search()
+        {
+            var term = query.Text.Trim();
+            if (term.Length < 2) { results.Children.Clear(); results.Children.Add(new TextBlock { Text = "Введите минимум два символа.", Foreground = Brush("#929BAD") }); return; }
+            results.Children.Clear();
+            results.Children.Add(new TextBlock { Text = "Поиск…", Foreground = Brush("#929BAD") });
+            var run = ++lastRun;
+            var (hits, failures) = await SearchGlobalSourcesAsync(term);
+            if (run != lastRun) return;
+            results.Children.Clear();
+            if (hits.Count == 0)
+                results.Children.Add(new TextBlock { Text = failures.Count == 0 ? "Совпадений не найдено." : "Доступны не все источники поиска. Проверьте соединение и попробуйте ещё раз.", Foreground = Brush("#929BAD"), TextWrapping = TextWrapping.Wrap });
+            foreach (var hit in hits.Take(30))
+            {
+                var card = new StackPanel { Background = Brush("#151922"), Padding = new Thickness(12), Spacing = 5 };
+                card.Children.Add(new TextBlock { Text = $"{hit.Source}  ·  {hit.Title}", Foreground = Brush("#FF7849"), FontSize = 15, TextWrapping = TextWrapping.Wrap });
+                card.Children.Add(new TextBlock { Text = hit.Detail, Foreground = Brush("#C4CAD5"), TextWrapping = TextWrapping.Wrap, MaxLines = 3 });
+                card.Children.Add(Button("Открыть раздел", () => { dialog.Hide(); OpenGlobalSearchHit(hit, term); }));
+                results.Children.Add(card);
+            }
+            if (failures.Count > 0)
+                results.Children.Add(new TextBlock { Text = "Некоторые источники временно недоступны; показаны доступные результаты.", Foreground = Brush("#F59E0B"), TextWrapping = TextWrapping.Wrap });
+        }
+
+        searchBar.Children.Add(Button("Найти", Search));
+        query.KeyDown += async (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; await Search(); } };
+        _ = await dialog.ShowAsync();
+    }
+
+    private async Task<(List<GlobalSearchHit> Hits, List<string> Failures)> SearchGlobalSourcesAsync(string term)
+    {
+        var hits = new List<GlobalSearchHit>();
+        var failures = new List<string>();
+        var resultGate = new object();
+        async Task TrySource(string source, Func<Task<List<GlobalSearchHit>>> action)
+        {
+            try { var sourceHits = await action(); lock (resultGate) hits.AddRange(sourceHits); }
+            catch { lock (resultGate) failures.Add(source); }
+        }
+
+        var bundledCoursesPath = Path.Combine(AppContext.BaseDirectory, "Academy", "courses.json");
+        var tasks = new List<Task>
+        {
+            TrySource("Академия", async () =>
+            {
+                if (!File.Exists(bundledCoursesPath)) return [];
+                using var document = JsonDocument.Parse(await File.ReadAllTextAsync(bundledCoursesPath));
+                var matches = new List<GlobalSearchHit>();
+                foreach (var course in document.RootElement.EnumerateArray())
+                {
+                    var title = course.TryGetProperty("title", out var titleNode) ? titleNode.GetString() ?? "Курс" : "Курс";
+                    var summary = course.TryGetProperty("summary", out var summaryNode) ? summaryNode.GetString() ?? "" : "";
+                    var courseId = course.TryGetProperty("id", out var idNode) ? idNode.GetString() ?? "" : "";
+                    if ($"{title} {summary}".Contains(term, StringComparison.CurrentCultureIgnoreCase))
+                        matches.Add(new GlobalSearchHit("Академия", title, summary, "Academy", courseId));
+                }
+                return matches.Take(8).ToList();
+            }),
+            TrySource("Локальные заметки", async () =>
+            {
+                var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+                return (await store.SearchNotesAsync(term)).Take(8).Select(note => new GlobalSearchHit("Локальная заметка", note.Title, note.Content, "Investigations", note.Id)).ToList();
+            })
+        };
+
+        if (vm.HasProfileAccount)
+        {
+            tasks.Add(TrySource("Форум", async () => (await api.GetForumTopicsAsync(term)).Take(8).Select(topic => new GlobalSearchHit("Форум", topic.Title, topic.Body, "Forum", topic.Id.ToString(CultureInfo.InvariantCulture))).ToList()));
+            tasks.Add(TrySource("Новости", async () => (await api.GetNewsAsync()).Where(item => $"{item.Title} {item.Summary} {item.Body}".Contains(term, StringComparison.CurrentCultureIgnoreCase)).Take(8).Select(item => new GlobalSearchHit("Новости", item.Title, item.Summary, "Dispatch", item.Id.ToString(CultureInfo.InvariantCulture))).ToList()));
+            tasks.Add(TrySource("Nexus", async () =>
+            {
+                var channels = await api.GetChannelsAsync();
+                var searches = channels.Select(async channelInfo =>
+                {
+                    try
+                    {
+                        var messages = await api.SearchMessagesAsync(term, channelInfo.Slug, "all");
+                        return messages.Select(message => new GlobalSearchHit($"Nexus · {channelInfo.Title}", message.Author, message.Body, "Nexus", channelInfo.Slug)).ToList();
+                    }
+                    catch { return []; }
+                });
+                return (await Task.WhenAll(searches)).SelectMany(x => x).Take(12).ToList();
+            }));
+        }
+
+        await Task.WhenAll(tasks);
+        return (hits.Take(50).ToList(), failures);
+    }
+
+    private void OpenGlobalSearchHit(GlobalSearchHit hit, string term)
+    {
+        if (hit.Route == "Nexus") { channel = hit.TargetId ?? channel; roleFilter = "all"; pendingNexusSearch = term; }
+        if (hit.Route == "Forum") pendingForumSearch = term;
+        page = hit.Route switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", _ => hit.Route };
+        RenderPage();
+        status.Text = $"{hit.Source}: открыт раздел «{NavigationLabel(hit.Route)}»";
+    }
+
     private void BuildNexus()
     {
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -1280,6 +1401,11 @@ public sealed class MainWindow : Window
             var index = channels.ToList().FindIndex(c => c.Slug == channel); box.SelectedIndex = Math.Max(0, index);
             box.SelectionChanged += async (_, _) => { channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); StartNexusEventStream(); };
             await LoadMessages(false);
+            if (pendingNexusSearch is { Length: > 0 } pendingSearch)
+            {
+                pendingNexusSearch = null;
+                await SearchMessages(pendingSearch);
+            }
             StartNexusEventStream();
         }
         catch (Exception ex) { status.Text = "Nexus недоступен: " + Explain(ex); }
@@ -1306,7 +1432,7 @@ public sealed class MainWindow : Window
     private async Task BuildForumAsync()
     {
         Card("ASTAT Forum", "Общие темы, ответы, поиск и подписки связаны с тем же аккаунтом и PostgreSQL, что и сайт.");
-        var query=new TextBox{Width=260,PlaceholderText="Поиск по темам"};var category=new ComboBox{Width=190,PlaceholderText="Все категории"};var results=new StackPanel{Spacing=8};
+        var query=new TextBox{Width=260,PlaceholderText="Поиск по темам",Text=pendingForumSearch??""};pendingForumSearch=null;var category=new ComboBox{Width=190,PlaceholderText="Все категории"};var results=new StackPanel{Spacing=8};
         foreach(var value in new[]{"Все категории","General","OSINT Research","Red Team","Blue Team","Digital Forensics","Programming","Tool Requests","Bug Reports","Showcase"})category.Items.Add(value);category.SelectedIndex=0;
         var toolbar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};toolbar.Children.Add(query);toolbar.Children.Add(category);toolbar.Children.Add(Button("Обновить",async()=>await LoadTopics()));toolbar.Children.Add(Button("Новая тема",async()=>await CreateTopic()));body.Children.Add(toolbar);body.Children.Add(results);
         async Task LoadTopics()

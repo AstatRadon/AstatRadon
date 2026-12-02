@@ -36,6 +36,16 @@ Check(desktopSource.Contains("РАБОЧАЯ СРЕДА", StringComparison.Ordin
       desktopSource.Contains("AutomationProperties.SetName(button, NavigationLabel(item))", StringComparison.Ordinal),
     "Desktop navigation is grouped, searchable, keyboard-accessible, and remembers collapsed state");
 
+Check(desktopSource.Contains("private async Task OpenGlobalSearchAsync()", StringComparison.Ordinal) &&
+      desktopSource.Contains("private async Task<(List<GlobalSearchHit> Hits, List<string> Failures)> SearchGlobalSourcesAsync", StringComparison.Ordinal) &&
+      desktopSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&
+      desktopSource.Contains("api.SearchMessagesAsync(term, channelInfo.Slug, \"all\")", StringComparison.Ordinal) &&
+      desktopSource.Contains("api.GetNewsAsync()", StringComparison.Ordinal) &&
+      desktopSource.Contains("store.SearchNotesAsync(term)", StringComparison.Ordinal) &&
+      desktopSource.Contains("pendingNexusSearch = term", StringComparison.Ordinal) &&
+      desktopSource.Contains("pendingForumSearch = term", StringComparison.Ordinal),
+    "Desktop common search queries authorized server modules and local data, then opens the matching channel or section");
+
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");

@@ -124,9 +124,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NewUserName);
+				OnPropertyChanging(nameof(NewUserName));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NewUserName);
+				OnPropertyChanged(nameof(NewUserName));
 			}
 		}
 	} = "";
@@ -142,9 +142,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NewEmail);
+				OnPropertyChanging(nameof(NewEmail));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NewEmail);
+				OnPropertyChanged(nameof(NewEmail));
 			}
 		}
 	} = "";
@@ -160,9 +160,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<SessionInfo>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedSession);
+				OnPropertyChanging(nameof(SelectedSession));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedSession);
+				OnPropertyChanged(nameof(SelectedSession));
 			}
 		}
 	}
@@ -180,10 +180,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.CanManageRoles);
+				OnPropertyChanging(nameof(CanManageRoles));
 				field = value;
 				OnCanManageRolesChanged(value);
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.CanManageRoles);
+				OnPropertyChanged(nameof(CanManageRoles));
 			}
 		}
 	}
@@ -199,9 +199,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<Visibility>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AdminPanelVisibility);
+				OnPropertyChanging(nameof(AdminPanelVisibility));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AdminPanelVisibility);
+				OnPropertyChanged(nameof(AdminPanelVisibility));
 			}
 		}
 	} = Visibility.Collapsed;
@@ -217,9 +217,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsOwner);
+				OnPropertyChanging(nameof(IsOwner));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsOwner);
+				OnPropertyChanged(nameof(IsOwner));
 			}
 		}
 	}
@@ -235,9 +235,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AdminQuery);
+				OnPropertyChanging(nameof(AdminQuery));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AdminQuery);
+				OnPropertyChanged(nameof(AdminQuery));
 			}
 		}
 	} = "";
@@ -253,9 +253,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AdminNewUserName);
+				OnPropertyChanging(nameof(AdminNewUserName));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AdminNewUserName);
+				OnPropertyChanged(nameof(AdminNewUserName));
 			}
 		}
 	} = "";
@@ -271,9 +271,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AdminModerationReason);
+				OnPropertyChanging(nameof(AdminModerationReason));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AdminModerationReason);
+				OnPropertyChanged(nameof(AdminModerationReason));
 			}
 		}
 	} = "";
@@ -289,9 +289,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<int>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.AdminModerationDurationDays);
+				OnPropertyChanging(nameof(AdminModerationDurationDays));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.AdminModerationDurationDays);
+				OnPropertyChanged(nameof(AdminModerationDurationDays));
 			}
 		}
 	} = 1;
@@ -307,9 +307,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedModerationAction);
+				OnPropertyChanging(nameof(SelectedModerationAction));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedModerationAction);
+				OnPropertyChanged(nameof(SelectedModerationAction));
 			}
 		}
 	} = "warn";
@@ -325,9 +325,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedRole);
+				OnPropertyChanging(nameof(SelectedRole));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedRole);
+				OnPropertyChanged(nameof(SelectedRole));
 			}
 		}
 	} = "Member";
@@ -343,10 +343,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<AdminUserInfo>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedAdminUser);
+				OnPropertyChanging(nameof(SelectedAdminUser));
 				field = value;
 				OnSelectedAdminUserChanged(value);
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedAdminUser);
+				OnPropertyChanged(nameof(SelectedAdminUser));
 			}
 		}
 	}
@@ -388,9 +388,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Status);
+				OnPropertyChanging(nameof(Status));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Status);
+				OnPropertyChanged(nameof(Status));
 			}
 		}
 	} = "Локальные инструменты готовы к работе.";
@@ -406,9 +406,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsBusy);
+				OnPropertyChanging(nameof(IsBusy));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsBusy);
+				OnPropertyChanged(nameof(IsBusy));
 			}
 		}
 	}
@@ -424,9 +424,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ApiUrl);
+				OnPropertyChanging(nameof(ApiUrl));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ApiUrl);
+				OnPropertyChanged(nameof(ApiUrl));
 			}
 		}
 	} = "";
@@ -442,9 +442,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.GithubOwner);
+				OnPropertyChanging(nameof(GithubOwner));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.GithubOwner);
+				OnPropertyChanged(nameof(GithubOwner));
 			}
 		}
 	} = "";
@@ -460,9 +460,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SupportEmail);
+				OnPropertyChanging(nameof(SupportEmail));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SupportEmail);
+				OnPropertyChanged(nameof(SupportEmail));
 			}
 		}
 	} = "";
@@ -478,9 +478,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ShowContext);
+				OnPropertyChanging(nameof(ShowContext));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ShowContext);
+				OnPropertyChanged(nameof(ShowContext));
 			}
 		}
 	} = true;
@@ -496,9 +496,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ReducedMotion);
+				OnPropertyChanging(nameof(ReducedMotion));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ReducedMotion);
+				OnPropertyChanged(nameof(ReducedMotion));
 			}
 		}
 	}
@@ -514,9 +514,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Email);
+				OnPropertyChanging(nameof(Email));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Email);
+				OnPropertyChanged(nameof(Email));
 			}
 		}
 	} = "";
@@ -532,9 +532,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.UserName);
+				OnPropertyChanging(nameof(UserName));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.UserName);
+				OnPropertyChanged(nameof(UserName));
 			}
 		}
 	} = "";
@@ -555,9 +555,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ProfileText);
+				OnPropertyChanging(nameof(ProfileText));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ProfileText);
+				OnPropertyChanged(nameof(ProfileText));
 			}
 		}
 	} = "Войдите, чтобы загрузить данные аккаунта.";
@@ -573,9 +573,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<BitmapImage>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ProfileAvatar);
+				OnPropertyChanging(nameof(ProfileAvatar));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ProfileAvatar);
+				OnPropertyChanged(nameof(ProfileAvatar));
 			}
 		}
 	}
@@ -591,9 +591,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.HasProfileAccount);
+				OnPropertyChanging(nameof(HasProfileAccount));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.HasProfileAccount);
+				OnPropertyChanged(nameof(HasProfileAccount));
 			}
 		}
 	}
@@ -609,9 +609,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ProfileAccountId);
+				OnPropertyChanging(nameof(ProfileAccountId));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ProfileAccountId);
+				OnPropertyChanged(nameof(ProfileAccountId));
 			}
 		}
 	}
@@ -627,10 +627,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsApplicationLocked);
+				OnPropertyChanging(nameof(IsApplicationLocked));
 				field = value;
 				OnIsApplicationLockedChanged(value);
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsApplicationLocked);
+				OnPropertyChanged(nameof(IsApplicationLocked));
 			}
 		}
 	}
@@ -646,9 +646,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<Visibility>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ApplicationLockVisibility);
+				OnPropertyChanging(nameof(ApplicationLockVisibility));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ApplicationLockVisibility);
+				OnPropertyChanged(nameof(ApplicationLockVisibility));
 			}
 		}
 	} = Visibility.Collapsed;
@@ -664,9 +664,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ApplicationLockMessage);
+				OnPropertyChanging(nameof(ApplicationLockMessage));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ApplicationLockMessage);
+				OnPropertyChanged(nameof(ApplicationLockMessage));
 			}
 		}
 	} = "Доступ приостановлен до проверки администрацией.";
@@ -682,9 +682,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.IsMuted);
+				OnPropertyChanging(nameof(IsMuted));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.IsMuted);
+				OnPropertyChanged(nameof(IsMuted));
 			}
 		}
 	}
@@ -700,9 +700,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ModerationWarningText);
+				OnPropertyChanging(nameof(ModerationWarningText));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ModerationWarningText);
+				OnPropertyChanged(nameof(ModerationWarningText));
 			}
 		}
 	} = "";
@@ -718,9 +718,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ProfileRoleName);
+				OnPropertyChanging(nameof(ProfileRoleName));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ProfileRoleName);
+				OnPropertyChanged(nameof(ProfileRoleName));
 			}
 		}
 	} = "";
@@ -736,9 +736,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<Brush>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ProfileRoleBrush);
+				OnPropertyChanging(nameof(ProfileRoleBrush));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ProfileRoleBrush);
+				OnPropertyChanged(nameof(ProfileRoleBrush));
 			}
 		}
 	} = RoleOption.CreateBrush("#94A3B8");
@@ -754,9 +754,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NoteSearch);
+				OnPropertyChanging(nameof(NoteSearch));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NoteSearch);
+				OnPropertyChanged(nameof(NoteSearch));
 			}
 		}
 	} = "";
@@ -772,10 +772,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<Note>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedNote);
+				OnPropertyChanging(nameof(SelectedNote));
 				field = value;
 				OnSelectedNoteChanged(value);
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedNote);
+				OnPropertyChanged(nameof(SelectedNote));
 			}
 		}
 	}
@@ -791,10 +791,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NoteTitle);
+				OnPropertyChanging(nameof(NoteTitle));
 				field = value;
 				OnNoteTitleChanged(value);
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NoteTitle);
+				OnPropertyChanged(nameof(NoteTitle));
 			}
 		}
 	} = "Новая заметка";
@@ -810,10 +810,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NoteContent);
+				OnPropertyChanging(nameof(NoteContent));
 				field = value;
 				OnNoteContentChanged(value);
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NoteContent);
+				OnPropertyChanged(nameof(NoteContent));
 			}
 		}
 	} = "";
@@ -829,10 +829,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NotePinned);
+				OnPropertyChanging(nameof(NotePinned));
 				field = value;
 				OnNotePinnedChanged(value);
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NotePinned);
+				OnPropertyChanged(nameof(NotePinned));
 			}
 		}
 	}
@@ -848,10 +848,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.NoteFavorite);
+				OnPropertyChanging(nameof(NoteFavorite));
 				field = value;
 				OnNoteFavoriteChanged(value);
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.NoteFavorite);
+				OnPropertyChanged(nameof(NoteFavorite));
 			}
 		}
 	}
@@ -867,9 +867,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<int>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.PasswordLength);
+				OnPropertyChanging(nameof(PasswordLength));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.PasswordLength);
+				OnPropertyChanged(nameof(PasswordLength));
 			}
 		}
 	} = 24;
@@ -885,9 +885,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<int>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.PasswordCount);
+				OnPropertyChanging(nameof(PasswordCount));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.PasswordCount);
+				OnPropertyChanged(nameof(PasswordCount));
 			}
 		}
 	} = 1;
@@ -903,9 +903,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Upper);
+				OnPropertyChanging(nameof(Upper));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Upper);
+				OnPropertyChanged(nameof(Upper));
 			}
 		}
 	} = true;
@@ -921,9 +921,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Lower);
+				OnPropertyChanging(nameof(Lower));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Lower);
+				OnPropertyChanged(nameof(Lower));
 			}
 		}
 	} = true;
@@ -939,9 +939,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Digits);
+				OnPropertyChanging(nameof(Digits));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Digits);
+				OnPropertyChanged(nameof(Digits));
 			}
 		}
 	} = true;
@@ -957,9 +957,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Symbols);
+				OnPropertyChanging(nameof(Symbols));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Symbols);
+				OnPropertyChanged(nameof(Symbols));
 			}
 		}
 	} = true;
@@ -975,9 +975,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ExcludeAmbiguous);
+				OnPropertyChanging(nameof(ExcludeAmbiguous));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ExcludeAmbiguous);
+				OnPropertyChanged(nameof(ExcludeAmbiguous));
 			}
 		}
 	} = true;
@@ -993,9 +993,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.Generated);
+				OnPropertyChanging(nameof(Generated));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.Generated);
+				OnPropertyChanged(nameof(Generated));
 			}
 		}
 	} = "";
@@ -1011,9 +1011,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.PackageUrl);
+				OnPropertyChanging(nameof(PackageUrl));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.PackageUrl);
+				OnPropertyChanged(nameof(PackageUrl));
 			}
 		}
 	} = "";
@@ -1029,10 +1029,10 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<ImportedToolPackage>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedImportedPackage);
+				OnPropertyChanging(nameof(SelectedImportedPackage));
 				field = value;
 				OnSelectedImportedPackageChanged(value);
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedImportedPackage);
+				OnPropertyChanged(nameof(SelectedImportedPackage));
 			}
 		}
 	}
@@ -1048,9 +1048,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.LinuxRuntimeStatus);
+				OnPropertyChanging(nameof(LinuxRuntimeStatus));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.LinuxRuntimeStatus);
+				OnPropertyChanged(nameof(LinuxRuntimeStatus));
 			}
 		}
 	} = "Проверьте наличие WSL для запуска Linux-инструментов.";
@@ -1066,9 +1066,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.LinuxAvailable);
+				OnPropertyChanging(nameof(LinuxAvailable));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.LinuxAvailable);
+				OnPropertyChanged(nameof(LinuxAvailable));
 			}
 		}
 	}
@@ -1084,9 +1084,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedLinuxDistro);
+				OnPropertyChanging(nameof(SelectedLinuxDistro));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedLinuxDistro);
+				OnPropertyChanged(nameof(SelectedLinuxDistro));
 			}
 		}
 	}
@@ -1102,9 +1102,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedLinuxEntryFile);
+				OnPropertyChanging(nameof(SelectedLinuxEntryFile));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedLinuxEntryFile);
+				OnPropertyChanged(nameof(SelectedLinuxEntryFile));
 			}
 		}
 	}
@@ -1120,9 +1120,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.SelectedLinuxRuntime);
+				OnPropertyChanging(nameof(SelectedLinuxRuntime));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.SelectedLinuxRuntime);
+				OnPropertyChanged(nameof(SelectedLinuxRuntime));
 			}
 		}
 	} = "python3";
@@ -1138,9 +1138,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<string>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.LinuxToolOutput);
+				OnPropertyChanging(nameof(LinuxToolOutput));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.LinuxToolOutput);
+				OnPropertyChanged(nameof(LinuxToolOutput));
 			}
 		}
 	} = "Вывод выбранного Linux-инструмента появится здесь.";
@@ -1172,9 +1172,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.ListMode);
+				OnPropertyChanging(nameof(ListMode));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.ListMode);
+				OnPropertyChanged(nameof(ListMode));
 			}
 		}
 	}
@@ -1190,9 +1190,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.RememberWindow);
+				OnPropertyChanging(nameof(RememberWindow));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.RememberWindow);
+				OnPropertyChanged(nameof(RememberWindow));
 			}
 		}
 	} = true;
@@ -1208,9 +1208,9 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			if (!EqualityComparer<bool>.Default.Equals(field, value))
 			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.RememberPage);
+				OnPropertyChanging(nameof(RememberPage));
 				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.RememberPage);
+				OnPropertyChanged(nameof(RememberPage));
 			}
 		}
 	} = true;
