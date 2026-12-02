@@ -1,3 +1,10 @@
+## 2026-12-02 · Web Workspace Arsenal discovery · 0.5.0 overhaul
+
+- Fixed duplicate renderer/runner declarations and the pre-catalog render call that stopped Workspace JavaScript before its catalog initialized.
+- Added category and availability filters, a visible result count, safe local favorites/recents parsing, and per-tool help with accurate data-flow guidance. Website and API-served copies are byte-identical.
+- All 35 Website and API-served JavaScript files pass syntax checks; all 8 Website regression scripts pass. Browser smoke loaded all 8 categories and 12 filter controls without console errors.
+- Published the three small Workspace assets atomically at /srv/astatradon/releases/site-20261202-arsenal-catalog-r1/root; previous root /srv/astatradon/releases/site-20261202-arsenal-cards-bridge-r1/root is preserved. Public homepage, Workspace, assets, manifest, and API health return HTTP 200; API remains ready. The API, database, environment, and Nginx were not changed. Signed-in interactions remain unverified.
+
 ## 2026-12-02 · Desktop Arsenal card catalog · 0.5.0 overhaul
 
 - Replaced the visible category and tool selectors with a scrollable Russian category strip and responsive three/two/one-column tool cards. Cards expose localized availability, descriptions, favorites, and data-flow/permission details while reusing the existing ToolEngine execution path.

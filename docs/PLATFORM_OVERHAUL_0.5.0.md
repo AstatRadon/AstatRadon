@@ -377,3 +377,11 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Reopened `AstatRadon-Server-Release-0.5.0-imgdecode5-preparation.zip` (194,828,128 bytes; SHA-256 `0A7FB111FED4CB1FB512FE06642CB2DEAE497A9501D423BF9E6FAC6B2BDE9B4B`) and rehashed its 137 API/Website manifest entries. All sizes and hashes matched; SkiaSharp Linux runtime assets are present; no PDB or secret-like files were found.
 - This verifies the local preparation artifact only. The production API, environment, and database remain unchanged; full API release gates remain open.
+
+
+## 2026-12-02 — Web Workspace Arsenal boot and discovery
+
+- Fixed duplicate renderer/runner declarations and removed an Arsenal render call that ran before the catalog const initialization. The error aborted the remainder of workspace.js.
+- Added category and availability filters, a visible result count, safe parsing for locally stored favorites/recents, and contextual help dialogs that describe each tool purpose, readiness, and data flow.
+- Synchronized Website and API-served Workspace assets. Added regression guards for initialization order, wrapper collisions, filters/help, and byte-for-byte asset parity.
+- node --check website/workspace/workspace.js and all 8 Website regression scripts pass. Published the three Workspace assets as /srv/astatradon/releases/site-20261202-arsenal-catalog-r1/root using a hard-link clone; previous active root /srv/astatradon/releases/site-20261202-arsenal-cards-bridge-r1/root remains intact for rollback. The current symlink was switched atomically. Homepage, Workspace, JS/CSS, download manifest, and API health returned HTTP 200; API health remained ready. Production browser smoke loaded 8 categories and 12 filter buttons with no console errors. API, PostgreSQL, environment, and Nginx configuration were not changed. Signed-in interactions were not exercised.
