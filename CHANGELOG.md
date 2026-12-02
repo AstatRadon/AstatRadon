@@ -1,3 +1,7 @@
+## 2026-12-02 · MFA API reference completion · 0.5.0 overhaul
+
+- Added the current MFA route family and enrollment, confirmation, recovery-code, replay, disable, and session-revocation behavior to `docs/ACCOUNT_API.md`, checked against the server handlers.
+
 ## 2026-12-02 · Authentication documentation comments · 0.5.0 overhaul
 
 - Corrected stale Gateway source comments that described Device Trust as future work. Comments now distinguish memory-only standard sessions from the separate opt-in trusted-device vault.

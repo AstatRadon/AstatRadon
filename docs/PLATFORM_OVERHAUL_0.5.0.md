@@ -351,3 +351,7 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Updated Gateway comments to match current behavior: ordinary sessions remain process-memory-only, while separately enrolled Device Trust credentials use the dedicated protected vault.
 - Comment-only clarification; no runtime behavior changed.
+## 2026-12-02 — MFA API reference completion
+
+- Documented the actual account MFA routes and TOTP setup/confirmation lifecycle, one-time recovery codes, replay rejection, and password-protected disable/session revocation in `docs/ACCOUNT_API.md`.
+- Source-checked against the current ASP.NET route handlers; documentation only.
