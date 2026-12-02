@@ -1,3 +1,7 @@
+## 2026-12-02 · Nullable warning cleanup · 0.5.0 overhaul
+
+- Merged GitHub PR #31 as `578a3adec98931b27e600234cc863c670092396c`. Core and Infrastructure clients now handle nullable parser/JSON results explicitly, avoid stale session use after an empty refresh response, and keep deterministic JSON sorting. The Release rebuild completed with 0 warnings and 0 errors; Desktop Smoke and ServerChecks passed. Website assets and production services were not changed.
+
 ## 2026-12-02 · Owner-only Forum editing · 0.5.0 overhaul
 
 - Merged GitHub PR #29 as `68007d082382d71e6e94c525d2e1ceaf8b1ad139`: authenticated authors can edit their own forum topics and replies; edits are denied for other authors and locked topics. Desktop controls and isolated API regression cases were added. Local website controls are ready, but coordinated production publication is deferred until the accepted API release can include these routes.
