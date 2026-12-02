@@ -269,3 +269,8 @@ Release artifacts:
 - Runtime review found the native WinUI sign-in, registration, and recovery form still used the English `Email` placeholder. The existing Russian-label check covered only the separate Startup Gateway. Updated the native form to `Электронная почта` and added a smoke regression guard.
 - Release solution build succeeded with 0 warnings and 0 errors; all Desktop Smoke checks passed. Candidate package `artifacts/AstatRadon-0.5.0-win-x64-candidate-codex8.zip`: 185,782,926 bytes, SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`; ZIP has 965 entries and no PDB symbols. Website publication is pending.
 
+# 2026-12-02 — Linux image-validation package integrity
+
+- Prepared `AstatRadon-Server-Release-0.5.0-imgdecode5-preparation.zip` (194,828,128 bytes; SHA-256 `0A7FB111FED4CB1FB512FE06642CB2DEAE497A9501D423BF9E6FAC6B2BDE9B4B`) with the Linux x64 API publish, verified Website candidate, release guide, and manifest.
+- Rehashed all 137 manifest-listed API/Website entries in the archive: 0 mismatches. Confirmed SkiaSharp Linux native runtime is present and the archive contains no PDB or secret-like files. Verified the package carries 15 Desktop download parts and the current website manifest. This is a local preparation artifact; production API remains unchanged and is not approved for deployment.
+
