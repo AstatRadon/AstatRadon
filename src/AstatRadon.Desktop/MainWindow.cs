@@ -3237,7 +3237,11 @@ try {
         };
         button.PointerEntered += (_, _) => button.Background = Brush("#242A35");
         button.PointerExited += (_, _) => button.Background = Brush(baseColor);
-        button.Click += (_, _) => action();
+        button.Click += (_, _) =>
+        {
+            try { action(); }
+            catch (Exception ex) { status.Text = "Операция не выполнена: " + Explain(ex); }
+        };
         return button;
     }
     private Button Button(string text, Func<Task> action) { var b = Button(text, () => { _ = Run(action); }); return b; }

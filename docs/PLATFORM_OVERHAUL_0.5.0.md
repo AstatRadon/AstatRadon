@@ -5,7 +5,7 @@ Total output lines: 277
 
 ## 2026-12-02 — Desktop async error visibility
 
-- The shared asynchronous button wrapper now places unexpected operation errors in the Russian status bar instead of swallowing exceptions. Desktop Smoke checks the source contract.
+- Shared synchronous and asynchronous button handlers now place unexpected operation errors in the Russian status bar instead of swallowing exceptions. Desktop Smoke checks both paths.
 - The isolated Desktop Release build completed with 0 warnings/errors and Desktop Smoke passed. Build output went to a separate directory because a Desktop process still held the earlier executable open.
 
 ## 2026-12-02 — Desktop Arsenal localization

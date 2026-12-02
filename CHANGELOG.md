@@ -1,6 +1,6 @@
 ## 2026-12-02 · Desktop operation error visibility · 0.5.0 overhaul
 
-- The shared asynchronous button handler now reports operation exceptions in the Desktop status bar instead of silently swallowing them. The smoke suite guards this behavior.
+- Shared synchronous and asynchronous button handlers now report operation exceptions in the Desktop status bar instead of silently swallowing them. The smoke suite guards both paths.
 - The isolated Desktop Release build and complete Desktop Smoke suite passed with 0 warnings/errors. The active application was left running and its output file was not overwritten.
 
 ## 2026-12-02 · Desktop Arsenal Russian catalog · 0.5.0 overhaul
