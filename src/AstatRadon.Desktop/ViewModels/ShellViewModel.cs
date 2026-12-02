@@ -504,24 +504,6 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	}
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	[ExcludeFromCodeCoverage]
-	public bool RememberMe
-	{
-		get
-		{
-			return field;
-		}
-		set
-		{
-			if (!EqualityComparer<bool>.Default.Equals(field, value))
-			{
-				OnPropertyChanging(__KnownINotifyPropertyChangingArgs.RememberMe);
-				field = value;
-				OnPropertyChanged(__KnownINotifyPropertyChangedArgs.RememberMe);
-			}
-		}
-	} = true;
-	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
-	[ExcludeFromCodeCoverage]
 	public string Email
 	{
 		get
@@ -1358,7 +1340,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			{
 				try
 				{
-					await vault.SaveAsync(RememberMe ? account.Session : null);
+					await vault.SaveAsync(null);
 				}
 				finally
 				{
@@ -1575,7 +1557,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		}
 		finally
 		{
-			await vault.SaveAsync(RememberMe ? account.Session : null);
+			await vault.SaveAsync(null);
 			accountGate.Release();
 		}
 	}
@@ -1590,7 +1572,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 				throw new ArgumentException("Введите пароль.");
 			}
 			await account.LoginAsync(new LoginRequest(Email, password));
-			await vault.SaveAsync(RememberMe ? account.Session : null);
+			await vault.SaveAsync(null);
 			await LoadProfile();
 		}, "Проверка пройдена, доступ восстановлен.");
 	}
@@ -1723,8 +1705,12 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		});
 	}
 
-	public async Task RestoreAccountAsync()
+	public async Task RestoreAccountAsync(SessionResponse? startupSession = null)
 	{
+		// Persistent refresh-token sign-in is disabled until cryptographic Device Trust is implemented.
+		// Always discard sessions written by older builds before showing the Gateway.
+		account.Restore(null);
+		await vault.SaveAsync(null);
 		if (ApiUrl.Length <= 0)
 		{
 			return;
@@ -1732,13 +1718,11 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		await AccountAction(async () =>
 		{
 			account.Configure(ApiUrl);
-			AccountClient accountClient = account;
-			accountClient.Restore(await vault.LoadAsync());
-			if ((object)account.Session != null)
+			account.Restore(startupSession);
+			if (startupSession is not null)
 			{
-				RememberMe = true;
-				await account.RefreshAsync();
-				await vault.SaveAsync(account.Session);
+				if (startupSession.ExpiresAt <= DateTimeOffset.UtcNow)
+					throw new InvalidOperationException("Сессия входа истекла. Войдите ещё раз.");
 				await LoadProfile();
 			}
 		});
@@ -1817,7 +1801,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 				throw new ArgumentException("Введите пароль.");
 			}
 			await account.LoginAsync(new LoginRequest(Email, password));
-			await vault.SaveAsync(RememberMe ? account.Session : null);
+			await vault.SaveAsync(null);
 			await LoadProfile();
 		}, "Вход выполнен.");
 	}
@@ -1889,10 +1873,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		ProfileText = $"{p.UserName}\n{p.Email}\nТариф: {p.Plan}\nПочта подтверждена\nДата регистрации: {p.CreatedAt:d}";
 		IsApplicationLocked = false;
 		await store.SetSettingAsync("accountModerationLock", "false");
-		if (RememberMe)
-		{
-			await vault.SaveAsync(account.Session);
-		}
+		await vault.SaveAsync(null);
 	}
 	private Task LogoutAsync()
 	{

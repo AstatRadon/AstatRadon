@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using System.Diagnostics;
@@ -145,11 +146,48 @@ public sealed class MainWindow : Window
                 await localStore.SetSettingAsync("api", vm.ApiUrl);
             }
             account.Configure(vm.ApiUrl);
-            await vm.RestoreAccountAsync();
-            status.Text = vm.HasProfileAccount ? "Сессия приложения загружена" : "Войдите в аккаунт ASTAT Gateway";
+            SessionResponse? startupSession = null;
+            string? handoffError = null;
+            try { startupSession = await ReadStartupSessionAsync(); }
+            catch (Exception ex) { handoffError = "Не удалось получить сессию запуска: " + Safe(ex.Message); }
+            await vm.RestoreAccountAsync(startupSession);
+            if (vm.HasProfileAccount) status.Text = "Сессия приложения загружена";
+            else status.Text = handoffError ?? "Войдите в аккаунт ASTAT Gateway";
         }
         catch (Exception ex) { status.Text = "Локальная инициализация: " + Safe(ex.Message); }
         RenderPage();
+    }
+
+    private static async Task<SessionResponse?> ReadStartupSessionAsync()
+    {
+        string[] args = Environment.GetCommandLineArgs();
+        int option = Array.IndexOf(args, "--astat-session-pipe");
+        if (option < 0 || option + 1 >= args.Length) return null;
+        string pipeName = args[option + 1];
+        if (!pipeName.StartsWith("AstatRadon-", StringComparison.Ordinal) ||
+            !Guid.TryParseExact(pipeName["AstatRadon-".Length..], "N", out _))
+            throw new InvalidDataException("Некорректный канал запуска.");
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.In,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await pipe.ConnectAsync(timeout.Token);
+        byte[] prefix = new byte[sizeof(int)];
+        await pipe.ReadExactlyAsync(prefix, timeout.Token);
+        int length = BitConverter.ToInt32(prefix);
+        CryptographicOperations.ZeroMemory(prefix);
+        if (length is < 1 or > 16_384) throw new InvalidDataException("Недопустимый размер сессии запуска.");
+
+        byte[] payload = new byte[length];
+        try
+        {
+            await pipe.ReadExactlyAsync(payload, timeout.Token);
+            SessionResponse? session = JsonSerializer.Deserialize<SessionResponse>(payload);
+            if (session is null || session.ExpiresAt <= DateTimeOffset.UtcNow)
+                throw new InvalidDataException("Сессия запуска истекла или повреждена.");
+            return session;
+        }
+        finally { CryptographicOperations.ZeroMemory(payload); }
     }
 
     private void RenderPage()

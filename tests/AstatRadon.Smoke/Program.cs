@@ -1,3 +1,4 @@
+using AstatRadon.Application.Authentication;
 using AstatRadon.Application.Tools;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
@@ -22,6 +23,37 @@ Check(desktopSource.Contains("Prompt(\"Официальный email поддер
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
+
+var staleSession = new SessionResponse("old-access", "old-refresh", DateTimeOffset.UtcNow.AddDays(1));
+var sessionVault = new SmokeSessionVault { Stored = staleSession };
+var accountGateway = new SmokeAccountGateway();
+var gateway = new GatewayViewModel(accountGateway, sessionVault);
+await gateway.RequireInteractiveSignInAsync();
+Check(sessionVault.LoadCount == 0 && sessionVault.Stored is null && accountGateway.Session is null && !gateway.IsAuthenticated,
+    "Gateway discards saved sessions and requires interactive sign-in");
+
+gateway.Email = "user@example.com";
+await gateway.LoginAsync("Valid-password-123!");
+Check(gateway.IsAuthenticated && sessionVault.Stored is null,
+    "Gateway keeps authenticated session in memory only");
+
+var shellSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "ViewModels", "ShellViewModel.cs"));
+Check(!shellSource.Contains("vault.LoadAsync()", StringComparison.Ordinal) &&
+      !shellSource.Contains("vault.SaveAsync(account.Session)", StringComparison.Ordinal) &&
+      shellSource.Contains("public async Task RestoreAccountAsync(SessionResponse? startupSession = null)", StringComparison.Ordinal),
+    "Desktop startup cannot restore a persistent refresh token");
+
+var startupSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Startup.cs"));
+var gatewaySource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Gateway.cs"));
+Check(startupSource.Contains("PipeOptions.CurrentUserOnly", StringComparison.Ordinal) &&
+      startupSource.Contains("--astat-session-pipe", StringComparison.Ordinal) &&
+      startupSource.Contains("pendingStartupSession = null", StringComparison.Ordinal) &&
+      !gatewaySource.Contains("GatewaySessionVault", StringComparison.Ordinal) &&
+      gatewaySource.Contains("File.Delete(SessionPath)", StringComparison.Ordinal),
+    "Startup transfers the authenticated session once over a local pipe and removes legacy disk sessions");
 
 var model = new ToolViewModel
 {
@@ -51,4 +83,29 @@ finally
 {
     Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
     directory.Delete(recursive: true);
+}
+
+sealed class SmokeAccountGateway : IAccountGateway
+{
+    public SessionResponse? Session { get; private set; }
+    public void Restore(SessionResponse? session) => Session = session;
+    public Task RegisterAsync(RegisterRequest request, CancellationToken ct = default) => Task.CompletedTask;
+    public Task LoginAsync(LoginRequest request, CancellationToken ct = default)
+    {
+        Session = new SessionResponse("in-memory-access", "in-memory-refresh", DateTimeOffset.UtcNow.AddHours(1));
+        return Task.CompletedTask;
+    }
+    public Task LogoutAsync(CancellationToken ct = default) { Session = null; return Task.CompletedTask; }
+    public Task RequestResetAsync(string email, CancellationToken ct = default) => Task.CompletedTask;
+    public Task ResendAsync(string email, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<ProfileResponse> ProfileAsync(CancellationToken ct = default) => Task.FromResult(
+        new ProfileResponse("smoke", "smoke-user", "user@example.com", true, "Free", DateTimeOffset.UtcNow));
+}
+
+sealed class SmokeSessionVault : ISessionVault
+{
+    public SessionResponse? Stored { get; set; }
+    public int LoadCount { get; private set; }
+    public Task<SessionResponse?> LoadAsync() { LoadCount++; return Task.FromResult(Stored); }
+    public Task SaveAsync(SessionResponse? session) { Stored = session; return Task.CompletedTask; }
 }

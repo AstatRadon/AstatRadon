@@ -1,3 +1,9 @@
+## 2026-12-02 · Interactive sign-in session handoff · 0.5.0 overhaul
+
+- Disabled persistent session restoration in Desktop and Startup; a fresh sign-in is required on each application launch. After a successful Startup Gateway login, the session is passed once to Desktop over a random Windows named pipe restricted to the current user, validated for expiry, and kept in memory only. Legacy `session.dat` is removed; refresh tokens are not written for automatic sign-in.
+- Restored valid Desktop icon and Academy/intelligence asset paths so the packaged client can build from the current repository layout. Desktop and Startup Release builds succeeded; Desktop Smoke passed. Desktop has 522 existing compiler warnings; Startup has two nullable warnings.
+- No website files changed in this phase, and no production services were modified.
+
 ## 2026-12-02 · Nullable warning cleanup · 0.5.0 overhaul
 
 - Merged GitHub PR #31 as `578a3adec98931b27e600234cc863c670092396c`. Core and Infrastructure clients now handle nullable parser/JSON results explicitly, avoid stale session use after an empty refresh response, and keep deterministic JSON sorting. The Release rebuild completed with 0 warnings and 0 errors; Desktop Smoke and ServerChecks passed. Website assets and production services were not changed.

@@ -1,7 +1,5 @@
 using System.Drawing;
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text.Json;
 using System.Windows.Forms;
 using System.Net.Http;
 using AstatRadon.Core.Models;
@@ -365,7 +363,7 @@ internal sealed partial class Startup
                 await account.LoginAsync(new LoginRequest(email, password));
                 var result = await account.ProfileAsync();
                 if (!result.EmailConfirmed) throw new InvalidOperationException("Сначала подтвердите адрес по ссылке из письма.");
-                await SaveGatewaySessionAsync(account.Session!);
+                pendingStartupSession = account.Session ?? throw new InvalidOperationException("Сервер не вернул сессию.");
                 return result;
             });
             loginPassword.Clear();
@@ -443,32 +441,12 @@ internal sealed partial class Startup
 
     private async Task<bool> TryRestoreGatewaySessionAsync()
     {
-        if (!File.Exists(SessionPath)) return false;
-        try
-        {
-            var vault = new GatewaySessionVault();
-            SessionResponse? session = await vault.LoadAsync();
-            if (session is null) return false;
-            AccountClient account = await CreateAccountClientAsync();
-            account.Restore(session);
-            await account.RefreshAsync();
-            var profile = await account.ProfileAsync();
-            if (!profile.EmailConfirmed || account.Session is null) return false;
-            await vault.SaveAsync(account.Session);
-            return true;
-        }
-        catch
-        {
-            try { File.Delete(SessionPath); } catch { }
-            return false;
-        }
-    }
-
-    private async Task SaveGatewaySessionAsync(SessionResponse session)
-    {
-        var vault = new GatewaySessionVault();
-        await vault.SaveAsync(session);
-        await gatewayStore.SetSettingAsync("api", PublicApi.TrimEnd('/'));
+        // Device Trust is not implemented yet; discard legacy disk sessions and require a fresh login.
+        try { if (File.Exists(SessionPath)) File.Delete(SessionPath); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        await Task.CompletedTask;
+        return false;
     }
 
     private static string ExplainGatewayError(Exception exception)
@@ -511,38 +489,4 @@ internal sealed partial class Startup
         catch (UnauthorizedAccessException) { }
     }
 
-    private sealed class GatewaySessionVault
-    {
-        private readonly string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "session.dat");
-
-        public async Task<SessionResponse?> LoadAsync()
-        {
-            if (!File.Exists(path)) return null;
-            byte[] cipher = await File.ReadAllBytesAsync(path);
-            byte[] plain;
-            try { plain = ProtectedData.Unprotect(cipher, null, DataProtectionScope.CurrentUser); }
-            finally { CryptographicOperations.ZeroMemory(cipher); }
-            try { return JsonSerializer.Deserialize<SessionResponse>(plain); }
-            finally { CryptographicOperations.ZeroMemory(plain); }
-        }
-
-        public async Task SaveAsync(SessionResponse? session)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            if (session is null) { File.Delete(path); return; }
-            byte[] plain = JsonSerializer.SerializeToUtf8Bytes(session);
-            try
-            {
-                byte[] cipher = ProtectedData.Protect(plain, null, DataProtectionScope.CurrentUser);
-                try
-                {
-                    string temporary = path + ".tmp";
-                    await File.WriteAllBytesAsync(temporary, cipher);
-                    File.Move(temporary, path, overwrite: true);
-                }
-                finally { CryptographicOperations.ZeroMemory(cipher); }
-            }
-            finally { CryptographicOperations.ZeroMemory(plain); }
-        }
-    }
 }

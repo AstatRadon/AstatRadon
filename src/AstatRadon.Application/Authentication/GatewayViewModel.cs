@@ -17,7 +17,6 @@ public sealed partial class GatewayViewModel : ObservableObject
 
     [ObservableProperty] private string userName = "";
     [ObservableProperty] private string email = "";
-    [ObservableProperty] private bool rememberMe = true;
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private bool isAuthenticated;
     [ObservableProperty] private string status = "Войдите или создайте аккаунт.";
@@ -30,29 +29,16 @@ public sealed partial class GatewayViewModel : ObservableObject
         this.vault = vault ?? throw new ArgumentNullException(nameof(vault));
     }
 
-    public async Task RestoreRememberedSessionAsync(CancellationToken ct = default)
+    public async Task RequireInteractiveSignInAsync(CancellationToken ct = default)
     {
         await RunAsync(async () =>
         {
-            SessionResponse? saved = await vault.LoadAsync();
-            if (saved is null)
-            {
-                account.Restore(null);
-                return;
-            }
-
-            account.Restore(saved);
-            try
-            {
-                await CompleteSignInAsync(ct);
-                Status = "Сессия восстановлена.";
-            }
-            catch
-            {
-                account.Restore(null);
-                await vault.SaveAsync(null);
-                throw;
-            }
+            // Until cryptographic Device Trust exists, saved refresh tokens must never
+            // restore an authenticated account at process startup.
+            account.Restore(null);
+            await vault.SaveAsync(null);
+            IsAuthenticated = false;
+            Profile = null;
         }, ct);
     }
 
@@ -111,7 +97,9 @@ public sealed partial class GatewayViewModel : ObservableObject
         Email = Profile.Email;
         UserName = Profile.UserName;
         IsAuthenticated = true;
-        await vault.SaveAsync(RememberMe ? account.Session : null);
+        // Session tokens remain in memory for this process only. Persistent sign-in
+        // will be enabled only through the Device Trust flow.
+        await vault.SaveAsync(null);
     }
 
     private async Task RunAsync(Func<Task> action, CancellationToken ct)
