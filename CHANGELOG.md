@@ -1,3 +1,8 @@
+## 2026-12-02 · Website release candidate builder repair · 0.5.0 overhaul
+
+- Corrected the candidate builder to package the tracked `website/` source, tolerate an absent optional `sites/astatradon/dist` snapshot, and write release-version/manifest changes only into the generated candidate. The integration check built a candidate with a matching SHA-256 manifest and four chunks while confirming the source page and source download directory were unchanged.
+- No production deployment was performed.
+
 ## 2026-12-02 · Shared Desktop card and button styling · 0.5.0 overhaul
 
 - Updated shared card surfaces with a subtle border and rounded corners. Shared action buttons now have a consistent minimum height, rounded shape, and pointer hover feedback while retaining the platform keyboard focus behavior.

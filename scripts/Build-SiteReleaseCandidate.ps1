@@ -4,21 +4,20 @@ $root=Split-Path $PSScriptRoot
 $archivePath=Join-Path $root $Archive
 if(!(Test-Path -LiteralPath $archivePath)){throw "Portable archive not found: $archivePath"}
 $site=Join-Path $root 'sites/astatradon'
-$source=Join-Path $site 'src'
+$source=Join-Path $root 'website'
 $existing=Join-Path $site 'dist'
 $candidate=Join-Path $root "artifacts/site-release-candidate-$Version"
 if(Test-Path -LiteralPath $candidate){if(!$Force){throw "Candidate already exists: $candidate. Pass -Force to replace this generated candidate."};$artifacts=(Resolve-Path (Join-Path $root 'artifacts')).Path;$resolved=(Resolve-Path -LiteralPath $candidate).Path;if(!$resolved.StartsWith($artifacts+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Refusing to remove a path outside artifacts.'};Remove-Item -LiteralPath $resolved -Recurse -Force}
 New-Item -ItemType Directory -Path $candidate -Force|Out-Null
-# Preserve existing Control Center, Community, download assets, and other locally maintained static files.
-Get-ChildItem -LiteralPath $existing -Force|Copy-Item -Destination $candidate -Recurse -Force
-# Overlay the version-controlled site source without deleting preserved local routes.
+# Preserve locally maintained routes and generated content when a deployment snapshot is present.
+if(Test-Path -LiteralPath $existing){Get-ChildItem -LiteralPath $existing -Force|Copy-Item -Destination $candidate -Recurse -Force}
+# Overlay the version-controlled website source without deleting preserved local routes.
 Get-ChildItem -LiteralPath $source -Force|Copy-Item -Destination $candidate -Recurse -Force
 $sourceIndex=Join-Path $source 'index.html'
 $html=Get-Content -LiteralPath $sourceIndex -Raw
 $html=[regex]::Replace($html,'Windows x64 · [0-9.]+ · Beta','Windows x64 · '+$Version+' · Beta')
 $html=[regex]::Replace($html,'WINDOWS x64 · [0-9.]+ · BETA','WINDOWS x64 · '+$Version+' · BETA')
 $html=[regex]::Replace($html,'Beta-сборка [0-9.]+ для раннего ознакомления\. Перед установкой сохраните данные и сверяйте SHA-256 скачанного архива\.',('Beta-сборка '+$Version+' для раннего ознакомления. Перед установкой сохраните данные и сверяйте SHA-256 скачанного архива.'))
-Set-Content -LiteralPath $sourceIndex -Value $html -NoNewline -Encoding utf8
 Set-Content -LiteralPath (Join-Path $candidate 'index.html') -Value $html -NoNewline -Encoding utf8
 $download=Join-Path $candidate 'download'
 New-Item -ItemType Directory -Path $download -Force|Out-Null
@@ -29,7 +28,6 @@ $parts=[System.Collections.Generic.List[string]]::new()
 $input=[IO.File]::OpenRead($archivePath)
 try{$i=0;while($input.Position -lt $input.Length){$name="part-$i.bin";$parts.Add($name);$output=[IO.File]::Create((Join-Path $download $name));try{$buffer=New-Object byte[] 1048576;$remaining=[Math]::Min([long]$ChunkSize,$input.Length-$input.Position);while($remaining -gt 0){$read=$input.Read($buffer,0,[int][Math]::Min($buffer.Length,$remaining));if($read -le 0){throw 'Archive ended unexpectedly.'};$output.Write($buffer,0,$read);$remaining-=$read}}finally{$output.Dispose()};$i++}}finally{$input.Dispose()}
 $manifest=[ordered]@{version=$Version;channel='Beta';name=$file.Name;size=$file.Length;sha256=$hash;parts=$parts}|ConvertTo-Json -Depth 4
-Set-Content -LiteralPath (Join-Path $source 'download/release.json') -Value $manifest -Encoding utf8
 Set-Content -LiteralPath (Join-Path $download 'release.json') -Value $manifest -Encoding utf8
 $candidateArchive=Join-Path $root "artifacts/AstatRadon-Website-$Version-candidate.zip"
 Compress-Archive -Path (Join-Path $candidate '*') -DestinationPath $candidateArchive -CompressionLevel Optimal -Force
