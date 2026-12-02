@@ -124,6 +124,14 @@ internal static class CommunityEndpoints
             if(request.Title?.Trim().Length is <4 or >140||request.Body?.Trim().Length is <1 or >12000||!ForumCategories.Contains(request.Category,StringComparer.Ordinal)||tags.Length>8||tags.Any(x=>x.Length>24||x.Any(c=>!char.IsLetterOrDigit(c)&&c is not '_' and not '-')))return Results.BadRequest();
             await using var cmd=db.CreateCommand("INSERT INTO astatradon.forum_topics(author,category,title,body,tags) VALUES($1,$2,$3,$4,$5) RETURNING id");cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Category);cmd.Parameters.AddWithValue(request.Title!.Trim());cmd.Parameters.AddWithValue(request.Body!.Trim());cmd.Parameters.AddWithValue(tags);var id=(long)(await cmd.ExecuteScalarAsync(ct))!;return Results.Created($"/forum/topics/{id}",new{id});
         });
+        app.MapPut("/forum/topics/{id:long}",async(HttpContext ctx,long id,ForumTopicRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            var tags=(request.Tags??[]).Select(x=>(x??"").Trim()).Where(x=>x.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).Take(9).ToArray();
+            if(request.Title?.Trim().Length is <4 or >140||request.Body?.Trim().Length is <1 or >12000||!ForumCategories.Contains(request.Category,StringComparer.Ordinal)||tags.Length>8||tags.Any(x=>x.Length>24||x.Any(c=>!char.IsLetterOrDigit(c)&&c is not '_' and not '-')))return Results.BadRequest();
+            await using var cmd=db.CreateCommand("UPDATE astatradon.forum_topics SET category=$3,title=$4,body=$5,tags=$6,updated_at=now() WHERE id=$1 AND author=$2 AND deleted_at IS NULL AND NOT locked RETURNING id");cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Category);cmd.Parameters.AddWithValue(request.Title!.Trim());cmd.Parameters.AddWithValue(request.Body!.Trim());cmd.Parameters.AddWithValue(tags);
+            return await cmd.ExecuteScalarAsync(ct) is null?Results.NotFound():Results.NoContent();
+        });
         app.MapPut("/forum/topics/{id:long}/vote",async(HttpContext ctx,long id,ForumVoteRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
@@ -178,6 +186,13 @@ internal static class CommunityEndpoints
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(request.Body?.Trim().Length is <1 or >8000)return Results.BadRequest();
             await using var cmd=db.CreateCommand("INSERT INTO astatradon.forum_posts(topic,author,body) SELECT t.id,$2,$3 FROM astatradon.forum_topics t WHERE t.id=$1 AND t.deleted_at IS NULL AND NOT t.locked RETURNING id");cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Body!.Trim());var newId=await cmd.ExecuteScalarAsync(ct);if(newId is null)return Results.Conflict();await using var touch=db.CreateCommand("UPDATE astatradon.forum_topics SET updated_at=now() WHERE id=$1");touch.Parameters.AddWithValue(id);await touch.ExecuteNonQueryAsync(ct);return Results.Created($"/forum/topics/{id}/posts",new{id=Convert.ToInt64(newId)});
+        });
+        app.MapPut("/forum/topics/{id:long}/posts/{postId:long}",async(HttpContext ctx,long id,long postId,ForumPostRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(request.Body?.Trim().Length is <1 or >8000)return Results.BadRequest();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            await using(var update=connection.CreateCommand()){update.Transaction=tx;update.CommandText="UPDATE astatradon.forum_posts p SET body=$4,edited_at=now() FROM astatradon.forum_topics t WHERE p.id=$1 AND p.topic=$2 AND p.author=$3 AND p.topic=t.id AND p.deleted_at IS NULL AND t.deleted_at IS NULL AND NOT t.locked RETURNING p.id";update.Parameters.AddWithValue(postId);update.Parameters.AddWithValue(id);update.Parameters.AddWithValue(actor.Value.Id);update.Parameters.AddWithValue(request.Body!.Trim());if(await update.ExecuteScalarAsync(ct) is null)return Results.NotFound();}
+            await using(var touch=connection.CreateCommand()){touch.Transaction=tx;touch.CommandText="UPDATE astatradon.forum_topics SET updated_at=now() WHERE id=$1";touch.Parameters.AddWithValue(id);await touch.ExecuteNonQueryAsync(ct);}await tx.CommitAsync(ct);return Results.NoContent();
         });
         app.MapPut("/forum/topics/{id:long}/subscription",async(HttpContext ctx,long id,ForumSubscriptionRequest request,CancellationToken ct)=>
         {
