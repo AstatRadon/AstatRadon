@@ -1,13 +1,19 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[string]$LauncherVersion='auth-root-20261129-01',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='')
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[string]$LauncherVersion='overhaul-20261202-r7',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='',[string]$ArtifactRoot='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
-$package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon"
+$repoArtifactsRoot=(Resolve-Path -LiteralPath (Join-Path $root 'artifacts')).Path
+$artifactsRoot=if([string]::IsNullOrWhiteSpace($ArtifactRoot)){$repoArtifactsRoot}else{[IO.Path]::GetFullPath($ArtifactRoot)}
+New-Item -ItemType Directory -Path $artifactsRoot -Force | Out-Null
+$buildArtifactsRoot=Join-Path $artifactsRoot ".build-$Version-$BuildLabel"
+if(Test-Path -LiteralPath $buildArtifactsRoot){throw "Build artifacts already exist: $buildArtifactsRoot"}
+New-Item -ItemType Directory -Path $buildArtifactsRoot | Out-Null
+$package=Join-Path $artifactsRoot "portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon"
 if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
 New-Item -ItemType Directory -Path $package -Force | Out-Null
 $desktopTarget=Join-Path $package 'artifacts/owner-profile/desktop'
 New-Item -ItemType Directory -Path $desktopTarget -Force | Out-Null
 $assemblyVersion="$Version.0"
-dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 --self-contained true -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
+dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 --self-contained true --artifacts-path $buildArtifactsRoot -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
 if($LASTEXITCODE){throw 'Native WinUI desktop publish failed.'}
 $startupRoot=Join-Path $root 'artifacts/startup'
 New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe') -Force | Out-Null
@@ -53,9 +59,8 @@ AstatRadon $Version · Intelligence Desktop
 
 Чтобы обновиться, распакуйте новый архив в отдельную папку и запустите AstatRadon.exe.
 "@ | Set-Content -LiteralPath (Join-Path $package 'README-START.txt') -Encoding utf8
-$artifactsRoot=(Resolve-Path -LiteralPath (Join-Path $root 'artifacts')).Path
 $archive=if([string]::IsNullOrWhiteSpace($OutputArchive)){Join-Path $artifactsRoot "AstatRadon-$Version-win-x64.zip"}elseif([IO.Path]::IsPathRooted($OutputArchive)){[IO.Path]::GetFullPath($OutputArchive)}else{[IO.Path]::GetFullPath((Join-Path $root $OutputArchive))}
-if(!$archive.StartsWith($artifactsRoot+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Portable archive output must stay inside artifacts.'}
+if(!$archive.StartsWith($artifactsRoot.TrimEnd([IO.Path]::DirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Portable archive output must stay inside the artifact root.'}
 if(Test-Path -LiteralPath $archive){throw "Portable archive output already exists: $archive"}
 Compress-Archive -Path (Join-Path $package '*') -DestinationPath $archive -CompressionLevel Optimal -Force
 Add-Type -AssemblyName System.IO.Compression.FileSystem
