@@ -154,6 +154,12 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<ProgressionDto> GetProgressionAsync(CancellationToken ct = default) =>
         GetAsync<ProgressionDto>("account/progression", ct);
 
+    public Task<AchievementEvaluationDto> EvaluateAchievementsAsync(CancellationToken ct = default) =>
+        PostAsync<AchievementEvaluationDto>("account/achievements/evaluate", new { }, ct);
+
+    public Task<IReadOnlyList<AchievementProgressDto>> GetAchievementProgressAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<AchievementProgressDto>>("account/achievements/progress", ct);
+
     public Task<JsonElement> GetAcademyCatalogAsync(CancellationToken ct = default) =>
         GetAsync<JsonElement>("academy/catalog", ct);
 
@@ -219,6 +225,8 @@ public sealed record SupportMessageDto(long Id,string Body,DateTimeOffset Create
 public sealed record CreatedSupportAttachmentDto(long Id,string FileName,int Size,string Sha256);
 public sealed record ProgressionDto(long Xp,int Level,IReadOnlyList<AchievementDto> Achievements,IReadOnlyList<CourseCompletionDto> Completions,string Rank="Recruit",long XpToNextLevel=100,IReadOnlyList<string>? CtfCompletions=null);
 public sealed record AchievementDto(string Code,string Title,string Description,string Rarity,DateTimeOffset EarnedAt);
+public sealed record AchievementEvaluationDto(IReadOnlyList<string> Awarded,DateTimeOffset CheckedAt);
+public sealed record AchievementProgressDto(string Code,string Title,string Description,string Category,string Rarity,string Icon,string? Criteria,string Scope,bool Manual,bool Hidden,bool Limited,bool Available,bool Earned,DateTimeOffset? EarnedAt,long? Progress,long? Target,int? Percent);
 public sealed record CourseCompletionDto(string CourseId,int Score,DateTimeOffset CompletedAt);
 public sealed record CourseCompletionResultDto(bool AlreadyCompleted,int XpAdded,long? Xp,int? Level,string[]? NewAchievements,string? Rank=null,int? XpToNextLevel=null);
 public sealed record AcademyQuizCheckDto(bool Correct);

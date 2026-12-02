@@ -1,3 +1,11 @@
+## 2026-12-02 · Server-verified achievement catalog · 0.5.0 overhaul
+
+- Replaced the 10-entry achievement placeholder with 67 catalog entries across seven rarity tiers. Server-computed conditions now cover account tenure, XP milestones, nine Academy courses, three CTF labs and difficulty levels, helpful forum votes, profile completeness, seasonal XP, and combined Academy/CTF completion. Local Workspace, Arsenal, and Investigations activity remains device-local and is not presented as server-verified progress.
+- Added authenticated progress and idempotent evaluation endpoints. Hidden awards use opaque identifiers and masked metadata until earned; manual awards remain Owner-only, require a reason, and are written to Audit Logs. The admin award selector now exposes every supported manual award except Founder, which remains system-assigned.
+- Updated the public catalog and profile pages to render all seven rarities, progress, availability windows, localized labels, earned dates, and up to 100 badges. The Desktop achievement view now uses localized rarity names.
+- Release solution build succeeded with 0 warnings and 0 errors. Desktop Smoke and ServerChecks passed; all eight Website regression scripts and JavaScript syntax checks passed. The isolated achievement/API/PostgreSQL test passed with 67 catalog entries and 44 server-verified fixture awards; it also checked hidden metadata masking, authentication, manual-award progress boundaries, earned dates, and idempotent evaluation.
+- The broader legacy Community API integration script currently reaches an unrelated missing `/account/security/login-history` route and returns 404; this branch also lacks the required Device Trust endpoints. Those security requirements remain open. No production API or database was changed as part of this catalog work.
+
 ## 2026-12-02 · Username Research opt-in search links · 0.5.0 overhaul
 
 - Replaced the Workspace `Username Research` placeholder with bounded, manually opened GitHub, GitLab, and Reddit user-search links. No profile lookup is performed by AstatRadon; the entered query is sent to a provider only if the user opens that link. New tabs use `noopener noreferrer`.
