@@ -17,6 +17,7 @@ using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -39,7 +40,15 @@ public sealed class MainWindow : Window
     private static DateTimeOffset lastAbuseChRequest = DateTimeOffset.MinValue;
     private static readonly SemaphoreSlim SourceVerificationGate = new(1, 1);
     private static DateTimeOffset lastSourceVerification = DateTimeOffset.MinValue;
-    private static readonly string[] Nav = ["Workspace", "Arsenal", "Investigations", "Intelligence Map", "Nexus", "Forum", "Dispatch", "Identity", "Academy", "Achievements", "Releases", "Roadmap", "System Status", "Plans", "Support", "GitHub", "Settings", "Moderation"];
+    private static readonly (string Title, string[] Items)[] NavGroups =
+    [
+        ("РАБОЧАЯ СРЕДА", ["Workspace", "Arsenal", "Investigations", "Intelligence Map"]),
+        ("СООБЩЕСТВО", ["Nexus", "Forum", "Dispatch"]),
+        ("РАЗВИТИЕ", ["Academy", "Achievements"]),
+        ("АККАУНТ", ["Identity", "Plans", "Support"]),
+        ("СИСТЕМА", ["Releases", "Roadmap", "System Status", "GitHub", "Settings"]),
+        ("АДМИНИСТРИРОВАНИЕ", ["Moderation"])
+    ];
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
     private readonly CommunityApiClient api;
@@ -56,7 +65,14 @@ public sealed class MainWindow : Window
     private DispatcherQueueTimer? constellationTimer;
     private Grid? shellRoot;
     private Grid? shellHeader;
-    private StackPanel? shellRail;
+    private Grid? shellRail;
+    private StackPanel? navigationHeader;
+    private StackPanel? navigationFooter;
+    private TextBlock? navigationProductTitle;
+    private TextBox? navigationSearchBox;
+    private Button? navigationToggle;
+    private readonly List<TextBlock> navigationGroupLabels = [];
+    private readonly List<Button> navigationButtons = [];
     private StackPanel? shellContext;
     private Canvas? constellationCanvas;
     private readonly List<(Ellipse Dot, double X, double Y, double Phase)> constellationNodes = [];
@@ -67,6 +83,8 @@ public sealed class MainWindow : Window
     private int nexusReconnectFailures;
     private bool nexusSearchActive;
     private bool guestMode;
+    private bool navigationCollapsed;
+    private string navigationSearch = "";
 
     public MainWindow(ShellViewModel vm, AccountClient account, CommunityApiClient api)
     {
@@ -85,13 +103,60 @@ public sealed class MainWindow : Window
         Grid.SetColumnSpan(constellation, 3); Grid.SetRowSpan(constellation, 2); root.Children.Add(constellation);
         CreateConstellation(constellation);
         root.SizeChanged += (_, _) => RenderConstellation();
-        var rail = new StackPanel { Background = Brush("#101116"), Padding = new Thickness(14, 20, 12, 12), Spacing = 7 };
+        var rail = new Grid { Background = Brush("#101116") };
+        rail.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        rail.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        rail.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var railTop = new StackPanel { Padding = new Thickness(14, 18, 12, 10), Spacing = 7 };
+        navigationHeader = railTop;
+        var railTitle = new Grid();
+        railTitle.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        railTitle.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        navigationProductTitle = new TextBlock { Text = "AstatRadon", FontSize = 23, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush("#FF4B16"), VerticalAlignment = VerticalAlignment.Center };
+        railTitle.Children.Add(navigationProductTitle);
+        navigationToggle = new Button { Content = "☰", Padding = new Thickness(8, 5, 8, 5), Background = Brush("#17181F"), Foreground = Brush("#E5E8F0"), BorderBrush = Brush("#292B35") };
+        ToolTipService.SetToolTip(navigationToggle, "Свернуть меню");
+        Grid.SetColumn(navigationToggle, 1); railTitle.Children.Add(navigationToggle);
+        navigationToggle.Click += async (_, _) =>
+        {
+            SetNavigationCollapsed(!navigationCollapsed);
+            try { await App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>().SetSettingAsync("ui:navigation-collapsed", navigationCollapsed.ToString()); }
+            catch { status.Text = "Не удалось сохранить состояние меню."; }
+        };
+        railTop.Children.Add(railTitle);
+        var platformLabel = new TextBlock { Text = "INTELLIGENCE PLATFORM", FontSize = 10, Foreground = Brush("#737B8F"), Margin = new Thickness(3, 0, 0, 0) };
+        railTop.Children.Add(platformLabel);
+        navigationSearchBox = new TextBox { PlaceholderText = "Поиск по разделам", Height = 34, FontSize = 12, Margin = new Thickness(0, 6, 0, 2) };
+        AutomationProperties.SetName(navigationSearchBox, "Поиск по разделам навигации");
+        navigationSearchBox.TextChanged += (_, _) => { navigationSearch = navigationSearchBox.Text.Trim(); ApplyNavigationFilter(); };
+        railTop.Children.Add(navigationSearchBox);
+        Grid.SetRow(railTop, 0); rail.Children.Add(railTop);
+        var navContent = new StackPanel { Spacing = 4, Padding = new Thickness(14, 2, 12, 8) };
+        foreach (var group in NavGroups)
+        {
+            var groupLabel = new TextBlock { Text = group.Title, FontSize = 9, Foreground = Brush("#737B8F"), Margin = new Thickness(5, 12, 4, 3), Tag = group.Items };
+            navigationGroupLabels.Add(groupLabel);
+            navContent.Children.Add(groupLabel);
+            foreach (var item in group.Items)
+            {
+                var button = new Button { Content = NavigationLabel(item), HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brush("#17181F"), Foreground = Brush("#E5E8F0"), Padding = new Thickness(11, 8, 8, 8), BorderBrush = Brush("#292B35"), Tag = item };
+                ToolTipService.SetToolTip(button, NavigationLabel(item));
+                AutomationProperties.SetName(button, NavigationLabel(item));
+                button.Click += (_, _) => { page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", _ => item }; RenderPage(); };
+                if (item == "Moderation") button.Visibility = Visibility.Collapsed;
+                navigationButtons.Add(button);
+                navContent.Children.Add(button);
+            }
+        }
+        var navScroller = new ScrollViewer { Content = navContent, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        Grid.SetRow(navScroller, 1); rail.Children.Add(navScroller);
+        var railFooter = new StackPanel { Padding = new Thickness(14, 8, 12, 14), Spacing = 4 };
+        navigationFooter = railFooter;
+        railFooter.Children.Add(new Border { Height = 1, Background = Brush("#292B35"), Margin = new Thickness(4, 2, 4, 6) });
+        railFooter.Children.Add(new TextBlock { Text = "YOUR SECURITY. YOUR CONTROL.", FontSize = 9, Foreground = Brush("#737B8F"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5) });
+        Grid.SetRow(railFooter, 2); rail.Children.Add(railFooter);
         shellRail = rail;
-        rail.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 24, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush("#FF4B16"), Margin = new Thickness(6, 0, 0, 14) });
-        rail.Children.Add(new TextBlock { Text = "INTELLIGENCE PLATFORM", FontSize = 10, Foreground = Brush("#737B8F"), Margin = new Thickness(7, 0, 0, 12) });
-        foreach (var item in Nav) { var b = new Button { Content = item, HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brush("#17181F"), Foreground = Brush("#E5E8F0"), Padding = new Thickness(12, 9, 10, 9), BorderBrush = Brush("#292B35") }; b.Click += (_, _) => { page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", _ => item }; RenderPage(); }; if (item == "Moderation") b.Visibility = Visibility.Collapsed; b.Tag = item; rail.Children.Add(b); }
-        rail.Children.Add(new Border { Height = 1, Background = Brush("#292B35"), Margin = new Thickness(4, 12, 4, 8) });
-        rail.Children.Add(new TextBlock { Text = "YOUR SECURITY. YOUR CONTROL.", FontSize = 10, Foreground = Brush("#737B8F"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6) });
+        ApplyNavigationFilter();
         Grid.SetRow(rail, 0); root.Children.Add(rail);
         var main = new Grid(); main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var header = new Grid { Padding = new Thickness(24, 18, 24, 14), Background = Brush("#0E0F14") };
@@ -126,6 +191,8 @@ public sealed class MainWindow : Window
             var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
             var motionSetting = await localStore.GetSettingAsync("ui:reduced-motion");
             reducedMotion = bool.TryParse(motionSetting, out var reduce) && reduce;
+            var collapsedSetting = await localStore.GetSettingAsync("ui:navigation-collapsed");
+            SetNavigationCollapsed(bool.TryParse(collapsedSetting, out var collapsed) && collapsed);
             if (Uri.TryCreate(vm.ApiUrl, UriKind.Absolute, out var configuredApi) && configuredApi.IdnHost.Equals("astatradon.control", StringComparison.OrdinalIgnoreCase))
             {
                 vm.ApiUrl = "https://astatradon.online/";
@@ -196,11 +263,10 @@ public sealed class MainWindow : Window
         pageHeading.Text = "ASTATRADON  /  " + page.ToUpperInvariant();
         accountIdentity.Text = "ACCOUNT  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  OWNER" : ""));
         contextSession.Text = !vm.HasProfileAccount ? "Требуется вход" : vm.UserName + " • " + vm.ProfileRoleName;
-        if (Content is Grid appGrid && appGrid.Children.OfType<StackPanel>().FirstOrDefault(p => p.Children.OfType<Button>().Any(b => Equals(b.Tag, "Moderation"))) is { } nav)
-        {
-            var mod = nav.Children.OfType<Button>().FirstOrDefault(b => Equals(b.Tag, "Moderation"));
-            if (mod is not null) mod.Visibility = vm.HasProfileAccount && (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) ? Visibility.Visible : Visibility.Collapsed;
-        }
+        var moderationButton = navigationButtons.FirstOrDefault(b => Equals(b.Tag, "Moderation"));
+        if (moderationButton is not null)
+            moderationButton.Visibility = vm.HasProfileAccount && (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)) ? Visibility.Visible : Visibility.Collapsed;
+        ApplyNavigationFilter();
         var gatewayScreen = !vm.HasProfileAccount && !guestMode;
         if (shellRoot is not null)
         {
@@ -248,6 +314,87 @@ public sealed class MainWindow : Window
             default: BuildOverview(); break;
         }
     }
+
+    private static string NavigationLabel(string route) => route switch
+    {
+        "Workspace" => "Обзор",
+        "Arsenal" => "Арсенал",
+        "Investigations" => "Расследования",
+        "Intelligence Map" => "Карта разведданных",
+        "Nexus" => "Nexus",
+        "Forum" => "Форум",
+        "Dispatch" => "Новости",
+        "Identity" => "Профиль",
+        "Academy" => "Академия",
+        "Achievements" => "Достижения",
+        "Releases" => "Обновления",
+        "Roadmap" => "План развития",
+        "System Status" => "Состояние системы",
+        "Plans" => "Тарифы",
+        "Support" => "Поддержка",
+        "GitHub" => "GitHub",
+        "Settings" => "Настройки",
+        "Moderation" => "Модерация",
+        _ => route
+    };
+
+    private void ApplyNavigationFilter()
+    {
+        foreach (var button in navigationButtons)
+        {
+            var route = button.Tag?.ToString() ?? "";
+            var allowed = route != "Moderation" || (vm.HasProfileAccount && (vm.IsOwner || vm.CanManageRoles || vm.ProfileRoleName.Contains("модератор", StringComparison.OrdinalIgnoreCase)));
+            var matches = navigationSearch.Length == 0 || NavigationLabel(route).Contains(navigationSearch, StringComparison.CurrentCultureIgnoreCase) || route.Contains(navigationSearch, StringComparison.CurrentCultureIgnoreCase);
+            button.Visibility = allowed && matches ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        foreach (var label in navigationGroupLabels)
+        {
+            var routes = label.Tag as string[] ?? [];
+            label.Visibility = routes.Any(route => navigationButtons.Any(button => Equals(button.Tag, route) && button.Visibility == Visibility.Visible))
+                ? (navigationCollapsed ? Visibility.Collapsed : Visibility.Visible)
+                : Visibility.Collapsed;
+        }
+    }
+
+    private void SetNavigationCollapsed(bool collapsed)
+    {
+        navigationCollapsed = collapsed;
+        if (shellRoot is not null && shellRoot.ColumnDefinitions.Count > 0)
+            shellRoot.ColumnDefinitions[0].Width = new GridLength(collapsed ? 72 : 236);
+        if (navigationToggle is not null)
+        {
+            navigationToggle.Content = collapsed ? "»" : "☰";
+            var accessibleName = collapsed ? "Развернуть меню" : "Свернуть меню";
+            ToolTipService.SetToolTip(navigationToggle, accessibleName);
+            AutomationProperties.SetName(navigationToggle, accessibleName);
+        }
+        if (navigationProductTitle is not null) navigationProductTitle.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        if (navigationSearchBox is not null) navigationSearchBox.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        if (navigationHeader is not null) navigationHeader.Padding = new Thickness(collapsed ? 8 : 14, 18, collapsed ? 8 : 12, 10);
+        if (navigationFooter is not null)
+        {
+            navigationFooter.Padding = new Thickness(collapsed ? 8 : 14, 8, collapsed ? 8 : 12, 14);
+            if (navigationFooter.Children.LastOrDefault() is TextBlock footerText) footerText.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        }
+        foreach (var button in navigationButtons)
+        {
+            var route = button.Tag?.ToString() ?? "";
+            button.Content = collapsed ? NavigationGlyph(route) : NavigationLabel(route);
+            ToolTipService.SetToolTip(button, NavigationLabel(route));
+            button.HorizontalContentAlignment = collapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            button.Padding = new Thickness(collapsed ? 4 : 11, 8, collapsed ? 4 : 8, 8);
+        }
+        ApplyNavigationFilter();
+    }
+
+    private static string NavigationGlyph(string route) => route switch
+    {
+        "Workspace" => "⌂", "Arsenal" => "⌘", "Investigations" => "⌕", "Intelligence Map" => "◎",
+        "Nexus" => "◉", "Forum" => "☷", "Dispatch" => "↗", "Identity" => "◌", "Academy" => "⌂",
+        "Achievements" => "⬡", "Releases" => "↓", "Roadmap" => "⌁", "System Status" => "!",
+        "Plans" => "◇", "Support" => "✉", "GitHub" => "⌘", "Settings" => "⚙", "Moderation" => "⦸", _ => "•"
+    };
 
     private bool RequireAccount()
     {
