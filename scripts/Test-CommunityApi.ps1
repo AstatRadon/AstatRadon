@@ -112,6 +112,64 @@ try {
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
     $deviceId=[guid]::NewGuid().ToString('N')
+    $memberAdminGuardCases=@(
+        @{Method='GET';Path='account/admin/academy/catalog'},
+        @{Method='PUT';Path='account/admin/academy/catalog'},
+        @{Method='GET';Path=('account/admin/academy/progression/'+$fixtureId)},
+        @{Method='POST';Path=('account/admin/achievements/'+$fixtureId)},
+        @{Method='GET';Path='account/admin/forum/reports'},
+        @{Method='PUT';Path='account/admin/forum/reports/1'},
+        @{Method='PUT';Path='account/admin/forum/topics/1'},
+        @{Method='GET';Path='account/admin/releases'},
+        @{Method='POST';Path='account/admin/roadmap'},
+        @{Method='PUT';Path='account/admin/roadmap/1'},
+        @{Method='DELETE';Path='account/admin/roadmap/1'},
+        @{Method='POST';Path='account/admin/releases'},
+        @{Method='DELETE';Path='account/admin/releases/1'},
+        @{Method='POST';Path='account/admin/status/incidents'},
+        @{Method='PUT';Path='account/admin/status/incidents/1/resolve'},
+        @{Method='POST';Path='account/admin/news'},
+        @{Method='PUT';Path='account/admin/news/1'},
+        @{Method='DELETE';Path='account/admin/news/1'},
+        @{Method='PUT';Path='account/admin/community/channels/general'},
+        @{Method='GET';Path='account/admin/community/reports'},
+        @{Method='PUT';Path='account/admin/community/reports/1'},
+        @{Method='GET';Path='account/admin/support/assignees'},
+        @{Method='PUT';Path='account/admin/support/tickets/1'},
+        @{Method='POST';Path='account/admin/roles'},
+        @{Method='GET';Path='account/admin/moderation/queue'},
+        @{Method='POST';Path='account/admin/moderation'},
+        @{Method='POST';Path='account/admin/reset'},
+        @{Method='POST';Path='account/admin/delete'},
+        @{Method='GET';Path=('account/admin/history?userName='+[uri]::EscapeDataString($username))},
+        @{Method='GET';Path='account/admin/overview'},
+        @{Method='GET';Path=('account/admin/users?query='+[uri]::EscapeDataString($username))},
+        @{Method='GET';Path='account/admin/audit'},
+        @{Method='PUT';Path='account/admin/platform-settings'}
+    )
+    $sourceAdminRoutes=@()
+    foreach($sourceFile in @((Join-Path $root 'src/AstatRadon.Server/Program.cs'),(Join-Path $root 'src/AstatRadon.Server/CommunityEndpoints.cs'))){
+        $sourceText=[IO.File]::ReadAllText($sourceFile)
+        foreach($routeMatch in [regex]::Matches($sourceText,'app\.Map(Get|Post|Put|Delete)\(\s*"([^"]+)"')){
+            if($routeMatch.Groups[2].Value.StartsWith('/account/admin/')){$sourceAdminRoutes+=($routeMatch.Groups[1].Value.ToUpperInvariant()+' '+$routeMatch.Groups[2].Value.TrimStart('/'))}
+        }
+    }
+    $sourceAdminRoutes=@($sourceAdminRoutes|Sort-Object -Unique)
+    if($memberAdminGuardCases.Count -ne $sourceAdminRoutes.Count){throw "Member admin-guard matrix has $($memberAdminGuardCases.Count) cases for $($sourceAdminRoutes.Count) source route shapes."}
+    foreach($sourceRoute in $sourceAdminRoutes){
+        $parts=$sourceRoute -split ' ',2;$routePattern='^'
+        foreach($segment in [regex]::Split($parts[1],'(\{[^}]+\})')){if($segment -match '^\{[^}]+\}$'){$routePattern+='[^/]+'}else{$routePattern+=[regex]::Escape($segment)}}
+        $routePattern+='$'
+        $covered=@($memberAdminGuardCases|Where-Object{$_.Method -eq $parts[0] -and [regex]::IsMatch(($_.Path -split '\?')[0],$routePattern,[Text.RegularExpressions.RegexOptions]::IgnoreCase)})
+        if($covered.Count -ne 1){throw "Source admin route '$sourceRoute' must have exactly one Member denial case; found $($covered.Count)."}
+    }
+    foreach($case in $memberAdminGuardCases){
+        $request=@{Uri=($base+$case.Path);Method=$case.Method;SkipCertificateCheck=$true;Headers=$headers;SkipHttpErrorCheck=$true}
+        if($case.Method -ne 'GET'){$request.ContentType='application/json';$request.Body='{}'}
+        $response=Invoke-WebRequest @request
+        Assert-Status $response 403 ("Member denied $($case.Method) $($case.Path)")
+    }
+    Write-Output "PASS Member is denied across all $($memberAdminGuardCases.Count) administrative route shapes"
     $freshLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;deviceId=$deviceId;deviceName='Session rotation fixture'}|ConvertTo-Json -Compress)
     $freshHeaders=@{Authorization='Bearer '+$freshLogin.accessToken}
     $sessionInventory=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $freshHeaders

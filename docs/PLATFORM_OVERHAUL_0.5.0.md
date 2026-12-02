@@ -422,3 +422,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - A read-only probe confirmed the public homepage, Workspace, Control Center, stylesheet, demo script, and main site script return HTTP 200; `/api/health` reports `ready`. The browser rendered the homepage and its local-only demo. The report that the site was not loading was not reproducible from this connection.
 - The production API still returns 404 for account sessions, MFA status, Device Trust, and login-history routes that exist in the current source. See `docs/PRODUCTION_RELEASE_0.5.0.md`; the static website is reachable, but these account-security features cannot work against the deployed API until its separately gated release.
 - A local portable Desktop window was also visually checked: Arsenal rendered in guest mode. Three PuTTYgen command-line error dialogs (`unrecognised option '-L'`/`'-l'`) had obscured it and were dismissed; no Desktop account was signed in or changed.
+
+## 2026-12-02 — Admin API route authorization coverage
+
+- Expanded `scripts/Test-CommunityApi.ps1` to exercise Member denial for every current admin route method: 33 method/path shapes across `Program.cs` and `CommunityEndpoints.cs`. Added a source-derived guard that fails if a future admin route lacks exactly one matching case.
+- The PowerShell parser reported zero syntax errors; static execution of the guard matched all 33 source routes. The HTTP integration matrix remains unexecuted in this checkout because the isolated PostgreSQL service files are absent. No production service or database was contacted.

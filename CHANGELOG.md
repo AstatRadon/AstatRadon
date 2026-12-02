@@ -1,3 +1,9 @@
+## 2026-12-02 · Admin API authorization matrix · 0.5.0 overhaul
+
+- Expanded the isolated Community API integration runner with explicit Member-denial checks for every one of the 33 current `/account/admin/*` route shapes and HTTP methods across `Program.cs` and `CommunityEndpoints.cs`. Empty JSON bodies ensure denied mutations stop before validation or database changes.
+- Added a source-derived guard that requires one matching Member denial case per admin route, so newly added admin endpoints fail the integration run until covered.
+- PowerShell parser reported zero syntax errors; static execution of the matrix guard matched all 33 source admin routes. The full HTTP matrix could not be run in this checkout because `.tools/services/local-pg.xml`, `pg_ctl.exe`, and the isolated PostgreSQL data directory are absent. Production was not contacted or changed.
+
 ## 2026-12-02 · Desktop Arsenal category navigation · 0.5.0 overhaul
 
 - Added always-visible, keyboard-accessible previous/next buttons around the horizontally scrollable category strip. This makes clipped categories discoverable at reduced window widths while retaining direct category selection.
