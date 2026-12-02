@@ -5,13 +5,10 @@ $package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-
 if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
 New-Item -ItemType Directory -Path $package -Force | Out-Null
 $desktopTarget=Join-Path $package 'artifacts/owner-profile/desktop'
-$serverTarget=Join-Path $package 'artifacts/owner-profile/server'
-New-Item -ItemType Directory -Path $desktopTarget,$serverTarget -Force | Out-Null
+New-Item -ItemType Directory -Path $desktopTarget -Force | Out-Null
 $assemblyVersion="$Version.0"
-dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
+dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 --self-contained true -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
 if($LASTEXITCODE){throw 'Native WinUI desktop publish failed.'}
-dotnet publish (Join-Path $root 'src/AstatRadon.Server/AstatRadon.Server.csproj') -c Release -r linux-x64 --self-contained false -o $serverTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
-if($LASTEXITCODE){throw 'Current source server publish failed.'}
 $startupRoot=Join-Path $root 'artifacts/startup'
 New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe') -Force | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $startupRoot 'probe') | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse
@@ -19,7 +16,7 @@ $launcher=Join-Path $startupRoot "releases/$LauncherVersion"
 Get-ChildItem -LiteralPath $launcher -File | Where-Object Extension -ne '.pdb' | Copy-Item -Destination $package
 # Keep symbols in local build outputs, never in the distributed package.
 Get-ChildItem -LiteralPath $package -File -Recurse -Filter '*.pdb' | Remove-Item -Force
-$manifest=foreach($part in 'desktop','server') {
+$manifest=foreach($part in 'desktop') {
     $base=Join-Path $package "artifacts/owner-profile/$part"
     foreach($file in Get-ChildItem -LiteralPath $base -File -Recurse) {
         if($file.Extension -in '.pdb','.md','.txt'){continue}
@@ -50,7 +47,8 @@ AstatRadon $Version · Intelligence Desktop
 4. Локальные инструменты Arsenal доступны без входа; сетевые функции показывают статус подключения.
 
 Ваши локальные данные находятся в профиле Windows и не входят в архив.
-Для синхронизации профиля, новостей и Community требуется подключение к Интернету. Внешние источники и инструменты
+Для синхронизации профиля, новостей и Community требуется подключение к Интернету. Настольный пакет использует
+настроенный HTTPS API и не содержит локальный сервер или PostgreSQL. Внешние источники и инструменты
 без подключённого поставщика явно обозначены в каталоге.
 
 Чтобы обновиться, распакуйте новый архив в отдельную папку и запустите AstatRadon.exe.

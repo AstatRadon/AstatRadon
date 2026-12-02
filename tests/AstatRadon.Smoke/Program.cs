@@ -77,9 +77,26 @@ var gatewaySource = await File.ReadAllTextAsync(Path.Combine(
 Check(startupSource.Contains("PipeOptions.CurrentUserOnly", StringComparison.Ordinal) &&
       startupSource.Contains("--astat-session-pipe", StringComparison.Ordinal) &&
       startupSource.Contains("pendingStartupSession = null", StringComparison.Ordinal) &&
+      startupSource.Contains("localReady && toolsReady", StringComparison.Ordinal) &&
+      startupSource.Contains(@"artifacts\startup\probe\Probe.exe", StringComparison.Ordinal) &&
       !gatewaySource.Contains("GatewaySessionVault", StringComparison.Ordinal) &&
       gatewaySource.Contains("File.Delete(SessionPath)", StringComparison.Ordinal),
     "Startup transfers the authenticated session once over a local pipe and removes legacy disk sessions");
+
+var portableReleaseSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "scripts", "Build-PortableRelease.ps1"));
+var startupBuildSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "scripts", "Build-Startup.ps1"));
+Check(portableReleaseSource.Contains("-r win-x64 --self-contained true", StringComparison.Ordinal) &&
+      !portableReleaseSource.Contains("src/AstatRadon.Server", StringComparison.Ordinal) &&
+      startupBuildSource.Contains("Probe -c Release -r win-x64 --self-contained true", StringComparison.Ordinal) &&
+      startupBuildSource.Contains("AstatRadon.Startup.csproj -c Release -r win-x64 --self-contained true", StringComparison.Ordinal) &&
+      startupSource.Contains("if(!serverIncluded)", StringComparison.Ordinal),
+    "Portable Desktop, Startup, and diagnostic probe are self-contained; local server checks are optional");
+Check(gatewaySource.Contains("https://astatradon.online/", StringComparison.Ordinal) &&
+      startupSource.Contains("new Uri(PublicApi+\"api/health\")", StringComparison.Ordinal) &&
+      startupSource.Contains("Публичный API · HTTPS /health", StringComparison.Ordinal),
+    "Portable startup reports live public API health without blocking local tools");
 
 var siteReleaseSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "scripts", "Build-SiteReleaseCandidate.ps1"));
