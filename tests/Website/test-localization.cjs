@@ -43,6 +43,9 @@ assert.equal(option.value, 'Stable', 'visible option translation must preserve i
 assert.equal(placeholder.attributes.placeholder, 'Имя пользователя');
 assert.equal(window.astatText('Alpha'), 'Альфа');
 assert.equal(window.astatRole('Admin'), 'Администратор');
+assert.equal(window.astatAcademyLevel('INTRO · 8 МИН'), 'ВВЕДЕНИЕ · 8 МИН');
+assert.equal(window.astatAcademyLevel('SANDBOX · 6 МИН'), 'ПРАКТИКУМ · 6 МИН');
+assert.equal(window.astatAcademyLevel('ADVANCED · 10 МИН'), 'ADVANCED · 10 МИН', 'unknown future course levels should remain visible');
 for (const [rank, russian] of Object.entries({
   Recruit: 'Новобранец', Intern: 'Стажёр', Operator: 'Оператор', Researcher: 'Исследователь',
   Analyst: 'Аналитик', SeniorAnalyst: 'Старший аналитик', Specialist: 'Специалист',
@@ -87,7 +90,7 @@ assert.deepEqual(pages.map((page) => path.relative(root, page).replaceAll(path.s
 for (const page of pages) {
   const html = fs.readFileSync(page, 'utf8');
   assert.match(html, /<html\s+lang="ru"/i, `${path.relative(root, page)} must default to Russian`);
-  assert.match(html, /<script src="\/localization\/ru-RU\.js"(?: defer)?><\/script>/, `${path.relative(root, page)} must load the shared locale resource`);
+  assert.match(html, /<script src="\/localization\/ru-RU\.js(?:\?[^\"]*)?"(?: defer)?><\/script>/, `${path.relative(root, page)} must load the shared locale resource`);
 }
 const resetHtml = fs.readFileSync(path.join(root, 'reset/index.html'), 'utf8');
 assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js" defer><\/script>/,
@@ -119,6 +122,9 @@ assert.match(roadmapClient, /heading\.textContent=tr\(status\)/, 'roadmap status
 const academyClient = fs.readFileSync(path.join(root, 'academy/academy.js'), 'utf8');
 assert.match(academyClient, /astatText\?\.\(c\.title\)/, 'CTF titles should be localized at render time');
 assert.match(academyClient, /astatText\?\.\(c\.difficulty\)/, 'composed CTF difficulty labels should be localized before rendering');
+assert.match(academyClient, /astatAcademyLevel\?\.\(c\.level\)/, 'course cards and lesson headings should render translated levels');
+const academyPage = fs.readFileSync(path.join(root, 'academy/index.html'), 'utf8');
+assert.match(academyPage, /academy\.js\?v=20261202-academy-l10n-r1/, 'Academy localization changes should bypass stale cached scripts');
 const courses = JSON.parse(fs.readFileSync(path.join(root, 'academy/courses.json'), 'utf8'));
 const ctf = JSON.parse(fs.readFileSync(path.join(root, 'academy/ctf.json'), 'utf8'));
 for (const course of courses) assert.notEqual(window.astatText(course.title), course.title, `course title needs a Russian label: ${course.title}`);

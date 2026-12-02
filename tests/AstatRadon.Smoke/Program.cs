@@ -5,6 +5,7 @@ using AstatRadon.Core.Tools;
 using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 
 static void Check(bool passed, string test)
 {
@@ -204,6 +205,21 @@ Check(startupSource.Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТ
       (await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs")))
           .Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", StringComparison.Ordinal),
     "Desktop and Gateway brand taglines use the Russian interface language");
+
+using var academyCourses = JsonDocument.Parse(File.ReadAllText(Path.Combine(
+    Directory.GetCurrentDirectory(), "website", "academy", "courses.json")));
+using var academyCtf = JsonDocument.Parse(File.ReadAllText(Path.Combine(
+    Directory.GetCurrentDirectory(), "website", "academy", "ctf.json")));
+var academyDesktopTitles = academyCourses.RootElement.EnumerateArray().Select(course => course.GetProperty("title").GetString());
+var academyCtfTitles = academyCtf.RootElement.EnumerateArray().Select(challenge => challenge.GetProperty("title").GetString());
+Check(desktopSource.Contains("private static string AcademyTitle(", StringComparison.Ordinal) &&
+      desktopSource.Contains("private static string AcademyLevel(", StringComparison.Ordinal) &&
+      desktopSource.Contains("private static string AcademyDifficulty(", StringComparison.Ordinal) &&
+      academyDesktopTitles.All(title => desktopSource.Contains($"[\"{title}\"] =", StringComparison.Ordinal)) &&
+      academyCtfTitles.All(title => desktopSource.Contains($"[\"{title}\"] =", StringComparison.Ordinal)) &&
+      desktopSource.Contains("AcademyLevel(course.GetProperty(\"level\").GetString())", StringComparison.Ordinal) &&
+      desktopSource.Contains("AcademyDifficulty(challenge.GetProperty(\"difficulty\").GetString())", StringComparison.Ordinal),
+    "Desktop Academy localizes every course and CTF title, level, and difficulty without changing IDs or answer values");
 
 var siteReleaseSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "scripts", "Build-SiteReleaseCandidate.ps1"));

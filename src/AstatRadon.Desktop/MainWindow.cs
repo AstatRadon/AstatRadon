@@ -114,6 +114,21 @@ public sealed class MainWindow : Window
         ["URL Encode"] = "Кодирование URL",
         ["URL Decode"] = "Декодирование URL"
     };
+    private static readonly IReadOnlyDictionary<string, string> AcademyTitles = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["OSINT Fundamentals"] = "Основы OSINT",
+        ["Ethical Hacking"] = "Этичный взлом",
+        ["Digital Forensics"] = "Цифровая криминалистика",
+        ["Network Security"] = "Безопасность сети",
+        ["Web Security"] = "Безопасность веб-приложений",
+        ["Linux Fundamentals"] = "Основы Linux",
+        ["Programming"] = "Программирование",
+        ["CTF Challenges"] = "Задания CTF",
+        ["Digital Privacy"] = "Цифровая приватность",
+        ["Authentication Log: Source Address"] = "Журнал аутентификации: адрес источника",
+        ["Evidence Integrity: SHA-256"] = "Целостность доказательств: SHA-256",
+        ["Authentication Log: Pattern Classification"] = "Журнал аутентификации: классификация событий"
+    };
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
     private readonly CommunityApiClient api;
@@ -411,6 +426,26 @@ public sealed class MainWindow : Window
         "Settings" => "Настройки",
         "Moderation" => "Модерация",
         _ => route
+    };
+
+    private static string AcademyTitle(string? title) => string.IsNullOrWhiteSpace(title)
+        ? "Курс"
+        : AcademyTitles.GetValueOrDefault(title, title);
+
+    private static string AcademyLevel(string? level)
+    {
+        if (string.IsNullOrWhiteSpace(level)) return "ВВЕДЕНИЕ";
+        if (level.StartsWith("INTRO", StringComparison.OrdinalIgnoreCase)) return "ВВЕДЕНИЕ" + level[5..];
+        if (level.StartsWith("SANDBOX", StringComparison.OrdinalIgnoreCase)) return "ПЕСОЧНИЦА" + level[7..];
+        return level;
+    }
+
+    private static string AcademyDifficulty(string? difficulty) => difficulty switch
+    {
+        "Easy" => "Лёгкий",
+        "Medium" => "Средний",
+        "Hard" => "Сложный",
+        _ => difficulty ?? "Уровень не указан"
     };
 
     private static string ArsenalCategoryLabel(string category) => category switch
@@ -3053,8 +3088,8 @@ try {
             foreach (var item in courses)
             {
                 var course = item.Course;
-                var title = course.GetProperty("title").GetString() ?? "Курс";
-                var level = course.GetProperty("level").GetString() ?? "INTRO";
+                var title = AcademyTitle(course.GetProperty("title").GetString());
+                var level = AcademyLevel(course.GetProperty("level").GetString());
                 var summary = course.GetProperty("summary").GetString() ?? "";
                 var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(15), Spacing = 7, Margin = new Thickness(0, 4, 0, 6) };
                 var courseId = course.GetProperty("id").GetString() ?? item.Index.ToString();
@@ -3072,7 +3107,7 @@ try {
                 foreach (var challenge in ctfDoc.RootElement.EnumerateArray().Select(x => x.Clone()))
                 {
                     var challengeId = challenge.GetProperty("id").GetString()!; var isDone = ctfDone.Contains(challengeId);
-                    Card($"{challenge.GetProperty("difficulty").GetString()} · {challenge.GetProperty("xp").GetInt32()} XP · {challenge.GetProperty("title").GetString()}", challenge.GetProperty("prompt").GetString() + "\n\n" + challenge.GetProperty("artifact").GetString() + "\n\nПодсказка: " + challenge.GetProperty("hint").GetString());
+                    Card($"{AcademyDifficulty(challenge.GetProperty("difficulty").GetString())} · {challenge.GetProperty("xp").GetInt32()} XP · {AcademyTitle(challenge.GetProperty("title").GetString())}", challenge.GetProperty("prompt").GetString() + "\n\n" + challenge.GetProperty("artifact").GetString() + "\n\nПодсказка: " + challenge.GetProperty("hint").GetString());
                     var answer = new TextBox { PlaceholderText = isDone ? "Задание уже завершено" : "Ответ", IsEnabled = !isDone };
                     var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#32D583") };
                     Button submit = null!;
@@ -3099,7 +3134,7 @@ try {
         body.Children.Clear();
         body.Children.Add(new TextBlock { Text = "Academy / курс", FontSize = 24, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 12) });
         body.Children.Add(Button("← Все курсы", async () => { page = "Academy"; RenderPage(); await Task.CompletedTask; }));
-        var title = course.GetProperty("title").GetString() ?? "Курс";
+        var title = AcademyTitle(course.GetProperty("title").GetString());
         Card(title, course.GetProperty("summary").GetString() ?? "");
         foreach (var section in course.GetProperty("sections").EnumerateArray())
         {

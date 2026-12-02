@@ -3,6 +3,15 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Локализация Академии Desktop и сайта
+
+- Переведены все существующие заголовки курсов и CTF, уровни курсов и категории сложности в Desktop и веб-Академии. Ключи курсов и значения ответов остались неизменными.
+- Проверка: 9 Website regression tests, синтаксис JavaScript, `git diff --check`, 34 Desktop Smoke checks; Desktop Release build с 0 предупреждений и ошибок; ручной экранный просмотр Академии в гостевом режиме.
+- Перед веб-публикацией выполнен read-only health-check: главная, Академия, Workspace, Control Center, API release catalog и health отвечают HTTP 200; API сообщает `ready`. Диск VPS заполнен на 99%, свободно около 115 MiB; доступная память около 60 MiB. Это вероятное условие нестабильности, но подтверждённых ошибок Nginx за последние 30 минут нет.
+- Перед публикацией создана root-only резервная копия `/srv/astatradon/backups/site-deploy-20261202-academy-l10n-r1`: active symlink, Nginx vhost, API systemd unit и custom-format dump рабочей базы `astatradon_accounts` (105,515 bytes); `pg_restore -l` и SHA-256 manifest прошли проверку.
+- Опубликованы только `academy/index.html`, `academy/academy.js` и `localization/ru-RU.js` в `/srv/astatradon/releases/site-20261202-academy-l10n-r1/root`, затем активный symlink переключён атомарно. API, база, Nginx и desktop package не изменялись. После переключения главная, Академия, Workspace, Control Center, API releases/health и download manifest вернули HTTP 200; API `ready`. Production browser подтвердил переведённый каталог и открытие урока.
+- Инфраструктурный риск остаётся открытым: раздел VPS заполнен на 99% (около 114 MiB свободно), доступная память при предыдущем замере — около 60 MiB. Журнал Nginx не показал ошибок; кратковременный прежний сбой сайта не удалось воспроизвести. Большой релиз следует отложить до увеличения свободного места.
+
 ## 2026-12-02 — Reproducible portable candidate from current sources
 
 - Set the Desktop project's default `Version` to `0.5.0`; its normal Release build now reports assembly version `0.5.0.0` instead of SDK default `1.0.0.0`. The Release build completed with 0 warnings and 0 errors, and the complete Desktop Smoke suite passed.

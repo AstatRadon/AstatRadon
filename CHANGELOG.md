@@ -355,3 +355,12 @@ Release artifacts:
 
 - Deployed the tested release-page catalog reconciliation to the public site using a new immutable site root and atomic symlink switch. The page now shows the current 0.5.0 package and retains 0.4.83 history although the API catalog is still stale.
 - Captured and verified a root-only PostgreSQL/configuration backup before switching. The public package manifest and chunks, API, database state, environment, and Nginx were left unchanged. Homepage, Workspace, Control Center, API health/releases, download manifest, and Releases endpoints all returned HTTP 200; browser showed the expected 0.5.0 SHA-256 and no console warnings/errors.
+
+## 2026-12-02 · Академия переведена на русский
+
+- Добавлены русские названия всех текущих курсов и CTF-заданий, переводы уровней курса и сложности задания в Desktop и на сайте. Идентификаторы курсов, проверка ответов и данные прогресса не менялись.
+- На сайте добавлен перевод уровней Академии и недостающих названий. URL скриптов версии обновлены для сброса кэша.
+- Все 9 Website regression tests и 34 Desktop Smoke checks прошли; Release build Desktop ранее прошёл с 0 предупреждений и ошибок; новый визуальный проход в гостевом режиме подтвердил русские названия и уровни.
+- Перед публикацией создана root-only резервная копия `/srv/astatradon/backups/site-deploy-20261202-academy-l10n-r1`: active symlink, Nginx vhost, API systemd unit и custom-format dump `astatradon_accounts` (105,515 bytes). `pg_restore -l` и SHA-256 manifest прошли проверку.
+- Опубликованы только `academy/index.html`, `academy/academy.js` и `localization/ru-RU.js` в `/srv/astatradon/releases/site-20261202-academy-l10n-r1/root`; корень переключён атомарно. Public browser подтвердил русские названия всех курсов/CTF и успешное открытие урока. Главная, Академия, Workspace, Control Center, API releases, API health и download manifest отвечают HTTP 200; API сообщает `ready`, манифест desktop-пакета до и после побайтово одинаков.
+- VPS остаётся под ресурсной нагрузкой: корневой раздел заполнен на 99% (около 114 MiB свободно), доступная память ранее была около 60 MiB. Ошибок Nginx в журнале не обнаружено; браузерная проверка не выявила сбоев. Дальнейшие крупные загрузки/релизы требуют свободного места или расширения диска.

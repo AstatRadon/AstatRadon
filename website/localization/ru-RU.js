@@ -100,12 +100,17 @@
     'CTF Challenges': 'Задания CTF',
     'OSINT Fundamentals': 'Основы OSINT',
     'Ethical Hacking': 'Этичный взлом',
+    'Digital Forensics': 'Цифровая криминалистика',
+    'Network Security': 'Безопасность сети',
+    'Web Security': 'Безопасность веб-приложений',
     'Linux Fundamentals': 'Основы Linux',
+    'Programming': 'Программирование',
     'Digital Privacy': 'Цифровая приватность',
     'Authentication Log: Source Address': 'Журнал аутентификации: адрес источника',
     'Evidence Integrity: SHA-256': 'Целостность доказательств: SHA-256',
     'Authentication Log: Pattern Classification': 'Журнал аутентификации: классификация событий',
     'Easy': 'Простой',
+    'Medium': 'Средний',
     'Hard': 'Сложный',
     'DEMO MODE': 'ДЕМОНСТРАЦИОННЫЙ РЕЖИМ',
     'Windows x64': 'Windows x64',
@@ -292,6 +297,9 @@
 
   window.astatText = translate;
   window.astatRole = (role) => translate(role);
+  window.astatAcademyLevel = (level) => String(level ?? '')
+    .replace(/^INTRO\b/i, 'ВВЕДЕНИЕ')
+    .replace(/^SANDBOX\b/i, 'ПРАКТИКУМ');
   window.astatLocale = 'ru-RU';
   document.title = translate(document.title);
 })();
