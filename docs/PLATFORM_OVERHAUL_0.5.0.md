@@ -3,6 +3,13 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Desktop Beta package refresh
+
+- Rebuilt the self-contained Windows x64 Desktop candidate at `artifacts/AstatRadon-0.5.0-win-x64.zip` (`185,782,926` bytes; SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`) after localizing the native sign-in email field. The Release solution build and Desktop Smoke suite passed; the packaged sign-in screen was visually checked without submitting credentials.
+- Published the candidate as the public 0.5.0 Beta release in 15 parts. The reconstructed server-side archive matches the full local SHA-256. All parts returned HTTPS 200 with matching content lengths; core public pages, the manifest, API health, and status health also returned 200.
+- Active immutable root: `/srv/astatradon/releases/site-20261202-desktop-codex8-r1/root`. The previous root `/srv/astatradon/releases/site-20261202-source-sync-r1/root` remains intact as rollback. Only the download manifest and 15 archive parts changed; 57 other files were hard-linked from the previous release.
+- API health remains `ready`; the API binary, environment, Nginx configuration, PostgreSQL, and user data were not changed. The wider security, TPM, signed-in UI/DPI, and release acceptance gates remain open.
+
 ## 2026-12-02 — Public Desktop Beta download refresh
 
 - Updated the public `0.5.0` Beta manifest to the self-contained Windows x64 Desktop candidate, 185,782,912 bytes with SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`, served in 15 parts. The ZIP contains no PDB symbols or key/database files; its chunks reconstruct to the exact archive hash.

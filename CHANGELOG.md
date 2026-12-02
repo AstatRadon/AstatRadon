@@ -1,3 +1,10 @@
+## 2026-12-02 · Desktop Beta package refresh · 0.5.0 overhaul
+
+- Published the rebuilt self-contained Windows x64 Desktop candidate (`185,782,926` bytes; SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`) as the public 0.5.0 Beta download in 15 parts. The candidate contains the native sign-in email localization fix; the Release solution build and Desktop Smoke checks passed, and the packaged sign-in screen was visually checked.
+- Active site root: `/srv/astatradon/releases/site-20261202-desktop-codex8-r1/root`. It was created as a hard-link clone of the prior active root, replacing only the download manifest and 15 parts. Rollback root: `/srv/astatradon/releases/site-20261202-source-sync-r1/root`.
+- The server-side concatenated parts hash to the published Desktop archive. Public HTTPS returned 200 for the homepage, Workspace, Academy, Forum, Control Center, manifest, API health, status health, and all 15 part URLs; every part's content length matched. API health remained `ready`. API, environment, Nginx configuration, PostgreSQL, and user data were not changed.
+- This remains a Beta candidate; full 0.5.0 security, TPM, signed-in visual, DPI/resizing, and release acceptance gates remain open.
+
 ## 2026-12-02 · Desktop Beta package on the public site · 0.5.0 overhaul
 
 - Published the self-contained Windows x64 Desktop candidate (`185,782,912` bytes, SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`) in the public Beta download manifest as 15 parts. The candidate contains no PDB symbols or key/database files.
