@@ -23,6 +23,7 @@ internal sealed partial class Startup : Form
     readonly bool inspect;
     readonly bool gatewayOnly;
     bool localReady;
+    bool toolsReady;
     SessionResponse? pendingStartupSession;
     static readonly Color Orange = Color.FromArgb(255, 77, 13);
     static readonly Color Green = Color.FromArgb(102, 224, 139);
@@ -112,7 +113,7 @@ internal sealed partial class Startup : Form
                 bool online=await Task.Run((Func<bool>)Check);
                 if(IsDisposed) return;
                 status.Text=online && localReady ? "> Готово" : "> Проверка завершена с ошибками";
-                if(inspect) { Environment.ExitCode=online && localReady?0:1; Close(); return; }
+                if(inspect) { Environment.ExitCode=localReady && toolsReady?0:1; Close(); return; }
                 if(localReady) {
                     await Task.Delay(Math.Max(0,IntroMs-(int)elapsed.ElapsedMilliseconds));
                     if(IsDisposed) return;
@@ -305,8 +306,9 @@ internal sealed partial class Startup : Form
         if(inspect) File.WriteAllText(Path.Combine(root,@"artifacts\startup\inspection.log"),"");
         bool desktop=true,server=true;
         var lines=File.ReadAllLines(Path.Combine(root,@"artifacts\startup\files.tsv")).Select(line=>line.Split('\t')).ToArray();
-        if(!lines.Any(row=>row.Length==4 && row[0]=="desktop") || !lines.Any(row=>row.Length==4 && row[0]=="server")) throw new InvalidDataException("Манифест поставки неполон");
-        foreach(var part in new[]{"desktop","server"}) {
+        if(!lines.Any(row=>row.Length==4 && row[0]=="desktop")) throw new InvalidDataException("Манифест настольного клиента неполон");
+        bool serverIncluded=lines.Any(row=>row.Length==4 && row[0]=="server");
+        foreach(var part in serverIncluded ? new[]{"desktop","server"} : new[]{"desktop"}) {
             Row(part=="desktop"?"КЛИЕНТ":"СЕРВЕР","Зависимости",Orange);
             foreach(var group in lines.Where(line=>line[0]==part).GroupBy(line=>line[1]).OrderBy(g=>g.Key)) {
                 bool ok=true;
@@ -322,12 +324,26 @@ internal sealed partial class Startup : Form
             }
         }
         string output;
+        string probe=Path.Combine(root,@"artifacts\startup\probe\Probe.exe");
+        toolsReady=File.Exists(probe)
+            ? Run(probe,Quote(DesktopPath),5000,out output)
+            : Run("dotnet.exe",Quote(Path.Combine(root,@"artifacts\startup\probe\Probe.dll"))+" "+Quote(DesktopPath),5000,out output);
+        Report("Локальные инструменты · SHA-256, Base64",toolsReady,"Готово","Проверка не пройдена");
+        localReady=desktop;
+        if(!serverIncluded) {
+            bool apiReady=false;
+            try {
+                using(var client=new System.Net.Http.HttpClient { Timeout=TimeSpan.FromSeconds(8) })
+                using(var response=client.GetAsync(new Uri(PublicApi+"api/health")).GetAwaiter().GetResult()) {
+                    apiReady=response.IsSuccessStatusCode;
+                }
+            } catch { apiReady=false; }
+            Report("Публичный API · HTTPS /health",apiReady,"Доступен","Недоступен · автономные функции остаются доступны");
+            return localReady && toolsReady;
+        }
         bool dotnet=Run("dotnet.exe","--list-runtimes",5000,out output);
         server &= Report("ASP.NET Core Runtime 10",dotnet && output.Contains("Microsoft.AspNetCore.App 10."),"Установлено","Не установлено");
         server &= Report(".NET Runtime 10 (сервер)",dotnet && output.Contains("Microsoft.NETCore.App 10."),"Установлено","Не установлено");
-        bool tools=Run("dotnet.exe",Quote(Path.Combine(root,@"artifacts\startup\probe\Probe.dll"))+" "+Quote(DesktopPath),5000,out output);
-        Report("Локальные инструменты · SHA-256, Base64",tools,"Готово","Проверка не пройдена");
-        localReady=desktop;
         string svc=Path.Combine(root,@".tools\services");
         server &= Report("PostgreSQL 18",Run(Path.Combine(svc,@"pgsql\bin\postgres.exe"),"--version",5000,out output) && output.Contains("18."),"Установлено","Не установлено");
         var ps=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
@@ -336,7 +352,7 @@ internal sealed partial class Startup : Form
         Report("Backend · HTTPS /health",started,"Готово","Недоступно");
         bool pg=Run(Path.Combine(svc,@"pgsql\bin\pg_isready.exe"),"-h 127.0.0.1 -p 55432 -t 2",4000,out output);
         Report("PostgreSQL · подключение",pg,"Готово","Недоступно");
-        return started && pg && tools;
+        return started && pg && toolsReady;
     }
 }
 
