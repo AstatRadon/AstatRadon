@@ -1,3 +1,9 @@
+## 2026-12-02 · Username Research opt-in search links · 0.5.0 overhaul
+
+- Replaced the Workspace `Username Research` placeholder with bounded, manually opened GitHub, GitLab, and Reddit user-search links. No profile lookup is performed by AstatRadon; the entered query is sent to a provider only if the user opens that link. New tabs use `noopener noreferrer`.
+- Release solution build succeeded with 0 warnings and 0 errors; all six Website regression scripts and the Workspace JavaScript syntax check passed. The canonical Workspace script and server build copy have identical SHA-256 `EA121DC1DAC1555B20DC7210A4BC239E0F5B70C045AC2D12402EFB26EBC8F2DD`.
+- Published the static change at `/srv/astatradon/releases/site-20261202-username-research-r1/root`; previous root `/srv/astatradon/releases/site-20261202-desktop-codex8-r1/root` is retained for rollback. Public Workspace script hash matched; homepage, Workspace, manifest, status, and API health returned 200; API remained `ready`.
+
 ## 2026-12-02 · Desktop Beta package refresh · 0.5.0 overhaul
 
 - Published the rebuilt self-contained Windows x64 Desktop candidate (`185,782,926` bytes; SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`) as the public 0.5.0 Beta download in 15 parts. The candidate contains the native sign-in email localization fix; the Release solution build and Desktop Smoke checks passed, and the packaged sign-in screen was visually checked.
