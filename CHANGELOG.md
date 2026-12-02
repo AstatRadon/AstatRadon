@@ -1,3 +1,10 @@
+## 2026-12-02 · Desktop Beta package on the public site · 0.5.0 overhaul
+
+- Published the self-contained Windows x64 Desktop candidate (`185,782,912` bytes, SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`) in the public Beta download manifest as 15 parts. The candidate contains no PDB symbols or key/database files.
+- Built a new immutable site root from the verified active-site backup at `/srv/astatradon/releases/site-20261202-desktop-r7/root`; only the download manifest and archive parts changed. All 57 other files match the prior active site byte-for-byte. The root-only backup is `/srv/astatradon/backups/site-deploy-20261202-desktop-r7`; the previous active release remains available at `/srv/astatradon/releases/site-20261202-control-css-r1/root`.
+- HTTPS checks returned 200 for the homepage, Workspace, Control Center, API health, status, and all 15 part URLs; every part's content length matched, and downloaded first/last part hashes matched local files. API health remained `ready`. API binary, environment, Nginx configuration, and PostgreSQL were not changed.
+- This remains a Beta candidate; full 0.5.0 security, TPM, visual, and release acceptance gates remain open.
+
 ## 2026-12-02 · Website release candidate builder repair · 0.5.0 overhaul
 
 - Corrected the candidate builder to package the tracked `website/` source, tolerate an absent optional `sites/astatradon/dist` snapshot, and write release-version/manifest changes only into the generated candidate. The integration check built a candidate with a matching SHA-256 manifest and four chunks while confirming the source page and source download directory were unchanged.

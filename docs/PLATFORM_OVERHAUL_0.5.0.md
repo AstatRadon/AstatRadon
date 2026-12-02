@@ -3,6 +3,13 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-02 — Public Desktop Beta download refresh
+
+- Updated the public `0.5.0` Beta manifest to the self-contained Windows x64 Desktop candidate, 185,782,912 bytes with SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`, served in 15 parts. The ZIP contains no PDB symbols or key/database files; its chunks reconstruct to the exact archive hash.
+- Published through a new immutable static root `/srv/astatradon/releases/site-20261202-desktop-r7/root`. The root was copied from the verified backup of `/srv/astatradon/releases/site-20261202-control-css-r1/root`; only the download manifest and parts changed, while all 57 other files remained byte-identical. Backup: `/srv/astatradon/backups/site-deploy-20261202-desktop-r7`.
+- All 15 public parts returned HTTP 200 with matching sizes; downloaded first/last parts matched local SHA-256. Homepage, Workspace, Control Center, status, and `/api/health` returned HTTP 200; API health is `ready`. API binary, environment, Nginx configuration, PostgreSQL, and user data were not changed.
+- This publishes a Beta candidate, not final release acceptance. Full route/security audit, broad signed-in and DPI visual QA, production MFA key provisioning, TPM-backed runtime validation, and release acceptance remain open.
+
 Work branch: `codex/astatradon-0.5.0-overhaul`  
 Baseline: parent repository `b84893e`; nested website repository preserved as found.
 
