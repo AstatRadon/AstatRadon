@@ -343,3 +343,7 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Localized the main page heading, context rail label, and account/owner labels in the Desktop shell. Route keys remain unchanged; a smoke guard covers the rendered label mappings.
 - Desktop Release build succeeded with 0 warnings/errors, and the complete Desktop Smoke suite passed including the new heading-label guard. Build output was written to a separate directory; no running Desktop executable or production deployment was changed.
 
+## 2026-12-02 — Account security documentation reconciliation
+
+- Updated `docs/ACCOUNT_API.md` against the current server route handlers and Desktop client. It now documents Device Trust enrollment/login/revocation, lifetimes and protections, context checks, TOTP behavior, and the required production TOTP encryption key; removed stale statements claiming these features are unimplemented.
+- Documentation-only change; no API, database, or production state was modified.

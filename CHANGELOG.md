@@ -1,3 +1,7 @@
+## 2026-12-02 · Account API documentation correction · 0.5.0 overhaul
+
+- Reconciled `docs/ACCOUNT_API.md` with the current server and Desktop Device Trust implementation, documenting actual routes, challenge/token lifetime, key protection, context binding, TOTP requirement, and the production encryption-key requirement. Removed obsolete claims that these features were missing.
+
 ## 2026-12-02 · Desktop shell Russian display labels · 0.5.0 overhaul
 
 - Localized the Desktop page headings, context label, and account role display while keeping internal route identifiers unchanged. Smoke coverage checks these user-visible labels.
