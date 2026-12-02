@@ -380,6 +380,17 @@ try {
     $privateProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{achievements=$false}}|ConvertTo-Json -Depth 6
     $savedPrivacy=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $privateProfile
     Assert-Status $savedPrivacy 204 'Profile achievements privacy save'
+    $logoBytes=[IO.File]::ReadAllBytes((Join-Path $root 'Assets/Logo50.png'))
+    $validPng='data:image/png;base64,'+[Convert]::ToBase64String($logoBytes)
+    $imageProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$validPng;bannerData=$validPng;visibility=@{avatar=$true;banner=$true;achievements=$false}}|ConvertTo-Json -Depth 6
+    $imageSave=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $imageProfile
+    Assert-Status $imageSave 204 'Decoded profile PNG upload'
+    $imageProfilePublic=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
+    if($imageProfilePublic.avatarData -ne $validPng -or $imageProfilePublic.bannerData -ne $validPng){throw 'Decoded profile images were not persisted and returned under their visibility settings.'};Write-Output 'PASS decoded avatar/banner persistence and visibility'
+    $fakePng='data:image/png;base64,'+[Convert]::ToBase64String([byte[]]@(137,80,78,71,13,10,26,10))
+    $invalidImageProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$fakePng;bannerData=$null;visibility=@{avatar=$true;banner=$true;achievements=$false}}|ConvertTo-Json -Depth 6
+    $invalidImage=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $invalidImageProfile -SkipHttpErrorCheck
+    Assert-Status $invalidImage 400 'Profile image must decode beyond a matching file signature'
     $hiddenProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
     if($null -ne $hiddenProfile.xp -or $null -ne $hiddenProfile.achievements){throw 'Private achievements leaked through the public profile.'};Write-Output 'PASS profile achievement privacy enforcement'
     $otherViewerProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck -Headers $otherHeaders

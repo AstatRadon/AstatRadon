@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using SkiaSharp;
 using System.Text.Json.Nodes;
 using AstatRadon.Server.Security;
 using Microsoft.AspNetCore.WebUtilities;
@@ -956,13 +957,24 @@ internal static class CommunityEndpoints
         var header=value[..comma];var encoded=value[(comma+1)..];var bytes=new byte[(encoded.Length*3)/4];
         if(!Convert.TryFromBase64String(encoded,bytes,out var written))return false;
         var data=bytes.AsSpan(0,written);
-        return header switch
+        var matchesMime=header switch
         {
             "data:image/png;base64"=>data.Length>=8&&data[..8].SequenceEqual(new byte[]{137,80,78,71,13,10,26,10}),
             "data:image/jpeg;base64"=>data.Length>=3&&data[0]==255&&data[1]==216&&data[2]==255,
             "data:image/webp;base64"=>data.Length>=12&&data[..4].SequenceEqual("RIFF"u8)&&data[8..12].SequenceEqual("WEBP"u8),
             _=>false
         };
+        if(!matchesMime)return false;
+
+        try
+        {
+            var info=SKBitmap.DecodeBounds(data);
+            if(info.Width is <1 or >4096||info.Height is <1 or >4096||(long)info.Width*info.Height>16_777_216)return false;
+            using var bitmap=SKBitmap.Decode(data);
+            return bitmap is not null&&bitmap.Width==info.Width&&bitmap.Height==info.Height;
+        }
+        catch(ArgumentException){return false;}
+        catch(InvalidOperationException){return false;}
     }
     private static bool OptionalLength(string? value,int max)=>value is null||value.Length<=max;
     private static bool ValidRoadmap(RoadmapWriteRequest r)=>r.Title?.Trim().Length is >=3 and <=140&&r.Description?.Trim().Length is >=1 and <=2000&&r.Category?.Trim().Length is >=2 and <=50&&new[]{"Planned","In Development","Testing","Released"}.Contains(r.Status,StringComparer.Ordinal)&&new[]{"Low","Normal","High"}.Contains(r.Priority,StringComparer.Ordinal);

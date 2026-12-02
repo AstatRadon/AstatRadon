@@ -1,3 +1,9 @@
+## 2026-12-02 · Static website release and profile image validation · 0.5.0 overhaul
+
+- Published the verified 73-file website candidate at `/srv/astatradon/releases/site-20261202-overhaul-achievements-r1/root`. Its root-only rollback backup is `/srv/astatradon/backups/site-deploy-20261202-overhaul-achievements-r1`; previous root `/srv/astatradon/releases/site-20261202-ready-tool-audit-r1/root` is preserved. Public routes, the exact 185,782,926-byte Desktop archive manifest, and all 15 download parts were checked over HTTPS. API, Nginx configuration, environment, and PostgreSQL were not changed.
+- Hardened profile-image validation with SkiaSharp decoding for PNG/JPEG/WebP, 4096-pixel edge and 16-megapixel limits, and malformed/MIME mismatch rejection. Extended the isolated API suite for successful avatar/banner persistence and fake-signature rejection; its fixture preserves the profile's hidden-achievement privacy setting.
+- Release solution build passed with 0 warnings/errors. Desktop Smoke, ServerChecks, all 8 Website regression scripts, and the full isolated API/PostgreSQL suite passed. Test fixtures were removed; cleanup SQL reported zero integration accounts, forum topics, or support tickets. API image changes are prepared locally and have not been deployed.
+
 ## 2026-12-02 · MFA with trusted-device integration coverage · 0.5.0 overhaul
 
 - Extended the isolated API suite to verify that Device Trust cannot bypass enabled MFA: missing TOTP is rejected with `totp_required`, while a fresh valid TOTP permits login and rotates the device token. The Release API build had 0 warnings/errors, the complete Community API suite passed, and the post-run isolated database cleanup check found zero test accounts, forum topics, and support tickets.
