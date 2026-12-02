@@ -16,3 +16,7 @@ header{border-color:var(--line);background:color-mix(in srgb,var(--bg) 88%,trans
 @media(prefers-reduced-motion:reduce){.categoryGrid a{transition:none}}
 
 .latestNews{background:linear-gradient(120deg,#0b0b0f,#111015)}.latestNews .features article small{display:block;margin-top:12px;color:#9999aa;font-family:monospace}.mapPreview span{max-width:88%;line-height:1.6}
+
+/* Keep the full navigation usable between tablet and desktop widths. */
+@media(max-width:1600px){header{flex-wrap:wrap;gap:14px;padding:15px 5%}.topDownload{margin-left:auto}header nav{order:3;flex:1 1 100%;width:100%;margin:0;justify-content:flex-start;flex-wrap:wrap;gap:8px 18px}}
+@media(max-width:630px){footer{flex-wrap:wrap;justify-content:flex-start}footer>div{flex:1 1 100%;min-width:0}}

@@ -147,3 +147,7 @@ geoLookupForm.addEventListener('submit', async (event) => {
     geoEmpty.textContent = 'RDAP не вернул подтверждённые данные; маркер не отображается.';
   } finally { geoLookupButton.disabled = false; }
 });
+
+
+
+

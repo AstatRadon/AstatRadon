@@ -8,7 +8,7 @@ if (location.protocol === 'file:') {
 }
 
 function notify(message, error = false) {
-  toast.textContent = message;
+  toast.textContent = window.astatText ? window.astatText(message) : message;
   toast.style.borderColor = error ? '#f0443888' : '#32d58366';
   toast.classList.add('show');
   window.setTimeout(() => toast.classList.remove('show'), 3200);
@@ -34,22 +34,31 @@ async function api(path, options = {}, retry = true) {
   return response.status === 204 ? null : response.json();
 }
 
-function showApp(data) {
+async function showApp(data) {
   login.classList.add('hidden'); app.classList.remove('hidden');
-  $('#identity').textContent = `${data.currentUser} · ${data.currentRole}`;
-  document.querySelector('[data-view="audit"]').hidden = data.currentRole === 'Moderator';
-  document.querySelector('[data-view="settings"]').hidden = data.currentRole !== 'Owner';
-  document.querySelector('[data-view="newsroom"]').hidden = data.currentRole !== 'Owner';
-  document.querySelector('[data-view="community"]').hidden = !['Owner','Admin','Moderator'].includes(data.currentRole);
-  document.querySelector('[data-view="moderation"]').hidden = !['Owner','Admin','Moderator'].includes(data.currentRole);
-  document.querySelector('[data-view="support"]').hidden = !['Owner','Admin','Moderator'].includes(data.currentRole);
-  for (const view of ['academy','achievements','releases','roadmap','incidents']) document.querySelector(`[data-view="${view}"]`).hidden = data.currentRole !== 'Owner';
+  $('#identity').textContent = `${data.currentUser} · ${window.astatRole ? window.astatRole(data.currentRole) : data.currentRole}`;
+  let capabilities = {};
+  try { capabilities = (await api('/account/profile')).capabilities || {}; } catch { /* Backend controls every request; inaccessible panels remain hidden. */ }
+  const canModerate = capabilities.canModerateCommunity === true;
+  const canManageRoles = capabilities.canManageRoles === true;
+  const canManageStatuses = capabilities.canManageProfessionalStatuses === true;
+  const canAudit = capabilities.canViewAuditLogs === true;
+  const isOwner = capabilities.isOwner === true;
+  document.querySelector('[data-view="roles"]').hidden = !canManageRoles;
+  document.querySelector('[data-view="professional-statuses"]').hidden = !canManageStatuses;
+  document.querySelector('[data-view="audit"]').hidden = !canAudit;
+  document.querySelector('[data-view="settings"]').hidden = !isOwner;
+  document.querySelector('[data-view="newsroom"]').hidden = !capabilities.canPublishNews;
+  document.querySelector('[data-view="community"]').hidden = !canModerate;
+  document.querySelector('[data-view="moderation"]').hidden = !canModerate;
+  document.querySelector('[data-view="support"]').hidden = !capabilities.canManageSupport;
+  for (const view of ['academy','achievements','releases','roadmap','incidents']) document.querySelector(`[data-view="${view}"]`).hidden = !isOwner;
   renderOverview(data);
-  if (data.currentRole !== 'Moderator') loadAudit().catch((e) => notify(e.message, true));
-  if (data.currentRole === 'Owner') loadSettings().catch((e) => notify(e.message, true));
-  if (data.currentRole === 'Owner') loadNewsroom().catch((e) => notify(e.message, true));
-  if (['Owner','Admin','Moderator'].includes(data.currentRole)) loadSupport().catch((e) => notify(e.message, true));
-  if (data.currentRole === 'Owner') { loadRoadmap().catch((e) => notify(e.message, true)); loadReleases().catch((e) => notify(e.message, true)); loadIncidents().catch((e) => notify(e.message, true)); }
+  if (canAudit) loadAudit().catch((e) => notify(e.message, true));
+  if (isOwner) loadSettings().catch((e) => notify(e.message, true));
+  if (capabilities.canPublishNews) loadNewsroom().catch((e) => notify(e.message, true));
+  if (capabilities.canManageSupport) loadSupport().catch((e) => notify(e.message, true));
+  if (isOwner) { loadRoadmap().catch((e) => notify(e.message, true)); loadReleases().catch((e) => notify(e.message, true)); loadIncidents().catch((e) => notify(e.message, true)); }
 }
 
 function renderOverview(data) {
@@ -57,7 +66,7 @@ function renderOverview(data) {
   $('#stats').querySelectorAll('strong').forEach((node, i) => node.textContent = Number(values[i]).toLocaleString('ru-RU'));
   $('#build-hash').textContent = data.buildHash;
   $('#server-time').textContent = new Date(data.serverTime).toLocaleString('ru-RU');
-  $('#health-badge').textContent = 'ONLINE';
+  $('#health-badge').textContent = window.astatText ? window.astatText('ONLINE') : 'ONLINE';
   $('#health-badge').className = 'badge';
 }
 
@@ -69,7 +78,7 @@ $('#login-form').addEventListener('submit', async (event) => {
       body: JSON.stringify({ email: form.get('email'), password: form.get('password') }), cache: 'no-store' });
     if (!sessionResponse.ok) throw new Error(sessionResponse.status === 401 ? 'Неверные данные или email ещё не подтверждён.' : 'Не удалось войти.');
     const session = await sessionResponse.json(); accessToken = session.accessToken; refreshToken = session.refreshToken;
-    const overview = await api('/account/admin/overview'); showApp(overview);
+    const overview = await api('/account/admin/overview'); await showApp(overview);
   } catch (error) {
     accessToken = refreshToken = null; $('#login-error').textContent = error.message;
   }
@@ -79,7 +88,8 @@ document.querySelectorAll('.nav-item[data-view]').forEach((button) => button.add
   if (button.disabled) return;
   document.querySelectorAll('.nav-item').forEach((item) => item.classList.toggle('active', item === button));
   document.querySelectorAll('.view').forEach((view) => view.classList.toggle('hidden', view.id !== `view-${button.dataset.view}`));
-  $('#page-name').textContent = `/ ${button.dataset.view.toUpperCase()}`;
+  const viewLabel = button.querySelector('span')?.nextSibling?.textContent?.trim() || button.dataset.view;
+  $('#page-name').textContent = `/ ${viewLabel.toLocaleUpperCase('ru-RU')}`;
   if (button.dataset.view === 'audit') loadAudit().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'health') loadHealth().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'settings') loadSettings().catch((e) => notify(e.message, true));
@@ -91,6 +101,8 @@ document.querySelectorAll('.nav-item[data-view]').forEach((button) => button.add
   if (button.dataset.view === 'releases') loadReleases().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'incidents') loadIncidents().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'academy') loadAcademyCatalog().catch((e) => { $('#academy-editor-status').textContent = `Не удалось загрузить каталог: ${e.message}`; });
+  if (button.dataset.view === 'roles') loadRoleCatalog().catch((e) => notify(e.message,true));
+  if (button.dataset.view === 'professional-statuses') loadProfessionalStatusUsers().catch((e) => notify(e.message,true));
 }));
 
 $('#refresh-moderation').addEventListener('click',()=>loadModerationQueue().catch(e=>notify(e.message,true)));
@@ -99,7 +111,7 @@ async function loadModerationQueue(){
   if(!rows.length){root.append(element('div','empty','Активных предупреждений и ограничений нет.'));return}
   const ranks={Owner:6,Admin:5,Moderator:4,Analyst:3,Member:2,Guest:1},actorRole=dataRole(),actorRank=ranks[actorRole]||0;
   for(const item of rows){
-    const card=element('article','user-row'),info=element('div'),title=element('strong','',`${item.name} · #${String(item.astatId).padStart(15,'0')} · ${item.role}`),states=[];
+    const card=element('article','user-row'),info=element('div'),title=element('strong','',`${item.name} · #${String(item.astatId).padStart(15,'0')} · ${window.astatRole?window.astatRole(item.role):item.role}`),states=[];
     if(item.blocked)states.push('Постоянная блокировка');if(item.suspendedUntil)states.push(`Временная блокировка до ${new Date(item.suspendedUntil).toLocaleString('ru-RU')}`);if(item.mutedUntil)states.push(`Ограничение чата до ${new Date(item.mutedUntil).toLocaleString('ru-RU')}`);if(item.reviewRequired)states.push('Требуется проверка');if(item.warningCount)states.push(`Предупреждений: ${item.warningCount}`);
     const state=element('small','',states.join(' · ')||'Требует внимания'),reason=element('p','',item.blocked?`Причина блокировки: ${item.reviewReason||item.latestWarning||'не указана'}`:item.reviewRequired?(item.reviewReason||'Проверка не имеет описания.'):item.latestWarning?`Последнее предупреждение: ${item.latestWarning}`:'');info.append(title,state);if(reason.textContent)info.append(reason);card.append(info);
     const canModerate=(actorRank>=5&&item.role!=='Owner'&&ranks[item.role]<actorRank)||(actorRank===4&&ranks[item.role]<=2);
@@ -137,7 +149,7 @@ $('#roadmap-new').addEventListener('click',()=>{const f=$('#roadmap-editor');f.r
 $('#roadmap-cancel').addEventListener('click',()=>$('#roadmap-editor').classList.add('hidden'));
 $('#roadmap-editor').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=new FormData(f),id=d.get('id'),body={title:d.get('title'),description:d.get('description'),category:d.get('category'),status:d.get('status'),priority:d.get('priority')};try{await api(id?`/account/admin/roadmap/${id}`:'/account/admin/roadmap',{method:id?'PUT':'POST',body:JSON.stringify(body)});f.classList.add('hidden');notify('Roadmap обновлён и записан в аудит.');await loadRoadmap();await loadAudit()}catch(err){notify(err.message,true)}});
 
-async function loadReleases(){const rows=await api('/account/admin/releases'),root=$('#release-list');root.replaceChildren();if(!rows.length){root.append(element('div','empty','Опубликованных релизов пока нет.'));return}for(const r of rows){const row=element('article','user-row'),info=element('div'),title=element('strong','',`${r.version} · ${r.channel} · ${r.title}${r.withdrawnAt?' · отозван':''}`),meta=element('small','',`${r.sizeBytes.toLocaleString()} bytes · SHA-256 ${r.sha256} · ${r.minOs} · ${r.publishedAt?new Date(r.publishedAt).toLocaleDateString('ru-RU'):'не опубликован'}`),notes=element('p','',r.notes),link=element('a','button secondary','Скачать'),withdraw=element('button','button quiet','Отозвать');link.href=r.downloadUrl;link.target='_blank';link.rel='noopener noreferrer';withdraw.disabled=!!r.withdrawnAt;withdraw.onclick=async()=>{if(!confirm(`Отозвать релиз ${r.version}?`))return;try{await api(`/account/admin/releases/${r.id}`,{method:'DELETE'});notify('Релиз отозван и записан в аудит.');await loadReleases();await loadAudit()}catch(e){notify(e.message,true)}};info.append(title,meta,notes);row.append(info,link,withdraw);root.append(row)}}
+async function loadReleases(){const rows=await api('/account/admin/releases'),root=$('#release-list');root.replaceChildren();if(!rows.length){root.append(element('div','empty','Опубликованных релизов пока нет.'));return}for(const r of rows){const channel=window.astatText?window.astatText(r.channel):r.channel;const row=element('article','user-row'),info=element('div'),title=element('strong','',`${r.version} · ${channel} · ${r.title}${r.withdrawnAt?' · отозван':''}`),meta=element('small','',`${r.sizeBytes.toLocaleString('ru-RU')} байт · SHA-256 ${r.sha256} · ${r.minOs} · ${r.publishedAt?new Date(r.publishedAt).toLocaleDateString('ru-RU'):'не опубликован'}`),notes=element('p','',r.notes),link=element('a','button secondary','Скачать'),withdraw=element('button','button quiet','Отозвать');link.href=r.downloadUrl;link.target='_blank';link.rel='noopener noreferrer';withdraw.disabled=!!r.withdrawnAt;withdraw.onclick=async()=>{if(!confirm(`Отозвать релиз ${r.version}?`))return;try{await api(`/account/admin/releases/${r.id}`,{method:'DELETE'});notify('Релиз отозван и записан в аудит.');await loadReleases();await loadAudit()}catch(e){notify(e.message,true)}};info.append(title,meta,notes);row.append(info,link,withdraw);root.append(row)}}
 $('#release-form').addEventListener('submit',async e=>{e.preventDefault();const d=new FormData(e.currentTarget),body=Object.fromEntries(d);body.sizeBytes=Number(body.sizeBytes);try{await api('/account/admin/releases',{method:'POST',body:JSON.stringify(body)});e.currentTarget.reset();notify('Релиз опубликован и записан в аудит.');await loadReleases();await loadAudit()}catch(err){notify(err.message,true)}});
 
 async function loadAcademyCatalog(){const status=$('#academy-editor-status');status.textContent='Загрузка каталога…';const courses=await api('/account/admin/academy/catalog');$('#academy-content').value=JSON.stringify(courses,null,2);status.textContent=`Загружено курсов: ${courses.length}.`}
@@ -177,6 +189,26 @@ async function loadCommunity() {
     const resolve=document.createElement('button'); resolve.className='button secondary'; resolve.textContent='Закрыть жалобу'; resolve.onclick=async()=>{const note=prompt('Решение модератора (3–500 символов)','Проверено');if(note===null)return;try{await api(`/account/admin/community/reports/${report.id}`,{method:'PUT',body:JSON.stringify({reason:note})});notify('Жалоба закрыта; решение записано в Audit Logs');await loadCommunity();if(dataRole()!=='Moderator')await loadAudit()}catch(e){notify(e.message,true)}};
     const remove=document.createElement('button'); remove.className='button quiet'; remove.textContent='Удалить сообщение'; remove.onclick=async()=>{const reasonText=prompt('Причина модераторского удаления',report.reason);if(!reasonText)return;try{await api(`/community/messages/${report.messageId}?reason=${encodeURIComponent(reasonText)}`,{method:'DELETE'});notify('Сообщение удалено и записано в аудит');await loadCommunity()}catch(e){notify(e.message,true)}}; card.append(info,resolve,remove);list.append(card); }
   for(const report of forumReports){const card=document.createElement('article');card.className='user-row';const info=document.createElement('div'),title=document.createElement('strong'),reason=document.createElement('small');title.textContent=`Forum: ${report.title} · ${report.reporter} · #${String(report.reporterAstatId).padStart(15,'0')}`;reason.textContent=`${report.reason} · ${new Date(report.createdAt).toLocaleString()}`;info.append(title,reason);const resolve=document.createElement('button');resolve.className='button secondary';resolve.textContent='Закрыть жалобу';resolve.onclick=async()=>{const note=prompt('Решение модератора (3–500 символов)','Проверено');if(note===null)return;try{await api(`/account/admin/forum/reports/${report.id}`,{method:'PUT',body:JSON.stringify({reason:note})});notify('Жалоба закрыта; решение записано в Audit Logs');await loadCommunity();if(dataRole()!=='Moderator')await loadAudit()}catch(e){notify(e.message,true)}};card.append(info,resolve);list.append(card)}
+}
+$('#refresh-roles').addEventListener('click',()=>loadRoleCatalog().catch(e=>notify(e.message,true)));
+let editingRoleKey=null;
+$('#role-editor').addEventListener('submit',async event=>{
+  event.preventDefault();const form=event.currentTarget,data=new FormData(form);
+  const request={key:String(data.get('key')).trim(),title:String(data.get('title')).trim(),description:String(data.get('description')).trim(),color:String(data.get('color')).trim(),icon:String(data.get('icon')).trim(),priority:Number(data.get('priority')),permissions:String(data.get('permissions')).split(',').map(x=>x.trim()).filter(Boolean),assignable:data.has('assignable')};
+  try{if(editingRoleKey){delete request.key;await api(`/account/admin/role-definitions/${encodeURIComponent(editingRoleKey)}`,{method:'PUT',body:JSON.stringify(request)});notify('Роль обновлена и записана в аудит.')}else{await api('/account/admin/role-definitions',{method:'POST',body:JSON.stringify(request)});notify('Роль создана и записана в аудит.')}editingRoleKey=null;form.reset();form.elements.key.readOnly=false;form.querySelector('button').textContent='Создать роль';form.elements.color.value='#38BDF8';form.elements.icon.value='shield';form.elements.priority.value='100';form.elements.assignable.checked=true;await loadRoleCatalog();await loadAudit()}catch(e){$('#role-message').textContent=e.message}
+});
+async function loadRoleCatalog(){
+  const root=$('#role-list');root.replaceChildren(element('div','empty','Загрузка каталога…'));
+  const roles=await api('/account/admin/role-catalog');root.replaceChildren();if(!roles.length){root.append(element('div','empty','Каталог пуст.'));return}
+  const table=element('table','data-table'),head=table.createTHead().insertRow();['РОЛЬ','КЛЮЧ','ПРАВА','ТИП','ДЕЙСТВИЯ'].forEach(x=>head.append(element('th','',x)));const body=table.createTBody();
+  for(const role of roles){const row=body.insertRow();row.insertCell().textContent=role.title;row.insertCell().textContent=role.key;row.insertCell().textContent=(role.permissions||[]).join(', ')||'Нет специальных прав';row.insertCell().textContent=role.isSystem?'Системная':'Пользовательская';const actions=row.insertCell();const history=element('button','button secondary','История');history.onclick=async()=>{try{const events=await api(`/account/admin/role-definitions/${encodeURIComponent(role.key)}/history`);notify(events.length?events.map(x=>`${x.action} · ${x.reason} · ${new Date(x.createdAt).toLocaleString('ru-RU')}`).join(' | '):'История пока пуста.')}catch(e){notify(e.message,true)}};actions.append(history);if(!role.isSystem){const edit=element('button','button secondary','Изменить');edit.onclick=()=>{const f=$('#role-editor');editingRoleKey=role.key;f.elements.key.value=role.key;f.elements.key.readOnly=true;f.elements.title.value=role.title;f.elements.description.value=role.description;f.elements.color.value=role.color;f.elements.icon.value=role.icon;f.elements.priority.value=role.priority;f.elements.permissions.value=(role.permissions||[]).join(', ');f.elements.assignable.checked=role.assignable;f.querySelector('button').textContent='Сохранить изменения';f.scrollIntoView({behavior:'smooth'})};actions.append(edit);const del=element('button','button quiet','Удалить');del.onclick=async()=>{if(!confirm(`Удалить пользовательскую роль «${role.title}»?`))return;try{await api(`/account/admin/role-definitions/${encodeURIComponent(role.key)}`,{method:'DELETE'});notify('Роль удалена.');await loadRoleCatalog();await loadAudit()}catch(e){notify(e.message,true)}};actions.append(del)}}root.append(table)
+}
+$('#status-search').addEventListener('submit',async event=>{event.preventDefault();await loadProfessionalStatusUsers(new FormData(event.currentTarget).get('query'))});
+async function loadProfessionalStatusUsers(term){
+  const root=$('#status-users');if(term===undefined){root.replaceChildren(element('div','empty','Введите поисковый запрос.'));return}root.replaceChildren(element('div','empty','Идёт поиск…'));
+  try{const [users,statuses]=await Promise.all([api(`/account/admin/professional-statuses/users?query=${encodeURIComponent(String(term).trim())}`),api('/account/admin/professional-statuses')]);root.replaceChildren();if(!users.length){root.append(element('div','empty','Совпадений нет.'));return}
+    for(const user of users){const row=element('article','user-row'),details=element('div'),title=element('strong','',`${user.userName} · ASTAT #${String(user.astatId).padStart(15,'0')}`),meta=element('small','',`Административная роль: ${user.role} · профессиональный статус: ${user.professionalStatus}`);details.append(title,meta);const select=element('select','role-select');for(const status of statuses){const option=element('option','',status.title);option.value=status.key;option.selected=status.key===user.professionalStatus;select.append(option)}const reason=element('input','reason-input');reason.placeholder='Обязательное основание (3–500 символов)';reason.maxLength=500;reason.style.width='260px';const save=element('button','button primary','Назначить');save.onclick=async()=>{if(reason.value.trim().length<3){notify('Укажите основание (не менее 3 символов).',true);return}try{await api(`/account/admin/users/${encodeURIComponent(user.accountId)}/professional-status`,{method:'PUT',body:JSON.stringify({status:select.value,reason:reason.value.trim()})});notify('Статус назначен, запись внесена в аудит.');await loadProfessionalStatusUsers(term);await loadAudit()}catch(e){notify(e.message,true)}};const history=element('button','button secondary','История');history.onclick=async()=>{try{const events=await api(`/account/admin/users/${encodeURIComponent(user.accountId)}/professional-status-history`);notify(events.length?events.map(x=>`${x.oldStatus} → ${x.newStatus} · ${x.reason} · ${new Date(x.createdAt).toLocaleString('ru-RU')}`).join(' | '):'История пока пуста.')}catch(e){notify(e.message,true)}};row.append(details,select,reason,save,history);root.append(row)}
+  }catch(e){root.replaceChildren(element('div','empty',e.message))}
 }
 function dataRole(){return $('#identity').textContent.split(' · ').at(-1)}
 async function loadNewsroom() {
@@ -344,5 +376,4 @@ $('#logout').addEventListener('click', async () => {
   if (refreshToken) { try { await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: refreshToken }) }); } catch { /* Clear local session regardless. */ } }
   accessToken = refreshToken = null; app.classList.add('hidden'); login.classList.remove('hidden'); $('#login-form').reset();
 });
-
 

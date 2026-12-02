@@ -13,6 +13,9 @@ New-Item -ItemType Directory -Path $candidate -Force|Out-Null
 if(Test-Path -LiteralPath $existing){Get-ChildItem -LiteralPath $existing -Force|Copy-Item -Destination $candidate -Recurse -Force}
 # Overlay the version-controlled website source without deleting preserved local routes.
 Get-ChildItem -LiteralPath $source -Force|Copy-Item -Destination $candidate -Recurse -Force
+# Repository guidance is not a public website asset.
+$readme=Join-Path $candidate 'README.md'
+if(Test-Path -LiteralPath $readme){Remove-Item -LiteralPath $readme -Force}
 $sourceIndex=Join-Path $source 'index.html'
 $html=Get-Content -LiteralPath $sourceIndex -Raw
 $html=[regex]::Replace($html,'Windows x64 · [0-9.]+ · Beta','Windows x64 · '+$Version+' · Beta')

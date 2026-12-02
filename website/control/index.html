@@ -24,6 +24,8 @@
       <nav id="navigation">
         <button class="nav-item active" data-view="overview"><span>◫</span>Overview</button>
         <button class="nav-item" data-view="users"><span>◎</span>Users</button>
+        <button class="nav-item" data-view="roles" hidden><span>♙</span>Roles &amp; Permissions</button>
+        <button class="nav-item" data-view="professional-statuses" hidden><span>◇</span>Professional Statuses</button>
         <button class="nav-item" data-view="moderation"><span>⊘</span>Moderation</button>
         <button class="nav-item" data-view="community"><span>⌘</span>Community</button>
         <button class="nav-item" data-view="newsroom"><span>▤</span>Newsroom</button>
@@ -51,6 +53,15 @@
           <div class="page-head"><div><p class="eyebrow">ACCOUNT DIRECTORY</p><h1>Users</h1><p>Поиск по ASTAT ID, UUID, username или email.</p></div></div>
           <form id="search-form" class="search"><span>⌕</span><input id="search-query" placeholder="Например, _RoMaNtIk_ или ASTAT ID" maxlength="128" required><button class="button primary">Найти</button></form>
           <div id="user-results" class="panel table-panel"><div class="empty">Выполните поиск, чтобы загрузить данные пользователей.</div></div>
+        </section>
+        <section id="view-roles" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">ACCESS CONTROL / AUDITED</p><h1>Roles &amp; Permissions</h1><p>Каталог ролей и права проверяет backend. Owner protected.</p></div><button id="refresh-roles" class="button secondary">↻ Обновить</button></div>
+          <form id="role-editor" class="panel settings-form"><label>Ключ роли<input name="key" placeholder="custom_support" pattern="custom_[a-z0-9_]{2,48}" required></label><label>Название<input name="title" maxlength="80" required></label><label>Описание<input name="description" maxlength="500" required></label><label>Цвет #RRGGBB<input name="color" value="#38BDF8" pattern="#[0-9A-Fa-f]{6}" required></label><label>Иконка<input name="icon" value="shield" maxlength="32" required></label><label>Приоритет ниже вашего<input name="priority" type="number" value="100" required></label><label>Разрешения, через запятую<input name="permissions" placeholder="ManageSupport, ViewAuditLogs"></label><label><input name="assignable" type="checkbox" checked> Разрешить назначение</label><button class="button primary">Создать роль</button><p id="role-message" class="message" role="status"></p></form>
+          <div id="role-list" class="panel table-panel"><div class="empty">Загрузка каталога…</div></div>
+        </section>
+        <section id="view-professional-statuses" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">PROFESSIONAL STATUS / AUDITED</p><h1>Professional Statuses</h1><p>Статус специалиста отделён от административной роли. Каждое назначение требует причины.</p></div></div>
+          <div class="panel"><form id="status-search" class="search"><span>⌕</span><input name="query" placeholder="Имя, ASTAT ID или UUID" minlength="2" maxlength="128" required><button class="button primary">Найти</button></form><div id="status-users"><div class="empty">Выполните поиск пользователя.</div></div></div>
         </section>
         <section id="view-moderation" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">ACCOUNT SAFETY / MODERATOR+</p><h1>Moderation</h1><p>Активные блокировки, ограничения, проверки и предупреждения. Все действия проверяются сервером и попадают в аудит.</p></div><button id="refresh-moderation" class="button secondary">↻ Обновить</button></div>
@@ -100,7 +111,7 @@
         </section>
         <section id="view-releases" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / PUBLISHED BUILDS</p><h1>Releases</h1><p>Публикуйте только проверенные артефакты с подтверждённым SHA-256.</p></div></div>
-          <form id="release-form" class="panel settings-form"><label>Версия<input name="version" maxlength="40" required></label><label>Канал<select name="channel"><option>Stable</option><option>Beta</option><option>Experimental</option></select></label><label>Заголовок<input name="title" maxlength="180" required></label><label>Примечания<textarea name="notes" maxlength="4000" required></textarea></label><label>HTTPS URL загрузки<input name="downloadUrl" type="url" maxlength="1000" required></label><label>SHA-256<input name="sha256" pattern="[A-Fa-f0-9]{64}" minlength="64" maxlength="64" required></label><label>Размер в байтах<input name="sizeBytes" type="number" min="1" required></label><label>Минимальная ОС<input name="minOs" maxlength="80" required></label><button class="button primary">Опубликовать релиз</button></form>
+          <form id="release-form" class="panel settings-form"><label>Версия<input name="version" maxlength="40" required></label><label>Канал<select name="channel"><option>Stable</option><option>Beta</option><option>Alpha</option><option>Experimental</option></select></label><label>Заголовок<input name="title" maxlength="180" required></label><label>Примечания<textarea name="notes" maxlength="4000" required></textarea></label><label>HTTPS URL загрузки<input name="downloadUrl" type="url" maxlength="1000" required></label><label>SHA-256<input name="sha256" pattern="[A-Fa-f0-9]{64}" minlength="64" maxlength="64" required></label><label>Размер в байтах<input name="sizeBytes" type="number" min="1" required></label><label>Минимальная ОС<input name="minOs" maxlength="80" required></label><button class="button primary">Опубликовать релиз</button></form>
           <div id="release-list" class="panel table-panel"><div class="empty">Публичная история релизов.</div></div>
         </section>
         <section id="view-settings" class="view hidden">
@@ -120,7 +131,6 @@
       </div>
     </section>
   </div>
-  <script src="control.js?v=20261130-authfix1" defer></script>
+  <script src="/localization/ru-RU.js"></script><script src="control.js?v=20261130-authfix1" defer></script>
 </body>
 </html>
-

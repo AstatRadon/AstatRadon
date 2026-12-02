@@ -19,10 +19,11 @@ function render() {
 
   for (const item of rows) {
     const card = make('article', 'release');
-    const meta = make('small', '', `${item.channel} · ${new Date(item.publishedAt).toLocaleString()}`);
+    const meta = make('small', '', `${window.astatText?.(item.channel) ?? item.channel} · ${new Date(item.publishedAt).toLocaleString('ru-RU')}`);
     const title = make('h2', '', `AstatRadon ${item.version} · ${item.title}`);
     const notes = make('p', '', item.notes);
-    const platform = make('small', '', `Windows · ${item.minOs} · ${(item.sizeBytes / 1048576).toFixed(1)} MiB`);
+    const size = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(item.sizeBytes / 1048576);
+    const platform = make('small', '', `Windows · ${item.minOs} · ${size} МиБ`);
     const hash = make('p', 'hash', `SHA-256  ${item.sha256}`);
     const link = make('a', 'download', 'Скачать');
     const copy = make('button', '', 'Копировать SHA-256');

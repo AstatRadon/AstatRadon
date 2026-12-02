@@ -1,13 +1,185 @@
-const componentsRoot=document.querySelector('#components');
-const checked=document.querySelector('#checked');
-const historyRoot=document.querySelector('#health-history');
-const allowedStates=new Set(['Operational','Degraded','Maintenance','Outage','Unknown']);
-const timeoutFetch=async(url,ms=7000)=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);try{return await fetch(url,{cache:'no-store',signal:controller.signal})}finally{clearTimeout(timer)}};
-function renderComponent(item){const card=document.createElement('article');card.className='component';const title=document.createElement('strong');title.textContent=item.name;const state=document.createElement('span');state.className='state';state.dataset.state=item.state;state.textContent=item.state;const detail=document.createElement('small');detail.textContent=item.description;card.append(title,state,detail);componentsRoot.append(card)}
-async function checkDownloads(){try{const response=await timeoutFetch('/download/release.json');if(!response.ok)return{name:'Downloads',state:response.status>=500?'Outage':'Degraded',description:`Manifest HTTP ${response.status}`};const manifest=await response.json();const valid=typeof manifest.version==='string'&&Array.isArray(manifest.parts)&&manifest.parts.length>0;return{name:'Downloads',state:valid?'Operational':'Degraded',description:valid?`Release manifest ${manifest.version} доступен.`:'Release manifest имеет неверный формат.'}}catch{return{name:'Downloads',state:'Unknown',description:'Проверка манифеста не завершилась.'}}}
-async function refresh(){componentsRoot.replaceChildren();checked.textContent='Выполняются проверки…';const result=[];let health=null;try{const response=await timeoutFetch('/status/health');if(response.ok){health=await response.json();if(!Array.isArray(health.components))throw Error('Неверный формат health response');for(const row of health.components){if(typeof row.name!=='string')continue;const state=allowedStates.has(row.status)?row.status:'Unknown';result.push({name:row.name,state,description:typeof row.message==='string'?row.message:'Состояние компонента получено.'})}}else{const state=response.status>=500?'Outage':'Degraded';result.push({name:'API',state,description:`Health endpoint HTTP ${response.status}`});for(const name of ['Authentication','Community','Database','Email Service'])result.push({name,state:'Unknown',description:'Нет актуального ответа health endpoint.'})}}catch{result.push({name:'API',state:'Outage',description:'Health endpoint не ответил.'});for(const name of ['Authentication','Community','Database','Email Service'])result.push({name,state:'Unknown',description:'Нет актуального ответа health endpoint.'})}if(!result.some(x=>x.name==='Website'))result.unshift({name:'Website',state:'Operational',description:'Эта страница сайта открыта.'});if(!result.some(x=>x.name==='Downloads'))result.push(await checkDownloads());for(const row of result)renderComponent(row);checked.textContent='Последняя проверка: '+(health?.checkedAt?new Date(health.checkedAt).toLocaleString()+' UTC':new Date().toLocaleString());await loadHealthHistory()}
-async function loadHealthHistory(){historyRoot.replaceChildren();try{const response=await timeoutFetch('/status/health/history?days=30');if(!response.ok)throw Error(`HTTP ${response.status}`);const data=await response.json(),samples=Array.isArray(data.samples)?data.samples:[];if(!samples.length){historyRoot.textContent='История проверок пока накапливается.';return}const grouped=new Map();for(const sample of samples){if(typeof sample.component!=='string'||!allowedStates.has(sample.status))continue;const date=new Date(sample.checkedAt);if(Number.isNaN(+date))continue;const day=date.toISOString().slice(0,10);if(!grouped.has(sample.component))grouped.set(sample.component,new Map());const days=grouped.get(sample.component);if(!days.has(day))days.set(day,[]);days.get(day).push(sample)}for(const component of [...grouped.keys()].sort()){const days=grouped.get(component),row=document.createElement('div'),name=document.createElement('strong'),track=document.createElement('div'),summary=document.createElement('span');row.className='healthRow';name.textContent=component;track.className='healthTrack';let total=0,operational=0;const now=new Date();for(let offset=29;offset>=0;offset--){const date=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()-offset)),key=date.toISOString().slice(0,10),items=days.get(key)||[],bar=document.createElement('span');let state='Unknown';if(items.length){total+=items.length;operational+=items.filter(x=>x.status==='Operational').length;const rank={Operational:0,Maintenance:1,Degraded:2,Outage:3,Unknown:4};state=items.map(x=>x.status).sort((a,b)=>rank[b]-rank[a])[0]}bar.className='healthSample';bar.dataset.state=state;bar.title=`${key}: ${state}${items.length?` · ${items.length} проверок`: ' · нет сохранённой проверки'}`;track.append(bar)}summary.className='healthSummary';summary.textContent=total?`Operational: ${operational}/${total} сохранённых проверок`:'В выбранном периоде нет измерений';row.append(name,track,summary);historyRoot.append(row)}}catch(e){historyRoot.textContent=`История проверок недоступна (${e.message}).`}}
-document.querySelector('#refresh').addEventListener('click',refresh);refresh();
-async function loadIncidents(){const root=document.querySelector('#incidents'),planned=document.querySelector('#planned-work');try{const response=await timeoutFetch('/status/incidents');if(!response.ok)throw Error(`HTTP ${response.status}`);const rows=await response.json(),now=Date.now(),upcoming=rows.filter(x=>x.status==='Maintenance'&&!x.resolvedAt&&Number.isFinite(+new Date(x.startsAt))&&+new Date(x.startsAt)>now).sort((a,b)=>+new Date(a.startsAt)-+new Date(b.startsAt)),upcomingIds=new Set(upcoming.map(x=>x.id)),visible=rows.filter(x=>!upcomingIds.has(x.id)&&(!x.resolvedAt||now-new Date(x.resolvedAt).getTime()<30*24*60*60*1000));function render(container,items,emptyText,plannedMode=false){container.replaceChildren();if(!items.length){container.textContent=emptyText;return}for(const item of items){const card=document.createElement('article'),title=document.createElement('strong'),meta=document.createElement('small'),body=document.createElement('p');card.className='incidentEntry'+(plannedMode?' plannedEntry':'');title.textContent=`${item.status} · ${item.title}`;meta.textContent=`${item.component} · ${new Date(item.startsAt).toLocaleString()}${item.endsAt?' — до '+new Date(item.endsAt).toLocaleString():''}${item.resolvedAt?' · закрыт '+new Date(item.resolvedAt).toLocaleString():''}`;body.textContent=item.message;card.append(title,meta,body);container.append(card)}}render(planned,upcoming,'Плановых работ сейчас нет.',true);render(root,visible,'Активных инцидентов и недавних записей нет.')}catch(e){root.textContent=`Инциденты недоступны (${e.message}).`;planned.textContent=`Список плановых работ недоступен (${e.message}).`}}
-loadIncidents();
+const componentsRoot = document.querySelector('#components');
+const checked = document.querySelector('#checked');
+const historyRoot = document.querySelector('#health-history');
+const allowedStates = new Set(['Operational', 'Degraded', 'Maintenance', 'Outage', 'Unknown']);
+const tr = (value) => window.astatText?.(value) ?? value;
 
+const timeoutFetch = async (url, ms = 7000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { cache: 'no-store', signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+function renderComponent(item) {
+  const card = document.createElement('article');
+  card.className = 'component';
+  const title = document.createElement('strong');
+  title.textContent = tr(item.name);
+  const state = document.createElement('span');
+  state.className = 'state';
+  state.dataset.state = item.state;
+  state.textContent = tr(item.state);
+  const detail = document.createElement('small');
+  detail.textContent = item.description;
+  card.append(title, state, detail);
+  componentsRoot.append(card);
+}
+
+async function checkDownloads() {
+  try {
+    const response = await timeoutFetch('/download/release.json');
+    if (!response.ok) return { name: 'Downloads', state: response.status >= 500 ? 'Outage' : 'Degraded', description: `Не удалось получить манифест выпуска (HTTP ${response.status}).` };
+    const manifest = await response.json();
+    const valid = typeof manifest.version === 'string' && Array.isArray(manifest.parts) && manifest.parts.length > 0;
+    return { name: 'Downloads', state: valid ? 'Operational' : 'Degraded', description: valid ? `Манифест выпуска ${manifest.version} доступен.` : 'Манифест выпуска имеет неверный формат.' };
+  } catch {
+    return { name: 'Downloads', state: 'Unknown', description: 'Проверка манифеста выпуска не завершилась.' };
+  }
+}
+
+async function refresh() {
+  componentsRoot.replaceChildren();
+  checked.textContent = 'Выполняются проверки…';
+  const result = [];
+  let health = null;
+  try {
+    const response = await timeoutFetch('/status/health');
+    if (response.ok) {
+      health = await response.json();
+      if (!Array.isArray(health.components)) throw new Error('invalid health response');
+      for (const row of health.components) {
+        if (typeof row.name !== 'string') continue;
+        result.push({
+          name: row.name,
+          state: allowedStates.has(row.status) ? row.status : 'Unknown',
+          description: typeof row.message === 'string' ? row.message : 'Состояние компонента получено.'
+        });
+      }
+    } else {
+      const state = response.status >= 500 ? 'Outage' : 'Degraded';
+      result.push({ name: 'API', state, description: `Проверка API вернула ошибку (HTTP ${response.status}).` });
+      for (const name of ['Authentication', 'Community', 'Database', 'Email Service']) {
+        result.push({ name, state: 'Unknown', description: 'Нет актуального ответа проверки API.' });
+      }
+    }
+  } catch {
+    result.push({ name: 'API', state: 'Outage', description: 'Сервер API не ответил на проверку.' });
+    for (const name of ['Authentication', 'Community', 'Database', 'Email Service']) {
+      result.push({ name, state: 'Unknown', description: 'Нет актуального ответа проверки API.' });
+    }
+  }
+  if (!result.some((item) => item.name === 'Website')) result.unshift({ name: 'Website', state: 'Operational', description: 'Эта страница сайта открыта.' });
+  if (!result.some((item) => item.name === 'Downloads')) result.push(await checkDownloads());
+  for (const item of result) renderComponent(item);
+  checked.textContent = `Последняя проверка: ${new Date(health?.checkedAt ?? Date.now()).toLocaleString('ru-RU')}`;
+  await loadHealthHistory();
+}
+
+async function loadHealthHistory() {
+  historyRoot.replaceChildren();
+  try {
+    const response = await timeoutFetch('/status/health/history?days=30');
+    if (!response.ok) throw new Error(String(response.status));
+    const data = await response.json();
+    const samples = Array.isArray(data.samples) ? data.samples : [];
+    if (!samples.length) {
+      historyRoot.textContent = 'История проверок пока накапливается.';
+      return;
+    }
+    const grouped = new Map();
+    for (const sample of samples) {
+      if (typeof sample.component !== 'string' || !allowedStates.has(sample.status)) continue;
+      const date = new Date(sample.checkedAt);
+      if (Number.isNaN(+date)) continue;
+      const day = date.toISOString().slice(0, 10);
+      if (!grouped.has(sample.component)) grouped.set(sample.component, new Map());
+      const days = grouped.get(sample.component);
+      if (!days.has(day)) days.set(day, []);
+      days.get(day).push(sample);
+    }
+    for (const component of [...grouped.keys()].sort()) {
+      const days = grouped.get(component);
+      const row = document.createElement('div');
+      row.className = 'healthRow';
+      const name = document.createElement('strong');
+      name.textContent = tr(component);
+      const track = document.createElement('div');
+      track.className = 'healthTrack';
+      let total = 0;
+      let operational = 0;
+      const now = new Date();
+      for (let offset = 29; offset >= 0; offset--) {
+        const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - offset));
+        const key = date.toISOString().slice(0, 10);
+        const items = days.get(key) || [];
+        const bar = document.createElement('span');
+        let state = 'Unknown';
+        if (items.length) {
+          total += items.length;
+          operational += items.filter((item) => item.status === 'Operational').length;
+          const rank = { Operational: 0, Maintenance: 1, Degraded: 2, Outage: 3, Unknown: 4 };
+          state = items.map((item) => item.status).sort((a, b) => rank[b] - rank[a])[0];
+        }
+        bar.className = 'healthSample';
+        bar.dataset.state = state;
+        bar.title = `${key}: ${tr(state)}${items.length ? ` · проверок: ${items.length}` : ' · проверка не сохранена'}`;
+        track.append(bar);
+      }
+      const summary = document.createElement('span');
+      summary.className = 'healthSummary';
+      summary.textContent = total ? `Работает: ${operational}/${total} сохранённых проверок` : 'В выбранном периоде нет измерений';
+      row.append(name, track, summary);
+      historyRoot.append(row);
+    }
+  } catch {
+    historyRoot.textContent = 'История проверок временно недоступна.';
+  }
+}
+
+document.querySelector('#refresh').addEventListener('click', refresh);
+refresh();
+
+async function loadIncidents() {
+  const root = document.querySelector('#incidents');
+  const planned = document.querySelector('#planned-work');
+  try {
+    const response = await timeoutFetch('/status/incidents');
+    if (!response.ok) throw new Error(String(response.status));
+    const rows = await response.json();
+    const now = Date.now();
+    const upcoming = rows.filter((item) => item.status === 'Maintenance' && !item.resolvedAt && Number.isFinite(+new Date(item.startsAt)) && +new Date(item.startsAt) > now)
+      .sort((a, b) => +new Date(a.startsAt) - +new Date(b.startsAt));
+    const upcomingIds = new Set(upcoming.map((item) => item.id));
+    const visible = rows.filter((item) => !upcomingIds.has(item.id) && (!item.resolvedAt || now - new Date(item.resolvedAt).getTime() < 30 * 24 * 60 * 60 * 1000));
+    function render(container, items, emptyText, plannedMode = false) {
+      container.replaceChildren();
+      if (!items.length) {
+        container.textContent = emptyText;
+        return;
+      }
+      for (const item of items) {
+        const card = document.createElement('article');
+        card.className = `incidentEntry${plannedMode ? ' plannedEntry' : ''}`;
+        const title = document.createElement('strong');
+        title.textContent = `${tr(item.status)} · ${item.title}`;
+        const meta = document.createElement('small');
+        meta.textContent = `${tr(item.component)} · ${new Date(item.startsAt).toLocaleString('ru-RU')}${item.endsAt ? ` — до ${new Date(item.endsAt).toLocaleString('ru-RU')}` : ''}${item.resolvedAt ? ` · закрыт ${new Date(item.resolvedAt).toLocaleString('ru-RU')}` : ''}`;
+        const body = document.createElement('p');
+        body.textContent = item.message;
+        card.append(title, meta, body);
+        container.append(card);
+      }
+    }
+    render(planned, upcoming, 'Плановых работ сейчас нет.', true);
+    render(root, visible, 'Активных инцидентов и недавних записей нет.');
+  } catch {
+    root.textContent = 'Список инцидентов временно недоступен.';
+    planned.textContent = 'Список плановых работ временно недоступен.';
+  }
+}
+
+loadIncidents();

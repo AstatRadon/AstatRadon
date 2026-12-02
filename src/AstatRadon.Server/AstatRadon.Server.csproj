@@ -9,7 +9,25 @@
     <ProjectReference Include="../AstatRadon.Core/AstatRadon.Core.csproj" />
     <PackageReference Include="Npgsql" Version="10.0.0" />
     <PackageReference Include="MailKit" Version="4.18.2" />
-    <Content Update="wwwroot/confirm.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../website/academy/courses.json" Link="Academy/courses.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="SyncWorkspaceWebAssets" BeforeTargets="PrepareForBuild">
+    <ItemGroup>
+      <WorkspaceWebAsset Include="../../website/workspace/**/*" />
+      <WorkspaceLocalizationAsset Include="../../website/localization/ru-RU.js" />
+      <EmailConfirmationAsset Include="../../website/confirm.js" />
+    </ItemGroup>
+    <Copy SourceFiles="@(WorkspaceWebAsset)"
+          DestinationFiles="@(WorkspaceWebAsset->'$(MSBuildProjectDirectory)/wwwroot/workspace/%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(WorkspaceLocalizationAsset)"
+          DestinationFiles="@(WorkspaceLocalizationAsset->'$(MSBuildProjectDirectory)/wwwroot/localization/ru-RU.js')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(EmailConfirmationAsset)"
+          DestinationFiles="@(EmailConfirmationAsset->'$(MSBuildProjectDirectory)/wwwroot/confirm.js')"
+          SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <Content Update="wwwroot/confirm.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>
