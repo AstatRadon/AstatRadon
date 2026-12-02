@@ -56,7 +56,7 @@ internal static class ServerChecks
         if (challengeClient.Session is not null) throw new InvalidOperationException("MFA challenge unexpectedly created a client session");
         Console.WriteLine("PASS API client exposes MFA login challenge and stays signed out");
         await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(
-            builder => builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory)).UseSetting("ConnectionStrings:Accounts", ""));
+            builder => builder.UseSetting("ConnectionStrings:Accounts", ""));
         using var http = host.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         using var health = await http.GetAsync("/health");
         if (health.StatusCode != HttpStatusCode.ServiceUnavailable)
