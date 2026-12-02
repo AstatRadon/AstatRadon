@@ -82,6 +82,7 @@ Check(desktopSource.Contains("var catalogHost = new Grid { ColumnSpacing = 12, R
 
 Check(desktopSource.Contains("private async Task OpenGlobalSearchAsync()", StringComparison.Ordinal) &&
       desktopSource.Contains("private async Task<(List<GlobalSearchHit> Hits, List<string> Failures)> SearchGlobalSourcesAsync", StringComparison.Ordinal) &&
+      desktopSource.Contains("Title = \"Общий поиск\", Content = content, PrimaryButtonText = \"Закрыть\", DefaultButton = ContentDialogButton.Primary, RequestedTheme = ElementTheme.Dark", StringComparison.Ordinal) &&
       desktopSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&
       desktopSource.Contains("api.SearchMessagesAsync(term, channelInfo.Slug, \"all\")", StringComparison.Ordinal) &&
       desktopSource.Contains("api.GetNewsAsync()", StringComparison.Ordinal) &&

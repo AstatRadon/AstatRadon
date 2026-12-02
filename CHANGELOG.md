@@ -299,3 +299,9 @@ Release artifacts:
 - Built the complete `AstatRadon.sln` in Release configuration with `--artifacts-path A:\AstatRadon-overhaul-fullbuild`: 0 warnings, 0 errors. The alternate output volume avoided the default F: build-output copy failure without deleting or cleaning any existing files.
 - Against that full-build API DLL, `scripts/Test-CommunityApi.ps1` passed with exit 0 on loopback PostgreSQL, including Device Trust/MFA, replay protection, authorization, community ownership/IDOR, Support attachments, Academy/CTF, all 67 achievements, profile privacy/image validation, and public intelligence routes. All 8 Website scripts, Desktop Smoke, and ServerChecks also passed.
 - No application source changed during this validation pass. Production API, database, environment, and Nginx remain untouched; the site still serves the previously verified Workspace release. Visual coverage of all signed-in pages, TPM hardware validation, and final release acceptance remain open.
+
+## 2026-12-02 · Desktop global search dialog theme · 0.5.0 overhaul
+
+- Visual review of the freshly built guest Desktop exposed a light system `ContentDialog` against the dark shell. The global search dialog now explicitly requests `ElementTheme.Dark`; Desktop Smoke guards this theme contract.
+- Desktop Release build completed with 0 warnings/errors and the complete Desktop Smoke suite passed. Reopened the rebuilt app and confirmed the search dialog now renders with a black surface and readable light text. No sign-in, user data, or network-backed write was used.
+- This focused Desktop change is committed to the GitHub feature branch. The public website/package was not changed in this validation step; production disk capacity still prevents safely replacing the full Desktop archive.

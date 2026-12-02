@@ -1387,7 +1387,7 @@ public sealed class MainWindow : Window
         content.Children.Add(searchBar);
         content.Children.Add(new TextBlock { Text = vm.HasProfileAccount ? "Серверные результаты ограничены разрешёнными вам разделами. Расследования и заметки ищутся только локально." : "Войдите, чтобы искать серверные темы, сообщения и новости. Курсы и заметки остаются доступны локально.", Foreground = Brush("#929BAD"), TextWrapping = TextWrapping.Wrap });
         content.Children.Add(resultScroll);
-        var dialog = new ContentDialog { Title = "Общий поиск", Content = content, PrimaryButtonText = "Закрыть", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
+        var dialog = new ContentDialog { Title = "Общий поиск", Content = content, PrimaryButtonText = "Закрыть", DefaultButton = ContentDialogButton.Primary, RequestedTheme = ElementTheme.Dark, XamlRoot = Content.XamlRoot };
         var lastRun = 0;
 
         async Task Search()

@@ -397,3 +397,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - `dotnet build AstatRadon.sln --configuration Release --artifacts-path A:\AstatRadon-overhaul-fullbuild --verbosity quiet` completed with 0 warnings and 0 errors. Output was directed off F:, whose default build output could not fit; no existing build or user files were deleted.
 - Against the API DLL from that full Release build, the complete isolated Community API/PostgreSQL suite exited 0. It covered auth/session and device-token replay, MFA/TOTP/recovery, access-control and account-isolation checks, Nexus/Forum/Support, safe attachments, Academy/CTF, the 67-item achievement catalog, profile privacy and image decoding, and public intelligence endpoints. The suite used loopback services and cleaned its generated fixtures.
 - All 8 Website regression scripts passed; Desktop Smoke and ServerChecks passed. This closes the code-build and currently available automated test gates. It does not close visual signed-in/DPI testing, TPM hardware validation, or final release acceptance. No production service was changed; the public site remains on the previously verified release.
+
+## 2026-12-02 — Desktop global-search contrast correction
+
+- Visual QA of the freshly built guest application found that the native global-search dialog inherited a light system theme, clashing with the dark AstatRadon shell. Set its requested theme to dark and added a smoke assertion.
+- The Desktop Release build completed with 0 warnings/errors. Desktop Smoke passed, and the rebuilt dialog was visually rechecked in guest mode with a dark surface and readable text. No account data or network mutation was involved.
+- The public site and Desktop archive were not republished in this step. Production storage remains insufficient for atomic replacement of the full Desktop archive; the existing public release was not modified.
