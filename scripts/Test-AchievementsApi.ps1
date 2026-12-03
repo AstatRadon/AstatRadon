@@ -1,4 +1,4 @@
-param([int]$Port=17044,[int]$PgPort=55432,[string]$ServicesPath='')
+param([int]$Port=17044,[int]$PgPort=55432,[string]$ServicesPath='',[string]$ServerDllPath='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $services=if([string]::IsNullOrWhiteSpace($ServicesPath)){Join-Path $root '.tools/services'}else{[IO.Path]::GetFullPath($ServicesPath)}
@@ -6,7 +6,7 @@ $credential=Import-Clixml (Join-Path $services 'local-pg.xml')
 $password=$credential.GetNetworkCredential().Password
 $env:PGPASSWORD=$password
 $psql=Join-Path $services 'pgsql/bin/psql.exe'
-$serverDll=Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'
+$serverDll=if([string]::IsNullOrWhiteSpace($ServerDllPath)){Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'}else{[IO.Path]::GetFullPath($ServerDllPath)}
 $env:ConnectionStrings__Accounts="Host=127.0.0.1;Port=$PgPort;Database=postgres;Username=astat_dev;Password=$password"
 $env:ASPNETCORE_URLS="https://localhost:$Port"
 $env:ASPNETCORE_ENVIRONMENT='Development'

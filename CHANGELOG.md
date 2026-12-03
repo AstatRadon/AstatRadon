@@ -1,3 +1,9 @@
+## 2026-12-03 · Isolated PostgreSQL integration coverage · 0.5.0 overhaul
+
+- Provisioned a loopback-only PostgreSQL 17.12 integration instance on drive A: from the official EDB Windows binaries archive. Its SHA-256 matched EDB's published sidecar (`520c8c6f19abb3b31fa83ec5e486e2f769eedd7593d94e60a7cda8a5bfb4df91`). The occupied default test port was left untouched; the dedicated instance ran on 55439 and was stopped after verification.
+- `Test-CommunityApi.ps1` passed end to end, including admin role boundaries, session and Device Trust replay/revocation, MFA/TOTP/recovery, Nexus, Forum, Support ownership/upload checks, Academy, 67 achievements, and public intelligence routes. `Test-AchievementsApi.ps1` passed catalog masking, owner boundaries, verified criteria, idempotency, and progress checks (44/67 earned in fixture).
+- Added optional `-ServerDllPath` to `Test-AchievementsApi.ps1`, matching the Community runner so external artifact roots work without writing build outputs to the nearly full workspace volume. Post-run SQL found zero test fixture accounts or news; the test service was stopped. Production was not used.
+
 ## 2026-12-03 · Portable Windows x64 candidate · 0.5.0 overhaul
 
 - Built a fresh self-contained Windows x64 candidate from the current feature branch at `A:\AstatRadon-support-localization-build\release-candidate-20261203-r1\AstatRadon-0.5.0-overhaul-20261203-r1-win-x64.zip` (185,834,179 bytes; SHA-256 `7244FA36BE5A51F05A78C1CFAF647AB58843A82402A0FC573ACA936ABDD6F734`). Archive integrity, launcher, README, file manifest, and packaged Desktop/probe file groups were verified; no PDB or secret-key/dump extensions were present.

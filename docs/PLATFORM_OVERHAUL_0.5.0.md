@@ -3,6 +3,13 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-03 — Isolated PostgreSQL integration coverage
+
+- Provisioned an isolated PostgreSQL 17.12 Windows binary instance under `A:\AstatRadon-support-localization-build\postgres-test-20261203`, listening only on `127.0.0.1:55439`. The official EDB archive hash matched its published sidecar (`520c8c6f19abb3b31fa83ec5e486e2f769eedd7593d94e60a7cda8a5bfb4df91`). Existing listener on port 55432 was not touched. PostgreSQL was stopped after testing.
+- `scripts/Test-CommunityApi.ps1` passed end to end, including all 33 admin method/path denial shapes for Member, session rotation/replay, login-history and Device Trust ownership, device proof/token rotation/replay revocation, TOTP/recovery replay and disable, Nexus/Forum/Support access boundaries, attachment validation, Academy/CTF, 67 achievements, and public intelligence routes.
+- `scripts/Test-AchievementsApi.ps1` passed the 67-item catalog and hidden metadata checks, owner-only manual boundaries, server-verified award conditions, idempotency, earned dates, and bounded progress (44/67 earned in the fixture). Added optional `-ServerDllPath` so this runner can use external build artifacts like the Community API runner.
+- Post-run SQL verified zero `nexustest_`, `nexusother_`, or `achievement_` accounts and zero news authored by the temporary Community API fixture accounts. Tests used only the isolated local database; no production API or user records were touched.
+
 ## 2026-12-03 — Portable Windows x64 candidate
 
 - Built a fresh self-contained candidate at `A:\AstatRadon-support-localization-build\release-candidate-20261203-r1\AstatRadon-0.5.0-overhaul-20261203-r1-win-x64.zip` (185,834,179 bytes; SHA-256 `7244FA36BE5A51F05A78C1CFAF647AB58843A82402A0FC573ACA936ABDD6F734`). ZIP opened successfully with 965 entries, including the launcher, README, file manifest, 544 Desktop files, and 191 diagnostic-probe files; no PDB or secret-key/database-dump extensions were present.
