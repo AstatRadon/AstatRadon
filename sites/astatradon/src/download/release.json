@@ -1,0 +1,8 @@
+{
+  "version": "0.5.0",
+  "channel": "Beta",
+  "name": "AstatRadon-0.5.0-win-x64-leaderboard-r2.zip",
+  "size": 149007468,
+  "sha256": "681bf70c3fd6db014e52b56b24ce1c1bc488d6a4d228c4b8e6bb0ba8fcaa4978",
+  "parts": ["part-0.bin", "part-1.bin", "part-2.bin", "part-3.bin", "part-4.bin", "part-5.bin", "part-6.bin", "part-7.bin", "part-8.bin", "part-9.bin", "part-10.bin", "part-11.bin"]
+}
