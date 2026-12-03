@@ -120,6 +120,11 @@ var localStoreSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "LocalStore.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var initialPasswordHint = mainWindowSource.IndexOf("UpdatePasswordStrength(password.Password);", StringComparison.Ordinal);
+var passwordChangedHandler = mainWindowSource.IndexOf("password.PasswordChanged +=", StringComparison.Ordinal);
+Check(initialPasswordHint >= 0 && initialPasswordHint < passwordChangedHandler &&
+      mainWindowSource.Contains("passwordStrength.Visibility = register ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
+    "Registration shows its initial local password-strength guidance before password entry");
 var communityClientSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
 var communityEndpointsSource = await File.ReadAllTextAsync(Path.Combine(

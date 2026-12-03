@@ -1121,6 +1121,7 @@ public sealed class MainWindow : Window
                 : score < 3 ? "Сложность: средняя · добавьте длину и другие типы символов."
                 : "Сложность: хорошая · оценка локальная и не гарантирует безопасность пароля.";
         }
+        UpdatePasswordStrength(password.Password);
         password.PasswordChanged += (_, _) => { if (showPassword.IsChecked != true) UpdatePasswordStrength(password.Password); };
         visiblePassword.TextChanged += (_, _) => { if (showPassword.IsChecked == true) UpdatePasswordStrength(visiblePassword.Text); };
         showPassword.Checked += (_, _) => { visiblePassword.Text = password.Password; visiblePassword.Visibility = Visibility.Visible; password.Visibility = Visibility.Collapsed; UpdatePasswordStrength(visiblePassword.Text); };
