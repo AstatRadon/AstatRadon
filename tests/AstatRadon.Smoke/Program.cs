@@ -13,6 +13,12 @@ static void Check(bool passed, string test)
 
 var desktopSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var initialPasswordHint = desktopSource.IndexOf("UpdatePasswordStrength(password.Password);", StringComparison.Ordinal);
+var passwordChangedHandler = desktopSource.IndexOf("password.PasswordChanged +=", StringComparison.Ordinal);
+Check(initialPasswordHint >= 0 && initialPasswordHint < passwordChangedHandler &&
+      desktopSource.Contains("passwordStrength.Visibility = register ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal) &&
+      desktopSource.Contains("Показать пароль", StringComparison.Ordinal),
+    "Registration shows local password-strength guidance before password entry and supports show/hide");
 Check(desktopSource.Contains("PlaceholderText = \"Электронная почта\"", StringComparison.Ordinal) &&
       !desktopSource.Contains("PlaceholderText = \"Email\"", StringComparison.Ordinal),
     "Native Desktop sign-in, registration, and recovery email field is Russian");
