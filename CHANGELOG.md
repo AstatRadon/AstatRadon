@@ -457,3 +457,8 @@ Release artifacts:
 - Перед публикацией создана root-only резервная копия `/srv/astatradon/backups/site-deploy-20261202-academy-l10n-r1`: active symlink, Nginx vhost, API systemd unit и custom-format dump `astatradon_accounts` (105,515 bytes). `pg_restore -l` и SHA-256 manifest прошли проверку.
 - Опубликованы только `academy/index.html`, `academy/academy.js` и `localization/ru-RU.js` в `/srv/astatradon/releases/site-20261202-academy-l10n-r1/root`; корень переключён атомарно. Public browser подтвердил русские названия всех курсов/CTF и успешное открытие урока. Главная, Академия, Workspace, Control Center, API releases, API health и download manifest отвечают HTTP 200; API сообщает `ready`, манифест desktop-пакета до и после побайтово одинаков.
 - VPS остаётся под ресурсной нагрузкой: корневой раздел заполнен на 99% (около 114 MiB свободно), доступная память ранее была около 60 MiB. Ошибок Nginx в журнале не обнаружено; браузерная проверка не выявила сбоев. Дальнейшие крупные загрузки/релизы требуют свободного места или расширения диска.
+## 2026-12-03 · PostgreSQL recovery startup resilience · 0.5.0 overhaul
+
+- The API now retries its startup Owner lookup during recognized temporary PostgreSQL recovery/shutdown states instead of terminating. Missing schema still follows the existing first-run behavior, while permanent PostgreSQL errors such as invalid credentials remain visible and fail fast.
+- Added a ServerChecks regression for transient recovery retry and permanent authentication failure. Release solution build completed with 0 warnings/errors; ServerChecks, Desktop Smoke, and all 12 Website regression scripts passed.
+- Candidate source only; production API was not switched. Static site and package contents were not changed.

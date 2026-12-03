@@ -3,6 +3,14 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-03 — PostgreSQL recovery incident and startup resilience
+
+- Read-only VPS inspection confirmed that the API exited six times between 15:08 and 15:09 UTC on December 2 while PostgreSQL returned SQLSTATE `57P03` (database recovering/not yet accepting connections) and a connection timeout. The owner-account lookup runs before the API host starts, so this transient database state terminated the process and systemd retried it. The API and Nginx are active now; fresh HTTPS checks for `/`, `/workspace/`, `/control/`, and `/api/health` returned HTTP 200, with health `ready`.
+- The host remains resource constrained: root filesystem 9.8 GB with 117 MB free (99% used), 843 MiB RAM, 57 MB available at inspection, and no swap. Kernel logs show repeated OOM-killer activity, including a Kestrel process invoking the OOM killer; the exact relationship between those later memory events and the user-reported page load failure is unproven.
+- `StartupDatabase.ResolveOwnerAccountIdAsync` now retries connection failures and PostgreSQL's temporary shutdown/recovery states every five seconds, honors host shutdown cancellation, retains first-run handling for missing schema, and surfaces permanent SQL errors. ServerChecks simulate SQLSTATE `57P03` then successful lookup and verify SQLSTATE `28P01` fails immediately.
+- Release solution build completed with 0 warnings and 0 errors; ServerChecks, Desktop Smoke, and all 12 Website regression scripts passed. No production service or data changed.
+- The tracked 0.5.0 package matches the local archive at 185,834,235 bytes / SHA-256 `ec3dbfd761a6e55c0a64c4439542d6c529760f5f04b37f9036280abf63fd2136`. Its 15 chunk files all differ from the currently published archive, so a safe immutable package update needs about 185 MB of additional disk space; the VPS had only 117 MB free. Package/API deployment was held to preserve rollback and production data.
+
 ## 2026-12-03 — Public copy regression guard
 
 - Added `tests/Website/test-public-copy-audit.cjs` to scan the public README, changelog, canonical website source, nested website source, and API-packaged static assets for prohibited internal development-tool and app-recovery/decompilation wording. Internal security/operations documentation remains excluded from the public-copy check.

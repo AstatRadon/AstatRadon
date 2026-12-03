@@ -6,11 +6,39 @@ using AstatRadon.Infrastructure.Networking;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using AstatRadon.Server.Security;
+using Microsoft.Extensions.Logging;
 
 internal static class ServerChecks
 {
     private static async Task Main()
     {
+        var startupLookupAttempts = 0;
+        var expectedOwnerId = Guid.NewGuid();
+        using (var startupLoggerFactory = LoggerFactory.Create(_ => { }))
+        {
+            var resolvedOwnerId = await StartupDatabase.ResolveOwnerAccountIdAsync(_ =>
+            {
+                if (Interlocked.Increment(ref startupLookupAttempts) == 1)
+                    throw new Npgsql.PostgresException("simulated database recovery", "ERROR", "ERROR", "57P03");
+                return Task.FromResult<Guid?>(expectedOwnerId);
+            }, startupLoggerFactory.CreateLogger("StartupDatabaseChecks"), CancellationToken.None, TimeSpan.FromMilliseconds(1));
+            if (resolvedOwnerId != expectedOwnerId || startupLookupAttempts != 2)
+                throw new InvalidOperationException("Transient PostgreSQL startup recovery was not retried safely");
+
+            var permanentErrorAttempts = 0;
+            try
+            {
+                await StartupDatabase.ResolveOwnerAccountIdAsync(_ =>
+                {
+                    permanentErrorAttempts++;
+                    throw new Npgsql.PostgresException("simulated invalid database credentials", "FATAL", "FATAL", "28P01");
+                }, startupLoggerFactory.CreateLogger("StartupDatabaseChecks"), CancellationToken.None, TimeSpan.FromMilliseconds(1));
+                throw new InvalidOperationException("Permanent PostgreSQL authentication error was swallowed");
+            }
+            catch (Npgsql.PostgresException error) when (error.SqlState == "28P01" && permanentErrorAttempts == 1) { }
+        }
+        Console.WriteLine("PASS PostgreSQL startup retries transient recovery and surfaces permanent authentication errors");
+
         CheckKevCatalog();
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
         if (TotpService.ToBase32(vectorSecret) != "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" ||

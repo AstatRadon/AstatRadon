@@ -104,13 +104,12 @@ var configuredOwnerId = Guid.TryParse(cfg["OwnerBootstrap:AccountId"], out var p
 Guid? ownerAccountId = null;
 if (db is not null)
 {
-    try
+    ownerAccountId = await StartupDatabase.ResolveOwnerAccountIdAsync(async stoppingToken =>
     {
         await using var ownerLookup = db.CreateCommand("SELECT id FROM astatradon.accounts WHERE role='Owner' AND confirmed AND deleted_at IS NULL LIMIT 1");
-        var currentOwner = await ownerLookup.ExecuteScalarAsync();
-        if (currentOwner is Guid id) ownerAccountId = id;
-    }
-    catch (PostgresException ex) when (ex.SqlState == "42P01" || ex.SqlState == "3F000") { }
+        var currentOwner = await ownerLookup.ExecuteScalarAsync(stoppingToken);
+        return currentOwner is Guid id ? id : null;
+    }, app.Logger, app.Lifetime.ApplicationStopping);
 }
 ownerAccountId ??= configuredOwnerId;
 var hasher = new PasswordHasher<string>();
