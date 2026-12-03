@@ -1,0 +1,29 @@
+[
+  {
+    "id": "lab-auth-source",
+    "title": "Authentication Log: Source Address",
+    "difficulty": "Easy",
+    "xp": 100,
+    "prompt": "В учебном журнале найди адрес источника события AUTH-FAIL. В ответ введи только IPv4 адрес.",
+    "artifact": "2026-11-21T09:14:02Z event=AUTH-FAIL user=analyst source_ip=198.51.100.23\n2026-11-21T09:14:05Z event=AUTH-SUCCESS user=lab source_ip=192.0.2.44\n2026-11-21T09:15:11Z event=TOKEN-ISSUED user=lab source_ip=192.0.2.44",
+    "hint": "Свяжи event=AUTH-FAIL только с полем source_ip в той же строке."
+  },
+  {
+    "id": "lab-evidence-sha256",
+    "title": "Evidence Integrity: SHA-256",
+    "difficulty": "Medium",
+    "xp": 250,
+    "prompt": "Сверь SHA-256 демонстрационного файла и введи его контрольную сумму в шестнадцатеричном виде.",
+    "artifact": "Имя: evidence.txt\nСодержимое (UTF-8, одна строка): ASTAT training evidence | case=LAB-27 | status=verified",
+    "hint": "Вычисли SHA-256 точной UTF-8 строки без кавычек и завершающего перевода строки."
+  },
+  {
+    "id": "lab-auth-pattern",
+    "title": "Authentication Log: Pattern Classification",
+    "difficulty": "Hard",
+    "xp": 500,
+    "prompt": "Определи тип паттерна в симулированной телеметрии и введи классификацию: credential-stuffing, brute-force или password-spray.",
+    "artifact": "source=203.0.113.8 user=account-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-02 result=AUTH-FAIL\nsource=203.0.113.8 user=account-03 result=AUTH-FAIL\nsource=203.0.113.8 user=account-04 result=AUTH-FAIL\nsource=203.0.113.8 user=account-05 result=AUTH-FAIL",
+    "hint": "Сопоставь: один аккаунт/много паролей; много аккаунтов/один пароль; или повтор паролей по разным аккаунтам."
+  }
+]
