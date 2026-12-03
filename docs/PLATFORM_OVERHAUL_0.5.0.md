@@ -3,6 +3,11 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-03 — Public copy regression guard
+
+- Added `tests/Website/test-public-copy-audit.cjs` to scan the public README, changelog, canonical website source, nested website source, and API-packaged static assets for prohibited internal development-tool and app-recovery/decompilation wording. Internal security/operations documentation remains excluded from the public-copy check.
+- The current source inventory passes. The previously found internal candidate/server path labels were removed from the public `CHANGELOG.md`; precise operational history remains in this internal overhaul journal.
+
 ## 2026-12-03 — Dependency audit and SkiaSharp refresh
 
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive --no-restore` reported no known vulnerable packages in the eight solution projects. NuGet outdated-report review found newer major-version packages, which were not adopted across the existing .NET 10 target.

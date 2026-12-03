@@ -1,3 +1,7 @@
+## 2026-12-03 · Public copy regression guard · 0.5.0 overhaul
+
+- Added a Website regression check that scans the public README, changelog, and web-source trees for internal development-tool references and prohibited app-history terminology. The current public copy passes; internal operational documentation remains outside the scan.
+
 ## 2026-12-03 · Dependency audit and SkiaSharp refresh · 0.5.0 overhaul
 
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive --no-restore` reported no known vulnerable packages across all eight projects. The current .NET 10 line remains in place; major package updates were not applied automatically.
