@@ -314,3 +314,10 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Hardened `scripts/Test-CommunityApi.ps1` against transient public-provider failures: successful 200 responses are contract-checked; upstream 429/502/503/504 responses are explicitly reported as degraded without fabricated payloads. The full isolated Community API/PostgreSQL run passed (exit 0), including confirmation page, 42 admin routes, 20 account routes, ownership, MFA, Device Trust and live RIPE IP/ASN/RDAP checks. Post-run SQL confirmed zero `nexustest_`/`nexusother_` accounts and zero fixture Dispatch announcements. The wider UI/security/TPM/release acceptance gates remain open.
 
 - Runtime visual review of packaged Desktop Gateway r13 at 1920×1080 confirmed Russian sign-in, registration and recovery screens render within the viewport with password visibility controls and navigation. No credentials were entered and no account action was submitted. This targeted Gateway check does not cover signed-in pages or multi-DPI/window-resize behavior.
+
+
+## 2026-12-03 — Production Workspace availability localization
+
+- Localized the API-required and upcoming labels while preserving the English machine keys. Website and API-served copies passed syntax and localization regression checks; GitHub PR #54 merged as c5171e471d166545c53848c3846fa282d11a8b46.
+- Published the static site at /srv/astatradon/releases/site-20261203-workspace-locale-r1/root. Only workspace/workspace.js changed (SHA-256 7a6368c600fec6cd4c9cae12fcc4f1ff635c75017f94aee12342c76129774d26). Verified backup: /srv/astatradon/backups/site-workspace-locale-20261203.
+- HTTPS checks returned 200 for /workspace/ and its script; served hash matched, Russian labels were present, JavaScript parsed, and /api/health returned ready. Browser visual check reached the sign-in screen; no credentials were entered. API binary, Nginx, environment, PostgreSQL, and account data were unchanged.
