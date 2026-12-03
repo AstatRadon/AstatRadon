@@ -3,6 +3,12 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-03 — Arsenal renderer regression check
+
+- Added `tests/Website/test-arsenal-renderer.cjs`, which executes the real Workspace catalog renderer in an isolated DOM shim. It verifies all 51 tools render, category and availability filters work, and an unmatched search clears old cards.
+- All 11 Website checks pass. Fresh production probes returned HTTP 200 for `/`, `/workspace/`, `/control/`, `/api/health`, and all referenced Workspace/Control Center CSS and JavaScript files; API health is `ready`.
+- The live Workspace still references `workspace.js?v=20261202-arsenal-catalog-r2`, so it has not received the newer cache-busted bundle. Screen automation could not initialize because the system drive is full. No production service or user data was changed.
+
 ## 2026-12-02 — Desktop layout visual checkpoint
 
 - Visually checked the source-built Desktop Academy in guest mode at a 1424×914 window and a resized 1003×768 window. At the narrower size the context rail disappeared, course cards wrapped, and the page remained vertically scrollable without horizontal clipping; the primary navigation remained readable. No account or course progress was changed.

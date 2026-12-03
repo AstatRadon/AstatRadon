@@ -1,3 +1,9 @@
+## 2026-12-03 · Arsenal renderer runtime regression check · 0.5.0 overhaul
+
+- Added an isolated DOM-level test that executes the actual Workspace Arsenal catalog renderer, verifies all 51 catalog entries render into category cards, checks category and availability filtering, and ensures no-match searches clear stale cards.
+- All 11 Website checks pass. The live homepage, Workspace, Control Center, API health endpoint, and every checked CSS/JavaScript dependency returned HTTP 200; API health reports `ready`. Live Workspace still serves the pre-update script cache key, so source changes are not yet reflected in production.
+- Screen automation could not initialize because the system drive is full. No production service or data changed.
+
 ## 2026-12-03 · Workspace asset cache invalidation · 0.5.0 overhaul
 
 - The live Workspace HTML used asset URL `workspace.js?v=20261202-arsenal-catalog-r2`, while the newer source contains December 3 role localization. A stale browser cache could therefore keep the previous script after a static deploy. Bumped the URL to `20261203-role-labels-r1` and updated its regression guard. Live production JS currently contains the 8-category Arsenal catalog but not the newer role helper.
