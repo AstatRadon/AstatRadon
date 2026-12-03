@@ -461,4 +461,10 @@ Release artifacts:
 
 - The API now retries its startup Owner lookup during recognized temporary PostgreSQL recovery/shutdown states instead of terminating. Missing schema still follows the existing first-run behavior, while permanent PostgreSQL errors such as invalid credentials remain visible and fail fast.
 - Added a ServerChecks regression for transient recovery retry and permanent authentication failure. Release solution build completed with 0 warnings/errors; ServerChecks, Desktop Smoke, and all 12 Website regression scripts passed.
-- Candidate source only; production API was not switched. Static site and package contents were not changed.
+- Candidate source only; production API was not switched. A separate verified static publication of the Academy CTF catalog is recorded below; the download manifest and package chunks remain unchanged.
+
+## 2026-12-03 · Academy CTF evidence catalog publication · 0.5.0 overhaul
+
+- Published the verified `academy/ctf.json` source into immutable site root `/srv/astatradon/releases/site-20261203-academy-ctf-r1/root`. The previous root `/srv/astatradon/releases/site-20261203-role-labels-r1/root` remains available for rollback; the root-only deployment record is `/srv/astatradon/backups/site-deploy-20261203-academy-ctf-r1`.
+- Before switching, verified the candidate against the active root: the CTF catalog was the only changed file. Its live SHA-256 matches source (`509dc3be0e4eaf57afeccb33e275d8f910aa87cf8a1475c3eda94bea7420ccda`). Homepage, Academy, Workspace, Control Center, download manifest, and API health returned HTTP 200; API health remains `ready`.
+- The public release manifest and package chunks were not changed. The 0.5.0 package update still needs additional VPS disk capacity because all 15 new parts differ from the current archive.
