@@ -3,6 +3,11 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-03 — Portable Windows x64 candidate
+
+- Built a fresh self-contained candidate at `A:\AstatRadon-support-localization-build\release-candidate-20261203-r1\AstatRadon-0.5.0-overhaul-20261203-r1-win-x64.zip` (185,834,179 bytes; SHA-256 `7244FA36BE5A51F05A78C1CFAF647AB58843A82402A0FC573ACA936ABDD6F734`). ZIP opened successfully with 965 entries, including the launcher, README, file manifest, 544 Desktop files, and 191 diagnostic-probe files; no PDB or secret-key/database-dump extensions were present.
+- Release solution build: 0 warnings/errors. Desktop Smoke, ServerChecks, and all 11 Website regression checks passed. Candidate is local only; it has not been published as the final release. PostgreSQL integration is unavailable because this checkout has no isolated `.tools/services/local-pg.xml`/`pg_ctl.exe`. Interactive signed-in and Windows DPI visual checks also remain open; current system drive C: is full, preventing the screen-control runtime from initializing.
+
 ## 2026-12-03 — Dedicated authentication request limit
 
 - Audit found `AuthenticationRateLimit:RequestsPerMinute` set by the Community API test harness but unused by server middleware. Authentication endpoints previously relied only on the shared dynamic API IP limit.

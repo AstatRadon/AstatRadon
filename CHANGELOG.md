@@ -1,3 +1,8 @@
+## 2026-12-03 · Portable Windows x64 candidate · 0.5.0 overhaul
+
+- Built a fresh self-contained Windows x64 candidate from the current feature branch at `A:\AstatRadon-support-localization-build\release-candidate-20261203-r1\AstatRadon-0.5.0-overhaul-20261203-r1-win-x64.zip` (185,834,179 bytes; SHA-256 `7244FA36BE5A51F05A78C1CFAF647AB58843A82402A0FC573ACA936ABDD6F734`). Archive integrity, launcher, README, file manifest, and packaged Desktop/probe file groups were verified; no PDB or secret-key/dump extensions were present.
+- Release solution build succeeded with 0 warnings/errors; Desktop Smoke, ServerChecks, and all 11 Website checks passed. This remains a local candidate, not an accepted or published final release. PostgreSQL integration and interactive signed-in/DPI UI checks remain open.
+
 ## 2026-12-03 · Dedicated authentication request limit · 0.5.0 overhaul
 
 - The API test harness configured `AuthenticationRateLimit:RequestsPerMinute`, but server middleware did not read it; authentication routes only used the general dynamic-request limit. Added an independent per-client-IP fixed-window limit for `/auth/*` (default 10/minute, configurable) with `429` and `Retry-After` responses.
