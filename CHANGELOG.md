@@ -4,6 +4,7 @@
 - Before switching, captured and verified a root-only backup at `/srv/astatradon/backups/site-deploy-20261203-role-labels-r1`, including the previous active root, Nginx vhost, API unit, and a 190,934-byte PostgreSQL custom-format dump (`pg_restore -l` passed). Previous immutable root `/srv/astatradon/releases/site-20261202-academy-l10n-r1/root` remains available for rollback.
 - Post-publication probes returned HTTP 200 for `/`, `/workspace/`, `/control/`, and `/api/health`; API health is `ready`. The 0.5.0 public download manifest and all 15 package parts remain unchanged. No API binary, Nginx configuration, database contents, or account records were changed.
 - Headless Chromium loaded the public Workspace and executed its scripts. The unauthenticated view correctly showed the sign-in gate; its DOM contained 8 category cards and 51 tool cards behind that gate. No credentials were entered, so signed-in Arsenal visual acceptance remains open.
+- Read-only VPS incident review found 48 API heartbeat/timeout log matches and six API process exits with `6/ABRT` during 2026-12-02 15:08–15:09 UTC. Nginx access logs show no 429 or 5xx in that hour. At the 2026-12-03 00:34 UTC check, disk was 99% full (123 MB free), available memory was about 67 MB, and all services were active. The 24-hour kernel log had 12 OOM-kill matches, but none during the API abort window. Resource pressure is a plausible contributor; the exact abort cause is unproven.
 
 ## 2026-12-03 · Arsenal renderer runtime regression check · 0.5.0 overhaul
 

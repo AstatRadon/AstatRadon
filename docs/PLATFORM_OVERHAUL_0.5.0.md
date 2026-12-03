@@ -9,6 +9,7 @@ Total output lines: 277
 - Created and verified root-only backup `/srv/astatradon/backups/site-deploy-20261203-role-labels-r1`, including the old active target, Nginx vhost, API service unit, and PostgreSQL custom-format dump (190,934 bytes; `pg_restore -l` succeeded). Previous static root `/srv/astatradon/releases/site-20261202-academy-l10n-r1/root` remains intact for rollback.
 - After switching, `/`, `/workspace/`, `/control/`, `/api/health`, and the versioned Workspace script returned HTTP 200; API reports `ready`. Download manifest and 15 package parts are unchanged. No API, Nginx, database contents, or account records were changed.
 - Headless Chromium executed the production Workspace scripts and confirmed the expected unauthenticated sign-in gate. The hidden page DOM contained 8 catalog categories and all 51 tool cards. No credentials were entered; a signed-in visual Arsenal check remains open.
+- Read-only incident check on the VPS found 48 API heartbeat/timeout log matches and six API exits with status `6/ABRT` in the 2026-12-02 15:08–15:09 UTC window. Nginx recorded no 429/5xx responses in that hour. At 2026-12-03 00:34 UTC, all services were active, but the root disk was 99% full (123 MB free) and available memory was about 67 MB. The prior 24-hour kernel log had 12 OOM-kill matches, none in the API abort window. This supports constrained resources as a possible contributing factor, not a proven root cause. The API throttling candidate is not shown to have triggered the incident.
 
 ## 2026-12-03 — Arsenal renderer regression check
 
