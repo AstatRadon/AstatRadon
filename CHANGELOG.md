@@ -3,6 +3,7 @@
 - Published `workspace/index.html` and `workspace/workspace.js` into immutable static root `/srv/astatradon/releases/site-20261203-role-labels-r1/root`. The HTML now requests `workspace.js?v=20261203-role-labels-r1`; the served JavaScript includes the Russian role-label helper. Live SHA-256 values match the committed source exactly.
 - Before switching, captured and verified a root-only backup at `/srv/astatradon/backups/site-deploy-20261203-role-labels-r1`, including the previous active root, Nginx vhost, API unit, and a 190,934-byte PostgreSQL custom-format dump (`pg_restore -l` passed). Previous immutable root `/srv/astatradon/releases/site-20261202-academy-l10n-r1/root` remains available for rollback.
 - Post-publication probes returned HTTP 200 for `/`, `/workspace/`, `/control/`, and `/api/health`; API health is `ready`. The 0.5.0 public download manifest and all 15 package parts remain unchanged. No API binary, Nginx configuration, database contents, or account records were changed.
+- Headless Chromium loaded the public Workspace and executed its scripts. The unauthenticated view correctly showed the sign-in gate; its DOM contained 8 category cards and 51 tool cards behind that gate. No credentials were entered, so signed-in Arsenal visual acceptance remains open.
 
 ## 2026-12-03 · Arsenal renderer runtime regression check · 0.5.0 overhaul
 
