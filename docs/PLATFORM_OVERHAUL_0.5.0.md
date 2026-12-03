@@ -3,6 +3,12 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-03 — Dedicated authentication request limit
+
+- Audit found `AuthenticationRateLimit:RequestsPerMinute` set by the Community API test harness but unused by server middleware. Authentication endpoints previously relied only on the shared dynamic API IP limit.
+- Added an independent fixed-window per-IP limit for `/auth/*`, defaulting to 10 requests/minute and configurable with that setting. Exceeding it returns `429` with `Retry-After: 60`. Added an in-process server pipeline check proving the configured auth limit takes effect independently of the general API budget.
+- Server source and regression test only; not deployed. No production service or data changed.
+
 ## 2026-12-03 — Workspace production cache refresh
 
 - Published only `workspace/index.html` and `workspace/workspace.js` into immutable root `/srv/astatradon/releases/site-20261203-role-labels-r1/root`; switched `/srv/astatradon/current` atomically. Production HTML now requests `workspace.js?v=20261203-role-labels-r1`. Public JavaScript contains the role-label localization helper and matches the committed SHA-256 (`B59738482B68A9322ACE15438929A646ECCF6CAF414CB761E4143FCAE47AE9E2`). HTML SHA-256: `DDD06E372857C1962B52CB9ED0B59343C21D36634F2C3C43ED2CE5975FE49DF7`.

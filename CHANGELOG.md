@@ -1,3 +1,9 @@
+## 2026-12-03 · Dedicated authentication request limit · 0.5.0 overhaul
+
+- The API test harness configured `AuthenticationRateLimit:RequestsPerMinute`, but server middleware did not read it; authentication routes only used the general dynamic-request limit. Added an independent per-client-IP fixed-window limit for `/auth/*` (default 10/minute, configurable) with `429` and `Retry-After` responses.
+- Added a ServerChecks pipeline test that lowers the authentication limit to two, confirms two requests reach the endpoint, and verifies the next request is throttled independently of the general API limit.
+- Server source and regression test only; production API was not deployed. Full API/PostgreSQL integration still requires the isolated local database configuration.
+
 ## 2026-12-03 · Workspace production cache refresh · 0.5.0 overhaul
 
 - Published `workspace/index.html` and `workspace/workspace.js` into immutable static root `/srv/astatradon/releases/site-20261203-role-labels-r1/root`. The HTML now requests `workspace.js?v=20261203-role-labels-r1`; the served JavaScript includes the Russian role-label helper. Live SHA-256 values match the committed source exactly.

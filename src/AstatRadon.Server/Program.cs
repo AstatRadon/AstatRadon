@@ -117,6 +117,9 @@ var hasher = new PasswordHasher<string>();
 using var throttle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
     RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "local",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimit:RequestsPerMinute", 30), Window = TimeSpan.FromMinutes(1) }));
+using var authenticationThrottle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
+    RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "local",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("AuthenticationRateLimit:RequestsPerMinute", 10), Window = TimeSpan.FromMinutes(1) }));
 if (args.Contains("--migrate"))
 {
     if (db is null) throw new InvalidOperationException("Configure ConnectionStrings__Accounts.");
@@ -491,6 +494,16 @@ app.Use(async (ctx, next) =>
         ctx.Response.Headers.RetryAfter = "60";
         ctx.Response.StatusCode = 429;
         return;
+    }
+    if (ctx.Request.Path.StartsWithSegments("/auth", StringComparison.OrdinalIgnoreCase))
+    {
+        using var authenticationLease = authenticationThrottle.AttemptAcquire(ctx);
+        if (!authenticationLease.IsAcquired)
+        {
+            ctx.Response.Headers.RetryAfter = "60";
+            ctx.Response.StatusCode = 429;
+            return;
+        }
     }
     try { await next(); }
     catch (NpgsqlException) { ctx.Response.StatusCode = 503; }

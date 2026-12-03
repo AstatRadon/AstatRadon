@@ -78,6 +78,28 @@ internal static class ServerChecks
             Console.WriteLine("PASS dynamic API request limit returns 429 with Retry-After");
         }
 
+        await using (var authenticationThrottleHost = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:Accounts", "");
+            builder.UseSetting("RateLimit:RequestsPerMinute", "10");
+            builder.UseSetting("AuthenticationRateLimit:RequestsPerMinute", "2");
+        }))
+        {
+            using var authenticationHttp = authenticationThrottleHost.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            for (var index = 0; index < 2; index++)
+            {
+                using var content = new StringContent("{\"email\":\"invalid@example.test\",\"password\":\"invalid\"}", System.Text.Encoding.UTF8, "application/json");
+                using var response = await authenticationHttp.PostAsync("/auth/login", content);
+                if (response.StatusCode != HttpStatusCode.ServiceUnavailable)
+                    throw new InvalidOperationException($"Authentication request {index + 1} returned {response.StatusCode} before exhausting its own limit");
+            }
+            using var blockedContent = new StringContent("{\"email\":\"invalid@example.test\",\"password\":\"invalid\"}", System.Text.Encoding.UTF8, "application/json");
+            using var blockedResponse = await authenticationHttp.PostAsync("/auth/login", blockedContent);
+            if (blockedResponse.StatusCode != HttpStatusCode.TooManyRequests || !blockedResponse.Headers.Contains("Retry-After"))
+                throw new InvalidOperationException("Authentication endpoint limit did not return 429 with Retry-After");
+            Console.WriteLine("PASS authentication endpoints enforce their dedicated per-IP request limit");
+        }
+
         await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(
             builder => builder.UseSetting("ConnectionStrings:Accounts", ""));
         using var http = host.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
