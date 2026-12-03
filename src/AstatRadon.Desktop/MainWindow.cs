@@ -1117,6 +1117,28 @@ public sealed class MainWindow : Window
         var username = new TextBox { PlaceholderText = "Имя пользователя" }; body.Children.Add(username);
         var email = new TextBox { PlaceholderText = "Электронная почта", Text = vm.Email }; body.Children.Add(email);
         var password = new PasswordBox { PlaceholderText = "Пароль" }; body.Children.Add(password);
+        var visiblePassword = new TextBox { PlaceholderText = "Пароль", Visibility = Visibility.Collapsed };
+        body.Children.Add(visiblePassword);
+        var showPassword = new CheckBox { Content = "Показать пароль", Foreground = Brush("#CDD1DC") };
+        body.Children.Add(showPassword);
+        var passwordStrength = new TextBlock { Foreground = Brush(UiTokens.MutedText), Visibility = Visibility.Collapsed };
+        body.Children.Add(passwordStrength);
+        void UpdatePasswordStrength(string value)
+        {
+            if (string.IsNullOrEmpty(value)) { passwordStrength.Text = "Введите пароль для оценки его сложности."; return; }
+            var score = (value.Length >= 12 ? 1 : 0)
+                + (value.Any(char.IsLower) && value.Any(char.IsUpper) ? 1 : 0)
+                + (value.Any(char.IsDigit) ? 1 : 0)
+                + (value.Any(c => !char.IsLetterOrDigit(c)) ? 1 : 0);
+            passwordStrength.Text = value.Length < 8 || score <= 1 ? "Сложность: низкая · используйте не менее 8 символов и сочетайте разные типы символов."
+                : score < 3 ? "Сложность: средняя · добавьте длину и другие типы символов."
+                : "Сложность: хорошая · оценка локальная и не гарантирует безопасность пароля.";
+        }
+        UpdatePasswordStrength(password.Password);
+        password.PasswordChanged += (_, _) => { if (showPassword.IsChecked != true) UpdatePasswordStrength(password.Password); };
+        visiblePassword.TextChanged += (_, _) => { if (showPassword.IsChecked == true) UpdatePasswordStrength(visiblePassword.Text); };
+        showPassword.Checked += (_, _) => { visiblePassword.Text = password.Password; visiblePassword.Visibility = Visibility.Visible; password.Visibility = Visibility.Collapsed; UpdatePasswordStrength(visiblePassword.Text); };
+        showPassword.Unchecked += (_, _) => { password.Password = visiblePassword.Text; password.Visibility = Visibility.Visible; visiblePassword.Visibility = Visibility.Collapsed; UpdatePasswordStrength(password.Password); };
         var confirm = new PasswordBox { PlaceholderText = "Повторите пароль" }; body.Children.Add(confirm);
         var terms = new CheckBox { Content = "Принимаю условия использования и политику конфиденциальности", Foreground = Brush("#CDD1DC") }; body.Children.Add(terms);
         var action = Button("Войти", async () =>
@@ -1125,9 +1147,10 @@ public sealed class MainWindow : Window
             try
             {
                 account.Configure(vm.ApiUrl);
-                if (modes.SelectedIndex == 1) await vm.RegisterAsync(password.Password, confirm.Password, terms.IsChecked == true);
+                var enteredPassword = showPassword.IsChecked == true ? visiblePassword.Text : password.Password;
+                if (modes.SelectedIndex == 1) await vm.RegisterAsync(enteredPassword, confirm.Password, terms.IsChecked == true);
                 else if (modes.SelectedIndex == 2) await vm.ForgotCommand.ExecuteAsync(null);
-                else await vm.LoginAsync(password.Password);
+                else await vm.LoginAsync(enteredPassword);
                 if (vm.HasProfileAccount) { page = "Обзор"; RenderPage(); } else status.Text = vm.Status;
             }
             catch (Exception ex) { status.Text = Safe(ex.Message); }
@@ -1150,7 +1173,10 @@ public sealed class MainWindow : Window
         {
             var register = modes.SelectedIndex == 1; var reset = modes.SelectedIndex == 2;
             username.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
-            password.Visibility = reset ? Visibility.Collapsed : Visibility.Visible;
+            password.Visibility = reset || showPassword.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
+            visiblePassword.Visibility = reset || showPassword.IsChecked != true ? Visibility.Collapsed : Visibility.Visible;
+            showPassword.Visibility = reset ? Visibility.Collapsed : Visibility.Visible;
+            passwordStrength.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
             confirm.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
             terms.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
             action.Content = reset ? "Отправить письмо" : register ? "Зарегистрироваться" : "Войти";
