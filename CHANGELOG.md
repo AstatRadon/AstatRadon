@@ -1,3 +1,8 @@
+## 2026-12-03 · Workspace asset cache invalidation · 0.5.0 overhaul
+
+- The live Workspace HTML used asset URL `workspace.js?v=20261202-arsenal-catalog-r2`, while the newer source contains December 3 role localization. A stale browser cache could therefore keep the previous script after a static deploy. Bumped the URL to `20261203-role-labels-r1` and updated its regression guard. Live production JS currently contains the 8-category Arsenal catalog but not the newer role helper.
+- All 10 Website checks passed. Refreshed the combined API+Website+Desktop package at `A:\AstatRadon-support-localization-build\server-release-role-labels-cachefix-r1\AstatRadon-Server-Release-0.5.0-preparation.zip`: 194,856,149 bytes; SHA-256 `7915BC5D2EECD74FFF0D78A9E4EACC95D481965FEDCA0A24DE995B13535FE845`.
+- Reopened the archive: 63 API + 73 Website files had 0 manifest mismatches, the new asset version and role helper are present, download size/hash match the rebuilt Desktop archive, and no secret-looking files were included. This is a local candidate only; the live site was not changed.
 ## 2026-12-03 · Release manifest reconciliation · 0.5.0 overhaul
 
 - Updated the tracked Website download manifest to the newly built and verified Desktop package: 185,834,235 bytes, SHA-256 `ec3dbfd761a6e55c0a64c4439542d6c529760f5f04b37f9036280abf63fd2136`, 15 package parts.

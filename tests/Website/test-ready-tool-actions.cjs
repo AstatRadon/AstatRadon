@@ -22,7 +22,7 @@ assert.match(execution, /name==='URL Encoder'.*decodeURIComponent/s, 'URL Encode
 assert.match(execution, /name==='IOC Analyzer'\|\|name==='IOC Lookup'/, 'IOC Lookup should use the local IOC parser');
 assert.match(execution, /внешняя репутация не запрашивалась/, 'IOC Lookup should state that it does not perform reputation lookups');
 assert.match(workspace, /b\.disabled=status!=='Ready';if\(!b\.disabled\)b\.onclick=/, 'Unavailable tools should not expose active launch buttons');
-assert.match(html, /workspace\.js\?v=20261202-arsenal-catalog-r2/, 'Workspace script URL should be versioned to refresh browser caches');
+assert.match(html, /workspace\.js\?v=20261203-role-labels-r1/, 'Workspace script URL should be bumped whenever the client bundle changes');
 assert.ok(!workspace.includes('renderTools();\nasync function showProfile'), 'Workspace must not render Arsenal before the catalog initializes');
 const initialRender=workspace.indexOf('renderToolFilters();renderTools();',catalogEnd);
 assert.ok(initialRender>catalogEnd, 'Arsenal must render only after the catalog declaration');

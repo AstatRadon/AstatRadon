@@ -533,3 +533,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Rebuilt Website candidate: 185,164,320 bytes; SHA-256 `EBCDAA9A580ACA57205C797D03D93821D14FEBA349F6E682DC56B6AF9EAF217D`. Independently streamed all 15 package parts and confirmed exact byte-count and SHA-256 match with the Desktop ZIP.
 - Rebuilt combined API+Website+Desktop preparation ZIP: 194,856,106 bytes; SHA-256 `ABED16F4413BBAECCCFE8090D0214DC2CE8041AFD327341CBA23A1DBECFF94AC`. Rechecked all 63 API and 73 Website manifest entries: zero mismatches, no PDB/private key/credential/token/database-dump entries.
 - All 10 Website scripts pass. The source and release candidates are reconciled and ready; production still serves the previously published package because VPS access is unavailable. No production service or data changed.
+
+## 2026-12-03 — Workspace asset cache invalidation
+
+- Production Workspace HTML uses versioned `workspace.js?v=20261202-arsenal-catalog-r2`. The newer role-localization helper was not present in the script served by production, while the 8-category catalog was present. Bumped the source and API-served HTML asset URL to `20261203-role-labels-r1` and updated the regression guard so browser caches fetch the changed bundle.
+- All 10 Website regression checks passed. Refreshed combined API+Website+Desktop package: 194,856,149 bytes; SHA-256 `7915BC5D2EECD74FFF0D78A9E4EACC95D481965FEDCA0A24DE995B13535FE845`. Archive checks found 0 mismatches for 63 API + 73 Website files; the cache-busted URL, localized JS, and matching Desktop manifest are included; no secret-looking paths.
+- No production files were changed. VPS access remains unavailable.
