@@ -1,3 +1,9 @@
+## 2026-12-03 · Dependency audit and SkiaSharp refresh · 0.5.0 overhaul
+
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive --no-restore` reported no known vulnerable packages across all eight projects. The current .NET 10 line remains in place; major package updates were not applied automatically.
+- Updated `SkiaSharp` and `SkiaSharp.NativeAssets.Linux.NoDependencies` from 4.158.0 to 4.159.0, the latest version reported by the configured NuGet source. The full Release solution build completed with 0 warnings/errors. ServerChecks, Desktop Smoke, all 11 Website checks, the complete Community API/PostgreSQL suite, and the 67-achievement API suite passed. Profile PNG acceptance and invalid-image rejection both passed with the refreshed decoder. The isolated test database contained zero fixture accounts/news after cleanup and its PostgreSQL service was stopped.
+- API dependency change only; production API was not deployed. Public static assets remain byte-identical to source and are unaffected by SkiaSharp.
+
 ## 2026-12-03 · Isolated PostgreSQL integration coverage · 0.5.0 overhaul
 
 - Provisioned a loopback-only PostgreSQL 17.12 integration instance on drive A: from the official EDB Windows binaries archive. Its SHA-256 matched EDB's published sidecar (`520c8c6f19abb3b31fa83ec5e486e2f769eedd7593d94e60a7cda8a5bfb4df91`). The occupied default test port was left untouched; the dedicated instance ran on 55439 and was stopped after verification.

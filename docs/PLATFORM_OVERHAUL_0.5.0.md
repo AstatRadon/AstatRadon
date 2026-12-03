@@ -3,6 +3,13 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-03 — Dependency audit and SkiaSharp refresh
+
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive --no-restore` reported no known vulnerable packages in the eight solution projects. NuGet outdated-report review found newer major-version packages, which were not adopted across the existing .NET 10 target.
+- Updated `SkiaSharp` and `SkiaSharp.NativeAssets.Linux.NoDependencies` from 4.158.0 to 4.159.0, the latest package version returned by the configured NuGet source. Full Release solution build: 0 warnings and 0 errors. ServerChecks, Desktop Smoke, all 11 Website tests, `Test-CommunityApi.ps1`, and `Test-AchievementsApi.ps1` passed. The PostgreSQL-backed image tests accepted a valid PNG and rejected malformed data after the change.
+- Post-test queries found zero `nexustest_`, `nexusother_`, or `achievement_` accounts and zero news authored by temporary Community fixtures; the isolated PostgreSQL service was stopped. No production API or account data was changed.
+- The published Workspace script remains byte-identical to both canonical Website source and API-packaged source (`B59738482B68A9322ACE15438929A646ECCF6CAF414CB761E4143FCAE47AE9E2`). This dependency refresh affects API image decoding, not static website assets, so no static deployment was needed.
+
 ## 2026-12-03 — Isolated PostgreSQL integration coverage
 
 - Provisioned an isolated PostgreSQL 17.12 Windows binary instance under `A:\AstatRadon-support-localization-build\postgres-test-20261203`, listening only on `127.0.0.1:55439`. The official EDB archive hash matched its published sidecar (`520c8c6f19abb3b31fa83ec5e486e2f769eedd7593d94e60a7cda8a5bfb4df91`). Existing listener on port 55432 was not touched. PostgreSQL was stopped after testing.
@@ -13,7 +20,7 @@ Total output lines: 277
 ## 2026-12-03 — Portable Windows x64 candidate
 
 - Built a fresh self-contained candidate at `A:\AstatRadon-support-localization-build\release-candidate-20261203-r1\AstatRadon-0.5.0-overhaul-20261203-r1-win-x64.zip` (185,834,179 bytes; SHA-256 `7244FA36BE5A51F05A78C1CFAF647AB58843A82402A0FC573ACA936ABDD6F734`). ZIP opened successfully with 965 entries, including the launcher, README, file manifest, 544 Desktop files, and 191 diagnostic-probe files; no PDB or secret-key/database-dump extensions were present.
-- Release solution build: 0 warnings/errors. Desktop Smoke, ServerChecks, and all 11 Website regression checks passed. Candidate is local only; it has not been published as the final release. PostgreSQL integration is unavailable because this checkout has no isolated `.tools/services/local-pg.xml`/`pg_ctl.exe`. Interactive signed-in and Windows DPI visual checks also remain open; current system drive C: is full, preventing the screen-control runtime from initializing.
+- Release solution build: 0 warnings/errors. Desktop Smoke, ServerChecks, and all 11 Website regression checks passed. Candidate is local only; it has not been published as the final release. The later isolated PostgreSQL integration checkpoint is recorded above. Interactive signed-in and Windows DPI visual checks remain open; current system drive C: is full, preventing the screen-control runtime from initializing.
 
 ## 2026-12-03 — Dedicated authentication request limit
 
