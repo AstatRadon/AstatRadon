@@ -3,6 +3,12 @@ Total output lines: 277
 
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-03 — Workspace production cache refresh
+
+- Published only `workspace/index.html` and `workspace/workspace.js` into immutable root `/srv/astatradon/releases/site-20261203-role-labels-r1/root`; switched `/srv/astatradon/current` atomically. Production HTML now requests `workspace.js?v=20261203-role-labels-r1`. Public JavaScript contains the role-label localization helper and matches the committed SHA-256 (`B59738482B68A9322ACE15438929A646ECCF6CAF414CB761E4143FCAE47AE9E2`). HTML SHA-256: `DDD06E372857C1962B52CB9ED0B59343C21D36634F2C3C43ED2CE5975FE49DF7`.
+- Created and verified root-only backup `/srv/astatradon/backups/site-deploy-20261203-role-labels-r1`, including the old active target, Nginx vhost, API service unit, and PostgreSQL custom-format dump (190,934 bytes; `pg_restore -l` succeeded). Previous static root `/srv/astatradon/releases/site-20261202-academy-l10n-r1/root` remains intact for rollback.
+- After switching, `/`, `/workspace/`, `/control/`, `/api/health`, and the versioned Workspace script returned HTTP 200; API reports `ready`. Download manifest and 15 package parts are unchanged. No API, Nginx, database contents, or account records were changed.
+
 ## 2026-12-03 — Arsenal renderer regression check
 
 - Added `tests/Website/test-arsenal-renderer.cjs`, which executes the real Workspace catalog renderer in an isolated DOM shim. It verifies all 51 tools render, category and availability filters work, and an unmatched search clears old cards.
