@@ -3,7 +3,7 @@
 - Desktop asynchronous button failures now appear in the shared status line with a concise explanation instead of being silently swallowed. The new smoke assertion passes.
 - Release solution build completed with 0 warnings and 0 errors; all 13 Website regression checks, ServerChecks, and Desktop Smoke passed.
 - Built a self-contained portable Windows x64 Desktop candidate (149,011,488 bytes, SHA-256 `D7B04CD6797316BF52BD6AC41D7BB99C77AB7A952ED95C37DF781E9BD44444BE`) and paired Website candidate (`AstatRadon-Website-0.5.0-overhaul-20261205-r1-candidate.zip`, SHA-256 `4A8334078419051F14E224716A60DFF21F64C3D42AEEF9B7766F0A7356B24D36`). The 12 Website chunks reconstruct the Desktop archive exactly; 23 packaged JavaScript files pass syntax checks. The packaged launcher `--inspect` exits 0 without creating an auth session file.
-- Public checks returned HTTP 200 for the homepage, Workspace, and API health. Production files and services were not changed; the candidates remain unpublished pending fingerprint-pinned deployment access and a fresh server capacity check.
+- Public checks returned HTTP 200 for the homepage, Workspace, and API health. Production files and services were not changed; the pinned SSH attempt failed public-key authentication because no client key was available to PuTTY, so the candidates remain unpublished pending access and a fresh server capacity check.
 
 ## 2026-12-04 · Forum compact profile preview · 0.5.0 overhaul
 
