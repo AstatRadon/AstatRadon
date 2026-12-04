@@ -1,23 +1,23 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[string]$LauncherVersion='auth-root-20261129-01',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62')
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[string]$LauncherVersion='auth-root-20261129-01',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon"
 if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
 New-Item -ItemType Directory -Path $package -Force | Out-Null
 $desktopTarget=Join-Path $package 'artifacts/owner-profile/desktop'
-$serverTarget=Join-Path $package 'artifacts/owner-profile/server'
-New-Item -ItemType Directory -Path $desktopTarget,$serverTarget -Force | Out-Null
+New-Item -ItemType Directory -Path $desktopTarget -Force | Out-Null
 $assemblyVersion="$Version.0"
-dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
+dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 --self-contained true -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
 if($LASTEXITCODE){throw 'Native WinUI desktop publish failed.'}
-dotnet publish (Join-Path $root 'src/AstatRadon.Server/AstatRadon.Server.csproj') -c Release -r linux-x64 --self-contained false -o $serverTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
-if($LASTEXITCODE){throw 'Current source server publish failed.'}
 $startupRoot=Join-Path $root 'artifacts/startup'
 New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe') -Force | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $startupRoot 'probe') | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse
 $launcher=Join-Path $startupRoot "releases/$LauncherVersion"
-Get-ChildItem -LiteralPath $launcher -File | Copy-Item -Destination $package
-$manifest=foreach($part in 'desktop','server') {
+Get-ChildItem -LiteralPath $launcher -File | Where-Object Extension -ne '.pdb' | Copy-Item -Destination $package
+# Portable clients do not need diagnostic symbols. Keep them in the source/build
+# directories for local debugging, but do not distribute them in either component.
+Get-ChildItem -LiteralPath $package -File -Recurse -Filter '*.pdb' | Remove-Item -Force
+$manifest=foreach($part in 'desktop') {
     $base=Join-Path $package "artifacts/owner-profile/$part"
     foreach($file in Get-ChildItem -LiteralPath $base -File -Recurse) {
         if($file.Extension -in '.pdb','.md','.txt'){continue}
@@ -42,6 +42,8 @@ $manifest | Set-Content -LiteralPath $manifestPath -Encoding utf8
 @"
 AstatRadon $Version · Intelligence Desktop
 
+Windows 10 version 1809 or later, x64. The .NET runtime is included in this package.
+
 1. Распакуйте весь архив в отдельную папку, например C:\Apps\AstatRadon.
 2. Откройте AstatRadon.exe. Он запустит заставку, затем ASTAT Gateway.
 3. Войдите в подтверждённый аккаунт. Вход, профиль, новости и Nexus доступны в нативном WinUI приложении.
@@ -53,8 +55,19 @@ AstatRadon $Version · Intelligence Desktop
 
 Чтобы обновиться, распакуйте новый архив в отдельную папку и запустите AstatRadon.exe.
 "@ | Set-Content -LiteralPath (Join-Path $package 'README-START.txt') -Encoding utf8
-$archive=Join-Path $root "artifacts/AstatRadon-$Version-win-x64.zip"
+$artifactsRoot=(Resolve-Path -LiteralPath (Join-Path $root 'artifacts')).Path
+$archive=if([string]::IsNullOrWhiteSpace($OutputArchive)){Join-Path $artifactsRoot "AstatRadon-$Version-win-x64.zip"}elseif([IO.Path]::IsPathRooted($OutputArchive)){[IO.Path]::GetFullPath($OutputArchive)}else{[IO.Path]::GetFullPath((Join-Path $root $OutputArchive))}
+if(!$archive.StartsWith($artifactsRoot+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Portable archive output must stay inside artifacts.'}
+if(Test-Path -LiteralPath $archive){throw "Portable archive output already exists: $archive"}
 Compress-Archive -Path (Join-Path $package '*') -DestinationPath $archive -CompressionLevel Optimal -Force
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip=[System.IO.Compression.ZipFile]::OpenRead($archive)
+try {
+    $symbols=$zip.Entries | Where-Object { [IO.Path]::GetExtension($_.FullName) -ieq '.pdb' }
+    if($symbols){throw "Portable archive unexpectedly contains PDB symbols: $($symbols.FullName -join ', ')"}
+} finally {
+    $zip.Dispose()
+}
 Get-FileHash -LiteralPath $archive -Algorithm SHA256 | Select-Object Algorithm,Hash,Path
 
 

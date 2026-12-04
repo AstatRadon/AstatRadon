@@ -9,6 +9,22 @@
     <ProjectReference Include="../AstatRadon.Core/AstatRadon.Core.csproj" />
     <PackageReference Include="Npgsql" Version="10.0.0" />
     <PackageReference Include="MailKit" Version="4.18.2" />
+    <PackageReference Include="SkiaSharp" Version="4.158.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.158.0" Condition="'$(RuntimeIdentifier)' == '' or '$(RuntimeIdentifier)' == 'win-x64'" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.158.0" Condition="'$(RuntimeIdentifier)' == 'linux-x64'" />
+    <Content Update="wwwroot/confirm.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../sites/astatradon/src/academy/courses.json" Link="Academy/courses.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="SyncCommunityWorkspaceAssets" BeforeTargets="PrepareForBuild">
+    <ItemGroup>
+      <CommunityWorkspaceAsset Include="../../sites/astatradon/src/workspace/**/*" />
+      <CommunityLocalizationAsset Include="../../sites/astatradon/src/localization/ru-RU.js" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CommunityWorkspaceAsset)"
+          DestinationFiles="@(CommunityWorkspaceAsset->'$(MSBuildProjectDirectory)/wwwroot/workspace/%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(CommunityLocalizationAsset)"
+          DestinationFiles="@(CommunityLocalizationAsset->'$(MSBuildProjectDirectory)/wwwroot/localization/ru-RU.js')"
+          SkipUnchangedFiles="true" />
+  </Target>
 </Project>

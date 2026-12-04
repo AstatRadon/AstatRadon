@@ -1,6 +1,8 @@
 using System.Net;
+using System.Text.Json;
 using AstatRadon.Core.Models;
 using AstatRadon.Infrastructure.Networking;
+using AstatRadon.Server;
 using AstatRadon.Server.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -16,16 +18,64 @@ internal static class ServerChecks
             TotpService.FindMatchingStep(vectorSecret, "00000x", DateTimeOffset.FromUnixTimeSeconds(59)) is not null)
             throw new InvalidOperationException("RFC 6238 TOTP verification failed");
         Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
-        if (RolePermissions.Has("Member", PlatformPermission.ManageRoles) ||
-            RolePermissions.Has("Analyst", PlatformPermission.ManageAccounts) ||
-            !RolePermissions.Has("Moderator", PlatformPermission.ModerateCommunity) ||
-            RolePermissions.Has("Moderator", PlatformPermission.ManageRoles) ||
-            !RolePermissions.Has("Admin", PlatformPermission.ManageRoles) ||
-            RolePermissions.Has("Admin", PlatformPermission.ManagePlatform) ||
-            RolePermissions.Has("Owner", PlatformPermission.ManagePlatform) ||
-            !RolePermissions.Has("Owner", PlatformPermission.ManagePlatform, isConfiguredOwner: true))
-            throw new InvalidOperationException("Built-in role permission policy is inconsistent.");
-        Console.WriteLine("PASS built-in role permissions are explicit and Owner identity is verified");
+        var builtInRolePermissions = new Dictionary<string, HashSet<PlatformPermission>>(StringComparer.Ordinal)
+        {
+            ["Owner"] = Enum.GetValues<PlatformPermission>().ToHashSet(),
+            ["CoOwner"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.PublishNews, PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
+                PlatformPermission.ManageAcademy, PlatformPermission.ManageSecurity, PlatformPermission.ManageProfessionalStatuses],
+            ["SuperAdministrator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.PublishNews, PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
+                PlatformPermission.ManageAcademy, PlatformPermission.ManageProfessionalStatuses],
+            ["Admin"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.ManageSupport],
+            ["Administrator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.ManageSupport],
+            ["SecurityOfficer"] = [PlatformPermission.ViewAuditLogs, PlatformPermission.ManageSecurity],
+            ["SeniorModerator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers],
+            ["Moderator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageSupport],
+            ["SupportLead"] = [PlatformPermission.ManageSupport, PlatformPermission.ManageUsers],
+            ["CommunityManager"] = [PlatformPermission.ManageCommunitySettings, PlatformPermission.ModerateCommunity],
+            ["ContentManager"] = [PlatformPermission.ManageContent, PlatformPermission.PublishNews],
+            ["AcademyManager"] = [PlatformPermission.ManageAcademy],
+            ["Auditor"] = [PlatformPermission.ViewAuditLogs],
+            ["SupportAgent"] = [PlatformPermission.ManageSupport],
+            ["Instructor"] = [PlatformPermission.ManageAcademy],
+            ["JuniorModerator"] = [PlatformPermission.ModerateCommunity],
+            ["Analyst"] = [],
+            ["Member"] = [],
+            ["Guest"] = []
+        };
+        foreach (var (role, permissions) in builtInRolePermissions)
+        foreach (var permission in Enum.GetValues<PlatformPermission>())
+        {
+            if (RolePermissions.Has(role, permission, isConfiguredOwner: role == "Owner") != permissions.Contains(permission) ||
+                (role == "Owner" && RolePermissions.Has(role, permission, isConfiguredOwner: false)))
+                throw new InvalidOperationException($"Built-in role permission policy is inconsistent for {role}/{permission}.");
+        }
+        Console.WriteLine("PASS the full built-in role permission matrix matches the seeded catalog and Owner identity is verified");
+        if (AstatRankProgression.LevelForXp(-1) != 1 ||
+            AstatRankProgression.LevelForXp(99) != 1 ||
+            AstatRankProgression.LevelForXp(100) != 2 ||
+            AstatRankProgression.LevelForXp(224) != 2 ||
+            AstatRankProgression.LevelForXp(225) != 3 ||
+            AstatRankProgression.XpToNextLevel(0) != 100 ||
+            AstatRankProgression.XpToNextLevel(99) != 1 ||
+            AstatRankProgression.XpToNextLevel(100) != 125 ||
+            AstatRankProgression.XpToNextLevel(225) != 150)
+            throw new InvalidOperationException("Nonlinear XP level thresholds are inconsistent.");
+        var ranks = new[] { "Recruit", "Intern", "Operator", "Researcher", "Analyst", "SeniorAnalyst", "Specialist", "Expert", "LeadExpert", "Master", "EliteSpecialist", "Legend" };
+        for (var index = 0; index < ranks.Length; index++)
+        {
+            var level = index switch { 0 => 1, 1 => 5, 2 => 10, 3 => 15, 4 => 20, 5 => 30, 6 => 40, 7 => 50, 8 => 60, 9 => 70, 10 => 80, _ => 90 };
+            if (AstatRankProgression.RankForLevel(level) != ranks[index])
+                throw new InvalidOperationException($"Rank mapping for level {level} is inconsistent.");
+        }
+        Console.WriteLine("PASS nonlinear XP thresholds and all twelve ASTAT ranks");
         try
         {
             _ = TotpService.Protect(vectorSecret, null);
@@ -46,6 +96,24 @@ internal static class ServerChecks
         }
         catch (System.Security.Cryptography.CryptographicException) { }
         Console.WriteLine("PASS AES-GCM TOTP secret protection");
+
+        using (var kevCatalog = JsonDocument.Parse("""
+        {"vulnerabilities":[
+          {"cveID":"CVE-2025-0001","vendorProject":"Acme","product":"Portal","vulnerabilityName":"Portal injection","dateAdded":"2025-01-03","shortDescription":"Acme portal flaw","dueDate":"2025-01-10","knownRansomwareCampaignUse":"Unknown"},
+          {"cveID":"CVE-2025-0002","vendorProject":"Other","product":"Agent","vulnerabilityName":"Agent issue","dateAdded":"2025-01-02","shortDescription":"Other vendor issue","dueDate":"2025-01-09","knownRansomwareCampaignUse":"Known"}
+        ]}
+        """))
+        {
+            var normalizedKev = KnownExploitedVulnerabilities.NormalizeCatalog(kevCatalog.RootElement);
+            var allKev = KnownExploitedVulnerabilities.Filter(normalizedKev, "", DateTimeOffset.UnixEpoch);
+            var filteredKev = KnownExploitedVulnerabilities.Filter(normalizedKev, "ACME", DateTimeOffset.UnixEpoch);
+            if (allKev.GetProperty("results").GetArrayLength() != 2 ||
+                allKev.GetProperty("results")[0].GetProperty("id").GetString() != "CVE-2025-0001" ||
+                filteredKev.GetProperty("results").GetArrayLength() != 1 ||
+                filteredKev.GetProperty("results")[0].GetProperty("source").GetString() != "CISA KEV")
+                throw new InvalidOperationException("CISA KEV catalog filtering or ordering failed.");
+        }
+        Console.WriteLine("PASS CISA KEV cached-catalog projection and query filtering");
 
         using var challengeHttp = new HttpClient(new StaticResponseHandler(
             new HttpResponseMessage(HttpStatusCode.Unauthorized)

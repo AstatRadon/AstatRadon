@@ -1,0 +1,378 @@
+let accessToken = null;
+let refreshToken = null;
+const $ = (selector) => document.querySelector(selector);
+const login = $('#login'), app = $('#app'), toast = $('#toast');
+if (location.protocol === 'file:') {
+  $('#file-notice').classList.remove('hidden');
+  $('#login-form button[type="submit"]').disabled = true;
+}
+
+function notify(message, error = false) {
+  toast.textContent = window.astatText ? window.astatText(message) : message;
+  toast.style.borderColor = error ? '#f0443888' : '#32d58366';
+  toast.classList.add('show');
+  window.setTimeout(() => toast.classList.remove('show'), 3200);
+}
+
+async function api(path, options = {}, retry = true) {
+  const headers = new Headers(options.headers || {});
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  if (options.body) headers.set('Content-Type', 'application/json');
+  const response = await fetch(path, { ...options, headers, cache: 'no-store' });
+  if (response.status === 401 && retry && refreshToken) {
+    const renewed = await fetch('/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: refreshToken }), cache: 'no-store' });
+    if (renewed.ok) {
+      const session = await renewed.json(); accessToken = session.accessToken; refreshToken = session.refreshToken;
+      return api(path, options, false);
+    }
+  }
+  if (!response.ok) {
+    const messages = { 401: 'Сессия завершена. Войдите повторно.', 403: 'Недостаточно прав.', 404: 'Запись не найдена.', 503: 'Сервис временно недоступен.' };
+    throw new Error(messages[response.status] || `Ошибка запроса (${response.status})`);
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+async function showApp(data) {
+  login.classList.add('hidden'); app.classList.remove('hidden');
+  $('#identity').textContent = `${data.currentUser} · ${window.astatRole ? window.astatRole(data.currentRole) : data.currentRole}`;
+  let capabilities = {};
+  try { capabilities = (await api('/account/profile')).capabilities || {}; } catch { /* Backend controls every request; inaccessible panels remain hidden. */ }
+  const canModerate = capabilities.canModerateCommunity === true;
+  const canManageRoles = capabilities.canManageRoles === true;
+  const canManageStatuses = capabilities.canManageProfessionalStatuses === true;
+  const canAudit = capabilities.canViewAuditLogs === true;
+  const isOwner = capabilities.isOwner === true;
+  document.querySelector('[data-view="roles"]').hidden = !canManageRoles;
+  document.querySelector('[data-view="professional-statuses"]').hidden = !canManageStatuses;
+  document.querySelector('[data-view="audit"]').hidden = !canAudit;
+  document.querySelector('[data-view="settings"]').hidden = !isOwner;
+  document.querySelector('[data-view="newsroom"]').hidden = !capabilities.canPublishNews;
+  document.querySelector('[data-view="community"]').hidden = !canModerate;
+  document.querySelector('[data-view="moderation"]').hidden = !canModerate;
+  document.querySelector('[data-view="support"]').hidden = !capabilities.canManageSupport;
+  for (const view of ['academy','achievements','releases','roadmap','incidents']) document.querySelector(`[data-view="${view}"]`).hidden = !isOwner;
+  renderOverview(data);
+  if (canAudit) loadAudit().catch((e) => notify(e.message, true));
+  if (isOwner) loadSettings().catch((e) => notify(e.message, true));
+  if (capabilities.canPublishNews) loadNewsroom().catch((e) => notify(e.message, true));
+  if (capabilities.canManageSupport) loadSupport().catch((e) => notify(e.message, true));
+  if (isOwner) { loadRoadmap().catch((e) => notify(e.message, true)); loadReleases().catch((e) => notify(e.message, true)); loadIncidents().catch((e) => notify(e.message, true)); }
+}
+
+function renderOverview(data) {
+  const values = [data.totalUsers, data.confirmedUsers, data.newUsersLast7Days, data.activeSessions];
+  $('#stats').querySelectorAll('strong').forEach((node, i) => node.textContent = Number(values[i]).toLocaleString('ru-RU'));
+  $('#build-hash').textContent = data.buildHash;
+  $('#server-time').textContent = new Date(data.serverTime).toLocaleString('ru-RU');
+  $('#health-badge').textContent = window.astatText ? window.astatText('ONLINE') : 'ONLINE';
+  $('#health-badge').className = 'badge';
+}
+
+$('#login-form').addEventListener('submit', async (event) => {
+  event.preventDefault(); $('#login-error').textContent = '';
+  const form = new FormData(event.currentTarget);
+  try {
+    const sessionResponse = await fetch('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: form.get('email'), password: form.get('password') }), cache: 'no-store' });
+    if (!sessionResponse.ok) throw new Error(sessionResponse.status === 401 ? 'Неверные данные или email ещё не подтверждён.' : 'Не удалось войти.');
+    const session = await sessionResponse.json(); accessToken = session.accessToken; refreshToken = session.refreshToken;
+    const overview = await api('/account/admin/overview'); await showApp(overview);
+  } catch (error) {
+    accessToken = refreshToken = null; $('#login-error').textContent = error.message;
+  }
+});
+
+document.querySelectorAll('.nav-item[data-view]').forEach((button) => button.addEventListener('click', () => {
+  if (button.disabled) return;
+  document.querySelectorAll('.nav-item').forEach((item) => item.classList.toggle('active', item === button));
+  document.querySelectorAll('.view').forEach((view) => view.classList.toggle('hidden', view.id !== `view-${button.dataset.view}`));
+  const viewLabel = button.querySelector('span')?.nextSibling?.textContent?.trim() || button.dataset.view;
+  $('#page-name').textContent = `/ ${viewLabel.toLocaleUpperCase('ru-RU')}`;
+  if (button.dataset.view === 'audit') loadAudit().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'health') loadHealth().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'settings') loadSettings().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'community') loadCommunity().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'moderation') loadModerationQueue().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'newsroom') loadNewsroom().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'support') loadSupport().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'roadmap') loadRoadmap().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'releases') loadReleases().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'incidents') loadIncidents().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'academy') loadAcademyCatalog().catch((e) => { $('#academy-editor-status').textContent = `Не удалось загрузить каталог: ${e.message}`; });
+  if (button.dataset.view === 'roles') loadRoleCatalog().catch((e) => notify(e.message,true));
+  if (button.dataset.view === 'professional-statuses') loadProfessionalStatusUsers().catch((e) => notify(e.message,true));
+}));
+
+$('#refresh-moderation').addEventListener('click',()=>loadModerationQueue().catch(e=>notify(e.message,true)));
+async function loadModerationQueue(){
+  const rows=await api('/account/admin/moderation/queue'),root=$('#moderation-queue');root.replaceChildren();$('#moderation-count').textContent=String(rows.length);
+  if(!rows.length){root.append(element('div','empty','Активных предупреждений и ограничений нет.'));return}
+  const ranks={Owner:6,Admin:5,Moderator:4,Analyst:3,Member:2,Guest:1},actorRole=dataRole(),actorRank=ranks[actorRole]||0;
+  for(const item of rows){
+    const card=element('article','user-row'),info=element('div'),title=element('strong','',`${item.name} · #${String(item.astatId).padStart(15,'0')} · ${window.astatRole?window.astatRole(item.role):item.role}`),states=[];
+    if(item.blocked)states.push('Постоянная блокировка');if(item.suspendedUntil)states.push(`Временная блокировка до ${new Date(item.suspendedUntil).toLocaleString('ru-RU')}`);if(item.mutedUntil)states.push(`Ограничение чата до ${new Date(item.mutedUntil).toLocaleString('ru-RU')}`);if(item.reviewRequired)states.push('Требуется проверка');if(item.warningCount)states.push(`Предупреждений: ${item.warningCount}`);
+    const state=element('small','',states.join(' · ')||'Требует внимания'),reason=element('p','',item.blocked?`Причина блокировки: ${item.reviewReason||item.latestWarning||'не указана'}`:item.reviewRequired?(item.reviewReason||'Проверка не имеет описания.'):item.latestWarning?`Последнее предупреждение: ${item.latestWarning}`:'');info.append(title,state);if(reason.textContent)info.append(reason);card.append(info);
+    const canModerate=(actorRank>=5&&item.role!=='Owner'&&ranks[item.role]<actorRank)||(actorRank===4&&ranks[item.role]<=2);
+    if(canModerate){
+      const controls=element('div','role-cell'),action=element('select','role-select'),options=[['warn','Предупредить'],['suspend','Временно заблокировать'],['mute','Ограничить чат'],['unmute','Снять ограничение чата'],['revoke_sessions','Отозвать сессии']];
+      if(actorRank>=5){options.splice(2,0,['block','Заблокировать постоянно']);options.splice(4,0,['unblock','Снять блокировку'])}
+      for(const [value,label]of options){const option=element('option','',label);option.value=value;action.add(option)}
+      const duration=element('input','reason-input');duration.type='number';duration.min='1';duration.max='525600';duration.value='60';duration.placeholder='Минут';duration.hidden=true;
+      action.onchange=()=>duration.hidden=!['suspend','mute'].includes(action.value);
+      const note=element('input','reason-input');note.placeholder='Причина обязательна';note.maxLength=500;
+      const apply=element('button','button secondary','Применить');apply.onclick=async()=>{if(!note.value.trim()){notify('Укажите причину действия.',true);return}if(!confirm(`Применить «${action.options[action.selectedIndex].textContent}» к ${item.name}?`))return;const body={userName:item.name,action:action.value,reason:note.value.trim()};if(['suspend','mute'].includes(body.action))body.durationMinutes=Number(duration.value);try{await api('/account/admin/moderation',{method:'POST',body:JSON.stringify(body)});notify('Действие выполнено и сохранено в аудите.');await loadModerationQueue();if(actorRole!=='Moderator')await loadAudit()}catch(e){notify(e.message,true)}};
+      controls.append(action,duration,note,apply);card.append(controls);
+    }
+    root.append(card);
+  }
+}
+
+async function loadSupport() {
+  const rows=await api('/support/tickets'), root=$('#support-list'), assignees=await api('/account/admin/support/assignees').catch(()=>[]); root.replaceChildren();
+  if(!rows.length){root.append(element('div','empty','Обращений пока нет.'));return;}
+  for(const ticket of rows){
+    const card=element('article','user-row'), info=element('div'), title=element('strong','',`#${ticket.id} · ${ticket.subject}`), meta=element('small','',`${ticket.category} · ${ticket.owner} · #${String(ticket.ownerAstatId).padStart(15,'0')} · ${ticket.messages} сообщений · ${new Date(ticket.updatedAt).toLocaleString('ru-RU')}`);
+    const status=document.createElement('select'); for(const v of ['Open','In Progress','Waiting for User','Resolved','Closed']){const o=element('option','',v);o.value=v;o.selected=ticket.status===v;status.add(o)}
+    const priority=document.createElement('select');for(const v of ['Low','Normal','High','Urgent']){const o=element('option','',v);o.value=v;o.selected=ticket.priority===v;priority.add(o)}
+    const assignee=document.createElement('select'),keep=element('option','','Ответственный без изменений');keep.value='__keep';assignee.add(keep);const clear=element('option','','Снять ответственного');clear.value='__clear';assignee.add(clear);for(const user of assignees){const option=element('option','',`${user.username} · #${String(user.astatId).padStart(15,'0')} · ${user.role}`);option.value=user.id;assignee.add(option)}if(ticket.assigneeId&&!assignees.some(x=>x.id===ticket.assigneeId)){const current=element('option','',`${ticket.assignee||'Текущий сотрудник'} · текущее назначение`);current.value=ticket.assigneeId;assignee.add(current)}assignee.value=ticket.assigneeId||'__keep';
+    const save=element('button','button secondary','Сохранить'); save.onclick=async()=>{const value=assignee.value,body={status:status.value,priority:priority.value,clearAssignee:value==='__clear'};if(value!=='__keep'&&value!=='__clear')body.assignee=value||null;try{await api(`/account/admin/support/tickets/${ticket.id}`,{method:'PUT',body:JSON.stringify(body)});notify('Тикет обновлён; назначение записано в аудит.');await loadSupport();await loadAudit()}catch(e){notify(e.message,true)}};
+    const open=element('button','button quiet','Переписка'); const thread=element('div','settings-form');thread.hidden=true;const renderMessages=async()=>{const messages=await api(`/support/tickets/${ticket.id}/messages`);thread.replaceChildren();for(const m of messages){const line=element('p');line.textContent=`${m.sender} · #${String(m.senderAstatId).padStart(15,'0')} · ${new Date(m.createdAt).toLocaleString('ru-RU')}\n${m.body}`;thread.append(line);if(m.attachmentId){const download=element('button','button secondary',`Скачать вложение: ${m.attachmentName||'файл'}`);download.onclick=async()=>{try{const response=await fetch(`/support/tickets/${ticket.id}/attachments/${m.attachmentId}`,{headers:{Authorization:`Bearer ${accessToken}`},cache:'no-store'});if(!response.ok)throw new Error(response.status===403?'Недостаточно прав.':'Не удалось скачать вложение.');const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(m.attachmentName||'attachment').replace(/[\\/:*?"<>|]/g,'_');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(err){notify(err.message,true)}};thread.append(download)}}};open.onclick=async()=>{thread.hidden=!thread.hidden;if(!thread.hidden){try{await renderMessages();const form=document.createElement('form');form.className='search';const input=document.createElement('input');input.placeholder='Ответ пользователю';input.maxLength=8000;input.required=true;const send=element('button','button primary','Отправить');form.append(input,send);form.onsubmit=async e=>{e.preventDefault();try{await api(`/support/tickets/${ticket.id}/messages`,{method:'POST',body:JSON.stringify({body:input.value})});notify('Ответ отправлен.');await renderMessages();thread.append(form)}catch(err){notify(err.message,true)}};thread.append(form)}catch(e){notify(e.message,true)}}};
+    info.append(title,meta);if(ticket.assignee)info.append(element('small','',`Ответственный: ${ticket.assignee}`));card.append(info,status,priority,assignee,save,open,thread);root.append(card);
+  }
+}
+$('#refresh-support').addEventListener('click',()=>loadSupport().catch(e=>notify(e.message,true)));
+
+async function loadRoadmap(){const rows=await api('/roadmap/items'),root=$('#roadmap-list');root.replaceChildren();if(!rows.length){root.append(element('div','empty','Пунктов roadmap пока нет.'));return}for(const item of rows){const row=element('article','user-row'),info=element('div'),title=element('strong','',`${item.title} · ${item.status} · ${item.priority}`),desc=element('p','',`${item.category} · ${item.description}`),edit=element('button','button secondary','Изменить'),del=element('button','button quiet','Удалить');info.append(title,desc);edit.onclick=()=>{const f=$('#roadmap-editor');f.reset();f.elements.id.value=item.id;for(const k of ['title','description','category','status','priority'])f.elements[k].value=item[k];f.classList.remove('hidden');f.scrollIntoView({behavior:'smooth'})};del.onclick=async()=>{if(!confirm(`Удалить пункт «${item.title}»?`))return;try{await api(`/account/admin/roadmap/${item.id}`,{method:'DELETE'});notify('Пункт скрыт с публичного Roadmap.');await loadRoadmap();await loadAudit()}catch(e){notify(e.message,true)}};row.append(info,edit,del);root.append(row)}}
+$('#roadmap-new').addEventListener('click',()=>{const f=$('#roadmap-editor');f.reset();f.elements.id.value='';f.classList.remove('hidden');f.scrollIntoView({behavior:'smooth'})});
+$('#roadmap-cancel').addEventListener('click',()=>$('#roadmap-editor').classList.add('hidden'));
+$('#roadmap-editor').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=new FormData(f),id=d.get('id'),body={title:d.get('title'),description:d.get('description'),category:d.get('category'),status:d.get('status'),priority:d.get('priority')};try{await api(id?`/account/admin/roadmap/${id}`:'/account/admin/roadmap',{method:id?'PUT':'POST',body:JSON.stringify(body)});f.classList.add('hidden');notify('Roadmap обновлён и записан в аудит.');await loadRoadmap();await loadAudit()}catch(err){notify(err.message,true)}});
+
+async function loadReleases(){const rows=await api('/account/admin/releases'),root=$('#release-list');root.replaceChildren();if(!rows.length){root.append(element('div','empty','Опубликованных релизов пока нет.'));return}for(const r of rows){const channel=window.astatText?window.astatText(r.channel):r.channel;const row=element('article','user-row'),info=element('div'),title=element('strong','',`${r.version} · ${channel} · ${r.title}${r.withdrawnAt?' · отозван':''}`),meta=element('small','',`${r.sizeBytes.toLocaleString('ru-RU')} байт · SHA-256 ${r.sha256} · ${r.minOs} · ${r.publishedAt?new Date(r.publishedAt).toLocaleDateString('ru-RU'):'не опубликован'}`),notes=element('p','',r.notes),link=element('a','button secondary','Скачать'),withdraw=element('button','button quiet','Отозвать');link.href=r.downloadUrl;link.target='_blank';link.rel='noopener noreferrer';withdraw.disabled=!!r.withdrawnAt;withdraw.onclick=async()=>{if(!confirm(`Отозвать релиз ${r.version}?`))return;try{await api(`/account/admin/releases/${r.id}`,{method:'DELETE'});notify('Релиз отозван и записан в аудит.');await loadReleases();await loadAudit()}catch(e){notify(e.message,true)}};info.append(title,meta,notes);row.append(info,link,withdraw);root.append(row)}}
+$('#release-form').addEventListener('submit',async e=>{e.preventDefault();const d=new FormData(e.currentTarget),body=Object.fromEntries(d);body.sizeBytes=Number(body.sizeBytes);try{await api('/account/admin/releases',{method:'POST',body:JSON.stringify(body)});e.currentTarget.reset();notify('Релиз опубликован и записан в аудит.');await loadReleases();await loadAudit()}catch(err){notify(err.message,true)}});
+
+async function loadAcademyCatalog(){const status=$('#academy-editor-status');status.textContent='Загрузка каталога…';const courses=await api('/account/admin/academy/catalog');$('#academy-content').value=JSON.stringify(courses,null,2);status.textContent=`Загружено курсов: ${courses.length}.`}
+$('#academy-load').addEventListener('click',()=>loadAcademyCatalog().catch(e=>$('#academy-editor-status').textContent=`Ошибка загрузки: ${e.message}`));
+$('#academy-editor').addEventListener('submit',async e=>{e.preventDefault();const status=$('#academy-editor-status'),button=e.currentTarget.querySelector('button[type="submit"]')||e.currentTarget.querySelector('button');button.disabled=true;status.textContent='Проверка и сохранение…';try{const courses=JSON.parse($('#academy-content').value);if(!Array.isArray(courses))throw new Error('Корень JSON должен быть массивом курсов.');const result=await api('/account/admin/academy/catalog',{method:'PUT',body:JSON.stringify({courses})});status.textContent=`Каталог сохранён · курсов: ${result.courses}. Изменение записано в Audit Logs.`;notify('Учебный каталог обновлён.');await loadAudit()}catch(err){status.textContent=`Не удалось сохранить: ${err.message}`;notify(err.message,true)}finally{button.disabled=false}});
+$('#academy-lookup').addEventListener('submit',async e=>{e.preventDefault();const root=$('#academy-result'),id=$('#academy-account').value.trim();root.replaceChildren();try{const p=await api(`/account/admin/academy/progression/${encodeURIComponent(id)}`);root.append(element('h2','',`${p.userName} · #${String(p.astatId).padStart(15,'0')}`),element('p','',`Уровень ${p.level} · ${p.rank} · ${p.xp} XP · регистрация ${new Date(p.createdAt).toLocaleDateString('ru-RU')}`),element('h3','','Курсы'));for(const c of p.completions)root.append(element('p','',`${c.courseId} · ${c.score}% · ${new Date(c.completedAt).toLocaleString('ru-RU')}`));root.append(element('h3','','Достижения'));for(const a of p.achievements)root.append(element('p','',`${a.code} · ${a.reason} · ${new Date(a.earnedAt).toLocaleString('ru-RU')}`));if(!p.completions.length&&!p.achievements.length)root.append(element('p','empty','Подтверждённого прогресса пока нет.'))}catch(err){root.append(element('div','empty',err.message))}});
+$('#achievement-form').addEventListener('submit',async e=>{e.preventDefault();const d=new FormData(e.currentTarget),target=d.get('target').trim();try{await api(`/account/admin/achievements/${encodeURIComponent(target)}`,{method:'POST',body:JSON.stringify({code:d.get('code'),reason:d.get('reason')})});notify('Достижение назначено и записано в аудит.');e.currentTarget.reset();await loadAudit()}catch(err){notify(err.message,true)}});
+
+async function loadIncidents(){const rows=await api('/status/incidents'),root=$('#incident-list');root.replaceChildren();if(!rows.length){root.append(element('div','empty','Инцидентов и плановых работ пока нет.'));return}for(const incident of rows){const isPlanned=incident.status==='Maintenance'&&!incident.resolvedAt&&new Date(incident.startsAt).getTime()>Date.now(),row=element('article','user-row'),info=element('div'),title=element('strong','',`${isPlanned?'Запланировано · ':''}${incident.component} · ${incident.status} · ${incident.title}`),meta=element('small','',`${new Date(incident.startsAt).toLocaleString()}${incident.endsAt?' — до '+new Date(incident.endsAt).toLocaleString():''}${incident.resolvedAt?' · закрыт '+new Date(incident.resolvedAt).toLocaleString():''}`),body=element('p','',incident.message);info.append(title,meta,body);row.append(info);if(!incident.resolvedAt&&dataRole()==='Owner'){const resolve=element('button','button secondary',isPlanned?'Отменить план':'Закрыть запись');resolve.onclick=async()=>{const reason=prompt(isPlanned?'Причина отмены плановой работы':'Причина закрытия записи');if(reason===null)return;try{await api(`/account/admin/status/incidents/${incident.id}/resolve`,{method:'PUT',body:JSON.stringify({reason})});notify(isPlanned?'Плановая работа отменена и записана в аудит.':'Запись закрыта и добавлена в аудит.');await loadIncidents();await loadAudit()}catch(e){notify(e.message,true)}};row.append(resolve)}root.append(row)}}
+$('#refresh-incidents').addEventListener('click',()=>loadIncidents().catch(e=>notify(e.message,true)));
+$('#incident-form').addEventListener('submit',async e=>{e.preventDefault();const d=new FormData(e.currentTarget),body={component:d.get('component'),status:d.get('status'),title:d.get('title'),message:d.get('message'),startsAt:d.get('startsAt')?new Date(d.get('startsAt')).toISOString():null,endsAt:d.get('endsAt')?new Date(d.get('endsAt')).toISOString():null};try{await api('/account/admin/status/incidents',{method:'POST',body:JSON.stringify(body)});e.currentTarget.reset();notify('Статус опубликован и записан в аудит.');await loadIncidents();await loadAudit()}catch(err){notify(err.message,true)}});
+
+async function loadCommunity() {
+  const channels = await api('/community/channels');
+  const root = $('#channel-policies'); root.replaceChildren();
+  if (dataRole() === 'Moderator') {
+    const note = document.createElement('p'); note.textContent = 'Модератор может просматривать жалобы, но изменять режим публикации может только Admin или Owner.'; root.append(note);
+  } else for (const channel of channels) {
+    const row = document.createElement('div'); row.className = 'settings-footer';
+    const name = document.createElement('b'); name.textContent = channel.title;
+    const select = document.createElement('select');
+    for (const [value,label] of [['Everyone','Все участники'],['Admin','Только администрация'],['Moderator','Модераторы и выше'],['Selected','Выбранные роли']]) {
+      const option = document.createElement('option'); option.value = value; option.textContent = label; option.selected = channel.postMode === value; select.append(option);
+    }
+    const roles = document.createElement('input'); roles.placeholder = 'Роли через запятую: Analyst, Member'; roles.value = '';
+    roles.hidden = channel.postMode !== 'Selected'; select.onchange = () => roles.hidden = select.value !== 'Selected';
+    const save = document.createElement('button'); save.className = 'button secondary'; save.textContent = 'Сохранить';
+    save.onclick = async () => { try { await api(`/account/admin/community/channels/${encodeURIComponent(channel.slug)}`, {method:'PUT', body:JSON.stringify({postMode:select.value,allowedRoles:roles.value.split(',').map(x=>x.trim()).filter(Boolean)})}); notify(`Права канала ${channel.title} обновлены`); } catch(e) { notify(e.message,true); } };
+    row.append(name,select,roles,save); root.append(row);
+  }
+  const [reports,forumReports] = await Promise.all([api('/account/admin/community/reports'),api('/account/admin/forum/reports')]);
+  const list = $('#community-reports'); list.replaceChildren();
+  if (!reports.length && !forumReports.length) { const empty=document.createElement('div'); empty.className='empty'; empty.textContent='Новых жалоб нет.'; list.append(empty); return; }
+  for (const report of reports) { const card=document.createElement('article'); card.className='user-row'; const info=document.createElement('div');
+    const title=document.createElement('strong'); title.textContent=`Чат #${report.messageId} · ${report.channel} · ${report.reporter} · #${String(report.reporterAstatId).padStart(15,'0')}`;
+    const body=document.createElement('p'); body.textContent=report.body; const reason=document.createElement('small'); reason.textContent=`Причина: ${report.reason} · ${new Date(report.createdAt).toLocaleString()}`; info.append(title,body,reason);
+    const resolve=document.createElement('button'); resolve.className='button secondary'; resolve.textContent='Закрыть жалобу'; resolve.onclick=async()=>{const note=prompt('Решение модератора (3–500 символов)','Проверено');if(note===null)return;try{await api(`/account/admin/community/reports/${report.id}`,{method:'PUT',body:JSON.stringify({reason:note})});notify('Жалоба закрыта; решение записано в Audit Logs');await loadCommunity();if(dataRole()!=='Moderator')await loadAudit()}catch(e){notify(e.message,true)}};
+    const remove=document.createElement('button'); remove.className='button quiet'; remove.textContent='Удалить сообщение'; remove.onclick=async()=>{const reasonText=prompt('Причина модераторского удаления',report.reason);if(!reasonText)return;try{await api(`/community/messages/${report.messageId}?reason=${encodeURIComponent(reasonText)}`,{method:'DELETE'});notify('Сообщение удалено и записано в аудит');await loadCommunity()}catch(e){notify(e.message,true)}}; card.append(info,resolve,remove);list.append(card); }
+  for(const report of forumReports){const card=document.createElement('article');card.className='user-row';const info=document.createElement('div'),title=document.createElement('strong'),reason=document.createElement('small');title.textContent=`Forum: ${report.title} · ${report.reporter} · #${String(report.reporterAstatId).padStart(15,'0')}`;reason.textContent=`${report.reason} · ${new Date(report.createdAt).toLocaleString()}`;info.append(title,reason);const resolve=document.createElement('button');resolve.className='button secondary';resolve.textContent='Закрыть жалобу';resolve.onclick=async()=>{const note=prompt('Решение модератора (3–500 символов)','Проверено');if(note===null)return;try{await api(`/account/admin/forum/reports/${report.id}`,{method:'PUT',body:JSON.stringify({reason:note})});notify('Жалоба закрыта; решение записано в Audit Logs');await loadCommunity();if(dataRole()!=='Moderator')await loadAudit()}catch(e){notify(e.message,true)}};card.append(info,resolve);list.append(card)}
+}
+$('#refresh-roles').addEventListener('click',()=>loadRoleCatalog().catch(e=>notify(e.message,true)));
+let editingRoleKey=null;
+$('#role-editor').addEventListener('submit',async event=>{
+  event.preventDefault();const form=event.currentTarget,data=new FormData(form);
+  const request={key:String(data.get('key')).trim(),title:String(data.get('title')).trim(),description:String(data.get('description')).trim(),color:String(data.get('color')).trim(),icon:String(data.get('icon')).trim(),priority:Number(data.get('priority')),permissions:String(data.get('permissions')).split(',').map(x=>x.trim()).filter(Boolean),assignable:data.has('assignable')};
+  try{if(editingRoleKey){delete request.key;await api(`/account/admin/role-definitions/${encodeURIComponent(editingRoleKey)}`,{method:'PUT',body:JSON.stringify(request)});notify('Роль обновлена и записана в аудит.')}else{await api('/account/admin/role-definitions',{method:'POST',body:JSON.stringify(request)});notify('Роль создана и записана в аудит.')}editingRoleKey=null;form.reset();form.elements.key.readOnly=false;form.querySelector('button').textContent='Создать роль';form.elements.color.value='#38BDF8';form.elements.icon.value='shield';form.elements.priority.value='100';form.elements.assignable.checked=true;await loadRoleCatalog();await loadAudit()}catch(e){$('#role-message').textContent=e.message}
+});
+async function loadRoleCatalog(){
+  const root=$('#role-list');root.replaceChildren(element('div','empty','Загрузка каталога…'));
+  const roles=await api('/account/admin/role-catalog');root.replaceChildren();if(!roles.length){root.append(element('div','empty','Каталог пуст.'));return}
+  const table=element('table','data-table'),head=table.createTHead().insertRow();['РОЛЬ','КЛЮЧ','ПРАВА','ТИП','ДЕЙСТВИЯ'].forEach(x=>head.append(element('th','',x)));const body=table.createTBody();
+  for(const role of roles){const row=body.insertRow();row.insertCell().textContent=role.title;row.insertCell().textContent=role.key;row.insertCell().textContent=(role.permissions||[]).join(', ')||'Нет специальных прав';row.insertCell().textContent=role.isSystem?'Системная':'Пользовательская';const actions=row.insertCell();const history=element('button','button secondary','История');history.onclick=async()=>{try{const events=await api(`/account/admin/role-definitions/${encodeURIComponent(role.key)}/history`);notify(events.length?events.map(x=>`${x.action} · ${x.reason} · ${new Date(x.createdAt).toLocaleString('ru-RU')}`).join(' | '):'История пока пуста.')}catch(e){notify(e.message,true)}};actions.append(history);if(!role.isSystem){const edit=element('button','button secondary','Изменить');edit.onclick=()=>{const f=$('#role-editor');editingRoleKey=role.key;f.elements.key.value=role.key;f.elements.key.readOnly=true;f.elements.title.value=role.title;f.elements.description.value=role.description;f.elements.color.value=role.color;f.elements.icon.value=role.icon;f.elements.priority.value=role.priority;f.elements.permissions.value=(role.permissions||[]).join(', ');f.elements.assignable.checked=role.assignable;f.querySelector('button').textContent='Сохранить изменения';f.scrollIntoView({behavior:'smooth'})};actions.append(edit);const del=element('button','button quiet','Удалить');del.onclick=async()=>{if(!confirm(`Удалить пользовательскую роль «${role.title}»?`))return;try{await api(`/account/admin/role-definitions/${encodeURIComponent(role.key)}`,{method:'DELETE'});notify('Роль удалена.');await loadRoleCatalog();await loadAudit()}catch(e){notify(e.message,true)}};actions.append(del)}}root.append(table)
+}
+$('#status-search').addEventListener('submit',async event=>{event.preventDefault();await loadProfessionalStatusUsers(new FormData(event.currentTarget).get('query'))});
+async function loadProfessionalStatusUsers(term){
+  const root=$('#status-users');if(term===undefined){root.replaceChildren(element('div','empty','Введите поисковый запрос.'));return}root.replaceChildren(element('div','empty','Идёт поиск…'));
+  try{const [users,statuses]=await Promise.all([api(`/account/admin/professional-statuses/users?query=${encodeURIComponent(String(term).trim())}`),api('/account/admin/professional-statuses')]);root.replaceChildren();if(!users.length){root.append(element('div','empty','Совпадений нет.'));return}
+    for(const user of users){const row=element('article','user-row'),details=element('div'),title=element('strong','',`${user.userName} · ASTAT #${String(user.astatId).padStart(15,'0')}`),meta=element('small','',`Административная роль: ${user.role} · профессиональный статус: ${user.professionalStatus}`);details.append(title,meta);const select=element('select','role-select');for(const status of statuses){const option=element('option','',status.title);option.value=status.key;option.selected=status.key===user.professionalStatus;select.append(option)}const reason=element('input','reason-input');reason.placeholder='Обязательное основание (3–500 символов)';reason.maxLength=500;reason.style.width='260px';const save=element('button','button primary','Назначить');save.onclick=async()=>{if(reason.value.trim().length<3){notify('Укажите основание (не менее 3 символов).',true);return}try{await api(`/account/admin/users/${encodeURIComponent(user.accountId)}/professional-status`,{method:'PUT',body:JSON.stringify({status:select.value,reason:reason.value.trim()})});notify('Статус назначен, запись внесена в аудит.');await loadProfessionalStatusUsers(term);await loadAudit()}catch(e){notify(e.message,true)}};const history=element('button','button secondary','История');history.onclick=async()=>{try{const events=await api(`/account/admin/users/${encodeURIComponent(user.accountId)}/professional-status-history`);notify(events.length?events.map(x=>`${x.oldStatus} → ${x.newStatus} · ${x.reason} · ${new Date(x.createdAt).toLocaleString('ru-RU')}`).join(' | '):'История пока пуста.')}catch(e){notify(e.message,true)}};row.append(details,select,reason,save,history);root.append(row)}
+  }catch(e){root.replaceChildren(element('div','empty',e.message))}
+}
+function dataRole(){return $('#identity').textContent.split(' · ').at(-1)}
+async function loadNewsroom() {
+  const rows=await api('/dispatch'),root=$('#news-list');root.replaceChildren();
+  if(!rows.length){const e=document.createElement('div');e.className='empty';e.textContent='Публикаций пока нет.';root.append(e);return}
+  for(const n of rows){const row=document.createElement('article');row.className='user-row';const details=document.createElement('div');const title=document.createElement('strong');title.textContent=`${n.pinned?'◆ ':''}${n.title}`;const meta=document.createElement('small');meta.textContent=`${n.category} · ${n.author} · ${new Date(n.createdAt).toLocaleString()} · ${n.read?'прочитано':'непрочитано'}`;const summary=document.createElement('p');summary.textContent=n.summary;details.append(title,meta,summary);
+    const edit=document.createElement('button');edit.className='button secondary';edit.textContent='Изменить';edit.onclick=()=>{const f=$('#news-editor');f.reset();f.classList.remove('hidden');for(const k of ['id','title','summary','category','body','imageUrl','appVersion'])if(f.elements[k])f.elements[k].value=k==='id'?n.id:(n[k]||'');f.elements.pinned.checked=n.pinned;f.scrollIntoView({behavior:'smooth'})};
+    const del=document.createElement('button');del.className='button quiet';del.textContent='Удалить';del.onclick=async()=>{if(!confirm(`Удалить новость «${n.title}»?`))return;try{await api(`/account/admin/news/${n.id}`,{method:'DELETE'});notify('Новость удалена');await loadNewsroom()}catch(e){notify(e.message,true)}};row.append(details,edit,del);root.append(row)}
+}
+$('#news-new').addEventListener('click',()=>{const f=$('#news-editor');f.reset();f.classList.remove('hidden');f.scrollIntoView({behavior:'smooth'})});
+$('#news-cancel').addEventListener('click',()=>$('#news-editor').classList.add('hidden'));
+$('#news-editor').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=new FormData(f),id=d.get('id');const request={title:d.get('title'),summary:d.get('summary'),category:d.get('category'),body:d.get('body'),imageUrl:d.get('imageUrl')||null,appVersion:d.get('appVersion')||null,pinned:d.has('pinned')};try{await api(id?`/account/admin/news/${id}`:'/account/admin/news',{method:id?'PUT':'POST',body:JSON.stringify(request)});f.classList.add('hidden');notify('Публикация сохранена');await loadNewsroom()}catch(error){$('#news-message').textContent=error.message}});
+
+$('#refresh-overview').addEventListener('click', async () => {
+  try { renderOverview(await api('/account/admin/overview')); notify('Сводка обновлена.'); }
+  catch (e) { notify(e.message, true); }
+});
+
+$('#search-form').addEventListener('submit', async (event) => {
+  event.preventDefault(); const query = $('#search-query').value.trim();
+  const container = $('#user-results'); container.innerHTML = '<div class="empty">Идёт поиск…</div>';
+  try { renderUsers(await api(`/account/admin/users?query=${encodeURIComponent(query)}`)); }
+  catch (error) { container.innerHTML = ''; container.append(element('div', 'empty', error.message)); }
+});
+
+function element(tag, className, text) {
+  const node = document.createElement(tag); if (className) node.className = className;
+  if (text !== undefined) node.textContent = text; return node;
+}
+
+function renderUsers(users) {
+  const container = $('#user-results'); container.replaceChildren();
+  if (!users.length) { container.append(element('div', 'empty', 'Совпадений нет.')); return; }
+  const table = element('table', 'data-table'), head = table.createTHead().insertRow();
+  ['АККАУНТ', 'EMAIL', 'СОЗДАН', 'ASTAT ID / UUID', 'РОЛЬ / УПРАВЛЕНИЕ', 'СОСТОЯНИЕ'].forEach((label) => head.append(element('th', '', label)));
+  const body = table.createTBody();
+  for (const user of users) {
+    const row = body.insertRow();
+    row.insertCell().textContent = user.userName;
+    row.insertCell().textContent = `${user.email}${user.emailConfirmed ? '' : ' · не подтверждён'}`;
+    row.insertCell().textContent = new Date(user.createdAt).toLocaleDateString('ru-RU');
+    const idCell=row.insertCell();idCell.append(element('span','mono',`#${String(user.astatId).padStart(15,'0')}`),element('small','sub-id',user.accountId));
+    const cell = row.insertCell();
+    const role = user.roles?.[0] || 'Guest';
+    const label = element('span', 'badge-role', role); cell.append(label);
+    if (user.userName === $('#identity').textContent.split(' · ')[0]) continue;
+    const ranks = { Owner: 6, Admin: 5, Moderator: 4, Analyst: 3, Member: 2, Guest: 1 };
+    const actorRank = ranks[$('#identity').textContent.split(' · ').at(-1)] || 0;
+    const stateCell = row.insertCell(); stateCell.className = 'state-cell';
+    const state = user.isBlocked ? 'Блокировка' : user.suspendedUntil && new Date(user.suspendedUntil) > new Date() ? 'Временный бан' : user.mutedUntil && new Date(user.mutedUntil) > new Date() ? 'Мут' : 'Активен';
+    stateCell.textContent = `${state}${user.warningCount ? ` · ${user.warningCount} предупрежд.` : ''}`;
+    const details = element('details', 'user-actions'); const summary = element('summary', '', 'Действия'); details.append(summary);
+    if (actorRank >= 5 && role !== 'Owner' && ranks[role] < actorRank) {
+      const assignable = Object.entries(ranks).filter(([candidate, rank]) => candidate !== 'Owner' && rank < actorRank && rank !== (ranks[role] || 0));
+      const wrap = element('div', 'role-cell'); const select = element('select', 'role-select');
+      const placeholder = element('option', '', 'Назначить роль…'); placeholder.value = ''; select.add(placeholder);
+      assignable.forEach(([candidate]) => { const option = element('option', '', candidate); option.value = candidate; select.add(option); });
+      const reason = element('input', 'reason-input'); reason.placeholder = 'Причина'; reason.maxLength = 500;
+      const save = element('button', 'button', 'Сохранить роль');
+      save.addEventListener('click', async () => {
+        if (!select.value || !reason.value.trim()) { notify('Укажите новую роль и причину.', true); return; }
+        if (!window.confirm(`Изменить роль ${user.userName} на ${select.value}?`)) return;
+        try { await api('/account/admin/roles', { method:'POST', body:JSON.stringify({userName:user.userName,role:select.value,reason:reason.value.trim()}) }); notify('Роль изменена.'); await refreshUsers(); }
+        catch (error) { notify(error.message,true); }
+      }); wrap.append(select,reason,save); details.append(wrap);
+    }
+    const actions = element('div','role-cell'); const actionSelect = element('select','role-select');
+    [['warn','Предупреждение'],['suspend','Временная блокировка'],['block','Постоянная блокировка'],['mute','Ограничить сообщения'],['unmute','Снять мут'],['unblock','Снять блокировку'],['revoke_sessions','Отозвать сессии']]
+      .forEach(([value,text])=>{const option=element('option','',text);option.value=value;actionSelect.add(option);});
+    const duration=element('input','reason-input');duration.type='number';duration.min='1';duration.max='525600';duration.placeholder='Минут';duration.value='60';
+    const reason=element('input','reason-input');reason.placeholder='Причина обязательна';reason.maxLength=500;
+    const apply=element('button','button','Применить');
+    apply.addEventListener('click',async()=>{
+      if(!reason.value.trim()){notify('Укажите причину.',true);return;}
+      const action=actionSelect.value;
+      if(!window.confirm(`Применить действие к ${user.userName}?`))return;
+      const body={userName:user.userName,action,reason:reason.value.trim()};
+      if(action==='mute'||action==='suspend')body.durationMinutes=Number(duration.value);
+      try{await api('/account/admin/moderation',{method:'POST',body:JSON.stringify(body)});notify('Действие применено и записано в аудит.');await refreshUsers();await loadAudit();}
+      catch(error){notify(error.message,true);}
+    });
+    actions.append(actionSelect,duration,reason,apply); details.append(actions);
+    const canModerate=(actorRank>=5 && ranks[role]<actorRank && role!=='Owner') || (actorRank===4 && ranks[role]<=2);
+    actions.hidden=!canModerate;
+    const profileReason=element('input','reason-input');profileReason.placeholder='Причина для сброса/удаления';profileReason.maxLength=500;
+    if(actorRank>=5 && role!=='Owner' && ranks[role]<actorRank){
+      const reset=element('button','button','Отправить сброс пароля');
+      reset.addEventListener('click',async()=>{if(!profileReason.value.trim()){notify('Укажите причину.',true);return;}if(!confirm(`Отправить ссылку сброса на ${user.email}?`))return;const password=prompt('Повторно введите пароль администратора');if(password===null||!password)return;try{await api('/account/admin/reset',{method:'POST',body:JSON.stringify({userName:user.userName,reason:profileReason.value.trim(),password})});notify('Ссылка и код сброса отправлены на email.');await loadAudit();}catch(e){notify(e.message,true);}});
+      const remove=element('button','button danger','Удалить аккаунт');
+      remove.addEventListener('click',async()=>{const confirmName=prompt(`Для удаления введите username ${user.userName}`);if(confirmName!==user.userName)return;if(!profileReason.value.trim()){notify('Укажите причину.',true);return;}if(!confirm('Удаление необратимо для пользователя. Продолжить?'))return;const password=prompt('Повторно введите пароль администратора');if(password===null||!password)return;try{await api('/account/admin/delete',{method:'POST',body:JSON.stringify({userName:user.userName,confirmation:confirmName,reason:profileReason.value.trim(),password})});notify('Аккаунт удалён с анонимизацией данных.');await refreshUsers();await loadAudit();}catch(e){notify(e.message,true);}});
+      details.append(profileReason,element('div','role-cell')); details.lastChild.append(reset,remove);
+    }
+    const history=element('button','button','История нарушений');
+    history.addEventListener('click',async()=>{try{const events=await api(`/account/admin/history?userName=${encodeURIComponent(user.userName)}`);notify(events.length?events.map(x=>`${x.action}: ${x.reason}`).join(' · '):'Нарушений нет.');}catch(e){notify(e.message,true);}});
+    details.append(history); cell.append(details);
+  }
+  container.append(table);
+}
+
+async function refreshUsers(){const query=$('#search-query').value.trim();renderUsers(await api(`/account/admin/users?query=${encodeURIComponent(query)}`));}
+
+async function loadAudit() {
+  const container = $('#audit-results'); container.replaceChildren(element('div', 'empty', 'Загрузка журнала…'));
+  const records = await api('/account/admin/audit'); container.replaceChildren();
+  if (!records.length) { container.append(element('div', 'empty', 'Записей пока нет.')); return; }
+  const table = element('table', 'data-table'), head = table.createTHead().insertRow();
+  ['ДАТА', 'ИНИЦИАТОР', 'ЦЕЛЬ', 'ДЕЙСТВИЕ', 'ПРИЧИНА'].forEach((label) => head.append(element('th', '', label)));
+  const body = table.createTBody();
+  records.forEach((item) => {
+    const row = body.insertRow(); row.insertCell().textContent = new Date(item.createdAt).toLocaleString('ru-RU');
+    row.insertCell().textContent = item.actor; row.insertCell().textContent = item.target;
+    row.insertCell().textContent = item.action; row.insertCell().textContent = item.reason;
+  });
+  container.append(table);
+}
+
+async function loadHealth() {
+  const health = await fetch('/health', { cache: 'no-store' });
+  if (!health.ok) throw new Error('Health endpoint недоступен.');
+  const data = await health.json();
+  $('#health-api').textContent = 'Доступен'; $('#health-api').className = 'ok';
+  $('#health-db').textContent = data.status === 'ready' ? 'Доступна' : 'Недоступна'; $('#health-db').className = data.status === 'ready' ? 'ok' : '';
+  $('#health-build').textContent = data.buildHash;
+  const root = $('#health-components');
+  root.replaceChildren();
+  try {
+    const response = await fetch('/status/health', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const result = await response.json();
+    if (!Array.isArray(result.components)) throw new Error('Неверный формат состояния компонентов.');
+    if (!result.components.length) { root.append(element('div', 'empty', 'Backend не вернул состояния компонентов.')); return; }
+    for (const item of result.components) {
+      const state = ['Operational','Degraded','Maintenance','Outage','Unknown'].includes(item.status) ? item.status : 'Unknown';
+      const card = element('article', 'health-component');
+      const heading = element('div', 'health-component-head');
+      heading.append(element('strong', '', String(item.name || 'Компонент')));
+      heading.append(element('b', `health-state state-${state.toLowerCase()}`, state));
+      card.append(heading, element('small', '', String(item.message || 'Описание состояния не предоставлено.')));
+      root.append(card);
+    }
+  } catch (error) {
+    root.append(element('div', 'empty', `Детальные проверки компонентов недоступны (${error.message}).`));
+  }
+}
+
+$('#refresh-audit').addEventListener('click', () => loadAudit().catch((e) => notify(e.message, true)));
+$('#refresh-health').addEventListener('click', () => loadHealth().then(() => notify('Проверка завершена.')).catch((e) => notify(e.message, true)));
+async function loadSettings(){
+  const settings=await api('/platform/settings');
+  $('#setting-email').value=settings.supportEmail||'';$('#setting-github').value=settings.officialGitHubUrl||'';
+  $('#setting-website').value=settings.officialWebsiteUrl||'';$('#setting-name').value=settings.platformName||'';
+  $('#settings-updated').textContent=settings.updatedAt?`Изменено: ${new Date(settings.updatedAt).toLocaleString('ru-RU')}`:'Официальные контакты пока не указаны.';
+}
+$('#settings-form').addEventListener('submit',async event=>{
+  event.preventDefault();$('#settings-error').textContent='';const button=$('#save-settings');button.disabled=true;
+  try{
+    const settings={supportEmail:$('#setting-email').value.trim(),officialGitHubUrl:$('#setting-github').value.trim(),
+      officialWebsiteUrl:$('#setting-website').value.trim(),platformName:$('#setting-name').value.trim()};
+    await api('/account/admin/platform-settings',{method:'PUT',body:JSON.stringify(settings)});
+    await loadSettings();notify('Официальные настройки сохранены и записаны в аудит.');await loadAudit();
+  }catch(error){$('#settings-error').textContent=error.message;}
+  finally{button.disabled=false;}
+});
+$('#logout').addEventListener('click', async () => {
+  if (refreshToken) { try { await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: refreshToken }) }); } catch { /* Clear local session regardless. */ } }
+  accessToken = refreshToken = null; app.classList.add('hidden'); login.classList.remove('hidden'); $('#login-form').reset();
+});

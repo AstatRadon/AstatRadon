@@ -31,6 +31,10 @@ internal sealed partial class Startup
     private readonly TextBox registerPassword = new();
     private readonly TextBox registerConfirmation = new();
     private readonly TextBox recoveryEmail = new();
+    private readonly Button loginPasswordVisibility = new();
+    private readonly Button registerPasswordVisibility = new();
+    private readonly Button registerConfirmationVisibility = new();
+    private readonly Label registerPasswordStrength = new();
     private readonly CheckBox acceptTerms = new();
     private readonly List<ConstellationNode> constellation = new();
     private bool gatewayVisible;
@@ -60,27 +64,37 @@ internal sealed partial class Startup
         AddTab(tabRecovery, "Восстановление", 298, () => SelectGatewayPage(recoveryPage));
 
         ConfigurePage(loginPage);
-        AddField(loginPage, "Email", loginEmail, 18, 18);
+        AddField(loginPage, "Электронная почта", loginEmail, 18, 18);
         AddField(loginPage, "Пароль", loginPassword, 18, 102, true);
-        AddField(loginPage, "Код authenticator или recovery code (если включена 2FA)", loginTotp, 18, 186);
+        AddPasswordVisibility(loginPage, loginPasswordVisibility, loginPassword);
+        AddField(loginPage, "Код TOTP или восстановления (если включена двухфакторная защита)", loginTotp, 18, 186);
         loginTotp.MaxLength = 40;
         AddAction(loginPage, "Войти", 18, 270, LoginFromGateway);
         AddAction(loginPage, "Отправить письмо подтверждения повторно", 18, 318, ResendFromGateway, secondary: true);
 
         ConfigurePage(registerPage);
         AddField(registerPage, "Имя пользователя", registerName, 18, 12);
-        AddField(registerPage, "Email", registerEmail, 18, 88);
+        AddField(registerPage, "Электронная почта", registerEmail, 18, 88);
         AddField(registerPage, "Пароль", registerPassword, 18, 164, true);
-        AddField(registerPage, "Повторите пароль", registerConfirmation, 18, 240, true);
+        AddPasswordVisibility(registerPage, registerPasswordVisibility, registerPassword);
+        registerPasswordStrength.Text = "Минимум 8 символов; длинная уникальная фраза надёжнее.";
+        registerPasswordStrength.ForeColor = Color.FromArgb(153, 153, 170);
+        registerPasswordStrength.Font = new Font("Segoe UI", 8);
+        registerPasswordStrength.AutoSize = false;
+        registerPasswordStrength.SetBounds(18, 223, 386, 20);
+        registerPage.Controls.Add(registerPasswordStrength);
+        registerPassword.TextChanged += (_, _) => UpdatePasswordStrength();
+        AddField(registerPage, "Повторите пароль", registerConfirmation, 18, 254, true);
+        AddPasswordVisibility(registerPage, registerConfirmationVisibility, registerConfirmation);
         acceptTerms.Text = "Я принимаю условия использования";
         acceptTerms.ForeColor = Color.FromArgb(190, 190, 201);
         acceptTerms.BackColor = Color.Transparent;
-        acceptTerms.SetBounds(18, 310, 400, 26);
+        acceptTerms.SetBounds(18, 324, 400, 26);
         registerPage.Controls.Add(acceptTerms);
-        AddAction(registerPage, "Создать аккаунт", 18, 352, RegisterFromGateway);
+        AddAction(registerPage, "Создать аккаунт", 18, 366, RegisterFromGateway);
 
         ConfigurePage(recoveryPage);
-        AddField(recoveryPage, "Email", recoveryEmail, 18, 18);
+        AddField(recoveryPage, "Электронная почта", recoveryEmail, 18, 18);
         AddAction(recoveryPage, "Восстановить пароль", 18, 102, ResetFromGateway);
         AddAction(recoveryPage, "Переотправить подтверждение", 18, 150, ResendFromGateway, secondary: true);
 
@@ -135,6 +149,44 @@ internal sealed partial class Startup
         gatewayPanel.Controls.Add(page);
     }
 
+    private void AddPasswordVisibility(Panel page, Button button, TextBox input)
+    {
+        button.Text = "Показать";
+        button.AccessibleName = "Показать пароль";
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderColor = Color.FromArgb(54, 54, 64);
+        button.FlatAppearance.BorderSize = 1;
+        button.BackColor = Color.FromArgb(22, 22, 29);
+        button.ForeColor = Color.FromArgb(205, 205, 213);
+        button.Font = new Font("Segoe UI", 8);
+        button.Click += (_, _) =>
+        {
+            input.UseSystemPasswordChar = !input.UseSystemPasswordChar;
+            button.Text = input.UseSystemPasswordChar ? "Показать" : "Скрыть";
+            button.AccessibleName = input.UseSystemPasswordChar ? "Показать пароль" : "Скрыть пароль";
+            input.Focus();
+            input.SelectionStart = input.TextLength;
+        };
+        page.Controls.Add(button);
+    }
+
+    private void UpdatePasswordStrength()
+    {
+        string value = registerPassword.Text;
+        int classes = (value.Any(char.IsLower) ? 1 : 0) + (value.Any(char.IsUpper) ? 1 : 0) +
+            (value.Any(char.IsDigit) ? 1 : 0) + (value.Any(ch => !char.IsLetterOrDigit(ch)) ? 1 : 0);
+        (string Text, Color Color) state = value.Length switch
+        {
+            0 => ("Минимум 8 символов; длинная уникальная фраза надёжнее.", Color.FromArgb(153, 153, 170)),
+            < 8 => ("Слабый · нужно не менее 8 символов.", Color.FromArgb(239, 68, 68)),
+            < 12 => ("Допустимый · длинная уникальная фраза надёжнее.", Color.FromArgb(245, 158, 11)),
+            _ when classes >= 3 => ("Хороший по длине и разнообразию · используйте уникальную фразу.", Color.FromArgb(34, 197, 94)),
+            _ => ("Умеренный · добавьте разные типы символов или увеличьте длину.", Color.FromArgb(245, 158, 11))
+        };
+        registerPasswordStrength.Text = state.Text;
+        registerPasswordStrength.ForeColor = state.Color;
+    }
+
     private void AddAction(Panel page, string label, int left, int top, Func<Task> action, bool secondary = false)
     {
         var button = new Button
@@ -173,7 +225,7 @@ internal sealed partial class Startup
     {
         if (gatewayPanel.IsDisposed) return;
         int width = Math.Min(460, Math.Max(360, ClientSize.Width - 40));
-        int height = registerPage.Visible ? 570 : loginPage.Visible ? 550 : 460;
+        int height = registerPage.Visible ? 600 : loginPage.Visible ? 550 : 460;
         int top = Math.Max(16, (ClientSize.Height - height) / 2 + 56);
         top = Math.Min(top, Math.Max(16, ClientSize.Height - height - 16));
         gatewayPanel.SetBounds((ClientSize.Width - width) / 2, top, width, height);
@@ -182,12 +234,23 @@ internal sealed partial class Startup
         tabRegister.SetBounds(26 + (width - 52) / 3, 48, (width - 52) / 3, 34);
         tabRecovery.SetBounds(34 + 2 * (width - 52) / 3, 48, (width - 52) / 3, 34);
         foreach (var page in new[] { loginPage, registerPage, recoveryPage })
-            page.SetBounds(18, 94, width - 36, page == registerPage ? 408 : page == loginPage ? 372 : 300);
+            page.SetBounds(18, 94, width - 36, page == registerPage ? 438 : page == loginPage ? 372 : 300);
         foreach (var textBox in new[] { loginEmail, loginPassword, loginTotp, registerName, registerEmail, registerPassword, registerConfirmation, recoveryEmail })
             textBox.Width = width - 74;
         foreach (var button in new[] { loginPage, registerPage, recoveryPage }.SelectMany(page => page.Controls.OfType<Button>()))
             button.Width = width - 74;
         acceptTerms.Width = width - 74;
+        foreach (var (input, button) in new[]
+        {
+            (loginPassword, loginPasswordVisibility),
+            (registerPassword, registerPasswordVisibility),
+            (registerConfirmation, registerConfirmationVisibility)
+        })
+        {
+            input.Width = Math.Max(120, input.Parent!.ClientSize.Width - 114);
+            button.SetBounds(input.Left + input.Width + 8, input.Top, Math.Min(70, input.Parent.ClientSize.Width - input.Left - input.Width - 8), input.Height);
+        }
+        registerPasswordStrength.Width = registerPage.ClientSize.Width - 36;
         gatewayMessage.SetBounds(18, height - 60, width - 36, 42);
     }
 
@@ -264,8 +327,8 @@ internal sealed partial class Startup
         using var labelFont = new Font("Consolas", 8, FontStyle.Regular, GraphicsUnit.Pixel);
         using var labelBrush = new SolidBrush(Color.FromArgb(30, 180, 180, 195));
         graphics.DrawString("NODE / 064", labelFont, labelBrush, 28, 30);
-        graphics.DrawString("TRACE: SECURE", labelFont, labelBrush, width - 142, 30);
-        graphics.DrawString("LINK / SIGNAL", labelFont, labelBrush, 28, height - 44);
+        graphics.DrawString("КАНАЛ: ЗАЩИЩЁН", labelFont, labelBrush, width - 142, 30);
+        graphics.DrawString("СВЯЗЬ / СИГНАЛ", labelFont, labelBrush, 28, height - 44);
 
         if (gatewayVisible)
         {

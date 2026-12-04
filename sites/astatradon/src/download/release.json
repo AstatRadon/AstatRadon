@@ -1,0 +1,21 @@
+{
+  "version": "0.5.0",
+  "channel": "Beta",
+  "name": "AstatRadon-0.5.0-win-x64-overhaul64.zip",
+  "size": 149006429,
+  "sha256": "c240e12929f9b87a459abbd438a903d5cad8d423079a09b7ee3f14c378da9c21",
+  "parts": [
+    "part-0.bin",
+    "part-1.bin",
+    "part-2.bin",
+    "part-3.bin",
+    "part-4.bin",
+    "part-5.bin",
+    "part-6.bin",
+    "part-7.bin",
+    "part-8.bin",
+    "part-9.bin",
+    "part-10.bin",
+    "part-11.bin"
+  ]
+}

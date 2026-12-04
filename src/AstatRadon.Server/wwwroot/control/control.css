@@ -3,3 +3,26 @@
 .settings-form{max-width:780px}.settings-form label{display:block;color:#c6c6cf;font-size:12px;margin:16px 0}.settings-form input{display:block;width:100%;margin-top:7px;padding:11px;background:#0a0a0f;border:1px solid var(--line);border-radius:5px;color:var(--text);outline:0}.settings-form input:focus{border-color:#ff4d0d99}.settings-note{color:var(--muted);font-size:11px;margin:20px 0}.settings-footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px}.settings-footer .muted{margin:0}.settings-footer button{width:auto}
 .file-notice{padding:10px 12px;border:1px solid #ffb02055;border-radius:5px;background:#ffb0200d;color:#ffca70;font-size:11px}
 .settings-form textarea,.settings-form select{display:block;width:100%;margin-top:7px;padding:11px;background:#0a0a0f;border:1px solid var(--line);border-radius:5px;color:var(--text);outline:0}
+
+/* Apply the Control Center palette to dynamically-created native controls too. */
+:where(select, textarea, input:not([type="checkbox"]):not([type="radio"])) {
+  color: var(--text);
+  background-color: #0b0b10;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  accent-color: var(--orange);
+}
+:where(select) {
+  min-height: 36px;
+  padding: 7px 10px;
+  color-scheme: dark;
+}
+:where(select option) {
+  color: var(--text);
+  background: var(--panel);
+}
+:where(textarea) { color-scheme: dark; }
+:where(button, select, textarea, input):focus-visible {
+  outline: 2px solid #ff7849;
+  outline-offset: 2px;
+}

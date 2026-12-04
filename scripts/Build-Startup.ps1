@@ -9,7 +9,7 @@ try {
     & ./scripts/Build-StartupManifest.ps1
     $output=Join-Path $root "artifacts/startup/releases/$VersionName"
     New-Item -ItemType Directory -Path $output -Force | Out-Null
-    dotnet publish src/AstatRadon.Startup/AstatRadon.Startup.csproj -c Release -r win-x64 --self-contained false -o $output
+    dotnet publish src/AstatRadon.Startup/AstatRadon.Startup.csproj -c Release -r win-x64 --self-contained true -o $output
     if($LASTEXITCODE) {throw 'Gateway launcher build failed'}
     if($Inspect) {
         $process=Start-Process (Resolve-Path (Join-Path $output 'AstatRadon.exe')) -ArgumentList '--inspect' -PassThru -Wait

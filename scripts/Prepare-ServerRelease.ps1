@@ -1,13 +1,15 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62')
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$PreparationLabel='',[string]$ApiSourceDirectory='',[string]$SiteArchive='',[string]$DesktopArchive='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $artifacts=(Resolve-Path (Join-Path $root 'artifacts')).Path
-$apiSource=Join-Path $artifacts "portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon/artifacts/owner-profile/server"
-$siteArchive=Join-Path $artifacts "AstatRadon-Website-$Version-candidate.zip"
-$desktopArchive=Join-Path $artifacts "AstatRadon-$Version-win-x64.zip"
+$apiSource=if([string]::IsNullOrWhiteSpace($ApiSourceDirectory)){Join-Path $artifacts "portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon/artifacts/owner-profile/server"}else{[IO.Path]::GetFullPath($ApiSourceDirectory)}
+$siteArchive=if([string]::IsNullOrWhiteSpace($SiteArchive)){Join-Path $artifacts "AstatRadon-Website-$Version-candidate.zip"}elseif([IO.Path]::IsPathRooted($SiteArchive)){[IO.Path]::GetFullPath($SiteArchive)}else{[IO.Path]::GetFullPath((Join-Path $root $SiteArchive))}
+$desktopArchive=if([string]::IsNullOrWhiteSpace($DesktopArchive)){Join-Path $artifacts "AstatRadon-$Version-win-x64.zip"}elseif([IO.Path]::IsPathRooted($DesktopArchive)){[IO.Path]::GetFullPath($DesktopArchive)}else{[IO.Path]::GetFullPath((Join-Path $root $DesktopArchive))}
+foreach($inputArchive in @($siteArchive,$desktopArchive)){if(!$inputArchive.StartsWith($artifacts+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Release archives must be located within artifacts.'}}
 $routeSource=Join-Path $root 'docs/nginx/astatradon-api-routes.conf'
 foreach($path in @($apiSource,$siteArchive,$desktopArchive,$routeSource)){if(!(Test-Path -LiteralPath $path)){throw "Required release input is missing: $path"}}
-$stage=Join-Path $artifacts "server-release-prep-$Version"
+$labelSuffix=if([string]::IsNullOrWhiteSpace($PreparationLabel)){''}else{"-$PreparationLabel"}
+$stage=Join-Path $artifacts "server-release-prep-$Version$labelSuffix"
 if(Test-Path -LiteralPath $stage){
     $resolved=(Resolve-Path -LiteralPath $stage).Path
     if(!$resolved.StartsWith($artifacts+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Refusing to remove a staging path outside artifacts.'}
@@ -17,6 +19,7 @@ New-Item -ItemType Directory -Path $stage | Out-Null
 $apiDestination=Join-Path $stage 'api'
 New-Item -ItemType Directory -Path $apiDestination | Out-Null
 Get-ChildItem -LiteralPath $apiSource -Force | Where-Object {$_.Extension -ne '.pdb'} | ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination $apiDestination -Recurse -Force}
+if(!(Test-Path -LiteralPath (Join-Path $apiDestination 'libSkiaSharp.so'))){throw 'Linux x64 API publish is missing the required SkiaSharp native decoder.'}
 $siteDestination=Join-Path $stage 'site'
 Expand-Archive -LiteralPath $siteArchive -DestinationPath $siteDestination -Force
 New-Item -ItemType Directory -Path (Join-Path $stage 'nginx') | Out-Null
@@ -24,7 +27,7 @@ Copy-Item -LiteralPath $routeSource -Destination (Join-Path $stage 'nginx/astatr
 $releaseGuide=Join-Path $root "docs/PRODUCTION_RELEASE_$Version.md"
 if(Test-Path -LiteralPath $releaseGuide){Copy-Item -LiteralPath $releaseGuide -Destination (Join-Path $stage 'DEPLOYMENT-GUIDE.md')}
 $forbidden=Get-ChildItem -LiteralPath $stage -Force -Recurse | Where-Object {
-    $_.Name -in '.git','.codex','.env' -or $_.Extension.ToLowerInvariant() -in '.ppk','.pem','.key','.pfx','.p12','.dump' -or $_.Name -match '(?i)credential|secret|token'
+    $_.Name -in '.git','.codex','.env' -or $_.Extension.ToLowerInvariant() -in '.ppk','.pem','.key','.pfx','.p12','.dump' -or ($_.Extension -notin '.dll','.exe' -and $_.Name -match '(?i)credential|secret|token')
 }
 if($forbidden){throw "Refusing to package sensitive-looking path: $($forbidden[0].FullName)"}
 $apiFiles=Get-ChildItem -LiteralPath $apiDestination -File -Recurse | Sort-Object FullName | ForEach-Object {
@@ -70,7 +73,7 @@ Before any production switch:
 Never copy /etc/astatradon/api.env into the bundle or overwrite it during deployment.
 "@
 Set-Content -LiteralPath (Join-Path $stage 'DEPLOYMENT-PREPARATION.txt') -Value $notes -Encoding utf8
-$zip=Join-Path $artifacts "AstatRadon-Server-Release-$Version-preparation.zip"
+$zip=Join-Path $artifacts "AstatRadon-Server-Release-$Version$labelSuffix-preparation.zip"
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal -Force
 Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Select-Object Algorithm,Hash,Path
 Write-Output "Prepared files: $stage"

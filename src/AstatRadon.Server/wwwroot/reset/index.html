@@ -1,2 +1,46 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Сброс пароля · AstatRadon</title><style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#08080c;color:#f5f5f7;font:14px/1.5 "Segoe UI",Arial,sans-serif}.card{width:min(430px,calc(100% - 28px));padding:30px;background:#111117;border:1px solid #292932;border-radius:9px}.brand{font:700 15px Consolas,monospace;color:#ff4d0d;letter-spacing:1.5px}.brand span{color:white}h1{font-size:25px;margin:24px 0 5px}p{color:#92929f;font-size:12px}label{display:block;margin:16px 0;color:#b9b9c4;font-size:12px}input{display:block;width:100%;margin-top:6px;padding:11px;color:white;background:#08080c;border:1px solid #292932;border-radius:5px}button{width:100%;margin-top:18px;padding:11px;background:#ff4d0d;border:0;border-radius:5px;font-weight:700;color:#180b05;cursor:pointer}#result{min-height:18px;color:#32d583}</style></head><body><form class="card" id="reset-form"><div class="brand"><span>ASTAT</span> RADON</div><h1>Новый пароль</h1><p>Введите код из письма и задайте новый пароль. Ссылка действует 10 минут.</p><label>Код из письма<input name="code" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" required></label><label>Новый пароль<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label><button>Сохранить новый пароль</button><p id="result" role="status"></p></form><script src="/reset/reset.js" defer></script></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Сброс пароля · AstatRadon</title>
+  <script src="/localization/ru-RU.js" defer></script>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #08080c; color: #f5f5f7; font: 14px/1.5 "Segoe UI", Arial, sans-serif }
+    .card { width: min(430px, calc(100% - 28px)); padding: 30px; background: #111117; border: 1px solid #292932; border-radius: 9px }
+    .brand { font: 700 15px Consolas, monospace; color: #ff4d0d; letter-spacing: 1.5px }
+    .brand span { color: white }
+    h1 { font-size: 25px; margin: 24px 0 5px }
+    p { color: #92929f; font-size: 12px }
+    label { display: block; margin: 16px 0; color: #b9b9c4; font-size: 12px }
+    input { display: block; width: 100%; margin-top: 6px; padding: 11px; color: white; background: #08080c; border: 1px solid #292932; border-radius: 5px }
+    .password-control { display: flex; gap: 8px; margin-top: 6px }
+    .password-control input { min-width: 0; margin-top: 0; flex: 1 }
+    .password-control button { margin-top: 0; padding: 0 12px; background: #18181f; border: 1px solid #353541; border-radius: 5px; color: #f5f5f7; cursor: pointer }
+    .hint { min-height: 18px; margin: 6px 0 0; color: #92929f }
+    .hint[data-valid="true"] { color: #32d583 }
+    .submit { width: 100%; margin-top: 18px; padding: 11px; background: #ff4d0d; border: 0; border-radius: 5px; font-weight: 700; color: #180b05; cursor: pointer }
+    #result { min-height: 18px; color: #32d583 }
+    button:focus-visible, input:focus-visible { outline: 2px solid #ff7b4d; outline-offset: 2px }
+  </style>
+</head>
+<body>
+  <form class="card" id="reset-form">
+    <div class="brand"><span>ASTAT</span> RADON</div>
+    <h1>Новый пароль</h1>
+    <p>Введите код из письма и задайте новый пароль. Ссылка действует 10 минут.</p>
+    <label>Код из письма<input name="code" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" required></label>
+    <label for="new-password">Новый пароль</label>
+    <div class="password-control">
+      <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" aria-describedby="password-hint" required>
+      <button id="toggle-password" type="button" aria-controls="new-password" aria-pressed="false">Показать</button>
+    </div>
+    <p class="hint" id="password-hint" aria-live="polite">От 8 до 256 символов.</p>
+    <button class="submit">Сохранить новый пароль</button>
+    <p id="result" role="status"></p>
+  </form>
+  <script src="/reset/reset.js" defer></script>
+</body>
+</html>

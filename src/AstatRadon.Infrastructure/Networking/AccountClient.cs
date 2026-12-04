@@ -329,6 +329,29 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
+	public async Task<IReadOnlyList<JsonElement>> GetProfessionalStatusesAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/professional-statuses", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> SearchProfessionalStatusUsersAsync(string query, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/professional-statuses/users?query=" + Uri.EscapeDataString(query), null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task AssignProfessionalStatusAsync(Guid accountId, string status, string reason, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Put, $"account/admin/users/{accountId:D}/professional-status", JsonContent.Create(new { status, reason }), ct)) { }
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetProfessionalStatusHistoryAsync(Guid accountId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"account/admin/users/{accountId:D}/professional-status-history", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
 	public async Task<IReadOnlyList<JsonElement>> GetRoleHistoryAsync(string roleKey, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/role-definitions/" + Uri.EscapeDataString(roleKey) + "/history", null, ct);

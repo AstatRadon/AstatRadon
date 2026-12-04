@@ -12,7 +12,12 @@ public enum PlatformPermission
     ManageCommunitySettings,
     ViewAuditLogs,
     ManagePlatform,
-    PublishNews
+    PublishNews,
+    ManageSupport,
+    ManageContent,
+    ManageAcademy,
+    ManageSecurity,
+    ManageProfessionalStatuses
 }
 
 public static class RolePermissions
@@ -22,11 +27,21 @@ public static class RolePermissions
         if (role == "Owner") return isConfiguredOwner;
         return permission switch
         {
-            PlatformPermission.ModerateCommunity or PlatformPermission.ManageUsers =>
-                role is "Admin" or "Moderator",
-            PlatformPermission.ManageAccounts or PlatformPermission.ManageRoles or PlatformPermission.ManageCommunitySettings or PlatformPermission.ViewAuditLogs =>
-                role == "Admin",
-            PlatformPermission.ManagePlatform or PlatformPermission.PublishNews => false,
+            PlatformPermission.ModerateCommunity => role is "CoOwner" or "SuperAdministrator" or "Admin" or "Administrator"
+                or "SeniorModerator" or "Moderator" or "CommunityManager" or "JuniorModerator",
+            PlatformPermission.ManageUsers => role is "CoOwner" or "SuperAdministrator" or "Admin" or "Administrator"
+                or "SeniorModerator" or "Moderator" or "SupportLead",
+            PlatformPermission.ManageAccounts or PlatformPermission.ManageRoles =>
+                role is "CoOwner" or "SuperAdministrator" or "Admin" or "Administrator",
+            PlatformPermission.ManageCommunitySettings => role is "CoOwner" or "SuperAdministrator" or "Admin" or "Administrator" or "CommunityManager",
+            PlatformPermission.ViewAuditLogs => role is "CoOwner" or "SuperAdministrator" or "Admin" or "Administrator" or "SecurityOfficer" or "Auditor",
+            PlatformPermission.PublishNews => role is "CoOwner" or "SuperAdministrator" or "ContentManager",
+            PlatformPermission.ManageSupport => role is "CoOwner" or "SuperAdministrator" or "Admin" or "Administrator" or "Moderator" or "SupportLead" or "SupportAgent",
+            PlatformPermission.ManageContent => role is "CoOwner" or "SuperAdministrator" or "ContentManager",
+            PlatformPermission.ManageAcademy => role is "CoOwner" or "SuperAdministrator" or "AcademyManager" or "Instructor",
+            PlatformPermission.ManageSecurity => role is "CoOwner" or "SecurityOfficer",
+            PlatformPermission.ManageProfessionalStatuses => role is "CoOwner" or "SuperAdministrator",
+            PlatformPermission.ManagePlatform => false,
             _ => false
         };
     }
@@ -35,7 +50,6 @@ public static class RolePermissions
         bool isConfiguredOwner, CancellationToken ct)
     {
         if (role == "Owner") return isConfiguredOwner;
-        if (role is "Admin" or "Moderator" or "Analyst" or "Member" or "Guest") return Has(role, permission);
         await using var command = db.CreateCommand("SELECT $2=ANY(permissions) FROM astatradon.platform_roles WHERE role_key=$1");
         command.Parameters.AddWithValue(role ?? "");
         command.Parameters.AddWithValue(permission.ToString());
@@ -47,9 +61,6 @@ public static class RolePermissions
     {
         if (role == "Owner" && isConfiguredOwner)
             return Enum.GetNames<PlatformPermission>().ToHashSet(StringComparer.Ordinal);
-        if (role is "Admin" or "Moderator" or "Analyst" or "Member" or "Guest")
-            return Enum.GetValues<PlatformPermission>().Where(permission => Has(role, permission))
-                .Select(permission => permission.ToString()).ToHashSet(StringComparer.Ordinal);
         await using var command = db.CreateCommand("SELECT permissions FROM astatradon.platform_roles WHERE role_key=$1");
         command.Parameters.AddWithValue(role ?? "");
         var value = await command.ExecuteScalarAsync(ct);

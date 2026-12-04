@@ -186,6 +186,18 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		get => canViewAuditLogs;
 		private set => SetProperty(ref canViewAuditLogs, value);
 	}
+	private bool canManageProfessionalStatuses;
+	public bool CanManageProfessionalStatuses
+	{
+		get => canManageProfessionalStatuses;
+		private set => SetProperty(ref canManageProfessionalStatuses, value);
+	}
+	private bool canManageSupport;
+	public bool CanManageSupport
+	{
+		get => canManageSupport;
+		private set => SetProperty(ref canManageSupport, value);
+	}
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	[ExcludeFromCodeCoverage]
 	public bool CanManageRoles
@@ -757,6 +769,19 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 				OnPropertyChanging(nameof(ProfileRoleName));
 				field = value;
 				OnPropertyChanged(nameof(ProfileRoleName));
+			}
+		}
+	} = "";
+	public string AccountPlan
+	{
+		get => field;
+		set
+		{
+			if (!EqualityComparer<string>.Default.Equals(field, value))
+			{
+				OnPropertyChanging(nameof(AccountPlan));
+				field = value;
+				OnPropertyChanged(nameof(AccountPlan));
 			}
 		}
 	} = "";
@@ -1933,9 +1958,12 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		CanManageUsers = capabilities?.CanManageUsers == true;
 		CanViewAuditLogs = capabilities?.CanViewAuditLogs == true;
 		CanManageRoles = capabilities?.CanManageRoles == true;
+		CanManageProfessionalStatuses = capabilities?.CanManageProfessionalStatuses == true;
+		CanManageSupport = capabilities?.CanManageSupport == true;
 		IReadOnlyList<string> source = p.Roles ?? Array.Empty<string>();
 		string role = source.FirstOrDefault() ?? "Guest";
 		UserName = p.UserName;
+		AccountPlan = p.Plan;
 		Email = p.Email;
 		ProfileAccountId = p.Id;
 		HasProfileAccount = true;
@@ -1976,12 +2004,15 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			await account.LogoutAsync();
 			await vault.SaveAsync(null);
 			CanManageRoles = false;
+			CanManageProfessionalStatuses = false;
+			CanManageSupport = false;
 			CanModerateCommunity = false;
 			CanManageUsers = false;
 			CanViewAuditLogs = false;
 			IsOwner = false;
 			HasProfileAccount = false;
 			ProfileAccountId = null;
+			AccountPlan = "";
 			ProfileAvatar = null;
 			AdminUsers.Clear();
 			ProfileText = "Вы вышли из аккаунта.";

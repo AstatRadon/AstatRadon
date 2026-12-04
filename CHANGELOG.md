@@ -1,3 +1,16 @@
+## 2026-12-03 · Public achievement localization · 0.5.0 overhaul
+
+- The public achievement catalog and profile now display Russian achievement titles and rarity labels. Public profiles also display localized role and rank names while preserving server/API values.
+- Website syntax and behavior checks passed. This source update is a local candidate; no production site or API deployment was made.
+
+## 2026-12-02 · Control Center controls and CISA KEV cache · 0.5.0 overhaul
+
+- GitHub PR #26 merged as `59878cf6f01a237890a270a1d4720578867a1489`: the API candidate now retains one normalized CISA KEV catalog for 15 minutes and filters queries locally. ServerChecks covers normalization, query filtering, and ordering. The production API was not changed.
+- GitHub PR #27 merged as `db1c4e111b883e6a6d5451131e1505f9654e85ad`: the Control Center styles dynamically-created form controls and keyboard focus rings consistently.
+- GitHub PR #28 merged as `2504357d2aecde367c710598c3ad579045cae59b`: the same control styles are synchronized into the API's packaged `wwwroot` copy for the next server candidate. Production API was not deployed.
+- Published only `/control/control.css` at `/srv/astatradon/releases/site-20261202-control-css-r1/root`; SHA-256 `D33578DDB048F49944AD63DEC44F36829D7508481A46768C2EE5531CFD70CD99`. Recovery copy: `/srv/astatradon/backups/site-control-css-20261202-r1`; rollback target `/srv/astatradon/releases/site-20261202-demo-hotfix-r1/root`.
+- HTTPS returned 200 for `/`, `/workspace/`, `/control/`, `/control/control.css`, `/health`, and `/api/health`. The served CSS hash matches the candidate. Existing homepage and Control Center HTML hashes match the preceding release. No API binary, database, environment, or Nginx changes were made.
+
 ## 2026-12-02 · Homepage demo browser compatibility · 0.5.0 overhaul
 
 - Reproduced a production browser error in `/demo.js`: the top-level `const location` collided with the browser's built-in `window.location`, preventing the interactive homepage preview from initializing. Renamed the binding to `demoLocation`; verified the preview rendered without JavaScript errors on the local candidate.

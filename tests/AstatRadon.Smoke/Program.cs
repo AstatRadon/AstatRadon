@@ -4,7 +4,9 @@ using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
 using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
+using AstatRadon.Server;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 static void Check(bool passed, string test)
 {
@@ -16,6 +18,18 @@ static void Check(bool passed, string test)
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
+
+using (var intelCache = new IntelResponseCache(sizeLimitBytes: 2048, maxEntryBytes: 1024))
+{
+    using var document = JsonDocument.Parse("{\"status\":\"ready\"}");
+    var response = document.RootElement.Clone();
+    intelCache.Set("small", response, TimeSpan.FromMinutes(1));
+    Check(intelCache.TryGetValue<JsonElement>("small", out var cached) && cached.GetProperty("status").GetString() == "ready",
+        "Bounded intelligence cache returns normal cached JSON responses");
+    intelCache.Set("oversized", response, TimeSpan.FromMinutes(1), estimatedSizeBytes: 1025);
+    Check(!intelCache.TryGetValue<JsonElement>("oversized", out _),
+        "Bounded intelligence cache skips entries above the per-entry ceiling");
+}
 
 if (OperatingSystem.IsWindows())
 {
@@ -108,6 +122,10 @@ var launcherSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Startup.cs"));
 var launcherGatewaySource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Gateway.cs"));
+var portableReleaseSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "scripts", "Build-PortableRelease.ps1"));
+var startupBuildSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "scripts", "Build-Startup.ps1"));
 var handoffSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "LoginHandoff.cs"));
 var shellSource = await File.ReadAllTextAsync(Path.Combine(
@@ -120,15 +138,111 @@ var localStoreSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "LocalStore.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var initialPasswordHint = mainWindowSource.IndexOf("UpdatePasswordStrength(password.Password);", StringComparison.Ordinal);
+var passwordChangedHandler = mainWindowSource.IndexOf("password.PasswordChanged +=", StringComparison.Ordinal);
+Check(initialPasswordHint >= 0 && initialPasswordHint < passwordChangedHandler &&
+      mainWindowSource.Contains("passwordStrength.Visibility = register ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
+    "Registration shows its initial local password-strength guidance before password entry");
 var communityClientSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
 var communityEndpointsSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));
-Check(launcherSource.Contains("ClearLegacySession();", StringComparison.Ordinal) &&
+var forumWebsiteSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "forum", "forum.js"));
+Check(communityClientSource.Contains("UpdateForumTopicAsync", StringComparison.Ordinal) &&
+      communityClientSource.Contains("UpdateForumReplyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Изменить тему", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Изменить ответ", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("UPDATE astatradon.forum_topics SET category=$3,title=$4,body=$5,tags=$6,updated_at=now() WHERE id=$1 AND author=$2 AND deleted_at IS NULL AND NOT locked", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("p.author=$3", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("edited_at=now()", StringComparison.Ordinal) &&
+      forumWebsiteSource.Contains("async function editTopic", StringComparison.Ordinal) &&
+      forumWebsiteSource.Contains("async function editPost", StringComparison.Ordinal) &&
+      forumWebsiteSource.Contains("if(post.own&&!t.locked)", StringComparison.Ordinal),
+    "Forum topic/reply editing is owner-only in Desktop, Website, and API and records edit timestamps");
+Check(RoleCatalog.RussianName("CoOwner") == "Совладелец" &&
+      RoleCatalog.RussianName("SuperAdministrator") == "Суперадминистратор" &&
+      RoleCatalog.RussianName("SecurityOfficer") == "Специалист безопасности" &&
+      RoleCatalog.RussianName("CommunityManager") == "Менеджер сообщества" &&
+      RoleCatalog.RussianName("unknown-role") == "unknown-role",
+    "Desktop role labels translate built-in roles and preserve unknown server values");
+Check(AchievementDisplayText.Title("First Trace") == "Первый след" &&
+      AchievementDisplayText.Title("Winter Learner") == "Зимний ученик" &&
+      AchievementDisplayText.Title("unknown-title") == "unknown-title" &&
+      AchievementDisplayText.Rarity("Legendary") == "Легендарная" &&
+      AchievementDisplayText.Rarity("Hidden") == "Скрытая" &&
+      AchievementDisplayText.Rarity("future-rarity") == "future-rarity" &&
+      mainWindowSource.Contains("AchievementDisplayText.Title(badge.Title)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AchievementDisplayText.Rarity(badge.Rarity)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoleCatalog.RussianName(m.Role)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoleCatalog.RussianName(profile.Role)", StringComparison.Ordinal),
+    "Desktop profile, Nexus, and achievement surfaces translate server display metadata without changing keys");
+Check(HealthDisplayText.Component("Email Service") == "Почтовая служба" &&
+      HealthDisplayText.Status("Operational") == "Работает" &&
+      HealthDisplayText.Status("future-state") == "future-state" &&
+      mainWindowSource.Contains("HealthDisplayText.Component(name)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("HealthDisplayText.Status(state)", StringComparison.Ordinal),
+    "Desktop System Status translates known health labels and preserves unknown API values");
+Check(CommunityDisplayText.NewsCategory("Security Advisory") == "Предупреждение безопасности" &&
+      CommunityDisplayText.NewsCategoryValue("Новые инструменты") == "New Tools" &&
+      CommunityDisplayText.ForumCategory("Digital Forensics") == "Цифровая криминалистика" &&
+      CommunityDisplayText.ForumCategoryValue("Красная команда") == "Red Team" &&
+      CommunityDisplayText.TicketStatus("Waiting for User") == "Ожидает ответа" &&
+      CommunityDisplayText.TicketStatusValue("Решено") == "Resolved" &&
+      CommunityDisplayText.TicketPriority("Urgent") == "Срочный" &&
+      CommunityDisplayText.Severity("Critical") == "Критический" &&
+      CommunityDisplayText.NewsCategory("future-category") == "future-category" &&
+      mainWindowSource.Contains("CommunityDisplayText.NewsCategory(n.Category)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.ForumCategory(topic.Category)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.TicketStatus(ticket.Status)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.TicketPriority(ticket.Priority)", StringComparison.Ordinal),
+    "Desktop Community filters and content use Russian labels while retaining backend category, status, and priority values");
+Check(mainWindowSource.Contains("Content = RoleCatalog.RussianName(value), Tag = value", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var roleValue=(role.SelectedItem as ComboBoxItem)?.Tag as string??\"Member\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"Администратор\", \"Admin\")", StringComparison.Ordinal),
+    "Desktop role assignment and Nexus role filters show Russian labels while retaining role keys");
+Check(launcherSource.Contains("if (!inspect && !gatewayOnly) ClearLegacySession();", StringComparison.Ordinal) &&
+      launcherSource.Contains("private static void ClearLegacySession()", StringComparison.Ordinal) &&
       !launcherSource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal) &&
       !launcherGatewaySource.Contains("SaveGatewaySessionAsync", StringComparison.Ordinal) &&
       !launcherGatewaySource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal),
-    "Windows launcher clears legacy auth and never saves or restores a session");
+    "Normal Windows launches clear legacy auth while diagnostic launch modes preserve it; no path saves or restores a session");
+Check(launcherGatewaySource.Contains("AddField(loginPage, \"Электронная почта\"", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("AddField(registerPage, \"Электронная почта\"", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("AddField(recoveryPage, \"Электронная почта\"", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("Код TOTP или восстановления", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("AddField(loginPage, \"Email\"", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("recovery code", StringComparison.OrdinalIgnoreCase),
+    "Gateway credential and MFA labels are Russian");
+Check(launcherSource.Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("КАНАЛ: ЗАЩИЩЁН", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("СВЯЗЬ / СИГНАЛ", StringComparison.Ordinal) &&
+      !launcherSource.Contains("YOUR SECURITY. YOUR CONTROL.", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("TRACE: SECURE", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("LINK / SIGNAL", StringComparison.Ordinal),
+    "Visible Gateway brand and status captions are Russian");
+var desktopMainWindowSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+Check(desktopMainWindowSource.Contains("Prompt(\"Официальный email поддержки\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("Prompt(\"Официальный URL GitHub\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("Prompt(\"URL официального сайта\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("Prompt(\"Название платформы\"", StringComparison.Ordinal) &&
+      !desktopMainWindowSource.Contains("Prompt(\"Support email\"", StringComparison.Ordinal),
+    "Owner platform-contact prompts are Russian");
+Check(launcherSource.Contains("localBackendAvailable", StringComparison.Ordinal) &&
+      launcherSource.Contains("CheckPublicApi()", StringComparison.Ordinal) &&
+      launcherSource.Contains("Environment.ExitCode=localChecksReady?0:1", StringComparison.Ordinal) &&
+      launcherSource.Contains("localChecksReady=desktop && tools", StringComparison.Ordinal) &&
+      launcherSource.Contains("new Uri(new Uri(PublicApi),\"health\")", StringComparison.Ordinal) &&
+      launcherSource.Contains("if(localBackendAvailable)", StringComparison.Ordinal) &&
+      launcherSource.Contains("Платформа недоступна. Локальные инструменты остаются доступными.", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("foreach($part in 'desktop')", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("--self-contained true", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("Extension -ne '.pdb'", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("unexpectedly contains PDB symbols", StringComparison.Ordinal) &&
+      startupBuildSource.Contains("--self-contained true", StringComparison.Ordinal) &&
+      !portableReleaseSource.Contains("-r linux-x64", StringComparison.Ordinal),
+    "Portable Desktop ships self-contained runtimes, reports API health separately, and validates local package integrity offline");
 Check(launcherGatewaySource.Contains("LoginHandoff.WriteAsync", StringComparison.Ordinal) &&
       shellSource.Contains("LoginHandoff.TakeAsync", StringComparison.Ordinal) &&
       handoffSource.Contains("ProtectedData.Protect", StringComparison.Ordinal) &&
@@ -187,6 +301,20 @@ Check(mainWindowSource.Contains("BuildAdminOverviewAsync", StringComparison.Ordi
       mainWindowSource.Contains("Создание и настройка пользовательской роли", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Разрешения", StringComparison.Ordinal),
     "Desktop administrative role UI loads, creates, edits, assigns, deletes, and audits server-backed roles");
+Check(mainWindowSource.Contains("BuildProfessionalStatusesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Professional Statuses", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanManageProfessionalStatuses", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Основание должно содержать от 3 до 500 символов", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SearchProfessionalStatusUsersAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AssignProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetProfessionalStatusHistoryAsync", StringComparison.Ordinal),
+    "Desktop professional-status UI is capability-gated and supports search, audited assignment, and history");
+Check(mainWindowSource.Contains("Текущий план аккаунта", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.AccountPlan", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanManageSupport", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не показываются вымышленные цены", StringComparison.Ordinal) &&
+      shellSource.Contains("AccountPlan = p.Plan", StringComparison.Ordinal),
+    "Plans page shows the server-backed current plan and account capabilities without fake pricing");
 Check(mainWindowSource.Contains("private async Task ShowProfile(string username)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("PrimaryButtonText = \"Открыть полный профиль\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("profile.FeaturedAchievements.Contains", StringComparison.Ordinal) &&
@@ -282,8 +410,28 @@ Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison
       mainWindowSource.Contains("LocalizeCardTitle(title)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("LocalizeRank(x.Rank)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("\"Recruit\" => \"Новобранец\"", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("ASTAT · Обновления", StringComparison.Ordinal),
+      mainWindowSource.Contains("ASTAT · Обновления", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Nexus\" => \"Нексус\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new(\"Нексус\", message.Author", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Имя пользователя и ASTAT ID изменить нельзя.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Текущая версия настольного приложения:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Идентификатор CVE или ключевые слова", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("той же серверной части, что и сайт", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("В строгом режиме IP сравнивается", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Модерация в настольном приложении", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Moderation from Desktop", StringComparison.Ordinal),
     "Desktop page headers and core platform cards use Russian display labels without changing internal routes");
+var toolAvailabilitySource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Models", "ToolAvailabilityDisplayText.cs"));
+Check(ToolAvailabilityDisplayText.Label("API Required") == "Требуется API-ключ" &&
+      ToolAvailabilityDisplayText.Label("api_required") == "Требуется API-ключ" &&
+      ToolAvailabilityDisplayText.Label("ready") == "Доступно" &&
+      ToolAvailabilityDisplayText.Label("Coming Soon") == "Запланировано" &&
+      ToolAvailabilityDisplayText.Label("new_future_state") == "new_future_state" &&
+      mainWindowSource.Contains("ToolAvailabilityDisplayText.Label(item.State)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ToolAvailabilityDisplayText.Label(tuple.Item3)", StringComparison.Ordinal) &&
+      toolAvailabilitySource.Contains("_ => availability", StringComparison.Ordinal),
+    "Arsenal availability labels are centralized in Russian while stable status keys and unknown future values are preserved");
 Check(mainWindowSource.Contains("Поиск по настройкам", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Активные сессии", StringComparison.Ordinal) &&
       mainWindowSource.Contains("account.SessionsAsync()", StringComparison.Ordinal) &&
@@ -291,6 +439,12 @@ Check(mainWindowSource.Contains("Поиск по настройкам", StringCo
       mainWindowSource.Contains("Локальные данные", StringComparison.Ordinal) &&
       mainWindowSource.Contains("case \"Releases\"", StringComparison.Ordinal),
     "Settings search covers categorized local/server preferences and exposes backend session review and revocation");
+Check(mainWindowSource.Contains("AddArsenalHistoryPreferenceAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранять названия недавно запущенных инструментов Arsenal", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetSettingAsync(\"arsenal:history-enabled\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetSettingAsync(\"arsenal:recent\", string.Empty)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Локальная история Arsenal выключена, список недавних инструментов очищен.", StringComparison.Ordinal),
+    "Privacy settings persist Arsenal history preference and clear recent tools when disabled");
 
 var directory = Directory.CreateTempSubdirectory("astatradon-smoke-");
 try

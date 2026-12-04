@@ -1,3 +1,8 @@
+## 2026-12-03 · Workspace Arsenal availability localization
+
+- Localized Workspace tool availability buttons for API-required and upcoming tools while leaving English machine keys intact for filtering and launch gating. The local website source and API-served Workspace copy are byte-identical. Both pass `node --check`; `sites/astatradon/tools/test-localization.cjs` passes with the new regression assertions.
+- GitHub PR #54 was merged into `main` as `c5171e471d166545c53848c3846fa282d11a8b46`. A post-merge fetch confirmed the Russian labels are present on `main`. No production website/API deployment was made; this change remains part of the unaccepted 0.5.0 candidate.
+
 ## 2026-12-01 · Workspace certificate intelligence compatibility · 0.5.0 overhaul
 
 - Live production certificate API currently rejects POST with HTTP 405 while its same-origin GET route responds (invalid-domain probe: HTTP 400). The Workspace now retries only certificate lookup through same-origin GET after POST 405; other operations and errors are unchanged.
@@ -7,7 +12,28 @@
 # AstatRadon 0.5.0 Platform Overhaul
 
 Work branch: `codex/astatradon-0.5.0-overhaul`  
+
+## 2026-12-03 · Critical admin action reauthentication
+
+- Added fresh actor-password verification to administrative password-reset and account-anonymization endpoints. Session and `ManageAccounts` permission remain checked server-side; invalid password proof returns 401 before target lookup or mutation. Both actions continue to require an audit reason.
+- Updated Control Center to request the acting administrator's password at the point of action and submit it in the request; cancellation or an empty entry sends no request. Updated the mirrored server-hosted asset and API docs.
+- Release solution build passed with 0 warnings/errors. ServerChecks passed; JS syntax checks, focused reauthentication regression guard, mirrored-script SHA-256 comparison, and `git diff --check` passed. The full database-backed Community API suite then passed on isolated loopback PostgreSQL port 55433/API port 17045; it verified wrong-password 401 and correct-proof-before-target-lookup 404 for both routes. Test fixtures were confirmed absent after cleanup, and test PostgreSQL/Mailpit/API processes were stopped. No API production deployment was made for this source change.
+- Built and verified a Windows x64 portable candidate on A: (778 archive entries, 543 desktop files hashed in the manifest, 0 mismatches, 0 PDB files), size 149,007,845 bytes, SHA-256 `F2A8759404DDBD1E83BB548DCCDA4E7CB2CC3C8431AAF008E138EAD3B235B62D`. The archive is a local candidate, not an accepted/public release. Visual inspection was interrupted by Escape and remains open.
+- Built a matching Website release candidate on A: (12 Desktop download chunks), size 148,453,474 bytes, SHA-256 `11CA26CD124AD47AED8FD7CC73FFCDAB9AA35A05322DE9E8E3C2E53DE66A6663`. The downloaded-part reconstruction matches the portable candidate size/hash, and the Control Center JS in the candidate contains the reauthentication prompts. Production site/API have not been switched.
 Baseline: parent repository `b84893e`; nested website repository preserved as found.
+
+## Latest incremental update · 2026-12-03
+
+- Localized Workspace Arsenal availability labels (API required / coming soon) while preserving the English machine keys. Website source and API-served copies match; JavaScript syntax and website localization regression checks passed.
+- GitHub PR #54 merged into `main` as `c5171e471d166545c53848c3846fa282d11a8b46`.
+- Published the static website as `/srv/astatradon/releases/site-20261203-workspace-locale-r1/root`, changing only `workspace/workspace.js` (SHA-256 `7a6368c600fec6cd4c9cae12fcc4f1ff635c75017f94aee12342c76129774d26`). A verified prior-site snapshot is at `/srv/astatradon/backups/site-workspace-locale-20261203`.
+- Post-activation checks returned HTTP 200 for `/workspace/` and its script; the served script hash matched the staged release, localized labels were present, JavaScript parsed successfully, and `/api/health` returned `ready`. Visual inspection reached the Community sign-in page; no credentials were entered. No API binary, Nginx, environment, PostgreSQL, or account data changed.
+
+- Cached the normalized CISA KEV feed once for 15 minutes and filters each query locally; added deterministic ServerChecks coverage. GitHub PR #26 merged as `59878cf6f01a237890a270a1d4720578867a1489`. Production API deployment remains gated.
+- Matched the Control Center's dynamic native controls to the shared dark palette and added keyboard focus rings. GitHub PR #27 merged as `db1c4e111b883e6a6d5451131e1505f9654e85ad`.
+- Synced the server-packaged Control Center stylesheet to the same controls for the next API candidate. GitHub PR #28 merged as `2504357d2aecde367c710598c3ad579045cae59b`; the production API was not deployed.
+- Published only `/control/control.css` at `/srv/astatradon/releases/site-20261202-control-css-r1/root`. SHA-256 `D33578DDB048F49944AD63DEC44F36829D7508481A46768C2EE5531CFD70CD99`. Snapshot: `/srv/astatradon/backups/site-control-css-20261202-r1`; rollback target: `/srv/astatradon/releases/site-20261202-demo-hotfix-r1/root`.
+- HTTPS returned 200 for `/`, `/workspace/`, `/control/`, `/control/control.css`, `/health`, and `/api/health`. Homepage and Control Center HTML hashes stayed identical to the preceding release. A first activation attempt returned 404 because the new release parent directory was private; it was immediately rolled back, its directory mode corrected, and the final activation rechecked successfully. No API binary, Nginx, environment, or database changes were made.
 
 ## Latest site hotfix · 2026-12-02
 
@@ -105,8 +131,10 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Add global `nosniff`, frame denial, no-referrer, restrictive permissions, and Content Security Policy headers to API/static responses, plus production HTTPS HSTS for non-local hosts. The policy permits same-origin scripts/connections, the local profile image data format, inline styles used by dynamic UI, and blob-backed educational workers; integration checks served HTML. Production Nginx now supplies these headers to static pages and all 28 proxy locations because the active API binary did not emit the expected middleware headers; TLS virtual host inspection, `nginx -t`, reload, and representative HTTPS checks passed.
 - [x] Add the missing Alpha release channel to the PostgreSQL constraint, owner publishing API, and website Control Center while retaining Experimental for existing catalog entries. Desktop update availability remains Stable-only.
 - [x] Introduce the centralized Russian website resource at `sites/astatradon/src/localization/ru-RU.js`, load it from all 14 website entry pages, and use it for static labels, page titles, attributes, and selected dynamic Control Center roles/channels/notices/breadcrumbs. The resource now observes later DOM changes and translates mapped backend-rendered labels as they appear. Technical keys and role/channel payload values remain unchanged. Tests cover late-rendered labels, stable option values, and an inventory of static HTML labels; unmapped remaining terms are limited to the explicit brand/technical allowlist. Academy course titles and CTF title/difficulty rendering now use explicit Russian labels with regression coverage. Full dynamic feature copy, Desktop resources, and visual/DPI QA remain open. Source review confirms confirmation/reset email copy and subjects are Russian; live SMTP delivery has not been exercised.
+- [x] Apply the shared Russian localization to all achievement titles and rarity labels rendered by the public catalog and profile, plus profile role/rank labels. API values, rarity CSS classes, and catalog keys stay unchanged. Regression checks compare every title in the Core display catalog with the website resource and guard the catalog/profile render paths; full dynamic copy and visual/DPI QA remain open.
 - [x] Localize live System Status component/state names and descriptions, Roadmap workflow headings/priorities, and release channel/size/date display. API status keys and Roadmap filter values remain unchanged. The API now returns Russian health descriptions; isolated integration verifies every component description is Russian while the machine status values remain intact. Other dynamic free-text content, Desktop resources, and full-page visual QA remain open.
 - [x] Centralize Russian display labels for Arsenal availability (`API Required`, `api_required`, `ready`, and `Coming Soon`) while leaving source/API state keys untouched; unknown future states pass through visibly. The selected-tool label, catalog cards, help, blocked-launch message, and local API-key status use the shared mapping.
+- [x] Localize Workspace Arsenal availability buttons for API-required and not-yet-available tools while preserving their English machine keys for catalog filtering and launch gating. The website source and API-served Workspace copy are synchronized byte-for-byte; `node --check` passes for both, and `tools/test-localization.cjs` covers the visible labels.
 - [ ] Runtime-test the full trusted-startup UI and TPM-backed signing on a TPM-equipped device. The client now uses a non-exportable Windows Platform Crypto Provider key when available, falls back to a DPAPI-protected software P-256 key, and prompts for fresh TOTP/recovery proof without persisting it. Current-host DPAPI round-trip and fallback are verified; hardware execution is not.
 - [x] Record successful password/TOTP and trusted-device sign-ins transactionally with session creation; expose account-scoped history/read endpoints; show unread login notifications in Desktop and allow review/acknowledgement from the header and Settings. Server retention removes events older than 180 days.
 - [x] Populate the Desktop Workspace overview with live rank/XP, recent achievements, news, forum topics, local investigation count, and navigation shortcuts; unavailable sources show explicit empty/error states.
@@ -124,7 +152,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [ ] Implement and verify remaining UI/navigation, Academy/CTF, profile, rank/achievement, community, support, settings, and localization requirements. Academy/CTF course and challenge titles/difficulty are now explicitly localized, but remaining screens still need full copy, interaction, and visual coverage.
 - [x] Run requested smoke/integration checks on isolated data only; inspect build warnings and fix regressions. Current smoke and API suite passes; full Release rebuild is warning-free.
 - [ ] Prepare and accept versioned website, API, and Desktop candidates, hashes, changelog, upgrade/rollback notes, and install path only after acceptance criteria pass. Desktop r11, Website, and API preparation candidates are now packaged and integrity-checked; acceptance and remaining release gates remain open.
-- [ ] Production publishing and irreversible server/database actions remain separately gated.
+- [x] Published the narrowly scoped public-site demo-script fix after creating and verifying the required root-only recovery snapshot. The 0.5.0 Desktop/API rollout and irreversible server/database actions remain separately gated.
 
 ## Candidate package checkpoint · 2026-12-01
 
@@ -316,3 +344,13 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Desktop candidate `AstatRadon-0.5.0-win-x64-ranks-r1.zip`: 149,006,730 bytes, SHA-256 `82D94BBBD7A9EEF34F418E3F147BEE0D902D7A179A4EA0E14333621A7C119902`.
 - Website candidate `AstatRadon-Website-0.5.0-ranks-r2-candidate.zip`: 148,450,017 bytes, SHA-256 `8854488BAB8BC8DC4D8E9A2FEE6DA0CBB315B485A3E03FD5E819320BB7687482`. Its 12 chunks sum to the Desktop archive size and match its SHA-256.
 - Candidate artifacts only. Production site/API were not changed; audit and release acceptance remain open.
+
+## CISA KEV catalog cache · 2026-12-02
+
+- The API now keeps one 15-minute normalized CISA KEV catalog cache instead of fetching the full feed for every unique search query. Only bounded fields needed by the client are retained, and filtered query responses are not separately cached.
+- ServerChecks validates normalization, newest-first ordering, and case-insensitive filtering using local sample data. The focused run and `git diff --check` pass. This API change is a candidate only; production API was not modified.
+
+## 2026-12-04 · Security verification follow-up
+
+- Added live integration coverage for the capability flags of all 19 seeded roles, comparing profile output with the server role catalog and confirming that assigning the `Owner` label without the configured Owner UUID grants no capability. The full isolated Community API suite passed; generated test accounts, announcements, and custom roles were absent afterward, and test services were stopped.
+- A NuGet advisory scan across all eight solution projects found no vulnerable packages in the current restored assets. Broader security and 0.5.0 acceptance gates remain open.

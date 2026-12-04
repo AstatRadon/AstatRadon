@@ -14,18 +14,18 @@ using MailKit.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.Caching.Memory;
 using MimeKit;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
+const long MaxRequestBodyBytes = 3 * 1024 * 1024;
 builder.WebHost.UseUrls(cfg["urls"] ?? "https://localhost:7043");
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 3 * 1024 * 1024);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = MaxRequestBodyBytes);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
-builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<IntelResponseCache>();
 builder.Services.AddSingleton<CommunityEventBroker>();
 builder.Services.AddHttpClient("PublicStatusCheck",client=>{client.Timeout=TimeSpan.FromSeconds(5);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon-Status/1.0");}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
 var publicIntelUserAgent=$"AstatRadon/{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"dev"} public-intelligence-client";
@@ -166,15 +166,76 @@ if (args.Contains("--migrate"))
             updated_at timestamptz NOT NULL DEFAULT now());
         INSERT INTO astatradon.platform_roles(role_key,title,description,color,icon,priority,permissions,is_system,assignable) VALUES
             ('Owner','Владелец платформы','Полный доступ владельца; защищённая системная роль.','#FF4B36','shield-star',600,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','ManagePlatform','PublishNews'],true,false),
-            ('Admin','Администратор','Управление пользователями, ролями, модерацией и аудитом.','#F97316','shield-check',500,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs'],true,true),
-            ('Moderator','Модератор','Модерация сообщества и базовое управление пользователями.','#EAB308','shield',400,ARRAY['ModerateCommunity','ManageUsers'],true,true),
-            ('Analyst','Аналитик','Профессиональный статус без административных разрешений.','#38BDF8','search',300,ARRAY[]::text[],true,true),
-            ('Member','Участник','Стандартный доступ участника платформы.','#A78BFA','user',200,ARRAY[]::text[],true,true),
-            ('Guest','Гость','Ограниченный гостевой доступ.','#94A3B8','user-round',100,ARRAY[]::text[],true,true)
+            ('CoOwner','Co-Owner','Совладелец с делегированными административными разрешениями.','#FB7185','shield-star',590,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','PublishNews','ManageSupport','ManageContent','ManageAcademy','ManageSecurity','ManageProfessionalStatuses'],true,true),
+            ('SuperAdministrator','Super Administrator','Главный администратор платформы.','#F97316','shield-check',550,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','PublishNews','ManageSupport','ManageContent','ManageAcademy','ManageProfessionalStatuses'],true,true),
+            ('Admin','Legacy Administrator','Совместимость с существующими назначениями администратора.','#F97316','shield-check',500,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','ManageSupport'],true,true),
+            ('Administrator','Administrator','Администрирование пользователей, ролей и настроек сообщества.','#F97316','shield-check',490,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','ManageSupport'],true,true),
+            ('SecurityOfficer','Security Officer','Работа с безопасностью и журналами аудита.','#FB7185','shield',470,ARRAY['ManageSecurity','ViewAuditLogs'],true,true),
+            ('SeniorModerator','Senior Moderator','Старший модератор сообщества.','#EAB308','shield',430,ARRAY['ModerateCommunity','ManageUsers'],true,true),
+            ('Moderator','Moderator','Модерация сообщества.','#EAB308','shield',400,ARRAY['ModerateCommunity','ManageUsers','ManageSupport'],true,true),
+            ('SupportLead','Support Lead','Руководитель поддержки пользователей.','#22D3EE','life-buoy',380,ARRAY['ManageSupport','ManageUsers'],true,true),
+            ('CommunityManager','Community Manager','Управление настройками сообщества и его публикациями.','#34D399','users',360,ARRAY['ManageCommunitySettings','ModerateCommunity'],true,true),
+            ('ContentManager','Content Manager','Публикация официальных материалов.','#A78BFA','file-text',340,ARRAY['ManageContent','PublishNews'],true,true),
+            ('AcademyManager','Academy Manager','Управление учебными материалами и каталогом академии.','#60A5FA','graduation-cap',320,ARRAY['ManageAcademy'],true,true),
+            ('Auditor','Auditor','Чтение журналов аудита.','#94A3B8','clipboard-list',300,ARRAY['ViewAuditLogs'],true,true),
+            ('SupportAgent','Support Agent','Работа с обращениями поддержки.','#22D3EE','life-buoy',280,ARRAY['ManageSupport'],true,true),
+            ('Instructor','Instructor','Преподаватель академии.','#60A5FA','book-open',260,ARRAY['ManageAcademy'],true,true),
+            ('JuniorModerator','Junior Moderator','Ограниченные права модерации сообщества.','#FBBF24','shield',240,ARRAY['ModerateCommunity'],true,true),
+            ('Analyst','Legacy Analyst','Совместимость; профессиональные статусы хранятся отдельно.','#38BDF8','search',220,ARRAY[]::text[],true,false),
+            ('Member','Member','Стандартная роль доступа аккаунта.','#A78BFA','user',200,ARRAY[]::text[],true,true),
+            ('Guest','Guest','Базовая гостевая роль доступа аккаунта.','#94A3B8','user-round',100,ARRAY[]::text[],true,true)
         ON CONFLICT(role_key) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description,color=EXCLUDED.color,
             icon=EXCLUDED.icon,priority=EXCLUDED.priority,permissions=EXCLUDED.permissions,
             is_system=EXCLUDED.is_system,assignable=EXCLUDED.assignable,updated_at=now()
             WHERE astatradon.platform_roles.is_system;
+        ALTER TABLE astatradon.accounts DROP CONSTRAINT IF EXISTS accounts_role_check;
+        CREATE TABLE IF NOT EXISTS astatradon.professional_statuses (
+            status_key text PRIMARY KEY CHECK (status_key ~ '^[A-Za-z][A-Za-z0-9_]{1,39}$'),
+            title text NOT NULL CHECK (length(title) BETWEEN 1 AND 80),
+            description text NOT NULL CHECK (length(description) <= 500),
+            color text NOT NULL CHECK (color ~ '^#[0-9A-Fa-f]{6}$'),
+            icon text NOT NULL CHECK (length(icon) BETWEEN 1 AND 40),
+            display_priority integer NOT NULL CHECK (display_priority BETWEEN 0 AND 1000),
+            is_system boolean NOT NULL DEFAULT true,
+            updated_at timestamptz NOT NULL DEFAULT now());
+        INSERT INTO astatradon.professional_statuses(status_key,title,description,color,icon,display_priority) VALUES
+            ('Developer','Developer','Разработчик платформы или инструментов.','#38BDF8','code',120),
+            ('SecurityResearcher','Security Researcher','Исследователь безопасности.','#FB7185','shield-search',110),
+            ('VerifiedResearcher','Verified Researcher','Подтверждённый исследователь.','#F472B6','badge-check',100),
+            ('Analyst','Analyst','Аналитик; статус не предоставляет административных полномочий.','#38BDF8','search',90),
+            ('Mentor','Mentor','Наставник сообщества.','#A78BFA','graduation-cap',80),
+            ('Contributor','Contributor','Участник развития платформы.','#34D399','git-commit',70),
+            ('Partner','Partner','Партнёр платформы.','#FBBF24','handshake',60),
+            ('BetaTester','Beta Tester','Участник тестирования.','#60A5FA','flask-conical',50),
+            ('VerifiedMember','Verified Member','Подтверждённый участник.','#2DD4BF','badge-check',40),
+            ('Member','Member','Участник платформы.','#A78BFA','user',30),
+            ('Newcomer','Newcomer','Новый участник платформы.','#94A3B8','user-plus',20),
+            ('Guest','Guest','Гостевой профессиональный статус.','#64748B','user-round',10)
+        ON CONFLICT(status_key) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description,color=EXCLUDED.color,
+            icon=EXCLUDED.icon,display_priority=EXCLUDED.display_priority,updated_at=now()
+            WHERE astatradon.professional_statuses.is_system;
+        ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS professional_status text NOT NULL DEFAULT 'Member';
+        CREATE TABLE IF NOT EXISTS astatradon.professional_status_audit (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            account_id uuid NOT NULL,
+            actor uuid,
+            old_status text NOT NULL,
+            new_status text NOT NULL,
+            reason text NOT NULL CHECK(length(reason) BETWEEN 1 AND 500),
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS professional_status_audit_account_created
+            ON astatradon.professional_status_audit(account_id,created_at DESC);
+        DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='accounts_professional_status_fk' AND conrelid='astatradon.accounts'::regclass) THEN
+                ALTER TABLE astatradon.accounts ADD CONSTRAINT accounts_professional_status_fk
+                    FOREIGN KEY (professional_status) REFERENCES astatradon.professional_statuses(status_key) NOT VALID;
+            END IF;
+        END $$;
+        INSERT INTO astatradon.professional_status_audit(account_id,actor,old_status,new_status,reason)
+            SELECT id,NULL,'Member','Analyst','Migrated from legacy Analyst account role'
+            FROM astatradon.accounts WHERE role='Analyst';
+        UPDATE astatradon.accounts SET professional_status='Analyst',role='Member' WHERE role='Analyst';
+        ALTER TABLE astatradon.accounts VALIDATE CONSTRAINT accounts_professional_status_fk;
         ALTER TABLE astatradon.accounts DROP CONSTRAINT IF EXISTS accounts_role_check;
         DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='accounts_role_fk' AND conrelid='astatradon.accounts'::regclass) THEN
@@ -452,13 +513,13 @@ if (args.Contains("--migrate"))
             updated_by uuid REFERENCES astatradon.accounts(id), updated_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz);
         CREATE TABLE IF NOT EXISTS astatradon.releases (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, version text NOT NULL UNIQUE CHECK(length(version) BETWEEN 1 AND 40),
-            channel text NOT NULL CHECK(channel IN ('Stable','Beta')), title text NOT NULL CHECK(length(title) BETWEEN 3 AND 140),
+            channel text NOT NULL CHECK(channel IN ('Stable','Beta','Alpha','Experimental')), title text NOT NULL CHECK(length(title) BETWEEN 3 AND 140),
             notes text NOT NULL CHECK(length(notes) BETWEEN 1 AND 8000), download_url text NOT NULL CHECK(length(download_url) BETWEEN 1 AND 500),
             sha256 text NOT NULL CHECK(sha256 ~ '^[A-Fa-f0-9]{64}$'), size_bytes bigint NOT NULL CHECK(size_bytes BETWEEN 1 AND 4294967296),
             min_os text NOT NULL CHECK(length(min_os) BETWEEN 1 AND 80), published_at timestamptz, withdrawn_at timestamptz,
             created_by uuid NOT NULL REFERENCES astatradon.accounts(id), created_at timestamptz NOT NULL DEFAULT now());
         ALTER TABLE astatradon.releases DROP CONSTRAINT IF EXISTS releases_channel_check;
-        ALTER TABLE astatradon.releases ADD CONSTRAINT releases_channel_check CHECK(channel IN ('Stable','Beta','Experimental'));
+        ALTER TABLE astatradon.releases ADD CONSTRAINT releases_channel_check CHECK(channel IN ('Stable','Beta','Alpha','Experimental'));
         CREATE TABLE IF NOT EXISTS astatradon.status_incidents (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, component text NOT NULL CHECK(component IN ('Website','Authentication','API','Community','Database','Email Service','Downloads','Platform')),
             status text NOT NULL CHECK(status IN ('Operational','Degraded','Maintenance','Outage')),
@@ -533,7 +594,23 @@ if (args.Contains("--migrate"))
 app.UseForwardedHeaders();
 app.Use(async (ctx, next) =>
 {
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    ctx.Response.Headers["X-Frame-Options"] = "DENY";
+    ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+    ctx.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    ctx.Response.Headers["Content-Security-Policy"] = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; upgrade-insecure-requests";
+    var requestHost = ctx.Request.Host.Host;
+    var isLocalHost = requestHost.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+                      IPAddress.TryParse(requestHost, out var hostAddress) && IPAddress.IsLoopback(hostAddress);
+    if (ctx.Request.IsHttps && !app.Environment.IsDevelopment() && !isLocalHost)
+        ctx.Response.Headers.StrictTransportSecurity = "max-age=31536000";
     if (!ctx.Request.IsHttps) {ctx.Response.StatusCode = 400; return;}
+    if (ctx.Request.ContentLength is long requestLength && requestLength > MaxRequestBodyBytes)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+        await ctx.Response.WriteAsJsonAsync(new { code = "payload_too_large", message = "Request body exceeds the 3 MiB limit." }, ctx.RequestAborted);
+        return;
+    }
     if (authenticationThrottlePaths.Contains(ctx.Request.Path.Value ?? ""))
     {
         using var authenticationLease = authenticationThrottle.AttemptAcquire(ctx);
@@ -585,7 +662,7 @@ static string? ReadIntelLookupString(JsonElement? body, string property) =>
         ? node.GetString()
         : null;
 
-app.MapMethods("/intel/dns", ["GET", "POST"], async (HttpContext context, IMemoryCache cache, IHttpClientFactory clients, CancellationToken ct) =>
+app.MapMethods("/intel/dns", ["GET", "POST"], async (HttpContext context, IntelResponseCache cache, IHttpClientFactory clients, CancellationToken ct) =>
 {
     JsonElement? lookupBody = null;
     if (HttpMethods.IsPost(context.Request.Method))
@@ -618,21 +695,21 @@ app.MapMethods("/intel/dns", ["GET", "POST"], async (HttpContext context, IMemor
     }
     catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException ex){return Results.StatusCode(ex.StatusCode==HttpStatusCode.TooManyRequests?429:503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
 });
-app.MapMethods("/intel/ripe/ip",["GET","POST"],async(HttpContext context,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+app.MapMethods("/intel/ripe/ip",["GET","POST"],async(HttpContext context,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
     JsonElement? lookupBody=null;if(HttpMethods.IsPost(context.Request.Method)){lookupBody=await ReadIntelLookupBodyAsync(context,ct);if(lookupBody is null)return Results.BadRequest(new{message="Lookup JSON body is invalid or exceeds 4 KiB."});}var address=HttpMethods.IsPost(context.Request.Method)?ReadIntelLookupString(lookupBody,"address"):context.Request.Query["address"].ToString();
     var text=(address??"").Trim();if(text.Length>64||!IPAddress.TryParse(text.Trim('[',']'),out var ip)||!IsPublicRdapAddress(ip))return Results.BadRequest(new{message="Укажите публичный маршрутизируемый IPv4 или IPv6 адрес."});if(ip.IsIPv4MappedToIPv6)ip=ip.MapToIPv4();text=ip.ToString();
     var key="ripe-ip:"+text;if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
     try{var url="https://stat.ripe.net/data/network-info/data.json?resource="+Uri.EscapeDataString(text)+"&sourceapp=astatradon-intelligence";using var response=await clients.CreateClient("RipeStat").GetAsync(url,HttpCompletionOption.ResponseHeadersRead,ct);if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==HttpStatusCode.TooManyRequests?429:503);var bytes=await ReadBoundedResponseAsync(response.Content,512_000,ct);if(bytes is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=16});var root=json.RootElement;if(!root.TryGetProperty("status",out var state)||state.GetString()!="ok"||!root.TryGetProperty("data",out var data)||data.ValueKind!=JsonValueKind.Object)return Results.Json(new{source="RIPEstat",state="unavailable",message="Для этого адреса не найден опубликованный сетевой маршрут."},statusCode:503);var asns=data.TryGetProperty("asns",out var nodes)&&nodes.ValueKind==JsonValueKind.Array?nodes.EnumerateArray().Take(16).Select(x=>(object)new{number=x.ValueKind==JsonValueKind.Object&&x.TryGetProperty("asn",out var n)?n.ToString():x.ToString(),holder=x.ValueKind==JsonValueKind.Object&&x.TryGetProperty("holder",out var h)&&h.ValueKind==JsonValueKind.String?(h.GetString() is {Length:>160} name?name[..160]:h.GetString()):null}).ToArray():Array.Empty<object>();var payload=JsonSerializer.SerializeToElement(new{source="RIPEstat / RIPE RIS",state="ready",queriedIp=text,asOf=root.TryGetProperty("time",out var time)?time.GetString():null,prefix=data.TryGetProperty("prefix",out var p)&&p.ValueKind==JsonValueKind.String?p.GetString():null,announcingAsns=asns,note="Маршрут описывает сетевую инфраструктуру; это не геолокация и не атрибуция."});cache.Set(key,payload,TimeSpan.FromMinutes(10));return Results.Ok(payload);}catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
 });
-app.MapMethods("/intel/ripe/asn",["GET","POST"],async(HttpContext context,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+app.MapMethods("/intel/ripe/asn",["GET","POST"],async(HttpContext context,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
     JsonElement? lookupBody=null;if(HttpMethods.IsPost(context.Request.Method)){lookupBody=await ReadIntelLookupBodyAsync(context,ct);if(lookupBody is null)return Results.BadRequest(new{message="Lookup JSON body is invalid or exceeds 4 KiB."});}var asn=HttpMethods.IsPost(context.Request.Method)?ReadIntelLookupString(lookupBody,"asn"):context.Request.Query["asn"].ToString();
     var raw=(asn??"").Trim();if(raw.StartsWith("AS",StringComparison.OrdinalIgnoreCase))raw=raw[2..];if(!uint.TryParse(raw,out var number)||number is 0 or >4294967294)return Results.BadRequest(new{message="Укажите ASN от AS1 до AS4294967294."});
     var key="ripe-asn:"+number;if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
     try{var url="https://stat.ripe.net/data/as-overview/data.json?resource=AS"+number.ToString(System.Globalization.CultureInfo.InvariantCulture)+"&sourceapp=astatradon-intelligence";using var response=await clients.CreateClient("RipeStat").GetAsync(url,HttpCompletionOption.ResponseHeadersRead,ct);if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==HttpStatusCode.TooManyRequests?429:503);var bytes=await ReadBoundedResponseAsync(response.Content,512_000,ct);if(bytes is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=16});var root=json.RootElement;if(!root.TryGetProperty("status",out var state)||state.GetString()!="ok"||!root.TryGetProperty("data",out var data)||data.ValueKind!=JsonValueKind.Object)return Results.StatusCode(503);var announcedValue=data.TryGetProperty("announced",out var announced)&&announced.ValueKind is JsonValueKind.True or JsonValueKind.False?announced.GetBoolean():(bool?)null;var payload=JsonSerializer.SerializeToElement(new{source="RIPEstat AS Overview",state="ready",queriedAt=root.TryGetProperty("time",out var time)?time.GetString():null,resource="AS"+(data.TryGetProperty("resource",out var resource)?resource.ToString():number.ToString(System.Globalization.CultureInfo.InvariantCulture)).Replace("AS","",StringComparison.OrdinalIgnoreCase),holder=data.TryGetProperty("holder",out var holder)?holder.GetString():null,announced=announcedValue,note="Публичные сведения об ASN и видимости маршрутов; не устанавливают владельца отдельного IP."});cache.Set(key,payload,TimeSpan.FromMinutes(15));return Results.Ok(payload);}catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
 });
-app.MapMethods("/intel/rdap/domain",["GET","POST"],async(HttpContext context,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+app.MapMethods("/intel/rdap/domain",["GET","POST"],async(HttpContext context,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
     JsonElement? lookupBody=null;if(HttpMethods.IsPost(context.Request.Method)){lookupBody=await ReadIntelLookupBodyAsync(context,ct);if(lookupBody is null)return Results.BadRequest(new{message="Lookup JSON body is invalid or exceeds 4 KiB."});}var domain=HttpMethods.IsPost(context.Request.Method)?ReadIntelLookupString(lookupBody,"domain"):context.Request.Query["domain"].ToString();
     var host=(domain??"").Trim().TrimEnd('.').ToLowerInvariant();var labels=host.Split('.');if(host.Length>253||labels.Length<2||labels.Last().Length<2||Regex.IsMatch(host,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||labels.Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)))return Results.BadRequest(new{message="Укажите корректный публичный домен."});
@@ -640,12 +717,12 @@ app.MapMethods("/intel/rdap/domain",["GET","POST"],async(HttpContext context,IMe
     try
     {
         const string bootstrapKey="rdap-domain-bootstrap";var services=cache.Get<List<(string[] Domains,string[] Urls)>>(bootstrapKey);
-        if(services is null){using var boot=await clients.CreateClient("IanaRdapBootstrap").GetAsync("https://data.iana.org/rdap/dns.json",HttpCompletionOption.ResponseHeadersRead,ct);if(!boot.IsSuccessStatusCode)return Results.StatusCode(503);var bytes=await ReadBoundedResponseAsync(boot.Content,1_000_000,ct);if(bytes is null)return Results.StatusCode(502);using var document=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=16});services=[];if(document.RootElement.TryGetProperty("services",out var entries)&&entries.ValueKind==JsonValueKind.Array)foreach(var entry in entries.EnumerateArray()){if(entry.ValueKind!=JsonValueKind.Array||entry.GetArrayLength()!=2||entry[0].ValueKind!=JsonValueKind.Array||entry[1].ValueKind!=JsonValueKind.Array)continue;var domains=entry[0].EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String).Select(x=>x.GetString()!.TrimStart('.').ToLowerInvariant()).Where(x=>x.Length<=253).ToArray();var urls=entry[1].EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String).Select(x=>x.GetString()!).Where(x=>Uri.TryCreate(x,UriKind.Absolute,out var uri)&&uri.Scheme==Uri.UriSchemeHttps&&string.IsNullOrEmpty(uri.UserInfo)&&string.IsNullOrEmpty(uri.Query)&&string.IsNullOrEmpty(uri.Fragment)&&uri.Port==443).ToArray();if(domains.Length>0&&urls.Length>0)services.Add((domains,urls));}if(services.Count==0)return Results.StatusCode(502);cache.Set(bootstrapKey,services,TimeSpan.FromHours(24));}
+        if(services is null){using var boot=await clients.CreateClient("IanaRdapBootstrap").GetAsync("https://data.iana.org/rdap/dns.json",HttpCompletionOption.ResponseHeadersRead,ct);if(!boot.IsSuccessStatusCode)return Results.StatusCode(503);var bytes=await ReadBoundedResponseAsync(boot.Content,1_000_000,ct);if(bytes is null)return Results.StatusCode(502);using var document=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=16});services=[];if(document.RootElement.TryGetProperty("services",out var entries)&&entries.ValueKind==JsonValueKind.Array)foreach(var entry in entries.EnumerateArray()){if(entry.ValueKind!=JsonValueKind.Array||entry.GetArrayLength()!=2||entry[0].ValueKind!=JsonValueKind.Array||entry[1].ValueKind!=JsonValueKind.Array)continue;var domains=entry[0].EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String).Select(x=>x.GetString()!.TrimStart('.').ToLowerInvariant()).Where(x=>x.Length<=253).ToArray();var urls=entry[1].EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String).Select(x=>x.GetString()!).Where(x=>Uri.TryCreate(x,UriKind.Absolute,out var uri)&&uri.Scheme==Uri.UriSchemeHttps&&string.IsNullOrEmpty(uri.UserInfo)&&string.IsNullOrEmpty(uri.Query)&&string.IsNullOrEmpty(uri.Fragment)&&uri.Port==443).ToArray();if(domains.Length>0&&urls.Length>0)services.Add((domains,urls));}if(services.Count==0)return Results.StatusCode(502);cache.Set(bootstrapKey,services,TimeSpan.FromHours(24),services.Sum(x=>x.Domains.Sum(y=>Encoding.UTF8.GetByteCount(y))+x.Urls.Sum(y=>Encoding.UTF8.GetByteCount(y)))+512L);}
         var match=services.Where(x=>x.Domains.Any(suffix=>host==suffix||host.EndsWith("."+suffix,StringComparison.Ordinal))).OrderByDescending(x=>x.Domains.Max(suffix=>suffix.Length)).FirstOrDefault();if(match.Urls is null)return Results.StatusCode(503);var baseUrl=match.Urls.FirstOrDefault();if(baseUrl is null)return Results.StatusCode(503);var endpoint=new Uri(baseUrl.TrimEnd('/')+"/domain/"+Uri.EscapeDataString(host));using var response=await clients.CreateClient("RdapRegistry").GetAsync(endpoint,HttpCompletionOption.ResponseHeadersRead,ct);if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==HttpStatusCode.TooManyRequests?429:503);var rdap=await ReadBoundedResponseAsync(response.Content,2_000_000,ct);if(rdap is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(rdap,new JsonDocumentOptions{MaxDepth=24});var root=json.RootElement;static string? Read(JsonElement node,string name)=>node.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?(value.GetString() is {Length:>512} text?text[..512]:value.GetString()):null;var statuses=root.TryGetProperty("status",out var statusNodes)&&statusNodes.ValueKind==JsonValueKind.Array?statusNodes.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String).Select(x=>x.GetString()).Take(20).ToArray():Array.Empty<string?>();var names=root.TryGetProperty("nameservers",out var ns)&&ns.ValueKind==JsonValueKind.Array?ns.EnumerateArray().Select(x=>Read(x,"ldhName")).Where(x=>!string.IsNullOrWhiteSpace(x)).Take(32).ToArray():Array.Empty<string?>();var events=root.TryGetProperty("events",out var eventNodes)&&eventNodes.ValueKind==JsonValueKind.Array?eventNodes.EnumerateArray().Where(x=>Read(x,"eventAction") is "registration" or "expiration" or "last changed").Take(20).Select(x=>new{action=Read(x,"eventAction"),date=Read(x,"eventDate")}).ToArray():Array.Empty<object>();var payload=JsonSerializer.SerializeToElement(new{source="IANA bootstrap · RDAP registry",state="ready",domain=Read(root,"ldhName")??host,handle=Read(root,"handle"),status=statuses,nameservers=names,events,updatedAt=DateTimeOffset.UtcNow,note="Контактные сведения и vCard не включены."});cache.Set(key,payload,TimeSpan.FromMinutes(30));return Results.Ok(payload);
     }
     catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
 });
-app.MapPost("/intel/threatfox", async (JsonElement input, IMemoryCache cache, IHttpClientFactory clients, CancellationToken ct) =>
+app.MapPost("/intel/threatfox", async (JsonElement input, IntelResponseCache cache, IHttpClientFactory clients, CancellationToken ct) =>
 {
     var value = input.TryGetProperty("ioc", out var node) && node.ValueKind == JsonValueKind.String ? node.GetString()?.Trim() ?? "" : "";
     if (value.Length is < 3 or > 255 || value.Any(char.IsControl) || value.Contains(' ')) return Results.BadRequest(new { message = "Укажите один IOC длиной 3–255 символов." });
@@ -675,7 +752,7 @@ app.MapPost("/intel/threatfox", async (JsonElement input, IMemoryCache cache, IH
     catch (HttpRequestException) { return Results.StatusCode(503); }
     catch (JsonException) { return Results.StatusCode(502); }
 });
-app.MapPost("/intel/urlhaus", async (JsonElement input, IMemoryCache cache, IHttpClientFactory clients, CancellationToken ct) =>
+app.MapPost("/intel/urlhaus", async (JsonElement input, IntelResponseCache cache, IHttpClientFactory clients, CancellationToken ct) =>
 {
     var value = input.TryGetProperty("ioc", out var node) && node.ValueKind == JsonValueKind.String ? node.GetString()?.Trim() ?? "" : "";
     if (value.Length is < 3 or > 2048 || value.Any(char.IsControl)) return Results.BadRequest(new { message = "Укажите один URL или SHA-256." });
@@ -710,7 +787,7 @@ app.MapPost("/intel/urlhaus", async (JsonElement input, IMemoryCache cache, IHtt
     catch (HttpRequestException) { return Results.StatusCode(503); }
     catch (JsonException) { return Results.StatusCode(502); }
 });
-app.MapPost("/intel/registration-country", async (HttpContext context, JsonElement input, IMemoryCache cache, IHttpClientFactory clients, CancellationToken ct) =>
+app.MapPost("/intel/registration-country", async (HttpContext context, JsonElement input, IntelResponseCache cache, IHttpClientFactory clients, CancellationToken ct) =>
 {
     var value = input.TryGetProperty("address", out var node) && node.ValueKind == JsonValueKind.String ? node.GetString()?.Trim() ?? "" : "";
     if (value.Length > 64 || !IPAddress.TryParse(value.Trim('[', ']'), out var address) || !IsPublicRdapAddress(address))
@@ -745,7 +822,7 @@ app.MapPost("/intel/registration-country", async (HttpContext context, JsonEleme
                 }
             }
             if (services.Count == 0) return Results.Json(new { state = "unavailable", message = "В ответе IANA не найдено RDAP-служб для этого адресного семейства." }, statusCode: 502);
-            cache.Set(bootstrapKey, services, TimeSpan.FromHours(24));
+            cache.Set(bootstrapKey, services, TimeSpan.FromHours(24), services.Sum(x => x.Prefixes.Sum(y => Encoding.UTF8.GetByteCount(y)) + x.Urls.Sum(y => Encoding.UTF8.GetByteCount(y))) + 512L);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Results.Json(new { state = "unavailable", message = "Истёк срок ожидания ответа IANA." }, statusCode: 504); }
         catch (HttpRequestException) { return Results.Json(new { state = "unavailable", message = "Реестр IANA временно недоступен." }, statusCode: 503); }
@@ -791,7 +868,7 @@ app.MapPost("/intel/registration-country", async (HttpContext context, JsonEleme
     catch (HttpRequestException) { return Results.Json(new { state = "unavailable", message = "Авторитетный RDAP-реестр временно недоступен." }, statusCode: 503); }
     catch (JsonException) { return Results.Json(new { state = "unavailable", message = "Авторитетный RDAP-реестр вернул некорректные данные." }, statusCode: 502); }
 });
-app.MapGet("/intel/cve",async(string? q,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+app.MapGet("/intel/cve",async(string? q,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
     var query=(q??"").Trim();if(query.Length>120||query.Any(char.IsControl))return Results.BadRequest(new{message="CVE query must be at most 120 characters."});
     var key="nvd:"+(query.Length==0?"latest":query.ToUpperInvariant());if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
@@ -808,33 +885,33 @@ app.MapGet("/intel/cve",async(string? q,IMemoryCache cache,IHttpClientFactory cl
             string? severity=null;double? score=null;if(cve.TryGetProperty("metrics",out var metrics))foreach(var metricName in new[]{"cvssMetricV40","cvssMetricV31","cvssMetricV30","cvssMetricV2"})if(metrics.TryGetProperty(metricName,out var metricRows)&&metricRows.ValueKind==JsonValueKind.Array&&metricRows.GetArrayLength()>0&&metricRows[0].TryGetProperty("cvssData",out var cvss)){if(cvss.TryGetProperty("baseScore",out var scoreNode)&&scoreNode.TryGetDouble(out var scoreValue))score=scoreValue;if(cvss.TryGetProperty("baseSeverity",out var severityNode))severity=severityNode.GetString();break;}
             results.Add(new{id,published=cve.TryGetProperty("published",out var published)?published.GetString():null,description,score,severity,url=id is null?null:"https://nvd.nist.gov/vuln/detail/"+id});
         }
-        var payload=JsonSerializer.SerializeToElement(new{source="NIST NVD",query,totalResults=json.RootElement.TryGetProperty("totalResults",out var total)?total.GetInt32():results.Count,updatedAt=DateTimeOffset.UtcNow,results});cache.Set(key,payload,new MemoryCacheEntryOptions{AbsoluteExpirationRelativeToNow=TimeSpan.FromMinutes(10),Size=1});return Results.Ok(payload);
+        var payload=JsonSerializer.SerializeToElement(new{source="NIST NVD",query,totalResults=json.RootElement.TryGetProperty("totalResults",out var total)?total.GetInt32():results.Count,updatedAt=DateTimeOffset.UtcNow,results});cache.Set(key,payload,TimeSpan.FromMinutes(10));return Results.Ok(payload);
     }
     catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
 });
-app.MapGet("/intel/kev",async(string? q,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+app.MapGet("/intel/kev",async(string? q,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
-    var query=(q??"").Trim();if(query.Length>120||query.Any(char.IsControl))return Results.BadRequest(new{message="Search query must be at most 120 characters."});var key="cisa:kev:"+(query.Length==0?"latest":query.ToUpperInvariant());if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
+    var query=(q??"").Trim();if(query.Length>120||query.Any(char.IsControl))return Results.BadRequest(new{message="Search query must be at most 120 characters."});
     try
     {
-        using var response=await clients.CreateClient("CisaKev").GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",HttpCompletionOption.ResponseHeadersRead,ct);
-        if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==System.Net.HttpStatusCode.TooManyRequests?429:503);
-        var body=await ReadBoundedResponseAsync(response.Content,5_000_000,ct);if(body is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=32});
-        if(!json.RootElement.TryGetProperty("vulnerabilities",out var records)||records.ValueKind!=JsonValueKind.Array)return Results.StatusCode(502);
-        var results=records.EnumerateArray().Select(item=>new
+        const string catalogKey="cisa:kev:catalog:v1";
+        if(!cache.TryGetValue<JsonElement>(catalogKey,out var catalog))
         {
-            id=Read(item,"cveID"),vendor=Read(item,"vendorProject"),product=Read(item,"product"),
-            vulnerability=Read(item,"vulnerabilityName"),published=Read(item,"dateAdded"),
-            description=Read(item,"shortDescription"),dueDate=Read(item,"dueDate"),
-            ransomware=Read(item,"knownRansomwareCampaignUse"),source="CISA KEV"
-        }).Where(x=>!string.IsNullOrWhiteSpace(x.id)).Where(x=>query.Length==0||new[]{x.id,x.vendor,x.product,x.vulnerability,x.description}.Any(value=>value?.Contains(query,StringComparison.OrdinalIgnoreCase)==true)).OrderByDescending(x=>x.published).Take(30).ToArray();
-        var payload=JsonSerializer.SerializeToElement(new{source="CISA Known Exploited Vulnerabilities Catalog",updatedAt=DateTimeOffset.UtcNow,results});
-        cache.Set(key,payload,new MemoryCacheEntryOptions{AbsoluteExpirationRelativeToNow=TimeSpan.FromHours(1),Size=1});return Results.Ok(payload);
+            using var response=await clients.CreateClient("CisaKev").GetAsync("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",HttpCompletionOption.ResponseHeadersRead,ct);
+            if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==System.Net.HttpStatusCode.TooManyRequests?429:503);
+            var body=await ReadBoundedResponseAsync(response.Content,5_000_000,ct);if(body is null)return Results.StatusCode(502);
+            using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=32});
+            if(!json.RootElement.TryGetProperty("vulnerabilities",out var records)||records.ValueKind!=JsonValueKind.Array)return Results.StatusCode(502);
+            catalog=KnownExploitedVulnerabilities.NormalizeCatalog(json.RootElement);cache.Set(catalogKey,catalog,TimeSpan.FromMinutes(15));
+        }
+        return Results.Ok(KnownExploitedVulnerabilities.Filter(catalog,query,DateTimeOffset.UtcNow));
     }
     catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
-    static string? Read(JsonElement item,string name)=>item.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?value.GetString():null;
-});app.MapGet("/intel/certificates",async(string? domain,IMemoryCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+});app.MapMethods("/intel/certificates",["GET","POST"],async(HttpContext context,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>
 {
+    JsonElement? lookupBody=null;
+    if(HttpMethods.IsPost(context.Request.Method)){lookupBody=await ReadIntelLookupBodyAsync(context,ct);if(lookupBody is null)return Results.BadRequest(new{message="Lookup JSON body is invalid or exceeds 4 KiB."});}
+    var domain=HttpMethods.IsPost(context.Request.Method)?ReadIntelLookupString(lookupBody,"domain"):context.Request.Query["domain"].ToString();
     var host=(domain??"").Trim().TrimEnd('.').ToLowerInvariant();
     if(host.Length>253||!host.Contains('.')||host.Split('.').Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant))||host.Split('.').Last().Length<2||Regex.IsMatch(host,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant))return Results.BadRequest(new{message="Provide a public DNS domain."});
     var key="ct:"+host;if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
@@ -849,7 +926,7 @@ app.MapGet("/intel/kev",async(string? q,IMemoryCache cache,IHttpClientFactory cl
             var names=(Read(item,"name_value")??"").Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x=>x.TrimStart('*', '.').TrimEnd('.').ToLowerInvariant()).Where(name=>name.Length<=253&&(name==host||name.EndsWith("."+host,StringComparison.Ordinal))&&name.Split('.').All(label=>label.Length is >0 and <=63&&Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant))).Distinct().Take(20).ToArray();
             return new{id=Read(item,"id"),issuer=Read(item,"issuer_name") is {Length:>240} issuer?issuer[..240]:Read(item,"issuer_name"),loggedAt=Read(item,"entry_timestamp"),notBefore=Read(item,"not_before"),notAfter=Read(item,"not_after"),names};
         }).Where(x=>x.names.Length>0).OrderByDescending(x=>x.loggedAt).Take(50).ToArray();
-        var payload=JsonSerializer.SerializeToElement(new{source="Certificate Transparency · crt.sh",domain=host,updatedAt=DateTimeOffset.UtcNow,total=rows.Length,results=rows});cache.Set(key,payload,new MemoryCacheEntryOptions{AbsoluteExpirationRelativeToNow=TimeSpan.FromMinutes(30),Size=1});return Results.Ok(payload);
+        var payload=JsonSerializer.SerializeToElement(new{source="Certificate Transparency · crt.sh",domain=host,updatedAt=DateTimeOffset.UtcNow,total=rows.Length,results=rows});cache.Set(key,payload,TimeSpan.FromMinutes(30));return Results.Ok(payload);
     }
     catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
 });using var assemblyStream = File.OpenRead(typeof(Program).Assembly.Location);
@@ -877,7 +954,7 @@ var routeHealthUpdatedAt = DateTimeOffset.MinValue;
 var routeHealthSnapshot = new (string Name, string Status, string Message)[]
 {
     ("Website", "Unknown", "Проверка сайта ещё не выполнялась."),
-    ("Downloads", "Unknown", "Проверка release manifest ещё не выполнялась.")
+    ("Downloads", "Unknown", "Проверка манифеста выпуска ещё не выполнялась.")
 };
 async Task<(string Name, string Status, string Message)[]> GetPublicRouteHealthAsync(CancellationToken ct)
 {
@@ -887,7 +964,7 @@ async Task<(string Name, string Status, string Message)[]> GetPublicRouteHealthA
     {
         if (DateTimeOffset.UtcNow - routeHealthUpdatedAt < TimeSpan.FromMinutes(1)) return routeHealthSnapshot;
         var website = (Name: "Website", Status: "Degraded", Message: "Публичный сайт не прошёл проверку.");
-        var downloads = (Name: "Downloads", Status: "Degraded", Message: "Release manifest не прошёл проверку.");
+        var downloads = (Name: "Downloads", Status: "Degraded", Message: "Манифест выпуска не прошёл проверку.");
         if (Uri.TryCreate(cfg["PublicOrigin"], UriKind.Absolute, out var origin) && origin.Scheme == Uri.UriSchemeHttps &&
             string.IsNullOrEmpty(origin.UserInfo) && string.IsNullOrEmpty(origin.Query) && string.IsNullOrEmpty(origin.Fragment))
         {
@@ -914,14 +991,14 @@ async Task<(string Name, string Status, string Message)[]> GetPublicRouteHealthA
                         var versionName = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.String ? version.GetString() : null;
                         var valid = !string.IsNullOrWhiteSpace(versionName) && root.TryGetProperty("parts", out var parts) && parts.ValueKind == JsonValueKind.Array && parts.GetArrayLength() > 0;
                         downloads = valid
-                            ? ("Downloads", "Operational", $"Release manifest {versionName} доступен.")
-                            : ("Downloads", "Degraded", "Release manifest имеет неверный формат.");
+                            ? ("Downloads", "Operational", $"Манифест выпуска {versionName} доступен.")
+                            : ("Downloads", "Degraded", "Манифест выпуска имеет неверный формат.");
                     }
                 }
-                else downloads = ("Downloads", (int)response.StatusCode >= 500 ? "Outage" : "Degraded", "Release manifest недоступен.");
+                else downloads = ("Downloads", (int)response.StatusCode >= 500 ? "Outage" : "Degraded", "Манифест выпуска недоступен.");
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch { downloads = ("Downloads", "Outage", "Release manifest не отвечает или имеет неверный формат."); }
+            catch { downloads = ("Downloads", "Outage", "Манифест выпуска не отвечает или имеет неверный формат."); }
         }
         routeHealthSnapshot = [website, downloads];
         routeHealthUpdatedAt = DateTimeOffset.UtcNow;
@@ -932,12 +1009,12 @@ async Task<(string Name, string Status, string Message)[]> GetPublicRouteHealthA
 async Task<(string State, string Message)> GetSmtpHealthAsync(CancellationToken ct)
 {
     if (DateTimeOffset.UtcNow - smtpHealthUpdatedAt < TimeSpan.FromMinutes(1))
-        return (smtpHealthState, smtpHealthState == "Operational" ? "SMTP-соединение и аутентификация доступны." : "Почтовый транспорт временно недоступен или не настроен.");
+        return (smtpHealthState, smtpHealthState == "Operational" ? "Почтовое соединение и аутентификация доступны." : "Почтовый транспорт временно недоступен или не настроен.");
     await smtpHealthLock.WaitAsync(ct);
     try
     {
         if (DateTimeOffset.UtcNow - smtpHealthUpdatedAt < TimeSpan.FromMinutes(1))
-            return (smtpHealthState, smtpHealthState == "Operational" ? "SMTP-соединение и аутентификация доступны." : "Почтовый транспорт временно недоступен или не настроен.");
+            return (smtpHealthState, smtpHealthState == "Operational" ? "Почтовое соединение и аутентификация доступны." : "Почтовый транспорт временно недоступен или не настроен.");
         var host = cfg["Smtp:Host"];
         var port = cfg.GetValue("Smtp:Port", 587);
         var username = cfg["Smtp:Username"];
@@ -969,7 +1046,7 @@ async Task<(string State, string Message)> GetSmtpHealthAsync(CancellationToken 
             catch { smtpHealthState = "Outage"; }
         }
         smtpHealthUpdatedAt = DateTimeOffset.UtcNow;
-        return (smtpHealthState, smtpHealthState == "Operational" ? "SMTP-соединение и аутентификация доступны." : "Почтовый транспорт временно недоступен или не настроен.");
+        return (smtpHealthState, smtpHealthState == "Operational" ? "Почтовое соединение и аутентификация доступны." : "Почтовый транспорт временно недоступен или не настроен.");
     }
     finally { smtpHealthLock.Release(); }
 }
@@ -1001,7 +1078,7 @@ async Task<(string Name, string Status, string Message)[]> CollectPublicHealthAs
     var components = new (string Name, string Status, string Message)[]
     {
         routes[0],
-        ("API", apiState, "Публичный health endpoint отвечает."),
+        ("API", apiState, "Публичная проверка API доступна."),
         ("Authentication", authState, authState == "Operational" ? "Хранилища аккаунтов и сессий доступны." : "Служба авторизации требует внимания."),
         ("Community", communityState, communityState == "Operational" ? "Хранилища Community доступны." : "Служба Community требует внимания."),
         ("Database", databaseState, databaseState == "Operational" ? "Проверка соединения с базой завершилась успешно." : "База данных временно недоступна."),
@@ -1092,10 +1169,10 @@ app.MapGet("/confirm", (HttpContext ctx) => {
     return Results.Content("""
         <!doctype html><html lang="ru"><meta charset="utf-8"><title>AstatRadon</title>
         <h1>Подтверждение почты AstatRadon</h1><label>Код из письма <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label><button>Подтвердить адрес</button><p></p>
-        <script>const token=location.hash.slice(1);history.replaceState(null,"",location.pathname);
-        document.querySelector("button").onclick=async()=>{const r=await fetch("/auth/confirm",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,code:document.getElementById("code").value})});document.querySelector("p").textContent=r.ok?"Почта подтверждена. Вернитесь в приложение.":"Ссылка недействительна или истекла.";};</script></html>
+        <script src="/confirm.js" defer></script></html>
         ""","text/html; charset=utf-8");
 });
+app.MapGet("/confirm.js", () => Results.Content(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"wwwroot","confirm.js")),"text/javascript; charset=utf-8"));
 app.MapPost("/auth/confirm", async (Confirmation r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     if (r.Token?.Length != 43) return Results.BadRequest();
@@ -1545,7 +1622,7 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     var auth=ctx.Request.Headers.Authorization.ToString();
     if (!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase) || auth.Length!=50) return Results.Unauthorized();
-    await using var cmd=db.CreateCommand("SELECT a.id,a.name,a.email,a.created_at,a.role,a.public_id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))");
+    await using var cmd=db.CreateCommand("SELECT a.id,a.name,a.email,a.created_at,a.role,a.public_id,a.professional_status FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))");
     Add(cmd,Digest(auth[7..]));
     await using var reader=await cmd.ExecuteReaderAsync(ct);
     if (!await reader.ReadAsync(ct)) return Results.Unauthorized();
@@ -1556,6 +1633,7 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
     var email = reader.GetString(2);
     var createdAt = reader.GetDateTime(3);
     var publicId = reader.GetInt64(5);
+    var professionalStatus = reader.GetString(6);
     await reader.DisposeAsync();
     var capabilities = new AccountCapabilities(
         CanModerateCommunity: await RolePermissions.HasAsync(db, role, PlatformPermission.ModerateCommunity, isOwner, ct),
@@ -1564,8 +1642,10 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
         CanViewAuditLogs: await RolePermissions.HasAsync(db, role, PlatformPermission.ViewAuditLogs, isOwner, ct),
         CanManagePlatform: await RolePermissions.HasAsync(db, role, PlatformPermission.ManagePlatform, isOwner, ct),
         CanPublishNews: await RolePermissions.HasAsync(db, role, PlatformPermission.PublishNews, isOwner, ct),
+        CanManageSupport: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageSupport, isOwner, ct),
+        CanManageProfessionalStatuses: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageProfessionalStatuses, isOwner, ct),
         IsOwner: isOwner);
-    return Results.Ok(new ProfileResponse(accountId.ToString(),accountName,email,true,"BASIC",createdAt,[role],AstatId:publicId,Capabilities:capabilities));
+    return Results.Ok(new ProfileResponse(accountId.ToString(),accountName,email,true,"BASIC",createdAt,[role],AstatId:publicId,Capabilities:capabilities,ProfessionalStatus:professionalStatus));
 });
 app.MapGet("/account/admin/role-catalog", async (HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
@@ -1583,6 +1663,98 @@ app.MapGet("/account/admin/role-catalog", async (HttpContext ctx, CancellationTo
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(roles);
+});
+
+app.MapGet("/account/admin/professional-statuses", async (HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
+            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var command = db.CreateCommand("SELECT status_key,title,description,color,icon,display_priority FROM astatradon.professional_statuses ORDER BY display_priority DESC,status_key");
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var statuses = new List<object>();
+    while (await reader.ReadAsync(ct)) statuses.Add(new {
+        key = reader.GetString(0), title = reader.GetString(1), description = reader.GetString(2),
+        color = reader.GetString(3), icon = reader.GetString(4), displayPriority = reader.GetInt32(5)
+    });
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(statuses);
+});
+
+app.MapGet("/account/admin/professional-statuses/users", async (HttpContext ctx, string? query, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
+            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var term = query?.Trim();
+    if (string.IsNullOrWhiteSpace(term) || term.Length > 128) return Results.BadRequest();
+    var astatIdTerm = term.TrimStart('#').TrimStart('0');
+    if (astatIdTerm.Length == 0) astatIdTerm = "0";
+    await using var command = db.CreateCommand("""
+        SELECT id,public_id,name,role,professional_status FROM astatradon.accounts
+        WHERE deleted_at IS NULL AND (position(lower($1) in lower(name)) > 0 OR public_id::text=$2 OR id::text=$1)
+        ORDER BY created_at DESC LIMIT 50
+        """);
+    Add(command, term, astatIdTerm);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var users = new List<object>();
+    while (await reader.ReadAsync(ct)) users.Add(new {
+        accountId = reader.GetGuid(0), astatId = reader.GetInt64(1), userName = reader.GetString(2),
+        role = reader.GetString(3), professionalStatus = reader.GetString(4)
+    });
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(users);
+});
+
+app.MapPut("/account/admin/users/{accountId:guid}/professional-status", async (Guid accountId, HttpContext ctx,
+    ProfessionalStatusRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
+            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var key = request.Status?.Trim();
+    var reason = request.Reason?.Trim();
+    if (string.IsNullOrWhiteSpace(key) || reason is null || reason.Length is < 3 or > 500) return Results.BadRequest();
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    string oldStatus;
+    await using (var read = new NpgsqlCommand("SELECT a.professional_status FROM astatradon.accounts a JOIN astatradon.professional_statuses s ON s.status_key=$2 WHERE a.id=$1 AND a.deleted_at IS NULL FOR UPDATE OF a", connection, transaction)) {
+        Add(read, accountId, key);
+        var old = await read.ExecuteScalarAsync(ct);
+        if (old is not string value) return Results.NotFound();
+        oldStatus = value;
+    }
+    if (oldStatus == key) return Results.NoContent();
+    await using (var update = new NpgsqlCommand("UPDATE astatradon.accounts SET professional_status=$2 WHERE id=$1", connection, transaction)) {
+        Add(update, accountId, key);
+        await update.ExecuteNonQueryAsync(ct);
+    }
+    await using (var audit = new NpgsqlCommand("INSERT INTO astatradon.professional_status_audit(account_id,actor,old_status,new_status,reason) VALUES($1,$2,$3,$4,$5)", connection, transaction)) {
+        Add(audit, accountId, actor.Value.Id, oldStatus, key, reason);
+        await audit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    return Results.NoContent();
+});
+
+app.MapGet("/account/admin/users/{accountId:guid}/professional-status-history", async (Guid accountId, HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
+            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var command = db.CreateCommand("SELECT h.id,a.name,h.old_status,h.new_status,h.reason,h.created_at FROM astatradon.professional_status_audit h LEFT JOIN astatradon.accounts a ON a.id=h.actor WHERE h.account_id=$1 ORDER BY h.created_at DESC,h.id DESC LIMIT 100");
+    Add(command, accountId);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var history = new List<object>();
+    while (await reader.ReadAsync(ct)) history.Add(new {
+        id = reader.GetInt64(0), actor = reader.IsDBNull(1) ? "Удалённый аккаунт" : reader.GetString(1),
+        oldStatus = reader.GetString(2), newStatus = reader.GetString(3), reason = reader.GetString(4), createdAt = reader.GetDateTime(5)
+    });
+    return Results.Ok(history);
 });
 
 app.MapPost("/account/admin/role-definitions", async (HttpContext ctx, RoleDefinitionRequest request, CancellationToken ct) => {
@@ -1867,7 +2039,7 @@ app.MapPost("/account/admin/moderation", async (HttpContext ctx, ModerationReque
         targetId = reader.GetGuid(0); targetRole = reader.GetString(1);
     }
     var targetPriorityForModeration = await RoleHierarchy.RankAsync(db, targetRole, ct);
-    var moderator = await RolePermissions.HasAsync(db, actorRole, PlatformPermission.ModerateCommunity, ownerAccountId == actorId, ct) && actorRole == "Moderator" && targetPriorityForModeration <= await RoleHierarchy.RankAsync(db, "Member", ct);
+    var moderator = await RolePermissions.HasAsync(db, actorRole, PlatformPermission.ModerateCommunity, ownerAccountId == actorId, ct) && targetPriorityForModeration <= await RoleHierarchy.RankAsync(db, "Member", ct);
     var administrator = await RolePermissions.HasAsync(db, actorRole, PlatformPermission.ManageAccounts, ownerAccountId == actorId, ct) &&
                         await RoleHierarchy.RankAsync(db, actorRole, ct) > targetPriorityForModeration;
     if (actorId == targetId || targetRole == "Owner" || !(moderator || administrator)) return Results.StatusCode(StatusCodes.Status403Forbidden);
@@ -1925,12 +2097,19 @@ app.MapPost("/account/admin/reset", async (HttpContext ctx, AdminResetRequest re
     if (db is null) return Results.StatusCode(503);
     var reason = request.Reason?.Trim();
     if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Length > 32 ||
-        string.IsNullOrWhiteSpace(reason) || reason.Length > 500) return Results.BadRequest();
+        string.IsNullOrWhiteSpace(reason) || reason.Length > 500 || string.IsNullOrEmpty(request.Password) || request.Password.Length > 256) return Results.BadRequest();
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
     if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageAccounts, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using (var verify = new NpgsqlCommand("SELECT email,password_hash FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL", connection, transaction))
+    {
+        Add(verify, actor.Value.Id);
+        await using var reader = await verify.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct) || hasher.VerifyHashedPassword(reader.GetString(0), reader.GetString(1), request.Password) == PasswordVerificationResult.Failed)
+            return Results.Unauthorized();
+    }
     Guid targetId; string email; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,email,role FROM astatradon.accounts
@@ -1979,12 +2158,19 @@ app.MapPost("/account/admin/delete", async (HttpContext ctx, AdminDeleteRequest 
     var reason = request.Reason?.Trim();
     if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Length > 32 ||
         !string.Equals(request.UserName,request.Confirmation,StringComparison.Ordinal) ||
-        string.IsNullOrWhiteSpace(reason) || reason.Length > 500) return Results.BadRequest();
+        string.IsNullOrWhiteSpace(reason) || reason.Length > 500 || string.IsNullOrEmpty(request.Password) || request.Password.Length > 256) return Results.BadRequest();
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
     if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageAccounts, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using (var verify = new NpgsqlCommand("SELECT email,password_hash FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL", connection, transaction))
+    {
+        Add(verify, actor.Value.Id);
+        await using var reader = await verify.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct) || hasher.VerifyHashedPassword(reader.GetString(0), reader.GetString(1), request.Password) == PasswordVerificationResult.Failed)
+            return Results.Unauthorized();
+    }
     Guid targetId; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,role FROM astatradon.accounts
@@ -2391,6 +2577,7 @@ async Task<bool> SendPasswordReset(string address,string token,string code,Cance
 }
 record Confirmation(string Token,string? Code);
 record RoleDefinitionRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[]? Permissions,bool Assignable);
+record ProfessionalStatusRequest(string? Status, string? Reason);
 record DeviceTrustEnrollRequest(Guid ChallengeId,string? Password,string? PublicKeySpki,string? Signature,string? Name,string? OperatingSystem,string? AppVersion,bool StrictIp=false,string? SidPseudonym=null,string? InstallationId=null);
 record DeviceTrustRevokeRequest(Guid DeviceId,string? Password);
 record DeviceTrustRevokeAllRequest(string? Password);
