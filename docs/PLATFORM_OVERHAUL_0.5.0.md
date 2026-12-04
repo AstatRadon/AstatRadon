@@ -1,3 +1,8 @@
+## 2026-12-04 · Workspace Arsenal recovery
+
+- Fixed the web Arsenal's early `renderTools()` call, which ran before catalog initialization, and made wrapper behavior explicit. Added accessible per-tool help with purpose, status and privacy guidance. Generic actions now select an allow-listed matching utility in `/tools/`; catalog items without a web action are shown as unavailable instead of launchable. The API-served Workspace copy is synchronized with the website source.
+- Added `tests/Website/test-arsenal-help.cjs`. All 11 Website checks passed, as did syntax checks for the updated scripts and `git diff --check`.
+- Built Website candidate r12 (148,456,305 bytes; SHA-256 `633DC49372D185FF6597A07C5AD2B56E2A58BB99113CA0AB82F045AB9447805C`) with 12 verified desktop download chunks. Built Server preparation r11 (208,159,855 bytes; SHA-256 `6E3407A7766479E402BBBCFA771852D3726627B6003C3C4F1898867F486EBB9A`) from a fresh Linux x64 API publish, the r12 site and r8 Desktop candidate. Neither candidate was deployed; production API health is 502 and root disk is full.
 ## 2026-12-04 · Desktop Academy localization and release candidate
 
 - Desktop now translates every catalog course title and level plus all CTF challenge titles and difficulty labels at render time. Original catalog values, IDs, answers, and server payloads remain unchanged. The website already had the same course/challenge display translations.
