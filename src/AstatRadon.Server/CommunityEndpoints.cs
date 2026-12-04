@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using AstatRadon.Server.Security;
 using Microsoft.AspNetCore.WebUtilities;
 using Npgsql;
+using SkiaSharp;
 
 namespace AstatRadon.Server;
 
@@ -12,13 +13,14 @@ internal static class CommunityEndpoints
 {
     private static readonly string[] NewsCategories = ["Platform Update", "Security Advisory", "Announcement", "New Tools", "Maintenance", "Research"];
     private static readonly string[] Roles = ["Owner", "Admin", "Moderator", "Analyst", "Member", "Guest"];
+    private static readonly string[] AllowedMessageReactions = ["👍", "❤️", "😂", "🎉", "👀", "🙏"];
     private static readonly string[] ForumCategories = ["General", "OSINT Research", "Red Team", "Blue Team", "Digital Forensics", "Programming", "Tool Requests", "Bug Reports", "Showcase"];
     private static readonly string[] LegacyForumCategories = ["Research", "Questions", "Tools", "Security", "Community"];
     private static readonly IReadOnlyDictionary<string,(int Answer,string? Achievement)> Courses = new Dictionary<string,(int,string?)>(StringComparer.Ordinal)
     {
-        ["osint-fundamentals"]=(1,"investigator"), ["ethical-hacking"]=(1,"ethical_hacker"), ["digital-forensics"]=(1,"forensics_analyst"),
+        ["osint-fundamentals"]=(1,"investigator"), ["ethical-hacking"]=(1,null), ["digital-forensics"]=(1,null),
         ["network-security"]=(0,"network_hunter"), ["web-security"]=(1,"cyber_defender"),
-        ["linux-fundamentals"]=(1,"linux_operator"), ["programming"]=(1,"code_master"), ["ctf-challenges"]=(1,"ctf_student"),
+        ["linux-fundamentals"]=(1,null), ["programming"]=(1,"code_master"), ["ctf-challenges"]=(1,null),
         ["digital-privacy"]=(1,"digital_ghost")
     };
     private static readonly IReadOnlyDictionary<string,(string Answer,string Difficulty,int Xp)> CtfChallenges = new Dictionary<string,(string,string,int)>(StringComparer.Ordinal)
@@ -27,99 +29,16 @@ internal static class CommunityEndpoints
         ["lab-evidence-sha256"]=("7C14DC8C50F0ECD91F49F037DFBF50101FAB322866029A3D4E49E3A655E6BA3B","Medium",250),
         ["lab-auth-pattern"]=("password-spray","Hard",500)
     };
-    private static readonly DateTimeOffset CurrentSeasonStart = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
-    private static readonly DateTimeOffset CurrentSeasonEnd = new(2027, 2, 1, 0, 0, 0, TimeSpan.Zero);
-
-    private static async Task<Dictionary<(AchievementMetric Metric, string? Filter), long>?> ReadAchievementMetricsAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid account, CancellationToken ct)
-    {
-        var metrics = new Dictionary<(AchievementMetric, string?), long>();
-        await using (var command = new NpgsqlCommand("SELECT floor(EXTRACT(EPOCH FROM (now()-created_at))/86400)::bigint,xp FROM astatradon.accounts WHERE id=$1 AND confirmed AND deleted_at IS NULL", connection, transaction))
-        {
-            command.Parameters.AddWithValue(account);
-            await using var reader = await command.ExecuteReaderAsync(ct);
-            if (!await reader.ReadAsync(ct)) return null;
-            metrics[(AchievementMetric.AccountAgeDays, null)] = reader.GetInt64(0);
-            metrics[(AchievementMetric.TotalXp, null)] = reader.GetInt64(1);
-        }
-        await using (var command = new NpgsqlCommand("SELECT count(*) FROM astatradon.academy_completions WHERE account=$1", connection, transaction))
-        {
-            command.Parameters.AddWithValue(account);
-            metrics[(AchievementMetric.AcademyCourseCount, null)] = (long)(await command.ExecuteScalarAsync(ct) ?? 0L);
-        }
-        await using (var command = new NpgsqlCommand("SELECT course FROM astatradon.academy_completions WHERE account=$1", connection, transaction))
-        {
-            command.Parameters.AddWithValue(account);
-            await using var reader = await command.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct)) metrics[(AchievementMetric.AcademyCourse, reader.GetString(0))] = 1;
-        }
-        await using (var command = new NpgsqlCommand("SELECT challenge,difficulty FROM astatradon.academy_ctf_completions WHERE account=$1", connection, transaction))
-        {
-            command.Parameters.AddWithValue(account);
-            await using var reader = await command.ExecuteReaderAsync(ct);
-            var total = 0L;
-            var difficultyCounts = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-            while (await reader.ReadAsync(ct))
-            {
-                total++;
-                metrics[(AchievementMetric.CtfChallenge, reader.GetString(0))] = 1;
-                var difficulty = reader.GetString(1);
-                difficultyCounts[difficulty] = difficultyCounts.GetValueOrDefault(difficulty) + 1;
-            }
-            metrics[(AchievementMetric.CtfCount, null)] = total;
-            foreach (var item in difficultyCounts) metrics[(AchievementMetric.CtfDifficulty, item.Key)] = item.Value;
-        }
-        await using (var command = new NpgsqlCommand("SELECT t.category,count(v.account) FILTER (WHERE v.helpful AND v.account<>$1),count(DISTINCT t.id) FILTER (WHERE v.helpful AND v.account<>$1) FROM astatradon.forum_topics t LEFT JOIN astatradon.forum_votes v ON v.topic=t.id WHERE t.author=$1 AND t.deleted_at IS NULL GROUP BY t.category", connection, transaction))
-        {
-            command.Parameters.AddWithValue(account);
-            await using var reader = await command.ExecuteReaderAsync(ct);
-            var total = 0L;
-            var categories = 0L;
-            while (await reader.ReadAsync(ct))
-            {
-                var votes = reader.GetInt64(1);
-                var topics = reader.GetInt64(2);
-                total += votes;
-                if (topics > 0) categories++;
-                metrics[(AchievementMetric.HelpfulTopicsByCategory, reader.GetString(0))] = topics;
-            }
-            metrics[(AchievementMetric.HelpfulVotesReceived, null)] = total;
-            metrics[(AchievementMetric.MultiTopicHelper, null)] = categories;
-        }
-        await using (var command = new NpgsqlCommand("SELECT CASE WHEN display_name IS NOT NULL AND btrim(display_name)<>'' THEN 1 ELSE 0 END + CASE WHEN about IS NOT NULL AND btrim(about)<>'' THEN 1 ELSE 0 END + CASE WHEN specialization IS NOT NULL AND btrim(specialization)<>'' THEN 1 ELSE 0 END + CASE WHEN skills<>'[]'::jsonb THEN 1 ELSE 0 END + CASE WHEN languages<>'[]'::jsonb THEN 1 ELSE 0 END + CASE WHEN operating_systems<>'[]'::jsonb THEN 1 ELSE 0 END + CASE WHEN interests<>'[]'::jsonb THEN 1 ELSE 0 END + CASE WHEN github_url IS NOT NULL AND btrim(github_url)<>'' THEN 1 ELSE 0 END + CASE WHEN experience IS NOT NULL AND btrim(experience)<>'' THEN 1 ELSE 0 END + CASE WHEN avatar_data IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN banner_data IS NOT NULL THEN 1 ELSE 0 END FROM astatradon.profiles WHERE account=$1", connection, transaction))
-        {
-            command.Parameters.AddWithValue(account);
-            metrics[(AchievementMetric.ProfileFields, null)] = Convert.ToInt64(await command.ExecuteScalarAsync(ct) ?? 0);
-        }
-        await using (var command = new NpgsqlCommand("SELECT COALESCE(sum(amount),0) FROM astatradon.xp_events WHERE account=$1 AND created_at >= $2 AND created_at < $3", connection, transaction))
-        {
-            command.Parameters.AddWithValue(account);
-            command.Parameters.AddWithValue(CurrentSeasonStart);
-            command.Parameters.AddWithValue(CurrentSeasonEnd);
-            metrics[(AchievementMetric.SeasonalXp, null)] = (long)(await command.ExecuteScalarAsync(ct) ?? 0L);
-        }
-        metrics[(AchievementMetric.FieldReady, null)] =
-            metrics.GetValueOrDefault((AchievementMetric.AcademyCourseCount, null)) >= 9 &&
-            metrics.GetValueOrDefault((AchievementMetric.CtfCount, null)) >= 3 ? 1 : 0;
-        return metrics;
-    }
     public static void Map(WebApplication app, NpgsqlDataSource? db, Guid? ownerAccountId)
     {
-        app.MapGet("/achievements/catalog", () => Results.Ok(AchievementDefinitions.All.Select((item,index) => new
-        {
-            code = item.Hidden ? $"hidden_{index + 1}" : item.Code,
-            title = item.Hidden ? "Скрытое достижение" : item.Title,
-            description = item.Hidden ? "Условие пока не раскрывается." : item.Description,
-            category = item.Category,
-            rarity = item.Rarity,
-            icon = item.Hidden ? "hidden" : item.Icon,
-            criteria = item.Hidden ? null : item.Criteria,
-            hidden = item.Hidden,
-            limited = item.Limited,
-            scope = "ServerVerified",
-            availableFrom = item.AvailableFrom,
-            availableUntil = item.AvailableUntil
-        }).ToArray()));
+        app.MapGet("/achievements/catalog", () => Results.Ok(AchievementProgression.Catalog.Values
+            .Select((item,index) => new { code = item.Hidden ? $"hidden_{index+1:00}" : item.Code,
+                title = item.Hidden ? "Скрытое достижение" : item.Title,
+                description = item.Hidden ? "Выполните особые условия, чтобы открыть этот значок." : item.Description,
+                category = item.Category, rarity = item.Hidden ? "Hidden" : item.Rarity,
+                condition = item.Hidden ? "Скрытое условие" : item.Condition,
+                icon = item.Hidden ? "lock-keyhole" : item.Icon, xpReward = item.XpReward, hidden = item.Hidden,
+                seasonal = item.Seasonal, limited = item.Limited, availableUntil = item.AvailableUntil }).ToArray()));
         app.MapGet("/academy/catalog", async (HttpContext ctx,CancellationToken ct) =>
         {
             if (db is null) return Results.StatusCode(503);
@@ -280,17 +199,17 @@ internal static class CommunityEndpoints
         });
         app.MapGet("/account/admin/forum/reports",async(HttpContext ctx,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(403);
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(403);
             await using var cmd=db.CreateCommand("SELECT r.id,r.topic,t.title,r.reason,r.created_at,a.name,a.public_id FROM astatradon.forum_reports r JOIN astatradon.forum_topics t ON t.id=r.topic JOIN astatradon.accounts a ON a.id=r.reporter WHERE r.resolved_at IS NULL ORDER BY r.created_at LIMIT 100");await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),topicId=rd.GetInt64(1),title=rd.GetString(2),reason=rd.GetString(3),createdAt=rd.GetDateTime(4),reporter=rd.GetString(5),reporterAstatId=rd.GetInt64(6)});return Results.Ok(rows);
         });
         app.MapPut("/account/admin/forum/reports/{id:long}",async(HttpContext ctx,long id,ForumResolveRequest request,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(403);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(403);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);await using var cmd=connection.CreateCommand();cmd.CommandText="UPDATE astatradon.forum_reports SET resolved_by=$2,resolved_at=now() WHERE id=$1 AND resolved_at IS NULL";cmd.Transaction=tx;cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();await using var audit=connection.CreateCommand();audit.CommandText="INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,'forum.report_resolved',$2)";audit.Transaction=tx;audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"report:{id} · {request.Reason!.Trim()}");await audit.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);return Results.NoContent();
         });
         app.MapPut("/account/admin/forum/topics/{id:long}",async(HttpContext ctx,long id,ForumModerationRequest request,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(403);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(403);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);await using var cmd=connection.CreateCommand();cmd.CommandText="UPDATE astatradon.forum_topics SET pinned=$2,locked=$3,deleted_at=CASE WHEN $4 THEN now() ELSE deleted_at END,updated_at=now() WHERE id=$1 AND deleted_at IS NULL";cmd.Transaction=tx;cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(request.Pinned);cmd.Parameters.AddWithValue(request.Locked);cmd.Parameters.AddWithValue(request.Deleted);if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();await using var audit=connection.CreateCommand();audit.CommandText="INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,'forum.moderate',$2)";audit.Transaction=tx;audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"topic:{id} · {request.Reason!.Trim()}");await audit.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);return Results.NoContent();
         });
         app.MapGet("/releases",async(CancellationToken ct)=>
@@ -344,9 +263,10 @@ internal static class CommunityEndpoints
             if (db is null) return Results.StatusCode(503);
             var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
             var actorRole = EffectiveRole(actor.Value.Id, actor.Value.Role, ownerAccountId);
+            var actorRank = await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
             await using var cmd = db.CreateCommand("SELECT slug,title,post_mode FROM astatradon.chat_channels WHERE " +
                 "array_position($1::text[],access_role) IS NOT NULL OR $2='Owner' ORDER BY created_at");
-            cmd.Parameters.AddWithValue(Roles.Where(r => Rank(r) <= Rank(actorRole)).ToArray());
+            cmd.Parameters.AddWithValue(Roles.Where(r => ChannelRoleRank(r) <= actorRank).ToArray());
             cmd.Parameters.AddWithValue(actorRole);
             await using var rd = await cmd.ExecuteReaderAsync(ct); var rows = new List<object>();
             while (await rd.ReadAsync(ct)) rows.Add(new { slug=rd.GetString(0), title=rd.GetString(1), postMode=rd.GetString(2) });
@@ -357,14 +277,17 @@ internal static class CommunityEndpoints
             if (db is null) return Results.StatusCode(503);
             var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
             var actorRole = EffectiveRole(actor.Value.Id, actor.Value.Role, ownerAccountId);
-            if (!await CanRead(db, channel, actorRole, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if (!await CanRead(db, channel, actor.Value.Id, actorRole, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
             await using var cmd = db.CreateCommand("""
                 SELECT m.id,m.reply_to,m.body,m.created_at,m.edited_at,m.pinned,a.name,a.public_id,a.role,
-                       (m.author=$3) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END
+                       (m.author=$3) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END,a.professional_status,
+                       COALESCE((SELECT json_agg(json_build_object('emoji',r.emoji,'count',r.reaction_count,'reacted',r.reacted))::text
+                                 FROM (SELECT emoji,count(*) AS reaction_count,bool_or(account=$3) AS reacted
+                                       FROM astatradon.chat_message_reactions WHERE message=m.id GROUP BY emoji) r),'[]')
                 FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author
                 LEFT JOIN astatradon.profiles p ON p.account=a.id
                 WHERE m.channel=$1 AND m.deleted_at IS NULL AND ($2::bigint IS NULL OR m.id<$2)
-                  AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[]))
+                  AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($4::text[]))
                 ORDER BY m.created_at DESC,m.id DESC LIMIT 100
                 """);
             var roleFilterRoles=roleFilter switch { null or "all"=>Array.Empty<string>(),"Owner"=>new[]{"Owner"},"Admin"=>new[]{"Admin"},"Moderator"=>new[]{"Moderator"},"AdminModerator"=>new[]{"Admin","Moderator"},"AdminGroup"=>new[]{"Owner","Admin","Moderator"},"Analyst"=>new[]{"Analyst"},"Member"=>new[]{"Member"},_=>null };
@@ -373,7 +296,7 @@ internal static class CommunityEndpoints
             await using var rd=await cmd.ExecuteReaderAsync(ct); var rows=new List<object>();
             while(await rd.ReadAsync(ct)) rows.Add(new { id=rd.GetInt64(0), replyTo=rd.IsDBNull(1)?(long?)null:rd.GetInt64(1), body=rd.GetString(2),
                 createdAt=rd.GetDateTime(3), editedAt=rd.IsDBNull(4)?(DateTime?)null:rd.GetDateTime(4), pinned=rd.GetBoolean(5), author=rd.GetString(6),
-                astatId=rd.GetInt64(7), role=rd.GetString(8), own=rd.GetBoolean(9),avatar=rd.IsDBNull(10)?null:rd.GetString(10) });
+                astatId=rd.GetInt64(7), role=rd.GetString(8), own=rd.GetBoolean(9),avatar=rd.IsDBNull(10)?null:rd.GetString(10),professionalStatus=rd.GetString(11),reactions=JsonSerializer.Deserialize<JsonElement>(rd.GetString(12)) });
             return Results.Ok(rows);
         });
         app.MapGet("/community/channels/{channel}/events", async (HttpContext ctx, string channel, CommunityEventBroker events, CancellationToken ct) =>
@@ -381,7 +304,7 @@ internal static class CommunityEndpoints
             if (db is null) return Results.StatusCode(503);
             var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
             var actorRole = EffectiveRole(actor.Value.Id, actor.Value.Role, ownerAccountId);
-            if (!await CanRead(db, channel, actorRole, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if (!await CanRead(db, channel, actor.Value.Id, actorRole, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
             ctx.Response.StatusCode = StatusCodes.Status200OK;
             ctx.Response.ContentType = "text/event-stream; charset=utf-8";
@@ -392,7 +315,7 @@ internal static class CommunityEndpoints
             async Task<bool> SessionCanStillReadAsync()
             {
                 var currentActor = await Actor(db, ctx, ct);
-                return currentActor is not null && await CanRead(db, channel, EffectiveRole(currentActor.Value.Id, currentActor.Value.Role, ownerAccountId), ct);
+                return currentActor is not null && await CanRead(db, channel, currentActor.Value.Id, EffectiveRole(currentActor.Value.Id, currentActor.Value.Role, ownerAccountId), ct);
             }
             await ctx.Response.WriteAsync("retry: 5000\n\n", ct);
             await ctx.Response.Body.FlushAsync(ct);
@@ -420,7 +343,7 @@ internal static class CommunityEndpoints
             if (db is null) return Results.StatusCode(503);
             var actor=await Actor(db,ctx,ct); if(actor is null)return Results.Unauthorized();
             var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);
-            if(!await CanRead(db,channel,actorRole,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if(!await CanRead(db,channel,actor.Value.Id,actorRole,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             if(request.Body is null || request.Body.Trim().Length is <1 or >4000 || request.Body.Any(c=>char.IsControl(c)&&c is not '\n' and not '\r' and not '\t')) return Results.BadRequest();
             await using (var mute=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.moderation_state WHERE account=$1 AND muted_until>now())"))
             { mute.Parameters.AddWithValue(actor.Value.Id); if((bool)(await mute.ExecuteScalarAsync(ct)??false))return Results.StatusCode(423); }
@@ -429,8 +352,12 @@ internal static class CommunityEndpoints
             string mode; string[] allowed;
             await using(var access=new NpgsqlCommand("SELECT post_mode,allowed_roles FROM astatradon.chat_channels WHERE slug=$1 FOR UPDATE",connection,transaction))
             { access.Parameters.AddWithValue(channel); await using var rd=await access.ExecuteReaderAsync(ct); if(!await rd.ReadAsync(ct))return Results.NotFound(); mode=rd.GetString(0);allowed=rd.GetFieldValue<string[]>(1); }
-            var canPost=actorRole=="Owner" || mode switch { "Everyone"=>Rank(actorRole)>=Rank("Member"), "Admin"=>Rank(actorRole)>=Rank("Admin"),
-                "Moderator"=>Rank(actorRole)>=Rank("Moderator"), "Selected"=>allowed.Contains(actorRole,StringComparer.Ordinal), _=>false };
+            var actorRank=await RoleHierarchy.RankAsync(db,actorRole,ct);
+            var canPost=actorRole=="Owner" || mode switch { "Everyone"=>actorRank>=ChannelRoleRank("Member"),
+                "Admin"=>await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageCommunitySettings,ct),
+                "Moderator"=>await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct),
+                "Selected"=>allowed.Contains(actorRole,StringComparer.Ordinal) ||
+                    (allowed.Contains("Analyst",StringComparer.Ordinal) && await IsProfessionalStatusAsync(db,actor.Value.Id,"Analyst",ct)), _=>false };
             if(!canPost)return Results.StatusCode(StatusCodes.Status403Forbidden);
             if(request.ReplyTo is long reply)
             { await using var check=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.chat_messages WHERE id=$1 AND channel=$2 AND deleted_at IS NULL)",connection,transaction);check.Parameters.AddWithValue(reply);check.Parameters.AddWithValue(channel);if(!(bool)(await check.ExecuteScalarAsync(ct)??false))return Results.BadRequest(); }
@@ -454,16 +381,42 @@ internal static class CommunityEndpoints
             Guid author;string channel;
             await using(var read=new NpgsqlCommand("SELECT author,channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",connection,tx))
             {read.Parameters.AddWithValue(id);await using var rd=await read.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();author=rd.GetGuid(0);channel=rd.GetString(1);}
-            if(author!=actor.Value.Id&&Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if(author!=actor.Value.Id&&!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             await using(var del=new NpgsqlCommand("UPDATE astatradon.chat_messages SET deleted_at=now(),body='[удалено]' WHERE id=$1",connection,tx)){del.Parameters.AddWithValue(id);await del.ExecuteNonQueryAsync(ct);}
             if(author!=actor.Value.Id){await using var audit=new NpgsqlCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,$2,'chat_message_deleted',$3)",connection,tx);audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue(author);audit.Parameters.AddWithValue(Reason(reason));await audit.ExecuteNonQueryAsync(ct);}
             await tx.CommitAsync(ct);app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);return Results.NoContent();
         });
         app.MapPost("/community/messages/{id:long}/pin", async(HttpContext ctx,long id,PinRequest request,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             await using var cmd=db.CreateCommand("UPDATE astatradon.chat_messages SET pinned=$1 WHERE id=$2 AND deleted_at IS NULL RETURNING channel");cmd.Parameters.AddWithValue(request.Pinned);cmd.Parameters.AddWithValue(id);
             var channel=(string?)await cmd.ExecuteScalarAsync(ct);if(channel is null)return Results.NotFound();app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);return Results.NoContent();
+        });
+        app.MapPost("/community/messages/{id:long}/reactions", async(HttpContext ctx,long id,MessageReactionRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);
+            var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            if(!AllowedMessageReactions.Contains(request.Emoji,StringComparer.Ordinal))return Results.BadRequest();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+            string? channel;
+            await using(var read=new NpgsqlCommand("SELECT channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",connection,transaction))
+            {read.Parameters.AddWithValue(id);channel=(string?)await read.ExecuteScalarAsync(ct);}
+            if(channel is null){await transaction.RollbackAsync(ct);return Results.NotFound();}
+            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);
+            if(!await CanRead(db,channel,actor.Value.Id,actorRole,ct)){await transaction.RollbackAsync(ct);return Results.StatusCode(StatusCodes.Status403Forbidden);}
+            int removed;
+            await using(var delete=new NpgsqlCommand("DELETE FROM astatradon.chat_message_reactions WHERE message=$1 AND account=$2 AND emoji=$3",connection,transaction))
+            {delete.Parameters.AddWithValue(id);delete.Parameters.AddWithValue(actor.Value.Id);delete.Parameters.AddWithValue(request.Emoji);removed=await delete.ExecuteNonQueryAsync(ct);}
+            if(removed==0)
+            {
+                await using var insert=new NpgsqlCommand("INSERT INTO astatradon.chat_message_reactions(message,account,emoji) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",connection,transaction);
+                insert.Parameters.AddWithValue(id);insert.Parameters.AddWithValue(actor.Value.Id);insert.Parameters.AddWithValue(request.Emoji);await insert.ExecuteNonQueryAsync(ct);
+            }
+            await transaction.CommitAsync(ct);app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);
+            await using var summary=db.CreateCommand("SELECT emoji,count(*),bool_or(account=$2) FROM astatradon.chat_message_reactions WHERE message=$1 GROUP BY emoji ORDER BY emoji");
+            summary.Parameters.AddWithValue(id);summary.Parameters.AddWithValue(actor.Value.Id);await using var rows=await summary.ExecuteReaderAsync(ct);var result=new List<object>();
+            while(await rows.ReadAsync(ct))result.Add(new{emoji=rows.GetString(0),count=rows.GetInt64(1),reacted=rows.GetBoolean(2)});
+            return Results.Ok(result);
         });
         app.MapPost("/community/messages/{id:long}/reports", async(HttpContext ctx,long id,ReportRequest request,CancellationToken ct)=>
         {
@@ -478,56 +431,85 @@ internal static class CommunityEndpoints
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(q.Trim().Length is <2 or >100)return Results.BadRequest();
             var authorRoles=roleFilter switch { null or "all"=>Array.Empty<string>(),"Owner"=>new[]{"Owner"},"Admin"=>new[]{"Admin"},"Moderator"=>new[]{"Moderator"},"AdminModerator"=>new[]{"Admin","Moderator"},"AdminGroup"=>new[]{"Owner","Admin","Moderator"},"Analyst"=>new[]{"Analyst"},"Member"=>new[]{"Member"},_=>null };
             if(authorRoles is null)return Results.BadRequest();
-            await using var cmd=db.CreateCommand("SELECT m.id,m.reply_to,m.body,m.created_at,m.edited_at,m.pinned,a.name,a.public_id,a.role,(m.author=$5) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author JOIN astatradon.chat_channels c ON c.slug=m.channel LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE m.deleted_at IS NULL AND m.body ILIKE '%'||$1||'%' AND ($2::text IS NULL OR m.channel=$2) AND array_position($3::text[],c.access_role) IS NOT NULL AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[])) ORDER BY m.pinned DESC,m.created_at DESC LIMIT 50");
+            await using var cmd=db.CreateCommand("SELECT m.id,m.reply_to,m.body,m.created_at,m.edited_at,m.pinned,a.name,a.public_id,a.role,(m.author=$5) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END,m.channel,a.professional_status,COALESCE((SELECT json_agg(json_build_object('emoji',r.emoji,'count',r.reaction_count,'reacted',r.reacted))::text FROM (SELECT emoji,count(*) AS reaction_count,bool_or(account=$5) AS reacted FROM astatradon.chat_message_reactions WHERE message=m.id GROUP BY emoji) r),'[]') FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author JOIN astatradon.chat_channels c ON c.slug=m.channel LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE m.deleted_at IS NULL AND m.body ILIKE '%'||$1||'%' AND ($2::text IS NULL OR m.channel=$2) AND array_position($3::text[],c.access_role) IS NOT NULL AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($4::text[])) ORDER BY m.pinned DESC,m.created_at DESC LIMIT 50");
             var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);
-            cmd.Parameters.AddWithValue(q.Trim());cmd.Parameters.AddWithValue((object?)channel??DBNull.Value);cmd.Parameters.AddWithValue(Roles.Where(r=>Rank(r)<=Rank(actorRole)).ToArray());cmd.Parameters.AddWithValue(authorRoles);cmd.Parameters.AddWithValue(actor.Value.Id);
-            await using var rd=await cmd.ExecuteReaderAsync(ct);var list=new List<object>();while(await rd.ReadAsync(ct))list.Add(new{id=rd.GetInt64(0),replyTo=rd.IsDBNull(1)?(long?)null:rd.GetInt64(1),body=rd.GetString(2),createdAt=rd.GetDateTime(3),editedAt=rd.IsDBNull(4)?(DateTime?)null:rd.GetDateTime(4),pinned=rd.GetBoolean(5),author=rd.GetString(6),astatId=rd.GetInt64(7),role=rd.GetString(8),own=rd.GetBoolean(9),avatar=rd.IsDBNull(10)?null:rd.GetString(10)});return Results.Ok(list);
+            var actorRank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
+            cmd.Parameters.AddWithValue(q.Trim());cmd.Parameters.AddWithValue((object?)channel??DBNull.Value);cmd.Parameters.AddWithValue(Roles.Where(r=>ChannelRoleRank(r)<=actorRank).ToArray());cmd.Parameters.AddWithValue(authorRoles);cmd.Parameters.AddWithValue(actor.Value.Id);
+            await using var rd=await cmd.ExecuteReaderAsync(ct);var list=new List<object>();while(await rd.ReadAsync(ct))list.Add(new{id=rd.GetInt64(0),replyTo=rd.IsDBNull(1)?(long?)null:rd.GetInt64(1),body=rd.GetString(2),createdAt=rd.GetDateTime(3),editedAt=rd.IsDBNull(4)?(DateTime?)null:rd.GetDateTime(4),pinned=rd.GetBoolean(5),author=rd.GetString(6),astatId=rd.GetInt64(7),role=rd.GetString(8),own=rd.GetBoolean(9),avatar=rd.IsDBNull(10)?null:rd.GetString(10),channel=rd.GetString(11),professionalStatus=rd.GetString(12),reactions=JsonSerializer.Deserialize<JsonElement>(rd.GetString(13))});return Results.Ok(list);
         });
         app.MapPut("/account/profile",async(HttpContext ctx,ProfileUpdateRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(!ValidProfile(request))return Results.BadRequest(new{message="Некорректные поля профиля."});
             await using var cmd=db.CreateCommand("""
-                INSERT INTO astatradon.profiles(account,display_name,about,specialization,skills,languages,operating_systems,interests,github_url,experience,avatar_data,banner_data,visibility,updated_at)
-                VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13::jsonb,now())
+                INSERT INTO astatradon.profiles AS current_profile(account,display_name,about,specialization,skills,languages,operating_systems,interests,github_url,experience,avatar_data,banner_data,visibility,featured_achievements,custom_links,updated_at)
+                VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13::jsonb,COALESCE($14::jsonb,'[]'::jsonb),COALESCE($15::jsonb,'[]'::jsonb),now())
                 ON CONFLICT(account) DO UPDATE SET display_name=excluded.display_name,about=excluded.about,specialization=excluded.specialization,
                 skills=excluded.skills,languages=excluded.languages,operating_systems=excluded.operating_systems,interests=excluded.interests,
-                github_url=excluded.github_url,experience=excluded.experience,avatar_data=excluded.avatar_data,banner_data=excluded.banner_data,visibility=excluded.visibility,updated_at=now()
+                github_url=excluded.github_url,experience=excluded.experience,avatar_data=excluded.avatar_data,banner_data=excluded.banner_data,visibility=excluded.visibility,
+                featured_achievements=COALESCE($14::jsonb,current_profile.featured_achievements),custom_links=COALESCE($15::jsonb,current_profile.custom_links),updated_at=now()
                 """);
             cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue((object?)Clean(request.DisplayName)??DBNull.Value);cmd.Parameters.AddWithValue((object?)Clean(request.About)??DBNull.Value);
             cmd.Parameters.AddWithValue((object?)Clean(request.Specialization)??DBNull.Value);cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Skills??[]));cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Languages??[]));
             cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.OperatingSystems??[]));cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Interests??[]));cmd.Parameters.AddWithValue((object?)request.GitHubUrl??DBNull.Value);
             cmd.Parameters.AddWithValue((object?)Clean(request.Experience)??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.AvatarData??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.BannerData??DBNull.Value);cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Visibility??new Dictionary<string,bool>()));
+            cmd.Parameters.AddWithValue((object?)(request.FeaturedAchievements is null ? null : JsonSerializer.Serialize(request.FeaturedAchievements))??DBNull.Value);
+            cmd.Parameters.AddWithValue((object?)(request.CustomLinks is null ? null : JsonSerializer.Serialize(request.CustomLinks.Where(x=>!string.IsNullOrWhiteSpace(x)).Select(x=>x.Trim()).ToArray()))??DBNull.Value);
             await cmd.ExecuteNonQueryAsync(ct);return Results.NoContent();
         });
         app.MapGet("/profiles/{username}",async(string username,HttpContext ctx,CancellationToken ct)=>
         {
             ctx.Response.Headers.CacheControl="no-store";ctx.Response.Headers.XContentTypeOptions="nosniff";
             if(db is null)return Results.StatusCode(503);
+            var requester=await Actor(db,ctx,ct);
             await using var cmd=db.CreateCommand("""
                 SELECT a.name,a.public_id,a.role,a.created_at,p.display_name,p.about,p.specialization,p.skills,p.languages,p.operating_systems,p.interests,p.github_url,p.experience,p.avatar_data,p.visibility,p.banner_data,a.xp,
-                       COALESCE((SELECT jsonb_agg(jsonb_build_object('code',b.code,'earnedAt',b.earned_at) ORDER BY b.earned_at) FROM astatradon.achievements b WHERE b.account=a.id),'[]'::jsonb),a.id
+                       COALESCE((SELECT jsonb_agg(jsonb_build_object('code',b.code,'earnedAt',b.earned_at) ORDER BY b.earned_at) FROM astatradon.achievements b WHERE b.account=a.id),'[]'::jsonb),a.id,p.custom_links
                 FROM astatradon.accounts a LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE lower(a.name)=lower($1) AND a.confirmed AND a.deleted_at IS NULL
                 """);cmd.Parameters.AddWithValue(username);await using var rd=await cmd.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();
-            using var visibility=JsonDocument.Parse(rd.IsDBNull(14)?"{}":rd.GetString(14));bool show(string key)=>visibility.RootElement.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.True;
+            var profileId=rd.GetGuid(18);var isSelf=requester?.Id==profileId;
+            using var visibility=JsonDocument.Parse(rd.IsDBNull(14)?"{}":rd.GetString(14));bool show(string key)=>isSelf||(visibility.RootElement.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.True);
             string? optional(int index,string key)=>show(key)&&!rd.IsDBNull(index)?rd.GetString(index):null;
             JsonElement? json(int index,string key)=>show(key)&&!rd.IsDBNull(index)?JsonDocument.Parse(rd.GetString(index)).RootElement.Clone():null;
-            var createdAt=rd.GetDateTime(3);var profileId=rd.GetGuid(18);var achievements=new List<(string Code,DateTimeOffset EarnedAt)>();
-            if(show("achievements")&&!rd.IsDBNull(17))
+            var createdAt=rd.GetDateTime(3);var canViewAchievements=show("achievements");var achievements=new List<(string Code,DateTimeOffset EarnedAt)>();
+            if(canViewAchievements&&!rd.IsDBNull(17))
             {
                 using var badges=JsonDocument.Parse(rd.GetString(17));
                 foreach(var badge in badges.RootElement.EnumerateArray())if(badge.TryGetProperty("code",out var code)&&code.GetString() is string key&&badge.TryGetProperty("earnedAt",out var earned))achievements.Add((key,earned.GetDateTimeOffset()));
                 if(ownerAccountId==profileId&&rd.GetString(2)=="Owner")achievements.Add(("founder",new DateTimeOffset(createdAt.ToUniversalTime())));
                 if(createdAt<=DateTime.UtcNow.AddDays(-365))achievements.Add(("astat_veteran",new DateTimeOffset(createdAt.ToUniversalTime()).AddDays(365)));
             }
-            var publicAchievements=achievements.Where(b=>AchievementDefinitions.ByCode.ContainsKey(b.Code)).GroupBy(b=>b.Code,StringComparer.Ordinal).Select(g=>g.First()).OrderBy(b=>b.EarnedAt).Select(g=>{var definition=AchievementDefinitions.ByCode[g.Code];return new{code=g.Code,title=definition.Title,description=definition.Description,category=definition.Category,icon=definition.Icon,rarity=definition.Rarity,earnedAt=g.EarnedAt};}).ToArray();
-            var publicXp=show("achievements")?rd.GetInt64(16):(long?)null;var publicLevel=publicXp is long value?1+(int)(value/100):(int?)null;
-            var publicName=rd.GetString(0);var astatId=rd.GetInt64(1);var role=rd.GetString(2);var displayName=rd.IsDBNull(4)?null:rd.GetString(4);
+            var publicAchievements=achievements.Where(b=>AchievementProgression.Catalog.ContainsKey(b.Code)).GroupBy(b=>b.Code,StringComparer.Ordinal).Select(g=>g.First()).OrderBy(b=>b.EarnedAt).Select(b=>new{code=b.Code,title=AchievementProgression.Catalog[b.Code].Title,description=AchievementProgression.Catalog[b.Code].Description,category=AchievementProgression.Catalog[b.Code].Category,rarity=AchievementProgression.Catalog[b.Code].Rarity,icon=AchievementProgression.Catalog[b.Code].Icon,earnedAt=b.EarnedAt}).ToArray();
+            var publicXp=canViewAchievements?rd.GetInt64(16):(long?)null;var publicLevel=publicXp is long value?AstatRankProgression.LevelForXp(value):(int?)null;
+            var publicName=rd.GetString(0);var astatId=rd.GetInt64(1);var role=rd.GetString(2);var displayName=rd.IsDBNull(4)?null:rd.GetString(4);var linksJson=rd.IsDBNull(19)?"[]":rd.GetString(19);
             var about=optional(5,"about");var specialization=optional(6,"specialization");var skills=json(7,"skills");var languages=json(8,"languages");var systems=json(9,"operatingSystems");var interests=json(10,"interests");var github=optional(11,"github");var experience=optional(12,"experience");var avatar=show("avatar")&&!rd.IsDBNull(13)?rd.GetString(13):null;var banner=show("banner")&&!rd.IsDBNull(15)?rd.GetString(15):null;
             var publicVisibility=visibility.RootElement.Clone();await rd.DisposeAsync();
-            object? activity=null;
+            string[]? customLinks=null;
+            if(show("customLinks"))
+            {
+                using var links=JsonDocument.Parse(linksJson);
+                customLinks=links.RootElement.ValueKind==JsonValueKind.Array?links.RootElement.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String&&Uri.TryCreate(x.GetString(),UriKind.Absolute,out var linkUri)&&linkUri.Scheme==Uri.UriSchemeHttps&&string.IsNullOrEmpty(linkUri.UserInfo)).Select(x=>x.GetString()!).Take(5).ToArray():[];
+            }
+            object? activity=null;int? courseCount=null,ctfCount=null;string[]? completedCourses=null,ctfCompletions=null;
             if(show("activity"))
             {
+                await using(var progressCmd=db.CreateCommand("""
+                    SELECT (SELECT count(*)::int FROM astatradon.academy_completions WHERE account=$1),
+                           (SELECT count(*)::int FROM astatradon.academy_ctf_completions WHERE account=$1),
+                           COALESCE((SELECT jsonb_agg(course ORDER BY completed_at DESC) FROM (SELECT course,completed_at FROM astatradon.academy_completions WHERE account=$1 ORDER BY completed_at DESC LIMIT 10) recent_courses),'[]'::jsonb),
+                           COALESCE((SELECT jsonb_agg(challenge ORDER BY completed_at DESC) FROM (SELECT challenge,completed_at FROM astatradon.academy_ctf_completions WHERE account=$1 ORDER BY completed_at DESC LIMIT 10) recent_ctf),'[]'::jsonb)
+                    """))
+                {
+                    progressCmd.Parameters.AddWithValue(profileId);
+                    await using var progressReader=await progressCmd.ExecuteReaderAsync(ct);
+                    if(await progressReader.ReadAsync(ct))
+                    {
+                        courseCount=progressReader.GetInt32(0);ctfCount=progressReader.GetInt32(1);
+                        using var coursesJson=JsonDocument.Parse(progressReader.GetString(2));using var ctfJson=JsonDocument.Parse(progressReader.GetString(3));
+                        completedCourses=coursesJson.RootElement.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String).Select(x=>x.GetString()!).ToArray();
+                        ctfCompletions=ctfJson.RootElement.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String).Select(x=>x.GetString()!).ToArray();
+                    }
+                }
                 await using var activityCmd=db.CreateCommand("""
                     SELECT kind,title,category,created_at,topic_id FROM (
                         SELECT 'Тема'::text AS kind,t.title,t.category,t.created_at,t.id AS topic_id
@@ -542,7 +524,19 @@ internal static class CommunityEndpoints
                 while(await activityReader.ReadAsync(ct))entries.Add(new{kind=activityReader.GetString(0),title=activityReader.GetString(1),category=activityReader.GetString(2),createdAt=activityReader.GetDateTime(3),topicId=activityReader.GetInt64(4)});
                 activity=entries;
             }
-            return Results.Ok(new {username=publicName,astatId,role,createdAt,displayName,about,specialization,skills,languages,operatingSystems=systems,interests,github,experience,avatarData=avatar,visibility=publicVisibility,bannerData=banner,xp=publicXp,level=publicLevel,rank=publicLevel is int level?RankForLevel(level):null,achievements=show("achievements")?publicAchievements:null,activity});
+            string[] featured=[];
+            if(canViewAchievements)
+            {
+                await using var featuredCmd=db.CreateCommand("SELECT featured_achievements FROM astatradon.profiles WHERE account=$1");featuredCmd.Parameters.AddWithValue(profileId);
+                var featuredJson=await featuredCmd.ExecuteScalarAsync(ct) as string;
+                if(!string.IsNullOrWhiteSpace(featuredJson))
+                {
+                    using var selected=JsonDocument.Parse(featuredJson);
+                    var earnedCodes=publicAchievements.Select(b=>(string)b.code).ToHashSet(StringComparer.Ordinal);
+                    featured=selected.RootElement.ValueKind==JsonValueKind.Array?selected.RootElement.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String&&earnedCodes.Contains(x.GetString()!)).Select(x=>x.GetString()!).Distinct(StringComparer.Ordinal).Take(3).ToArray():[];
+                }
+            }
+            return Results.Ok(new {username=publicName,astatId,role,createdAt,displayName,about,specialization,skills,languages,operatingSystems=systems,interests,github,experience,customLinks,avatarData=avatar,visibility=publicVisibility,bannerData=banner,xp=publicXp,level=publicLevel,rank=publicLevel is int level?AstatRankProgression.RankForLevel(level):null,achievements=canViewAchievements?publicAchievements:null,featuredAchievements=featured,courseCount,ctfCount,completedCourses,ctfCompletions,activity});
         });
         app.MapGet("/dispatch/public",async(CancellationToken ct)=>
         {
@@ -571,16 +565,16 @@ internal static class CommunityEndpoints
             await tx.CommitAsync(ct);return Results.NoContent();
         });
         app.MapPut("/account/admin/community/channels/{slug}",async(HttpContext ctx,string slug,ChannelPolicyRequest request,CancellationToken ct)=>
-        {if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(actor.Value.Role)<Rank("Admin"))return Results.StatusCode(StatusCodes.Status403Forbidden);
+        {if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageCommunitySettings,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             var allowed=request.AllowedRoles??[];if(request.PostMode is not("Everyone" or "Admin" or "Moderator" or "Selected")||allowed.Any(r=>!Roles.Contains(r))||allowed.Contains("Owner"))return Results.BadRequest();
             await using var cmd=db.CreateCommand("UPDATE astatradon.chat_channels SET post_mode=$1,allowed_roles=$2 WHERE slug=$3");cmd.Parameters.AddWithValue(request.PostMode);cmd.Parameters.AddWithValue(allowed);cmd.Parameters.AddWithValue(slug);if(await cmd.ExecuteNonQueryAsync(ct)!=1)return Results.NotFound();
             await using var audit=db.CreateCommand("INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,'chat_channel_policy_changed',$2)");audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"{slug}: {request.PostMode}");await audit.ExecuteNonQueryAsync(ct);return Results.NoContent();});
         app.MapGet("/account/admin/community/reports",async(HttpContext ctx,CancellationToken ct)=>
-        {if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
+        {if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             await using var cmd=db.CreateCommand("SELECT r.id,r.message,r.reason,r.created_at,a.name,a.public_id,m.channel,m.body FROM astatradon.chat_reports r JOIN astatradon.accounts a ON a.id=r.reporter JOIN astatradon.chat_messages m ON m.id=r.message WHERE r.resolved_at IS NULL ORDER BY r.created_at DESC LIMIT 100");await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),messageId=rd.GetInt64(1),reason=rd.GetString(2),createdAt=rd.GetDateTime(3),reporter=rd.GetString(4),reporterAstatId=rd.GetInt64(5),channel=rd.GetString(6),body=rd.GetString(7)});return Results.Ok(rows);});
         app.MapPut("/account/admin/community/reports/{id:long}",async(HttpContext ctx,long id,ChatReportResolveRequest request,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
             await using(var resolve=connection.CreateCommand())
@@ -603,7 +597,7 @@ internal static class CommunityEndpoints
         {
             if (db is null) return Results.StatusCode(503);
             var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
-            var staff = Rank(actor.Value.Role) >= Rank("Moderator");
+            var staff = await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageSupport,ct);
             await using var cmd = db.CreateCommand("""
                 SELECT t.id,t.category,t.subject,t.status,t.priority,t.created_at,t.updated_at,a.name,a.public_id,t.assignee,assignee.name,
                        (SELECT count(*) FROM astatradon.support_messages m WHERE m.ticket=t.id)
@@ -618,8 +612,8 @@ internal static class CommunityEndpoints
         app.MapGet("/account/admin/support/assignees",async(HttpContext ctx,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-            if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(403);
-            await using var command=db.CreateCommand("SELECT id,name,public_id,role FROM astatradon.accounts WHERE confirmed AND deleted_at IS NULL AND role IN ('Owner','Admin','Moderator') ORDER BY CASE role WHEN 'Owner' THEN 0 WHEN 'Admin' THEN 1 ELSE 2 END,name LIMIT 100");
+            if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageSupport,ct))return Results.StatusCode(403);
+            await using var command=db.CreateCommand("SELECT a.id,a.name,a.public_id,a.role FROM astatradon.accounts a JOIN astatradon.platform_roles r ON r.role_key=a.role WHERE a.confirmed AND a.deleted_at IS NULL AND (a.role<>'Owner' OR a.id=$1) AND 'ManageSupport'=ANY(r.permissions) ORDER BY r.priority DESC,a.name LIMIT 100");command.Parameters.AddWithValue((object?)ownerAccountId??DBNull.Value);
             await using var reader=await command.ExecuteReaderAsync(ct);var users=new List<object>();while(await reader.ReadAsync(ct))users.Add(new{id=reader.GetGuid(0),username=reader.GetString(1),astatId=reader.GetInt64(2),role=reader.GetString(3)});return Results.Ok(users);
         });
         app.MapPost("/support/tickets", async (HttpContext ctx, SupportTicketRequest request, CancellationToken ct) =>
@@ -642,7 +636,8 @@ internal static class CommunityEndpoints
             if (db is null) return Results.StatusCode(503);
             var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
             await using var check = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.support_tickets WHERE id=$1 AND (owner=$2 OR $3))");
-            check.Parameters.AddWithValue(id); check.Parameters.AddWithValue(actor.Value.Id); check.Parameters.AddWithValue(Rank(actor.Value.Role) >= Rank("Moderator"));
+            var staff = await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageSupport,ct);
+            check.Parameters.AddWithValue(id); check.Parameters.AddWithValue(actor.Value.Id); check.Parameters.AddWithValue(staff);
             if (!(bool)(await check.ExecuteScalarAsync(ct) ?? false)) return Results.NotFound();
             await using var cmd=db.CreateCommand("SELECT m.id,m.body,m.created_at,a.name,a.public_id,a.role,x.id,x.file_name FROM astatradon.support_messages m JOIN astatradon.accounts a ON a.id=m.sender LEFT JOIN astatradon.support_attachments x ON x.message=m.id WHERE m.ticket=$1 ORDER BY m.created_at");
             cmd.Parameters.AddWithValue(id); await using var rd=await cmd.ExecuteReaderAsync(ct); var rows=new List<object>();
@@ -654,7 +649,7 @@ internal static class CommunityEndpoints
             if (db is null) return Results.StatusCode(503);
             var actor=await Actor(db,ctx,ct); if(actor is null)return Results.Unauthorized();
             if(request.Body is null||request.Body.Trim().Length is <1 or >8000)return Results.BadRequest();
-            var staff=Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))>=Rank("Moderator");
+            var staff=await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageSupport,ct);
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
             await using var cmd=connection.CreateCommand();cmd.Transaction=tx;cmd.CommandText="INSERT INTO astatradon.support_messages(ticket,sender,body) SELECT t.id,$2,$3 FROM astatradon.support_tickets t WHERE t.id=$1 AND (t.owner=$2 OR $4) AND t.status NOT IN ('Resolved','Closed') RETURNING id";
             cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Body.Trim());cmd.Parameters.AddWithValue(staff);
@@ -680,7 +675,7 @@ internal static class CommunityEndpoints
             if(content.Length is <1 or >131072)return Results.BadRequest();
             string text;try{text=new UTF8Encoding(false,true).GetString(content);}catch(DecoderFallbackException){return Results.BadRequest();}
             if(text.Any(c=>char.IsControl(c)&&c is not '\r' and not '\n' and not '\t'))return Results.BadRequest();
-            var digest=SHA256.HashData(content);var staff=Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))>=Rank("Moderator");
+            var digest=SHA256.HashData(content);var staff=await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageSupport,ct);
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);string ticketStatus;
             await using(var check=new NpgsqlCommand("SELECT status FROM astatradon.support_tickets WHERE id=$1 AND (owner=$2 OR $3) FOR UPDATE",connection,tx))
             {check.Parameters.AddWithValue(id);check.Parameters.AddWithValue(actor.Value.Id);check.Parameters.AddWithValue(staff);var value=await check.ExecuteScalarAsync(ct);if(value is not string found)return Results.NotFound();ticketStatus=found;}
@@ -697,17 +692,20 @@ internal static class CommunityEndpoints
         });
         app.MapGet("/support/tickets/{id:long}/attachments/{attachmentId:long}",async(HttpContext ctx,long id,long attachmentId,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();var staff=Rank(actor.Value.Role)>=Rank("Moderator");
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();var staff=await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageSupport,ct);
             await using var cmd=db.CreateCommand("SELECT x.file_name,x.sha256,x.content FROM astatradon.support_attachments x JOIN astatradon.support_messages m ON m.id=x.message JOIN astatradon.support_tickets t ON t.id=m.ticket WHERE t.id=$1 AND x.id=$2 AND (t.owner=$3 OR $4)");
             cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(attachmentId);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(staff);
-            await using var rd=await cmd.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();var fileName=rd.GetString(0);var hash=Convert.ToHexString((byte[])rd[1]);var content=(byte[])rd[2];
+            await using var rd=await cmd.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();var fileName=rd.GetString(0);var expectedHash=(byte[])rd[1];var content=(byte[])rd[2];
+            var actualHash=SHA256.HashData(content);
+            if(expectedHash.Length!=SHA256.HashSizeInBytes||!CryptographicOperations.FixedTimeEquals(actualHash,expectedHash))return Results.StatusCode(StatusCodes.Status500InternalServerError);
+            var hash=Convert.ToHexString(expectedHash);
             ctx.Response.Headers.XContentTypeOptions="nosniff";ctx.Response.Headers.CacheControl="no-store";ctx.Response.Headers["X-Content-SHA256"]=hash;
             return Results.File(content,"application/octet-stream",fileName,enableRangeProcessing:false);
         });
         app.MapPut("/account/admin/support/tickets/{id:long}", async (HttpContext ctx,long id,SupportTicketStatusRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-            if(Rank(EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId))<Rank("Moderator"))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageSupport,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             string[] statuses=["Open","In Progress","Waiting for User","Resolved","Closed"];
             string[] priorities=["Low","Normal","High","Urgent"];
             if(!statuses.Contains(request.Status)||!priorities.Contains(request.Priority)||(request.ClearAssignee&&request.Assignee is not null))return Results.BadRequest();
@@ -715,7 +713,7 @@ internal static class CommunityEndpoints
             {
                 await using var assigneeCheck=db.CreateCommand("SELECT role FROM astatradon.accounts WHERE id=$1 AND confirmed AND deleted_at IS NULL");assigneeCheck.Parameters.AddWithValue(assigneeId);
                 var assignedRole=(string?)await assigneeCheck.ExecuteScalarAsync(ct);
-                if(assignedRole is null||Rank(assignedRole)<Rank("Moderator"))return Results.BadRequest();
+                if(assignedRole is null||!await HasPermission(db,assigneeId,assignedRole,ownerAccountId,PlatformPermission.ManageSupport,ct))return Results.BadRequest();
             }
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);Guid ownerId;Guid? previousAssignee;string previousStatus;string subject;
             await using(var current=connection.CreateCommand())
@@ -742,11 +740,12 @@ internal static class CommunityEndpoints
         app.MapGet("/account/admin/academy/progression/{target:guid}",async(HttpContext ctx,Guid target,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);
-            await using var account=db.CreateCommand("SELECT name,public_id,created_at,xp FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL");account.Parameters.AddWithValue(target);await using var rd=await account.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();var name=rd.GetString(0);var astatId=rd.GetInt64(1);var created=rd.GetDateTime(2);var xp=rd.GetInt64(3);await rd.CloseAsync();var completions=new List<object>();await using(var courses=db.CreateCommand("SELECT course,score,completed_at FROM astatradon.academy_completions WHERE account=$1 ORDER BY completed_at DESC")){courses.Parameters.AddWithValue(target);await using var cr=await courses.ExecuteReaderAsync(ct);while(await cr.ReadAsync(ct))completions.Add(new{courseId=cr.GetString(0),score=cr.GetInt32(1),completedAt=cr.GetDateTime(2)});}var badges=new List<object>();await using(var awards=db.CreateCommand("SELECT code,reason,earned_at FROM astatradon.achievements WHERE account=$1 ORDER BY earned_at DESC")){awards.Parameters.AddWithValue(target);await using var ar=await awards.ExecuteReaderAsync(ct);while(await ar.ReadAsync(ct))badges.Add(new{code=ar.GetString(0),reason=ar.GetString(1),earnedAt=ar.GetDateTime(2)});}var level=LevelForXp(xp);return Results.Ok(new{userName=name,astatId,createdAt=created,xp,level,rank=RankForLevel(level),completions,achievements=badges});
+            await using var account=db.CreateCommand("SELECT name,public_id,created_at,xp FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL");account.Parameters.AddWithValue(target);await using var rd=await account.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();var name=rd.GetString(0);var astatId=rd.GetInt64(1);var created=rd.GetDateTime(2);var xp=rd.GetInt64(3);await rd.CloseAsync();var completions=new List<object>();await using(var courses=db.CreateCommand("SELECT course,score,completed_at FROM astatradon.academy_completions WHERE account=$1 ORDER BY completed_at DESC")){courses.Parameters.AddWithValue(target);await using var cr=await courses.ExecuteReaderAsync(ct);while(await cr.ReadAsync(ct))completions.Add(new{courseId=cr.GetString(0),score=cr.GetInt32(1),completedAt=cr.GetDateTime(2)});}var badges=new List<object>();await using(var awards=db.CreateCommand("SELECT code,reason,earned_at FROM astatradon.achievements WHERE account=$1 ORDER BY earned_at DESC")){awards.Parameters.AddWithValue(target);await using var ar=await awards.ExecuteReaderAsync(ct);while(await ar.ReadAsync(ct))badges.Add(new{code=ar.GetString(0),reason=ar.GetString(1),earnedAt=ar.GetDateTime(2)});}var level=AstatRankProgression.LevelForXp(xp);return Results.Ok(new{userName=name,astatId,createdAt=created,xp,level,rank=AstatRankProgression.RankForLevel(level),completions,achievements=badges});
         });
         app.MapGet("/account/progression", async (HttpContext ctx,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            var achievementProgress=await AchievementProgression.EvaluateAsync(db,actor.Value.Id,ownerAccountId,ct);
             long xp;DateTimeOffset joined;
             await using(var account=db.CreateCommand("SELECT xp,created_at FROM astatradon.accounts WHERE id=$1"))
             {account.Parameters.AddWithValue(actor.Value.Id);await using var rd=await account.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.Unauthorized();xp=rd.GetInt64(0);joined=rd.GetFieldValue<DateTimeOffset>(1);}
@@ -755,62 +754,40 @@ internal static class CommunityEndpoints
             {cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))awards[rd.GetString(0)]=rd.GetFieldValue<DateTimeOffset>(1);}
             if(ownerAccountId==actor.Value.Id&&actor.Value.Role=="Owner")awards.TryAdd("founder",joined);
             if(joined<=DateTimeOffset.UtcNow.AddDays(-365))awards.TryAdd("astat_veteran",joined.AddDays(365));
-            var badges=awards.Where(x=>AchievementDefinitions.ByCode.ContainsKey(x.Key)).Select(x=>{var definition=AchievementDefinitions.ByCode[x.Key];return new{code=x.Key,title=definition.Title,description=definition.Description,category=definition.Category,icon=definition.Icon,rarity=definition.Rarity,earnedAt=x.Value};}).OrderBy(x=>x.earnedAt).ToArray();
+            var badges=awards.Where(x=>AchievementProgression.Catalog.ContainsKey(x.Key)).Select(x=>new{code=x.Key,title=AchievementProgression.Catalog[x.Key].Title,description=AchievementProgression.Catalog[x.Key].Description,category=AchievementProgression.Catalog[x.Key].Category,rarity=AchievementProgression.Catalog[x.Key].Rarity,icon=AchievementProgression.Catalog[x.Key].Icon,earnedAt=x.Value}).OrderBy(x=>x.earnedAt).ToArray();
             var completions=new List<object>();
             await using(var cmd=db.CreateCommand("SELECT course,score,completed_at FROM astatradon.academy_completions WHERE account=$1 ORDER BY completed_at"))
             {cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))completions.Add(new{courseId=rd.GetString(0),score=rd.GetInt32(1),completedAt=rd.GetFieldValue<DateTimeOffset>(2)});}
             var ctfCompletions=new List<string>();await using(var cmd=db.CreateCommand("SELECT challenge FROM astatradon.academy_ctf_completions WHERE account=$1 ORDER BY completed_at")){cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))ctfCompletions.Add(rd.GetString(0));}
-            var level=LevelForXp(xp);return Results.Ok(new{xp,level,rank=RankForLevel(level),xpToNextLevel=100-(xp%100),achievements=badges,completions,ctfCompletions});
-        });
-        app.MapGet("/account/achievements/progress", async (HttpContext ctx,CancellationToken ct)=>
-        {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
-            var metrics=await ReadAchievementMetricsAsync(connection,tx,actor.Value.Id,ct);if(metrics is null)return Results.NotFound();
-            var earned=new Dictionary<string,DateTimeOffset>(StringComparer.Ordinal);
-            await using(var cmd=new NpgsqlCommand("SELECT code,earned_at FROM astatradon.achievements WHERE account=$1",connection,tx))
-            {cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))earned[rd.GetString(0)]=rd.GetFieldValue<DateTimeOffset>(1);}
-            var isOwner=IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId);
-            DateTimeOffset? founderEarnedAt=null;
-            if(isOwner){await using var joined=new NpgsqlCommand("SELECT created_at FROM astatradon.accounts WHERE id=$1",connection,tx);joined.Parameters.AddWithValue(actor.Value.Id);await using var joinedReader=await joined.ExecuteReaderAsync(ct);if(await joinedReader.ReadAsync(ct))founderEarnedAt=joinedReader.GetFieldValue<DateTimeOffset>(0);}
-            var now=DateTimeOffset.UtcNow;
-            var rows=AchievementDefinitions.All.Select((definition,index)=>
-            {
-                var founderAward=definition.Code=="founder"&&isOwner;
-                var hasEarned=founderAward||earned.TryGetValue(definition.Code,out _);
-                var hidden=definition.Hidden&&!hasEarned;
-                var value=definition.Metric is AchievementMetric metric?metrics.GetValueOrDefault((metric,definition.Filter)):0;
-                DateTimeOffset? earnedAt=earned.TryGetValue(definition.Code,out var earnedDate)?earnedDate:founderAward?founderEarnedAt:null;
-                var available=(definition.AvailableFrom is null||now>=definition.AvailableFrom)&&(definition.AvailableUntil is null||now<definition.AvailableUntil);
-                return new{code=definition.Hidden?$"hidden_{index+1}":definition.Code,title=hidden?"Скрытое достижение":definition.Title,description=hidden?"Условие пока не раскрывается.":definition.Description,category=definition.Category,rarity=definition.Rarity,icon=hidden?"hidden":definition.Icon,criteria=hidden?null:definition.Criteria,scope="ServerVerified",manual=definition.Manual,hidden=definition.Hidden,limited=definition.Limited,available,earned=hasEarned,earnedAt,progress=hidden||definition.Manual?null:(long?)Math.Min(value,definition.Target),target=hidden||definition.Manual?null:(long?)definition.Target,percent=hidden||definition.Manual||definition.Target<=0?null:(int?)Math.Clamp(value*100/definition.Target,0,100)};
-            }).ToArray();
-            await tx.CommitAsync(ct);return Results.Ok(rows);
-        });
-        app.MapPost("/account/achievements/evaluate", async (HttpContext ctx,CancellationToken ct)=>
-        {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
-            var metrics=await ReadAchievementMetricsAsync(connection,tx,actor.Value.Id,ct);if(metrics is null)return Results.NotFound();
-            var now=DateTimeOffset.UtcNow;var awarded=new List<string>();
-            foreach(var definition in AchievementDefinitions.All.Where(x=>!x.Manual&&x.Metric is not null&&x.Target>0))
-            {
-                if(definition.AvailableFrom is not null&&now<definition.AvailableFrom||definition.AvailableUntil is not null&&now>=definition.AvailableUntil)continue;
-                if(metrics.GetValueOrDefault((definition.Metric!.Value,definition.Filter))<definition.Target)continue;
-                await using var cmd=new NpgsqlCommand("INSERT INTO astatradon.achievements(account,code,reason) VALUES($1,$2,$3) ON CONFLICT(account,code) DO NOTHING RETURNING code",connection,tx);
-                cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(definition.Code);cmd.Parameters.AddWithValue("Verified criteria: "+definition.Code);
-                if(await cmd.ExecuteScalarAsync(ct) is string code)awarded.Add(code);
-            }
-            await tx.CommitAsync(ct);return Results.Ok(new{awarded,checkedAt=now});
+            var level=AstatRankProgression.LevelForXp(xp);return Results.Ok(new{xp,level,rank=AstatRankProgression.RankForLevel(level),xpToNextLevel=AstatRankProgression.XpToNextLevel(xp),achievements=badges,achievementProgress,completions,ctfCompletions});
         });
         app.MapGet("/account/progression/history",async(HttpContext ctx,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();var events=new List<object>();
             await using var cmd=db.CreateCommand("SELECT source,amount,created_at FROM astatradon.xp_events WHERE account=$1 ORDER BY created_at DESC,id DESC LIMIT 100");cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);while(await rd.ReadAsync(ct))events.Add(new{source=rd.GetString(0),xp=rd.GetInt32(1),createdAt=rd.GetFieldValue<DateTimeOffset>(2)});return Results.Ok(events);
         });
-        app.MapGet("/rank/leaderboard",async(HttpContext ctx,CancellationToken ct)=>
+        app.MapGet("/rank/leaderboard",async(HttpContext ctx,string? period,string? direction,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();var rows=new List<object>();
-            await using var cmd=db.CreateCommand("SELECT a.name,a.public_id,a.xp FROM astatradon.accounts a LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE a.confirmed AND a.deleted_at IS NULL AND COALESCE((p.visibility->>'achievements')::boolean,true) ORDER BY a.xp DESC,a.created_at ASC LIMIT 25");await using var rd=await cmd.ExecuteReaderAsync(ct);var place=0;while(await rd.ReadAsync(ct)){var xp=rd.GetInt64(2);var level=LevelForXp(xp);rows.Add(new{place=++place,username=rd.GetString(0),astatId=rd.GetInt64(1),xp,level,rank=RankForLevel(level)});}return Results.Ok(rows);
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            period=string.IsNullOrWhiteSpace(period)?"overall":period.Trim().ToLowerInvariant();direction=string.IsNullOrWhiteSpace(direction)?"overall":direction.Trim().ToLowerInvariant();
+            if(period is not ("overall" or "season")||direction is not ("overall" or "academy" or "ctf" or "community"))return Results.BadRequest(new{message="Проверьте период и направление рейтинга."});
+            var rows=new List<object>();
+            if(period=="overall"&&direction=="overall")
+            {
+                await using var cmd=db.CreateCommand("SELECT a.name,a.public_id,a.xp FROM astatradon.accounts a LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE a.confirmed AND a.deleted_at IS NULL AND COALESCE((p.visibility->>'achievements')::boolean,true) ORDER BY a.xp DESC,a.created_at ASC LIMIT 25");await using var rd=await cmd.ExecuteReaderAsync(ct);var place=0;while(await rd.ReadAsync(ct)){var xp=rd.GetInt64(2);var level=AstatRankProgression.LevelForXp(xp);rows.Add(new{place=++place,username=rd.GetString(0),astatId=rd.GetInt64(1),xp,level,rank=AstatRankProgression.RankForLevel(level)});}return Results.Ok(rows);
+            }
+            var sourcePredicate=direction switch{"academy"=>"x.source='academy_course'","ctf"=>"left(x.source,4)='ctf_'","community"=>"x.source='forum_helpful'",_=>"TRUE"};
+            var sql=$"""
+                SELECT a.name,a.public_id,COALESCE(SUM(x.amount),0)::bigint
+                FROM astatradon.accounts a
+                LEFT JOIN astatradon.profiles p ON p.account=a.id
+                JOIN astatradon.xp_events x ON x.account=a.id AND ({sourcePredicate})
+                    AND (@period='overall' OR x.created_at >= (date_trunc('month',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'))
+                WHERE a.confirmed AND a.deleted_at IS NULL AND COALESCE((p.visibility->>'achievements')::boolean,true)
+                GROUP BY a.id,a.name,a.public_id,a.created_at ORDER BY SUM(x.amount) DESC,a.created_at ASC LIMIT 25
+                """;
+            await using(var cmd=db.CreateCommand(sql)){cmd.Parameters.AddWithValue("period",period);await using var rd=await cmd.ExecuteReaderAsync(ct);var place=0;while(await rd.ReadAsync(ct)){var xp=rd.GetInt64(2);var level=AstatRankProgression.LevelForXp(xp);rows.Add(new{place=++place,username=rd.GetString(0),astatId=rd.GetInt64(1),xp,level,rank=AstatRankProgression.RankForLevel(level)});}}
+            return Results.Ok(rows);
         });
         app.MapPost("/academy/ctf/submit",async(HttpContext ctx,CtfSubmissionRequest request,CancellationToken ct)=>
         {
@@ -823,7 +800,7 @@ internal static class CommunityEndpoints
             if(await insert.ExecuteScalarAsync(ct) is null){await tx.CommitAsync(ct);return Results.Ok(new{alreadyCompleted=true,xpAdded=0,difficulty=challenge.Difficulty});}
             long xp;await using(var add=new NpgsqlCommand("UPDATE astatradon.accounts SET xp=xp+$2 WHERE id=$1 RETURNING xp",connection,tx)){add.Parameters.AddWithValue(actor.Value.Id);add.Parameters.AddWithValue(challenge.Xp);xp=(long)(await add.ExecuteScalarAsync(ct))!;}
             await using(var evt=new NpgsqlCommand("INSERT INTO astatradon.xp_events(account,event_key,source,amount) VALUES($1,$2,$3,$4) ON CONFLICT(account,event_key) DO NOTHING",connection,tx)){evt.Parameters.AddWithValue(actor.Value.Id);evt.Parameters.AddWithValue("ctf:"+request.ChallengeId);evt.Parameters.AddWithValue("ctf_"+challenge.Difficulty.ToLowerInvariant());evt.Parameters.AddWithValue(challenge.Xp);await evt.ExecuteNonQueryAsync(ct);}
-            var level=LevelForXp(xp);await tx.CommitAsync(ct);return Results.Ok(new{alreadyCompleted=false,xpAdded=challenge.Xp,difficulty=challenge.Difficulty,xp,level,rank=RankForLevel(level),xpToNextLevel=100-(xp%100)});
+            var level=AstatRankProgression.LevelForXp(xp);await tx.CommitAsync(ct);return Results.Ok(new{alreadyCompleted=false,xpAdded=challenge.Xp,difficulty=challenge.Difficulty,xp,level,rank=AstatRankProgression.RankForLevel(level),xpToNextLevel=AstatRankProgression.XpToNextLevel(xp)});
         });
         app.MapPost("/academy/complete", async (HttpContext ctx,AcademyCompletionRequest request,CancellationToken ct)=>
         {
@@ -849,13 +826,13 @@ internal static class CommunityEndpoints
                 await using var award=new NpgsqlCommand("INSERT INTO astatradon.achievements(account,code,reason) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING code",connection,tx);
                 award.Parameters.AddWithValue(actor.Value.Id);award.Parameters.AddWithValue(achievementCode);award.Parameters.AddWithValue("Completed Academy course "+request.CourseId);if(await award.ExecuteScalarAsync(ct) is string awarded)awardCodes.Add(awarded);
             }
-            var level=LevelForXp(xp);await tx.CommitAsync(ct);return Results.Ok(new{alreadyCompleted=false,xpAdded=75,lessonXp=25,quizXp=50,xp,level,rank=RankForLevel(level),xpToNextLevel=100-(xp%100),newAchievements=awardCodes});
+            var level=AstatRankProgression.LevelForXp(xp);await tx.CommitAsync(ct);return Results.Ok(new{alreadyCompleted=false,xpAdded=75,lessonXp=25,quizXp=50,xp,level,rank=AstatRankProgression.RankForLevel(level),xpToNextLevel=AstatRankProgression.XpToNextLevel(xp),newAchievements=awardCodes});
         });
         app.MapPost("/account/admin/achievements/{target:guid}",async(HttpContext ctx,Guid target,ManualAchievementRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(!IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId))return Results.StatusCode(StatusCodes.Status403Forbidden);
-            if(request.Code is null||!AchievementDefinitions.ByCode.TryGetValue(request.Code,out var manualAchievement)||!manualAchievement.Manual||request.Code=="founder"||request.Reason is null||request.Reason.Trim().Length is <3 or >500)return Results.BadRequest();
+            if(request.Code is not("early_access" or "bug_hunter")||request.Reason is null||request.Reason.Trim().Length is <3 or >500)return Results.BadRequest();
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
             await using var award=new NpgsqlCommand("INSERT INTO astatradon.achievements(account,code,actor,reason) SELECT $1,$2,$3,$4 WHERE EXISTS(SELECT 1 FROM astatradon.accounts WHERE id=$1 AND confirmed AND deleted_at IS NULL) ON CONFLICT DO NOTHING RETURNING code",connection,tx);
             award.Parameters.AddWithValue(target);award.Parameters.AddWithValue(request.Code);award.Parameters.AddWithValue(actor.Value.Id);award.Parameters.AddWithValue(request.Reason.Trim());
@@ -932,7 +909,7 @@ internal static class CommunityEndpoints
                 }
                 foreach(var answer in answers.EnumerateArray())if(answer.ValueKind!=JsonValueKind.String||answer.GetString() is not string answerText||answerText.Length is <1 or >300||answerText.Any(char.IsControl))return false;
                 if(!ReadString(course,"title",1,120,out var title)||title.Any(char.IsControl)||!ReadString(course,"level",1,60,out var level)||level.Any(char.IsControl)||!ReadString(course,"summary",1,800,out var summary)||summary.Any(char.IsControl)||!ReadString(course,"q",1,500,out var question)||question.Any(char.IsControl))return false;
-                if(course.TryGetProperty("achievement",out var achievement)&&achievement.ValueKind!=JsonValueKind.Null&&(achievement.ValueKind!=JsonValueKind.String||!AchievementDefinitions.ByCode.ContainsKey(achievement.GetString()??"")))return false;
+                if(course.TryGetProperty("achievement",out var achievement)&&achievement.ValueKind!=JsonValueKind.Null&&(achievement.ValueKind!=JsonValueKind.String||!AchievementProgression.Catalog.ContainsKey(achievement.GetString()??"")))return false;
                 count++;
             }
             return Courses.Keys.All(ids.Contains);
@@ -946,7 +923,10 @@ internal static class CommunityEndpoints
         }
     }
     private static bool SafeGitHub(string? value)=>string.IsNullOrWhiteSpace(value)||(Uri.TryCreate(value,UriKind.Absolute,out var u)&&u.Scheme=="https"&&u.Host.Equals("github.com",StringComparison.OrdinalIgnoreCase)&&string.IsNullOrEmpty(u.UserInfo)&&string.IsNullOrEmpty(u.Query)&&string.IsNullOrEmpty(u.Fragment)&&u.AbsolutePath.Split('/',StringSplitOptions.RemoveEmptyEntries).Length>=2);
+    private static bool SafePublicLink(string? value)=>string.IsNullOrWhiteSpace(value)||(value.Length<=300&&Uri.TryCreate(value,UriKind.Absolute,out var u)&&u.Scheme==Uri.UriSchemeHttps&&!string.IsNullOrWhiteSpace(u.Host)&&string.IsNullOrEmpty(u.UserInfo));
     private static bool ValidProfile(ProfileUpdateRequest p)=>OptionalLength(p.DisplayName,60)&&OptionalLength(p.About,500)&&OptionalLength(p.Specialization,100)&&OptionalLength(p.Experience,80)&&OptionalLength(p.GitHubUrl,300)&&SafeGitHub(p.GitHubUrl)&&
+        (p.CustomLinks is null||(p.CustomLinks.Length<=5&&p.CustomLinks.Distinct(StringComparer.OrdinalIgnoreCase).Count()==p.CustomLinks.Length&&p.CustomLinks.All(SafePublicLink)))&&
+        (p.FeaturedAchievements is null||(p.FeaturedAchievements.Length<=3&&p.FeaturedAchievements.Distinct(StringComparer.Ordinal).Count()==p.FeaturedAchievements.Length&&p.FeaturedAchievements.All(code=>AchievementProgression.Catalog.ContainsKey(code))))&&
         (p.Skills??[]).Length<=30&&(p.Languages??[]).Length<=30&&(p.OperatingSystems??[]).Length<=20&&(p.Interests??[]).Length<=30&&(p.Skills??[]).Concat(p.Languages??[]).Concat(p.OperatingSystems??[]).Concat(p.Interests??[]).All(s=>s is not null&&s.Length<=60&&!s.Any(char.IsControl))&&
         ValidImageData(p.AvatarData,512_000)&&ValidImageData(p.BannerData,1_400_000);
     private static bool ValidImageData(string? value,int max)
@@ -956,27 +936,64 @@ internal static class CommunityEndpoints
         var header=value[..comma];var encoded=value[(comma+1)..];var bytes=new byte[(encoded.Length*3)/4];
         if(!Convert.TryFromBase64String(encoded,bytes,out var written))return false;
         var data=bytes.AsSpan(0,written);
-        return header switch
+        (int Width,int Height)? dimensions=null;
+        if(header=="data:image/png;base64"&&TryPngDimensions(data,out var pngWidth,out var pngHeight))dimensions=(pngWidth,pngHeight);
+        else if(header=="data:image/jpeg;base64"&&TryJpegDimensions(data,out var jpegWidth,out var jpegHeight))dimensions=(jpegWidth,jpegHeight);
+        else if(header=="data:image/webp;base64"&&TryWebpDimensions(data,out var webpWidth,out var webpHeight))dimensions=(webpWidth,webpHeight);
+        if(dimensions is not { Width: >0 and <=4096, Height: >0 and <=4096 } imageSize||(long)imageSize.Width*imageSize.Height>8_388_608)return false;
+        try
         {
-            "data:image/png;base64"=>data.Length>=8&&data[..8].SequenceEqual(new byte[]{137,80,78,71,13,10,26,10}),
-            "data:image/jpeg;base64"=>data.Length>=3&&data[0]==255&&data[1]==216&&data[2]==255,
-            "data:image/webp;base64"=>data.Length>=12&&data[..4].SequenceEqual("RIFF"u8)&&data[8..12].SequenceEqual("WEBP"u8),
-            _=>false
-        };
+            using var bitmap=SKBitmap.Decode(data.ToArray());
+            return bitmap is not null&&bitmap.Width==imageSize.Width&&bitmap.Height==imageSize.Height;
+        }
+        catch(Exception ex) when(ex is ArgumentException or InvalidOperationException){return false;}
+    }
+    private static bool TryPngDimensions(ReadOnlySpan<byte> data,out int width,out int height)
+    {
+        width=height=0;
+        if(data.Length<24||!data[..8].SequenceEqual(new byte[]{137,80,78,71,13,10,26,10})||!data[8..12].SequenceEqual(new byte[]{0,0,0,13})||!data[12..16].SequenceEqual("IHDR"u8))return false;
+        var w=System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data[16..20]);var h=System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(data[20..24]);
+        if(w>int.MaxValue||h>int.MaxValue)return false;width=(int)w;height=(int)h;return true;
+    }
+    private static bool TryJpegDimensions(ReadOnlySpan<byte> data,out int width,out int height)
+    {
+        width=height=0;if(data.Length<4||data[0]!=0xff||data[1]!=0xd8)return false;var i=2;
+        while(i<data.Length)
+        {
+            while(i<data.Length&&data[i]!=0xff)i++;while(i<data.Length&&data[i]==0xff)i++;if(i>=data.Length)return false;
+            var marker=data[i++];if(marker is 0xd8 or 0xd9||marker is >=0xd0 and <=0xd7||marker==0x01)continue;
+            if(i+2>data.Length)return false;var length=(data[i]<<8)|data[i+1];if(length<2||length>data.Length-i)return false;
+            if(marker is 0xc0 or 0xc1 or 0xc2 or 0xc3 or 0xc5 or 0xc6 or 0xc7 or 0xc9 or 0xca or 0xcb or 0xcd or 0xce or 0xcf)
+            {if(length<7)return false;height=(data[i+3]<<8)|data[i+4];width=(data[i+5]<<8)|data[i+6];return true;}
+            if(marker==0xda)return false;i+=length;
+        }
+        return false;
+    }
+    private static bool TryWebpDimensions(ReadOnlySpan<byte> data,out int width,out int height)
+    {
+        width=height=0;if(data.Length<30||!data[..4].SequenceEqual("RIFF"u8)||!data[8..12].SequenceEqual("WEBP"u8))return false;
+        var chunk=data[12..16];
+        if(chunk.SequenceEqual("VP8X"u8))
+        {width=1+data[24]+(data[25]<<8)+(data[26]<<16);height=1+data[27]+(data[28]<<8)+(data[29]<<16);return true;}
+        if(chunk.SequenceEqual("VP8L"u8)&&data.Length>=25&&data[20]==0x2f)
+        {width=1+data[21]+((data[22]&0x3f)<<8);height=1+(data[22]>>6)+(data[23]<<2)+((data[24]&0x0f)<<10);return true;}
+        if(chunk.SequenceEqual("VP8 "u8)&&data.Length>=30&&data[23]==0x9d&&data[24]==0x01&&data[25]==0x2a)
+        {width=(data[26]|(data[27]<<8))&0x3fff;height=(data[28]|(data[29]<<8))&0x3fff;return true;}
+        return false;
     }
     private static bool OptionalLength(string? value,int max)=>value is null||value.Length<=max;
     private static bool ValidRoadmap(RoadmapWriteRequest r)=>r.Title?.Trim().Length is >=3 and <=140&&r.Description?.Trim().Length is >=1 and <=2000&&r.Category?.Trim().Length is >=2 and <=50&&new[]{"Planned","In Development","Testing","Released"}.Contains(r.Status,StringComparer.Ordinal)&&new[]{"Low","Normal","High"}.Contains(r.Priority,StringComparer.Ordinal);
-    private static bool ValidRelease(ReleaseWriteRequest r)=>r.Version?.Trim().Length is >=1 and <=40&&new[]{"Stable","Beta","Experimental"}.Contains(r.Channel,StringComparer.Ordinal)&&r.Title?.Trim().Length is >=3 and <=140&&r.Notes?.Trim().Length is >=1 and <=8000&&SafeReleaseUrl(r.DownloadUrl)&&r.Sha256 is not null&&System.Text.RegularExpressions.Regex.IsMatch(r.Sha256,"^[A-Fa-f0-9]{64}$")&&r.SizeBytes is >0 and <=4294967296&&r.MinOs?.Trim().Length is >=1 and <=80;
+    private static bool ValidRelease(ReleaseWriteRequest r)=>r.Version?.Trim().Length is >=1 and <=40&&new[]{"Stable","Beta","Alpha","Experimental"}.Contains(r.Channel,StringComparer.Ordinal)&&r.Title?.Trim().Length is >=3 and <=140&&r.Notes?.Trim().Length is >=1 and <=8000&&SafeReleaseUrl(r.DownloadUrl)&&r.Sha256 is not null&&System.Text.RegularExpressions.Regex.IsMatch(r.Sha256,"^[A-Fa-f0-9]{64}$")&&r.SizeBytes is >0 and <=4294967296&&r.MinOs?.Trim().Length is >=1 and <=80;
     private static bool ValidIncident(StatusIncidentRequest r)=>new[]{"Website","Authentication","API","Community","Database","Email Service","Downloads","Platform"}.Contains(r.Component,StringComparer.Ordinal)&&new[]{"Operational","Degraded","Maintenance","Outage"}.Contains(r.Status,StringComparer.Ordinal)&&r.Title?.Trim().Length is >=3 and <=140&&r.Message?.Trim().Length is >=1 and <=2000&&(r.StartsAt is null||r.EndsAt is null||r.EndsAt>r.StartsAt);
     private static bool SafeReleaseUrl(string? value)=>value is not null&&((Uri.TryCreate(value,UriKind.Absolute,out var u)&&u.Scheme=="https"&&string.IsNullOrEmpty(u.UserInfo))||(value.StartsWith("/download/",StringComparison.Ordinal)&&!value.Contains("..")&&!value.Contains('\\')));
     private static async Task Audit(NpgsqlDataSource db,Guid actor,string target,string action,string reason,CancellationToken ct){await using var cmd=db.CreateCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,$2,$3)");cmd.Parameters.AddWithValue(actor);cmd.Parameters.AddWithValue(action);cmd.Parameters.AddWithValue($"{target} · {reason}");await cmd.ExecuteNonQueryAsync(ct);}
     private static string? Clean(string? value)=>string.IsNullOrWhiteSpace(value)?null:value.Trim();
     private static string Reason(string? reason)=>string.IsNullOrWhiteSpace(reason)?"Community policy enforcement":reason.Trim()[..Math.Min(500,reason.Trim().Length)];
-    private static int LevelForXp(long xp)=>1+(int)(Math.Max(0,xp)/100);
-    private static string RankForLevel(int level)=>level switch{<=9=>"Recruit",<=19=>"Operator",<=29=>"Analyst",<=39=>"Specialist",<=49=>"Ghost",<=74=>"Elite",<=99=>"Phantom",_=>"Legend"};
-    private static int Rank(string role)=>RoleHierarchy.Rank(role);
+    private static int ChannelRoleRank(string role)=>role switch { "Analyst"=>300,_=>RoleHierarchy.Rank(role) };
     private static bool IsOwner(Guid accountId,string role,Guid? ownerAccountId)=>ownerAccountId==accountId&&role=="Owner";
     private static string EffectiveRole(Guid accountId,string role,Guid? ownerAccountId)=>role=="Owner"&&!IsOwner(accountId,role,ownerAccountId)?"Member":role;
+    private static Task<bool> HasPermission(NpgsqlDataSource db,Guid accountId,string role,Guid? ownerAccountId,PlatformPermission permission,CancellationToken ct)=>
+        RolePermissions.HasAsync(db,EffectiveRole(accountId,role,ownerAccountId),permission,IsOwner(accountId,role,ownerAccountId),ct);
     private static async Task AddSupportNotificationAsync(NpgsqlConnection connection,NpgsqlTransaction transaction,Guid recipient,long ticket,string eventKey,string summary,CancellationToken ct)
     {
         await using var cmd=connection.CreateCommand();cmd.Transaction=transaction;cmd.CommandText="INSERT INTO astatradon.support_notifications(account,ticket,event_key,summary) VALUES($1,$2,$3,$4) ON CONFLICT(account,event_key) DO NOTHING";
@@ -984,7 +1001,7 @@ internal static class CommunityEndpoints
     }
     private static async Task NotifySupportStaffAsync(NpgsqlConnection connection,NpgsqlTransaction transaction,long ticket,Guid sender,string eventKey,string summary,CancellationToken ct)
     {
-        await using var cmd=connection.CreateCommand();cmd.Transaction=transaction;cmd.CommandText="INSERT INTO astatradon.support_notifications(account,ticket,event_key,summary) SELECT id,$1,$2,$3 FROM astatradon.accounts WHERE role IN ('Owner','Admin','Moderator') AND confirmed AND deleted_at IS NULL AND id<>$4 ON CONFLICT(account,event_key) DO NOTHING";
+        await using var cmd=connection.CreateCommand();cmd.Transaction=transaction;cmd.CommandText="INSERT INTO astatradon.support_notifications(account,ticket,event_key,summary) SELECT a.id,$1,$2,$3 FROM astatradon.accounts a JOIN astatradon.platform_roles r ON r.role_key=a.role WHERE 'ManageSupport'=ANY(r.permissions) AND a.confirmed AND a.deleted_at IS NULL AND a.id<>$4 ON CONFLICT(account,event_key) DO NOTHING";
         cmd.Parameters.AddWithValue(ticket);cmd.Parameters.AddWithValue(eventKey);cmd.Parameters.AddWithValue(summary);cmd.Parameters.AddWithValue(sender);await cmd.ExecuteNonQueryAsync(ct);
     }
     private static byte[] Digest(string token)=>SHA256.HashData(Encoding.UTF8.GetBytes(token));
@@ -993,15 +1010,36 @@ internal static class CommunityEndpoints
         var header=ctx.Request.Headers.Authorization.ToString();if(!header.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||header.Length!=50)return null;
         await using var cmd=db.CreateCommand("SELECT a.id,a.name,a.role FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))");cmd.Parameters.AddWithValue(Digest(header[7..]));await using var rd=await cmd.ExecuteReaderAsync(ct);return await rd.ReadAsync(ct)?(rd.GetGuid(0),rd.GetString(1),rd.GetString(2)):null;
     }
-    private static async Task<bool> CanRead(NpgsqlDataSource db,string channel,string role,CancellationToken ct)
-    {await using var cmd=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.chat_channels WHERE slug=$1 AND array_position($2::text[],access_role) IS NOT NULL)");cmd.Parameters.AddWithValue(channel);cmd.Parameters.AddWithValue(Roles.Where(r=>Rank(r)<=Rank(role)).ToArray());return (bool)(await cmd.ExecuteScalarAsync(ct)??false);}
+    private static async Task<bool> CanRead(NpgsqlDataSource db,string channel,Guid accountId,string role,CancellationToken ct)
+    {
+        var rank=await ChannelRankAsync(db,accountId,role,ct);
+        await using var cmd=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.chat_channels WHERE slug=$1 AND array_position($2::text[],access_role) IS NOT NULL)");
+        cmd.Parameters.AddWithValue(channel);cmd.Parameters.AddWithValue(Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray());
+        return (bool)(await cmd.ExecuteScalarAsync(ct)??false);
+    }
+    private static async Task<int> ChannelRankAsync(NpgsqlDataSource db,Guid accountId,string role,CancellationToken ct)
+    {
+        var rank=await RoleHierarchy.RankAsync(db,role,ct);
+        await using var status=db.CreateCommand("SELECT professional_status FROM astatradon.accounts WHERE id=$1");
+        status.Parameters.AddWithValue(accountId);
+        if(await status.ExecuteScalarAsync(ct) is string professionalStatus && professionalStatus=="Analyst")
+            rank=Math.Max(rank,300);
+        return rank;
+    }
+    private static async Task<bool> IsProfessionalStatusAsync(NpgsqlDataSource db,Guid accountId,string statusKey,CancellationToken ct)
+    {
+        await using var command=db.CreateCommand("SELECT professional_status=$2 FROM astatradon.accounts WHERE id=$1");
+        command.Parameters.AddWithValue(accountId);command.Parameters.AddWithValue(statusKey);
+        return await command.ExecuteScalarAsync(ct) is true;
+    }
 }
 internal sealed record MessageRequest(string? Body,long? ReplyTo=null);
 internal sealed record PinRequest(bool Pinned);
+internal sealed record MessageReactionRequest(string Emoji);
 internal sealed record ReportRequest(string? Reason);
 internal sealed record NewsRequest(string? Title,string? Summary,string? Body,string Category,string? ImageUrl,string? AppVersion,bool Pinned=false);
 internal sealed record ChannelPolicyRequest(string? PostMode,string[]? AllowedRoles);
-internal sealed record ProfileUpdateRequest(string? DisplayName,string? About,string? Specialization,string[]? Skills,string[]? Languages,string[]? OperatingSystems,string[]? Interests,string? GitHubUrl,string? Experience,string? AvatarData,Dictionary<string,bool>? Visibility,string? BannerData=null);
+internal sealed record ProfileUpdateRequest(string? DisplayName,string? About,string? Specialization,string[]? Skills,string[]? Languages,string[]? OperatingSystems,string[]? Interests,string? GitHubUrl,string? Experience,string? AvatarData,Dictionary<string,bool>? Visibility,string? BannerData=null,string[]? FeaturedAchievements=null,string[]? CustomLinks=null);
 internal sealed record SupportTicketRequest(string Category,string? Subject,string? Body);
 internal sealed record SupportMessageRequest(string? Body);
 internal sealed record SupportAttachmentRequest(string? FileName,string? ContentBase64);

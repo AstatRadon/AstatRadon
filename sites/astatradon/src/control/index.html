@@ -102,7 +102,7 @@
         </section>
         <section id="view-achievements" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / AUDITED AWARDS</p><h1>Achievements</h1><p>Назначение Early Access или Bug Hunter с обязательным основанием и записью в Audit Logs.</p></div></div>
-          <form id="achievement-form" class="panel settings-form"><label>UUID аккаунта<input name="target" maxlength="36" required></label><label>Награда<select name="code"><option value="early_access">Early Access</option><option value="bug_hunter">Bug Hunter</option></select></label><label>Основание<textarea name="reason" maxlength="500" minlength="3" required></textarea></label><button class="button primary">Выдать награду</button></form>
+          <form id="achievement-form" class="panel settings-form"><label>UUID аккаунта<input name="target" type="text" autocomplete="off" required maxlength="36" pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" title="Введите UUID аккаунта в формате 00000000-0000-0000-0000-000000000000"></label><label>Награда<select name="code"><option value="early_access">Early Access</option><option value="bug_hunter">Bug Hunter</option></select></label><label>Основание<textarea name="reason" maxlength="500" minlength="3" required></textarea></label><button class="button primary">Выдать награду</button></form>
         </section>
         <section id="view-roadmap" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / PUBLIC ROADMAP</p><h1>Roadmap</h1><p>Изменения сразу используют общий публичный API и отражаются на сайте.</p></div><button id="roadmap-new" class="button primary">Новый пункт</button></div>

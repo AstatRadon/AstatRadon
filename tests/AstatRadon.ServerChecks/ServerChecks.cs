@@ -1,8 +1,9 @@
 using System.Net;
 using System.Text.Json;
-using AstatRadon.Server;
 using AstatRadon.Core.Models;
 using AstatRadon.Infrastructure.Networking;
+using AstatRadon.Server;
+using AstatRadon.Server.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -10,7 +11,135 @@ internal static class ServerChecks
 {
     private static async Task Main()
     {
-        CheckKevCatalog();
+        var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
+        if (TotpService.ToBase32(vectorSecret) != "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" ||
+            TotpService.CodeFor(vectorSecret, 1) != "287082" ||
+            TotpService.FindMatchingStep(vectorSecret, "287082", DateTimeOffset.FromUnixTimeSeconds(59)) != 1 ||
+            TotpService.FindMatchingStep(vectorSecret, "00000x", DateTimeOffset.FromUnixTimeSeconds(59)) is not null)
+            throw new InvalidOperationException("RFC 6238 TOTP verification failed");
+        Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
+        var builtInRolePermissions = new Dictionary<string, HashSet<PlatformPermission>>(StringComparer.Ordinal)
+        {
+            ["Owner"] = Enum.GetValues<PlatformPermission>().ToHashSet(),
+            ["CoOwner"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.PublishNews, PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
+                PlatformPermission.ManageAcademy, PlatformPermission.ManageSecurity, PlatformPermission.ManageProfessionalStatuses],
+            ["SuperAdministrator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.PublishNews, PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
+                PlatformPermission.ManageAcademy, PlatformPermission.ManageProfessionalStatuses],
+            ["Admin"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.ManageSupport],
+            ["Administrator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
+                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
+                PlatformPermission.ManageSupport],
+            ["SecurityOfficer"] = [PlatformPermission.ViewAuditLogs, PlatformPermission.ManageSecurity],
+            ["SeniorModerator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers],
+            ["Moderator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageSupport],
+            ["SupportLead"] = [PlatformPermission.ManageSupport, PlatformPermission.ManageUsers],
+            ["CommunityManager"] = [PlatformPermission.ManageCommunitySettings, PlatformPermission.ModerateCommunity],
+            ["ContentManager"] = [PlatformPermission.ManageContent, PlatformPermission.PublishNews],
+            ["AcademyManager"] = [PlatformPermission.ManageAcademy],
+            ["Auditor"] = [PlatformPermission.ViewAuditLogs],
+            ["SupportAgent"] = [PlatformPermission.ManageSupport],
+            ["Instructor"] = [PlatformPermission.ManageAcademy],
+            ["JuniorModerator"] = [PlatformPermission.ModerateCommunity],
+            ["Analyst"] = [],
+            ["Member"] = [],
+            ["Guest"] = []
+        };
+        foreach (var (role, permissions) in builtInRolePermissions)
+        foreach (var permission in Enum.GetValues<PlatformPermission>())
+        {
+            if (RolePermissions.Has(role, permission, isConfiguredOwner: role == "Owner") != permissions.Contains(permission) ||
+                (role == "Owner" && RolePermissions.Has(role, permission, isConfiguredOwner: false)))
+                throw new InvalidOperationException($"Built-in role permission policy is inconsistent for {role}/{permission}.");
+        }
+        Console.WriteLine("PASS the full built-in role permission matrix matches the seeded catalog and Owner identity is verified");
+        if (AstatRankProgression.LevelForXp(-1) != 1 ||
+            AstatRankProgression.LevelForXp(99) != 1 ||
+            AstatRankProgression.LevelForXp(100) != 2 ||
+            AstatRankProgression.LevelForXp(224) != 2 ||
+            AstatRankProgression.LevelForXp(225) != 3 ||
+            AstatRankProgression.XpToNextLevel(0) != 100 ||
+            AstatRankProgression.XpToNextLevel(99) != 1 ||
+            AstatRankProgression.XpToNextLevel(100) != 125 ||
+            AstatRankProgression.XpToNextLevel(225) != 150)
+            throw new InvalidOperationException("Nonlinear XP level thresholds are inconsistent.");
+        var ranks = new[] { "Recruit", "Intern", "Operator", "Researcher", "Analyst", "SeniorAnalyst", "Specialist", "Expert", "LeadExpert", "Master", "EliteSpecialist", "Legend" };
+        for (var index = 0; index < ranks.Length; index++)
+        {
+            var level = index switch { 0 => 1, 1 => 5, 2 => 10, 3 => 15, 4 => 20, 5 => 30, 6 => 40, 7 => 50, 8 => 60, 9 => 70, 10 => 80, _ => 90 };
+            if (AstatRankProgression.RankForLevel(level) != ranks[index])
+                throw new InvalidOperationException($"Rank mapping for level {level} is inconsistent.");
+        }
+        Console.WriteLine("PASS nonlinear XP thresholds and all twelve ASTAT ranks");
+        try
+        {
+            _ = TotpService.Protect(vectorSecret, null);
+            throw new InvalidOperationException("TOTP secret protection succeeded without a configured key");
+        }
+        catch (InvalidOperationException error) when (error.Message.Contains("not configured", StringComparison.Ordinal)) { }
+        Console.WriteLine("PASS TOTP secret protection fails closed without server key");
+        var encryptionKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        var encryptedSecret = TotpService.Protect(vectorSecret, encryptionKey);
+        var decryptedSecret = TotpService.Unprotect(encryptedSecret, encryptionKey);
+        if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(vectorSecret, decryptedSecret))
+            throw new InvalidOperationException("TOTP secret encryption round-trip failed");
+        encryptedSecret[12] ^= 0xff;
+        try
+        {
+            _ = TotpService.Unprotect(encryptedSecret, encryptionKey);
+            throw new InvalidOperationException("Tampered TOTP ciphertext was accepted");
+        }
+        catch (System.Security.Cryptography.CryptographicException) { }
+        Console.WriteLine("PASS AES-GCM TOTP secret protection");
+
+        using (var kevCatalog = JsonDocument.Parse("""
+        {"vulnerabilities":[
+          {"cveID":"CVE-2025-0001","vendorProject":"Acme","product":"Portal","vulnerabilityName":"Portal injection","dateAdded":"2025-01-03","shortDescription":"Acme portal flaw","dueDate":"2025-01-10","knownRansomwareCampaignUse":"Unknown"},
+          {"cveID":"CVE-2025-0002","vendorProject":"Other","product":"Agent","vulnerabilityName":"Agent issue","dateAdded":"2025-01-02","shortDescription":"Other vendor issue","dueDate":"2025-01-09","knownRansomwareCampaignUse":"Known"}
+        ]}
+        """))
+        {
+            var normalizedKev = KnownExploitedVulnerabilities.NormalizeCatalog(kevCatalog.RootElement);
+            var allKev = KnownExploitedVulnerabilities.Filter(normalizedKev, "", DateTimeOffset.UnixEpoch);
+            var filteredKev = KnownExploitedVulnerabilities.Filter(normalizedKev, "ACME", DateTimeOffset.UnixEpoch);
+            if (allKev.GetProperty("results").GetArrayLength() != 2 ||
+                allKev.GetProperty("results")[0].GetProperty("id").GetString() != "CVE-2025-0001" ||
+                filteredKev.GetProperty("results").GetArrayLength() != 1 ||
+                filteredKev.GetProperty("results")[0].GetProperty("source").GetString() != "CISA KEV")
+                throw new InvalidOperationException("CISA KEV catalog filtering or ordering failed.");
+        }
+        Console.WriteLine("PASS CISA KEV cached-catalog projection and query filtering");
+
+        using var challengeHttp = new HttpClient(new StaticResponseHandler(
+            new HttpResponseMessage(HttpStatusCode.Unauthorized)
+            {
+                Content = new StringContent("{\"code\":\"totp_required\",\"message\":\"Введите код второго фактора.\"}", System.Text.Encoding.UTF8, "application/json")
+            }));
+        var challengeClient = new AccountClient(challengeHttp);
+        challengeClient.Configure("https://localhost/");
+        try
+        {
+            await challengeClient.LoginAsync(new LoginRequest("mfa@example.test", "password"));
+            throw new InvalidOperationException("MFA challenge response was treated as a successful login");
+        }
+        catch (AccountApiException error) when (error.StatusCode == HttpStatusCode.Unauthorized && error.Message == "Введите код второго фактора.") { }
+        if (challengeClient.Session is not null) throw new InvalidOperationException("MFA challenge unexpectedly created a client session");
+        Console.WriteLine("PASS API client exposes MFA login challenge and stays signed out");
+
+        foreach (var (status, expectedMessage) in new[]
+        {
+            (HttpStatusCode.BadGateway, "Шлюз не получил корректный ответ от API"),
+            (HttpStatusCode.ServiceUnavailable, "API временно недоступен"),
+            (HttpStatusCode.GatewayTimeout, "API не ответил вовремя"),
+            (HttpStatusCode.InternalServerError, "На сервере произошла ошибка")
+        })
+            await AssertPublicApiFailure(status, expectedMessage);
+
         await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(
             builder => builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory)).UseSetting("ConnectionStrings:Accounts", ""));
         using var http = host.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
@@ -19,37 +148,21 @@ internal static class ServerChecks
             throw new InvalidOperationException($"Health returned {health.StatusCode}");
         Console.WriteLine("PASS health returns 503 without database");
 
+        using var reactionUnavailable = await http.PostAsync("/community/messages/1/reactions",
+            new StringContent("{\"emoji\":\"👍\"}", System.Text.Encoding.UTF8, "application/json"));
+        if (reactionUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new InvalidOperationException($"Nexus reaction mutation without a database returned {reactionUnavailable.StatusCode}");
+        Console.WriteLine("PASS Nexus reaction mutation fails closed when the database is unavailable");
+
         var client = new AccountClient(http);
         client.Configure(http.BaseAddress!.AbsoluteUri);
         var registration = new RegisterRequest("check_user", "check@example.test", "Example-Only-92!", true);
         await Expect(HttpStatusCode.BadRequest, () => client.RegisterAsync(registration with { AcceptedTerms = false }));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.RegisterAsync(registration));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.LoginAsync(new LoginRequest(registration.Email, registration.Password)));
+        await Expect(HttpStatusCode.ServiceUnavailable, () => client.RequestResetAsync(registration.Email));
         if (client.Session is not null) throw new InvalidOperationException("Unexpected session");
         Console.WriteLine("PASS rejected login leaves client signed out");
-    }
-
-
-    private static void CheckKevCatalog()
-    {
-        using var fixture = JsonDocument.Parse("""
-            {"vulnerabilities":[
-              {"cveID":"CVE-2025-0001","vendorProject":"Acme","product":"Widget","vulnerabilityName":"Older issue","dateAdded":"2025-01-02","shortDescription":"Old entry"},
-              {"cveID":"CVE-2025-0002","vendorProject":"Other","product":"Acme Suite","vulnerabilityName":"Newer issue","dateAdded":"2025-02-03","shortDescription":"New entry"}
-            ]}
-            """);
-        var catalog = KnownExploitedVulnerabilities.NormalizeCatalog(fixture.RootElement);
-        var filtered = KnownExploitedVulnerabilities.Filter(catalog, "acme", DateTimeOffset.UtcNow);
-        var results = filtered.GetProperty("results");
-        if (results.GetArrayLength() != 2 || results[0].GetProperty("id").GetString() != "CVE-2025-0002" ||
-            results[1].GetProperty("source").GetString() != "CISA KEV")
-            throw new InvalidOperationException("CISA KEV catalog filtering or newest-first ordering failed.");
-
-        var narrowed = KnownExploitedVulnerabilities.Filter(catalog, "older", DateTimeOffset.UtcNow)
-            .GetProperty("results");
-        if (narrowed.GetArrayLength() != 1 || narrowed[0].GetProperty("id").GetString() != "CVE-2025-0001")
-            throw new InvalidOperationException("CISA KEV catalog query filtering failed.");
-        Console.WriteLine("PASS CISA KEV normalized catalog query filtering and ordering");
     }
 
     private static async Task Expect(HttpStatusCode expected, Func<Task> action)
@@ -61,6 +174,31 @@ internal static class ServerChecks
             return;
         }
         throw new InvalidOperationException($"Expected {expected}");
+    }
+
+    private static async Task AssertPublicApiFailure(HttpStatusCode status, string expectedMessage)
+    {
+        using var http = new HttpClient(new StaticResponseHandler(
+            new HttpResponseMessage(status) { Content = new StringContent("upstream failure") }));
+        var client = new AccountClient(http);
+        client.Configure("https://localhost/");
+        try
+        {
+            await client.GetPublicAsync<JsonElement>("status/health");
+        }
+        catch (AccountApiException error) when (error.StatusCode == status &&
+            error.Message.Contains(expectedMessage, StringComparison.Ordinal) &&
+            !error.Message.Contains("Проверьте введённые данные", StringComparison.Ordinal))
+        {
+            Console.WriteLine($"PASS HTTP {(int)status} is reported as a server-side availability error");
+            return;
+        }
+        throw new InvalidOperationException($"HTTP {(int)status} was not explained as a server-side availability error.");
+    }
+
+    private sealed class StaticResponseHandler(HttpResponseMessage response) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(response);
     }
 }
 

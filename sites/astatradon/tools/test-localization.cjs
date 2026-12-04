@@ -73,6 +73,15 @@ assert.match(achievementsClient, /window\.astatText\?\.\(item\.rarity\)/, 'achie
 const profileClient = fs.readFileSync(path.join(root, 'src/profile/profile.js'), 'utf8');
 assert.match(profileClient, /window\.astatRole\?\.\(p\.role\)/, 'public profile role labels should use the shared locale');
 assert.match(profileClient, /window\.astatText\?\.\(p\.rank\)/, 'public profile rank labels should use the shared locale');
+const workspaceClient = fs.readFileSync(path.join(root, 'src/workspace/workspace.js'), 'utf8');
+assert.match(workspaceClient, /'API Required':'Требуется API'/, 'workspace catalog should localize API-gated tool status');
+assert.match(workspaceClient, /'Coming Soon':'Скоро'/, 'workspace catalog should localize unavailable tool status');
+assert.match(workspaceClient, /b\.textContent=availabilityLabel\(status\)/, 'workspace catalog should render localized status while preserving the availability key');
+const intelligenceMap = fs.readFileSync(path.join(root, 'src/intelligence/map.js'), 'utf8');
+assert.match(intelligenceMap, /'Требуется API'/, 'threat map should localize provider API requirements');
+const homepage = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
+assert.match(homepage, /ПУБЛИЧНЫЕ ИСТОЧНИКИ · ЗАГРУЗКА/, 'threat map preview should localize its loading label');
+assert.match(homepage, /для URLhaus и ThreatFox необходимы серверные API-ключи/i, 'homepage should explain API-key requirements in Russian');
 assert.equal(document.title, 'Центр управления ASTAT');
 const dynamicText = { nodeType: 3, nodeValue: 'Users', parentElement: { tagName: 'H2' } };
 observeMutations([{ type: 'childList', addedNodes: [dynamicText] }]);

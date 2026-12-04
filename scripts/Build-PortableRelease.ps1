@@ -14,7 +14,8 @@ New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe'
 Get-ChildItem -LiteralPath (Join-Path $startupRoot 'probe') | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse
 $launcher=Join-Path $startupRoot "releases/$LauncherVersion"
 Get-ChildItem -LiteralPath $launcher -File | Where-Object Extension -ne '.pdb' | Copy-Item -Destination $package
-# Keep symbols in local build outputs, never in the distributed package.
+# Portable clients do not need diagnostic symbols. Keep them in the source/build
+# directories for local debugging, but do not distribute them in either component.
 Get-ChildItem -LiteralPath $package -File -Recurse -Filter '*.pdb' | Remove-Item -Force
 $manifest=foreach($part in 'desktop') {
     $base=Join-Path $package "artifacts/owner-profile/$part"
@@ -41,14 +42,15 @@ $manifest | Set-Content -LiteralPath $manifestPath -Encoding utf8
 @"
 AstatRadon $Version · Intelligence Desktop
 
+Windows 10 version 1809 or later, x64. The .NET runtime is included in this package.
+
 1. Распакуйте весь архив в отдельную папку, например C:\Apps\AstatRadon.
 2. Откройте AstatRadon.exe. Он запустит заставку, затем ASTAT Gateway.
 3. Войдите в подтверждённый аккаунт. Вход, профиль, новости и Nexus доступны в нативном WinUI приложении.
 4. Локальные инструменты Arsenal доступны без входа; сетевые функции показывают статус подключения.
 
 Ваши локальные данные находятся в профиле Windows и не входят в архив.
-Для синхронизации профиля, новостей и Community требуется подключение к Интернету. Настольный пакет использует
-настроенный HTTPS API и не содержит локальный сервер или PostgreSQL. Внешние источники и инструменты
+Для синхронизации профиля, новостей и Community требуется подключение к Интернету. Внешние источники и инструменты
 без подключённого поставщика явно обозначены в каталоге.
 
 Чтобы обновиться, распакуйте новый архив в отдельную папку и запустите AstatRadon.exe.

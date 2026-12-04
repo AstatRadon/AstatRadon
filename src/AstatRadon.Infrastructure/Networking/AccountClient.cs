@@ -4,6 +4,9 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Runtime.Versioning;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -54,32 +57,26 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		using HttpResponseMessage response = await PostAsync("auth/login", request with
 		{
 			DeviceId = deviceId,
-			DeviceName = deviceName
+			DeviceName = deviceName,
+			OperatingSystem = Environment.OSVersion.VersionString,
+			AppVersion = typeof(AccountClient).Assembly.GetName().Version?.ToString(3) ?? "dev"
 		}, ct);
 		Session = (await response.Content.ReadFromJsonAsync<SessionResponse>(ct)) ?? throw new InvalidOperationException("Некорректный ответ сервера.");
 	}
 
 	public async Task RefreshAsync(CancellationToken ct = default(CancellationToken))
 	{
-		SessionResponse? session = Session;
-		if (session is null)
+		if (Session is not { } session)
 		{
 			return;
 		}
 		using HttpResponseMessage response = await PostAsync("auth/refresh", new TokenRequest(session.RefreshToken), ct);
-		SessionResponse? refreshedSession = await response.Content.ReadFromJsonAsync<SessionResponse>(ct);
-		if (refreshedSession is null)
-		{
-			Session = null;
-			throw new InvalidOperationException("Некорректный ответ сервера при обновлении сессии.");
-		}
-		Session = refreshedSession;
+		Session = await response.Content.ReadFromJsonAsync<SessionResponse>(ct) ?? throw new InvalidOperationException("Некорректный ответ сервера.");
 	}
 
 	public async Task LogoutAsync(CancellationToken ct = default(CancellationToken))
 	{
-		SessionResponse? session = Session;
-		if (session is null)
+		if (Session is not { } session)
 		{
 			return;
 		}
@@ -107,6 +104,79 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/sessions", null, ct);
 		return (await response.Content.ReadFromJsonAsync<List<SessionInfo>>(ct)) ?? new List<SessionInfo>();
+	}
+
+	public async Task<LoginHistoryResponse> LoginHistoryAsync(CancellationToken ct = default)
+	{
+		using var response = await AuthorizedAsync(HttpMethod.Get, "account/security/login-history", null, ct);
+		return await response.Content.ReadFromJsonAsync<LoginHistoryResponse>(ct) ?? new LoginHistoryResponse(0, []);
+	}
+
+	public async Task MarkLoginHistoryReadAsync(long id, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Put, $"account/security/login-history/{id}/read", JsonContent.Create(new { }), ct)) { }
+	}
+
+	[SupportedOSPlatform("windows")]
+	public async Task<Guid> EnrollTrustedDeviceAsync(DeviceTrustVault vault,string password,bool strictIp,CancellationToken ct=default)
+	{
+		ArgumentNullException.ThrowIfNull(vault);
+		var sid=await vault.CreateSidPseudonymAsync(ct);
+		var installId=await vault.GetInstallIdAsync(ct);
+		using var challengeResponse=await AuthorizedAsync(HttpMethod.Post,"account/device-trust/challenges/enroll",null,ct);
+		var challenge=await challengeResponse.Content.ReadFromJsonAsync<DeviceTrustChallenge>(ct)??throw new InvalidDataException("Пустой ответ проверки устройства.");
+		byte[] nonce=FromBase64Url(challenge.Challenge);
+		using var key=vault.CreateKeyPair();
+		try
+		{
+			var proof=Convert.ToBase64String(key.SignData(nonce,HashAlgorithmName.SHA256));
+			var request=new{challengeId=challenge.ChallengeId,password,publicKeySpki=Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()),signature=proof,name=deviceName,operatingSystem=Environment.OSVersion.VersionString,appVersion="0.5.0",strictIp,sidPseudonym=sid,installationId=installId};
+			using var response=await AuthorizedAsync(HttpMethod.Post,"account/device-trust/enroll",JsonContent.Create(request),ct);
+			var result=await response.Content.ReadFromJsonAsync<DeviceTrustEnrollment>(ct)??throw new InvalidDataException("Пустой ответ регистрации устройства.");
+			try{await vault.SaveAsync(result.DeviceId,result.TrustToken,key,sid,strictIp,ct);}
+			catch{try{using var revoke=await AuthorizedAsync(HttpMethod.Post,"account/device-trust/revoke",JsonContent.Create(new{deviceId=result.DeviceId,password}),ct);}catch{}throw;}
+			return result.DeviceId;
+		}
+		catch
+		{
+			vault.DeleteTemporaryKey(key);
+			throw;
+		}
+	}
+
+	[SupportedOSPlatform("windows")]
+	public async Task<SessionResponse> LoginTrustedDeviceAsync(DeviceTrustVault vault,string? totpCode=null,CancellationToken ct=default)
+	{
+		var credential=await vault.LoadAsync(ct)??throw new InvalidOperationException("Доверенное устройство не настроено.");
+		var installId=await vault.GetInstallIdAsync(ct);var currentSid=await vault.CreateSidPseudonymAsync(ct);
+		var challenge=await PostPublicAsync<DeviceTrustChallenge>("auth/device/challenge",new{deviceId=credential.DeviceId,trustToken=credential.TrustToken,sidPseudonym=currentSid,installationId=installId},ct);
+		byte[] nonce=FromBase64Url(challenge.Challenge);string canonical=challenge.ChallengeId.ToString("N")+":"+challenge.Challenge;
+		using var key=vault.OpenKey(credential);
+		try
+		{
+			var signature=Convert.ToBase64String(key.SignData(Encoding.UTF8.GetBytes(canonical),HashAlgorithmName.SHA256));
+			var result=await PostPublicAsync<DeviceTrustLoginResponse>("auth/device/login",new{challengeId=challenge.ChallengeId,deviceId=credential.DeviceId,trustToken=credential.TrustToken,signature,totpCode,sidPseudonym=currentSid,installationId=installId},ct);
+			var session=new SessionResponse(result.AccessToken,result.RefreshToken,result.ExpiresAt);Session=session;
+			await vault.SaveAsync(credential.DeviceId,result.TrustToken,key,currentSid,credential.StrictIp,ct);
+			return session;
+		}
+		finally{CryptographicOperations.ZeroMemory(nonce);}
+	}
+
+	public async Task<IReadOnlyList<TrustedDeviceInfo>> TrustedDevicesAsync(CancellationToken ct=default)
+	{
+		using var response=await AuthorizedAsync(HttpMethod.Get,"account/device-trust",null,ct);
+		return await response.Content.ReadFromJsonAsync<List<TrustedDeviceInfo>>(ct)??[];
+	}
+
+	public async Task RevokeTrustedDeviceAsync(Guid deviceId,string password,CancellationToken ct=default)
+	{
+		using(await AuthorizedAsync(HttpMethod.Post,"account/device-trust/revoke",JsonContent.Create(new{deviceId,password}),ct)){}
+	}
+
+	public async Task RevokeAllTrustedDevicesAsync(string password,CancellationToken ct=default)
+	{
+		using(await AuthorizedAsync(HttpMethod.Post,"account/device-trust/revoke-all",JsonContent.Create(new{password}),ct)){}
 	}
 
 	public async Task RenameAsync(string name, CancellationToken ct = default(CancellationToken))
@@ -161,7 +231,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	public async Task<ProfileResponse> ProfileAsync(CancellationToken ct = default(CancellationToken))
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/profile", null, ct);
-		return await response.Content.ReadFromJsonAsync<ProfileResponse>(ct) ?? throw new InvalidOperationException("Некорректный ответ сервера для профиля.");
+		return await response.Content.ReadFromJsonAsync<ProfileResponse>(ct) ?? throw new InvalidOperationException("Сервер вернул пустой профиль.");
 	}
 
 	public Task<HttpResponseMessage> SendAuthorizedAsync(HttpMethod method, string relativePath, HttpContent? content = null, CancellationToken ct = default)
@@ -241,6 +311,68 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<AdminUserInfo>>(ct)) ?? new List<AdminUserInfo>();
 	}
 
+	public async Task<JsonElement> AdminOverviewAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/overview", null, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> AdminAuditAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/audit", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetRoleCatalogAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/role-catalog", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetProfessionalStatusesAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/professional-statuses", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> SearchProfessionalStatusUsersAsync(string query, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/professional-statuses/users?query=" + Uri.EscapeDataString(query), null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task AssignProfessionalStatusAsync(Guid accountId, string status, string reason, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Put, $"account/admin/users/{accountId:D}/professional-status", JsonContent.Create(new { status, reason }), ct)) { }
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetProfessionalStatusHistoryAsync(Guid accountId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"account/admin/users/{accountId:D}/professional-status-history", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetRoleHistoryAsync(string roleKey, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/role-definitions/" + Uri.EscapeDataString(roleKey) + "/history", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task CreateRoleAsync(RoleDefinitionWriteRequest request, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/role-definitions", JsonContent.Create(request), ct)) { }
+	}
+
+	public async Task UpdateRoleAsync(string roleKey, RoleDefinitionWriteRequest request, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Put, "account/admin/role-definitions/" + Uri.EscapeDataString(roleKey), JsonContent.Create(request), ct)) { }
+	}
+
+	public async Task DeleteRoleAsync(string roleKey, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Delete, "account/admin/role-definitions/" + Uri.EscapeDataString(roleKey), null, ct)) { }
+	}
+
 	public async Task AssignRoleAsync(string userName, string role, CancellationToken ct = default(CancellationToken))
 	{
 		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/roles", JsonContent.Create(new AssignRoleRequest(userName, role)), ct))
@@ -251,7 +383,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	public async Task<AdminUserInfo> RenameManagedUserAsync(string userName, string newUserName, CancellationToken ct = default(CancellationToken))
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, "account/admin/profile/rename", JsonContent.Create(new AdminRenameRequest(userName, newUserName)), ct);
-		return await response.Content.ReadFromJsonAsync<AdminUserInfo>(ct) ?? throw new InvalidOperationException("Некорректный ответ сервера для профиля пользователя.");
+		return await response.Content.ReadFromJsonAsync<AdminUserInfo>(ct) ?? throw new InvalidOperationException("Сервер вернул пустой профиль пользователя.");
 	}
 
 	public async Task<AdminUserInfo> ModerateUserAsync(ModerationRequest request, CancellationToken ct = default(CancellationToken))
@@ -273,16 +405,15 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		{
 			Content = content
 		};
-		SessionResponse? session = Session;
-		if (session is null)
+		if (Session is not { } session)
 		{
 			throw new InvalidOperationException("Сначала войдите в аккаунт.");
 		}
 		if (session.ExpiresAt <= DateTimeOffset.UtcNow.AddSeconds(30.0))
 		{
 			await RefreshAsync(ct);
-			session = Session ?? throw new InvalidOperationException("Сессия завершилась во время обновления.");
 		}
+		session = Session ?? throw new InvalidOperationException("Сессия истекла. Войдите в аккаунт снова.");
 		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
 		HttpResponseMessage response = await client.SendAsync(request, completionOption, ct);
 		try
@@ -300,6 +431,13 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	private Uri CreateRequestUri(string path)
 	{
 		return new Uri(apiBaseAddress ?? throw new InvalidOperationException("Задайте HTTPS-адрес backend в настройках."), path);
+	}
+
+	private static byte[] FromBase64Url(string value)
+	{
+		string base64=value.Replace('-','+').Replace('_','/');
+		base64=base64.PadRight(base64.Length+(4-base64.Length%4)%4,'=');
+		return Convert.FromBase64String(base64);
 	}
 
 	private async Task<HttpResponseMessage> PostAsync<T>(string path, T body, CancellationToken ct)
@@ -325,12 +463,18 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		}
 		string message = response.StatusCode switch
 		{
+			HttpStatusCode.BadRequest => "Проверьте введённые данные.",
 			HttpStatusCode.Unauthorized => "Вход не выполнен. Проверьте данные и подтверждение почты.", 
 			HttpStatusCode.Forbidden => "Недостаточно прав для этого действия.", 
-		HttpStatusCode.NotFound => "Сервер вернул HTTP 404: маршрут API не найден. Проверьте адрес API в настройках; для AstatRadon используется https://astatradon.online/.",
+			HttpStatusCode.NotFound => "Сервер вернул HTTP 404: маршрут API не найден. Проверьте адрес API в настройках; для AstatRadon используется https://astatradon.online/.",
+			HttpStatusCode.Conflict => "Изменение конфликтует с текущими данными. Назначенную роль нельзя удалить, пока она используется аккаунтами.",
 			HttpStatusCode.TooManyRequests => "Слишком много запросов. Повторите позже.", 
-			HttpStatusCode.ServiceUnavailable => "Сервис временно недоступен или не настроен.", 
-			_ => "Не удалось выполнить запрос. Проверьте введённые данные.", 
+			HttpStatusCode.BadGateway => "Шлюз не получил корректный ответ от API (HTTP 502). Сервис временно недоступен; попробуйте позже.",
+			HttpStatusCode.ServiceUnavailable => "API временно недоступен (HTTP 503). Попробуйте позже.",
+			HttpStatusCode.GatewayTimeout => "API не ответил вовремя (HTTP 504). Попробуйте позже.",
+			HttpStatusCode.InternalServerError => "На сервере произошла ошибка (HTTP 500). Попробуйте позже.",
+			HttpStatusCode.RequestTimeout => "Сервер не получил ответ вовремя (HTTP 408). Повторите запрос позже.",
+			_ => $"Сервер вернул HTTP {(int)response.StatusCode}. Повторите запрос позже.",
 		};
 		if (response.StatusCode == HttpStatusCode.Locked)
 		{
@@ -346,6 +490,25 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 			{
 			}
 		}
+		else if (response.StatusCode == HttpStatusCode.Unauthorized)
+		{
+			try
+			{
+				using JsonDocument body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+				if (body.RootElement.TryGetProperty("code", out JsonElement code) && code.GetString() == "totp_required" &&
+				    body.RootElement.TryGetProperty("message", out JsonElement detail) && detail.ValueKind == JsonValueKind.String)
+					message = detail.GetString()!;
+			}
+			catch (JsonException) { }
+		}
 		throw new AccountApiException(response.StatusCode, message);
 	}
 }
+
+public sealed record DeviceTrustChallenge(Guid ChallengeId,string Challenge,int ExpiresInSeconds);
+public sealed record DeviceTrustEnrollment(Guid DeviceId,string TrustToken,int ExpiresInDays,bool StrictIp);
+public sealed record DeviceTrustLoginResponse(string AccessToken,string RefreshToken,DateTimeOffset ExpiresAt,string TrustToken,Guid DeviceId);
+public sealed record TrustedDeviceInfo(Guid DeviceId,string Name,string OperatingSystem,string AppVersion,DateTime CreatedAt,DateTime? LastUsedAt,string? LastIp,string? BoundIp,bool StrictIp,DateTime ExpiresAt,bool Revoked);
+public sealed record LoginHistoryResponse(int UnreadCount,IReadOnlyList<LoginHistoryItem> Items);
+public sealed record LoginHistoryItem(long Id,Guid SessionFamily,string LoginType,string DeviceName,string OperatingSystem,string AppVersion,string? IpAddress,DateTime CreatedAt,DateTime? ReadAt);
+public sealed record RoleDefinitionWriteRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[] Permissions,bool Assignable);

@@ -1,7 +1,6 @@
 const root = document.querySelector('#catalog');
 const status = document.querySelector('#catalogStatus');
-const colors = Object.freeze({ Common: '#94A3B8', Uncommon: '#22C55E', Rare: '#38BDF8', Epic: '#D3294B', Legendary: '#FBBF24', Mythic: '#A78BFA', Unique: '#FF5722' });
-const rarityLabels = Object.freeze({ Common: 'Обычное', Uncommon: 'Необычное', Rare: 'Редкое', Epic: 'Эпическое', Legendary: 'Легендарное', Mythic: 'Мифическое', Unique: 'Уникальное' });
+const colors = Object.freeze({ Common: '#94A3B8', Rare: '#38BDF8', Epic: '#D3294B', Legendary: '#FBBF24' });
 const marks = Object.freeze({
   first_trace: [
     ['circle', { cx: '40', cy: '40', r: '13' }],
@@ -60,25 +59,11 @@ function svgElement(name, attributes) {
   return node;
 }
 
-function generatedMark(code) {
-  let seed = 7;
-  for (const char of String(code || 'achievement')) seed = (Math.imul(seed, 31) + char.charCodeAt(0)) >>> 0;
-  const marksForCode = [];
-  for (let i = 0; i < 3; i++) {
-    const angle = (((seed >>> (i * 5)) % 360) * Math.PI) / 180;
-    const x = 40 + Math.cos(angle) * 21;
-    const y = 40 + Math.sin(angle) * 21;
-    marksForCode.push(['path', { d: `M40 40 L${x.toFixed(1)} ${y.toFixed(1)}` }]);
-    marksForCode.push(['circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: String(2 + ((seed >>> (i * 3)) % 3)), fill: '#191920' }]);
-  }
-  return marksForCode;
-}
-
 function badge(item) {
   const tile = document.createElement('article');
-  tile.className = `achievementBadge ${String(item.rarity || '').toLowerCase()}${item.earned ? ' earned' : ''}`;
+  tile.className = `achievementBadge ${String(item.rarity || '').toLowerCase()}`;
   const titleText = window.astatText?.(item.title) ?? item.title;
-  const rarityText = window.astatText?.(item.rarity) ?? (rarityLabels[item.rarity] || item.rarity);
+  const rarityText = window.astatText?.(item.rarity) ?? item.rarity;
   const svg = svgElement('svg', { viewBox: '0 0 80 80', role: 'img', 'aria-label': `${titleText} · ${rarityText}` });
   const color = colors[item.rarity] || '#FF4D0D';
   svg.append(svgElement('polygon', { points: '40,4 69,21 69,59 40,76 11,59 11,21', fill: '#191920', stroke: color, 'stroke-width': '2' }));
@@ -90,7 +75,7 @@ function badge(item) {
   icon.setAttribute('stroke-linecap', 'round');
   icon.setAttribute('stroke-linejoin', 'round');
   icon.setAttribute('style', `color:${color}`);
-  for (const [name, attributes] of marks[item.icon] || generatedMark(item.icon || item.code)) icon.append(svgElement(name, attributes));
+  for (const [name, attributes] of marks[item.code] || []) icon.append(svgElement(name, attributes));
   svg.append(icon);
 
   const title = document.createElement('strong');
@@ -99,46 +84,8 @@ function badge(item) {
   title.textContent = titleText;
   rarity.className = 'rarity';
   rarity.textContent = rarityText;
-  description.textContent = item.earned && item.earnedAt
-    ? `${item.description} Получено: ${new Date(item.earnedAt).toLocaleDateString()}.`
-    : item.description;
+  description.textContent = item.description;
   tile.append(svg, title, rarity, description);
-  if (item.criteria) {
-    const criteria = document.createElement('small');
-    criteria.className = 'achievementCriteria';
-    criteria.textContent = `Условие: ${item.criteria}`;
-    tile.append(criteria);
-  }
-  if (item.limited || item.available === false) {
-    const availability = document.createElement('small');
-    availability.className = 'achievementCriteria';
-    const dates = [item.availableFrom, item.availableUntil].filter(Boolean).map(value => new Date(value).toLocaleDateString());
-    const now = Date.now();
-    const startsLater = item.availableFrom && new Date(item.availableFrom).getTime() > now;
-    const alreadyEnded = item.availableUntil && new Date(item.availableUntil).getTime() <= now;
-    availability.textContent = startsLater
-      ? `Ограниченная награда · доступна с ${dates[0]}.`
-      : alreadyEnded || item.available === false
-        ? `Период получения завершён${dates[1] ? ` ${dates[1]}` : ''}.`
-        : `Ограниченная награда${dates.length ? ` · ${dates.join(' — ')}` : ''}.`;
-    tile.append(availability);
-  }
-  if (Number.isFinite(item.progress) && Number.isFinite(item.target)) {
-    const progress = document.createElement('div');
-    const bar = document.createElement('progress');
-    const label = document.createElement('small');
-    progress.className = 'achievementProgress';
-    bar.max = item.target;
-    bar.value = item.progress;
-    label.textContent = `${item.progress} / ${item.target}${item.earned ? ' · получено' : ''}`;
-    progress.append(bar, label);
-    tile.append(progress);
-  } else if (item.manual && !item.earned) {
-    const manual = document.createElement('small');
-    manual.className = 'achievementCriteria';
-    manual.textContent = 'Выдаётся владельцем после проверки основания.';
-    tile.append(manual);
-  }
   return tile;
 }
 
@@ -147,28 +94,14 @@ fetch('/achievements/catalog', { cache: 'no-store' })
     if (!response.ok) throw Error(`HTTP ${response.status}`);
     return response.json();
   })
-  .then(async (rows) => {
+  .then((rows) => {
     root.replaceChildren();
     if (!rows.length) {
       status.textContent = 'Каталог пока пуст.';
       return;
     }
-    const token = sessionStorage.getItem('astat-access');
-    let progressRows = [];
-    if (token) {
-      const headers = { Authorization: `Bearer ${token}` };
-      try {
-        await fetch('/account/achievements/evaluate', { method: 'POST', headers, cache: 'no-store' });
-        const response = await fetch('/account/achievements/progress', { headers, cache: 'no-store' });
-        if (response.ok) progressRows = await response.json();
-      } catch { /* The public catalog remains useful while the API is offline. */ }
-    }
-    const progressByCode = new Map(progressRows.map(item => [item.code, item]));
-    for (const item of rows) root.append(badge({ ...item, ...progressByCode.get(item.code) }));
-    const earned = progressRows.filter(item => item.earned).length;
-    status.textContent = token && progressRows.length
-      ? `Каталог · ${rows.length} наград · получено ${earned} · прогресс подтверждается сервером.`
-      : `Каталог · ${rows.length} наград · войдите, чтобы увидеть прогресс.`;
+    for (const item of rows) root.append(badge(item));
+    status.textContent = `Каталог · ${rows.length} наград · выдача подтверждается сервером.`;
   })
   .catch(() => {
     status.textContent = 'Каталог временно недоступен. Награды не подменяются фиктивными данными.';
