@@ -1261,12 +1261,19 @@ app.MapPost("/account/admin/reset", async (HttpContext ctx, AdminResetRequest re
     if (db is null) return Results.StatusCode(503);
     var reason = request.Reason?.Trim();
     if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Length > 32 ||
-        string.IsNullOrWhiteSpace(reason) || reason.Length > 500) return Results.BadRequest();
+        string.IsNullOrWhiteSpace(reason) || reason.Length > 500 || string.IsNullOrEmpty(request.Password) || request.Password.Length > 256) return Results.BadRequest();
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
     if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using (var verify = new NpgsqlCommand("SELECT email,password_hash FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL", connection, transaction))
+    {
+        Add(verify, actor.Value.Id);
+        await using var reader = await verify.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct) || hasher.VerifyHashedPassword(reader.GetString(0), reader.GetString(1), request.Password) == PasswordVerificationResult.Failed)
+            return Results.Unauthorized();
+    }
     Guid targetId; string email; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,email,role FROM astatradon.accounts
@@ -1315,12 +1322,19 @@ app.MapPost("/account/admin/delete", async (HttpContext ctx, AdminDeleteRequest 
     var reason = request.Reason?.Trim();
     if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Length > 32 ||
         !string.Equals(request.UserName,request.Confirmation,StringComparison.Ordinal) ||
-        string.IsNullOrWhiteSpace(reason) || reason.Length > 500) return Results.BadRequest();
+        string.IsNullOrWhiteSpace(reason) || reason.Length > 500 || string.IsNullOrEmpty(request.Password) || request.Password.Length > 256) return Results.BadRequest();
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
     if (RoleHierarchy.Rank(actor.Value.Role) < RoleHierarchy.Rank("Admin")) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using (var verify = new NpgsqlCommand("SELECT email,password_hash FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL", connection, transaction))
+    {
+        Add(verify, actor.Value.Id);
+        await using var reader = await verify.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct) || hasher.VerifyHashedPassword(reader.GetString(0), reader.GetString(1), request.Password) == PasswordVerificationResult.Failed)
+            return Results.Unauthorized();
+    }
     Guid targetId; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,role FROM astatradon.accounts

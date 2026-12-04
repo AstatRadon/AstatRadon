@@ -100,6 +100,23 @@ try {
     Write-Output 'PASS email confirmation uses the external same-origin script'
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Moderator' WHERE id='$fixtureId'"
+    $moderatorReset=Invoke-WebRequest ($base+'account/admin/reset') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName='missing_reauth_target';reason='critical-action reauthentication';password='authorization probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $moderatorReset 403 'Moderator cannot start an administrative password reset'
+    $moderatorDelete=Invoke-WebRequest ($base+'account/admin/delete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName='missing_reauth_target';confirmation='missing_reauth_target';reason='critical-action reauthentication';password='authorization probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $moderatorDelete 403 'Moderator cannot anonymize an account'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Admin' WHERE id='$fixtureId'"
+    foreach($route in @('reset','delete')){
+        $body=@{userName='missing_reauth_target';reason='critical-action reauthentication';password='wrong password'}
+        if($route -eq 'delete'){$body.confirmation='missing_reauth_target'}
+        $wrongProof=Invoke-WebRequest ($base+'account/admin/'+$route) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body ($body|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+        Assert-Status $wrongProof 401 "Admin $route rejects incorrect reauthentication password"
+        $body.password=$fixturePassword
+        $validProof=Invoke-WebRequest ($base+'account/admin/'+$route) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body ($body|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+        Assert-Status $validProof 404 "Admin $route accepts fresh password proof before target lookup"
+    }
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'"
+    Write-Output 'PASS administrative account actions require fresh password proof after role authorization'
     $otherLoginHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers $otherHeaders
     $otherLoginEvent=@($otherLoginHistory.items|Where-Object {$_.deviceName -eq 'Other security history fixture'}|Select-Object -First 1)
     if($otherLoginEvent.Count -ne 1 -or $otherLoginEvent[0].readAt){throw 'Other account login-history fixture was missing or already read.'}

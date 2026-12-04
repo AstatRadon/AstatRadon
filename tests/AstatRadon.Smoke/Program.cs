@@ -112,10 +112,11 @@ Check(startupSource.Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТ
 
 var siteReleaseSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "scripts", "Build-SiteReleaseCandidate.ps1"));
-Check(siteReleaseSource.Contains("$source=Join-Path $root 'website'", StringComparison.Ordinal) &&
-      siteReleaseSource.Contains("if(Test-Path -LiteralPath $existing)", StringComparison.Ordinal) &&
-      !siteReleaseSource.Contains("Set-Content -LiteralPath $sourceIndex", StringComparison.Ordinal) &&
-      !siteReleaseSource.Contains("Join-Path $source 'download/release.json'", StringComparison.Ordinal),
+Check(siteReleaseSource.Contains("$source=Join-Path $site 'src'", StringComparison.Ordinal) &&
+      siteReleaseSource.Contains("$sourceIndex=Join-Path $candidateFull 'index.html'", StringComparison.Ordinal) &&
+      siteReleaseSource.Contains("$download=Join-Path $candidateFull 'download'", StringComparison.Ordinal) &&
+      siteReleaseSource.Contains("Set-Content -LiteralPath (Join-Path $download 'release.json')", StringComparison.Ordinal) &&
+      !siteReleaseSource.Contains("Set-Content -LiteralPath $sourceIndex", StringComparison.Ordinal),
     "Website release builder packages the tracked source without requiring a missing nested checkout or modifying source files");
 
 var model = new ToolViewModel
