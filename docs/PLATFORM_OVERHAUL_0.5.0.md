@@ -13,6 +13,13 @@
 
 Work branch: `codex/astatradon-0.5.0-overhaul`  
 
+## 2026-12-04 · Desktop Investigations layout
+
+- Wrapped the six Investigations actions into two rows after a 1426×913 Windows review showed “Добавить доказательство” clipped beyond the content edge. All actions were visible on a second screen check.
+- Added a Desktop Smoke regression guard for the two action rows. Release solution build passed with 0 warnings/errors and the Smoke suite passed.
+- Refreshed local Desktop and Website candidates: `artifacts/AstatRadon-0.5.0-overhaul-20261204-r4-win-x64.zip` (SHA-256 `60F7E891340B481120FC629205D59216E7A5D173FC4F54AE1789E5C0992EB0B1`) and `artifacts/AstatRadon-Website-0.5.0-overhaul-20261204-r4-candidate.zip` (SHA-256 `08B17EA3AA3501AD842873176C8D2A2A85CE5656C1BA3BA19C444202FE6DA8CB`, 12 chunks).
+- This remains a local candidate. `Get-Tpm` reports no TPM on this test PC; broad DPI review and hardware-backed Device Trust testing remain open.
+
 ## 2026-12-03 · Critical admin action reauthentication
 
 - Added fresh actor-password verification to administrative password-reset and account-anonymization endpoints. Session and `ManageAccounts` permission remain checked server-side; invalid password proof returns 401 before target lookup or mutation. Both actions continue to require an audit reason.

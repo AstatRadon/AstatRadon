@@ -753,13 +753,16 @@ public sealed class MainWindow : Window
         pendingInvestigationSearch = null;
         var list = new StackPanel { Spacing = 8 };
         body.Children.Add(search);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 12) };
-        actions.Children.Add(Button("＋ Новый кейс", async () => await EditLocalNoteAsync("Case · ", null)));
-        actions.Children.Add(Button("＋ Исследовательская заметка", async () => await EditLocalNoteAsync("Research · ", null)));
-        actions.Children.Add(Button("Связи в заметках", async () => await BuildLocalLinkGraphAsync(store)));
-        actions.Children.Add(Button("Лента событий", async () => await BuildLocalTimelineAsync(store)));
-        actions.Children.Add(Button("Сущности", async () => await BuildLocalEntityManagerAsync(store)));
-        actions.Children.Add(Button("＋ Добавить доказательство", async () =>
+        var actions = new StackPanel { Spacing = 8, Margin = new Thickness(0, 8, 0, 12) };
+        var primaryActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        primaryActions.Children.Add(Button("＋ Новый кейс", async () => await EditLocalNoteAsync("Case · ", null)));
+        primaryActions.Children.Add(Button("＋ Исследовательская заметка", async () => await EditLocalNoteAsync("Research · ", null)));
+        primaryActions.Children.Add(Button("Связи в заметках", async () => await BuildLocalLinkGraphAsync(store)));
+        actions.Children.Add(primaryActions);
+        var secondaryActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        secondaryActions.Children.Add(Button("Лента событий", async () => await BuildLocalTimelineAsync(store)));
+        secondaryActions.Children.Add(Button("Сущности", async () => await BuildLocalEntityManagerAsync(store)));
+        secondaryActions.Children.Add(Button("＋ Добавить доказательство", async () =>
         {
             string? destination = null;
             var noteSaved = false;
@@ -790,6 +793,7 @@ public sealed class MainWindow : Window
                 status.Text = "Не удалось зашифровать или сохранить доказательство: " + Explain(ex);
             }
         }));
+        actions.Children.Add(secondaryActions);
         body.Children.Add(actions);
         body.Children.Add(list);
 

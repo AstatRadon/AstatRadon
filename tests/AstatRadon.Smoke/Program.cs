@@ -397,6 +397,9 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       mainWindowSource.Contains("Maximum = 1.6", StringComparison.Ordinal) &&
       mainWindowSource.Contains("CornerRadius = new CornerRadius(7)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("PointerEntered", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var primaryActions = new StackPanel { Orientation = Orientation.Horizontal", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var secondaryActions = new StackPanel { Orientation = Orientation.Horizontal", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("actions.Children.Add(secondaryActions)", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("BuildComingSoon", StringComparison.Ordinal),
     "Arsenal per-tool launch/favorites/help, 15 categories, local investigation capture, exports, graph, and shared rounded buttons are wired");
 Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) &&

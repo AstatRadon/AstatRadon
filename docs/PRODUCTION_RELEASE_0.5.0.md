@@ -4,8 +4,8 @@
 
 All candidate archives are local preparation artifacts. They have not been released or deployed to production.
 
-- Desktop x64: `AstatRadon-0.5.0-overhaul-20261204-r2-win-x64.zip` · SHA-256 `2A425D36A6D932D6BB761750C0606ED60E7EDBCDD76DC8DADEDC85E96C8ABAD8`.
-- Website: `AstatRadon-Website-0.5.0-overhaul-20261204-r2-candidate.zip` · SHA-256 `95445AD7499E0C61FE798521ABD882F0C88999B7DB7F0A00AE2EEBA8A96A2DEE` · 12 Desktop download chunks.
+- Desktop x64: `AstatRadon-0.5.0-overhaul-20261204-r4-win-x64.zip` · SHA-256 `60F7E891340B481120FC629205D59216E7A5D173FC4F54AE1789E5C0992EB0B1`.
+- Website: `AstatRadon-Website-0.5.0-overhaul-20261204-r4-candidate.zip` · SHA-256 `08B17EA3AA3501AD842873176C8D2A2A85CE5656C1BA3BA19C444202FE6DA8CB` · 12 Desktop download chunks.
 - Server preparation: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r2-preparation.zip` · SHA-256 `708BEA6E0E7D8A7FB4100F3A7548D07E6FBE32A7D5699DFFF8064526AF198463` · 389 API files and 70 Website files.
 
 The packages exclude environment files, private keys, database dumps, and PDB symbols. Manifests provide per-file checksums. Verify the archive and every manifest entry before staging.
@@ -18,6 +18,8 @@ The packages exclude environment files, private keys, database dumps, and PDB sy
 - `node scripts/Test-IntelRouting.cjs`: passed.
 - JavaScript syntax check for the Workspace script: passed.
 - The source worktree also passed isolated Community API/PostgreSQL checks. Full visual and hardware TPM checks remain open.
+- 2026-12-04 spot check at 1426×913 found the Investigations action row clipped its final button. Actions now wrap to two rows; all six buttons were visible in a second live Desktop check. Added a smoke source guard for the separate rows. After this fix, the Release solution build passed with 0 warnings/errors and all Desktop Smoke checks passed.
+- The Windows review device reports `TpmPresent=False`; the DPAPI software Device Trust fallback passed the smoke suite. TPM-backed runtime verification still requires supported hardware.
 
 ## Release gates
 
