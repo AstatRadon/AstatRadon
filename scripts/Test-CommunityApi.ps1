@@ -510,6 +510,11 @@ try {
     Write-Output 'PASS Dispatch read-state isolation between accounts'
     $crossRevoke=Invoke-WebRequest ($base+'account/revoke-session') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{family=$otherFamily}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $crossRevoke 401 'Cross-account session revoke denied'
+    $ownerSessionsAfterCrossRevoke=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $headers
+    $otherSessionsAfterCrossRevoke=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $otherHeaders
+    if(@($ownerSessionsAfterCrossRevoke|Where-Object {[guid]$_.family -eq [guid]$ownFamily}).Count -ne 1 -or @($ownerSessionsAfterCrossRevoke|Where-Object {[guid]$_.family -eq [guid]$extraFamily}).Count -ne 1){throw 'Denied cross-account revoke changed the acting account session families.'}
+    if(@($otherSessionsAfterCrossRevoke|Where-Object {[guid]$_.family -eq [guid]$otherFamily}).Count -ne 1){throw 'Denied cross-account revoke changed the target account session family.'}
+    Write-Output 'PASS cross-account session revoke preserves both accounts sessions'
     $revokeExtra=Invoke-WebRequest ($base+'account/revoke-session') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{family=$extraFamily}|ConvertTo-Json)
     Assert-Status $revokeExtra 204 'Revoke selected session'
     $remainingSessions=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $headers

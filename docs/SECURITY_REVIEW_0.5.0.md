@@ -60,3 +60,9 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 - The complete isolated Community API/PostgreSQL suite passed on loopback API port 17046 and PostgreSQL port 55434. The test script completed successfully; a post-run SQL query confirmed zero generated fixture accounts, Dispatch announcements, or custom test roles. API, PostgreSQL, and SMTP test listeners were stopped. Production was not used.
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive --no-restore` reported no vulnerable packages in any of the eight projects for the configured NuGet source. This is a package-advisory snapshot, not a penetration test or exhaustive dependency audit.
 - This closes the missing live role-catalog-to-profile projection check. Authorization coverage remains bounded to the enumerated routes and tested roles; exhaustive review, TPM hardware validation, production MFA-key provisioning/restore, visual/DPI review, and final release acceptance remain open.
+
+## 2026-12-04 · Cross-account session-family revocation
+
+- Strengthened `scripts/Test-CommunityApi.ps1` so the cross-account `POST /account/revoke-session` probe immediately verifies the denied action leaves both the actor's own session families and the target account's foreign family intact.
+- The complete Community API/PostgreSQL suite passed on a fresh UTF-8 test cluster bound only to `127.0.0.1:55435` and isolated API port `17047`. A post-run SQL check found zero generated fixture accounts, Dispatch announcements, or custom test roles; the API exited and the database cluster was stopped. Production was not used.
+- This adds a direct non-mutation assertion for this session-family boundary. It does not complete an exhaustive audit of every API role and object-ownership path; broader authorization review and the other documented release gates remain open.

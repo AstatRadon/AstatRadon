@@ -1,3 +1,7 @@
+## 2026-12-04 · Cross-account session revocation regression
+
+- Strengthened the isolated Community API suite to verify a denied attempt to revoke another account's session family leaves both accounts' session families unchanged. The full suite passed against a fresh loopback-only UTF-8 PostgreSQL cluster (`127.0.0.1:55435`) and API test port `17047`; fixture cleanup was verified, and the cluster was stopped. Production was not used.
+
 ## 2026-12-04 · Rebuilt 0.5.0 server preparation package
 
 - Regenerated the Linux x64 self-contained API publish and server-preparation archive after the prior r2 package was found missing from the current artifact directory. New archive: `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261204-r5-preparation.zip` · SHA-256 `FF191A68431C1B12FB602A7745027DA0557D1131465FCFD825B2B0C5EC3DFA11` · 208,152,484 bytes.

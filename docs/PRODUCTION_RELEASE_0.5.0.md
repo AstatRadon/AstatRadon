@@ -23,6 +23,7 @@ The packages exclude environment files, private keys, database dumps, and PDB sy
 
 - `dotnet build AstatRadon.sln -c Release`: 0 warnings, 0 errors on the main-based PR worktree.
 - `AstatRadon.ServerChecks`: passed, including TOTP, role permissions, and fail-closed authentication and health behavior.
+- `scripts/Test-CommunityApi.ps1`: rerun after strengthening the cross-account session-family revocation assertion; passed against a fresh UTF-8 PostgreSQL test cluster bound to `127.0.0.1:55435` and API port `17047`. Post-run fixture counts were zero; the test API and isolated database were stopped. Production was not used.
 - `AstatRadon.Smoke`: passed, including local persistence, backup merge, DPAPI Device Trust fallback, and Desktop UI wiring guards.
 - `node scripts/Test-IntelRouting.cjs`: passed.
 - JavaScript syntax check for the Workspace script: passed.
