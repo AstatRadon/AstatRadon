@@ -1,7 +1,7 @@
 ## 2026-12-04 · Forum compact profile preview · 0.5.0 overhaul
 
 - Web Forum author links now open an accessible compact profile dialog with visibility-filtered data from the public profile API, safe text rendering, permitted avatar/banner and selected achievements, plus a full-profile fallback. Modified-clicks keep normal link behavior.
-- Added `tests/Website/test-forum-profile-preview.cjs`; focused preview, API outage messaging and Russian localization checks passed. The full Website test suite is being re-run for this checkpoint.
+- Added `tests/Website/test-forum-profile-preview.cjs`; all 13 Website regression checks passed, including profile preview, API outage messaging, and Russian localization.
 - Website r19: `artifacts/AstatRadon-Website-0.5.0-r19-profile-preview-candidate.zip` · 148,459,724 bytes · SHA-256 `178277F8C80BD17F181F9C3F879F508FE49A6258B3418C0CA839202319EDD2B1`. Candidate only; production unchanged. Server preparation was not refreshed because the Linux API publish directory is unavailable in this checkout.
 
 ## 2026-12-04 · Синхронизация веб-версии Control Center · 0.5.0 overhaul
