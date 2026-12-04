@@ -627,6 +627,13 @@ try {
     $secondForumPosts=Invoke-RestMethod ($base+'forum/topics/'+$secondForumTopic.id+'/posts') -SkipCertificateCheck -Headers $headers
     if(!(@($secondForumPosts)|Where-Object {$_.id -eq $secondForumReply.id -and $_.body -eq 'Reply belongs to second topic' -and !$_.editedAt})){throw 'Cross-parent forum post edit changed the original reply.'}
     Write-Output 'PASS cross-parent forum post edit is denied without changing the owner content'
+    $otherVote=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/vote') -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{helpful=$true}|ConvertTo-Json)
+    Assert-Status $otherVote 204 'Second account records its forum vote'
+    $foreignVoteRemoval=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/vote') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{helpful=$null}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $foreignVoteRemoval 204 'Account cannot remove another account forum vote'
+    $otherVoteState=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString('Forum integration '+$suffix)) -SkipCertificateCheck -Headers $otherHeaders
+    if(!(@($otherVoteState)|Where-Object {$_.id -eq $forumTopic.id -and $_.helpful -eq 1 -and $_.myVote -eq $true})){throw 'A cross-account vote removal changed the original voter state.'}
+    Write-Output 'PASS cross-account forum vote removal preserves the original voter state'
     $forumSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)
     Assert-Status $forumSubscribe 204 'Forum topic subscription'
     $otherSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)

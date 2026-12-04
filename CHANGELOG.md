@@ -1,3 +1,7 @@
+## 2026-12-04 · Forum vote ownership regression
+
+- Extended the isolated Community API suite to verify a topic author cannot remove another account's helpful vote by sending a removal request for the shared topic. The API returned 204 and the original voter's view still showed one helpful vote. The complete suite passed on loopback API port `17049`, a fresh UTF-8 PostgreSQL cluster on `127.0.0.1:55437`, and disposable Mailpit; post-run fixture counts were zero and all test listeners were stopped. Production was not used.
+
 ## 2026-12-04 · Forum parent-resource authorization regression
 
 - Extended the isolated Community API suite to attempt editing a reply through a different topic's URL using the same account. The API returned 404 and the reply under its real topic remained unchanged. The full suite passed against a fresh loopback-only UTF-8 PostgreSQL cluster (`127.0.0.1:55436`) and API test port `17048`; zero generated fixture accounts, Dispatch announcements, or custom roles remained afterward. API, PostgreSQL, and Mailpit test processes were stopped. Production was not used.

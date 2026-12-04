@@ -21,6 +21,7 @@ The packages exclude environment files, private keys, database dumps, and PDB sy
 
 ## Verification completed
 
+- 2026-12-04: Added a forum vote ownership probe: a topic author attempted to remove a different account's helpful vote; the API returned 204 and the original voter's read still reported `myVote=true` and one helpful vote. The full Community API suite passed on isolated API port 17049, fresh UTF-8 PostgreSQL port 55437, and disposable Mailpit. Fixture counts were zero and all listeners were stopped. Production was not used.
 - 2026-12-04: Extended forum authorization coverage with a same-account cross-parent post-edit probe. A reply created under a second topic was submitted to the first topic's edit route; the API returned 404 and the original reply stayed unchanged. The full Community API suite passed on loopback API port 17048 and a fresh UTF-8 PostgreSQL cluster on port 55436, with isolated Mailpit on port 11025. Post-run SQL counts for generated accounts, Dispatch fixtures, and custom roles were zero; all test processes were stopped. Production was not used.
 
 - `dotnet build AstatRadon.sln -c Release`: 0 warnings, 0 errors on the main-based PR worktree.
