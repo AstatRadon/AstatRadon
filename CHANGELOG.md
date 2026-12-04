@@ -1,192 +1,929 @@
-## 2026-12-02 · Server-verified achievement catalog · 0.5.0 overhaul
+## 2026-12-03 · Public achievement localization · 0.5.0 overhaul
 
-- Replaced the 10-entry achievement placeholder with 67 catalog entries across seven rarity tiers. Server-computed conditions now cover account tenure, XP milestones, nine Academy courses, three CTF labs and difficulty levels, helpful forum votes, profile completeness, seasonal XP, and combined Academy/CTF completion. Local Workspace, Arsenal, and Investigations activity remains device-local and is not presented as server-verified progress.
-- Added authenticated progress and idempotent evaluation endpoints. Hidden awards use opaque identifiers and masked metadata until earned; manual awards remain Owner-only, require a reason, and are written to Audit Logs. The admin award selector now exposes every supported manual award except Founder, which remains system-assigned.
-- Updated the public catalog and profile pages to render all seven rarities, progress, availability windows, localized labels, earned dates, and up to 100 badges. The Desktop achievement view now uses localized rarity names.
-- Release solution build succeeded with 0 warnings and 0 errors. Desktop Smoke and ServerChecks passed; all eight Website regression scripts and JavaScript syntax checks passed. The isolated achievement/API/PostgreSQL test passed with 67 catalog entries and 44 server-verified fixture awards; it also checked hidden metadata masking, authentication, manual-award progress boundaries, earned dates, and idempotent evaluation.
-- The broader legacy Community API integration script currently reaches an unrelated missing `/account/security/login-history` route and returns 404; this branch also lacks the required Device Trust endpoints. Those security requirements remain open. No production API or database was changed as part of this catalog work.
+- The public achievement catalog and profile now display Russian achievement titles and rarity labels. Public profiles also display localized role and rank names while preserving server/API values.
+- Website syntax and behavior checks passed. This source update is a local candidate; no production site or API deployment was made.
 
-## 2026-12-02 · Username Research opt-in search links · 0.5.0 overhaul
+## 2026-12-02 · Control Center controls and CISA KEV cache · 0.5.0 overhaul
 
-- Replaced the Workspace `Username Research` placeholder with bounded, manually opened GitHub, GitLab, and Reddit user-search links. No profile lookup is performed by AstatRadon; the entered query is sent to a provider only if the user opens that link. New tabs use `noopener noreferrer`.
-- Release solution build succeeded with 0 warnings and 0 errors; all six Website regression scripts and the Workspace JavaScript syntax check passed. The canonical Workspace script and server build copy have identical SHA-256 `EA121DC1DAC1555B20DC7210A4BC239E0F5B70C045AC2D12402EFB26EBC8F2DD`.
-- Published the static change at `/srv/astatradon/releases/site-20261202-username-research-r1/root`; previous root `/srv/astatradon/releases/site-20261202-desktop-codex8-r1/root` is retained for rollback. Public Workspace script hash matched; homepage, Workspace, manifest, status, and API health returned 200; API remained `ready`.
+- GitHub PR #26 merged as `59878cf6f01a237890a270a1d4720578867a1489`: the API candidate now retains one normalized CISA KEV catalog for 15 minutes and filters queries locally. ServerChecks covers normalization, query filtering, and ordering. The production API was not changed.
+- GitHub PR #27 merged as `db1c4e111b883e6a6d5451131e1505f9654e85ad`: the Control Center styles dynamically-created form controls and keyboard focus rings consistently.
+- GitHub PR #28 merged as `2504357d2aecde367c710598c3ad579045cae59b`: the same control styles are synchronized into the API's packaged `wwwroot` copy for the next server candidate. Production API was not deployed.
+- Published only `/control/control.css` at `/srv/astatradon/releases/site-20261202-control-css-r1/root`; SHA-256 `D33578DDB048F49944AD63DEC44F36829D7508481A46768C2EE5531CFD70CD99`. Recovery copy: `/srv/astatradon/backups/site-control-css-20261202-r1`; rollback target `/srv/astatradon/releases/site-20261202-demo-hotfix-r1/root`.
+- HTTPS returned 200 for `/`, `/workspace/`, `/control/`, `/control/control.css`, `/health`, and `/api/health`. The served CSS hash matches the candidate. Existing homepage and Control Center HTML hashes match the preceding release. No API binary, database, environment, or Nginx changes were made.
 
-## 2026-12-02 · Desktop Beta package refresh · 0.5.0 overhaul
+## 2026-12-02 · Homepage demo browser compatibility · 0.5.0 overhaul
 
-- Published the rebuilt self-contained Windows x64 Desktop candidate (`185,782,926` bytes; SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`) as the public 0.5.0 Beta download in 15 parts. The candidate contains the native sign-in email localization fix; the Release solution build and Desktop Smoke checks passed, and the packaged sign-in screen was visually checked.
-- Active site root: `/srv/astatradon/releases/site-20261202-desktop-codex8-r1/root`. It was created as a hard-link clone of the prior active root, replacing only the download manifest and 15 parts. Rollback root: `/srv/astatradon/releases/site-20261202-source-sync-r1/root`.
-- The server-side concatenated parts hash to the published Desktop archive. Public HTTPS returned 200 for the homepage, Workspace, Academy, Forum, Control Center, manifest, API health, status health, and all 15 part URLs; every part's content length matched. API health remained `ready`. API, environment, Nginx configuration, PostgreSQL, and user data were not changed.
-- This remains a Beta candidate; full 0.5.0 security, TPM, signed-in visual, DPI/resizing, and release acceptance gates remain open.
+- Reproduced a production browser error in `/demo.js`: the top-level `const location` collided with the browser's built-in `window.location`, preventing the interactive homepage preview from initializing. Renamed the binding to `demoLocation`; verified the preview rendered without JavaScript errors on the local candidate.
+- Merged GitHub PR #24 as `d4ef37694f4e4e88f2eedb9d1de7987734248f9c`.
+- Published the static fix at `/srv/astatradon/releases/site-20261202-demo-hotfix-r1/root`; only `demo.js` differs from the preceding immutable release. SHA-256: `CB3749EF7744F768832CB91BC2515F6958EF26D949041C4B06D8A382963E4F9B`. Recovery snapshot: `/root/astatradon/backups/site-demo-hotfix-20261201T224815Z`; all captured files and the PostgreSQL dump passed checksum verification.
+- Post-deploy HTTPS checks returned 200 for `/`, `/demo.js`, `/health`, `/workspace/`, and `/control/`. The public `/demo.js` hash matches the staged file. The API binary, environment, Nginx, and database were not changed. Browser automation timed out during the final live-browser recheck; production bytes and HTTP checks were verified independently.
 
-## 2026-12-02 · Desktop Beta package on the public site · 0.5.0 overhaul
+## 2026-12-01 · Workspace certificate intelligence compatibility · 0.5.0 overhaul
 
-- Published the self-contained Windows x64 Desktop candidate (`185,782,912` bytes, SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`) in the public Beta download manifest as 15 parts. The candidate contains no PDB symbols or key/database files.
-- Built a new immutable site root from the verified active-site backup at `/srv/astatradon/releases/site-20261202-desktop-r7/root`; only the download manifest and archive parts changed. All 57 other files match the prior active site byte-for-byte. The root-only backup is `/srv/astatradon/backups/site-deploy-20261202-desktop-r7`; the previous active release remains available at `/srv/astatradon/releases/site-20261202-control-css-r1/root`.
-- HTTPS checks returned 200 for the homepage, Workspace, Control Center, API health, status, and all 15 part URLs; every part's content length matched, and downloaded first/last part hashes matched local files. API health remained `ready`. API binary, environment, Nginx configuration, and PostgreSQL were not changed.
-- This remains a Beta candidate; full 0.5.0 security, TPM, visual, and release acceptance gates remain open.
-
-## 2026-12-02 · Website release candidate builder repair · 0.5.0 overhaul
-
-- Corrected the candidate builder to package the tracked `website/` source, tolerate an absent optional `sites/astatradon/dist` snapshot, and write release-version/manifest changes only into the generated candidate. The integration check built a candidate with a matching SHA-256 manifest and four chunks while confirming the source page and source download directory were unchanged.
-- No production deployment was performed.
-
-## 2026-12-02 · Shared Desktop card and button styling · 0.5.0 overhaul
-
-- Updated shared card surfaces with a subtle border and rounded corners. Shared action buttons now have a consistent minimum height, rounded shape, and pointer hover feedback while retaining the platform keyboard focus behavior.
-- Desktop Release build succeeded with 522 warnings and no errors; all Desktop Smoke checks passed, including the shared-style guard. This phase changes no website files or production services.
-
-## 2026-12-02 · Interactive sign-in session handoff · 0.5.0 overhaul
-
-- Disabled persistent session restoration in Desktop and Startup; a fresh sign-in is required on each application launch. After a successful Startup Gateway login, the session is passed once to Desktop over a random Windows named pipe restricted to the current user, validated for expiry, and kept in memory only. Legacy `session.dat` is removed; refresh tokens are not written for automatic sign-in.
-- Restored valid Desktop icon and Academy/intelligence asset paths so the packaged client can build from the current repository layout. Desktop and Startup Release builds succeeded; Desktop Smoke passed. Desktop has 522 existing compiler warnings; Startup has two nullable warnings.
-- No website files changed in this phase, and no production services were modified.
-
-## 2026-12-02 · Nullable warning cleanup · 0.5.0 overhaul
-
-- Merged GitHub PR #31 as `578a3adec98931b27e600234cc863c670092396c`. Core and Infrastructure clients now handle nullable parser/JSON results explicitly, avoid stale session use after an empty refresh response, and keep deterministic JSON sorting. The Release rebuild completed with 0 warnings and 0 errors; Desktop Smoke and ServerChecks passed. Website assets and production services were not changed.
-
-## 2026-12-02 · Owner-only Forum editing · 0.5.0 overhaul
-
-- Merged GitHub PR #29 as `68007d082382d71e6e94c525d2e1ceaf8b1ad139`: authenticated authors can edit their own forum topics and replies; edits are denied for other authors and locked topics. Desktop controls and isolated API regression cases were added. Local website controls are ready, but coordinated production publication is deferred until the accepted API release can include these routes.
-- Release build completed with 0 warnings and 0 errors. Desktop smoke and full isolated PostgreSQL/API integration suites passed; external RIPE ASN returned 504 during one run and the API returned an explicit unavailable response without fabricated data.
-
-## 2026-12-02 · Server Control Center stylesheet parity · 0.5.0 overhaul
-
-- Synced the server-packaged `/control/control.css` with the native form styling used by the static website, so an API bundle built from current source will keep the same control palette and focus indicators. This is source-only; the production API was not deployed.
-
-## 2026-12-02 · Control Center form controls · 0.5.0 overhaul
-
-- Applied the dark platform palette to native inputs, selects, textareas, options, and keyboard focus rings, including controls created dynamically by admin views.
-- The update changes only static CSS; it requires no API, database, or Nginx changes.
-
-## 2026-12-02 · CISA KEV upstream cache · 0.5.0 overhaul
-
-- The public `/intel/kev` route now normalizes and caches one bounded CISA catalog for 15 minutes, then applies each search locally. This avoids refetching the full upstream feed for each distinct query and prevents unbounded per-query cache entries.
-- Added deterministic ServerChecks coverage for projection, case-insensitive filtering, source labeling, and newest-first ordering. The production API has not been deployed; this is a repository candidate pending the broader release gates.
-
+- Live production certificate API currently rejects POST with HTTP 405 while its same-origin GET route responds (invalid-domain probe: HTTP 400). The Workspace now retries only certificate lookup through same-origin GET after POST 405; other operations and errors are unchanged.
+- GitHub PR #23 was merged to main as `d1ee6c47879e7d350327ada328f5387d4321414a`. It restores the corrupted main-branch `website/tools/tools.js`, restores the missing Workspace certificate catalog handler, and applies the bounded compatibility fallback. `Test-IntelRouting.cjs`, JavaScript syntax checks, and `git diff --check` passed.
+- Site candidate `AstatRadon-Website-0.5.0-cert405-r1-candidate.zip`: 148,449,765 bytes; SHA-256 `9A19F3EEB4322EEEC50271FE3061601A60D1CCCEEE8AC6326B5EAF53BC514653`. Its 12 release chunks match the Desktop archive in size and hash.
+- Release verification also passed: `dotnet build AstatRadon.sln -c Release --no-restore` (0 warnings/errors), Desktop smoke suite, and ServerChecks (TOTP protection/role policy/authentication failure paths). Candidate only; production was not changed. Deployment remains gated on locating the SSH private-key file, checking candidate-wide live API compatibility, and taking a fresh recovery snapshot.
 ## 2026-12-01 · External intelligence test resilience · 0.5.0 overhaul
 
-- The isolated Community API integration suite now reports temporary upstream 429/502/503/504 responses as degraded checks while contract-checking successful 200 responses. It never substitutes fixture data. The full suite then passed with live RIPE IP, RIPE ASN and RDAP responses; post-run verification found no generated accounts or fixture announcements.
+- The isolated Community API integration suite no longer treats a temporary upstream 429/502/503/504 as an application regression. It validates response contracts when public intelligence providers return 200 and clearly reports provider outages as degraded checks; it never substitutes fixture data. The full suite then passed with RIPE IP, RIPE ASN and RDAP live responses, and a post-run query confirmed zero generated test accounts and zero fixture announcements remain.
+- Updated the GitHub implementation PR with this regression-harness change.
 
 ## 2026-12-01 · External email confirmation script · 0.5.0 overhaul
 
-- Moved email confirmation JavaScript out of the `/confirm` HTML into same-origin `/confirm.js`, avoiding the production CSP inline-script exception. Added API packaging and integration guards; the new checks passed within the isolated API suite. The suite later stopped at a public RIPEstat ASN request after HTTP 504, so the complete integration rerun is incomplete.
+- Moved the email confirmation JavaScript out of the `/confirm` HTML into same-origin `/confirm.js`, avoiding the production CSP inline-script exception. Added API packaging and integration guards; the new checks passed within the isolated API suite. The suite later stopped at a public RIPEstat ASN request after HTTP 504, so the complete integration rerun is incomplete.
 - Refreshed the public static site at `/srv/astatradon/releases/site-20261201-confirm-r1/root`. Candidate ZIP SHA-256 `ACBC24CB50D8D1E251A59FDAB91552404F416E0E1695F2F7ED25BE3FE69A70FF`; all 70 files were verified against a per-file manifest before the atomic switch. Root-only recovery snapshot: `/srv/astatradon/backups/site-deploy-20261201-confirm-r1`. Public `/confirm.js`, release manifest, and API health returned 200/ready. Production API binary, environment, Nginx, and PostgreSQL were not changed.
 
 ## 2026-12-01 · Email confirmation CSP compatibility · 0.5.0 overhaul
 
 - Reviewed the live `/confirm` HTML after deploying strict CSP and found its single inline email-confirmation script. Added only the exact SHA-256 script hash to the static/API CSP; arbitrary inline scripts remain blocked. Live script hash matches CSP, headless Chrome rendered `/confirm` without a CSP violation, Nginx configuration test/reload passed, and the confirmation route plus nine representative public/API routes returned 200. No account data, API binary, secrets, or database were changed.
-
 ## 2026-12-01 · Production static-site security headers · 0.5.0 overhaul
 
-- Read-only review found static pages bypassed the API security middleware. Updated the active TLS virtual host and all 28 proxied API locations to send one-year HSTS, `nosniff`, frame denial, `no-referrer`, a restrictive Permissions Policy and CSP. The CSP permits same-origin connections and blob workers used by the local regex tool. Nginx configuration test passed and was reloaded; homepage, Workspace, `/api/health`, `/health`, `/intel/providers`, and `/status/health` return 200 with all six headers; API health remains ready. API, environment, database, TLS certificate configuration and static assets were unchanged. Root-only rollback copies are retained for the site config and API route snippet, and the shared header snippet is `/etc/nginx/snippets/astatradon-security-headers.conf`.
-
+- Read-only review found static pages were not covered by the API security middleware. Updated the active TLS virtual host to send HSTS (one year), `nosniff`, frame denial, `no-referrer`, a restrictive Permissions Policy and CSP for static responses. The CSP permits same-origin connections and blob workers used by the local regex tool. Nginx configuration test passed and was reloaded; homepage and Workspace return 200 with all six headers, and `/api/health` remains ready. API, environment, database, TLS certificate configuration and static assets were unchanged. Root-only rollback copy: `/root/astatradon-nginx-pre-security-headers-d2f3c398f05a.conf`.
+- GitHub default branch updated with this production security review and changelog entry.
 ## 2026-12-01 · Desktop owner-settings localization · 0.5.0 Beta candidate
 
-- Localized the owner-only prompts for editing support email, GitHub URL, official site URL, and platform name. Forum-report closure now writes a Russian audit reason. Added a smoke regression check.
-- Release build completed with 0 warnings and 0 errors; Desktop smoke suite passed. Portable archive: `artifacts/AstatRadon-0.5.0-win-x64-localization-r1.zip`, 149,006,415 bytes, SHA-256 `421B6D6092C665A8A38FACCEF9DC39447DFCBB81DA735DAAA8216ED3EDE3EBC7`; no PDB files. Website candidate SHA-256 `AA9A88EF027B5ADB366B660951CF4BCC6869C00FD99E8E232D4F7F7A3A773ECC`, 69 files; 12 chunks match the Desktop archive.
-- Published at `/srv/astatradon/releases/site-20261201-localization-r1/root`. Root-only rollback record `/srv/astatradon/backups/site-deploy-20261201-localization-r1` points to prior r13. Final HTTPS returned 200 for core pages, API health, and all 12 parts. API, Nginx configuration, environment, and PostgreSQL were not changed.
+- Localized the four owner-only prompts for editing support email, GitHub URL, official site URL, and platform name. Forum-report closure now writes a Russian audit reason. Added a smoke regression check for the owner contact prompts.
+- Release build completed with 0 warnings and 0 errors; Desktop smoke suite passed. Portable archive: `artifacts/AstatRadon-0.5.0-win-x64-localization-r1.zip`, 149,006,415 bytes, SHA-256 `421B6D6092C665A8A38FACCEF9DC39447DFCBB81DA735DAAA8216ED3EDE3EBC7`; no PDB files. Website candidate: 69 files, SHA-256 `AA9A88EF027B5ADB366B660951CF4BCC6869C00FD99E8E232D4F7F7A3A773ECC`; its 12 download parts reconstruct the Desktop archive size and match its hash.
+- Published at `/srv/astatradon/releases/site-20261201-localization-r1/root`; the root-only rollback record is `/srv/astatradon/backups/site-deploy-20261201-localization-r1`, previous target r13. A first staging switch exposed directory permissions that blocked Nginx reads; it was rolled back immediately, permissions were corrected before reactivation, and public HTTPS checks then returned 200 for core pages, API health, and all 12 parts. API, Nginx configuration, environment, and PostgreSQL were not changed.
 
 ## 2026-12-01 · API suite rerun and fixture cleanup · 0.5.0 overhaul
 
 - Re-ran the complete isolated Community API integration suite after the r13 refresh; it exited 0 against loopback PostgreSQL and the isolated API port. A post-run query confirmed zero generated test accounts and zero Dispatch fixture announcements remain. Production was not used.
 - GitHub PR #20 merged as `1485da13b935bd734db0dce99e0bf93a3284c0a0`. Production MFA key provisioning/backup, TPM hardware validation (TPM unavailable on this host), remaining audit coverage, and 0.5.0 release acceptance remain open.
 
-# 2026-12-01 · Current-source server preparation r2 · 0.5.0
+## 2026-12-01 · API ownership regression coverage · Device Trust boundary · 0.5.0 Beta candidate
 
-- Published API source into an isolated Linux x64 output and prepared `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-r2-preparation.zip`, SHA-256 `F70002C29229A71382BC336BD8300640B49DA0534F17C0A2F7433E46489232DE`. Its manifest covers 58 API and 65 Website files; manifest hashes, Desktop/Website archive checksums, and native Linux SkiaSharp presence were verified. No PDB or secret-looking entries were found. Preparation only; production API/database were not changed.
-- The release packager now accepts `-ApiSourceDirectory` for current or separately staged API publish outputs.
+- Added and passed a cross-account Device Trust revoke check: the non-owner receives 404 even with a valid password, and the device remains active in the actual owner's inventory. The full isolated API suite passed; production was not used.
 
-# 2026-12-01 · Website candidate r2 · 0.5.0
+## 2026-12-01 · API ownership regression coverage · Dispatch read state · 0.5.0 Beta candidate
 
-- Published Website candidate SHA-256 `1746D911984524835806A9FAA9100ED92E9BDD289DECEE183484B4AAEA2DE919`; 65 site-file hashes verified before activation at `/srv/astatradon/releases/site-20261201-reset-localization-r2`. The reset page uses deferred Russian localization. Site-only rollback snapshot and Nginx config are checksummed under `/srv/astatradon/backups/site-deploy-20261201-localization2`.
-- Five website regression checks and public HTTPS checks passed, including all eight Desktop archive chunks. Desktop candidate SHA-256 remains `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`. API, database, Nginx configuration, and production environment were not changed.
+- Added and passed a two-account Dispatch read-state test: one account marks a fixture announcement read while the other still sees it as unread. Fixed suite cleanup to remove its fixture announcement before deleting its generated accounts. Full API suite passed; post-run checks found no `nexustest_`/`nexusother_` accounts or fixture announcements. Production was not used.
 
-# 2026-12-01 · Reset localization load order · 0.5.0
+## 2026-12-01 · API ownership regression coverage · notification isolation · 0.5.0 Beta candidate
 
-- Marked the shared reset-page localization script `defer` so it runs after the browser creates `document.body`. The final site release verifies all 65 candidate file hashes and passes HTTPS checks; site-only rollback snapshots are retained. Production API, database, Nginx configuration, and environment were not changed.
+- Added and passed cross-account support-notification and login-history read-state checks. A second account cannot read another user's notification or login event; denied attempts leave the event unread, and the owner can mark it read. Full isolated API integration suite passed; production was not used.
 
-# 2026-12-01 · Reset page localization · 0.5.0
+## 2026-12-01 · API ownership regression coverage · 0.5.0 Beta candidate
 
-- The public password-reset page now loads the shared Russian localization resource. The page inventory regression guard tracks all 15 website entry points, and the five existing website checks pass. The rebuilt static candidate was published with a backup and verified over HTTPS; API, Nginx configuration, environment, and PostgreSQL were not changed.
+- Added and passed isolated API regression cases for cross-account Nexus message edit/delete denial and per-account forum subscription isolation. Raised the general request limit in the test harness so the expanded full suite can finish while retaining the separate authentication throttle check. Production was not used.
+- GitHub PR #9 was merged as `19b45a08024c62fc88a834ff6f4ef54be2c64da5`.
 
+## 2026-12-01 · Gateway usability update · 0.5.0 Beta candidate
+
+- Desktop sign-in, registration, and password recovery were reviewed visually in the packaged app. Added password show/hide controls to sign-in and both registration password fields, plus a local strength hint aligned with the existing 8–256 character server policy. No credentials were entered during the UI review.
+- Startup Release build completed with 0 warnings and 0 errors. Rebuilt portable Windows x64 archive: 98,612,339 bytes, 550 entries, zero PDB files; SHA-256 `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`.
+- Refreshed the Website candidate to serve the rebuilt Desktop archive in 8 chunks; Website ZIP SHA-256 `644194819A3B199DF44A08346309FCA03D1355AAF84BA9CCF885B1C68F2B862F`. Deployed to `/srv/astatradon/releases/site-20261201-gateway-pass-ui-r1/root`; manifest and reconstructed Desktop archive hashes match. Homepage, Workspace, Control Center and all eight parts returned HTTPS 200; API health returned `ready`. API, Nginx configuration, environment and PostgreSQL were not changed.
+- GitHub PR #5 was merged as `5eb4fd95ede8e8f6257ed357433804d41f5c3bbc`, carrying the Gateway controls and current candidate checksums.
+
+## 2026-12-01 · Website Beta candidate published · 0.5.0 local candidate
+
+- Published the prepared static site candidate to `/srv/astatradon/releases/site-20261201-overhaul-pdbclean-r1`; the website now advertises the 0.5.0 Beta Desktop archive with its 12 verified download chunks. Candidate website ZIP SHA-256 `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; Desktop ZIP SHA-256 `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA`.
+- Before switching, the exact active site, Nginx vhost, API target/unit were captured in root-only `/root/astatradon-site-update-20261201-pdbclean`; backup hashes verified. The website ZIP and all 12 reconstructed Desktop chunks were verified before activation.
+- The first upload to VPS `/tmp` filled its tmpfs and triggered OOM kills, including Nginx. The incomplete upload was removed, the ZIP was transferred to the disk-backed release directory, `nginx -t` passed, and Nginx was restarted. External HTTPS now returns 200 for `/`, `/workspace/`, `/control/`, `/download/release.json`, and `/api/health`; all 12 chunk URLs return 200. API remains `api-20261130-0483g`; no API, Nginx configuration, environment, or database release was applied. Broad account UI acceptance remains open.
+- GitHub PR #3 merged as `58bf9623bd3fd6270e0b6c9613ad2b03abfb8eb0`, adding the PDB exclusion/archive guard and candidate checksums to the main repository.
+- Refreshed the API+Website preparation bundle with the publication and recovery note in its guide: SHA-256 `DB71BDAF2EAE56A6CA9930290F9973E3BDD8197896D1054AE89F7C9A79D623E1` (130 entries, zero PDB files; staging only).
+
+## 2026-12-01 · Portable package symbol cleanup · 0.5.0 local candidate
+
+- The Windows portable packager now excludes PDB files from the Desktop, launcher, and diagnostic probe payloads, then inspects the finished ZIP and fails if any symbol file remains. Source/build symbols are kept for local debugging.
+- Smoke suite passed after adding a source guard for package symbol exclusion. Rebuilt the self-contained candidate: 778 ZIP entries, zero `.pdb` files, SHA-256 `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA`.
+- Refreshed the Website candidate to serve that archive in 12 chunks: SHA-256 `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`.
+- Refreshed the server preparation package from the current site candidate and release guide: SHA-256 `DB71BDAF2EAE56A6CA9930290F9973E3BDD8197896D1054AE89F7C9A79D623E1`. The 130-entry archive contains no PDB files; it remains staging only and production API/database were not modified.
+
+## 2026-12-01 · Server package with profile image decoder · 0.5.0 local work
+
+- Added SkiaSharp 4.158.0 image decoding and runtime-specific native assets. The Windows integration suite passed PNG, JPEG, and WebP profile upload, visibility, malformed input, and dimension-limit cases; the Linux x64 API publish includes its matching native library.
+- Prepared a separately labelled server archive `artifacts/AstatRadon-Server-Release-0.5.0-imgdecode2-preparation.zip`: SHA-256 `5ACCF0B8DDD189AFED5B476D7046FE7D92832E8F96F84238D054E78B187FA505`.
+- Extracted and verified all 37 API and 67 site manifest entries (108 files total), confirmed the embedded guide names this candidate, and found no PDBs or secret-looking files. Previous preparation archives were preserved; no production service or data was changed.
+
+## Локальный кандидат 0.5.0 · 2026-12-01 · build66
+
+- Изолированная Community API suite прошла на loopback PostgreSQL, включая тесты запрета чужого ответа/вложения, привязки attachment к ticket и отсутствия изменений после отклонённых записей.
+- Исправлен режим Startup `--inspect`/`--gateway-only`: диагностический запуск больше не удаляет legacy `session.dat`; обычный интерактивный запуск по-прежнему очищает старую сессию и требует новый вход.
+- `dotnet run --project tests/AstatRadon.Smoke -c Release` прошёл все проверки; `dotnet build AstatRadon.sln -c Release --no-restore` завершился с 0 предупреждений и 0 ошибок.
+- Упакованный build66 / launcher r12 Gateway проверен визуально в режиме `--gateway-only`; `session.dat` отсутствовал до и после проверки. `--inspect` завершился с кодом 0 и не создал файл сессии.
+- Self-contained Windows x64 ZIP, build66 / launcher `overhaul-20261201-r12`: SHA-256 `99A6D12D4C0C1B58333E395B779EE0BEBF6A8CB6E14FEC544B5F8E40FBF9EF23`.
+- Website candidate с обновлёнными 12 частями Desktop ZIP: SHA-256 `09B144B694085BC08EEE61AB8CEDEFAFC01F9DA0D77A0B8B3D01E894BDF5E57D`.
+- Server preparation ZIP пересобран с build66 Desktop/site и обновлённым Deployment Guide: SHA-256 `F7D47A4CEA7C2AE03FB59C9C858F8515FF0980B3EBDBD40057EC7895F20330C4`. Production не изменён.
+
+## Исторический локальный кандидат 0.5.0 · 2026-12-01 · build65 (заменён build66)
+
+- Интеграционная матрица авторизации покрывает 42 административных маршрута (401 без сессии; 403 для Member) и все 20 недоступных анонимно маршрутов `/account/*` (401); контроль полноты сверяет матрицу с объявлениями маршрутов в исходниках.
+- Server preparation ZIP пересобран после обновления Deployment Guide: `artifacts/AstatRadon-Server-Release-0.5.0-preparation.zip`, SHA-256 `482FC071CDF4C9D84BBD03EA5AD10C9289C010ECEAEBCDA9C659DDE202DD43F6`. Архив содержит 107 файлов, руководство и manifest; PDB и секретов нет.
+- Desktop: подпись навигации Nexus и начальные причины модерации переведены на русский; внутренний ключ маршрута и отправляемые значения API не изменены. Smoke-проверки проходят.
+- Self-contained Windows x64 ZIP, build65 / launcher `overhaul-20261201-r11`: SHA-256 `06C5C2FD8437290C70F38DA3B9C8DF0AF8C6803E659C34C4D060EC15E2B3B1F1`.
+- Website candidate с обновлёнными 12 частями Desktop ZIP: SHA-256 `85F1F0555338D7F9185C6480E6D9450C3B61D24D17B129EE90178050EF80432A`.
+- Server preparation ZIP пересобран из Linux x64 API publish и этого Website candidate: SHA-256 `482FC071CDF4C9D84BBD03EA5AD10C9289C010ECEAEBCDA9C659DDE202DD43F6`. Проверены манифест, руководство, отсутствие PDB и секретов. Production не изменён.
+
+## Локальный кандидат 0.5.0 · 2026-12-01 · overhaul-r11
+
+- В «Настройки → Конфиденциальность» добавлено управление локальной историей Arsenal. При отключении список названий недавних инструментов очищается; введённые данные и результаты не сохраняются.
+- Self-contained Windows x64 ZIP: 787 файлов, SHA-256 `A8764A7454015A044FDBB98D276F9AE41C2A520CD66F8A31649FC4398E97AA9E`. Проверка launcher `--inspect` прошла; Server DLL в пакет не входит.
+- Website candidate: `artifacts/AstatRadon-Website-0.5.0-candidate.zip`, SHA-256 `143E34D8EF0F044351F98362BE5AEBF592528D72DF95DB73608255894BC892D1`. Academy/CTF have Russian labels; localization regression scans static labels on all 14 entry pages. Workspace Evidence Vault encrypts/decrypts local files in authenticated AES-GCM `.arve` containers; Workspace logout also revokes the backend refresh session. The packager changes only isolated candidate staging.
+- API отклоняет известные запросы больше 3 МиБ как структурированную ошибку `payload_too_large` с HTTP 413. Последний полный интеграционный запуск прошёл 255 проверок на loopback-only PostgreSQL test service (порт 55432): все 16 административных GET- и 26 изменяющих маршрутов вернули 401 без сессии и 403 для роли Member; 20 пользовательских `/account/*` маршрутов вернули 401 без сессии.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-preparation.zip`, SHA-256 `17D191D5A96E7B0D9E7EECF6ED9F4DE566EEC12A0BBCD0564A6C038C02173662`; archive includes the release guide and was checked for secrets and debug symbols.
+- Workspace regression checks cover server-side refresh-session revocation on logout and clearing both client credentials. Evidence Vault checks pass encryption/decryption round trip, wrong password, ciphertext tampering, filename privacy, and catalog wiring. The passphrase and files are not posted to the server or persisted by the tool.
+- Entity Manager, Timeline Builder, and Link Graph now use a separate browser-local investigation store. Entity search/edit/delete, explicit relation editing and SVG zoomable graph, chronological event editing, JSON backup export, and add-only merge import are implemented. The graph makes no inferred causal claims; tests cover persistence, validation, cascade behavior, and preservation of existing same-ID records.
+- Это локальные кандидаты, не production-релиз. Полный аудит, принятие критериев и production-секреты остаются открытыми; production не изменён.
+
+## Выпуск 0.4.83 · 2026-11-30 · опубликован
+
+- Новая WinUI x64-сборка установлена в `Desktop\AstatRadon-0.4.83`; ярлык `AstatRadon.lnk` перенаправлен на неё. Автоматическое закрепление на панели задач Windows недоступно из shell-сеанса.
+- Сайт и API развернуты на `astatradon.online`: сайт `site-20261130-0483g`, API `api-20261130-0483g`. `nginx -t`, systemd, health, download manifest, публичная запись релиза, DNS lookup и маршрут входа проверены после переключения.
+- На production применена additive-миграция; новая запись 0.4.83 опубликована в Release Catalog, действие записано в Audit Log.
+- Резервная копия и SHA-256 проверены: `/srv/astatradon/backups/release-20261130T091357Z`.
+- Интеграционные сценарии API прошли на отдельной PostgreSQL базе; email-регистрация, код, login, refresh/logout прошли с локальным Mailpit.
+- Windows x64 ZIP SHA-256: `A72B9FB8793C73123C723607A438A697E0E44B5818A154962025CECEB905DD4B`; сайт SHA-256: `34C193800CFC16C3A0F0416E14C60819A0BF71F3CBE47F33D310BCB0902F0027`; server ZIP SHA-256: `33D348320B2762EE20534CD720EBCA80BDA5F71B70D688AAD8EA5A1200976F32`.
+- GitHub `AstatRadon/AstatRadon`: release commit `3048d654065a844fcecfd7a1f7b93f2717c727bf`, README `77e8c66c5ae76003b7074f172b5da2dc9b695241`, changelog `9693c1e49e6c48ea0728edffa78cfdfd0adecb27`.
+- Осталась физическая UI-проверка владельцем; в конце чата указан краткий список.
+## Локальный кандидат 0.4.82 · 2026-11-30
+
+- Запросы DNS, RIPE IP/ASN и RDAP из Desktop, Website Tools и браузерного Workspace переведены на JSON POST без значений поиска в URL. Backend ограничивает тело поиска 4 КиБ, сохраняет проверку и кеш; GET оставлен для старых клиентов. Встроенный `/auth/` и `/account/` route candidate остаётся только в локальной подготовке.
+- Desktop/API SHA-256: `FC66C7F8440089D0D59E01058B404058BD054FF395DD3960FE3105AC5827066D`.
+- Website SHA-256: `F583C93679B9A102581479E64A2B960658554E04BDEFBA8BA7CA8FC24D5C2A73`.
+- Server preparation ZIP SHA-256: `65DD1A36DE260C127928605CA341CB04CD82286D1E851EC7C5A635D1728B558E`.
+- Сборки завершены, функциональные проверки не выполнялись. Ярлык указывает на 0.4.82; закрепление на панели задач требует ручного действия. Production не изменён.
+## Локальный кандидат 0.4.81 · 2026-11-30
+
+- В нативном ASTAT Arsenal выбранная категория теперь отображается заданным цветовым акцентом; при выборе инструмента показывается описание назначения, источника и ограничений. Существующие поиск, избранное, недавние, статусы и проверки разрешений сохранены.
+- Desktop/API SHA-256: `9B3C820AC65376D509BC9F4B1ADD9EFD5AC4AA09180C7C81217E11CD5787F285`.
+- Website SHA-256: `4E9B1136945159750A86000667507562129882AC33F5CC9D57BBF9243C52AB0E`.
+- Server preparation ZIP SHA-256: `8063BEEFCDF9274B6259C43DE7388281C4C407EFC3B5FA6B51875F74BCEB9DE3`.
+- Сборка и упаковка завершены. Ярлык указывает на 0.4.81; закрепление на панели задач требует ручного действия Windows. Функциональные проверки не запускались, production не изменён.
+## Локальный кандидат 0.4.80 · 2026-11-30
+
+- Общий DNS API поддерживает A, AAAA, CNAME, MX, NS и TXT; типы проверяются по allowlist, ограничены шестью значениями и включены в ключ кеша. Desktop, Website Tools и Workspace запрашивают один и тот же набор записей.
+- Desktop/API SHA-256: `0DCC3F78963FDB5EAAA1EC14577EA24839FAF2A776981CA21E39BA3C4CF1E155`.
+- Website SHA-256: `ABA0EFA1227743602FDD474A817F1A6594A51215AC11C9A8B0285A502E363EAA`.
+- Server preparation ZIP SHA-256: `A129E94169FCFD9A43429E94BE0A48BDF29A0894F23600C2811A5EA50AF6ADFC`.
+- Сборка и упаковка завершены. Ярлык обновлён; закрепление на панели задач требует ручного действия Windows. Проверки функций не запускались; production не изменён, release gates открыты.
+## Локальный кандидат 0.4.79 · 2026-11-30
+
+- Desktop и Website переведены на единые backend-маршруты для DNS, RIPEstat IP/ASN и доменного RDAP. Запросы валидируются, кешируются; применяется общий серверный лимит запросов. Доменные записи RDAP берутся из IANA bootstrap, персональные контактные поля не возвращаются. Nginx-кандидат направляет auth/account/settings и health-маршруты в API, что устраняет обнаруженный пробел маршрутизации для входа при установке этого фрагмента.
+- Desktop/API SHA-256: `05A7CC0429491A5BA41F685E7D72450D8FB2AC473C5085D07F0AF68FBF07052E`.
+- Website SHA-256: `456D0EF4C196E52332340B0C91C5D82D7893E443F5246C16106C436DB46EAD80`.
+- Server preparation ZIP SHA-256: `9418617EB53800790ACC4AB2265A1918428E8701E6164205E573249CC0180E99`.
+- Desktop shortcut обновлён; закрепление на панели задач осталось ручным действием Windows. Сборка прошла; функциональные проверки не запускались. Production не изменялся. Изолированная интеграционная проверка и согласование перед публикацией остаются обязательными.
+# Changelog
+
+## 2026-12-01 · Profile image dimension validation · 0.5.0 local work
+
+- Server-side avatar and banner checks now parse PNG, JPEG, and WebP dimension headers and reject dimensions above 4096 px per side or 8,388,608 total pixels, limiting oversized decode allocations while retaining the existing byte caps.
+- Server-side SkiaSharp decoding now rejects malformed images before profile storage. Native assets are selected by runtime identifier (Win32 for local Windows builds, Linux x64 for the server candidate) to avoid shipping unrelated platform binaries.
+- Isolated API coverage passed for PNG/JPEG/WebP decoding, valid avatar/banner persistence and public rendering, hidden image privacy with owner access, malformed-image rejection, and rejection of an oversized PNG dimension declaration. Server Release build and Linux x64 publish completed with 0 warnings and 0 errors; the server package has no vulnerable dependencies in the current NuGet advisory source. No production service or data was changed.
+
+## 2026-11-30 · Role catalog and custom RBAC API · 0.5.0 local work
+
+- PostgreSQL now stores built-in and custom role metadata, explicit permissions, assignment policy, and a durable change history. The existing account role restriction is replaced with a validated foreign key after the catalog is seeded, preserving current role assignments.
+- Added protected custom-role create, edit, assignment, delete, and history flows. Privileges are limited to the acting administrator's permissions; Owner-only platform powers remain unavailable to custom roles. Assigned roles cannot be deleted, and priority can only be reduced during edits.
+- Account capabilities, server administration, community moderation, channel policy, and support staff access now use explicit server permissions instead of granting administrative actions from role priority alone.
+- Connected the Desktop Roles & Permissions page to the server catalog for custom role create/edit/delete, permission selection, assignment, and history review.
+- Release build: 0 warnings, 0 errors. The isolated PostgreSQL/API integration suite passed, including custom role permission, hierarchy, and history checks. No production database or deployment was changed.
+
+## 2026-11-30 · Uniform Website password generation · 0.4.78 local only
+
+- Website Arsenal now uses rejection sampling so every symbol in the password alphabet has equal selection probability. Length must be an integer from 8 to 128; blank input defaults to 32.
+- Desktop/API archive SHA-256 `F4FB69FD3F19BD6756DF69812723FE0F32B9E21845A46E9D0583F3873652B843`; Website candidate SHA-256 `9F58E298851636C1826A9401458778EE690EB30F7CB0CFC9DE61AE3C0226EE1F`; server-preparation ZIP SHA-256 `591F98D49DECEDA8C03770B6EC8285609C682D5B582F01A719E9A4E2E3A47BC1`.
+- Portable build and deployment preparation completed. Shortcut targets 0.4.78; Windows taskbar pin remains manual. No functional tests/runtime checks or production update.
+
+## 2026-11-30 · Base64 Encoder/Decoder · 0.4.77 local only
+
+- Website Arsenal Base64 tool now has explicit encode/decode modes. UTF-8 decoding is strict; text and decoded content are limited to 1 MiB, with a 2 MiB encoded-input ceiling. Processing stays in the browser.
+- Desktop/API archive SHA-256 `0119299E21193B1C103010BCEF29EFD40D514310D6A2F74526FB77AE3A647673`; Website candidate SHA-256 `E03F8586964D18038C841BD50945D27B3FDE5E09B8EA6A7F6BB341A34D3698C6`; server-preparation ZIP SHA-256 `28AADF7B01CB60926151AFF8BF0ABBBF8274940E9039E8D7823A123802E88738`.
+- Portable build and deployment preparation completed. Shortcut targets 0.4.77; taskbar pin remains manual. No functional tests/runtime checks or production update.
+
+## Superseded · 0.4.75 launcher packaging
+
+- Do not publish the 0.4.75 archive: it used the previously compiled launcher, so the Gateway source change was absent from that ZIP. The corrected launcher and package are in 0.4.76 below. Earlier generated artifacts are retained for traceability.
+
+## 2026-11-30 · Native Gateway routing · 0.4.76 local only
+
+- Removed the Gateway button that opened Community in an external browser. Nexus, Dispatch and Arsenal remain available through native WinUI navigation. The package includes a launcher compiled from the updated Startup source.
+- Desktop/API archive SHA-256 `6A116FE39EF6EA9274AD9557A30A6F9C743C24E0844FD48F02201AD566BBC901`; Website candidate SHA-256 `5F66F706BECDFF854BF00F6D010DFF00B1C4DA908D8B1226A48419EE6EDAE43E`; server-preparation ZIP SHA-256 `71EA160B2E92FA229E10B5890E6787A86B60B581C3B89936F3D5F177587A1FC3`.
+- Portable build, site package and server-preparation bundle completed. Desktop shortcut targets 0.4.76; Windows did not expose the taskbar pin action, so pinning remains manual. No functional tests/runtime verification or production update.
+
+## 2026-11-30 · Website EXIF Inspector · 0.4.74-exif
+
+- Browser Arsenal now parses common JPEG EXIF fields locally, with a 20 MiB input limit and malformed-offset bounds checks. It reports only whether a GPS block exists; coordinates are never extracted or displayed, and the image is not uploaded.
+- Website candidate archive: `artifacts/AstatRadon-Website-0.4.74-exif-candidate.zip` (SHA-256 `30D0800DC6C5D8D2D00ABC1CDFA53DCD5EFB618ADAD16CE5DCE638B944C9B735`). Existing Desktop release metadata/download remain at 0.4.74.
+- Source mirrored to the server's static workspace directory. No tests/runtime checks or production update.
+
+### Follow-up · Metadata Inspector integration · 0.4.74-exif2
+
+- The general browser Metadata Inspector now includes the local JPEG EXIF summary as well as file metadata. Non-JPEG files retain the existing file metadata output.
+- Superseding website candidate: `artifacts/AstatRadon-Website-0.4.74-exif2-candidate.zip` (SHA-256 `1F50596DA35F36BA98DA3C0122ABE91716E027BFD41E35A338CE0D4C647BD021`). The earlier `exif` archive is retained as a prior candidate.
+
+### Follow-up · Isolated Regex Tester · 0.4.74-regex
+
+- Browser Regex Tester now runs in a disposable Web Worker, caps expressions at 256 characters and input at 100,000 characters, returns at most 100 matches and terminates work after 500 ms.
+- Website candidate archive: `artifacts/AstatRadon-Website-0.4.74-regex-candidate.zip` (SHA-256 `B60A30FD64750F18369B70E62648733B772873CC4C3E05B2C42DC8D10D235BC9`).
+- No tests/runtime checks or production update.
+
+## 2026-11-30 · Scheduled maintenance visibility · 0.4.63 local only
+
+- Public System Status now separates future, unresolved `Maintenance` records from the recent incident journal and sorts planned work by start time. Owner Control Center labels upcoming items, explains how to schedule them, and provides an audited cancellation action using the existing endpoint/schema.
+- Desktop/API archive SHA-256 `EE7EA7CCF782F34B4782FB6DB356EE5B3694D16F18EDC95F90BC9AD60C5E2E59`; Website candidate SHA-256 `A205C2BA193F33C05C79DA92868733AA263557DD002297906E83BF2A4B45A386`; final server-preparation ZIP SHA-256 `D104BB4DC44F6554868604E4A79F20126314876CADA6AEFC69F6E02C2E74B48B`.
+- Build and packaging completed. No tests, screen or runtime verification; production unchanged. Desktop shortcut targets 0.4.63; taskbar pin requires manual Windows UI action.
+
+## 2026-11-30 · Consistent public-address filtering · 0.4.62 local only
+
+- Native Desktop public lookups and RDAP now require global-unicast IPv6 addresses, reject IPv6 scope IDs and special ranges (`2001::/23`, Teredo, benchmarking, ORCHID, 6to4 and `3fff::/20`), and reject the IPv4 `192.88.99.0/24` special-purpose range.
+- Desktop/API archive SHA-256 `BA49707331072501C9040C5BC627D940913F17AAB9850B84056A5B074FCFCA8D`; Website candidate SHA-256 `C2309DBBA8A8A1D879B3B9A537710E8E4BDC444581753220CF43E87264BF549C`; server-preparation ZIP SHA-256 `23F6F47F54645B65CFAAD77936ACAF7AA4E8443AF7E977D7FC63E8024A2DD67A`.
+- Candidate builds completed. No tests, screen or runtime lookups; production remains unchanged. Desktop shortcut targets 0.4.62; Windows taskbar pin requires a manual UI action.
+
+## 2026-11-30 · Global IPv6 special-range filtering · 0.4.61 local only
+
+- Website RIPEstat IP Intelligence now parses IPv6 literals and rejects non-global, documentation, benchmarking, Teredo, 6to4 and reserved special-purpose ranges before sending the query. Backend RDAP lookup also rejects the IANA documentation prefix `3fff::/20`.
+- Desktop/API archive SHA-256 `4DA6BCADB387856ECC648C404954A522CABB75A456D070E4F210DB94D07E2F47`; Website candidate SHA-256 `B4770F8130C231A39E2B7884477E57EF3AE7F65C653F4CDED0BA1F90FA7F6829`; server-preparation ZIP SHA-256 `FDE11E46C38FAF03D2CDFCCF89EC7C18A54DCAB3B8A59D60B272594A0CF04F6B`.
+- Builds and local packages completed. No tests, screen, runtime calls or production changes. Desktop shortcut now points to 0.4.61; taskbar pin still requires manual Windows UI action.
+
+## 2026-11-30 · RDAP hardening and release candidate · 0.4.60 local only
+
+- Tightened the IANA RDAP bootstrap and redirect validation: HTTPS URLs with credentials, query strings or fragments are rejected; redirects must remain on bootstrap-listed HTTPS hosts and cannot contain userinfo.
+- Rebuilt the WinUI Desktop/API package, Website candidate and server-preparation bundle from the current source. Desktop/API archive SHA-256 `F549877F1F0F1FFAC82879D17D2BF4709173ABF7002DD7CBE199593E5B4D9235`; Website candidate SHA-256 `701C1A0CD50B476D41E0D23115C0306CF2705E425CD71F29B5F78DAD60C9F8EC`; final server-preparation ZIP SHA-256 `855912C26B5BE8A53F5CA086447BEE1E8979500E2BEB467AC75A3CA39BCFA30D`.
+- Desktop/API publish and all three packaging steps completed. No tests, UI or runtime/API verification were run; production was not contacted or changed. Desktop shortcut now points at the 0.4.60 launcher; Windows did not expose the taskbar pin action, so the existing pin could not be updated without manual UI interaction.
+
+## 2026-11-29 · Consent-based RDAP registration-country map · 0.4.59 local candidate
+
+- Added `POST /intel/registration-country`: public IPv4/IPv6 literals only, IANA bootstrap selection, HTTPS RDAP host allow-listing, bounded responses, rate limiting and 12-hour cache. Response returns only the address, valid country code and RDAP source URL; contact details are not exposed.
+- The Website sends an IP only after the user checks a visible consent box. Natural Earth maps the RDAP registration country to a country label point. The UI states that this is the range's registry country, not a precise server or threat-actor location. Unavailable or unmappable data produces no marker.
+- Desktop/API archive SHA-256: `607929F17181BAEBB41338CD6D5E406F57BD7E3DC165E9249375A56F6FF3B0C1`.
+- Website candidate SHA-256: `BC8368DF160715DF84E5322E7FD6B4292DE9522D5316E3F30ED98B86D39AA76E`.
+- Server preparation ZIP SHA-256: `5773F29573BBA717063E577B387122D04243871EAD867C5107A3BCC855D3686F`.
+- Desktop/API compilation and candidate packaging succeeded. Automated tests, browser screen and production deployment were not performed; API runtime, RDAP interoperability and user consent flow remain unverified.
+
+## 2026-11-29 · Intelligence World Map · 0.4.58 local candidate
+
+- Added a built-in Natural Earth country-outline layer, responsive zoom controls, and a keyboard-accessible marker/detail interface to the public Intelligence page. Markers require validated coordinates and an HTTPS geodata reference from a provider response.
+- Existing CISA KEV, NIST NVD, URLhaus and ThreatFox feed responses currently provide no geolocation metadata; the page clearly reports that no points are available instead of fabricating locations. All map details explicitly refer to infrastructure, never threat actors.
+- Added a dependency-free Node.js shapefile-to-SVG generator and credited Natural Earth Admin-0 Countries 1:110m v5.1.1 (public domain).
+- Desktop/API archive SHA-256: `7393F78A38FF614DAAB6846659744C367CAE7FE1C3EFEFE44FDBDB90C7B5D82E`.
+- Website candidate SHA-256: `1AEB51472083D6BBB8E6C55958D648DCED705AEA4979230BAADB41B34332F090`.
+- Server preparation ZIP SHA-256: `2241F2F9C1C6699D58B3A4666EC2036B1F1FA559C0D24B6B6492C02985B6DCBA`.
+- Desktop/API publish and packaging completed. Tests, browser screen, database migration and production deployment were not performed; production is unchanged.
+
+## 2026-11-29 · Interactive homepage workspace demo · 0.4.57
+
+- Replaced the static homepage workspace mock with interactive previews for Workspace, Arsenal, Investigations, Nexus, Dispatch, Identity and Academy. Sample cards are labeled as demo examples. Arsenal runs JSON formatting, SHA-256, Base64 and URL parsing locally in the browser; input is capped and no data is sent or stored.
+- Desktop/API archive SHA-256 `906AB624A8EDC15E3072653769F1DDD2A59FD98636A8F43C3D7891795C85DC72`; Website candidate SHA-256 `A0A59202B21944C88BF2C51D9883C746927AB5BEC030675CA10975C6FA70D26D`; server-preparation ZIP SHA-256 `85D60A191F9CC0C763ED96A2F405BA3FAC927F0B01F9AB3A3C45379BAA608D50`.
+- Desktop and taskbar shortcuts target 0.4.57. Release build completed; no tests/screens were run. Production remains unchanged.
+
+## 2026-11-29 · Unique SVG Achievement badges · 0.4.56
+
+- Replaced the shared initials badge art in the Website Achievements catalog with individual SVG marks for all ten server catalog codes: trace, network, code, shield, ghost, early access, bug, investigation, veteran, and founder. Hexagon silhouette, rarity color, accessible SVG labels and the authoritative server catalog remain in place.
+- Desktop/API archive SHA-256 `F7BD1ADA0A6F59DFAA7E1C934861778BD9B5FAE57C33682AA7FF1E41C45D89B8`; Website candidate SHA-256 `C1FC6893EA3FF9F64DD01BC6C1ABC72C1FB88A19F565C4FF77ABB0F1409888B2`; server-preparation ZIP SHA-256 `D65C678D8E0C5AC6764CEBD9F1D717F51B7CEEED9E237D2BF0F70950B9061149`.
+- Desktop and taskbar shortcuts target 0.4.56. Build completed; tests/screens were not run. Production remains unchanged.
+
+## 2026-11-29 · Native Identity profile editor · 0.4.55
+
+- Replaced sequential profile prompts and comma-separated privacy input with one scrollable native Identity editor. Profile data uses labeled fields; visibility is controlled per field with explicit switches. Username and ASTAT ID are displayed as immutable account identifiers. Updates continue through the existing privacy-aware profile API.
+- Desktop/API archive SHA-256 `C203ABBABEF172B910E6981D5E121713AF59C89B3FF64B981561FE0C4CF4E5F9`; Website candidate SHA-256 `141226BAE79D7BE119EE8F9A5CA317F156E4E168EEE58625F17F9FBDE4DAD9D5`; server-preparation ZIP SHA-256 `859FC7A36CB8B57EDA85FFE331E2487D9800DBA5B6F7BE4003E2715809A10252`.
+- Desktop and taskbar shortcuts target 0.4.55. Build completed; tests/screens were not run. Production remains unchanged.
+
+## 2026-11-29 · Native Forum participant profiles · 0.4.54
+
+- In native Forum topic cards and discussion replies, author names are now interactive and open the shared ASTAT Identity card. The 15-digit ASTAT ID remains visible beside each author, using the existing privacy-aware profile endpoint.
+- Desktop/API archive SHA-256 `53C45450F6E496ADEB2F5849429BE84C3675A2C0C3E8CFDD9D9D27D529C2406C`; Website candidate SHA-256 `76487DB2728F9FC9BAAC41EF93F977F0823CB9E42AEC9A9D51B440D293ED8EE8`; server-preparation ZIP SHA-256 `11DE26F95ED004D93A2C5582AEF6EC988A41A9BDF3C154E9C7150EC4F5A0E651`.
+- Desktop shortcut and existing taskbar pin target 0.4.54. Release candidates built; tests/screens were not run. Read-only VPS layout and backup caveats are in `docs/PRODUCTION_RELEASE_0.4.54.md`; production remains unchanged.
+
+## 2026-11-29 · Website release integrity check · 0.4.53
+
+- Website Releases now lets users select a downloaded package and verify the published size and SHA-256 locally in the browser. Files are never uploaded. The UI explains that matching a catalog hash verifies integrity against that catalog but does not authenticate the publisher. Files over 256 MiB are directed to Desktop verification to avoid large browser memory allocations.
+- Desktop/API archive SHA-256 `D95C93742D49458DF6E461A7C92CF293E7A699EFD18BF05C63BFFEB678C8AC66`; Website candidate SHA-256 `816951522AEC0A1636D288C07B05C1AD030D2142804983A01128276220B41479`.
+- Server preparation bundle SHA-256 `BA99EDB81FDF1DF91407851A034E80D24A0DFB6B4DE4A731FDF6BCC809BB69A3`; it includes a version-specific rollback guide and per-file manifests.
+- A read-only SSH snapshot confirmed the current live API/site symlink layout and active services; the observed targets and the unverified state of historical backups are documented in `docs/PRODUCTION_RELEASE_0.4.53.md`. No server files were changed.
+- Desktop shortcut and existing taskbar pin now target 0.4.53. Both release candidates were built; no tests or screen review were run. Production remains unchanged.
+
+## 2026-11-29 · Desktop release integrity check · 0.4.52
+
+- Native Releases now lets a user select a downloaded artifact and compares its byte size (when published) and SHA-256 against the existing release catalog. Hash comparison is fixed-time; mismatches and unreadable files are reported. The UI explains that a catalog hash confirms integrity only and does not replace a publisher signature; automatic installation stays disabled.
+- Portable Desktop/API archive: `artifacts/AstatRadon-0.4.52-win-x64.zip`, SHA-256 `60570EB5AF1D3EA858E6CCB6A813FE1B4C9EE72273083CB7C0C95CB1E3D23ED5`. Desktop shortcut and existing taskbar pin target build62 in the 0.4.52 package.
+- Release build completed. Tests and screen review were not run per instruction; production remains unchanged.
+
+## 2026-11-29 · Nexus history and reconnect · 0.4.31
+
+- Native Desktop live polling now preserves history loaded with the older-messages control, merges server updates by ID, pauses while search results are shown and increases retry delay up to 30 seconds after failures. The shared message feed uses chronological ordering for stable ID-based pagination. Desktop SHA-256 8C1672993C6FEBE4724E08C863C15F7568EA155A52B2FF99F537F592998AE677; Website candidate SHA-256 AA910B80C9EB4C855C2E5164AD3879384FF2EE9B94D4E7AFE8F0B883F3A9F4A5. Build succeeded; tests/screen review not run; production unchanged.
+
+## 2026-11-29 · System Status health and history · 0.4.30
+
+- Added safe server-side checks for account/session schema, Community schema, database connectivity and SMTP connect/authenticate. The API records five-minute sampled states for 30 days in an additive table; the public status page renders measured states and a per-day sample history without treating missing samples as uptime. Added health routes to the proposed Nginx config. Built API/Desktop and website candidates; production unchanged and tests were not run.
+
+## 2026-11-29 · Native Identity media removal · 0.4.29
+
+- Added Owner-of-profile avatar and banner removal controls to WinUI Identity. The confirmation dialog precedes an update through the existing profile endpoint, preserving the other media and privacy settings. Desktop SHA-256 D4CBA41C3F48BD53AAF97F790C4E5312E180EC833BF25475E18A133BA77FBB09; Website candidate SHA-256 117C8F74B6ECEF1B16CD6136EFB6A5458485B844385135B0CB82AC0D5B81AC10. Shortcut/taskbar pin target build62.
+- Release build succeeded. Tests/screen review not run; production unchanged.
+
+## 2026-11-29 · Web profile upload limit · 0.4.28
+
+- Set the web banner file limit to 1 MB to account for base64 expansion within the existing server limit (1.4 MB encoded). This matches Desktop's cap and prevents uploads accepted by the picker but rejected by the API. Updated website candidate SHA-256 5DBCAD35E5C5D0626392FA1347A1E96CFC49404E7A064F0D7EF29000D6712074. No tests or screen review; production unchanged.
+
+## 2026-11-29 · Profile image removal · 0.4.28 website candidate
+
+- Community Identity now supports clearing either the avatar or banner through the existing profile endpoint; leaving both controls off preserves current media. Candidate rebuilt; SHA-256 5DBCAD35E5C5D0626392FA1347A1E96CFC49404E7A064F0D7EF29000D6712074. No tests or screen review; production unchanged.
+
+## 2026-11-29 · API address normalization · 0.4.28
+
+- API address entered in Settings and the saved setting both normalize the official host's legacy /api suffix to the live root route. HTTP 404 now gives an actionable endpoint message. Desktop SHA-256: 15A303E52C90280CDD5CA2B6D5CA21452F9203D17F3BDC62D71459F73383F78A; Website candidate SHA-256: 5DBCAD35E5C5D0626392FA1347A1E96CFC49404E7A064F0D7EF29000D6712074. Shortcut/taskbar pin target build62.
+- Release builds succeeded; tests/screen review not run; production unchanged.
+
+
+## 2026-11-29 · API route recovery · 0.4.27
+
+- The saved official API endpoint ending in /api is normalized to the domain root on startup so existing account sessions use the current /auth/... routes. HTTP 404 errors now identify the missing route/address issue. Desktop ZIP SHA-256: C4CAE6227FBB69727904CE9DB90164CDBF8CDAF94AE4D2437EA9AD5C3BD6527E. Website candidate SHA-256: 4FBE79BC475CF97F659FAEA7ED18DA8CB7F11E41F511B831B68FD9826D35376E. Shortcut and existing taskbar pin target build62.
+- Build succeeded. No tests/screen review; production unchanged.
+
+
+## 2026-11-29 · Community Identity banner · 0.4.26 Website candidate
+
+- Added banner upload and editing to the existing web Identity form, honoring the server's 1.4 MB image cap and existing visibility controls. The workspace preview displays a privacy-filtered public banner. Website candidate SHA-256: 8AF023240E1BB4521402001CFEDC57D98FBED31368FB33BE5A9538E50C559481.
+- No tests or screen review per current direction. Production unchanged.
+
+## 2026-11-29 · Forensics catalog alignment · 0.4.26 draft
+
+- Added a dedicated local File Inspector entry under Digital Forensics and mapped Log Analyzer to the bounded local log reader. Existing local file processing is reused; file contents stay on device.
+- Fixed the homepage feed loader so an empty Roadmap no longer skips the separate live Intelligence Map source status. Built Desktop `artifacts/AstatRadon-0.4.26-win-x64.zip` (SHA-256 `346833E7FF7986E11BB68B8A1A2CE3C9777F71C86A2CBD867B5D2EF9F7730C24`) and Website candidate `artifacts/AstatRadon-Website-0.4.26-candidate.zip` (SHA-256 `7D3B9EBAAD70714E8F4D283E6C34E0E6CD5B2857017125990AE27BFF4085462D`). Shortcut and taskbar pin target build62. Release build succeeded; tests and screen review not run; production unchanged.
+
+## 2026-11-29 · RIPEstat ASN lookup · 0.4.25 draft
+
+- Replaced the misleading Desktop ASN Lookup alias with a real AS-number query to RIPEstat AS Overview; added the same function to the browser Arsenal. Results disclose registry holder/announcement observations and avoid interpreting them as IP ownership or geolocation. This endpoint is documented by [RIPE NCC](https://stat.ripe.net/docs/data-api/api-endpoints/as-overview).
+- Built Desktop `artifacts/AstatRadon-0.4.25-win-x64.zip` (SHA-256 `63AC158EDA6104F3CB7C6F53B63C294FCCE9E2AAE307E3E0EFBA0F0AAA35F4DA`) and Website candidate `artifacts/AstatRadon-Website-0.4.25-candidate.zip` (SHA-256 `7DEC2E2106A8486626B3FB1672DB93C49A33F1418DC668C288ABD1FCA88260BD`). Shortcut and taskbar pin target build61. Build succeeded; no tests/screen review; production unchanged.
+
+## 2026-11-29 · Native user moderation · 0.4.24 draft
+
+- WinUI Moderation now searches the shared user directory and presents server-backed role and account state, warning/suspend/block/mute controls, unblocking and session revocation. Role assignment is shown to Owner/Admin; all authorization remains enforced by the existing API.
+- Built Desktop `artifacts/AstatRadon-0.4.24-win-x64.zip` (SHA-256 `FB58CAFC08A6066D6539CEB2844ADFF8C4E035E37FE204A5EA875BEBCDB92590`) and Website candidate `artifacts/AstatRadon-Website-0.4.24-candidate.zip` (SHA-256 `3930CE1081326C1C7470E06D0C481EF34CFAB9BAF13D255C68824C44EF1763CE`). Desktop shortcut and existing taskbar pin target build60. Release build succeeded; no tests or screen review; production unchanged.
+
+## 2026-11-29 · Role-aware Nexus search · 0.4.23 draft
+
+- Nexus search now applies the active role filter on the server and returns the same role/avatar/ownership/pin/reply fields used by native message cards. The website Community source now provides all eight requested filters and applies the same filter while searching. The homepage footer loads actual public platform contacts from `/platform/settings` and links documentation. Desktop build59 succeeded: `artifacts/AstatRadon-0.4.23-win-x64.zip` SHA-256 `3F4E8557CBFB2C49194B52D055B1071BDD2920C1EF5F353487F1D4F9CE3A13D2`; website candidate `artifacts/AstatRadon-Website-0.4.23-candidate.zip` SHA-256 `8FC577E299BDE6DA20818FD771CB97FEC13A7E828CCADB3119749D7036F9E2DE`. Shortcut and taskbar pin target build59. Tests and screen review were not run; production unchanged.
+
+## 2026-11-29 · System Status and release controls · 0.4.22 draft
+
+- Added Owner-only Control Center incident publishing and resolution backed by the existing public Status API. Added authenticated release inventory and withdrawal; Roadmap removal and release withdrawal both write to Audit Logs.
+- Built Desktop `artifacts/AstatRadon-0.4.22-win-x64.zip` (SHA-256 `B0F30DC40AC4695AB4FC9E7592162A151EA70DAE83E2ADB2371F3793C40AAB0A`) and Website candidate `artifacts/AstatRadon-Website-0.4.22-candidate.zip` (SHA-256 `62CAA404BB7EF346C4D9D56C18AC09B812F0C390E85C4BAC329F97FC214B9BE5`). Support attachments now download through the authenticated endpoint. Shortcut and existing taskbar pin target build58. Build completed; tests and screen review were not run; production unchanged.
+
+## 2026-11-29 · Support notifications and Control Center administration · 0.4.21 draft
+
+- Added additive account-scoped ticket notifications, triggered by new requests, replies/attachments, and ticket status changes; Desktop Support and Website Support surface unread notifications from the shared backend.
+- Expanded the existing Control Center source with support triage/replies, Owner Academy progression lookup, audited manual achievements, release publishing, and audited Roadmap management. Existing server authorization remains authoritative.
+- Built Desktop `artifacts/AstatRadon-0.4.21-win-x64.zip` (SHA-256 `5F9D67C9DA854510B21929B4A09EA3A3CC02E5A851AEBE9E4DD3EA418ABEB897`) and Website candidate `artifacts/AstatRadon-Website-0.4.21-candidate.zip` (SHA-256 `13EB9493296613DFE7CE0D53639BD35CC985FD15A374B59461EFE64D91CC0462`). Desktop shortcut and existing taskbar pin now target build57. Build completed. No tests or screen review were run; no production deployment was made.
+
+## 2026-11-29 · Moderation report resolution UI · 0.4.19 draft
+
+- Promoted the existing Control Center asset set from the preserved deployment tree into tracked website source, without changing `dist/`. The candidate now renders chat and Forum reports together, supports closing each with a moderator decision, refreshes the queue and reports audit visibility. Built Desktop `artifacts/AstatRadon-0.4.19-win-x64.zip` (SHA-256 `E45097327EA05B4C85E379564395F2B4FD9D13A1A30FE82106D68A878447B47F`) and Website candidate `artifacts/AstatRadon-Website-0.4.19-candidate.zip` (SHA-256 `F120B027B860AA73A228B2208F1267BE0965A70574ECA2FAAFDEBDA4370DE438`). Shortcut/taskbar pin target build55. Release build completed; no tests or screen review; production unchanged.
+## 2026-11-29 · Chat report resolution · 0.4.18 draft
+
+- Added additive fields to preserve chat-report resolution state and moderator decision. Moderator/Admin/Owner can resolve an open chat report with a reason; the API uses the existing role hierarchy, stores resolver/time/decision, and writes the resolution to Audit Logs. Desktop moderation now includes a close action; the queue omits resolved reports. Built Desktop `artifacts/AstatRadon-0.4.18-win-x64.zip` (SHA-256 `35FDE24EADE0A4C0CE9FEDF28E7F25BCA5812FA838F655E99A40450E15FA6C63`) and Website candidate `artifacts/AstatRadon-Website-0.4.18-candidate.zip` (SHA-256 `77E4E385F6C695AC9EBAEEC612D765438679E478F92671E29F87052C464A69F0`). Shortcut/taskbar pin target build54. Build succeeded; no tests or screen review; production unchanged.
+## 2026-11-29 · XP award integrity · 0.4.17 draft
+
+- Forum contribution XP rejects self-votes; only distinct helpful votes from confirmed, non-deleted, non-blocked, non-suspended accounts count. The author account is locked while enforcing a five-award daily cap across concurrent topics. XP event insertion and balance update are transactional. Built Desktop `artifacts/AstatRadon-0.4.17-win-x64.zip` (SHA-256 `D15DC90F768731F001D6DA00EA9705FAAFB2A00DA68EED374D1221A6C31DD488`) and Website candidate `artifacts/AstatRadon-Website-0.4.17-candidate.zip` (SHA-256 `3C13B2F0FA147D8CBF7EE9FC9E754BE445DDB500F54B1EFCDCEF2924E5C0284A`). Shortcut and taskbar pin point to build53. Build succeeded; tests and screen review were not run; production is unchanged.
+
+## 2026-11-29 · Confirmed Forum contribution XP · 0.4.16 draft
+
+- Forum topics award 25 XP once three distinct confirmed accounts find a topic helpful. Self-votes do not count; a unique XP ledger event prevents repeats; no more than five such awards are given per account per 24 hours. Packaged Desktop `artifacts/AstatRadon-0.4.16-win-x64.zip` (SHA-256 `4B4717C5F87754A7A201DE6704EE88DB697C49329EED934F6424A61A68B9F9DC`) and Website candidate `artifacts/AstatRadon-Website-0.4.16-candidate.zip` (SHA-256 `49174F89CDF15A75684168715CB73EF7662020221A817476608ADCEAEA7EA5DC`). Build succeeded; tests and screen review were not run; production is unchanged.
+
+## 2026-11-29 · Public Source Verification in Desktop · 0.4.15 draft
+
+- Added one-request HTTPS source review for public hosts: the destination IP is validated and pinned after DNS resolution, redirects are disabled, response content is not read, and certificate/header metadata is reported. Explicit authorization and request pacing are required. Packaged Desktop `artifacts/AstatRadon-0.4.15-win-x64.zip` (SHA-256 `EA9A55C7935331FD28314E1C734B17EE2AFF639FA1320D9CAFFEBECFC48A1D41`) and Website candidate `artifacts/AstatRadon-Website-0.4.15-candidate.zip` (SHA-256 `11B89D84A8310E1CCAD99DFEDDBCA44709F7B37AB3D50382AD932ABE963F629D`). Build succeeded; tests and screen review were not run; production is unchanged.
+
+## 2026-11-29 · Public Profile Research in Desktop · 0.4.14 draft
+
+- Added exact-username lookup through the existing privacy-filtered public profile endpoint. No account enumeration or profile changes are exposed. Packaged Desktop `artifacts/AstatRadon-0.4.14-win-x64.zip` (SHA-256 `700A6395F8E81F180FEECC01DBB7B99D9E4528E97307E64D5C767DEE2B26D934`) and Website candidate `artifacts/AstatRadon-Website-0.4.14-candidate.zip` (SHA-256 `755DD9DA102BCCAFAF41A96119724CDCA813A3DE08F25A9550B3DF5D9C9E7F9B`). Build succeeded; tests and screen review were not run; production is unchanged.
+
+## 2026-11-29 · Local Windows Security Audit · 0.4.13 draft
+
+- Added a read-only local Defender and Windows Firewall status audit using a fixed hidden PowerShell command, capped at 10 seconds and 16 KiB of output. It reports unavailable OS providers rather than assuming a secure state. Packaged Desktop `artifacts/AstatRadon-0.4.13-win-x64.zip` (SHA-256 `C3FCC358DE252DA4D569DFCA61D15D718A94C6E239BACE1218141DC0A010ED4B`) and Website candidate `artifacts/AstatRadon-Website-0.4.13-candidate.zip` (SHA-256 `5D3F7005371F863B6D9B9F8B741CEA6B846A6153FEB84FBCDF4DF21EF596FADA`). Build succeeded; tests and screen review were not run; production is unchanged.
+## 2026-11-29 · Native + Website Intelligence feeds · 0.4.6 draft
+
+- Added local-first browser tools for DNS over HTTPS (Cloudflare), public IP routing/ASN intelligence (RIPEstat), privacy-filtered RDAP domain lookup, best-effort fixed-host Certificate Transparency search (DNS names only), and NIST NVD CVE search through a fixed-host backend proxy.
+- Added a separate Intelligence Map feed combining NIST NVD and official CISA KEV, with source and severity filters, bounded search, cache/status indicators, and no inferred geolocation.
+- Added native WinUI RDAP, crt.sh Certificate Transparency, and CISA KEV lookups; personal contact fields are excluded and CT output is restricted to DNS names matching the queried domain.
+- Case Manager and Research Notes now route to the existing local SQLite-backed Investigations workspace from Arsenal.
+- Public profiles display server-earned achievements with distinct SVG hex badges and rarity colors.
+- Public NVD, CISA, crt.sh and RDAP responses now have hard streaming byte limits even when upstream omits Content-Length. Added a local Evidence Vault that preserves a bounded file copy and records its SHA-256 in existing local case storage, with a verifier that compares saved copies against those recorded hashes and restricts reads to the vault directory. Added an offline Link Graph, a manually dated Timeline Builder, and a local Entity Manager over existing investigation notes; these do not transmit notes or infer event time. Added bounded four-probe Ping, IPv4 traceroute (20-hop maximum), and an explicit-port TCP audit with a per-run authorization confirmation and bounded concurrency to native Network Security. Added Windows Credential Locker fields for local URLhaus/ThreatFox Auth-Keys and native IOC queries against both official APIs; API keys never enter website/account storage. Added scoped HTTP header inspection, TLS certificate review and a combined HTTPS configuration audit using the existing two-line authorized-host boundary. Gateway now opens without the app side panels, migrates the legacy `astatradon.control` API address to `astatradon.online` while preserving other local settings and shows an animated constellation with a saved reduced-motion setting. Added a Plans view that reports the absence of a backend billing catalog without inventing prices or suggesting unsupported payment flows. Prepared the 0.4.6 portable (`747FB0CA9725041C9CDEB0622DFDD0112A1AC1C46921496C6D1F939ADC58F3FA`) and website (`D7CCCC638C9CD00F5F35CA2E8E0FB958118211B34FDC40ECC7E0EAC5E4B5F8FC`) candidates locally; the existing Desktop and taskbar shortcuts point to build40. No tests or UI checks were run. Production remains untouched.
+
+## 2026-11-29 · Isolated CTF challenges · 0.3.9 draft
+
+- Added three simulation-only challenges (Easy/Medium/Hard) using RFC example IPs and embedded text artifacts, with server-verified answers and one-time awards of 100/250/500 XP.
+- Added additive CTF completion storage, account progression sync and XP ledger events. Duplicate submissions do not award XP again. Both native WinUI and Website Academy offer the same challenge JSON and submit through the existing account backend.
+- Updated the isolated PostgreSQL API integration script to cover wrong answers, all difficulty awards, duplication, Rank boundary, account history and privacy. It was not run for this implementation.
+- Built `artifacts/AstatRadon-0.3.9-win-x64.zip`, SHA-256 `6A60903901FCE82936A97C306667908B8EB86497A51DE23AE680C4676C15D55D`; Desktop and existing taskbar shortcuts target the launcher.
+- No production site, API or database change. New CTF/XP routes and schema are available only after the backend migration/release.
+
+## 2026-11-29 · Rank and XP ledger · 0.3.8 draft
+
+- Unified the shared Academy Rank scale: 100 XP per level, Recruit through Legend ranks, and 25 XP lesson + 50 XP verified quiz awards. Course award and completion remain transactional/idempotent.
+- Added additive XP event ledger, authenticated account history, and privacy-aware authenticated leaderboard. A one-time migration adjusts historical course XP to the new scale and backfills ledger rows without removing course completions or badges.
+- Website Academy and native Desktop show rank, level, leaderboard and XP history using the shared PostgreSQL API. Public profiles expose rank only when the user permits achievement visibility.
+- Built Windows x64 package `artifacts/AstatRadon-0.3.8-win-x64.zip`; SHA-256 `D130F73B47C8D4E0CF0E86AA226A9D0B2A6D9CF823AA377B509DEB17CA34D176`. Desktop and existing taskbar shortcuts point to 0.3.8.
+- Build succeeded with existing recovered-source warnings. Integration suite was not run for this change. Production site/API/database remain unchanged; the new routes and additive migration must be deployed before live Rank sync works.
+
+## 2026-11-29 · NVD CVE lookup · 0.3.6 draft
+
+- Added on-demand CVE ID and keyword lookup through the official NIST NVD CVE API; displays up to eight records with source links. Requests are HTTPS-only, time-bounded, and include no account/session data.
+- Built the self-contained Windows x64 draft. Desktop shortcut and existing taskbar pin target 0.3.6. ZIP SHA-256: `961CE60114B60954D000A7DC423A803D872D2624A9D0A91A4DDD02CE6804F6D1`.
+- Production site, API and database remain unchanged.
+
+## 2026-11-29 · Native Web and EXIF utilities · 0.3.5 draft
+
+- Added local URL parsing (query values hidden), pasted HTTP security-header review, and Set-Cookie flag analysis (cookie value hidden); these tools make no network requests.
+- Added local JPEG EXIF reader for common camera/date/orientation fields and file-size/offset validation. GPS coordinates are withheld; the presence of GPS metadata is reported.
+- Built the self-contained Windows x64 draft. Desktop and existing taskbar shortcuts now point to 0.3.5. ZIP SHA-256: `9D25DAF25DF1B8D524FB3A553E4C0D4A66AE327273F7E715DBF15B47B4603139`.
+- Production site, API and database remain unchanged.
+
+## 2026-11-29 · Native Arsenal local operations · 0.3.4 draft
+
+- Enabled local DNS resolution, system inventory, process list, bounded regex, Unix/ISO timestamp conversion, file metadata, file signature inspection, and SHA-256 evidence hashing in WinUI Arsenal.
+- File analysis is capped at 100 MiB; regex input is bounded and times out after 250 ms. External intelligence sources remain clearly unavailable until actually integrated.
+- Built the self-contained Windows x64 draft. Desktop and existing taskbar shortcuts now point to the 0.3.4 launcher. ZIP SHA-256: `2083BB5E0ECA7A8679AFEF7780434B61412A1CD68864643688ADC31F7FB55DAF`.
+- Production website, API and database remain unchanged.
+
+## 2026-11-29 · Status incident history · 0.3.3 draft
+
+- Added shared public incident/maintenance history backed by PostgreSQL. Owner can publish and resolve incident records from the existing Control Center; each action enters Audit Logs.
+- Public System Status now renders real active and recent incident entries. API permissions verified; integration suite: 57 checks pass.
+- Production remains unchanged.
+
+## 2026-11-29 · Safe public health check · 0.3.2 draft
+
+- Added `/api/health` with a real PostgreSQL connectivity check and no build/environment details for the public System Status page.
+- Isolated API suite: 55 checks pass; production remains unchanged.
+
+## 2026-11-29 · Releases, Roadmap and Control Center · 0.3.1 draft
+
+- Added shared PostgreSQL Release catalog and Owner-only publication/withdrawal; added Owner-managed Roadmap items and audit records.
+- Expanded the existing HTTPS Control Center with Academy progress lookup, manual achievements, Support queue, Releases/Roadmap management, and Forum report triage.
+- Public Roadmap and Releases pages use backend data and show truthful empty/error states. Release metadata includes a validated SHA-256 and HTTPS/download URL.
+- Isolated PostgreSQL API suite: 54/54 pass. Website routes and JavaScript parsed. Production remains unchanged.
+
+## 2026-11-29 · Shared Forum · 0.3.0 draft
+
+- Added PostgreSQL backed Forum topics, replies, search, subscriptions, user reports and moderator actions with Audit Logs.
+- Connected the same Forum to the website and native Desktop through the shared API.
+- Added isolated PostgreSQL integration coverage (49/49 API checks pass); production remains unchanged.
+- Added a browser-local Intelligence Map for user-supplied entities and evidence links.
+
+## 2026-11-29 · Shared progression and support attachments · 0.2.9 draft
+
+- Added server-backed Academy XP, levels, validated completion, achievements and achievement privacy, shared by website and Desktop.
+- Added safe private text attachments to Support in the API, native app and website.
+- Connected the Arsenal Password Generator to the existing cryptographically secure generator with bounded length input.
+- Verified 36 API integration checks against isolated PostgreSQL; Desktop Release build succeeded (0 errors); packaged portable x64 draft and updated the existing shortcut and taskbar link.
+- Production remains unchanged; deployment is gated on production backup/rollback preparation, verification and owner approval.
+
+## 2026-11-29 · Native Academy · 0.2.6 draft
+
+- Moved the authored eight-course Academy curriculum into `sites/astatradon/src/academy/courses.json`; both Website and native Desktop read the same data.
+- Added native WinUI course cards, lesson sections, quiz choices and local course progress. XP and achievement syncing are clearly not represented until server support is added.
+- Built `artifacts/AstatRadon-0.2.6-win-x64.zip`, SHA-256 `C810BA8228701D98456965BE915A76766125B4C247A35ED4140852CC87989F37`; updated the sole Desktop shortcut and existing taskbar shortcut.
+- Launched 0.2.6 and verified the restored Owner session, Academy catalogue and lesson/quiz view without changing progress.
+- Website preview: Homepage, Academy, eight-course JSON and Support returned HTTP 200. Nexus/Support backend integration remains 19/19 on isolated local PostgreSQL. Production remains unchanged.
+
+## 2026-11-29 · Shared Support and Nexus hardening · 0.2.5 draft
+
+- Fixed Nexus role access and replaced unsupported `Results.Forbid()` responses with explicit HTTP 403s, addressing the production exception observed in the VPS journal.
+- Owner-only news and platform settings now check the stable Owner UUID together with the Owner role; invalid Owner-role sessions receive no Owner channel bypass.
+- Added additive PostgreSQL ticket/message storage, private per-account ticket visibility, staff status/priority updates and Audit Logs.
+- Connected native WinUI Support and website `/support/` to the same backend and account system; website credentials/session tokens are limited to the current browser session.
+- Built local portable draft `AstatRadon-0.2.5-win-x64.zip`; updated the sole desktop shortcut and existing taskbar pin. Not deployed to production.
+- Verified source server build (0 warnings), Desktop build (0 errors), Nexus/Support HTTP integration (19/19 on isolated PostgreSQL) and support JavaScript syntax.
+
+## 2026-11-29 · Intelligence Evolution local checkpoint
+
+- Switched portable packaging to publish the native self-contained WinUI 3 x64 client from source; created local draft `artifacts/AstatRadon-0.2.2-win-x64.zip` with a manifest matching its actual package files.
+- Added the guest path to local Arsenal tools and local Investigations notes/cases using the existing SQLite store.
+- Added persistent Arsenal favorites and recent-tool filters without sending local data to the server.
+- Reworked the public-site source hero for ASTAT Intelligence Network and added draft `/tools/`, `/status/`, and `/roadmap/` pages. Browser tools operate locally; health checks show only published real checks, while hidden components remain Unknown.
+- Verified native Gateway/session restore, Dispatch, Identity, local Investigations and Arsenal in the packaged app. Nexus exposes a live backend blocker: `/community/channels` returns HTTP 500.
+- Verification: Release solution build succeeded (0 errors, 269 existing/decompiled warnings); Smoke 5/5; ServerChecks 5/5; website JavaScript syntax checks passed.
+- Not deployed: the site drafts are source-only; production website and VPS remain unchanged. Nexus server-side failure and remaining Academy, support, forum, achievements, release administration, and website data-backed sections stay open.
+
+## 2026-11-29 · Website source evolution
+
+- Expanded the existing home page with a live 78-node constellation canvas, reduced-motion behavior, a native client preview, nine Arsenal categories, a transparent Intelligence Map connection state, Academy, Roadmap and draft-release labeling.
+- Added `/academy/` with eight original safety-focused introductory lessons, one isolated log-analysis exercise, quizzes, and local progress storage. It does not award server XP or imply account sync.
+- Started a loopback-only static preview helper. Homepage and six source routes return HTTP 200, all website JavaScript passes `node --check`, all eight lessons are present, and encoded traversal returns 404.
+- Website source is still unpublished; existing `dist` and live VPS remain untouched. Next work is backend diagnosis and additive shared-data APIs, followed by integration checks.
+- Added an optional profile banner through an additive server migration, privacy-gated public serialization, bounded image file selection in native Identity, and website banner rendering. The migration was applied only to the isolated local PostgreSQL test database; Release build succeeds with zero errors.
+- Restored the missing self-service password-reset request route used by the existing Gateway flow, with one-minute per-account throttling, hashed short-lived codes, generic responses for unknown email addresses, and mail delivery through the configured existing SMTP service. Gateway now allows correcting its HTTPS API base before sign-in.
+- Verification rerun after the Gateway changes: full Release solution build 0 errors (532 existing/decompiled warnings), Smoke 5/5, ServerChecks 6/6, and `node --check` for every website JavaScript file.
+- Diagnosed the production Nexus HTTP 500 from read-only VPS journal: role-denied requests called `Results.Forbid()` without an `IAuthenticationService` registration. Replaced server-wide `Forbid()` results with explicit 403 responses, corrected channel and search visibility hierarchy, and added an isolated PostgreSQL HTTP integration script. All 14 checks passed; production remained unchanged.
+- Built portable draft 0.2.4 from the corrected server and native client; SHA-256 `793CF3DCDF21903BA4C80578218459F2A601421B590A5CA9C5CD5D3189AD4109`. Updated the single Desktop shortcut and the existing Taskbar pin target. The draft has not been interactively launched; the old running app was left open.
+
+## 2026-11-28
+
+- Проверены и сохранены portable-архивы.
+- Извлечены данные PDB и XBF. Декомпилированы четыре сборки клиента.
+- Собраны Core, Application и Infrastructure. Пройдены пять smoke-проверок.
+
+## 2026-11-29
+
+- Зафиксирована архитектура и состояние перед Community & Intelligence.
+- Обнаружены незавершённые Owner привязка и числовой ASTAT ID.
+
+
+## 2026-11-29
+
+- Добавлена серверная основа BIGINT ASTAT ID и bootstrap Owner по защищённому UUID.
+- Сохранена совместимость существующего UUID в аккаунтах.
+- Подключено иерархическое назначение ролей для подтверждённых сессий.
+- Добавлен транзакционный аудит назначения ролей.
+- Сервер Release собран: 0 ошибок; остались 6 nullable warnings в Core.
+
+- Добавлен локальный ASTAT Control Center с ролевым входом, обзором, поиском аккаунтов и аудитом.
+- Подключены санкции с причинами, защитой Owner, отзывом сессий, безопасным сбросом пароля и анонимизацией аккаунта.
+- Обновлена миграция схемы для аудита, модерации, анонимизации и одноразовых сбросов пароля.
+- Полная сборка решения прошла без ошибок; остались nullable warnings в Core и Infrastructure.
+
+- Добавлены серверные официальные контакты платформы и публичный API чтения.
+- Изменение настроек ограничено Owner и аудируется по именам полей.
+- В Control Center добавлена форма настроек; AccountClient умеет получать и обновлять настройки.
+
+## 2026-11-29 — Desktop Intelligence P0 checkpoint
+
+- Добавлен самостоятельный WinUI 3 проект `src/AstatRadon.Desktop` в solution на базе восстановленных сервисов существующего клиента.
+- В нативном клиенте подключены Gateway login/register/recovery, локальная DPAPI-сессия, Nexus, Dispatch, Identity, platform settings и очередь moderation к текущему backend.
+- Nexus использует общий серверный чат, поиск, роль-фильтры включая Member и всю администрацию, 5-секундное обновление и постраничную загрузку истории.
+- Dispatch использует серверные категории, публикации, поиск/фильтр, отметку прочтения и Owner editor; запись защищена backend Owner-ролью.
+- Identity показывает постоянный ASTAT ID, копирование ID, аватар, теги профиля и редактирование поддерживаемых полей с настройками приватности. Username/ID не предлагаются для редактирования.
+- Arsenal показывает существующие локальные ToolEngine операции, а пока недоступные функции — как `API Required` или `Coming Soon`.
+- Проверено: полная сборка solution успешна (0 ошибок; предупреждения из восстановленного/decompiled кода), Smoke 5/5, ServerChecks 5/5.
+- Не завершено: интерактивный UI smoke test с реальной авторизованной тестовой сессией, portable release/desktop shortcut, недостающие профильные серверные поля и оставшиеся Website пункты. Production не обновлялся.
+- Исправлен предпросмотр Control Center при открытии HTML-файла: относительные CSS/JS пути и предупреждение, что file:// не поддерживает авторизацию.
+- Основной сайт astatradon.online переведён на проверяемую по SHA-256 загрузку ZIP из 8 частей; HTTPS и все части проверены после выкладки.
+- Опубликованы ASTAT Control Center и API на `https://astatradon.online/control/`; добавлены PostgreSQL 18, systemd-служба и проксирование HTTPS через Nginx.
+- Существующий подтверждённый аккаунт `_RoMaNtIk_` перенесён с ролью Owner и ASTAT ID `1`; активные локальные сессии не переносились.
+- Внешние API-маршруты и защищённый ответ 401 проверены по HTTPS. Gmail SMTP настроен, но исходящие порты VPS 587 и 465 истекают по тайм-ауту; для регистрации с отправкой кодов нужно разблокировать SMTP у хостинга.
+- После изменения входящего правила UpCloud Firewall SMTP TLS/auth на 587 и 465 проходит успешно; UFW на VPS продолжает ограничивать входящий доступ. Реальное письмо не отправлялось.
+- Сквозная тестовая регистрация вернула HTTP 202 после принятия письма SMTP; тестовая запись удалена из PostgreSQL, секреты и код подтверждения не сохранялись.
+
+- В Application добавлен GatewayViewModel и контракты аккаунта/защищённого хранилища сессий: вход, регистрация, повторное письмо, восстановление пароля, выход и проверка профиля перед авторизованным состоянием.
+- AccountClient реализует контракт Gateway. Release-сборка решения прошла без ошибок; UI Gateway и анимация фоновой сетки ожидают восстановления исходников WinUI Desktop/XAML.- Полноэкранный запускатель теперь после заставки открывает ASTAT Gateway: вход, регистрация, resend подтверждения и восстановление пароля через production API.
+- Вход проверяет профиль с сервера; remember-сессия передаётся основной сборке совместимым DPAPI-файлом, адрес API сохраняется в LocalStore. Добавлены 64 анимированных узла и оранжевое свечение.
+- Release-сборка и публикация запускателя прошли без ошибок; старый бинарник сохранён, ярлык AstatRadon обновлён. Закрепление панели задач Windows требует ручного действия.
+## 2026-11-29 · Community & Intelligence 0.1.6
+
+- Added authenticated ASTAT Nexus channels, persistent messages, role-based publishing controls, filtered channel views, replies, editing, moderation delete/pin, search and report queue.
+- Added Owner-only ASTAT Dispatch news CRUD with categories, pins and unread receipts.
+- Added privacy-aware Identity profiles, public D15 ASTAT cards, non-editable usernames/IDs and server-side profile validation.
+- Added the browser Community & Intelligence workspace reachable from ASTAT Gateway and the public site.
+- Added ASTAT Arsenal catalog with eight categories, search, local favorites/recent history, safe local operations and explicit `API Required` / `Coming Soon` availability.
+- Added additive PostgreSQL migration and production API routes; current VPS releases were switched after site/API/Nginx/PostgreSQL backups.
+- Built and published a side-by-side Windows launcher, updated the sole desktop shortcut, and prepared/downloaded portable 0.1.6 with SHA-256 chunk metadata.
+- No feature tests were run per owner instruction. Desktop UI source remains unavailable; new community pages are web-based and launched from Gateway.
+
+## 2026-11-29 · Gateway API route fix 0.1.7
+
+- Fixed the Gateway API base URL to match the production Nginx routes: authentication is served from /auth/, while only the health endpoint uses /api/health.
+- Published a new portable package and updated the website download manifest.
+
+
+## 2026-11-29 · Gateway API route fix 0.1.7
+
+- Fixed Gateway API base URL to match the production reverse proxy: auth uses /auth/; only health uses /api/health.
+- Rebuilt the launcher, regenerated the portable release and website download manifest.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## 0.4.6 · Intelligence Map continuation
+
+- Added existing-backend fixed-source IOC routes for URLhaus and ThreatFox with server-only API-key configuration, exact-match IOC search, response bounds, short caching, and truthful `API Required` states.
+- Added a native-source Website `/intelligence/` route for IOC lookup, source configuration status, public CVE filters, and the existing local evidence graph; `/map/` redirects to the canonical path.
+- Added an unauthenticated, read-only `/dispatch/public` projection for latest published news and connected the homepage to real dispatch/roadmap data when the backend exposes it.
+- Updated the Nginx candidate route snippet and documented required server environment-variable names. No key values were added to source.
+- No production publication or deployment was performed. No user data or migrations were applied. Local build41 SHA-256: `99033FFDBCD210277C916D0003D643A4BF3BFE820E368C727ACB5FC38C7A9012`; Website candidate SHA-256: `F2D8BD7B64E5EB64AB9E4D285EC936E28340E81428D63C63FAAF96B60CED293B`.
+
+## 0.4.7 · local candidate
+
+- Carried the Intelligence Map IOC provider and homepage dispatch/Roadmap integrations into a separately versioned release. Added `/intelligence/` as the canonical page path.
+- Desktop package: `artifacts/AstatRadon-0.4.7-win-x64.zip`, SHA-256 `2D87C8D96B493E0EB3E00382668D84FC182F3AE03CD98EE4EC07899790C0CC2F`. Website candidate: `artifacts/AstatRadon-Website-0.4.7-candidate.zip`, SHA-256 `28C90CDE47FE1EBAFD71A18A4BE16D089EE8BCC5B50D0D9133D0A1668D6E3DCC`. Build42 succeeded.
+- The build40 archive was reconstructed from its preserved package folder; the new 0.4.6 build41 package is preserved under a distinct filename. The single Desktop shortcut and existing taskbar pin now target build42.
+- No tests, screen interaction or production deployment were performed.
+
+## 0.4.8 · local candidate
+
+- Expanded the existing shared Forum: added the nine requested categories while preserving legacy-category reads, bounded topic tags, per-account helpful/not-helpful votes, quote insertion and safe Markdown rendering that builds DOM nodes instead of interpreting HTML.
+- Added additive PostgreSQL columns/table for tags and votes and migration logic that retains existing topic rows. Added `/achievements/catalog` and an SVG hexagon achievement catalogue page at `/achievements/`; award granting remains tied to existing server events and audited Owner tools.
+- Desktop archive: `artifacts/AstatRadon-0.4.8-win-x64.zip`, SHA-256 `F9EBF9EAEBA66094516BBA9635DDB9D4702703271C44CC36B2C67CD99C683F07`. Website candidate: `artifacts/AstatRadon-Website-0.4.8-candidate.zip`, SHA-256 `F1D03B5E20F8E8F724D89361FC367E6D97B20B3141BDD99A4F7C33221A536E9F`. Build43 succeeded; the Desktop shortcut and current taskbar pin point to the build43 launcher.
+- Production and user data were not changed. Tests and screen interaction were not run.
+
+## 0.4.9 · local candidate
+
+- Release catalog now supports Stable, Beta and Experimental in the backend migration and Owner Control Center. Website can filter channels. Native WinUI adds a release page that lists real published metadata, checks whether a newer Stable exists, shows SHA-256 and opens HTTPS downloads; no automatic installation occurs before signed-package verification exists.
+- Desktop: `artifacts/AstatRadon-0.4.9-win-x64.zip`, SHA-256 `520E7C1150EC21BE82421CBC38A4929A7DA9DD3AAE58FCE17672EE2F28567F7D`. Website: `artifacts/AstatRadon-Website-0.4.9-candidate.zip`, SHA-256 `7E72DFF09A788BAA6DD64B537B9575E6D3FC28C587BADCE2BBA6F6D8C4C49F77`. Build45 completed; the one Desktop shortcut and current taskbar pin target this launcher.
+- No tests, screen interaction, database migration or production publication were performed.
+
+## 0.4.10 · local candidate
+
+- Native OSINT adds IP prefix/announcing ASN lookup via RIPEstat Network Info. The app validates public IPv4/IPv6 targets, bounds response size, returns only prefix/ASN fields, and explicitly labels the result as routing evidence rather than geolocation or attribution. See [RIPE NCC Network Info](https://stat.ripe.net/docs/data-api/api-endpoints/network-info.html).
+- Native System Security adds local `.log`, `.txt`, and `.csv` severity counts (5 MiB cap; no log lines displayed or uploaded). Network Security adds an explicit-port service inspector that requires per-run authorization and reads at most a small greeting without sending protocol payloads.
+- Desktop `artifacts/AstatRadon-0.4.10-win-x64.zip`, SHA-256 `25C1A27C567D886FC163AD470A1D4C8ACF523860B498DAC040F25FC1C7D02AFA`; website candidate `artifacts/AstatRadon-Website-0.4.10-candidate.zip`, SHA-256 `8FB0775AB21B79EBB189AC3FCCACFC0C714119FFFFE86AE922DAD77609AE4EE2`. Build46 completed; Desktop shortcut and taskbar pin target the new launcher.
+- No tests, screen interaction or production deployment.
+
+## 0.4.11 · local candidate
+
+- Native Forum now uses the nine current categories, shared tags and per-account helpful ratings, supports quote replies, and exposes pin/lock/delete controls for authorized staff through the existing audited backend.
+- Desktop archive `artifacts/AstatRadon-0.4.11-win-x64.zip`, SHA-256 `24045E660C9EE16E3FE4B18C0EAD73A2721797A1E46E1E0D63D4BEB8848AA71D`; website candidate `artifacts/AstatRadon-Website-0.4.11-candidate.zip`, SHA-256 `E2A3B4B47B1C48EE87ACB8614AA07EFB82E451BF79C4FFA65F2C00449D8B2907`. Build47 completed; the one Desktop shortcut and existing taskbar pin target the build47 launcher.
+- No tests, screen interaction, production migration or deployment.
+
+- Public identity URLs now accept `/u/{username}` through the staged Nginx rewrite and existing profile renderer. Forum author links use the canonical path; legacy `/profile/?username=` remains supported.
+
+## 0.4.33 · local Status candidate
+
+- Status health now checks the configured HTTPS homepage and bounded release manifest from the backend. Their five-minute samples are saved to the existing 30-day history alongside API, Authentication, Community, Database and Email Service. Website UI avoids duplicate cards and uses browser checks only as fallback.
+- Desktop/API archive SHA-256 `E1C57CD1A8CF826C4D544B8FE1E8C8B7FB264210EC5F824DAD8E511772923935`; Website candidate SHA-256 `6FD71EA2C9ECDEDAD8034AA1ED4BA14A2C4F9320ADB0AFD1E5A6F574DB58E271`. Builds completed. Shortcut and current taskbar pin target the 0.4.33 launcher.
+- No tests/screens, production migration or deployment. Production remains unchanged.
+
+## 0.4.34 · local Control Center health candidate
+
+- Control Center System Health now displays the same backend-reported component states as the public Status view, with text-safe rendering and a clear unavailable state if `/status/health` is not routed on the active server. The existing API/database/build summary remains.
+- Desktop/API SHA-256 `B00235B226172253DBAA63B1CCFDEA5C4D8063F9220E95EEC28B99D4C1DAF35C`; Website candidate SHA-256 `19E804909CCA0EBED94141EDEF6344AA9D05E07DF31FC07B1572799D0BF6F969`. Builds completed; shortcut and taskbar target the 0.4.34 launcher.
+- No tests/screens or production deployment.
+
+## 0.4.35 · local Academy catalog candidate
+
+- Added the Owner-only audited Academy JSON editor and additive PostgreSQL shared catalog. Website and Desktop read the same backend catalog; answer indexes are omitted from public content and checked server-side before completion/XP. Course IDs are stable for local progress migration.
+- Nginx candidate routes cover public catalog/quiz verification and Owner-only catalog management.
+- Desktop/API archive SHA-256 `48CF62EB7B7FCAB9BD80441299EC9E9B3B0ECCB3C9746F80A6DEC2701647AF1D`; Website candidate SHA-256 `A3F8F4DEEE07F95A8D05029641BD30FC06B5130A6C76DCDE2727DE113438FC8D`. Builds completed; shortcut and taskbar pin target 0.4.35.
+- No tests/screens, production migration or deployment.
+
+## 0.4.36 · shared Academy release candidate
+
+- Preserves every required Academy course ID in server validation, supports additive courses, and sends `no-store`/`nosniff` headers for catalog content.
+- Desktop/API archive SHA-256 `E893308E7B2F9D6B0ECAE4E1F1BA075BEA6949F85C1716A20FD7520A0A21E625`; Website candidate SHA-256 `870BF95F436DE5CB8ACE210DDB9F2CD9A03338826539C4D0F2DB1F25A7984C3E`. Builds completed; shortcuts target 0.4.36.
+- Tests/screens and production migration/deployment were not performed.
+
+## 0.4.37 · Support assignment · локальный кандидат
+
+- В native WinUI и web Control Center добавлены выбор и снятие ответственного для тикета, изменение приоритета и показ текущего ответственного сотрудникам поддержки.
+- API выдаёт список только подтверждённых Moderator/Admin/Owner, проверяет назначение на сервере, записывает изменения в audit log и уведомляет назначенного сотрудника, прежнего ответственного и владельца тикета.
+- Desktop/API archive SHA-256 `5499CCB85681BD9C10FDBD9117962B20031DC43DF6D07BC756C768907A8CCFC2`; Website candidate SHA-256 `7D80F4B7C68EC4F803F8A39919A9247FB2419E82FCA5E08C472755F272423D1F`. Desktop shortcut and existing taskbar pin target 0.4.37.
+- No tests/screen interaction or production migration/deployment. Production remains unchanged; new API routes still need isolated verification and release gate.
+
+## 0.4.38 · privacy-controlled public profile activity · local candidate
+
+- Website public profiles now show up to 20 authored, non-deleted Forum topics/replies only when the profile owner enables `activity` visibility. The response contains titles, categories, dates and topic IDs; no post bodies, private email, IP or chat-channel content is exposed. Website and Desktop privacy editors can enable/disable the field.
+- Desktop/API archive SHA-256 `9EFBE0D2258B08C9D8397E92CBEFEA49715502997AD02AB0C8B88915C806CAD7`; Website candidate SHA-256 `E4EBDCEBD8871B41560118E0E184D3AF101E3BE7F5DF41B3F3EAC931C86695EE`. Desktop shortcut and taskbar pin now target 0.4.38.
+- Release build completed. Test suites and screen use were not performed. No production changes; public profile API change must pass the existing isolated release gate before production deployment.
+
+## 0.4.39 · Desktop Identity activity · local candidate
+
+- Native Identity now renders the same opt-in public Forum activity returned by the shared profile API, matching Website public profiles. The privacy control is available in both editors; unavailable/disabled activity is not fabricated.
+- Desktop/API archive SHA-256 `F1DBF2848BAE0E058539E40BC16B8DAA267A9AB0B5DE0BB632618B5BEC258980`; Website candidate SHA-256 `680F12765901E39FF82E5A66F1C87CE14A6E165628BDE00911C42E3B2B34D64F`. Desktop shortcut/taskbar now target 0.4.39.
+- Release build completed. Tests and screen interaction were not performed. Production remains unchanged; the new profile projection still needs isolated API verification before deployment.
+
+- Website 0.4.39 privacy defaults: optional profile fields now start private for new profiles; existing explicit visibility choices are preserved. Updated candidate SHA-256: 680F12765901E39FF82E5A66F1C87CE14A6E165628BDE00911C42E3B2B34D64F.
+
+
+## 0.4.40 · privacy-safe profile responses · local candidate
+
+- The public profile API now sends `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` on profile responses, including unavailable-backend responses. This complements opt-in field visibility and reduces stale exposure through intermediaries.
+- Desktop/API archive SHA-256 `ED7E4385887ED36DAF750155FE3BA58D873420B7C753C743152D197F7A25A826`; Website candidate SHA-256 `2AF68505EE7E2E2EF7F648EDC8BE852A879C3F53BFC39945D3DB14CD5B5EF880`. Desktop shortcut/taskbar target 0.4.40.
+- Build completed. Test suites/screens were not used. Production remains unchanged; isolated API verification and production release approval remain required.
+
+## 0.4.41 · audited Owner Dispatch · local candidate
+
+- Owner-only Dispatch create/edit/delete now records `dispatch.created`, `dispatch.updated` and `dispatch.deleted` in the existing Admin Audit Logs. News mutations and audit entries share a PostgreSQL transaction, so failed audit writes roll back the content mutation.
+- Desktop/API archive SHA-256 `68B760D072BABDF57CAC1491F850FC2331E9AE552199B1B6AF4658C6DB44EB8C`; Website candidate SHA-256 `EB015F5E13AF3D4C2B00046E7CC31F4333BE2EB8479D939C0FA1902750693ED1`. Desktop shortcut/taskbar now target 0.4.41.
+- Release build completed. No tests/screens were run per instruction. Production remains unchanged; isolated Owner CRUD/API and migration verification remains a release prerequisite.
+
+## 0.4.41 · server release preparation · local only
+
+- Added the missing candidate Nginx proxy for `/profiles/` with `no-store` and `nosniff` so the opt-in profile projection reaches the shared API.
+- Added `scripts/Prepare-ServerRelease.ps1` to assemble matching API/site candidate files, candidate Nginx routes and per-file checksums. It excludes PDBs and refuses sensitive-looking credentials, keys or database dumps. It does not connect to production.
+- Local server release-preparation package: `artifacts/AstatRadon-Server-Release-0.4.41-preparation.zip`, SHA-256 `8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285`.
+- Isolated integration, exact VPS backup and explicit production approval remain mandatory before deployment.
+
+- Updated deployment-preparation bundle to include the version-specific runbook: docs/PRODUCTION_RELEASE_0.4.41.md. Final bundle SHA-256: 8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285.
+
+
+- Release manifest now includes per-file SHA-256/size for the complete API and Website trees plus the Nginx snippet. Final preparation bundle SHA-256: 8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285.
+
+
+## 0.4.42 · live Moderation queue · local candidate
+
+- Added a distinct Control Center Moderation view with a role-filtered queue of confirmed accounts that have active blocks, suspensions, chat restrictions, review flags or warnings. The queue omits email and UUID, displays the account ASTAT ID and relevant status/reason, and limits results to 100.
+- Added `GET /account/admin/moderation/queue`, which requires Moderator+ and returns `no-store`; available actions are additionally constrained by the UI, while the existing server moderation endpoint remains authoritative and writes audit records.
+- Added the exact Nginx candidate route. Desktop/API archive SHA-256 `87299754E91F22B9C25FF87D3B6838200572313808ED6CC15065266D839D8774`; Website candidate SHA-256 `0F5691084A5CDE5C3A69CB58748A0579417B54B7912F116FA053DCD93F2B272E`; server preparation bundle SHA-256 `8645357AED74453C4279D5CB912A860A9298AC1C1339080F5F179DE9A5DE11F4`.
+- Release build completed. Tests/screens were not run per instruction. Shortcuts target 0.4.42; production remains unchanged.
+
+## 0.4.43 · native Moderation queue · local candidate
+
+- Native WinUI now loads the shared, role-protected moderation queue and shows active blocks, suspensions, chat restrictions, review flags and warnings with reason and ASTAT ID. “Открыть действия” leads to the existing server-authorized user moderation controls; the server remains authoritative and audit-logs mutations.
+- Desktop/API archive `artifacts/AstatRadon-0.4.43-win-x64.zip`, SHA-256 `F5EA671A803D0EDBC8EC86110EFDDC2DED8F7D79D1148E5FB8D3E84F9DE52A88`; Website candidate `artifacts/AstatRadon-Website-0.4.43-candidate.zip`, SHA-256 `F08C57429645A925C5EC2BFF08724E84A33B89EF977525F2A817D65181645C6F`; server preparation bundle `artifacts/AstatRadon-Server-Release-0.4.43-preparation.zip`, SHA-256 `840C0855F3D263EDFC77B987233B8D63796F09C70784A033989D028D0AEE647B`.
+- Desktop release build completed; Desktop shortcut and taskbar target the 0.4.43 launcher. Tests and screen interaction were not performed. No production migration, publication or deployment was performed.
+
+## 0.4.45 · native Nexus push candidate · local only
+
+- Added an authenticated Server-Sent Events stream for each authorized Nexus channel. It emits message invalidations only; the desktop reloads the canonical role-filtered message history from the existing API. New messages, edits, deletes and pin changes notify connected clients.
+- The stream sends keepalives, disables Nginx response buffering with `X-Accel-Buffering: no`, reconnects with bounded exponential backoff, and the desktop retains a 30-second polling fallback for recovery and missed events.
+- Desktop/API archive `artifacts/AstatRadon-0.4.45-win-x64.zip`, SHA-256 `0D1DF2B6B6D5DF02D94F6FE123C0FF2AA30AB76EB454956FEC937F61BFEDD130`; Website candidate `artifacts/AstatRadon-Website-0.4.45-candidate.zip`, SHA-256 `57BA69F0B0C81CB97C889491FB60B0BBF76A4AA16F98B57E3F8476DB1226ED0C`; server preparation bundle `artifacts/AstatRadon-Server-Release-0.4.45-preparation.zip`, SHA-256 `662AB32BD8492602EB3B43FE729DCC575A4C3BA7B5236B7DB606D400622F111D`.
+- Desktop and API release builds completed. Existing Desktop shortcut and taskbar pin target 0.4.45. Tests and screen interaction were not run. Production was not contacted or changed; the current production API therefore does not yet expose this local SSE route.
+
+
+## 0.4.46 · session-aware Nexus stream · local candidate
+
+- Hardened the 0.4.45 Nexus SSE stream: the backend revalidates the account session and current channel permission before delivering every message invalidation and every 15-second keepalive. Revoked or downgraded sessions are disconnected; no message bodies or private account fields are pushed.
+- Desktop/API archive SHA-256 `B2A9F0D282E548E4DFB4EA950D778C0677054511E099CF59AA13A1CD5D10998E`; Website candidate SHA-256 `9F57D8EB149F8A5CCC441B52A12241D52CD3B56FAA33CD9851B8C559743A4E72`; server-preparation package SHA-256 `92BAC34E67D9FA81B8793A5DCC482592866EFBD6AA459252E0B44ACD45A1CC37`.
+- Build completed; Desktop shortcut and taskbar pin now target 0.4.46. No tests/screens or production changes. The production API has not received this stream route.
+
+## 0.4.48 · shared Nexus live updates · local candidate
+
+- Website Community now consumes the same authorized per-channel SSE events as native Desktop. It uses its existing short-lived session, refreshes it through the established auth API after expiry, cancels the previous stream on channel change/logout, and reloads messages from the shared backend.
+- Website batches bursts of events for two seconds before refreshing history, reducing request pressure while keeping updates near real time.
+- Desktop/API archive SHA-256 `9E1021DA9D909BAC60ECB7F82A6397522C310146A0EC7875561D939CC1D1266B`; Website candidate SHA-256 `8DC610485546B2F0CED44C251C2BE32B40941218E28E3927CD65243F6B4C52F8`; server-preparation package SHA-256 `5A525467509375A524376C57644E95FABF22AC1194A9AB0E0013EC12072BCFD1`.
+- Build completed; Desktop shortcut/taskbar pin target 0.4.48. Tests/screens and production changes were not performed.
+
+## 0.4.49 · release version accuracy · local candidate
+
+- Desktop Releases now reads the installed version from the WinUI assembly metadata instead of the stale hard-coded 0.4.26 value. The portable build script stamps the requested semantic version into Desktop and API assembly/file/informational metadata.
+- Published assembly metadata reads `0.4.49.0`. Desktop/API archive SHA-256 `87FA69AEABD4EC53D24FB1F3333BA0FF10BC5A1D349C5967303BCECAA6D5B2FF`; Website candidate SHA-256 `CBA65070147993E95990607AFE22D16D50AA9822BF3F89A5B5FC0D9EF84F0CF1`; server-preparation ZIP SHA-256 `93C739759C55528CF56779C6111A7BDC92A3148BD864D24DF48516AE8438131A`.
+- Release build completed; shortcut/taskbar pin target 0.4.49. Tests/screens and production deployment were not performed.
+
+## 0.4.50 · current-version public-source requests · local candidate
+
+- Desktop and API public-intelligence HTTP User-Agent values now use the assembly version stamped by the release packager instead of stale hard-coded 0.4.6–0.4.24 strings. This applies to RIPEstat, RDAP/CT, CISA KEV, NVD, ThreatFox and URLhaus clients.
+- Desktop/API archive SHA-256 `699599A28F9541C2756AB344F5FC164BF262D6A524A99E6D11A6C8265703C4CA`; Website candidate SHA-256 `CD539C0F2D0EBD56145A4472EC243D1FD1F07DDD4CCF9E8B1718975383377E6E`; server-preparation package SHA-256 `8217E842BEA8FF088069E601F979507B6F940B4E3F255A9BF0015B6AD5F09573`.
+- Release build completed; shortcuts target 0.4.50. Tests/screens and production deployment were not performed.
+`Build-PortableRelease.ps1` now requires an explicit semantic version, preventing accidental fallback to the obsolete 0.4.6 package number.
+
+## 0.4.51 · Nexus history fallback · local candidate
+
+- Website Community now refreshes the open channel's canonical message history every 30 seconds as a recovery fallback while SSE remains the immediate update path. The timer runs only while the authenticated chat page is visible and is cleared on logout.
+- Desktop/API archive SHA-256 `C4F3535BFC09DB295560481E743822D39D0431F5BD4193AC1AB2D5AA12C2A8A5`; Website candidate SHA-256 `044AF6E7CE5EBF10BB40052C76F90B920A8FB4C65630CADF09AEE386F4C0685D`; server-preparation ZIP SHA-256 `B95BF9503568585083ECE4F5E3711CDCBC0E35375ADADA3A1F67263F3059ABA3`.
+- Build completed; Desktop shortcut/taskbar pin target 0.4.51. Tests/screens and production deployment were not performed.
+
+## 0.4.47 · Website Nexus live event stream · local candidate
+
+- Community workspace now listens to the same authenticated per-channel SSE stream as native Desktop. It uses the existing short-lived access token and refresh API, cancels the prior channel stream on navigation, and reloads messages from the shared backend.
+- Desktop/API archive SHA-256 `BDC026586C5540234FF11FA2B86595C020811A9C839E1863BC75CF46D4C3FCDE`; Website candidate SHA-256 `28EC638B9A2598B88EB107E1FE0149808088280D37855C45CFF103090499B383`; server-preparation ZIP SHA-256 `FA04B164A0645B72F81D860CE9105557421EE99BCB6FC0BE35775D72334EEE66`.
+- Release build completed. Tests/screens and production changes were not performed; burst coalescing and fallback refresh followed in 0.4.48/0.4.51.
+## 2026-11-30 · Scheduled maintenance health overlay · 0.4.64 local only
+
+- Active scheduled Maintenance is now reflected in public component health snapshots; a measured Outage remains visible and takes priority. The status page separates future work from incidents, and Owner cancellation remains audited. No database migration.
+- Desktop/API archive SHA-256 `15AAB975B39739DA31B9D17419FA2539FD45B68548A6402293E8AA98FD45D6D3`; Website candidate SHA-256 `7F27F7BAEE1BC3B879FC55DBC329AF5C0FE58382394603FFA8FC0DF531390EA3`; server-preparation ZIP SHA-256 `3199D7A3788DB60C19E7517C9286BE0EDEFDBC5560C946561D9E2C32AFCF8FD6`.
+- Local candidates packaged; no tests, runtime verification or production changes. Desktop shortcut targets 0.4.64; taskbar pin requires a manual Windows UI action.
+
+
+## 2026-11-30 · Native Roadmap and System Status · 0.4.65 local only
+
+- Added native WinUI Roadmap and System Status views. They consume the existing public API routes and display shared published data; component states use distinct status colors. No new backend routes or schema changes.
+- Desktop/API archive SHA-256 `273E58382417EA062EDDB90B02148D3DDE5BBA0476F332A5E9DB8476F13C0F8A`; Website candidate SHA-256 `BAC22AF253E9EECD022AB47B5A15A687CD7E53A12F098EEBDE1D4A4348A7AB49`; server-preparation ZIP SHA-256 `66CCFC9BF8E82E6140124BD64CD765C78A1E5338C3EC371E9400AE7EB60438DF`.
+- Local candidates packaged; no tests, screen or runtime verification; production unchanged. Desktop shortcut targets 0.4.65; taskbar pin requires manual Windows UI action.
+
+
+## 2026-11-30 · Native System Status history · 0.4.66 local only
+
+- Native System Status now lists up to five newest saved component measurements from the public seven-day history endpoint. The UI labels them as samples and does not infer uptime percentages.
+- Desktop/API archive SHA-256 `6B508F1E96F305162515FA72ABF3CF9E0BD85EBEAB4437C6E96E52D719D18455`; Website candidate SHA-256 `71DA59EF33DA6AC8A3B25DE0EB2B54A3AFC056930F2590472F67C5433944D1F0`; server-preparation ZIP SHA-256 `5A6A100DAD591E41881DD542A6E58C32A7AC4FD81E9FF285E87A0473F3B6CA35`.
+- Local candidates packaged; no tests or runtime verification; production unchanged. Desktop shortcut targets 0.4.66; taskbar pin requires manual Windows UI action.
+
+
+## 2026-11-30 · Public Desktop data without sign-in · 0.4.67 local only
+
+- Added a distinct HTTPS public GET helper with path validation. Roadmap, System Status and saved history use it so public views work without creating an account session; protected calls remain on the authorized API path.
+- Desktop/API archive SHA-256 `0EB7AE64A021606EFFC751BCC9D764BBEAFA106CEF733D640CDAAE736D6129CC`; Website candidate SHA-256 `F2C7401418351571CF3CCDD05706028FFA3A446EB4C33EC09535345346B4E129`; server-preparation ZIP SHA-256 `C82E8628238DFAB0AB8861F52B25B9787A4B93D1BF7B8455A1DB8B48D07D5BFE`.
+- Local candidates packaged; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.67; taskbar pin requires manual Windows UI action.
+
+
+## 2026-11-30 · Native Intelligence Map · 0.4.68 local only
+
+- Desktop now shares the current public NVD and CISA KEV feeds with search, source/severity filters, and the existing IOC provider routes. Provider inputs are sent only after explicit consent; API keys remain server-side. The RDAP map plots only a Natural Earth registration-country point after separate IP consent and validates the returned country code and HTTPS provenance.
+- Packager accepts an optional build label to retain partial failed outputs without overwriting them; default package path is unchanged.
+- Desktop/API archive SHA-256 `35938DDC35E61095A1810CEE6E434CCE12459B292820A7744566D70DA32254BB`; Website candidate SHA-256 `B16EA18E704BBB7E05ED07AD9D38179D37630ACEA5ADCC4E1D9C1BDBD925F88E`; server-preparation ZIP SHA-256 `26051BEFB03E19B1C0E9ED0C39F5436D7F038A326275E1EDB3E792FC2603E91A`.
+- Local candidates packaged; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.68; taskbar pin requires manual Windows UI action.
+
+
+## 2026-11-30 · Intelligence source details · 0.4.69 local only
+
+- Native CVE cards now label missing severity as Unknown and provide validated HTTPS links to NIST NVD or CISA KEV. RDAP detail exposes the full HTTPS provenance URL alongside the registration-country explanation.
+- Build/prepare scripts accept an optional safe build label so a failed partial package can be retained without blocking the next output.
+- Desktop/API archive SHA-256 `A2A94F55614F90DF516FCB965FEC391943C352AFA594DCC00C8DFDDB705B8714`; Website candidate SHA-256 `012D67521EADF6EBE6CA66D0ED9ED0E965BCA3566628AEA16FBDB4E7082D2268`; server-preparation ZIP SHA-256 `2DCAA51D14075B1FE4510F2A5CF1DDBCAE9ADD8A7ABA9DA5013EF34EA49E3C54`.
+- Local candidates only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.69; taskbar pin needs manual UI.
+
+
+## 2026-11-30 · Intelligence filters and feed timestamps · 0.4.70 local only
+
+- Native IOC results now have a threat-type filter populated from actual provider responses. NVD and CISA feed update timestamps are displayed from backend metadata; filtering is local and does not make extra provider queries.
+- Desktop/API archive SHA-256 `B8B9E1DC53016D3B8D2D424BB84CB7B375F4F5252592766836D45C4BDC077783`; Website candidate SHA-256 `8C910DB1B93309562C572D4E683F69A1D1CF2F220F01450E0D9E650A7B0323DB`; server-preparation ZIP SHA-256 `57B4880CF55B603579A35BFACE458B77835BEDF50BBD7C2838725B7DB5F6B286`.
+- Local candidates only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.70; taskbar pin requires manual Windows UI action.
+
+
+## 2026-11-30 · Website IOC filters and source timestamps · 0.4.71 local only
+
+- Website Intelligence now filters rendered IOC cards by the actual threat/type label returned by the selected provider. CVE feed status shows NVD and CISA update timestamps from backend metadata rather than the page's local render time.
+- Desktop/API archive SHA-256 `B254D4612CA9697C8E0CF6A2D075189705E732885550140001093F320426534B`; Website candidate SHA-256 `CAAD04577B2CA77084CA753B6CBE6106B12FF2CC376A3CAC30946CD0F3BA7D99`; server-preparation ZIP SHA-256 `2EF9BA7745E8AB4C0398D6BB84F4B7EBA7E27BEC619E17377973EB4089B73C1A`.
+- Candidates local only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.71; taskbar pin still needs manual UI action.
+
+
+## 2026-11-30 · URLhaus record presentation · 0.4.72 local only
+
+- Website Intelligence now adapts URLhaus's top-level response shape into a real IOC card and reports a result count when a URL record is returned. ThreatFox array responses remain filtered by provider-returned type.
+- Desktop/API archive SHA-256 `D7B96FF367CE8037E63CF6B28DC9ABE80C453790551DFD4A936E19DA304C5454`; Website candidate SHA-256 `A4341DC55C123541BFA2B8812DB565B10A5A229071997E59BFEE1CA9CE7D3324`; server-preparation ZIP SHA-256 `741015F7CD9229221B024ED5CDB660BDC92BC48138EF381D3B79B113AA1FB4A4`.
+- Local candidate only; no runtime verification or production changes. Desktop shortcut targets 0.4.72; taskbar pin remains a manual Windows action.
+
+
+## 2026-11-30 · Shared IOC card and map type filter · 0.4.73 local only
+
+- Website threat-type filtering now applies to both IOC cards and the geolocation markers, keeping map observations aligned with the selected response type.
+- Desktop/API archive SHA-256 `59F55AFF5642785BA667E940273056B5133ED5FC3DD430B87686F86F4844E4FC`; Website candidate SHA-256 `88358C0134EA5FBE5A70132DECA93524E9CE7F723ECC9D0563763BA9E4ECC590`; server-preparation ZIP SHA-256 `5045E79A28E8E5F119F5CEEDCF3C474DAB0A73A573117D77312A540918B482F0`.
+- Local candidate only; no tests/runtime verification or production changes. Desktop shortcut targets 0.4.73; taskbar pin needs manual Windows UI action.
+
+
+## 2026-11-30 · Reset previous IOC markers · 0.4.74 local only
+
+- A new provider query now clears the prior IOC type selection and markers before sending the request, so stale geo observations cannot reappear while a request is pending or fails.
+- Desktop/API archive SHA-256 `D9DA47D52A8F2C0291E9BE26CD4AE126D3586CE168E4EA6A5AD861006BBEB1BF`; Website candidate SHA-256 `9AF62BEC1EC30655959CEC6CB699A403B985F4A6E97F04447F68DC96EEFC9DDC`; server-preparation ZIP SHA-256 `DC80C94373A27023333C2296A6084A647517C2CD76663A6C8E4DD70C01F69AD2`.
+- Local candidate only; no runtime verification or production changes. Desktop shortcut targets 0.4.74; taskbar pin requires manual Windows UI.
+
+
+## Локальный кандидат 0.5.0 · 2026-12-01 · portable overhaul-r10
+
+- Portable Windows x64 ZIP пересобран из текущего исходного дерева: `F:\AstatRadon-Overhaul-Work\artifacts\AstatRadon-0.5.0-win-x64.zip`. Включает централизованные русские состояния доступности Arsenal. В архиве 787 файлов, launcher и Desktop self-contained, Linux Server DLL отсутствует.
+- SHA-256 ZIP: `C6F58F4C86A3CC25F4BF014F47C79425B402FEFB43FF01A983B44285DE1D5E76`; размер 149,219,707 байт. Launcher `--inspect` завершился с кодом 0. Desktop managed DLL SHA-256: `19B279D1557E6C14E085144858878DAD0243B0C084B118AF8CF41606B68ACC06`; Core DLL: `718C4CB46568679D58A82C51A02E46CE5F233F3F9FA6F4B816ADFC5B4EBEA0CF`.
+- Полная Release-сборка прошла без предупреждений и ошибок; smoke-набор прошёл 52 проверки. Кандидат не развёрнут и не принят как завершённый релиз 0.5.0; проверка всех страниц, производственных конфигураций и остальных требований спецификации продолжается.
+
+## Локальный кандидат 0.5.0 · 2026-12-01 · подготовка portable ZIP
+
+- Подготовлен отдельный Windows x64 ZIP `F:\AstatRadon-0.5.0-win-x64-r9b.zip` на основе проверенного self-contained payload r8; README пакета уточняет минимальную версию Windows (10 1809 x64). Пакет содержит 786 файлов и не включает Linux Server DLL.
+- SHA-256 ZIP: `C4BDC04D7911B259CD408EAAE059721BB371E63174FBDA02EDC2638A9B2F0D0D`; размер 149,219,892 байта. Исполняемые файлы и DLL сверены со staging-каталогом; `--inspect` завершился с кодом 0 и подтвердил соединение с публичным `/health`.
+- Это отдельный локальный кандидат, собранный из r8 payload без перекомпиляции исходников. Основная сборка r9 на C: не завершилась из-за исчерпания свободного места. Производство не менялось; кандидат не следует считать принятым релизом.
+
+
+## 0.5.0 local candidate · Workspace Web Configuration Audit
+
+- Replaced the Workspace placeholder with local analysis of pasted HTTP response headers or a JSON header object. The bounded parser accepts up to 64 KiB, 200 header values, and 8192 characters per value.
+- Checks include common response-header omissions, limited CSP patterns, wildcard credentialed CORS, Set-Cookie attributes, duplicate headers, and `Referrer-Policy: unsafe-url`. It never requests the target site and discloses that TLS, live server behavior, and full CSP correctness are not assessed.
+- `sites/astatradon/tools/test-web-config-audit.cjs` passes parsing, bounds, findings, catalog/script wiring, and no-network checks. Visual browser QA remains open.
+
+## 2026-12-01 · Workspace RDAP routing · 0.5.0 local candidate
+
+- Workspace Domain Intelligence now sends the domain in a JSON POST to the shared `/intel/rdap/domain` API instead of putting it into a direct third-party browser URL. This reuses the backend IANA bootstrap, redaction, and cached result path.
+- All five Website regression scripts pass, including the new RDAP routing guard. Full Release rebuild: 0 warnings and 0 errors; Desktop smoke suite and isolated Community API/PostgreSQL suite pass.
+- Refreshed Website candidate: `artifacts/AstatRadon-Website-0.5.0-candidate.zip`, SHA-256 `98825573D4C7E921D453BA10A819476DEE10FB2B7D8392AA9856ED5836D36611`. Prior candidate preserved as `artifacts/AstatRadon-Website-0.5.0-pre-rdap.zip`.
+- Refreshed Server preparation candidate: `artifacts/AstatRadon-Server-Release-0.5.0-rdap1-preparation.zip`, SHA-256 `97A269D4C37B2792546DED60DB7F8CB12B796132DD46AFFAC887063C87992AAF`. All 125 API/site manifest entries match; no PDB or secret-looking files were found. No production service or data was touched.
+## 2026-12-01 · Workspace Certificate Intelligence · 0.5.0 local work
+
+- Connected the Workspace Certificate Intelligence tool to the shared `/intel/certificates` API using a bounded JSON POST body; retained the API's GET compatibility. Added routing regression assertions. Website scripts and the Release solution build pass; the Community API integration suite passed against the isolated local PostgreSQL service.
+- Refreshed `artifacts/AstatRadon-Website-0.5.0-candidate.zip` after fixing public Tools/Map runtime errors (SHA-256 `E1AB344AD2DBE18AF26CC7A02CDEEA1F7DA3BD1D7D2EC12A52BF7AC6FF2130F2`, 148,661,837 bytes). All 21 JavaScript files in the candidate pass `node --check`.
+- GitHub PR [#1](https://github.com/AstatRadon/AstatRadon/pull/1) was merged to `main` as `53c613f6dd8f88876d6be9686b66269fee81321c`, updating the certificate POST route, public Tools/Map scripts, server catalog asset path, and integration checks. This does not update the production VPS.
+- Production deployment remains pending: a read-only request to the live API returned HTTP 405 for certificate JSON POST. A read-only SSH connection could not proceed because the VPS host key is not cached and no independently verified fingerprint is recorded locally. No production service or data changed.
+
+
+## 2026-12-01 · Website compatibility update · 0.5.0
+
+- Added a same-origin GET fallback for Certificate Intelligence only when the older production API responds 405 to JSON POST; the fallback still uses the shared API, never a third-party host. CVE requests retain their normal error path.
+- Rebuilt the Website candidate: SHA-256 `43B83F9215C824E609F4E1A0E291013F1F882F18F8EE0F1526101EE06C9E75DE` (148,661,902 bytes). All five website regression scripts and all candidate JavaScript syntax checks pass.
+- Refreshed the verified API+Website preparation bundle: SHA-256 `7BB611503EE26632DCDB6B3F96EF4A38525B41D1CC0908FFC6D120AA8C3A36C5`. Production not changed in this preparation step.
+
+## Production static site update · 2026-12-01
+
+- Deployed `tools/tools.js` and `intelligence/map.js` to `/srv/astatradon/releases/site-20261201-tool-runtime-r1`, switched `/srv/astatradon/current` atomically, and verified both HTTPS asset hashes against the candidate.
+- API health endpoint and `astatradon-api.service` remained healthy. API release, Nginx config, environment file, and database were not changed.
+- Root-only backup: `/root/astatradon-site-update-20261201-01` (active site/API archives, Nginx sites-enabled snapshot, service unit, PostgreSQL custom dump, and checksums). Rollback target is `/srv/astatradon/releases/site-20261130-authfix1`.
+- GitHub PR #2 was merged to `main` (`0c19875b91bd21f2fdc9caf372e9969ef01a8534`); website candidate SHA-256 `43B83F9215C824E609F4E1A0E291013F1F882F18F8EE0F1526101EE06C9E75DE`; server preparation ZIP SHA-256 `7BB611503EE26632DCDB6B3F96EF4A38525B41D1CC0908FFC6D120AA8C3A36C5`.
+## 2026-12-01 · Website password reset usability · 0.5.0 Beta candidate
+
+- Added accessible show/hide control and local password-length guidance to the reset page; its browser minimum now matches API validation at 8 characters (maximum 256). Password values are never used by the hint logic or sent until the user submits the form.
+- Mirrored `/reset/` into the versioned website source and the API static source. Website candidate SHA-256 `65D1230CD8F9065F52624DCC65C9848CD03FC61ACC2F3B68CCB77F55D3F1405F`; the 8-part manifest still matches the unchanged Desktop ZIP. Deployed at `/srv/astatradon/releases/site-20261201-reset-pass-ui-r1/root`; public HTTPS returned 200 for `/`, `/reset/`, `/reset/reset.js`, `/download/release.json`, and `/api/health`. Root-only active-site backup: `/root/astatradon-site-update-20261201-reset-pass-ui`. API release, Nginx config, environment, and PostgreSQL were not changed.
 # 2026-12-01 · Production MFA release gate · 0.5.0
 
 - A read-only check confirmed the active production API service has no `Security__TotpEncryptionKey`; no secret contents were exposed and no production configuration was changed. Production MFA remains fail-closed until secure provisioning and backup/restore verification.
 
-## 0.5.0 Beta candidate · 2026-12-01 · Device Trust ownership
 
-- Added and passed a cross-account Device Trust revoke check. A Member with the correct password receives 404 for another account's device, which remains active in the actual owner's inventory. The full isolated API suite passed; production was not used.
+## 2026-12-01 · Website localization guard · 0.5.0 Beta candidate
 
-## 0.5.0 Beta candidate · 2026-12-01 · Dispatch read-state isolation
+- Updated the website localization regression guard to enumerate the exact 15 public entry pages. The new `/reset/` page now loads the shared Russian localization resource; all five website checks pass.
+- Rebuilt and deployed the 65-file static site to `/srv/astatradon/releases/site-20261201-reset-localization-r1` after archiving the previous release and Nginx configuration in root-only `/srv/astatradon/backups/site-deploy-20261201-localization1`. Website archive SHA-256: `524BADC862C6981F90603457B689FE868CEE68FEFA86CCB0E00DFF2C45D0CF5E`.
+- Public HTTPS checks passed for the homepage, Workspace, Control Center, reset page, locale file, reset script, release manifest, API health, and all eight Desktop chunks. The Desktop archive remains `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`. API, Nginx configuration, environment, and PostgreSQL were not modified.
+- GitHub PR #14 merged as `14a88821ffdc9d4ee98ee3541465be01f7971e4b`.
 
-- Added and passed a two-account API test proving that one account can mark a fixture announcement read while the other account still sees it as unread. The full local API suite passed; fixture account and announcement cleanup was verified. Production was not used.
+## 2026-12-01 · Reset localization load-order correction · 0.5.0 Beta candidate
 
-## 0.5.0 Beta candidate · 2026-12-01 · Private record ownership
+- Updated the reset page to load the shared locale with `defer`; this ensures the localization runtime sees a parsed `document.body`. The 15-page inventory guard now checks that ordering, and all five website checks pass.
+- Rebuilt the 65-file Website candidate. SHA-256: `1746D911984524835806A9FAA9100ED92E9BDD289DECEE183484B4AAEA2DE919`. Every candidate file hash was checked against the staged release before activation. The unchanged Desktop archive still has SHA-256 `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303` across eight chunks.
+- Active site: `/srv/astatradon/releases/site-20261201-reset-localization-r2`. The prior release and Nginx config were archived under root-only `/srv/astatradon/backups/site-deploy-20261201-localization2`; checksums were verified. HTTPS checks passed for the homepage, Workspace, Control Center, reset page, locale file, reset script, release manifest, API health, and all chunks. Backend, Nginx configuration, environment, and database were not changed.
+- GitHub PR #15 merged as `b1b244f55c3fa521cef5d992d2d691967aa2fd8e`.
+## 2026-12-01 · Release candidate metadata correction · 0.5.0
 
-- Added and passed cross-account support-notification and login-history read-state checks. A second account cannot read another user's notification or login event; denied attempts leave the event unread, and the owner can mark it read. Full isolated API integration suite passed; production was not used.
+- Corrected the Website archive SHA-256 in `docs/PRODUCTION_RELEASE_0.5.0.md` to match the verified 65-file candidate (`1746D911984524835806A9FAA9100ED92E9BDD289DECEE183484B4AAEA2DE919`).
+- Published the current Server API from source to a fresh Linux x64 directory and prepared `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-r2-preparation.zip`. SHA-256: `F70002C29229A71382BC336BD8300640B49DA0534F17C0A2F7433E46489232DE`. Its manifest covers 58 API and 65 Website files; all manifest hashes and the Desktop/Website archive hashes match, and no PDB or secret-looking files are present. This remains a local preparation artifact; production API/database were not changed.
 
-## 0.5.0 Beta candidate · 2026-12-01 · API ownership regression coverage
-
-- Added and passed isolated API regression cases for cross-account Nexus message edit/delete denial and per-account forum subscription isolation. Raised the general request limit in the test harness so the expanded full suite can finish while retaining the separate authentication throttle check. Production was not used. Full 0.5.0 acceptance remains in progress.
-
-## 0.5.0 Beta candidate · 2026-12-01 · Password reset usability
-
-- Added accessible show/hide control and local password-length guidance to the web reset page. Its minimum now matches API validation at 8 characters (maximum 256); the hint compares JavaScript UTF-16 length with the server's .NET length rule and sends nothing to a service.
-- Added the route to the versioned website source. Website candidate SHA-256 `65D1230CD8F9065F52624DCC65C9848CD03FC61ACC2F3B68CCB77F55D3F1405F`; Desktop archive is unchanged at `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303`. The site is active at `/srv/astatradon/releases/site-20261201-reset-pass-ui-r1/root`; HTTPS returned 200 for `/`, `/reset/`, `/reset/reset.js`, `/download/release.json`, and `/api/health`. A root-only active-site backup was verified at `/root/astatradon-site-update-20261201-reset-pass-ui`. API release, Nginx config, environment, and PostgreSQL are unchanged. Full 0.5.0 acceptance remains in progress.
-
-## 0.5.0 Beta candidate · 2026-12-01 · Gateway usability
-
-- Added password show/hide controls to Desktop sign-in and registration, plus a local advisory password-strength hint that follows the existing 8–256 character server policy.
-- Portable Windows x64 Desktop ZIP: SHA-256 `05C246746719BBC5A722FA5A021B5994D3D34A2F06EAD0C9B313B3BF4D918303` (98,612,339 bytes; 550 entries; no PDB files). Website candidate SHA-256 `644194819A3B199DF44A08346309FCA03D1355AAF84BA9CCF885B1C68F2B862F`, with 8 verified chunks. Candidate is live on the main website; full 0.5.0 acceptance is still in progress.
-
-## 0.5.0 Beta candidate · 2026-12-01
-
-- Published the current Windows x64 Beta candidate on the main website. Archive SHA-256: `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA` (778 entries; PDB symbols excluded).
-- Website candidate SHA-256: `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; the download manifest has 12 chunks matching the archive size and hash.
-- Five website regression checks and the Desktop smoke suite pass. This remains a Beta candidate; full 0.5.0 audit and acceptance are still in progress.
-
-## 2026-12-01 · Portable package symbol cleanup · 0.5.0 Beta candidate
-
-- The Windows portable packager excludes PDB diagnostic symbols from packaged components and verifies the finished ZIP contains none. Local source/build symbols remain available for debugging.
-- The current overhaul candidate was rebuilt with 778 ZIP entries and zero `.pdb` files (SHA-256 `68A9D29E5E654062CB7CE48E2F273A160327AB235BCB53B9D738E9B56CFB30DA`). Website candidate SHA-256 `207E8976804E31DB12E087D3791A688567EFF6382B4451546A9C4676D0756CE3`; server preparation SHA-256 `DB71BDAF2EAE56A6CA9930290F9973E3BDD8197896D1054AE89F7C9A79D623E1`.
-- Smoke checks pass. These are local Beta candidates; the 0.5.0 release audit remains open.
-
-# Changelog
-
-## 0.5.0 Beta candidate · 2026-12-02 · Ready Workspace tools and production health
-
-- Implemented local URL encode/decode and local IOC normalization for the two enabled Workspace actions that previously had no action handler. IOC Lookup explicitly states it does not query external reputation. Added a 33-tool action coverage regression script and a Workspace JavaScript cache-buster. Website and API-packaged assets are synchronized.
-- Release solution build succeeded with 0 warnings and 0 errors; all seven Website regression scripts passed, including the new Ready-tool action check. Workspace JavaScript SHA-256: `C4CE14D5ADF3348A05A8BBBB254B9CA9072C7119A3F7A090389A0243C798FEB3`; HTML SHA-256: `4C25ADFCC280EFCA2DAF4080EA1529B37DB53369917CAE57C937E2EBEB96E309`.
-- Static assets were published at `/srv/astatradon/releases/site-20261202-ready-tool-audit-r1/root`; the previous root remains intact. Homepage and Workspace returned HTTP 200. Follow-up checks found API health timing out while the VPS root disk was full, memory availability was about 29 MiB, and load average reached 9.66 on one vCPU; Kestrel logged heartbeat delays. API, Nginx configuration, PostgreSQL, and user data were not changed. Seven old staging package directories were identified but retained pending explicit cleanup approval.
-
-## 0.4.83 · 2026-11-30
-
-- Desktop and Website send DNS, RIPEstat IP/ASN, and domain RDAP lookups in bounded JSON request bodies. Validated GET compatibility remains available.
-- RIPEstat ASN identifiers are normalized to the public `AS<number>` form.
-- The website download manifest and six archive chunks match the 0.4.83 Windows x64 portable release.
-- The production API package includes a Linux x64 app host and runs on ASP.NET Core Runtime 10.0.15.
-- API integration checks passed against an isolated PostgreSQL database, including access control, chat/forum/support, privacy, Academy/CTF progression, DNS, RIPEstat and RDAP redaction.
-- Email registration, code confirmation, login, refresh, logout and token revocation passed using local Mailpit; no real mail was sent.
-- Production deployment completed after a verified database backup and additive schema migration. The public site, release catalog, health endpoint, email route and DNS lookup were checked after the switch.
-
-Release artifacts:
-
-- Windows x64 package SHA-256: `A72B9FB8793C73123C723607A438A697E0E44B5818A154962025CECEB905DD4B`.
-- Website package SHA-256: `34C193800CFC16C3A0F0416E14C60819A0BF71F3CBE47F33D310BCB0902F0027`.
-- Server preparation package SHA-256: `33D348320B2762EE20534CD720EBCA80BDA5F71B70D688AAD8EA5A1200976F32`.
-- Production backup: `/srv/astatradon/backups/release-20261130T091357Z`.
-
-## 0.4.82
-
-- DNS, RIPE IP/ASN and RDAP lookups use JSON POST bodies in the desktop, website tools and browser workspace. The backend validates and caches requests; GET compatibility remains for older clients.
-## 2026-12-01 · Certificate Intelligence routing and website runtime repair
-
-- The public tools client sends certificate lookup domains in a bounded JSON POST to the shared API; GET compatibility remains for older clients. Added a 400 validation regression check.
-- Restored valid JavaScript in the public Tools and Intelligence Map scripts, implemented the referenced RDAP/certificate/CVE handlers, and corrected the server project's academy catalog content path so a clean clone builds.
-- Verification: Release solution build succeeded (0 errors; 23 existing nullable warnings in a clean build); Smoke and ServerChecks passed; the API integration suite passed against the isolated PostgreSQL service; 14 website JavaScript files passed syntax checks.
-- The public deployment remains pending because the live API currently returns HTTP 405 for certificate JSON POST. Publishing the client before the matching API update would break this tool.
 
 ## 2026-12-01 · Gateway r13 site and desktop refresh
 
@@ -196,27 +933,30 @@ Release artifacts:
 - Deployed static release `/srv/astatradon/releases/site-20261201-gateway-r13/root`; all 69 file hashes verified before atomic activation. Root-only backup: `/srv/astatradon/backups/site-deploy-20261201-gateway-r13`.
 - HTTPS checks returned 200 for homepage, Workspace, Control Center, reset page, reset/localization assets, release manifest, API health, and all 12 download parts. Production API, Nginx configuration, environment, and PostgreSQL were not changed.
 - Website localization, evidence vault, Intel routing, investigation tools, and web configuration audit checks passed. Broad release audit remains open.
-- Refreshed server preparation: `AstatRadon-Server-Release-0.5.0-gateway-r13-preparation.zip`, SHA-256 `102A0E15806FEB7D28C093794CD6C83CE416011010F35C2AC661DA8B795D34E8`.
+- Server preparation: `AstatRadon-Server-Release-0.5.0-gateway-r13-preparation.zip` · SHA-256 `102A0E15806FEB7D28C093794CD6C83CE416011010F35C2AC661DA8B795D34E8` (58 API files; 69 Website files; per-file manifest verified; no PDB/secret entries).
 
-## 2026-12-02 · Homepage demo initialization hotfix · 0.5.0 Beta
+## 2026-12-01 · 0.5.0 overhaul64 local candidates
 
-- Fixed the homepage demo script's top-level `location` binding, which conflicted with the browser's built-in global and stopped the interactive preview from initializing. The change is merged as PR #24 (`d4ef37694f4e4e88f2eedb9d1de7987734248f9c`).
-- Published the static-site fix at `/srv/astatradon/releases/site-20261202-demo-hotfix-r1/root`; only `/demo.js` differs from the preceding immutable release. Its deployed SHA-256 is `CB3749EF7744F768832CB91BC2515F6958EF26D949041C4B06D8A382963E4F9B`.
-- HTTPS checks returned 200 for `/`, `/demo.js`, `/health`, `/workspace/`, and `/control/`. A root-only recovery snapshot was verified before activation. API, Nginx configuration, environment, and PostgreSQL were not changed. The wider 0.5.0 audit and acceptance remain open.
-# 2026-12-02 — Website/Desktop static asset parity (0.5.0 overhaul)
+- Rebuilt the portable Windows Desktop with the current source and existing Launcher r13. Release build completed with 0 warnings/errors, the Desktop smoke suite passed, and packaged Launcher `--inspect` exited 0. Desktop ZIP SHA-256: `C240E12929F9B87A459ABBD438A903D5CAD8D423079A09B7EE3F14C378DA9C21` (149,006,429 bytes).
+- Built the matching 12-part Website candidate; all five website behavior checks and JavaScript syntax checks passed. Website ZIP SHA-256: `036A2798742F3E603B87B4A534BF5D14B31124E55E7D168357FC63CCFC5A1D17`. The 12 parts match the Desktop archive size and checksum.
+- Prepared a Linux x64 API + Website + Desktop release bundle with a verified per-file manifest and no PDB/secret-looking entries. Server preparation ZIP SHA-256: `75604478B4888C6AA043DCA91CD13AB92A776EC9A17F8EF5AC1DA9CE737B7E64`.
+- Local candidates only. Production still serves `0.5.0-confirm-r1`; this update did not contact or change the API server, environment, Nginx, or PostgreSQL. Remaining UI/security, hardware TPM, production MFA-key backup/restore and release-acceptance gates remain open.
 
-- Reconciled the tracked website source with the production website snapshot, restoring the live Workspace tools, localization resources, and other routes to the root repository. The website candidate contains 73 files and its 15 Desktop archive parts match the published 0.5.0 Beta archive (185,782,912 bytes; SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`). Candidate ZIP SHA-256: `96E291EC39BB1B0FDB93FD068CF5DE2B98251766F9E02480146E7EEECC424A4E`.
-- Added an API build target that synchronizes canonical Workspace, localization, and confirmation-page assets from `website/` into API `wwwroot`, preventing the Desktop-served copy from drifting again. The Release solution build completed with 0 warnings and 0 errors; Desktop Smoke, ServerChecks, and all 5 Website regression scripts passed.
-- Production website source-route publication and API deployment are tracked separately; this change does not modify production API/database configuration.
+## 2026-12-01 · Workspace certificate intelligence compatibility · 0.5.0 Beta
 
-# 2026-12-02 — Website source reconciliation published
+- Confirmed the live API returns HTTP 405 for certificate-search JSON POST and accepts the legacy same-origin GET form (invalid test domain returns structured HTTP 400). Workspace and public Tools now retry as GET only after POST returns 405; other failures keep their original error handling.
+- Restored valid JavaScript in the GitHub `website/tools/tools.js` source after finding captured console truncation text committed at its start and mid-function. Added a mocked same-origin fallback regression check. `scripts/Test-IntelRouting.cjs` and Node syntax checks pass.
+- Built a new Website candidate with 12 Desktop chunks matching `AstatRadon-0.5.0-win-x64-overhaul64.zip` (149,006,429 bytes; SHA-256 `C240E12929F9B87A459ABBD438A903D5CAD8D423079A09B7EE3F14C378DA9C21`). Website ZIP SHA-256 `9A19F3EEB4322EEEC50271FE3061601A60D1CCCEEE8AC6326B5EAF53BC514653`. This is a local candidate pending the required compatibility/recovery checks; production has not been changed.
 
-- Atomically activated `/srv/astatradon/releases/site-20261202-source-sync-r1/root` after verifying a root-only backup at `/srv/astatradon/backups/site-deploy-20261202-source-sync-r1`. Seven static files changed; all other existing site files, including the 0.5.0 manifest and all 15 Desktop archive parts, remained byte-identical.
-- Homepage, Workspace, Academy, Forum, localization, added Workspace modules, release manifest, API health, and public status returned HTTPS 200. API health remained `ready`; the API binary, environment, Nginx configuration, and PostgreSQL were unchanged.
-- Website candidate SHA-256: `96E291EC39BB1B0FDB93FD068CF5DE2B98251766F9E02480146E7EEECC424A4E` (73 files). Full 0.5.0 release acceptance remains open.
+## 2026-12-01 · Nonlinear ASTAT progression and twelve ranks · 0.5.0 overhaul
 
-# 2026-12-02 — Native Desktop email-field localization
+- Replaced the fixed 100-XP level step with a cumulative nonlinear schedule. Existing XP totals are retained; level, rank, remaining XP, public profile, leaderboard, Academy, and CTF responses now share one server-side calculation.
+- Added the full 12-rank progression from Recruit through Legend and Russian display labels for Desktop and website. Administrative permissions remain role-based and rank-independent.
+- Release solution build passed with 0 warnings/errors. ServerChecks, Desktop Smoke, Website localization, and the complete isolated Community API/PostgreSQL suite passed; the API suite verified course/CTF awards, public profile, leaderboard, history, and fixture cleanup.
 
-- Runtime review found the native WinUI sign-in, registration, and recovery form still used the English `Email` placeholder. The existing Russian-label check covered only the separate Startup Gateway. Updated the native form to `Электронная почта` and added a smoke regression guard.
-- Release solution build succeeded with 0 warnings and 0 errors; all Desktop Smoke checks passed. Candidate package `artifacts/AstatRadon-0.5.0-win-x64-candidate-codex8.zip`: 185,782,926 bytes, SHA-256 `FF678BFB27E3BCCDBED9F2E51E7DE459AF2FDEE2751081DB6E9FF9E841908246`; ZIP has 965 entries and no PDB symbols. Website publication is pending.
 
+## 2026-12-01 · Nonlinear ASTAT progression · 0.5.0 candidate
+
+- Added progressive XP thresholds and twelve server-authoritative ASTAT ranks; XP balances remain unchanged. Desktop, Website, public/private API profiles and tests use the shared rank model.
+- Release build, ServerChecks, Desktop Smoke, website localization checks, and isolated Community API integration passed. Desktop archive SHA-256: `82D94BBBD7A9EEF34F418E3F147BEE0D902D7A179A4EA0E14333621A7C119902`; Website candidate SHA-256: `8854488BAB8BC8DC4D8E9A2FEE6DA0CBB315B485A3E03FD5E819320BB7687482`.
+- Local candidates only; no production deployment.

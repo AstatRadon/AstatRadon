@@ -1,46 +1,28 @@
-This document tracks the 0.5.0 Beta candidate and previous server-preparation archives. **Current active static root:** `/srv/astatradon/releases/site-20261202-source-sync-r1/root`. On 2026-12-02, the root repository website source was reconciled with production and seven updated static files were published atomically from a verified 73-file candidate. The root-only backup is `/srv/astatradon/backups/site-deploy-20261202-source-sync-r1`; prior active root `/srv/astatradon/releases/site-20261202-desktop-r7/root` remains available. The Desktop Beta manifest and its 15 parts were preserved byte-for-byte; the archive remains 185,782,912 bytes with SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C`. Public HTTPS checks returned 200 for homepage, Workspace, Academy, Forum, localization, the new Workspace modules, release manifest, API health, and status; API health remained `ready`. Production API binary, environment, Nginx configuration, and PostgreSQL were not changed. The isolated Community API/PostgreSQL suite passed on a loopback test service in an earlier run; it could not be rerun in the current clean worktree because its local service directory/database is absent. Full release acceptance remains open.
-## Candidate checksums
+# AstatRadon 0.5.0 Beta candidate
 
-- Published Desktop Beta package: `AstatRadon-0.5.0-win-x64.zip` · SHA-256 `07F4B1272A434AD0A07F659A5C225E5FD8CC8E282A5549A9F1D07ED8F9AE409C` (185,782,912 bytes; 15 public chunks; self-contained Windows x64; no PDB symbols).
+## Current candidate artifacts
 
-- Reconciled website candidate: `AstatRadon-Website-0.5.0-candidate.zip` · SHA-256 `96E291EC39BB1B0FDB93FD068CF5DE2B98251766F9E02480146E7EEECC424A4E` (73 files; contains the same 15 Desktop archive parts and current 0.5.0 Beta manifest).
+All candidate archives are local preparation artifacts. They have not been released or deployed to production.
 
-- Refreshed website: `AstatRadon-Website-0.5.0-confirm-r1-candidate.zip` · SHA-256 `ACBC24CB50D8D1E251A59FDAB91552404F416E0E1695F2F7ED25BE3FE69A70FF` (70 files; includes `confirm.js`).
+- Desktop x64: `AstatRadon-0.5.0-overhaul-20261204-r2-win-x64.zip` · SHA-256 `2A425D36A6D932D6BB761750C0606ED60E7EDBCDD76DC8DADEDC85E96C8ABAD8`.
+- Website: `AstatRadon-Website-0.5.0-overhaul-20261204-r2-candidate.zip` · SHA-256 `95445AD7499E0C61FE798521ABD882F0C88999B7DB7F0A00AE2EEBA8A96A2DEE` · 12 Desktop download chunks.
+- Server preparation: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r2-preparation.zip` · SHA-256 `708BEA6E0E7D8A7FB4100F3A7548D07E6FBE32A7D5699DFFF8064526AF198463` · 389 API files and 70 Website files.
 
-- Desktop: `AstatRadon-0.5.0-win-x64.zip` · SHA-256 `C5B62F035ED7B3B7FDC4D70FA06A3EF446D872DE9BA85512C0CFDDCD2AF07D03` (self-contained Windows x64; 149,006,436 bytes; 12 public chunks; launcher overhaul-20261201-r13; no PDB symbols).
-- Website: `AstatRadon-Website-0.5.0-candidate.zip` · SHA-256 `B424C65181F6840DAFC20402292A99D2DB21F89176CB542581BE5DB966767DC1` (69 files; 12 Desktop chunks; deferred reset-page localization included).
-- Server preparation: `AstatRadon-Server-Release-0.5.0-gateway-r13-preparation.zip` contains the Linux x64 API publish, verified 69-file Website candidate, this guide, and a per-file manifest; secrets and PDBs are excluded. Its outer SHA-256 is recorded in `CHANGELOG.md` and `PLATFORM_OVERHAUL_0.5.0.md` because this guide is included in the archive. Earlier preparation archives are retained.
+The packages exclude environment files, private keys, database dumps, and PDB symbols. Manifests provide per-file checksums. Verify the archive and every manifest entry before staging.
 
-## Verification state
+## Verification completed
 
-- Desktop Release solution build: 0 warnings and 0 errors; the full smoke suite passed, including the diagnostic session-preservation guard. The portable Windows package contains the self-contained Desktop/launcher runtime and excludes the Server DLL.
-- The latest Gateway change compiled with 0 warnings and 0 errors. Password show/hide is local UI state; the strength hint is local-only and does not alter the server's 8–256 character password validation. The public reset page now matches the same 8–256 rule, includes a local show/hide control, and is part of the deployed Website candidate.
-- Website localization checks pass for Academy and CTF titles/difficulties and inventory static HTML labels across all 15 entry pages, including deferred reset-page localization. The latest candidate's 12 chunks reconstruct the Desktop ZIP with matching size and SHA-256; published chunk sizes and the public release manifest were independently checked after activation. Source homepage, release manifest, and existing `dist/` were preserved.
-- The API returns structured HTTP 413 for a known `Content-Length` greater than 3 MiB. The latest API integration run passed against the loopback-only PostgreSQL test service: all 16 administrative read and 26 write routes returned 401 without a session and 403 for the Member role; all 20 non-admin `/account/*` routes returned 401 without a session. A source-count guard checks matrix coverage; authenticated ownership/IDOR behavior remains part of the broader open audit.
-- The latest isolated Support checks also deny cross-account reply/upload, reject attachment IDs bound to another ticket, and confirm rejected writes do not alter the owner's thread. They cover these Support paths only; other authenticated ownership/IDOR boundaries remain open.
-- Profile image API checks exercise PNG/JPEG/WebP decoding, avatar/banner persistence and visibility, malformed-image rejection, and excessive dimensions. The local Windows integration suite passes with SkiaSharp 4.158.0; the `linux-x64` framework-dependent publish carries the matching native library in the separately labelled server archive. This is package preparation only; production remains untouched.
-- These checks do not close the full authorization/security audit, broad UI/DPI review, hardware TPM runtime coverage, or production secret-manager provisioning for `Security__TotpEncryptionKey`. A read-only check of the active production service process on 2026-12-01 confirmed that the variable is absent (no key bytes were read or disclosed). MFA enrollment and login therefore remain fail-closed in production. Do not enable MFA for production users until the key is securely provisioned and backed up.
-- Workspace Evidence Vault locally encrypts user-selected files in `.arve` containers; filenames/MIME metadata are encrypted and the randomized download name reveals neither. Password and file contents are never sent to or persisted by the site.
-- Workspace logout requests `/auth/logout` to revoke the server refresh session, closes the Nexus event stream, clears client tokens, and returns to sign-in. If the server does not confirm revocation, the local exit still occurs and the app reports that limitation.
-- Workspace Entity Manager, Link Graph, and Timeline Builder store investigation records in a separate local browser key without network requests. Import merges new IDs and preserves existing ones. JSON backup downloads are unencrypted; the UI warns users to keep them in protected storage.
-- Workspace Web Configuration Audit analyzes pasted headers/JSON locally with bounded parsing, common header and CSP checks, wildcard credentialed CORS, cookie flags, duplicate headers, and risky referrer policy. It performs no site fetch and states its limits. Regression tests pass; visual review remains open.
-- Workspace domain RDAP lookup submits the domain in a JSON POST to the shared API. The browser does not place the queried domain in a third-party request URL; the server selects the registry through IANA bootstrap and caches redacted results.
-- Public Certificate Intelligence submits its domain in a bounded JSON POST to the shared API; GET compatibility remains for older clients. The production API currently returns HTTP 405 for this POST. The deployed website retries against the same-origin API using GET only on 405; the API did not need to be switched for this compatibility update.
+- `dotnet build AstatRadon.sln -c Release`: 0 warnings, 0 errors on the main-based PR worktree.
+- `AstatRadon.ServerChecks`: passed, including TOTP, role permissions, and fail-closed authentication and health behavior.
+- `AstatRadon.Smoke`: passed, including local persistence, backup merge, DPAPI Device Trust fallback, and Desktop UI wiring guards.
+- `node scripts/Test-IntelRouting.cjs`: passed.
+- JavaScript syntax check for the Workspace script: passed.
+- The source worktree also passed isolated Community API/PostgreSQL checks. Full visual and hardware TPM checks remain open.
 
-## Candidate contents
+## Release gates
 
-The ZIP contains `api/`, `site/`, `nginx/astatradon-api-routes.conf`, `release-manifest.json`, and this guide. The manifest lists per-file hashes. It excludes environment files, private keys, database dumps, and PDB symbols. Verify the outer archive hash, then verify every manifest entry before staging.
+This candidate is not yet accepted. Complete the cross-account authorization audit, broad visual review across display scales, TPM-backed runtime checks on supported hardware, and production MFA-key provisioning/backup review. Confirm the current API health and run the complete release flow in an isolated environment against a disposable database.
 
-## Production gate and rollback outline
+Before any production change, independently inspect current service configuration and active release targets. Capture and checksum a root-only database backup and configuration snapshot. Preserve the active site/API releases, server environment, and database. Stage immutable versioned directories and verify manifests before switching. Test the proxy configuration before reload and validate both public and authenticated flows afterward. Keep rollback paths and fresh backups available.
 
-This section is a checklist for a future, separately approved deployment. The VPS layout and targets recorded in earlier release notes may be stale; inspect actual active service configuration and symlink targets immediately before any approved operation.
-
-1. First install the exact candidate on an isolated server/database. Check additive migrations, current API routes, authorization, TLS routing, health, and account/community flows there.
-2. Before any production change, capture the actual site/API symlink targets, Nginx vhost, systemd unit configuration, and a root-only PostgreSQL custom-format backup. Verify backup files are nonempty and checksummed. Do not proceed if any capture fails.
-3. Upload the ZIP over SSH/SCP and verify its outer SHA-256. Extract to a new temporary directory, verify `release-manifest.json` and every listed file hash, then copy to new immutable versioned directories. Preserve the active release directories, Nginx configuration, database, and `/etc/astatradon/api.env`.
-4. Review the active Nginx locations before merging the candidate route fragment; avoid duplicate locations. Run `nginx -t` before reload. Switch site/API targets atomically only after staged files verify. Restart the API, reload Nginx, and run unauthenticated and authenticated route checks plus health checks.
-5. On failure, restore both captured symlink targets and the saved Nginx vhost, test/reload Nginx, and restart the API. Keep the candidate directories and backup for diagnosis. Routine code rollback must not drop additive tables or restore the database; database recovery is a separate reviewed action.
-
-Never copy secrets into the candidate bundle or replace production environment values from it. Production publishing remains separately gated.
-
-- Workspace Web Configuration Audit analyzes pasted headers/JSON locally with bounded parsing, common header and CSP checks, wildcard credentialed CORS, cookie flags, duplicate headers, and risky referrer policy. It performs no site fetch and states its limits. Regression tests pass; visual review remains open.
+Production publishing is a separate action. Do not copy candidate environment files or secrets to the server, or restore/drop production database data as part of a routine rollback.

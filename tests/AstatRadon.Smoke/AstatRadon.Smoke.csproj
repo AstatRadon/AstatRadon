@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/AstatRadon.Application/AstatRadon.Application.csproj" />
     <ProjectReference Include="../../src/AstatRadon.Infrastructure/AstatRadon.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/AstatRadon.Server/AstatRadon.Server.csproj" />
   </ItemGroup>
 </Project>
