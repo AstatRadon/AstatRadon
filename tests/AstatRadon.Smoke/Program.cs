@@ -458,6 +458,9 @@ Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison
       mainWindowSource.Contains("Модерация в настольном приложении", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Moderation from Desktop", StringComparison.Ordinal),
     "Desktop page headers and core platform cards use Russian display labels without changing internal routes");
+Check(mainWindowSource.Contains("catch (Exception ex) { status.Text = \"Операция не выполнена: \" + Explain(ex); }", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("private static async Task Run(Func<Task> action) { try { await action(); } catch { } }", StringComparison.Ordinal),
+    "Unhandled async button failures are surfaced in the shared status line");
 var toolAvailabilitySource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Models", "ToolAvailabilityDisplayText.cs"));
 Check(ToolAvailabilityDisplayText.Label("API Required") == "Требуется API-ключ" &&

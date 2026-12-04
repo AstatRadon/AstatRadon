@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 Beta candidate
 
+## Availability recheck · 2026-12-04 23:08 UTC
+
+- Read-only public checks now return HTTP 200 for `/`, `/workspace/`, and `/api/health`. A credential-free `{}` POST to `/auth/login` returned HTTP 401, confirming the API route is responding without submitting any account credentials. The earlier HTTP 502 in the supplied screenshot was not present at this recheck; authenticated sign-in was not attempted. No production service, configuration, files, or data were changed.
+
 ## Production recovery and Website r19 · 2026-12-04
 
 - The API outage followed root-disk exhaustion. PostgreSQL logs showed its shutdown checkpoint could not write `pg_logical/replorigin_checkpoint.tmp` (`No space left on device`); startup then failed to create `postmaster.pid`. After the owner authorized removal of five verified duplicate staging directories, PostgreSQL completed WAL recovery and accepted connections; `astatradon-api.service` returned to active. No database reset or restore was used.
