@@ -27,4 +27,10 @@ for (const relativePath of clients) {
   }
 }
 
+const websiteWorkspace = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/workspace.js'));
+const apiWorkspace = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/workspace.js'));
+if (!websiteWorkspace.equals(apiWorkspace)) {
+  throw new Error('The API-served Workspace client must match the canonical website client.');
+}
+
 console.log(`PASS ${clients.length} website/API-served clients explain input errors and server outages distinctly`);
