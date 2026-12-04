@@ -1,3 +1,9 @@
+## 2026-12-04 · Fresh local verification
+
+- Release solution build passed with 0 warnings and 0 errors; Desktop Smoke, ServerChecks, and all 10 Website checks passed on the current source.
+- The full PostgreSQL/API integration script could not start because this checkout has no `.tools/services/local-pg.xml` or isolated PostgreSQL service. No test accounts or fixtures were created; the live production database was not contacted.
+- Production remained unchanged. This verification-only checkpoint does not close the cross-platform audit, TPM hardware, production MFA-key recovery, localization/visual review, or release acceptance gates below.
+
 ## 2026-12-04 · Cross-client outage messaging
 
 - Workspace, Control Center, Forum and Support now display actionable Russian messages for HTTP 400, 408 and server failures 500/502/503/504. The API-served Workspace and Control Center variants use the matching status messages while retaining their existing independent page behavior.
