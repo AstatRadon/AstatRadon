@@ -428,6 +428,12 @@ if (args.Contains("--migrate"))
             body text NOT NULL CHECK (length(body) BETWEEN 1 AND 4000), created_at timestamptz NOT NULL DEFAULT now(),
             edited_at timestamptz, deleted_at timestamptz, pinned boolean NOT NULL DEFAULT false);
         CREATE INDEX IF NOT EXISTS chat_messages_channel_created ON astatradon.chat_messages(channel,created_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.chat_message_reactions (
+            message bigint NOT NULL REFERENCES astatradon.chat_messages(id) ON DELETE CASCADE,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            emoji text NOT NULL CHECK (emoji IN ('👍','❤️','😂','🎉','👀','🙏')),
+            created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(message,account,emoji));
+        CREATE INDEX IF NOT EXISTS chat_message_reactions_message ON astatradon.chat_message_reactions(message);
         CREATE TABLE IF NOT EXISTS astatradon.chat_reports (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, message bigint NOT NULL REFERENCES astatradon.chat_messages(id) ON DELETE CASCADE,
             reporter uuid NOT NULL REFERENCES astatradon.accounts(id), reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),

@@ -89,6 +89,7 @@ public sealed class MainWindow : Window
     private bool loading;
     private int nexusReconnectFailures;
     private bool nexusSearchActive;
+    private string nexusSearchQuery = "";
     private bool guestMode;
     private string? pendingNexusSearch;
     private string? pendingForumSearch;
@@ -1443,15 +1444,15 @@ public sealed class MainWindow : Window
         var channelBox = new ComboBox { Width = 190, PlaceholderText = "Канал" };
         var roleBox = new ComboBox { Width = 180, PlaceholderText = "Фильтр ролей" };
         foreach (var r in new[] { ("Все", "all"), ("Владелец", "Owner"), ("Администратор", "Admin"), ("Модератор", "Moderator"), ("Администратор и модератор", "AdminModerator"), ("Администрация", "AdminGroup"), ("Аналитик", "Analyst"), ("Участник", "Member") }) roleBox.Items.Add(new ComboBoxItem { Content = r.Item1, Tag = r.Item2 });
-        roleBox.SelectedIndex = 0; roleBox.SelectionChanged += async (_, _) => { roleFilter = (roleBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all"; nexusSearchActive = false; messageList.Clear(); await LoadMessages(false); };
+        roleBox.SelectedIndex = 0; roleBox.SelectionChanged += async (_, _) => { roleFilter = (roleBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); await LoadMessages(false); };
         var search = new TextBox { Width = 240, PlaceholderText = "Поиск в Nexus" };
         var find = Button("Поиск", async () => await SearchMessages(search.Text));
-        var reload = Button("Обновить", async () => { nexusSearchActive = false; await LoadMessages(false); });
+        var reload = Button("Обновить", async () => { nexusSearchActive = false; nexusSearchQuery = ""; await LoadMessages(false); });
         bar.Children.Add(channelBox); bar.Children.Add(roleBox); bar.Children.Add(search); bar.Children.Add(find); bar.Children.Add(reload); body.Children.Add(bar);
         var messages = new StackPanel { Spacing = 8, Margin = new Thickness(0, 14, 0, 10) }; body.Children.Add(messages);
         var input = new TextBox { PlaceholderText = "Сообщение… (Enter не отправляет автоматически)", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, Background = Brush("#111218"), Foreground = Brush("#F1F3F8") };
         var bottom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
-        var send = Button("Отправить", async () => { try { await api.SendMessageAsync(channel, input.Text, replyId); input.Text = ""; replyId = null; nexusSearchActive = false; messageList.Clear(); await LoadMessages(false); status.Text = "Сообщение опубликовано"; } catch (Exception ex) { status.Text = Safe(ex.Message); } });
+        var send = Button("Отправить", async () => { try { await api.SendMessageAsync(channel, input.Text, replyId); input.Text = ""; replyId = null; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); await LoadMessages(false); status.Text = "Сообщение опубликовано"; } catch (Exception ex) { status.Text = Safe(ex.Message); } });
         var older = Button("Загрузить старые", async () => await LoadMessages(true)); bottom.Children.Add(send); bottom.Children.Add(older);
         body.Children.Add(input); body.Children.Add(bottom);
         _ = LoadChannels(channelBox, messages);
@@ -1464,7 +1465,7 @@ public sealed class MainWindow : Window
             var channels = await api.GetChannelsAsync(); box.Items.Clear();
             foreach (var c in channels) box.Items.Add(new ComboBoxItem { Content = c.Title, Tag = c.Slug });
             var index = channels.ToList().FindIndex(c => c.Slug == channel); box.SelectedIndex = Math.Max(0, index);
-            box.SelectionChanged += async (_, _) => { channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); StartNexusEventStream(); };
+            box.SelectionChanged += async (_, _) => { channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); StartNexusEventStream(); };
             await LoadMessages(false);
             StartNexusEventStream();
             if (!string.IsNullOrWhiteSpace(pendingNexusSearch))
@@ -1549,7 +1550,7 @@ public sealed class MainWindow : Window
         try
         {
             var rows = await api.GetMessagesAsync(channel, roleFilter, older ? messageList.LastOrDefault()?.Id : null);
-            if (!older && !preserveHistory) nexusSearchActive = false;
+            if (!older && !preserveHistory) { nexusSearchActive = false; nexusSearchQuery = ""; }
             if (!older && !preserveHistory) messageList.Clear();
             foreach (var m in rows)
             {
@@ -1589,6 +1590,25 @@ public sealed class MainWindow : Window
             head.Children.Add(user); head.Children.Add(new TextBlock { Text = $"#{m.AstatId:D15}  {RoleCatalog.RussianName(m.Role)}  {m.CreatedAt.ToLocalTime():g}" , Foreground = Brush("#8991A4"), VerticalAlignment = VerticalAlignment.Center });
             if (m.Pinned) head.Children.Add(new TextBlock { Text = "ЗАКРЕПЛЕНО", Foreground = Brush("#FF7040") });
             card.Children.Add(head); card.Children.Add(new TextBlock { Text = m.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#E2E5ED") });
+            var reactions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+            foreach (var emoji in new[] { "👍", "❤️", "😂", "🎉", "👀", "🙏" })
+            {
+                var reaction = m.Reactions?.FirstOrDefault(item => item.Emoji == emoji);
+                var reactionButton = Button(reaction is null ? emoji : $"{emoji} {reaction.Count}", async () =>
+                {
+                    try
+                    {
+                        await api.ToggleMessageReactionAsync(m.Id, emoji);
+                        if (nexusSearchActive) await SearchMessages(nexusSearchQuery);
+                        else await LoadMessages(false, preserveHistory: true);
+                    }
+                    catch (Exception ex) { status.Text = Safe(ex.Message); }
+                });
+                if (reaction?.Reacted == true) reactionButton.Foreground = Brush("#FF7849");
+                reactionButton.Padding = new Thickness(8, 3, 8, 3);
+                reactions.Children.Add(reactionButton);
+            }
+            card.Children.Add(reactions);
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             actions.Children.Add(Button("Ответить", () => { replyId = m.Id; status.Text = $"Ответ на #{m.Id}: введите сообщение ниже"; }));
             actions.Children.Add(Button("Жалоба", async () => { var reason = await Prompt("Причина жалобы"); if (!string.IsNullOrWhiteSpace(reason)) try { await api.ReportMessageAsync(m.Id, reason); status.Text = "Жалоба отправлена модераторам"; } catch (Exception ex) { status.Text = Safe(ex.Message); } }));
@@ -1601,8 +1621,8 @@ public sealed class MainWindow : Window
     private StackPanel? FindMessagesPanel() => body.Children.OfType<StackPanel>().FirstOrDefault(s => s.Margin.Top == 14);
     private async Task SearchMessages(string query)
     {
-        if (string.IsNullOrWhiteSpace(query)) { nexusSearchActive = false; await LoadMessages(false); return; }
-        try { var results = await api.SearchMessagesAsync(query, channel, roleFilter); nexusSearchActive = true; messageList.Clear(); messageList.AddRange(results.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)); RenderMessages(); status.Text = $"Результаты поиска: {results.Count} · автообновление приостановлено"; }
+        if (string.IsNullOrWhiteSpace(query)) { nexusSearchActive = false; nexusSearchQuery = ""; await LoadMessages(false); return; }
+        try { var results = await api.SearchMessagesAsync(query, channel, roleFilter); nexusSearchActive = true; nexusSearchQuery = query; messageList.Clear(); messageList.AddRange(results.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)); RenderMessages(); status.Text = $"Результаты поиска: {results.Count} · автообновление приостановлено"; }
         catch (Exception ex) { status.Text = Safe(ex.Message); }
     }
 

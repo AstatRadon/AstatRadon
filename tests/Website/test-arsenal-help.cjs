@@ -22,7 +22,7 @@ assert.match(source, /effectiveStatus=status==='Ready'&&!hasWorkspaceToolAction\
 assert.match(source, /Данные и конфиденциальность/);
 assert.match(source, /Не вводите пароли, ключи API или чужие персональные данные/);
 assert.match(source, /b\.disabled=effectiveStatus!=='Ready'/, 'Unavailable tools should remain disabled');
-assert.match(html, /workspace\.js\?v=20261204-arsenal-help/, 'Cache key should refresh the fixed Workspace script');
+assert.match(html, /workspace\.js\?v=20261204-nexus-reactions/, 'Cache key should refresh the fixed Workspace script');
 assert.match(toolsJs, /new URLSearchParams\(location\.search\)\.get\('tool'\)/, 'The Tools page should select an allow-listed tool from the route');
 assert.match(toolsHtml, /tools\.js\?v=20261204-workspace-routing/, 'Cache key should refresh tool routing behavior');
 

@@ -554,6 +554,22 @@ try {
     if(!$created.id){throw 'Nexus message create returned no id.'}
     Write-Output 'PASS Nexus message create'
 
+    $invalidReaction=Invoke-WebRequest ($base+'community/messages/'+$created.id+'/reactions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{emoji='💣'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $invalidReaction 400 'Nexus reaction allowlist'
+    $ownReaction=Invoke-RestMethod ($base+'community/messages/'+$created.id+'/reactions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{emoji='👍'}|ConvertTo-Json)
+    if(!(@($ownReaction)|Where-Object {$_.emoji -eq '👍' -and $_.count -eq 1 -and $_.reacted})){throw 'Nexus reaction add did not return the viewer-specific count.'}
+    $otherReaction=Invoke-RestMethod ($base+'community/messages/'+$created.id+'/reactions') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{emoji='👍'}|ConvertTo-Json)
+    if(!(@($otherReaction)|Where-Object {$_.emoji -eq '👍' -and $_.count -eq 2 -and $_.reacted})){throw 'Nexus reaction count did not aggregate across authorized users.'}
+    $reactionHistory=Invoke-RestMethod ($base+'community/channels/general/messages?roleFilter=all') -SkipCertificateCheck -Headers $headers
+    $reactedMessage=@($reactionHistory)|Where-Object {$_.id -eq $created.id}
+    if(!$reactedMessage -or !(@($reactedMessage.reactions)|Where-Object {$_.emoji -eq '👍' -and $_.count -eq 2 -and $_.reacted})){throw 'Nexus message history omitted reaction aggregates or viewer state.'}
+    $reactionSearch=Invoke-RestMethod ($base+'community/search?q='+[uri]::EscapeDataString($messageText)+'&channel=general') -SkipCertificateCheck -Headers $headers
+    $searchReactedMessage=@($reactionSearch)|Where-Object {$_.id -eq $created.id}
+    if(!$searchReactedMessage -or !(@($searchReactedMessage.reactions)|Where-Object {$_.emoji -eq '👍' -and $_.count -eq 2 -and $_.reacted})){throw 'Nexus message search omitted reaction aggregates or viewer state.'}
+    $toggledReaction=Invoke-RestMethod ($base+'community/messages/'+$created.id+'/reactions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{emoji='👍'}|ConvertTo-Json)
+    if(!(@($toggledReaction)|Where-Object {$_.emoji -eq '👍' -and $_.count -eq 1 -and !$_.reacted})){throw 'Nexus reaction toggle did not remove only the caller reaction.'}
+    Write-Output 'PASS Nexus reaction allowlist, shared counts, viewer state, and toggle'
+
     $foreignEdit=Invoke-WebRequest ($base+'community/messages/'+$created.id) -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body='Unauthorized cross-account edit'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $foreignEdit 403 'Nexus cross-account message edit denied'
     $foreignDelete=Invoke-WebRequest ($base+'community/messages/'+$created.id+'?reason=fixture') -Method Delete -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck

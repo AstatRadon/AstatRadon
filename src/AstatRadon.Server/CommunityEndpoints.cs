@@ -13,6 +13,7 @@ internal static class CommunityEndpoints
 {
     private static readonly string[] NewsCategories = ["Platform Update", "Security Advisory", "Announcement", "New Tools", "Maintenance", "Research"];
     private static readonly string[] Roles = ["Owner", "Admin", "Moderator", "Analyst", "Member", "Guest"];
+    private static readonly string[] AllowedMessageReactions = ["👍", "❤️", "😂", "🎉", "👀", "🙏"];
     private static readonly string[] ForumCategories = ["General", "OSINT Research", "Red Team", "Blue Team", "Digital Forensics", "Programming", "Tool Requests", "Bug Reports", "Showcase"];
     private static readonly string[] LegacyForumCategories = ["Research", "Questions", "Tools", "Security", "Community"];
     private static readonly IReadOnlyDictionary<string,(int Answer,string? Achievement)> Courses = new Dictionary<string,(int,string?)>(StringComparer.Ordinal)
@@ -279,7 +280,10 @@ internal static class CommunityEndpoints
             if (!await CanRead(db, channel, actor.Value.Id, actorRole, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
             await using var cmd = db.CreateCommand("""
                 SELECT m.id,m.reply_to,m.body,m.created_at,m.edited_at,m.pinned,a.name,a.public_id,a.role,
-                       (m.author=$3) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END,a.professional_status
+                       (m.author=$3) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END,a.professional_status,
+                       COALESCE((SELECT json_agg(json_build_object('emoji',r.emoji,'count',r.reaction_count,'reacted',r.reacted))::text
+                                 FROM (SELECT emoji,count(*) AS reaction_count,bool_or(account=$3) AS reacted
+                                       FROM astatradon.chat_message_reactions WHERE message=m.id GROUP BY emoji) r),'[]')
                 FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author
                 LEFT JOIN astatradon.profiles p ON p.account=a.id
                 WHERE m.channel=$1 AND m.deleted_at IS NULL AND ($2::bigint IS NULL OR m.id<$2)
@@ -292,7 +296,7 @@ internal static class CommunityEndpoints
             await using var rd=await cmd.ExecuteReaderAsync(ct); var rows=new List<object>();
             while(await rd.ReadAsync(ct)) rows.Add(new { id=rd.GetInt64(0), replyTo=rd.IsDBNull(1)?(long?)null:rd.GetInt64(1), body=rd.GetString(2),
                 createdAt=rd.GetDateTime(3), editedAt=rd.IsDBNull(4)?(DateTime?)null:rd.GetDateTime(4), pinned=rd.GetBoolean(5), author=rd.GetString(6),
-                astatId=rd.GetInt64(7), role=rd.GetString(8), own=rd.GetBoolean(9),avatar=rd.IsDBNull(10)?null:rd.GetString(10),professionalStatus=rd.GetString(11) });
+                astatId=rd.GetInt64(7), role=rd.GetString(8), own=rd.GetBoolean(9),avatar=rd.IsDBNull(10)?null:rd.GetString(10),professionalStatus=rd.GetString(11),reactions=JsonSerializer.Deserialize<JsonElement>(rd.GetString(12)) });
             return Results.Ok(rows);
         });
         app.MapGet("/community/channels/{channel}/events", async (HttpContext ctx, string channel, CommunityEventBroker events, CancellationToken ct) =>
@@ -388,6 +392,32 @@ internal static class CommunityEndpoints
             await using var cmd=db.CreateCommand("UPDATE astatradon.chat_messages SET pinned=$1 WHERE id=$2 AND deleted_at IS NULL RETURNING channel");cmd.Parameters.AddWithValue(request.Pinned);cmd.Parameters.AddWithValue(id);
             var channel=(string?)await cmd.ExecuteScalarAsync(ct);if(channel is null)return Results.NotFound();app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);return Results.NoContent();
         });
+        app.MapPost("/community/messages/{id:long}/reactions", async(HttpContext ctx,long id,MessageReactionRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);
+            var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            if(!AllowedMessageReactions.Contains(request.Emoji,StringComparer.Ordinal))return Results.BadRequest();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+            string? channel;
+            await using(var read=new NpgsqlCommand("SELECT channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",connection,transaction))
+            {read.Parameters.AddWithValue(id);channel=(string?)await read.ExecuteScalarAsync(ct);}
+            if(channel is null){await transaction.RollbackAsync(ct);return Results.NotFound();}
+            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);
+            if(!await CanRead(db,channel,actor.Value.Id,actorRole,ct)){await transaction.RollbackAsync(ct);return Results.StatusCode(StatusCodes.Status403Forbidden);}
+            int removed;
+            await using(var delete=new NpgsqlCommand("DELETE FROM astatradon.chat_message_reactions WHERE message=$1 AND account=$2 AND emoji=$3",connection,transaction))
+            {delete.Parameters.AddWithValue(id);delete.Parameters.AddWithValue(actor.Value.Id);delete.Parameters.AddWithValue(request.Emoji);removed=await delete.ExecuteNonQueryAsync(ct);}
+            if(removed==0)
+            {
+                await using var insert=new NpgsqlCommand("INSERT INTO astatradon.chat_message_reactions(message,account,emoji) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",connection,transaction);
+                insert.Parameters.AddWithValue(id);insert.Parameters.AddWithValue(actor.Value.Id);insert.Parameters.AddWithValue(request.Emoji);await insert.ExecuteNonQueryAsync(ct);
+            }
+            await transaction.CommitAsync(ct);app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);
+            await using var summary=db.CreateCommand("SELECT emoji,count(*),bool_or(account=$2) FROM astatradon.chat_message_reactions WHERE message=$1 GROUP BY emoji ORDER BY emoji");
+            summary.Parameters.AddWithValue(id);summary.Parameters.AddWithValue(actor.Value.Id);await using var rows=await summary.ExecuteReaderAsync(ct);var result=new List<object>();
+            while(await rows.ReadAsync(ct))result.Add(new{emoji=rows.GetString(0),count=rows.GetInt64(1),reacted=rows.GetBoolean(2)});
+            return Results.Ok(result);
+        });
         app.MapPost("/community/messages/{id:long}/reports", async(HttpContext ctx,long id,ReportRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
@@ -401,11 +431,11 @@ internal static class CommunityEndpoints
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(q.Trim().Length is <2 or >100)return Results.BadRequest();
             var authorRoles=roleFilter switch { null or "all"=>Array.Empty<string>(),"Owner"=>new[]{"Owner"},"Admin"=>new[]{"Admin"},"Moderator"=>new[]{"Moderator"},"AdminModerator"=>new[]{"Admin","Moderator"},"AdminGroup"=>new[]{"Owner","Admin","Moderator"},"Analyst"=>new[]{"Analyst"},"Member"=>new[]{"Member"},_=>null };
             if(authorRoles is null)return Results.BadRequest();
-            await using var cmd=db.CreateCommand("SELECT m.id,m.reply_to,m.body,m.created_at,m.edited_at,m.pinned,a.name,a.public_id,a.role,(m.author=$5) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END,m.channel,a.professional_status FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author JOIN astatradon.chat_channels c ON c.slug=m.channel LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE m.deleted_at IS NULL AND m.body ILIKE '%'||$1||'%' AND ($2::text IS NULL OR m.channel=$2) AND array_position($3::text[],c.access_role) IS NOT NULL AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($4::text[])) ORDER BY m.pinned DESC,m.created_at DESC LIMIT 50");
+            await using var cmd=db.CreateCommand("SELECT m.id,m.reply_to,m.body,m.created_at,m.edited_at,m.pinned,a.name,a.public_id,a.role,(m.author=$5) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END,m.channel,a.professional_status,COALESCE((SELECT json_agg(json_build_object('emoji',r.emoji,'count',r.reaction_count,'reacted',r.reacted))::text FROM (SELECT emoji,count(*) AS reaction_count,bool_or(account=$5) AS reacted FROM astatradon.chat_message_reactions WHERE message=m.id GROUP BY emoji) r),'[]') FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author JOIN astatradon.chat_channels c ON c.slug=m.channel LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE m.deleted_at IS NULL AND m.body ILIKE '%'||$1||'%' AND ($2::text IS NULL OR m.channel=$2) AND array_position($3::text[],c.access_role) IS NOT NULL AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($4::text[])) ORDER BY m.pinned DESC,m.created_at DESC LIMIT 50");
             var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);
             var actorRank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
             cmd.Parameters.AddWithValue(q.Trim());cmd.Parameters.AddWithValue((object?)channel??DBNull.Value);cmd.Parameters.AddWithValue(Roles.Where(r=>ChannelRoleRank(r)<=actorRank).ToArray());cmd.Parameters.AddWithValue(authorRoles);cmd.Parameters.AddWithValue(actor.Value.Id);
-            await using var rd=await cmd.ExecuteReaderAsync(ct);var list=new List<object>();while(await rd.ReadAsync(ct))list.Add(new{id=rd.GetInt64(0),replyTo=rd.IsDBNull(1)?(long?)null:rd.GetInt64(1),body=rd.GetString(2),createdAt=rd.GetDateTime(3),editedAt=rd.IsDBNull(4)?(DateTime?)null:rd.GetDateTime(4),pinned=rd.GetBoolean(5),author=rd.GetString(6),astatId=rd.GetInt64(7),role=rd.GetString(8),own=rd.GetBoolean(9),avatar=rd.IsDBNull(10)?null:rd.GetString(10),channel=rd.GetString(11),professionalStatus=rd.GetString(12)});return Results.Ok(list);
+            await using var rd=await cmd.ExecuteReaderAsync(ct);var list=new List<object>();while(await rd.ReadAsync(ct))list.Add(new{id=rd.GetInt64(0),replyTo=rd.IsDBNull(1)?(long?)null:rd.GetInt64(1),body=rd.GetString(2),createdAt=rd.GetDateTime(3),editedAt=rd.IsDBNull(4)?(DateTime?)null:rd.GetDateTime(4),pinned=rd.GetBoolean(5),author=rd.GetString(6),astatId=rd.GetInt64(7),role=rd.GetString(8),own=rd.GetBoolean(9),avatar=rd.IsDBNull(10)?null:rd.GetString(10),channel=rd.GetString(11),professionalStatus=rd.GetString(12),reactions=JsonSerializer.Deserialize<JsonElement>(rd.GetString(13))});return Results.Ok(list);
         });
         app.MapPut("/account/profile",async(HttpContext ctx,ProfileUpdateRequest request,CancellationToken ct)=>
         {
@@ -1005,6 +1035,7 @@ internal static class CommunityEndpoints
 }
 internal sealed record MessageRequest(string? Body,long? ReplyTo=null);
 internal sealed record PinRequest(bool Pinned);
+internal sealed record MessageReactionRequest(string Emoji);
 internal sealed record ReportRequest(string? Reason);
 internal sealed record NewsRequest(string? Title,string? Summary,string? Body,string Category,string? ImageUrl,string? AppVersion,bool Pinned=false);
 internal sealed record ChannelPolicyRequest(string? PostMode,string[]? AllowedRoles);

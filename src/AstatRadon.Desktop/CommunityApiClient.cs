@@ -87,6 +87,9 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task PinMessageAsync(long id, bool pinned, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"community/messages/{id}/pin", new { pinned }, ct);
 
+    public Task ToggleMessageReactionAsync(long id, string emoji, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"community/messages/{id}/reactions", new { emoji }, ct);
+
     public Task ReportMessageAsync(long id, string reason, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"community/messages/{id}/reports", new { reason }, ct);
 
@@ -207,7 +210,8 @@ public sealed class CommunityApiClient(AccountClient account)
 }
 
 public sealed record ChannelDto(string Slug, string Title, string PostMode);
-public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool Pinned, string Author, long AstatId, string Role, bool Own, string? Avatar, string? Channel = null);
+public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool Pinned, string Author, long AstatId, string Role, bool Own, string? Avatar, string? Channel = null, IReadOnlyList<MessageReactionDto>? Reactions = null);
+public sealed record MessageReactionDto(string Emoji, long Count, bool Reacted);
 public sealed record NewsDto(long Id, string Title, string Summary, string Body, string Category, string? ImageUrl, string? AppVersion, DateTimeOffset CreatedAt, string Author, long AstatId, bool Pinned, bool Read);
 public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility, string? BannerData,long? Xp=null,int? Level=null,AchievementDto[]? Achievements=null,string? Rank=null,ProfileActivityDto[]? Activity=null,string[]? FeaturedAchievements=null,string[]? CustomLinks=null,int? CourseCount=null,int? CtfCount=null,string[]? CompletedCourses=null,string[]? CtfCompletions=null);
 public sealed record ProfileActivityDto(string Kind,string Title,string Category,DateTimeOffset CreatedAt,long TopicId);

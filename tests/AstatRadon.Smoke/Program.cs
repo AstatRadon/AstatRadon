@@ -175,6 +175,17 @@ Check(communityClientSource.Contains("UpdateForumTopicAsync", StringComparison.O
       forumWebsiteSource.Contains("async function editPost", StringComparison.Ordinal) &&
       forumWebsiteSource.Contains("if(post.own&&!t.locked)", StringComparison.Ordinal),
     "Forum topic/reply editing is owner-only in Desktop, Website, and API and records edit timestamps");
+var serverProgramSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
+Check(communityClientSource.Contains("ToggleMessageReactionAsync", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("AllowedMessageReactions.Contains(request.Emoji", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("CanRead(db,channel,actor.Value.Id,actorRole,ct)", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("bool_or(account=$3) AS reacted", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("bool_or(account=$5) AS reacted", StringComparison.Ordinal) &&
+      serverProgramSource.Contains("PRIMARY KEY(message,account,emoji)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("m.Reactions?.FirstOrDefault", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (nexusSearchActive) await SearchMessages(nexusSearchQuery)", StringComparison.Ordinal),
+    "Nexus reactions are authenticated, channel-authorized, deduplicated, aggregated, and displayed in Desktop");
 Check(RoleCatalog.RussianName("CoOwner") == "Совладелец" &&
       RoleCatalog.RussianName("SuperAdministrator") == "Суперадминистратор" &&
       RoleCatalog.RussianName("SecurityOfficer") == "Специалист безопасности" &&

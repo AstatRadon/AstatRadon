@@ -148,6 +148,12 @@ internal static class ServerChecks
             throw new InvalidOperationException($"Health returned {health.StatusCode}");
         Console.WriteLine("PASS health returns 503 without database");
 
+        using var reactionUnavailable = await http.PostAsync("/community/messages/1/reactions",
+            new StringContent("{\"emoji\":\"👍\"}", System.Text.Encoding.UTF8, "application/json"));
+        if (reactionUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new InvalidOperationException($"Nexus reaction mutation without a database returned {reactionUnavailable.StatusCode}");
+        Console.WriteLine("PASS Nexus reaction mutation fails closed when the database is unavailable");
+
         var client = new AccountClient(http);
         client.Configure(http.BaseAddress!.AbsoluteUri);
         var registration = new RegisterRequest("check_user", "check@example.test", "Example-Only-92!", true);

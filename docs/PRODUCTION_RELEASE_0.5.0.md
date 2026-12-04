@@ -47,3 +47,23 @@ This candidate is not yet accepted. Complete the cross-account authorization aud
 Before any production change, independently inspect current service configuration and active release targets. Capture and checksum a root-only database backup and configuration snapshot. Preserve the active site/API releases, server environment, and database. Stage immutable versioned directories and verify manifests before switching. Test the proxy configuration before reload and validate both public and authenticated flows afterward. Keep rollback paths and fresh backups available.
 
 Production publishing is a separate action. Do not copy candidate environment files or secrets to the server, or restore/drop production database data as part of a routine rollback.
+
+## Candidate update · Nexus reactions · 2026-12-04
+
+The candidate adds persistent authenticated message reactions across Desktop, Workspace, and the API-served Workspace. The server stores reactions in PostgreSQL, limits values to six supported emoji, enforces channel visibility, and returns aggregate counts plus the requesting user's selected state.
+
+- Desktop archive: `AstatRadon-0.5.0-overhaul-20261204-r9b-win-x64.zip` · 149,010,657 bytes · SHA-256 `76DB21FDE40D5876918B5771F630398AE713184F0BC7DFD9E8AC0D3B758B1A6C`.
+- Website candidate: `AstatRadon-Website-0.5.0-overhaul-20261204-r13-candidate.zip` · 148,457,731 bytes · SHA-256 `29227E1AE504660F014D465626ED0E71E5FFE647F78D2F89A25E289686C253C6`.
+- Server preparation: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r13-reactions-preparation.zip` · 208,164,841 bytes · SHA-256 `F10E73448B80037E3DE133A08EC7084D505570295B4D5B26E16D8370B45081B4`.
+
+Release build, ServerChecks, all 12 Website checks, and Desktop Smoke passed. The PostgreSQL community integration suite still needs an isolated database run. These are local candidates only: public `/api/health` is HTTP 502 and production was not modified.
+
+## Candidate refresh · Nexus search reaction parity · 2026-12-04
+
+The refreshed build preserves aggregate reaction counts and viewer state in message-search results, and Desktop retains the current search query when a reaction changes. These candidates replace the earlier r9b/r13 package pair for review:
+
+- Desktop `AstatRadon-0.5.0-overhaul-20261204-r9c-win-x64.zip` — 149,010,736 bytes; SHA-256 `784C1A0ABCC026CB530C7AB5914ADE57B98C4A6EE6EB196F989B6014448CEE49`.
+- Website `AstatRadon-Website-0.5.0-overhaul-20261204-r14-candidate.zip` — 148,457,936 bytes; SHA-256 `9F73397AB9102BED271926CE3E353187A0879D3A5CDA790CA7B1E9FF56D484F6`; twelve download chunks reconstruct the Desktop archive hash.
+- Server preparation `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r14-reactions-preparation.zip` — 208,165,686 bytes; SHA-256 `A93185C490B441CED56E69362E6D27CB1A0A273659A02C76D39CC4576E97A588`; manifest lists 389 API and 70 website files and excludes secrets.
+
+The Release build, all 12 Website tests, ServerChecks, Desktop Smoke, candidate hash reconstruction, and bundle inspection passed. PostgreSQL integration and production checks remain outstanding. Public API health is HTTP 502; candidates were not deployed.
