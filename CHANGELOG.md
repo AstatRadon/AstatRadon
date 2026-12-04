@@ -1,3 +1,10 @@
+## 2026-12-05 · Desktop theme tokens and paired candidate r2
+
+- Consolidated repeated Desktop surface, text, accent, status, and border colors into named palette tokens, preserving the existing rendered values. Added a regression guard for shared token usage.
+- Release solution build: 0 warnings, 0 errors. Desktop Smoke passed, including the new token guard.
+- Refreshed portable Desktop archive: `AstatRadon-0.5.0-overhaul-20261205-r2-win-x64.zip`, 149,012,073 bytes, SHA-256 `3D5E5BAA1013646DC58338C4D0C83F5768402AEA1584D98168F78A816FB6DC1C`. Paired Website candidate: `AstatRadon-Website-0.5.0-overhaul-20261205-r2-candidate.zip`, SHA-256 `B9B35BA71B48B00F996B8A37DDF2DB2E916941626EE0C24A69DE0C0A9FD68F67`; 12 chunks match the Desktop archive exactly, all 23 JavaScript files parse, and packaged launcher `--inspect` exits 0 without creating an auth session.
+- Production unchanged. Fingerprint-pinned SSH deployment remains pending a client key in PuTTY/Pageant.
+
 ## 2026-12-05 · Desktop action errors and paired 0.5.0 candidates
 
 - Desktop asynchronous button failures now appear in the shared status line with a concise explanation instead of being silently swallowed. The new smoke assertion passes.

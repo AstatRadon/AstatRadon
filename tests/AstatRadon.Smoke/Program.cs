@@ -461,6 +461,13 @@ Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison
 Check(mainWindowSource.Contains("catch (Exception ex) { status.Text = \"Операция не выполнена: \" + Explain(ex); }", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("private static async Task Run(Func<Task> action) { try { await action(); } catch { } }", StringComparison.Ordinal),
     "Unhandled async button failures are surfaced in the shared status line");
+Check(mainWindowSource.Contains("public const string Surface = \"#111218\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string Success = \"#32D583\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string AccentBright = \"#FF7040\"", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Brush(\"#111218\")", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Brush(\"#32D583\")", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Brush(\"#FF7040\")", StringComparison.Ordinal),
+    "Desktop surfaces and repeated semantic colors use the shared named token palette");
 var toolAvailabilitySource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Models", "ToolAvailabilityDisplayText.cs"));
 Check(ToolAvailabilityDisplayText.Label("API Required") == "Требуется API-ключ" &&

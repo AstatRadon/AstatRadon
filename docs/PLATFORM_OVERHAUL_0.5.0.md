@@ -1,3 +1,10 @@
+# 2026-12-05 · Desktop design tokens and portable candidate r2
+
+- Centralized the frequently repeated Desktop surface, text, accent, semantic-status, and border colors as named tokens without changing their current values. Added a smoke regression guard for token use.
+- Full Release solution build succeeded with 0 warnings and 0 errors; Desktop Smoke passed, including the new design-token check.
+- Refreshed portable Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r2-win-x64.zip` · 149,012,073 bytes · SHA-256 `3D5E5BAA1013646DC58338C4D0C83F5768402AEA1584D98168F78A816FB6DC1C`. Paired Website candidate: `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r2-candidate.zip` · SHA-256 `B9B35BA71B48B00F996B8A37DDF2DB2E916941626EE0C24A69DE0C0A9FD68F67`; all 12 chunks reconstruct the Desktop archive with exact size/hash, and 23 packaged JavaScript files pass syntax checks. Packaged launcher `--inspect` exited 0 without creating a session file.
+- Candidate only. Production remains unchanged; PuTTY reached the fingerprint-pinned host but cannot authenticate because no client key is currently loaded/configured.
+
 # 2026-12-04 · Cross-surface verification and availability follow-up
 
 - Fixed the shared Desktop async-action runner so unexpected button-handler failures are explained in the common status line instead of silently swallowed. Added a smoke regression assertion; Release solution build succeeded with 0 warnings and 0 errors, and Desktop Smoke passed.
