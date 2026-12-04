@@ -1,3 +1,10 @@
+# 2026-12-04 · Cross-surface verification and availability follow-up
+
+- Fixed the shared Desktop async-action runner so unexpected button-handler failures are explained in the common status line instead of silently swallowed. Added a smoke regression assertion; Release solution build succeeded with 0 warnings and 0 errors, and Desktop Smoke passed.
+- Ran all 13 Website regression scripts, ServerChecks, and the full Desktop Smoke suite on the current checkout; all passed. ServerChecks confirmed HTTP 500/502/503/504 are surfaced as service availability failures and health/reaction mutations fail closed without a database.
+- Read-only public checks returned HTTP 200 for `/`, `/workspace/`, and `/api/health`; a credential-free `{}` POST to `/auth/login` returned HTTP 401. No production service, files, configuration, account, or database were changed.
+- Source and verification record pushed to `codex/astatradon-investigations-layout-20261204` as commit `88e6051`. Full 0.5.0 acceptance gates remain open.
+
 # 2026-12-04 · Синхронизация веб-версии Control Center
 
 - Сохранена отдельная разметка веб-сайта и синхронизирована только логика формы награждения. UUID проверяется до отправки, кнопка заблокирована на время запроса. Website regression теперь проверяет API- и Website-источники раздельно.
