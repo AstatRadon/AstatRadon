@@ -15,7 +15,7 @@ All candidate archives are local preparation artifacts. They have not been relea
 
 - Desktop x64: `AstatRadon-0.5.0-overhaul-20261204-r4-win-x64.zip` · SHA-256 `60F7E891340B481120FC629205D59216E7A5D173FC4F54AE1789E5C0992EB0B1`.
 - Website: `AstatRadon-Website-0.5.0-overhaul-20261204-r4-candidate.zip` · SHA-256 `08B17EA3AA3501AD842873176C8D2A2A85CE5656C1BA3BA19C444202FE6DA8CB` · 12 Desktop download chunks.
-- Server preparation: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r2-preparation.zip` · SHA-256 `708BEA6E0E7D8A7FB4100F3A7548D07E6FBE32A7D5699DFFF8064526AF198463` · 389 API files and 70 Website files.
+- Server preparation: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r5-preparation.zip` · SHA-256 `FF191A68431C1B12FB602A7745027DA0557D1131465FCFD825B2B0C5EC3DFA11` · 389 API files and 70 Website files. The 208,152,484-byte archive was regenerated from a fresh Linux x64 publish because the earlier r2 archive was absent from the current artifact directory. All 459 API/site manifest entries and both Desktop/Website input archive hashes were independently verified; no PDB, secret, key, or database entries were found.
 
 The packages exclude environment files, private keys, database dumps, and PDB symbols. Manifests provide per-file checksums. Verify the archive and every manifest entry before staging.
 

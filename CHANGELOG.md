@@ -1,3 +1,8 @@
+## 2026-12-04 · Rebuilt 0.5.0 server preparation package
+
+- Regenerated the Linux x64 self-contained API publish and server-preparation archive after the prior r2 package was found missing from the current artifact directory. New archive: `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261204-r5-preparation.zip` · SHA-256 `FF191A68431C1B12FB602A7745027DA0557D1131465FCFD825B2B0C5EC3DFA11` · 208,152,484 bytes.
+- Independently verified all 389 API and 70 Website manifest entries for path, size, and SHA-256; both embedded Desktop/Website package hashes match; no PDB, secret, key, environment, or database entries. Production was not contacted or changed.
+
 ## 2026-12-03 · Public achievement localization · 0.5.0 overhaul
 
 - The public achievement catalog and profile now display Russian achievement titles and rarity labels. Public profiles also display localized role and rank names while preserving server/API values.
