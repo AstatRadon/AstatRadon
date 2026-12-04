@@ -2,6 +2,7 @@
 
 - Release solution build passed with 0 warnings and 0 errors; Desktop Smoke, ServerChecks, and all 10 Website checks passed on the current source.
 - The full PostgreSQL/API integration script could not start because this checkout has no `.tools/services/local-pg.xml` or isolated PostgreSQL service. No test accounts or fixtures were created; the live production database was not contacted.
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` found no vulnerable NuGet packages in any of the eight solution projects. The static website has no npm manifest or lockfile; this does not replace the full security audit.
 - Production remained unchanged. This verification-only checkpoint does not close the cross-platform audit, TPM hardware, production MFA-key recovery, localization/visual review, or release acceptance gates below.
 
 ## 2026-12-04 · Cross-client outage messaging
