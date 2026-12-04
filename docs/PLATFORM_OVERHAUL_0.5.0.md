@@ -62,6 +62,12 @@
 - Release verification also passed: `dotnet build AstatRadon.sln -c Release --no-restore` (0 warnings/errors), Desktop smoke suite, and ServerChecks (TOTP protection/role policy/authentication failure paths). Candidate only; production was not changed. Deployment remains gated on locating the SSH private-key file, checking candidate-wide live API compatibility, and taking a fresh recovery snapshot.
 # AstatRadon 0.5.0 Platform Overhaul
 
+## 2026-12-04 · Web Forum profile preview
+
+- Forum author links now open a compact native dialog with permitted banner/avatar, display name, username, role, ASTAT ID, rank/XP, short bio, and up to three selected earned achievements. It fetches the existing visibility-filtered profile endpoint and inserts server fields as text; the full profile remains available as a link and modified clicks retain native navigation.
+- Added `tests/Website/test-forum-profile-preview.cjs`; focused preview, API outage and localization tests pass. Website r19: 148,459,724 bytes, SHA-256 `178277F8C80BD17F181F9C3F879F508FE49A6258B3418C0CA839202319EDD2B1`.
+- Updated API server preparation is pending because this checkout lacks the expected Linux x64 API publish directory. Production remains unchanged.
+
 Work branch: `codex/astatradon-0.5.0-overhaul`  
 
 ## 2026-12-04 · Public release-note cleanup

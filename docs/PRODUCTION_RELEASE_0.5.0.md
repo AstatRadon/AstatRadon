@@ -14,6 +14,8 @@
 
 All candidate archives are local preparation artifacts. They have not been released or deployed to production.
 
+- Website r19: `AstatRadon-Website-0.5.0-r19-profile-preview-candidate.zip` · 148,459,724 bytes · SHA-256 `178277F8C80BD17F181F9C3F879F508FE49A6258B3418C0CA839202319EDD2B1`. Adds compact profile previews to Forum author links; the 12 Desktop download chunks were regenerated. A matching server-preparation archive is pending because the Linux API publish directory is absent from this checkout.
+
 - Desktop x64 (latest candidate): `AstatRadon-0.5.0-overhaul-20261204-r10e-win-x64.zip` · 149,011,451 bytes · SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. This candidate includes the responsive Desktop Arsenal category panel.
 - Website (latest candidate): `AstatRadon-Website-0.5.0-overhaul-20261204-r18-candidate.zip` · 148,458,542 bytes · SHA-256 `6FF1E2E3FB2528672799A77A40A8B26D07040EB6DCBA45625B137B12524B0DB1`. It preserves the Website Control Center layout and includes the validated UUID award form, guarded submit handler, and 12 download chunks reconstructing the r10e Desktop archive byte-for-byte.
 - A matching server-preparation archive is available alongside these candidates in `artifacts/`. It includes the Linux x64 API/site pair and per-file size/SHA-256 manifest; its archive hash is recorded in `CHANGELOG.md` and `docs/PLATFORM_OVERHAUL_0.5.0.md`.
