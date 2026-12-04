@@ -131,6 +131,15 @@ internal static class ServerChecks
         if (challengeClient.Session is not null) throw new InvalidOperationException("MFA challenge unexpectedly created a client session");
         Console.WriteLine("PASS API client exposes MFA login challenge and stays signed out");
 
+        foreach (var (status, expectedMessage) in new[]
+        {
+            (HttpStatusCode.BadGateway, "Шлюз не получил корректный ответ от API"),
+            (HttpStatusCode.ServiceUnavailable, "API временно недоступен"),
+            (HttpStatusCode.GatewayTimeout, "API не ответил вовремя"),
+            (HttpStatusCode.InternalServerError, "На сервере произошла ошибка")
+        })
+            await AssertPublicApiFailure(status, expectedMessage);
+
         await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(
             builder => builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory)).UseSetting("ConnectionStrings:Accounts", ""));
         using var http = host.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
@@ -159,6 +168,26 @@ internal static class ServerChecks
             return;
         }
         throw new InvalidOperationException($"Expected {expected}");
+    }
+
+    private static async Task AssertPublicApiFailure(HttpStatusCode status, string expectedMessage)
+    {
+        using var http = new HttpClient(new StaticResponseHandler(
+            new HttpResponseMessage(status) { Content = new StringContent("upstream failure") }));
+        var client = new AccountClient(http);
+        client.Configure("https://localhost/");
+        try
+        {
+            await client.GetPublicAsync<JsonElement>("status/health");
+        }
+        catch (AccountApiException error) when (error.StatusCode == status &&
+            error.Message.Contains(expectedMessage, StringComparison.Ordinal) &&
+            !error.Message.Contains("Проверьте введённые данные", StringComparison.Ordinal))
+        {
+            Console.WriteLine($"PASS HTTP {(int)status} is reported as a server-side availability error");
+            return;
+        }
+        throw new InvalidOperationException($"HTTP {(int)status} was not explained as a server-side availability error.");
     }
 
     private sealed class StaticResponseHandler(HttpResponseMessage response) : HttpMessageHandler

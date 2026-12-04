@@ -1,3 +1,8 @@
+## 2026-12-04 · Honest Desktop API outage messages · 0.5.0 overhaul
+
+- Replaced the generic invalid-input message for HTTP 500/502/503/504 responses with clear server-availability text; HTTP 408 now reports a server timeout, and HTTP 400 keeps a concise input-validation message.
+- Added ServerChecks regression coverage for HTTP 500, 502, 503, and 504. The Release solution build passed with 0 warnings/errors and ServerChecks passed. Production website/API were not changed.
+
 ## 2026-12-04 · Forum vote ownership regression
 
 - Extended the isolated Community API suite to verify a topic author cannot remove another account's helpful vote by sending a removal request for the shared topic. The API returned 204 and the original voter's view still showed one helpful vote. The complete suite passed on loopback API port `17049`, a fresh UTF-8 PostgreSQL cluster on `127.0.0.1:55437`, and disposable Mailpit; post-run fixture counts were zero and all test listeners were stopped. Production was not used.

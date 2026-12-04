@@ -1,3 +1,8 @@
+## 2026-12-04 · Desktop API outage messaging
+
+- A live Desktop check against the currently unhealthy production API showed HTTP 502 was presented as “Проверьте введённые данные”, which incorrectly blamed the user. `AccountClient` now gives distinct, actionable messages for HTTP 500/502/503/504 and 408 while keeping HTTP 400 as input validation.
+- ServerChecks now exercises HTTP 500/502/503/504 through a fake HTTP handler and asserts these failures are never described as user input errors. `dotnet build AstatRadon.sln -c Release --no-restore` passed with 0 warnings/errors; ServerChecks passed. No production service or site files were changed.
+
 ## 2026-12-03 · Workspace Arsenal availability localization
 
 - Localized Workspace tool availability buttons for API-required and upcoming tools while leaving English machine keys intact for filtering and launch gating. The local website source and API-served Workspace copy are byte-identical. Both pass `node --check`; `sites/astatradon/tools/test-localization.cjs` passes with the new regression assertions.

@@ -463,13 +463,18 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		}
 		string message = response.StatusCode switch
 		{
+			HttpStatusCode.BadRequest => "Проверьте введённые данные.",
 			HttpStatusCode.Unauthorized => "Вход не выполнен. Проверьте данные и подтверждение почты.", 
 			HttpStatusCode.Forbidden => "Недостаточно прав для этого действия.", 
-		HttpStatusCode.NotFound => "Сервер вернул HTTP 404: маршрут API не найден. Проверьте адрес API в настройках; для AstatRadon используется https://astatradon.online/.",
+			HttpStatusCode.NotFound => "Сервер вернул HTTP 404: маршрут API не найден. Проверьте адрес API в настройках; для AstatRadon используется https://astatradon.online/.",
 			HttpStatusCode.Conflict => "Изменение конфликтует с текущими данными. Назначенную роль нельзя удалить, пока она используется аккаунтами.",
 			HttpStatusCode.TooManyRequests => "Слишком много запросов. Повторите позже.", 
-			HttpStatusCode.ServiceUnavailable => "Сервис временно недоступен или не настроен.", 
-			_ => "Не удалось выполнить запрос. Проверьте введённые данные.", 
+			HttpStatusCode.BadGateway => "Шлюз не получил корректный ответ от API (HTTP 502). Сервис временно недоступен; попробуйте позже.",
+			HttpStatusCode.ServiceUnavailable => "API временно недоступен (HTTP 503). Попробуйте позже.",
+			HttpStatusCode.GatewayTimeout => "API не ответил вовремя (HTTP 504). Попробуйте позже.",
+			HttpStatusCode.InternalServerError => "На сервере произошла ошибка (HTTP 500). Попробуйте позже.",
+			HttpStatusCode.RequestTimeout => "Сервер не получил ответ вовремя (HTTP 408). Повторите запрос позже.",
+			_ => $"Сервер вернул HTTP {(int)response.StatusCode}. Повторите запрос позже.",
 		};
 		if (response.StatusCode == HttpStatusCode.Locked)
 		{
