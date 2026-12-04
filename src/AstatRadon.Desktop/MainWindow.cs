@@ -2161,7 +2161,9 @@ public sealed class MainWindow : Window
             var dialog = new ContentDialog
             {
                 Title = "Справка · " + item.Label,
-                Content = new ScrollViewer { Content = new TextBlock { Text = details, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D7DBE5") }, MaxHeight = 560 },
+                RequestedTheme = ElementTheme.Dark,
+                Background = Brush(UiTokens.Card),
+                Content = new ScrollViewer { Content = new TextBlock { Text = details, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) }, MaxHeight = 560 },
                 CloseButtonText = "Закрыть",
                 XamlRoot = Content.XamlRoot
             };

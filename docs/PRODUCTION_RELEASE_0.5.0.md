@@ -67,3 +67,13 @@ The refreshed build preserves aggregate reaction counts and viewer state in mess
 - Server preparation `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r14-reactions-preparation.zip` — 208,165,686 bytes; SHA-256 `A93185C490B441CED56E69362E6D27CB1A0A273659A02C76D39CC4576E97A588`; manifest lists 389 API and 70 website files and excludes secrets.
 
 The Release build, all 12 Website tests, ServerChecks, Desktop Smoke, candidate hash reconstruction, and bundle inspection passed. The full Community API/PostgreSQL integration suite subsequently passed against the isolated UTF-8 test cluster on loopback port 55435, including the new cross-account reaction checks. Generated fixture counts were zero after cleanup and the test service was stopped. Production health remains outstanding: public API health is HTTP 502, so candidates were not deployed.
+
+## Candidate refresh · Arsenal help contrast · 2026-12-04
+
+The Desktop Arsenal tool-help dialog now explicitly uses the dark theme, card background, and standard text token. This fixes the low-contrast default light dialog seen during visual review. A source guard covers the explicit theme and background. The Release build completed with zero warnings and errors, and Desktop Smoke passed. Visual confirmation in the rebuilt app is still pending.
+
+- Desktop `AstatRadon-0.5.0-overhaul-20261204-r9d-win-x64.zip` — 149,010,722 bytes; SHA-256 `8FE2F37840093AECF2011D183D98465B2DA4F9ACACE68652110B3763615C1D92`.
+- Website `AstatRadon-Website-0.5.0-overhaul-20261204-r15-candidate.zip` — 148,457,952 bytes; SHA-256 `1ADE61DABEF48D6964789207B6E20B92E97200EE7F9C00CE3FE9D1FBDB621184`; the release download manifest and chunks were regenerated for r9d.
+- Server preparation `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r16-preparation.zip` — 208,166,211 bytes; SHA-256 `1379755B1CA0E102F14FAB30CFF4602327ED981F333F2B5A48E089BF6B3EED3E`. Its manifest lists 389 API and 70 website files and marks `secretsIncluded` false.
+
+The full Community API/PostgreSQL suite and Desktop Smoke passed earlier in this candidate cycle; the candidate build and website package were rebuilt after the dialog change. These are local review candidates. The public API health endpoint still returns HTTP 502, so no production deployment was made.

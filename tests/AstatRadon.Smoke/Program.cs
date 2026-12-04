@@ -402,6 +402,8 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       mainWindowSource.Contains("В избранное", StringComparison.Ordinal) &&
       mainWindowSource.Contains("i · Справка", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ShowToolHelpAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RequestedTheme = ElementTheme.Dark", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Background = Brush(UiTokens.Card)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Выполняется… Максимальное время", StringComparison.Ordinal) &&
       mainWindowSource.Contains("● Выполняется…", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var localInput = input.Text;", StringComparison.Ordinal) &&
