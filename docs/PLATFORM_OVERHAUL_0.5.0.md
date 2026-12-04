@@ -26,7 +26,8 @@ Work branch: `codex/astatradon-0.5.0-overhaul`
 ## 2026-12-04 · Website outage messaging and candidate refresh
 
 - Added consistent Russian explanations for input errors, request timeouts, and API/server availability failures across canonical Workspace, Control Center, Forum, and Support clients; API-served Workspace and Control Center copies are covered too.
-- All nine `tests/Website/test-*.cjs` checks and the Desktop Smoke suite passed. Candidate artifacts and hashes are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`.
+- Localized the threat-map provider requirement/loading labels and clarified URLhaus/ThreatFox server-key requirements in Russian.
+- All nine `tests/Website/test-*.cjs` checks and the Desktop Smoke suite passed. Latest website candidate r9 SHA-256: `97B214BE1595113C4F2B1D69A75FEF27ACF3410F94FEF48820295847D6690D7C`; candidate records are in `docs/PRODUCTION_RELEASE_0.5.0.md`.
 - No production deployment was made. Website and API publication remains blocked by the unhealthy API and full VPS root filesystem.
 
 ## 2026-12-04 · Production availability follow-up

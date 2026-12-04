@@ -1,5 +1,6 @@
 ## 2026-12-04 · Cross-client API outage messages · 0.5.0 overhaul
 
+- Localized the threat-map provider requirement/loading labels and clarified URLhaus/ThreatFox server-key requirements in Russian. Website candidate r9 SHA-256: `97B214BE1595113C4F2B1D69A75FEF27ACF3410F94FEF48820295847D6690D7C`; all nine website checks passed.
 - Workspace, Control Center, Forum and Support now distinguish input validation from API/server availability failures for HTTP 400, 408 and 500/502/503/504. The API-served Workspace and Control Center variants use the same status wording as the website clients.
 - Added `tests/Website/test-api-error-messages.cjs`; all six website/API-served clients passed its checks, and JavaScript syntax checks passed for all modified files. Production was not changed.
 - Refreshed local Desktop r6 (SHA-256 `0839B7F85F4DD225F9104C44D754C03F1674E6D3FF96233630D314A7AD913C5B`) and Website r8 (SHA-256 `15BE004B8968F32E889F8BA51682E3BE566B52E135DD97EFD6885E69644E9D74`) candidates. All 12 website chunks reconstruct the Desktop archive with an exact size/hash match; its manifest has 543 entries, zero mismatches, and no PDB files. All nine Website regression scripts and Desktop Smoke passed. Production remains unchanged because `/api/health` is HTTP 502 and the VPS API is inactive with insufficient free disk space.
