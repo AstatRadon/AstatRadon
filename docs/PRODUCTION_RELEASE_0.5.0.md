@@ -14,7 +14,7 @@
 All candidate archives are local preparation artifacts. They have not been released or deployed to production.
 
 - Desktop x64 (latest candidate): `AstatRadon-0.5.0-overhaul-20261204-r6-win-x64.zip` · 149,008,911 bytes · SHA-256 `0839B7F85F4DD225F9104C44D754C03F1674E6D3FF96233630D314A7AD913C5B`. The packaged launcher ProductVersion points to source commit `662c2565e119b6b7daa1e3cdef82e20472f57dc1`; 543 manifest entries were verified with zero mismatches and no PDB files.
-- Website (latest candidate): `AstatRadon-Website-0.5.0-overhaul-20261204-r9-candidate.zip` · 148,455,125 bytes · SHA-256 `97B214BE1595113C4F2B1D69A75FEF27ACF3410F94FEF48820295847D6690D7C` · 12 Desktop download chunks reconstruct the r6 Desktop archive byte-for-byte (149,008,911 bytes, matching SHA-256).
+- Website (latest candidate): `AstatRadon-Website-0.5.0-overhaul-20261204-r9-candidate.zip` · 148,455,141 bytes · SHA-256 `97B214BE1595113C4F2B1D69A75FEF27ACF3410F94FEF48820295847D6690D7C` · 12 Desktop download chunks reconstruct the r6 Desktop archive byte-for-byte (149,008,911 bytes, matching SHA-256).
 - Previous r4/r7/r8 Desktop and Website archives are superseded candidates; do not stage them.
 - Server preparation (latest candidate): `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r8-preparation.zip` · 208,155,449 bytes · SHA-256 `046CB22E37876EF5B713B32CA1F0E79E571F99AEBF4C8076F4FDDF07E58AB52A`. Built from a fresh Linux x64 API publish at current source commit `662c256`, Website r9 and Desktop r6. Verified 389 API and 70 Website file entries against the manifest and both embedded package hashes; no PDB, secret, key, environment, or database dump files were included. This is a local preparation artifact only.
 
