@@ -620,6 +620,13 @@ try {
     Assert-Status $forumReplyEdit 204 'Forum reply owner can edit own reply'
     $forumPosts=Invoke-RestMethod ($base+'forum/topics/'+$forumTopic.id+'/posts') -SkipCertificateCheck -Headers $headers
     if(!(@($forumPosts)|Where-Object {$_.id -eq $forumReplyId -and $_.body -eq 'Member response edited' -and $_.editedAt})){throw 'Edited forum reply body or edit timestamp was not returned.'};Write-Output 'PASS forum reply edit persists an edit timestamp'
+    $secondForumTopic=Invoke-RestMethod ($base+'forum/topics') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='OSINT Research';title='Forum parent isolation '+$suffix;body='Second fixture topic'}|ConvertTo-Json)
+    $secondForumReply=Invoke-RestMethod ($base+'forum/topics/'+$secondForumTopic.id+'/posts') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body='Reply belongs to second topic'}|ConvertTo-Json)
+    $crossParentEdit=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/posts/'+$secondForumReply.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body='Cross-parent edit must not persist'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $crossParentEdit 404 'Forum post cannot be edited through a different parent topic URL'
+    $secondForumPosts=Invoke-RestMethod ($base+'forum/topics/'+$secondForumTopic.id+'/posts') -SkipCertificateCheck -Headers $headers
+    if(!(@($secondForumPosts)|Where-Object {$_.id -eq $secondForumReply.id -and $_.body -eq 'Reply belongs to second topic' -and !$_.editedAt})){throw 'Cross-parent forum post edit changed the original reply.'}
+    Write-Output 'PASS cross-parent forum post edit is denied without changing the owner content'
     $forumSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)
     Assert-Status $forumSubscribe 204 'Forum topic subscription'
     $otherSubscribe=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/subscription') -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{subscribed=$true}|ConvertTo-Json)

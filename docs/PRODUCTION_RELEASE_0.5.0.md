@@ -21,6 +21,8 @@ The packages exclude environment files, private keys, database dumps, and PDB sy
 
 ## Verification completed
 
+- 2026-12-04: Extended forum authorization coverage with a same-account cross-parent post-edit probe. A reply created under a second topic was submitted to the first topic's edit route; the API returned 404 and the original reply stayed unchanged. The full Community API suite passed on loopback API port 17048 and a fresh UTF-8 PostgreSQL cluster on port 55436, with isolated Mailpit on port 11025. Post-run SQL counts for generated accounts, Dispatch fixtures, and custom roles were zero; all test processes were stopped. Production was not used.
+
 - `dotnet build AstatRadon.sln -c Release`: 0 warnings, 0 errors on the main-based PR worktree.
 - `AstatRadon.ServerChecks`: passed, including TOTP, role permissions, and fail-closed authentication and health behavior.
 - `scripts/Test-CommunityApi.ps1`: rerun after strengthening the cross-account session-family revocation assertion; passed against a fresh UTF-8 PostgreSQL test cluster bound to `127.0.0.1:55435` and API port `17047`. Post-run fixture counts were zero; the test API and isolated database were stopped. Production was not used.

@@ -1,3 +1,7 @@
+## 2026-12-04 · Forum parent-resource authorization regression
+
+- Extended the isolated Community API suite to attempt editing a reply through a different topic's URL using the same account. The API returned 404 and the reply under its real topic remained unchanged. The full suite passed against a fresh loopback-only UTF-8 PostgreSQL cluster (`127.0.0.1:55436`) and API test port `17048`; zero generated fixture accounts, Dispatch announcements, or custom roles remained afterward. API, PostgreSQL, and Mailpit test processes were stopped. Production was not used.
+
 ## 2026-12-04 · Cross-account session revocation regression
 
 - Strengthened the isolated Community API suite to verify a denied attempt to revoke another account's session family leaves both accounts' session families unchanged. The full suite passed against a fresh loopback-only UTF-8 PostgreSQL cluster (`127.0.0.1:55435`) and API test port `17047`; fixture cleanup was verified, and the cluster was stopped. Production was not used.
