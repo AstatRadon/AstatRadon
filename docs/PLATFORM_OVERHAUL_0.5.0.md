@@ -13,6 +13,12 @@
 
 Work branch: `codex/astatradon-0.5.0-overhaul`  
 
+## 2026-12-04 · Production availability follow-up
+
+- Current public checks return HTTP 200 for `/` and `/download/release.json`, while `/api/health` returns HTTP 502. The API-dependent portions of the site are unavailable.
+- Read-only VPS inspection found `astatradon-api` inactive and 25 MiB free on the root filesystem. The r4 site candidate is approximately 148 MiB; publishing it now would fail for lack of space and could worsen service recovery. Production has not been changed.
+- Resume production publication only after safe disk remediation, API recovery, a fresh recovery snapshot, and compatibility checks. Detailed status is recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`.
+
 ## 2026-12-04 · Desktop Investigations layout
 
 - Wrapped the six Investigations actions into two rows after a 1426×913 Windows review showed “Добавить доказательство” clipped beyond the content edge. All actions were visible on a second screen check.
