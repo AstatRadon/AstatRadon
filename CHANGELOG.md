@@ -1,3 +1,11 @@
+## 2026-12-04 · Синхронизация веб-версии Control Center · 0.5.0 overhaul
+
+- Сохранена отдельная разметка веб-версии Control Center; её форма специальных наград теперь проверяет UUID, обработчик читает то же поле, показывает браузерную проверку и блокирует повторную отправку до ответа API.
+- Проверка Website расширена на оба источника Control Center — API-served и веб-сайт. Все 12 регрессионных проверок прошли; обе версии JS проходят `node --check`.
+- Website r18: `artifacts/AstatRadon-Website-0.5.0-overhaul-20261204-r18-candidate.zip` · 148,458,542 bytes · SHA-256 `6FF1E2E3FB2528672799A77A40A8B26D07040EB6DCBA45625B137B12524B0DB1`. Its 12 download chunks match Desktop r10e exactly.
+- Server prep r19: `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261204-r19-preparation.zip` · 208,228,599 bytes · SHA-256 `50DE08657F41ECEF2F0071A27299388CB905673D18AF18AA50B6C81013519F73`. All 466 API/site manifest entries match; the distinct Website and API Control Center pages are preserved; no PDB, environment, key, or database-dump files are present.
+- Production unchanged. Homepage and download manifest return HTTP 200; API health returns HTTP 502; the release manifest route returns HTTP 404.
+
 ## 2026-12-04 · Исправлена выдача специальных достижений · 0.5.0 overhaul
 
 - Исправлены несовпадающие имена поля формы и ожиданий обработчика в Control Center. Форма теперь запрашивает UUID аккаунта, соответствующий API-маршруту, проверяет его формат и блокирует повторную отправку до завершения запроса.

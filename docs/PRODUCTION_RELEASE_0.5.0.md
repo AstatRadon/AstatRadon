@@ -15,7 +15,7 @@
 All candidate archives are local preparation artifacts. They have not been released or deployed to production.
 
 - Desktop x64 (latest candidate): `AstatRadon-0.5.0-overhaul-20261204-r10e-win-x64.zip` · 149,011,451 bytes · SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. This candidate includes the responsive Desktop Arsenal category panel.
-- Website (latest candidate): `AstatRadon-Website-0.5.0-overhaul-20261204-r17-candidate.zip` · 148,457,310 bytes · SHA-256 `59FCAD987B34ADD27A6FA07C65D20383D86C1DFE705D1C623858E3046417341B`. It contains the Control Center UUID award-form fix and 12 download chunks reconstructing the r10e Desktop archive byte-for-byte.
+- Website (latest candidate): `AstatRadon-Website-0.5.0-overhaul-20261204-r18-candidate.zip` · 148,458,542 bytes · SHA-256 `6FF1E2E3FB2528672799A77A40A8B26D07040EB6DCBA45625B137B12524B0DB1`. It preserves the Website Control Center layout and includes the validated UUID award form, guarded submit handler, and 12 download chunks reconstructing the r10e Desktop archive byte-for-byte.
 - A matching server-preparation archive is available alongside these candidates in `artifacts/`. It includes the Linux x64 API/site pair and per-file size/SHA-256 manifest; its archive hash is recorded in `CHANGELOG.md` and `docs/PLATFORM_OVERHAUL_0.5.0.md`.
 
 The packages exclude environment files, private keys, database dumps, and PDB symbols. Manifests provide per-file checksums. Verify the archive and every manifest entry before staging.
@@ -23,7 +23,7 @@ The packages exclude environment files, private keys, database dumps, and PDB sy
 ## Verification completed
 
 - 2026-12-04: Fixed the Control Center special-achievement form: it now requests the UUID required by the owner-only API route, reads the matching field, validates UUID syntax and disables repeat submission while pending. Added Website regression assertions and synchronized the API-served Control Center into the Website candidate. Production was not changed.
-- 2026-12-04: Release solution build passed with zero warnings/errors; Desktop Smoke, ServerChecks, all 12 Website regression checks, JavaScript syntax validation, and `git diff --check` passed. Website download chunks match the r10e Desktop archive size and hash. Server-preparation manifest verified all 466 API/site file hashes with zero mismatches; no PDB, environment, key, credential, or database-dump files were included. The bundle records `secretsIncluded=false`.
+- 2026-12-04: Release solution build passed with zero warnings/errors; Desktop Smoke, ServerChecks, all 12 Website regression checks, JavaScript syntax validation, and `git diff --check` passed. Award-form tests cover the distinct API and Website Control Center sources. Website r18 chunks match the r10e Desktop archive size and hash. Server-preparation manifest verified all 466 API/site file hashes with zero mismatches; no PDB, environment, key, credential, or database-dump files were included. The bundle records `secretsIncluded=false`.
 
 - 2026-12-04: Fixed Workspace Arsenal initialization so catalog rendering runs after catalog setup. Added accessible per-tool guidance, routes the available generic actions to an allow-listed tool on `/tools/`, and presents unimplemented entries as unavailable. Synced the API-served Workspace script and added a regression check. All 11 Website checks, JavaScript syntax checks, and `git diff --check` passed. Built Website r12 and Server preparation r11; neither was deployed because the production API is down and its root disk is full.
 

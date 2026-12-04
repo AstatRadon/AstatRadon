@@ -7,6 +7,8 @@ const definitions = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/Achie
 const endpoints = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/CommunityEndpoints.cs'), 'utf8');
 const adminHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/control/index.html'), 'utf8');
 const adminJs = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/control/control.js'), 'utf8');
+const websiteAdminHtml = fs.readFileSync(path.join(root, 'sites/astatradon/src/control/index.html'), 'utf8');
+const websiteAdminJs = fs.readFileSync(path.join(root, 'sites/astatradon/src/control/control.js'), 'utf8');
 const catalogJs = fs.readFileSync(path.join(root, 'website/achievements/achievements.js'), 'utf8');
 const catalogHtml = fs.readFileSync(path.join(root, 'website/achievements/index.html'), 'utf8');
 const profileJs = fs.readFileSync(path.join(root, 'website/profile/profile.js'), 'utf8');
@@ -30,6 +32,8 @@ for (const code of ['early_access', 'bug_hunter']) {
 assert.match(adminHtml, /id="achievement-form"[\s\S]*?name="target"[\s\S]*?UUID аккаунта/, 'award form must collect the UUID expected by its API route');
 assert.match(adminJs, /achievement-form[\s\S]*?d\.get\('target'\)/, 'award handler must read the form target field');
 assert.match(adminJs, /account\/admin\/achievements\/\$\{encodeURIComponent\(target\)\}/, 'award handler must send the target UUID to the API');
+assert.match(websiteAdminHtml, /id="achievement-form"[\s\S]*?name="target"[\s\S]*?pattern="\[0-9a-fA-F\]\{8\}/, 'Website award form must validate its UUID field');
+assert.match(websiteAdminJs, /achievement-form[\s\S]*?d\.get\('target'\)[\s\S]*?button\.disabled=true/, 'Website award handler must read its UUID and prevent repeat submission');
 assert.doesNotMatch(adminHtml, /value="founder"/, 'Founder must remain system assigned');
 assert.match(catalogJs, /item\.limited \|\| item\.available === false/);
 assert.match(catalogHtml, /achievements\.js\?v=20261202-server-progress/);
