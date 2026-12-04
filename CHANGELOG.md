@@ -1,3 +1,10 @@
+## 2026-12-05 · Desktop transient action feedback · candidate r3
+
+- Added a non-modal, six-second Desktop toast for asynchronous button failures while retaining the persistent status message. Added a smoke regression assertion.
+- Release solution build: 0 warnings, 0 errors. Desktop Smoke passed.
+- Portable archive `AstatRadon-0.5.0-overhaul-20261205-r3-win-x64.zip`: 149,012,117 bytes, SHA-256 `ACB9DB9FAD383EC2BFE2BE9E8BE9FC5EA3970A4905B7043CE7CFD94CC58A27B1`. Paired Website candidate `AstatRadon-Website-0.5.0-overhaul-20261205-r3-candidate.zip`: SHA-256 `4D2F52C4A56E4B6D8AC863BA4282A1FF8401D612371A7F5FF460A79FA089A248`; its 12 chunks match the Desktop archive exactly, all 23 JavaScript files parse, and packaged launcher `--inspect` exits 0 without creating an auth session.
+- Production unchanged pending PuTTY/Pageant client-key availability.
+
 ## 2026-12-05 · Desktop theme tokens and paired candidate r2
 
 - Consolidated repeated Desktop surface, text, accent, status, and border colors into named palette tokens, preserving the existing rendered values. Added a regression guard for shared token usage.

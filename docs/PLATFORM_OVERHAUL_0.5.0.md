@@ -1,3 +1,10 @@
+# 2026-12-05 · Desktop action feedback and candidate r3
+
+- Added a non-modal Desktop toast for asynchronous button failures, alongside the persistent status-line message. The toast auto-dismisses after six seconds; a smoke assertion guards its shared handler.
+- Release solution build succeeded with 0 warnings and 0 errors; Desktop Smoke passed.
+- Refreshed portable Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r3-win-x64.zip` · 149,012,117 bytes · SHA-256 `ACB9DB9FAD383EC2BFE2BE9E8BE9FC5EA3970A4905B7043CE7CFD94CC58A27B1`. Paired Website candidate: `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r3-candidate.zip` · SHA-256 `4D2F52C4A56E4B6D8AC863BA4282A1FF8401D612371A7F5FF460A79FA089A248`; 12 chunks reconstruct the Desktop archive with exact size/hash, 23 packaged JavaScript files parse, and launcher `--inspect` exits 0 without creating a session file.
+- Candidate only. Production is unchanged; SSH still needs a client key loaded into PuTTY/Pageant.
+
 # 2026-12-05 · Desktop design tokens and portable candidate r2
 
 - Centralized the frequently repeated Desktop surface, text, accent, semantic-status, and border colors as named tokens without changing their current values. Added a smoke regression guard for token use.

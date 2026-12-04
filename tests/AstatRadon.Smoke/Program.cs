@@ -458,9 +458,12 @@ Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison
       mainWindowSource.Contains("Модерация в настольном приложении", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Moderation from Desktop", StringComparison.Ordinal),
     "Desktop page headers and core platform cards use Russian display labels without changing internal routes");
-Check(mainWindowSource.Contains("catch (Exception ex) { status.Text = \"Операция не выполнена: \" + Explain(ex); }", StringComparison.Ordinal) &&
+Check(mainWindowSource.Contains("private void ShowToast(string message, bool isError)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("toastTimer.Interval = TimeSpan.FromSeconds(6)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowToast(message, isError: true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("status.Text = message", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("private static async Task Run(Func<Task> action) { try { await action(); } catch { } }", StringComparison.Ordinal),
-    "Unhandled async button failures are surfaced in the shared status line");
+    "Async button failures appear in the shared status line and a dismissing toast");
 Check(mainWindowSource.Contains("public const string Surface = \"#111218\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("public const string Success = \"#32D583\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("public const string AccentBright = \"#FF7040\"", StringComparison.Ordinal) &&

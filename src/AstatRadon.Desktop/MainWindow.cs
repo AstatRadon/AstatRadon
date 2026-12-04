@@ -92,6 +92,8 @@ public sealed class MainWindow : Window
     private readonly CommunityApiClient api;
     private readonly StackPanel body = new();
     private readonly TextBlock status = new() { Text = "Подключение…", Foreground = Brush(UiTokens.TextCaption), Margin = new Thickness(12, 4, 12, 10) };
+    private readonly TextBlock toastText;
+    private readonly Border toast;
     private readonly Button accountIdentity = new() { Foreground = Brush(UiTokens.Accent), Background = Brush(UiTokens.Card), BorderBrush = Brush(UiTokens.CardBorder), Padding = new Thickness(10, 7, 10, 7), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock contextSession = new() { Foreground = Brush(UiTokens.AccentBright), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock pageHeading = new() { Foreground = Brush(UiTokens.TextSecondary), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
@@ -99,6 +101,7 @@ public sealed class MainWindow : Window
     private long? replyId;
     private string? requestedProfile;
     private DispatcherQueueTimer? refreshTimer;
+    private DispatcherQueueTimer? toastTimer;
     private CancellationTokenSource? nexusEventsCts;
     private DispatcherQueueTimer? constellationTimer;
     private Grid? shellRoot;
@@ -128,6 +131,14 @@ public sealed class MainWindow : Window
     public MainWindow(ShellViewModel vm, AccountClient account, DeviceTrustVault deviceTrustVault, CommunityApiClient api)
     {
         this.vm = vm; this.account = account; this.deviceTrustVault = deviceTrustVault; this.api = api;
+        toastText = new TextBlock { Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap, MaxWidth = 410 };
+        toast = new Border
+        {
+            Background = Brush(UiTokens.SurfaceRaised), BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1),
+            Padding = new Thickness(14, 10, 14, 10), MaxWidth = 440, HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 20, 46), Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false, Child = toastText
+        };
         Title = "AstatRadon";
         try { AppWindow.Resize(new SizeInt32(1440, 920)); } catch { }
         var root = new Grid { Background = Brush(UiTokens.Canvas), RequestedTheme = ElementTheme.Dark };
@@ -223,7 +234,10 @@ public sealed class MainWindow : Window
         context.Children.Add(new TextBlock { Text = "Локальные операции выполняются на устройстве.", Foreground = Brush("#9BA2B2"), TextWrapping = TextWrapping.Wrap });
         Grid.SetColumn(context, 2); Grid.SetRow(context, 0); root.Children.Add(context);
         Grid.SetColumn(status, 1); Grid.SetRow(status, 1); root.Children.Add(status);
+        Grid.SetColumn(toast, 1); Grid.SetRow(toast, 0); root.Children.Add(toast);
         Content = root; RenderPage();
+        toastTimer = DispatcherQueue.CreateTimer(); toastTimer.Interval = TimeSpan.FromSeconds(6);
+        toastTimer.Tick += (_, _) => { toast.Visibility = Visibility.Collapsed; toastTimer.Stop(); };
         refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += async (_, _) => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); if (vm.HasProfileAccount) await RefreshLoginNotificationsAsync(); }; refreshTimer.Start();
     }
 
@@ -4299,10 +4313,23 @@ try {
         return b;
     }
     private Button Button(string text, Func<Task> action) { var b = Button(text, () => { _ = Run(action); }); return b; }
+    private void ShowToast(string message, bool isError)
+    {
+        toastText.Text = message;
+        toast.BorderBrush = Brush(isError ? UiTokens.Error : UiTokens.CardBorder);
+        toast.Visibility = Visibility.Visible;
+        toastTimer?.Stop();
+        toastTimer?.Start();
+    }
     private async Task Run(Func<Task> action)
     {
         try { await action(); }
-        catch (Exception ex) { status.Text = "Операция не выполнена: " + Explain(ex); }
+        catch (Exception ex)
+        {
+            var message = "Операция не выполнена: " + Explain(ex);
+            status.Text = message;
+            ShowToast(message, isError: true);
+        }
     }
     private static SolidColorBrush Brush(string value)
     {
