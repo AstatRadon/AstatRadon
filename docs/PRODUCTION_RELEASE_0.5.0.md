@@ -14,10 +14,9 @@
 
 All candidate archives are local preparation artifacts. They have not been released or deployed to production.
 
-- Desktop x64 (latest candidate): `AstatRadon-0.5.0-overhaul-20261204-r6-win-x64.zip` · 149,008,911 bytes · SHA-256 `0839B7F85F4DD225F9104C44D754C03F1674E6D3FF96233630D314A7AD913C5B`. The packaged launcher ProductVersion points to source commit `662c2565e119b6b7daa1e3cdef82e20472f57dc1`; 543 manifest entries were verified with zero mismatches and no PDB files.
-- Website (latest candidate): `AstatRadon-Website-0.5.0-overhaul-20261204-r9-candidate.zip` · 148,455,141 bytes · SHA-256 `97B214BE1595113C4F2B1D69A75FEF27ACF3410F94FEF48820295847D6690D7C` · 12 Desktop download chunks reconstruct the r6 Desktop archive byte-for-byte (149,008,911 bytes, matching SHA-256).
-- Previous r4/r7/r8 Desktop and Website archives are superseded candidates; do not stage them.
-- Server preparation (latest candidate): `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r8-preparation.zip` · 208,155,449 bytes · SHA-256 `046CB22E37876EF5B713B32CA1F0E79E571F99AEBF4C8076F4FDDF07E58AB52A`. Built from a fresh Linux x64 API publish at current source commit `662c256`, Website r9 and Desktop r6. Verified 389 API and 70 Website file entries against the manifest and both embedded package hashes; no PDB, secret, key, environment, or database dump files were included. This is a local preparation artifact only.
+- Desktop x64 (latest candidate): `AstatRadon-0.5.0-overhaul-20261204-r8-win-x64.zip` · 149,009,593 bytes · SHA-256 `E3E4FC857ED6520C6CCAED34F58D140E9BE7274653DF7EEAF25FBFEB0528BF05`. This candidate includes the verified Russian Academy/CTF display update.
+- Website (latest candidate): `AstatRadon-Website-0.5.0-overhaul-20261204-r11-candidate.zip` · 148,455,428 bytes · SHA-256 `883C2DAEA4614AD553027A336948C2537F4DAC09D8B4EF2D8508194B7096F1E5` · 12 Desktop download chunks reconstruct the r8 archive byte-for-byte (149,009,593 bytes, matching SHA-256).
+- Server preparation: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r9-preparation.zip` · 208,155,449 bytes · SHA-256 `7DD328E792FB5FAA255CA900BDD1D915A141CD97F918BA580642BD559FB4D50C`. Built from a fresh Linux x64 API publish and the matching Website r11/Desktop r8 candidates. Verified all 389 API and 70 Website file entries against the manifest and both embedded package hashes; no PDB, key, environment, or database dump files were included. This is a local preparation artifact only.
 
 The packages exclude environment files, private keys, database dumps, and PDB symbols. Manifests provide per-file checksums. Verify the archive and every manifest entry before staging.
 
