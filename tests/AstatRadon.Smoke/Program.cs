@@ -138,6 +138,8 @@ var localStoreSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "LocalStore.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var responsiveWrapPanelSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "ResponsiveWrapPanel.cs"));
 var academyCourses = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "academy", "courses.json")));
 var academyChallenges = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
@@ -395,6 +397,10 @@ Check(localStoreSource.Contains("RestoreAsync(string source) => _ = await Import
     "Local restore merges validated backup records without deleting or overwriting existing data");
 Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparison.Ordinal) &&
       mainWindowSource.Contains("categoryCards", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new ResponsiveWrapPanel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center", StringComparison.Ordinal) &&
+      responsiveWrapPanelSource.Contains("GetColumnCount", StringComparison.Ordinal) &&
+      responsiveWrapPanelSource.Contains("GetItemWidth", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Копировать результат", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить результат…", StringComparison.Ordinal) &&
       mainWindowSource.Contains("В расследование", StringComparison.Ordinal) &&

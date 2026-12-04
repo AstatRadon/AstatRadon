@@ -1,3 +1,10 @@
+## 2026-12-04 · Responsive Desktop Arsenal categories
+
+- Replaced the horizontally scrolling row of 15 category buttons with a responsive wrapping panel that selects columns from the available width and wraps long Russian labels. This removes a horizontal-scroll requirement from the Desktop catalog.
+- Release solution build passed with 0 warnings and 0 errors; Desktop Smoke and all 12 Website regression checks passed.
+- Prepared matching local candidates: Desktop r10e (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`), Website r16 (148,458,428 bytes; SHA-256 `A5EBF3ED1079BDFADC7494381B6F435BA921F24191A024DD863468676477F1BE`), and Server preparation r17 (208,167,165 bytes; SHA-256 `A93E605C94A304D735186CE2092862A80C7F574CDF06BC4834B9F2A6B4317A66`). All 459 API/site manifest checksums matched; the website's 12 chunks reconstruct the Desktop archive exactly; no secret-like entries or PDB files were included.
+- Visual verification of the rebuilt category panel is pending. The public homepage remains available, but `/api/health` returns HTTP 502 and server capacity is insufficient for the approximately 148 MiB website package; production was not changed.
+
 ## 2026-12-04 · Workspace Arsenal recovery
 
 - Fixed the web Arsenal's early `renderTools()` call, which ran before catalog initialization, and made wrapper behavior explicit. Added accessible per-tool help with purpose, status and privacy guidance. Generic actions now select an allow-listed matching utility in `/tools/`; catalog items without a web action are shown as unavailable instead of launchable. The API-served Workspace copy is synchronized with the website source.

@@ -1,3 +1,12 @@
+## 2026-12-04 · Responsive Desktop Arsenal categories · 0.5.0 overhaul
+
+- Replaced the horizontally scrolling Arsenal category strip with a responsive wrapping panel. Category buttons choose their column count from the available width and wrap long Russian labels; the catalog no longer requires horizontal scrolling.
+- Release solution build passed with 0 warnings and 0 errors. Desktop Smoke passed, including a source guard for responsive category layout. All 12 Website regression checks passed.
+- Desktop r10e: `AstatRadon-0.5.0-overhaul-20261204-r10e-win-x64.zip` · 149,011,451 bytes · SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Website r16: `AstatRadon-Website-0.5.0-overhaul-20261204-r16-candidate.zip` · 148,458,428 bytes · SHA-256 `A5EBF3ED1079BDFADC7494381B6F435BA921F24191A024DD863468676477F1BE`. Its 12 chunks reconstruct the Desktop archive with an exact size and SHA-256 match.
+- Server preparation r17: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r17-preparation.zip` · 208,167,165 bytes · SHA-256 `A93E605C94A304D735186CE2092862A80C7F574CDF06BC4834B9F2A6B4317A66`. All 459 API/site manifest entries match; no unexpected API/site entries, secret-like entries, or Desktop PDB files were found. `secretsIncluded=false`.
+- Local candidates only. The public homepage and download manifest return HTTP 200, but `/api/health` is HTTP 502 and `/releases/desktop/release.json` is HTTP 404. Production was not changed; visual confirmation of this build remains pending.
+
 ## 2026-12-04 · Cross-client API outage messages · 0.5.0 overhaul
 
 - Rebuilt the Linux x64 API from current source and prepared a matching server bundle with Desktop r6 and Website r9: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r8-preparation.zip` (208,155,449 bytes; SHA-256 `046CB22E37876EF5B713B32CA1F0E79E571F99AEBF4C8076F4FDDF07E58AB52A`). Verified all 389 API and 70 Website files, both embedded package hashes, and the absence of PDB/secret/key/environment/database-dump files. No production service or data changed.

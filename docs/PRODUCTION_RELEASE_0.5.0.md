@@ -77,3 +77,13 @@ The Desktop Arsenal tool-help dialog now explicitly uses the dark theme, card ba
 - Server preparation `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r16-preparation.zip` — 208,166,211 bytes; SHA-256 `1379755B1CA0E102F14FAB30CFF4602327ED981F333F2B5A48E089BF6B3EED3E`. Its manifest lists 389 API and 70 website files and marks `secretsIncluded` false.
 
 The full Community API/PostgreSQL suite and Desktop Smoke passed earlier in this candidate cycle; the candidate build and website package were rebuilt after the dialog change. These are local review candidates. The public API health endpoint still returns HTTP 502, so no production deployment was made.
+
+## Candidate refresh · responsive Arsenal categories · 2026-12-04
+
+The Desktop Arsenal category selector now wraps into rows based on the available window width. Long Russian labels wrap within their buttons, removing the horizontal scrolling used by the prior candidate. The Release build passed with zero warnings and errors, Desktop Smoke passed, and all 12 Website regression checks passed. The candidate UI still needs visual confirmation.
+
+- Desktop `AstatRadon-0.5.0-overhaul-20261204-r10e-win-x64.zip` — 149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Website `AstatRadon-Website-0.5.0-overhaul-20261204-r16-candidate.zip` — 148,458,428 bytes; SHA-256 `A5EBF3ED1079BDFADC7494381B6F435BA921F24191A024DD863468676477F1BE`. Reconstructing its 12 download chunks produces the exact Desktop size and hash.
+- Server preparation `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r17-preparation.zip` — 208,167,165 bytes; SHA-256 `A93E605C94A304D735186CE2092862A80C7F574CDF06BC4834B9F2A6B4317A66`. All 389 API and 70 website entries match their manifest; no unexpected API/site, secret-like, or PDB entries were found, and `secretsIncluded=false`.
+
+The latest public spot check returned HTTP 200 for `/` and `/download/release.json`, HTTP 502 for `/api/health`, and HTTP 404 for `/releases/desktop/release.json`. The previously verified 14 MiB free on the VPS root filesystem is insufficient to stage this website candidate. Production was not changed.
