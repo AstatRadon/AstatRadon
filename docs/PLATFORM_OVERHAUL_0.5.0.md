@@ -1,3 +1,10 @@
+## 2026-12-04 · Desktop Academy localization and release candidate
+
+- Desktop now translates every catalog course title and level plus all CTF challenge titles and difficulty labels at render time. Original catalog values, IDs, answers, and server payloads remain unchanged. The website already had the same course/challenge display translations.
+- Release solution build passed with 0 warnings and 0 errors; Desktop Smoke passed, including a catalog-wide localization check. The packaged r8 app was opened in guest mode and visually checked: Academy course titles/levels and CTF titles/difficulties render in Russian.
+- Desktop candidate r8: `artifacts/AstatRadon-0.5.0-overhaul-20261204-r8-win-x64.zip`, 149,009,593 bytes, SHA-256 `E3E4FC857ED6520C6CCAED34F58D140E9BE7274653DF7EEAF25FBFEB0528BF05`. Website candidate r10: `artifacts/AstatRadon-Website-0.5.0-overhaul-20261204-r10-candidate.zip`, 148,455,428 bytes, SHA-256 `5536A86E4C53C90250F0FAEB75568D1A1387ABB6DBCB83DFE0B2B2FFF0CD8587`. All 12 website download parts reconstruct the exact Desktop archive size and hash.
+- Candidates only; production was not changed. Publication remains gated on a live API health check, available server disk space, and the remaining acceptance criteria.
+
 ## 2026-12-04 · Fresh local verification
 
 - Release solution build passed with 0 warnings and 0 errors; Desktop Smoke, ServerChecks, and all 10 Website checks passed on the current source.

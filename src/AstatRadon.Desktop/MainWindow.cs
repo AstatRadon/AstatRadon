@@ -3804,12 +3804,12 @@ try {
             foreach (var item in courses)
             {
                 var course = item.Course;
-                var title = course.GetProperty("title").GetString() ?? "Курс";
+                var title = AcademyDisplayText.CourseTitle(course.GetProperty("title").GetString() ?? "Курс");
                 var level = course.GetProperty("level").GetString() ?? "INTRO";
                 var summary = course.GetProperty("summary").GetString() ?? "";
                 var card = new StackPanel { Background = Brush("#111218"), Padding = new Thickness(15), Spacing = 7, Margin = new Thickness(0, 4, 0, 6) };
                 var courseId = course.GetProperty("id").GetString() ?? item.Index.ToString();
-                card.Children.Add(new TextBlock { Text = $"{(completed.Contains(courseId) ? "ЗАВЕРШЕНО  ·  " : "")}{level}", Foreground = Brush("#FF7040") });
+                card.Children.Add(new TextBlock { Text = $"{(completed.Contains(courseId) ? "ЗАВЕРШЕНО  ·  " : "")}{AcademyDisplayText.CourseLevel(level)}", Foreground = Brush("#FF7040") });
                 card.Children.Add(new TextBlock { Text = title, FontSize = 18, Foreground = Brush("#F1F3F8") });
                 card.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#B4BAC8") });
                 card.Children.Add(Button(completed.Contains(courseId) ? "Повторить урок" : "Начать урок", async () => await OpenAcademyCourseAsync(course, courseId, completed, serverCompleted, local)));
@@ -3823,7 +3823,7 @@ try {
                 foreach (var challenge in ctfDoc.RootElement.EnumerateArray().Select(x => x.Clone()))
                 {
                     var challengeId = challenge.GetProperty("id").GetString()!; var isDone = ctfDone.Contains(challengeId);
-                    Card($"{challenge.GetProperty("difficulty").GetString()} · {challenge.GetProperty("xp").GetInt32()} XP · {challenge.GetProperty("title").GetString()}", challenge.GetProperty("prompt").GetString() + "\n\n" + challenge.GetProperty("artifact").GetString() + "\n\nПодсказка: " + challenge.GetProperty("hint").GetString());
+                    Card($"{AcademyDisplayText.Difficulty(challenge.GetProperty("difficulty").GetString() ?? "")} · {challenge.GetProperty("xp").GetInt32()} XP · {AcademyDisplayText.ChallengeTitle(challenge.GetProperty("title").GetString() ?? "Задание CTF")}", challenge.GetProperty("prompt").GetString() + "\n\n" + challenge.GetProperty("artifact").GetString() + "\n\nПодсказка: " + challenge.GetProperty("hint").GetString());
                     var answer = new TextBox { PlaceholderText = isDone ? "Задание уже завершено" : "Ответ", IsEnabled = !isDone };
                     var result = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush("#32D583") };
                     Button submit = null!;
@@ -3850,7 +3850,7 @@ try {
         body.Children.Clear();
         body.Children.Add(new TextBlock { Text = "Академия · курс", FontSize = 24, Foreground = Brush("#F1F3F8"), Margin = new Thickness(0, 0, 0, 12) });
         body.Children.Add(Button("← Все курсы", async () => { page = "Academy"; RenderPage(); await Task.CompletedTask; }));
-        var title = course.GetProperty("title").GetString() ?? "Курс";
+        var title = AcademyDisplayText.CourseTitle(course.GetProperty("title").GetString() ?? "Курс");
         Card(title, course.GetProperty("summary").GetString() ?? "");
         foreach (var section in course.GetProperty("sections").EnumerateArray())
         {

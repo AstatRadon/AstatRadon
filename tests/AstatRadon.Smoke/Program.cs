@@ -138,6 +138,21 @@ var localStoreSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "LocalStore.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var academyCourses = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "academy", "courses.json")));
+var academyChallenges = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "academy", "ctf.json")));
+Check(academyCourses.RootElement.EnumerateArray().All(course =>
+          AcademyDisplayText.CourseTitle(course.GetProperty("title").GetString()!) != course.GetProperty("title").GetString() &&
+          (AcademyDisplayText.CourseLevel(course.GetProperty("level").GetString()!).StartsWith("ВВЕДЕНИЕ", StringComparison.Ordinal) ||
+           AcademyDisplayText.CourseLevel(course.GetProperty("level").GetString()!).StartsWith("ПЕСОЧНИЦА", StringComparison.Ordinal))) &&
+      academyChallenges.RootElement.EnumerateArray().All(challenge =>
+          AcademyDisplayText.ChallengeTitle(challenge.GetProperty("title").GetString()!) != challenge.GetProperty("title").GetString() &&
+          AcademyDisplayText.Difficulty(challenge.GetProperty("difficulty").GetString()!) != challenge.GetProperty("difficulty").GetString()) &&
+      mainWindowSource.Contains("AcademyDisplayText.CourseTitle", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AcademyDisplayText.ChallengeTitle", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AcademyDisplayText.Difficulty", StringComparison.Ordinal),
+    "Desktop Academy course titles, levels, CTF titles, and difficulty are localized while catalog keys remain unchanged");
 var initialPasswordHint = mainWindowSource.IndexOf("UpdatePasswordStrength(password.Password);", StringComparison.Ordinal);
 var passwordChangedHandler = mainWindowSource.IndexOf("password.PasswordChanged +=", StringComparison.Ordinal);
 Check(initialPasswordHint >= 0 && initialPasswordHint < passwordChangedHandler &&
