@@ -4,6 +4,7 @@
 
 - Read-only HTTPS checks: `https://astatradon.online/` returned HTTP 200, `/download/release.json` returned HTTP 200, and `/api/health` returned HTTP 502. The static homepage is reachable, but API-backed sign-in and community flows are unavailable.
 - The latest read-only VPS inspection found `astatradon-api` inactive and the root filesystem full (25 MiB free). Nginx and PostgreSQL were active. The r4 website package is about 148 MiB, so it cannot be staged safely on the current disk. No files, services, configuration, or data were changed during this check.
+- Follow-up read-only check at 2026-12-04 14:33 UTC confirmed `astatradon-api.service` is `inactive/dead`, with systemd result `success` and exit status `0`; the root filesystem remains 100% used with 25 MiB available (9.8 GiB total). Inodes are 25% used. No service restart or filesystem cleanup was attempted. The zero exit status alone does not identify why the service stopped.
 - Production website/API publication is blocked until VPS storage is safely remediated and API health is restored. Do not remove historical releases, logs, caches, or database files without a fresh inventory and explicit approval.
 
 ## Current candidate artifacts
