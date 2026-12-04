@@ -1,5 +1,6 @@
 ## 2026-12-04 · Cross-client API outage messages · 0.5.0 overhaul
 
+- Rebuilt the Linux x64 API from current source and prepared a matching server bundle with Desktop r6 and Website r9: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r8-preparation.zip` (208,155,449 bytes; SHA-256 `046CB22E37876EF5B713B32CA1F0E79E571F99AEBF4C8076F4FDDF07E58AB52A`). Verified all 389 API and 70 Website files, both embedded package hashes, and the absence of PDB/secret/key/environment/database-dump files. No production service or data changed.
 - Localized the threat-map provider requirement/loading labels and clarified URLhaus/ThreatFox server-key requirements in Russian. Website candidate r9 SHA-256: `97B214BE1595113C4F2B1D69A75FEF27ACF3410F94FEF48820295847D6690D7C`; all nine website checks passed.
 - Workspace, Control Center, Forum and Support now distinguish input validation from API/server availability failures for HTTP 400, 408 and 500/502/503/504. The API-served Workspace and Control Center variants use the same status wording as the website clients.
 - Added `tests/Website/test-api-error-messages.cjs`; all six website/API-served clients passed its checks, and JavaScript syntax checks passed for all modified files. Production was not changed.
