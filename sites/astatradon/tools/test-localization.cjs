@@ -76,7 +76,8 @@ assert.match(profileClient, /window\.astatText\?\.\(p\.rank\)/, 'public profile 
 const workspaceClient = fs.readFileSync(path.join(root, 'src/workspace/workspace.js'), 'utf8');
 assert.match(workspaceClient, /'API Required':'Требуется API'/, 'workspace catalog should localize API-gated tool status');
 assert.match(workspaceClient, /'Coming Soon':'Скоро'/, 'workspace catalog should localize unavailable tool status');
-assert.match(workspaceClient, /b\.textContent=availabilityLabel\(status\)/, 'workspace catalog should render localized status while preserving the availability key');
+assert.match(workspaceClient, /const effectiveStatus=status==='Ready'&&!hasWorkspaceToolAction\(tool\)\?'Coming Soon':status;/, 'workspace catalog should downgrade unavailable placeholder tools');
+assert.match(workspaceClient, /b\.textContent=availabilityLabel\(effectiveStatus\)/, 'workspace catalog should localize the effective tool status');
 const intelligenceMap = fs.readFileSync(path.join(root, 'src/intelligence/map.js'), 'utf8');
 assert.match(intelligenceMap, /'Требуется API'/, 'threat map should localize provider API requirements');
 const homepage = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');

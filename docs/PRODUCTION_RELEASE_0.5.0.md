@@ -32,6 +32,7 @@ The packages exclude environment files, private keys, database dumps, and PDB sy
 
 ## Verification completed
 
+- 2026-12-04: Continued the acceptance run after the API availability check. `AstatRadon.ServerChecks` passed; all six Website `test-*.cjs` checks passed. Updated the localization guard to match the current catalog behavior: unavailable placeholder tools are downgraded through `effectiveStatus` before Russian labels are rendered. The isolated Community API/PostgreSQL suite was not rerun because no test listener or PostgreSQL binaries/configuration are currently available in this checkout; production was not used for integration tests.
 - 2026-12-04: Fixed the Control Center special-achievement form: it now requests the UUID required by the owner-only API route, reads the matching field, validates UUID syntax and disables repeat submission while pending. Added Website regression assertions and synchronized the API-served Control Center into the Website candidate. Production was not changed.
 - 2026-12-04: Release solution build passed with zero warnings/errors; Desktop Smoke, ServerChecks, all 12 Website regression checks, JavaScript syntax validation, and `git diff --check` passed. Award-form tests cover the distinct API and Website Control Center sources. Website r18 chunks match the r10e Desktop archive size and hash. Server-preparation manifest verified all 466 API/site file hashes with zero mismatches; no PDB, environment, key, credential, or database-dump files were included. The bundle records `secretsIncluded=false`.
 
