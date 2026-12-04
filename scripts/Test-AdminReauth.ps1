@@ -30,6 +30,12 @@ function Invoke-Sql([string]$Sql) {
     if ($LASTEXITCODE -ne 0) { throw 'Isolated PostgreSQL fixture operation failed.' }
 }
 
+function Read-Sql([string]$Sql) {
+    $value = & $psql -X -w -A -t -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql
+    if ($LASTEXITCODE -ne 0) { throw 'Isolated PostgreSQL fixture verification failed.' }
+    return ([string]($value | Select-Object -First 1)).Trim()
+}
+
 function Assert-Status($Response, [int]$Expected, [string]$Label) {
     if ([int]$Response.StatusCode -ne $Expected) { throw "$Label returned HTTP $($Response.StatusCode); expected $Expected." }
     Write-Output "PASS $Label ($Expected)"
@@ -107,7 +113,9 @@ try {
 }
 finally {
     if ($api -and !$api.HasExited) { Stop-Process -Id $api.Id -Force; Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue }
-    try { $env:PGPASSWORD = $password; Invoke-Sql "DELETE FROM astatradon.sessions WHERE account='$fixtureId'; DELETE FROM astatradon.accounts WHERE id='$fixtureId';" } catch {}
+    $env:PGPASSWORD = $password
+    Invoke-Sql "DELETE FROM astatradon.sessions WHERE account='$fixtureId'; DELETE FROM astatradon.accounts WHERE id='$fixtureId';"
+    if ((Read-Sql "SELECT count(*) FROM astatradon.accounts WHERE id='$fixtureId'") -ne '0') { throw 'Test account cleanup did not remove the generated fixture.' }
     foreach ($name in $previous.Keys) {
         if ($null -eq $previous[$name]) { Remove-Item ("Env:" + $name) -ErrorAction SilentlyContinue }
         else { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
