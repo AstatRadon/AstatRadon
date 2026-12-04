@@ -409,3 +409,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Added live integration coverage for the capability flags of all 19 seeded roles, comparing profile output with the server role catalog and confirming that assigning the `Owner` label without the configured Owner UUID grants no capability. The full isolated Community API suite passed; generated test accounts, announcements, and custom roles were absent afterward, and test services were stopped.
 - A NuGet advisory scan across all eight solution projects found no vulnerable packages in the current restored assets. Broader security and 0.5.0 acceptance gates remain open.
+
+## 2026-12-04 · Local acceptance and production availability recheck
+
+- Re-ran `dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj --no-restore` on Windows. All emitted smoke assertions passed, including Device Trust opt-in, DPAPI protected credential save/load/signing/revoke, and non-destructive local data restore. The available TPM path was not exercised; this host used the documented software fallback.
+- Read-only production check: `https://astatradon.online/` returns HTTP 200; `https://astatradon.online/api/health` still returns HTTP 502. No production service, database, or files were changed. Publishing the candidate remains blocked until API service/host capacity is restored and release verification is completed.
+- No new source changes were made in this checkpoint. The working tree includes unrelated recovery, release-note, and generated/site edits; these were left untouched.
