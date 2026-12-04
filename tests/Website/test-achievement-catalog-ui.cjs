@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, '../..');
 const definitions = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/AchievementProgression.cs'), 'utf8');
 const endpoints = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/CommunityEndpoints.cs'), 'utf8');
 const adminHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/control/index.html'), 'utf8');
+const adminJs = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/control/control.js'), 'utf8');
 const catalogJs = fs.readFileSync(path.join(root, 'website/achievements/achievements.js'), 'utf8');
 const catalogHtml = fs.readFileSync(path.join(root, 'website/achievements/index.html'), 'utf8');
 const profileJs = fs.readFileSync(path.join(root, 'website/profile/profile.js'), 'utf8');
@@ -26,6 +27,9 @@ assert.match(endpoints, /IsOwner\(actor\.Value\.Id,actor\.Value\.Role,ownerAccou
 for (const code of ['early_access', 'bug_hunter']) {
   assert.ok(adminHtml.includes(`value="${code}"`), `owner award selector should expose ${code}`);
 }
+assert.match(adminHtml, /id="achievement-form"[\s\S]*?name="target"[\s\S]*?UUID аккаунта/, 'award form must collect the UUID expected by its API route');
+assert.match(adminJs, /achievement-form[\s\S]*?d\.get\('target'\)/, 'award handler must read the form target field');
+assert.match(adminJs, /account\/admin\/achievements\/\$\{encodeURIComponent\(target\)\}/, 'award handler must send the target UUID to the API');
 assert.doesNotMatch(adminHtml, /value="founder"/, 'Founder must remain system assigned');
 assert.match(catalogJs, /item\.limited \|\| item\.available === false/);
 assert.match(catalogHtml, /achievements\.js\?v=20261202-server-progress/);

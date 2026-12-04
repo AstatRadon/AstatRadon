@@ -14,13 +14,16 @@
 
 All candidate archives are local preparation artifacts. They have not been released or deployed to production.
 
-- Desktop x64 (latest candidate): `AstatRadon-0.5.0-overhaul-20261204-r8-win-x64.zip` · 149,009,593 bytes · SHA-256 `E3E4FC857ED6520C6CCAED34F58D140E9BE7274653DF7EEAF25FBFEB0528BF05`. This candidate includes the verified Russian Academy/CTF display update.
-- Website (latest candidate): `AstatRadon-Website-0.5.0-overhaul-20261204-r12-candidate.zip` · 148,456,305 bytes · SHA-256 `633DC49372D185FF6597A07C5AD2B56E2A58BB99113CA0AB82F045AB9447805C` · the package includes the Arsenal initialization/routing fix, accessible tool guidance, honest launch availability, and 12 Desktop download chunks reconstructing the r8 archive byte-for-byte (149,009,593 bytes; matching SHA-256).
-- Server preparation: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r11-preparation.zip` · 208,159,855 bytes · SHA-256 `6E3407A7766479E402BBBCFA771852D3726627B6003C3C4F1898867F486EBB9A`. Built from a fresh Linux x64 API publish and matching Website r12/Desktop r8 candidates. It contains 389 API and 70 Website file entries with per-file sizes and SHA-256 records; the package is local and has not been deployed.
+- Desktop x64 (latest candidate): `AstatRadon-0.5.0-overhaul-20261204-r10e-win-x64.zip` · 149,011,451 bytes · SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. This candidate includes the responsive Desktop Arsenal category panel.
+- Website (latest candidate): `AstatRadon-Website-0.5.0-overhaul-20261204-r17-candidate.zip` · 148,457,310 bytes · SHA-256 `59FCAD987B34ADD27A6FA07C65D20383D86C1DFE705D1C623858E3046417341B`. It contains the Control Center UUID award-form fix and 12 download chunks reconstructing the r10e Desktop archive byte-for-byte.
+- A matching server-preparation archive is available alongside these candidates in `artifacts/`. It includes the Linux x64 API/site pair and per-file size/SHA-256 manifest; its archive hash is recorded in `CHANGELOG.md` and `docs/PLATFORM_OVERHAUL_0.5.0.md`.
 
 The packages exclude environment files, private keys, database dumps, and PDB symbols. Manifests provide per-file checksums. Verify the archive and every manifest entry before staging.
 
 ## Verification completed
+
+- 2026-12-04: Fixed the Control Center special-achievement form: it now requests the UUID required by the owner-only API route, reads the matching field, validates UUID syntax and disables repeat submission while pending. Added Website regression assertions and synchronized the API-served Control Center into the Website candidate. Production was not changed.
+- 2026-12-04: Release solution build passed with zero warnings/errors; Desktop Smoke, ServerChecks, all 12 Website regression checks, JavaScript syntax validation, and `git diff --check` passed. Website download chunks match the r10e Desktop archive size and hash. Server-preparation manifest verified all 466 API/site file hashes with zero mismatches; no PDB, environment, key, credential, or database-dump files were included. The bundle records `secretsIncluded=false`.
 
 - 2026-12-04: Fixed Workspace Arsenal initialization so catalog rendering runs after catalog setup. Added accessible per-tool guidance, routes the available generic actions to an allow-listed tool on `/tools/`, and presents unimplemented entries as unavailable. Synced the API-served Workspace script and added a regression check. All 11 Website checks, JavaScript syntax checks, and `git diff --check` passed. Built Website r12 and Server preparation r11; neither was deployed because the production API is down and its root disk is full.
 

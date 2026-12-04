@@ -1,3 +1,12 @@
+# 2026-12-04 · Исправлена форма выдачи специальных достижений
+
+- Форма Control Center теперь запрашивает UUID аккаунта (который ожидает ограниченный API-маршрут), использует согласованное имя поля, проверяет формат и отключает кнопку на время запроса. Ранее интерфейс показывал ASTAT ID, а обработчик читал отсутствующее поле `target`, из-за чего действие завершалось ошибкой до отправки.
+- Добавлены проверки Website на соответствие формы и обработчика. Проверка каталога достижений остаётся отдельной от этой проверки; production не изменён.
+- Release solution build прошёл без предупреждений и ошибок; Desktop Smoke, ServerChecks и все 12 Website регрессионных проверок прошли.
+- Desktop r10e: `AstatRadon-0.5.0-overhaul-20261204-r10e-win-x64.zip` · 149,011,451 bytes · SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Website r17: `AstatRadon-Website-0.5.0-overhaul-20261204-r17-candidate.zip` · 148,457,310 bytes · SHA-256 `59FCAD987B34ADD27A6FA07C65D20383D86C1DFE705D1C623858E3046417341B`; 12 chunks match the Desktop archive byte-for-byte.
+- Server prep r18: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r18-preparation.zip` · 208,227,270 bytes · SHA-256 `72E4A1F2DA8625DD8234ED1BD70D52227EB1C9C078C9A5B1312ECAD3D55B8C8C`; 466 manifest file hashes verified with zero mismatches.
+
 ## 2026-12-04 · Responsive Desktop Arsenal categories
 
 - Replaced the horizontally scrolling row of 15 category buttons with a responsive wrapping panel that selects columns from the available width and wraps long Russian labels. This removes a horizontal-scroll requirement from the Desktop catalog.

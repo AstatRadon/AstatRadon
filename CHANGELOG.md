@@ -1,3 +1,13 @@
+## 2026-12-04 · Исправлена выдача специальных достижений · 0.5.0 overhaul
+
+- Исправлены несовпадающие имена поля формы и ожиданий обработчика в Control Center. Форма теперь запрашивает UUID аккаунта, соответствующий API-маршруту, проверяет его формат и блокирует повторную отправку до завершения запроса.
+- Добавлены Website regression assertions для поля UUID и отправляемого API-маршрута. Изменены API-served Control Center и его копия в Website candidate, включая сжатые API-копии HTML/JS.
+- Сборка `AstatRadon.sln` прошла без предупреждений и ошибок; Desktop Smoke, ServerChecks и все 12 Website regression checks прошли.
+- Desktop r10e: `artifacts/AstatRadon-0.5.0-overhaul-20261204-r10e-win-x64.zip` · 149,011,451 bytes · SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Website r17: `artifacts/AstatRadon-Website-0.5.0-overhaul-20261204-r17-candidate.zip` · 148,457,310 bytes · SHA-256 `59FCAD987B34ADD27A6FA07C65D20383D86C1DFE705D1C623858E3046417341B`. All 12 download chunks reconstruct the Desktop archive with the declared size and SHA-256.
+- Server prep r18: `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261204-r18-preparation.zip` · 208,227,270 bytes · SHA-256 `72E4A1F2DA8625DD8234ED1BD70D52227EB1C9C078C9A5B1312ECAD3D55B8C8C`. All 466 API/site manifest entries match; 4 compressed Control Center assets are present; `secretsIncluded=false`; no PDB, environment, key, credential, or database-dump files were packaged.
+- Local candidates only. Production was not changed; API health remains HTTP 502 and VPS storage is insufficient for staging this site package.
+
 ## 2026-12-04 · Responsive Desktop Arsenal categories · 0.5.0 overhaul
 
 - Replaced the horizontally scrolling Arsenal category strip with a responsive wrapping panel. Category buttons choose their column count from the available width and wrap long Russian labels; the catalog no longer requires horizontal scrolling.
