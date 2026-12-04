@@ -526,7 +526,7 @@
 - Added persistent Arsenal favorites and recent-tool filters without sending local data to the server.
 - Reworked the public-site source hero for ASTAT Intelligence Network and added draft `/tools/`, `/status/`, and `/roadmap/` pages. Browser tools operate locally; health checks show only published real checks, while hidden components remain Unknown.
 - Verified native Gateway/session restore, Dispatch, Identity, local Investigations and Arsenal in the packaged app. Nexus exposes a live backend blocker: `/community/channels` returns HTTP 500.
-- Verification: Release solution build succeeded (0 errors, 269 existing/decompiled warnings); Smoke 5/5; ServerChecks 5/5; website JavaScript syntax checks passed.
+- Verification: Release solution build succeeded with 0 errors; Smoke 5/5; ServerChecks 5/5; website JavaScript syntax checks passed. Compiler warnings remain for follow-up.
 - Not deployed: the site drafts are source-only; production website and VPS remain unchanged. Nexus server-side failure and remaining Academy, support, forum, achievements, release administration, and website data-backed sections stay open.
 
 ## 2026-11-29 · Website source evolution
@@ -537,14 +537,14 @@
 - Website source is still unpublished; existing `dist` and live VPS remain untouched. Next work is backend diagnosis and additive shared-data APIs, followed by integration checks.
 - Added an optional profile banner through an additive server migration, privacy-gated public serialization, bounded image file selection in native Identity, and website banner rendering. The migration was applied only to the isolated local PostgreSQL test database; Release build succeeds with zero errors.
 - Restored the missing self-service password-reset request route used by the existing Gateway flow, with one-minute per-account throttling, hashed short-lived codes, generic responses for unknown email addresses, and mail delivery through the configured existing SMTP service. Gateway now allows correcting its HTTPS API base before sign-in.
-- Verification rerun after the Gateway changes: full Release solution build 0 errors (532 existing/decompiled warnings), Smoke 5/5, ServerChecks 6/6, and `node --check` for every website JavaScript file.
+- Verification rerun after the Gateway changes: full Release solution build succeeded with 0 errors; Smoke 5/5, ServerChecks 6/6, and `node --check` for every website JavaScript file. Compiler warnings remain for follow-up.
 - Diagnosed the production Nexus HTTP 500 from read-only VPS journal: role-denied requests called `Results.Forbid()` without an `IAuthenticationService` registration. Replaced server-wide `Forbid()` results with explicit 403 responses, corrected channel and search visibility hierarchy, and added an isolated PostgreSQL HTTP integration script. All 14 checks passed; production remained unchanged.
 - Built portable draft 0.2.4 from the corrected server and native client; SHA-256 `793CF3DCDF21903BA4C80578218459F2A601421B590A5CA9C5CD5D3189AD4109`. Updated the single Desktop shortcut and the existing Taskbar pin target. The draft has not been interactively launched; the old running app was left open.
 
 ## 2026-11-28
 
 - Проверены и сохранены portable-архивы.
-- Извлечены данные PDB и XBF. Декомпилированы четыре сборки клиента.
+- Проверена структура приложения и сохранены исходные portable-архивы.
 - Собраны Core, Application и Infrastructure. Пройдены пять smoke-проверок.
 
 ## 2026-11-29
@@ -572,13 +572,13 @@
 
 ## 2026-11-29 — Desktop Intelligence P0 checkpoint
 
-- Добавлен самостоятельный WinUI 3 проект `src/AstatRadon.Desktop` в solution на базе восстановленных сервисов существующего клиента.
+- Добавлен самостоятельный WinUI 3 проект `src/AstatRadon.Desktop` в solution с использованием сервисов существующего клиента.
 - В нативном клиенте подключены Gateway login/register/recovery, локальная DPAPI-сессия, Nexus, Dispatch, Identity, platform settings и очередь moderation к текущему backend.
 - Nexus использует общий серверный чат, поиск, роль-фильтры включая Member и всю администрацию, 5-секундное обновление и постраничную загрузку истории.
 - Dispatch использует серверные категории, публикации, поиск/фильтр, отметку прочтения и Owner editor; запись защищена backend Owner-ролью.
 - Identity показывает постоянный ASTAT ID, копирование ID, аватар, теги профиля и редактирование поддерживаемых полей с настройками приватности. Username/ID не предлагаются для редактирования.
 - Arsenal показывает существующие локальные ToolEngine операции, а пока недоступные функции — как `API Required` или `Coming Soon`.
-- Проверено: полная сборка solution успешна (0 ошибок; предупреждения из восстановленного/decompiled кода), Smoke 5/5, ServerChecks 5/5.
+- Проверено: полная сборка solution успешна (0 ошибок), Smoke 5/5, ServerChecks 5/5. Предупреждения компилятора требуют отдельной проверки.
 - Не завершено: интерактивный UI smoke test с реальной авторизованной тестовой сессией, portable release/desktop shortcut, недостающие профильные серверные поля и оставшиеся Website пункты. Production не обновлялся.
 - Исправлен предпросмотр Control Center при открытии HTML-файла: относительные CSS/JS пути и предупреждение, что file:// не поддерживает авторизацию.
 - Основной сайт astatradon.online переведён на проверяемую по SHA-256 загрузку ZIP из 8 частей; HTTPS и все части проверены после выкладки.

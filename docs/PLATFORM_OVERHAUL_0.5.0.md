@@ -23,6 +23,12 @@
 
 Work branch: `codex/astatradon-0.5.0-overhaul`  
 
+## 2026-12-04 · Public release-note cleanup
+
+- Removed internal reconstruction/decompilation details from legacy public changelog entries while preserving the functional milestones and build/test results.
+- Added `tests/Website/test-public-development-disclosure.cjs` to guard the changelog, README, public homepage, and Desktop About text against development-tool and recovery-history disclosures. All ten Website checks pass.
+- No application package or production site content changed in this documentation-only step.
+
 ## 2026-12-04 · Website outage messaging and candidate refresh
 
 - Added consistent Russian explanations for input errors, request timeouts, and API/server availability failures across canonical Workspace, Control Center, Forum, and Support clients; API-served Workspace and Control Center copies are covered too.
