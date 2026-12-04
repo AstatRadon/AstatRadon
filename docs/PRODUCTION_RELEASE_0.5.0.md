@@ -13,13 +13,16 @@
 
 All candidate archives are local preparation artifacts. They have not been released or deployed to production.
 
-- Desktop x64: `AstatRadon-0.5.0-overhaul-20261204-r4-win-x64.zip` · SHA-256 `60F7E891340B481120FC629205D59216E7A5D173FC4F54AE1789E5C0992EB0B1`.
-- Website: `AstatRadon-Website-0.5.0-overhaul-20261204-r4-candidate.zip` · SHA-256 `08B17EA3AA3501AD842873176C8D2A2A85CE5656C1BA3BA19C444202FE6DA8CB` · 12 Desktop download chunks.
+- Desktop x64 (latest candidate): `AstatRadon-0.5.0-overhaul-20261204-r6-win-x64.zip` · 149,008,911 bytes · SHA-256 `0839B7F85F4DD225F9104C44D754C03F1674E6D3FF96233630D314A7AD913C5B`. The packaged launcher ProductVersion points to source commit `662c2565e119b6b7daa1e3cdef82e20472f57dc1`; 543 manifest entries were verified with zero mismatches and no PDB files.
+- Website (latest candidate): `AstatRadon-Website-0.5.0-overhaul-20261204-r8-candidate.zip` · 148,455,125 bytes · SHA-256 `15BE004B8968F32E889F8BA51682E3BE566B52E135DD97EFD6885E69644E9D74` · 12 Desktop download chunks reconstruct the r6 Desktop archive byte-for-byte (149,008,911 bytes, matching SHA-256).
+- Previous r4/r7 Desktop and Website archives are superseded candidates; do not stage them.
 - Server preparation: `AstatRadon-Server-Release-0.5.0-overhaul-20261204-r5-preparation.zip` · SHA-256 `FF191A68431C1B12FB602A7745027DA0557D1131465FCFD825B2B0C5EC3DFA11` · 389 API files and 70 Website files. The 208,152,484-byte archive was regenerated from a fresh Linux x64 publish because the earlier r2 archive was absent from the current artifact directory. All 459 API/site manifest entries and both Desktop/Website input archive hashes were independently verified; no PDB, secret, key, or database entries were found.
 
 The packages exclude environment files, private keys, database dumps, and PDB symbols. Manifests provide per-file checksums. Verify the archive and every manifest entry before staging.
 
 ## Verification completed
+
+- 2026-12-04: All nine `tests/Website/test-*.cjs` checks passed, including the six canonical/API-served outage-message clients. `AstatRadon.Smoke` passed. The r6/r8 candidate checksums and cross-archive reconstruction were verified. Production remains unchanged; full release gates are still open.
 
 - 2026-12-04: Added a forum vote ownership probe: a topic author attempted to remove a different account's helpful vote; the API returned 204 and the original voter's read still reported `myVote=true` and one helpful vote. The full Community API suite passed on isolated API port 17049, fresh UTF-8 PostgreSQL port 55437, and disposable Mailpit. Fixture counts were zero and all listeners were stopped. Production was not used.
 - 2026-12-04: Extended forum authorization coverage with a same-account cross-parent post-edit probe. A reply created under a second topic was submitted to the first topic's edit route; the API returned 404 and the original reply stayed unchanged. The full Community API suite passed on loopback API port 17048 and a fresh UTF-8 PostgreSQL cluster on port 55436, with isolated Mailpit on port 11025. Post-run SQL counts for generated accounts, Dispatch fixtures, and custom roles were zero; all test processes were stopped. Production was not used.

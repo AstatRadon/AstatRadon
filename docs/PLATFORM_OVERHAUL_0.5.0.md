@@ -23,6 +23,12 @@
 
 Work branch: `codex/astatradon-0.5.0-overhaul`  
 
+## 2026-12-04 · Website outage messaging and candidate refresh
+
+- Added consistent Russian explanations for input errors, request timeouts, and API/server availability failures across canonical Workspace, Control Center, Forum, and Support clients; API-served Workspace and Control Center copies are covered too.
+- All nine `tests/Website/test-*.cjs` checks and the Desktop Smoke suite passed. Candidate artifacts and hashes are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`.
+- No production deployment was made. Website and API publication remains blocked by the unhealthy API and full VPS root filesystem.
+
 ## 2026-12-04 · Production availability follow-up
 
 - Current public checks return HTTP 200 for `/` and `/download/release.json`, while `/api/health` returns HTTP 502. The API-dependent portions of the site are unavailable.

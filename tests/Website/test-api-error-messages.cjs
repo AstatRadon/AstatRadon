@@ -10,12 +10,12 @@ const statusMessages = [
   ['504', 'API не ответил вовремя']
 ];
 const clients = [
-  'website/workspace/workspace.js',
+  'sites/astatradon/src/workspace/workspace.js',
   'src/AstatRadon.Server/wwwroot/workspace/workspace.js',
-  'website/control/control.js',
+  'sites/astatradon/src/control/control.js',
   'src/AstatRadon.Server/wwwroot/control/control.js',
-  'website/forum/forum.js',
-  'website/support/support.js'
+  'sites/astatradon/src/forum/forum.js',
+  'sites/astatradon/src/support/support.js'
 ];
 
 for (const relativePath of clients) {
