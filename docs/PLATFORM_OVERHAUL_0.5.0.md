@@ -1,3 +1,8 @@
+## 2026-12-04 · Cross-client outage messaging
+
+- Workspace, Control Center, Forum and Support now display actionable Russian messages for HTTP 400, 408 and server failures 500/502/503/504. The API-served Workspace and Control Center variants use the matching status messages while retaining their existing independent page behavior.
+- Added `tests/Website/test-api-error-messages.cjs`. All six website/API-served clients passed the error-message check; `node --check` passed for all modified browser scripts. Production was not changed.
+
 ## 2026-12-04 · Desktop API outage messaging
 
 - A live Desktop check against the currently unhealthy production API showed HTTP 502 was presented as “Проверьте введённые данные”, which incorrectly blamed the user. `AccountClient` now gives distinct, actionable messages for HTTP 500/502/503/504 and 408 while keeping HTTP 400 as input validation.

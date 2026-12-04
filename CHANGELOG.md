@@ -1,3 +1,8 @@
+## 2026-12-04 · Cross-client API outage messages · 0.5.0 overhaul
+
+- Workspace, Control Center, Forum and Support now distinguish input validation from API/server availability failures for HTTP 400, 408 and 500/502/503/504. The API-served Workspace and Control Center variants use the same status wording as the website clients.
+- Added `tests/Website/test-api-error-messages.cjs`; all six website/API-served clients passed its checks, and JavaScript syntax checks passed for all modified files. Production was not changed.
+
 ## 2026-12-04 · Honest Desktop API outage messages · 0.5.0 overhaul
 
 - Replaced the generic invalid-input message for HTTP 500/502/503/504 responses with clear server-availability text; HTTP 408 now reports a server timeout, and HTTP 400 keeps a concise input-validation message.
