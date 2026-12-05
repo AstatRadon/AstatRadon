@@ -17,7 +17,7 @@ class Element {
   }
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = [...nodes]; }
-  setAttribute() {}
+  setAttribute(name, value) { this[name] = value; }
   addEventListener() {}
 }
 
@@ -49,18 +49,23 @@ async function run(apiResult, manifestResult) {
 }
 
 (async () => {
-  const api = [{ version: '0.5.0', channel: 'Beta', sha256: 'abc', sizeBytes: 123, publishedAt: '2026-12-05T00:00:00Z' }];
+  const api = [{ version: '0.5.0', channel: 'Beta', sha256: 'abc', sizeBytes: 123, downloadUrl: '/#download', publishedAt: '2026-12-05T00:00:00Z' }];
   const manifest = { version: '0.5.0', channel: 'Beta', sha256: 'ABC', size: 123 };
   let result = await run(api, manifest);
   assert.match(result.status.textContent, /согласованы/);
   assert.equal(result.status.className, 'catalogStatus checked');
+  assert.equal(result.items.children[0].children[5].href, '/#download');
 
   result = await run(api, { ...manifest, sha256: 'different' });
   assert.match(result.status.textContent, /Расхождение/);
-  assert.match(result.status.textContent, /Не загружайте/);
+  assert.match(result.status.textContent, /Загрузка отключена/);
+  assert.equal(result.items.children[0].children[5].href, undefined, 'mismatched release must not link to a potentially different package');
+  assert.equal(result.items.children[0].children[5]['aria-disabled'], 'true');
+  assert.equal(result.items.children[0].children[7].disabled, true, 'hash verification must be disabled until catalogs agree');
 
   result = await run(api, { ...manifest, version: '0.6.0' });
   assert.match(result.status.textContent, /отсутствует в официальном API-каталоге/);
+  assert.equal(result.items.children[0].children[5].href, undefined);
 
   result = await run(new Error('HTTP 502'), manifest);
   assert.match(result.status.textContent, /Сверка недоступна/);

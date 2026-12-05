@@ -9,6 +9,7 @@
 .release small{color:#a1a1ad;font:10px Consolas,monospace}
 .release p{white-space:pre-wrap;color:#c4c4ce;line-height:1.7}
 .release a{display:inline-block;margin:8px 12px 0 0;padding:9px 14px;background:#ff4d0d;color:#170b06;font-weight:700;border-radius:4px}
+.release a[aria-disabled="true"]{background:#24242b;color:#aaaab5;border:1px solid #393942;pointer-events:none}
 .release button{background:#191920;color:#eee;border:1px solid #33333d;border-radius:4px;padding:8px 12px;margin:8px 8px 0 0;cursor:pointer}
 .release button:disabled{opacity:.55;cursor:wait}
 .release .hash{overflow-wrap:anywhere;color:#7fe1ae}

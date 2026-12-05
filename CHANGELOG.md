@@ -1,8 +1,8 @@
-# 2026-12-05 · Website release catalog consistency warning · candidate r8
+# 2026-12-05 · Website release catalog safety gate · candidate r9
 
-- The Releases page now compares the API catalog with `/download/release.json` by version, channel, archive size, and SHA-256. It warns visitors when the package is absent from the API catalog, metadata disagrees, or either source cannot be checked; successful checks are announced accessibly.
-- Added an executable Website regression check for matching metadata, mismatched hashes, missing API versions, and API outage behavior. All 14 Website regression scripts pass; all 23 packaged JavaScript files pass `node --check`; all 12 published candidate chunks reconstruct the Desktop r7 ZIP byte-for-byte (149,021,447 bytes, SHA-256 `C558C79B0E20E7D8D40ED2C8ADC280EF33721834AC5500736BCC3F8136F5BE2C`).
-- Website candidate `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r8-candidate.zip` · 148,470,460 bytes · SHA-256 `453D136325FF189645891BA04BE21A85D9D7773C74F7DFBD25C72BC82F83308F`. Production was not changed; API catalog and package metadata still need reconciliation before publication.
+- The Releases page compares the API catalog with `/download/release.json` by version, channel, archive size, and SHA-256. A download and local hash-verification controls are enabled only for the release that exactly matches both sources; mismatched, missing, or unavailable metadata disables those controls. Status is accessible to screen readers.
+- Added executable regression coverage for matching metadata, mismatched hashes, missing API versions, API outage, and the download/verification safety gate. All 14 Website regression scripts pass; all 23 packaged JavaScript files pass `node --check`; all 12 candidate chunks reconstruct Desktop r7 exactly (149,021,447 bytes, SHA-256 `C558C79B0E20E7D8D40ED2C8ADC280EF33721834AC5500736BCC3F8136F5BE2C`).
+- Website candidate `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r9-candidate.zip` · 148,470,639 bytes · SHA-256 `5B9DCBC13CC8CFA3094F8EA7983CB982F363C6BF322DE6AF62316A1707EE4635`. Production was not changed; API catalog and package metadata still need reconciliation before publication.
 
 # 2026-12-05 · Verified Desktop release downloads · candidate r7
 
