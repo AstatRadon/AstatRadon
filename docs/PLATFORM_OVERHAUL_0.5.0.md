@@ -553,3 +553,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Website candidate: 148,471,523 bytes; SHA-256 `11D40A02580D1E1A87760396AEE8283987D5FBAF255F1FEE5153B1E3991CD761`.
 - Its 12 download parts reconstruct Desktop r8 exactly: 149,021,466 bytes and SHA-256 `5B945901983C24FE008DF2AFC964EAAD5578BEEA69D745FA8C1A2577D802CCE8`.
 - Added a Desktop Smoke regression check that the Gateway reduced-motion checkbox restores/saves its local preference and stops the animation timer. The full Smoke suite passed; this verifies source wiring, not a visual run.
+
+# 2026-12-05 · Mobile homepage overflow
+
+- Fixed the localized homepage hero at widths up to 630 px: grid columns can shrink, Russian headline sizing adapts to viewport width, supporting copy wraps, and hero actions wrap instead of being clipped. All header links remain available.
+- Headless browser review at 320, 360, 375, 390, 430, and 630 px confirmed document width equals viewport width and the hero content fits. The 390×844 screenshot shows the complete Russian headline and both actions.
+- All 15 Website regression scripts and `git diff --check` pass. The local browser used the updated source CSS over the live page; production has not yet been changed.

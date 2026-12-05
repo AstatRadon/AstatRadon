@@ -20,6 +20,8 @@ header{border-color:var(--line);background:color-mix(in srgb,var(--bg) 88%,trans
 /* Keep the full navigation usable between tablet and desktop widths. */
 @media(max-width:1600px){header{flex-wrap:wrap;gap:14px;padding:15px 5%}.topDownload{margin-left:auto}header nav{order:3;flex:1 1 100%;width:100%;margin:0;justify-content:flex-start;flex-wrap:wrap;gap:8px 18px}}
 @media(max-width:630px){footer{flex-wrap:wrap;justify-content:flex-start}footer>div{flex:1 1 100%;min-width:0}}
+/* Keep localized hero copy inside narrow viewports instead of clipping it. */
+@media(max-width:630px){.hero{grid-template-columns:minmax(0,1fr)}.intro{min-width:0}.hero h1{font-size:clamp(40px,11vw,56px);letter-spacing:-.07em}.hero h1 span{display:block}.lead{font-size:clamp(21px,5.8vw,26px)}.copy{max-width:100%;overflow-wrap:anywhere}.actions{flex-wrap:wrap;gap:14px 20px}header nav{min-width:0;justify-content:flex-start}}
 
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto!important}
