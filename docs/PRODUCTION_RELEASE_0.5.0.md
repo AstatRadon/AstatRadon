@@ -198,3 +198,9 @@ This is a candidate pair, not a production release. The active Website download 
 - Before switching, saved the previous Workspace HTML and scripts with a SHA-256 manifest at `/srv/astatradon/backups/site-case-manager-r1-20261205`; verification passed. Preserved the previous whole-site root at `/srv/astatradon/releases/site-20261205-ctf-localization-r21/root` and rollback symlink. The new root is a hard-link clone with only the three changed files replaced. `nginx -t` passed.
 - Public checks returned HTTP 200 for `/`, `/workspace/`, both versioned Workspace scripts, `/download/release.json`, and `/api/health`; health reported `ready`; HSTS and CSP are present. VPS free space is 106,648 KiB. Existing release manifest still serves r10e, and the 0.5.0 candidate remains unpublished pending complete release acceptance.
 - GitHub branch `codex/astatradon-investigations-layout-20261204` contains commit `7cac27d431fff42ff45c4dc5cf47e8c254ded466`.
+
+## Workspace local-storage disclosure update · 2026-12-05
+
+- The Workspace now explicitly says local cases/notes and downloaded JSON backup files are unencrypted and advises users not to store secrets. Only the Workspace HTML and UI script changed; the prior r1 website is retained for rollback.
+- Published `site-20261205-case-manager-r2` after preserving and verifying the prior two files in `/srv/astatradon/backups/site-case-manager-r2-20261205`; `nginx -t` succeeded. HTTPS checks for homepage, Workspace, updated script, release manifest and API health all returned 200; health reports `ready`, with HSTS and CSP.
+- GitHub commit `4211285` carries the disclosure, test and documentation. No release catalog, package, API binary, database or account data changed.

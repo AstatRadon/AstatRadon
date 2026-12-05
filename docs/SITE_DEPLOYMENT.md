@@ -323,3 +323,10 @@ API можно остановить командой `systemctl disable --now as
 - Новый root создан hard-link-клоном прежнего релиза, поэтому занятое место увеличилось только на копии трёх файлов и снимок; старые файлы, архивы, API, БД и пользовательские данные не удалялись. `nginx -t` прошёл.
 - После переключения внешние HTTPS-проверки дали HTTP 200 для главной, Workspace, двух обновлённых JS-ресурсов, download manifest и `/api/health`; API вернул `ready`. HSTS и CSP присутствуют. Старый download manifest и Desktop r10e оставлены без изменений.
 - Website-кандидат: `artifacts/candidates/AstatRadon-Website-0.5.0-case-manager-r1-candidate.zip`, SHA-256 `D0DF91E24F2D1E3124286C39B5524A55FD76F7AC45B33AB95990ABE559554D3D`. Его 12 частей восстанавливают Desktop r27 (149,048,727 bytes; SHA-256 `D3CA6918169C03EB9BB80594A02097047A5962055B444DD1753EB98A64E42762`). На VPS после публикации осталось 106,648 KiB свободно.
+
+## Workspace локальные данные · уточнение приватности · 2026-12-05
+
+- В Workspace явно указано, что browser-local дела, заметки и JSON-резервные копии не зашифрованы; интерфейс рекомендует не сохранять секреты. Изменены только `workspace/index.html` и `workspace/investigation-tools-ui.js`.
+- Опубликован `/srv/astatradon/releases/site-20261205-case-manager-r2/root`; rollback-цель r1 и root-only снимок `/srv/astatradon/backups/site-case-manager-r2-20261205` сохранены. `nginx -t` и все записи снимка прошли проверку.
+- Внешние проверки `/`, `/workspace/`, версии JS r2, `/download/release.json` и `/api/health` вернули HTTP 200; privacy disclosure виден в выдаваемом UI script, API сообщает `ready`, CSP и HSTS присутствуют. VPS свободно 106,440 KiB.
+- Кандидат r2: `artifacts/candidates/AstatRadon-Website-0.5.0-case-manager-r2-candidate.zip`, 148,506,359 bytes, SHA-256 `4AFA74493B49CC4B24FD823B372B3DC50DFD9F7A9D780E3CBE5E72B0CBD30C77`; 12 Desktop частей сохраняют точную пару r27.

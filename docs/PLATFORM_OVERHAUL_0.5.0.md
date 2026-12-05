@@ -730,3 +730,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - All 19 Website regression scripts passed; 23 Website JavaScript files passed syntax validation; `git diff --check` passed. Paired Website candidate r1 hash is `D0DF91E24F2D1E3124286C39B5524A55FD76F7AC45B33AB95990ABE559554D3D`; its 12 package parts reproduce Desktop r27 exactly.
 - Commit `7cac27d431fff42ff45c4dc5cf47e8c254ded466` is pushed to the GitHub feature branch. Main Website Workspace is now published as `site-20261205-case-manager-r1` with an atomic symlink switch and a verified root-only backup. Homepage, Workspace, both versioned scripts, release manifest and API health all returned HTTP 200; API reported `ready`. Prior site remains available as rollback. Release manifest and Desktop package were not changed.
 - Remaining release gates are unchanged: full 0.5.0 acceptance and signed-in UI/DPI review; no production Desktop archive activation was attempted.
+
+### Workspace local storage privacy disclosure · 2026-12-05
+
+- Added a direct warning that browser-local records and JSON exports are not encrypted and users should not store secrets there. The UI test requires this disclosure. All 19 Website regression scripts and 23 JavaScript syntax checks passed.
+- GitHub commit `4211285` is pushed. The main website is on `site-20261205-case-manager-r2`; previous site r1 remains as rollback, and a verified root-only snapshot of the two changed files is retained. The public homepage, Workspace, updated UI script, release manifest and API health all returned HTTP 200; API reports `ready`. No release catalog, archive, API binary, database or account record changed.
+- Website candidate r2 SHA-256: `4AFA74493B49CC4B24FD823B372B3DC50DFD9F7A9D780E3CBE5E72B0CBD30C77`.
