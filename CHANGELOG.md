@@ -1,3 +1,9 @@
+# 2026-12-05 · Full isolated Community API integration rerun
+
+- Corrected the refresh-expiry fixture in `scripts/Test-CommunityApi.ps1`: the API's startup cleanup may remove already-expired sessions before the endpoint probe. The test now accepts either a retained expired row or a row already swept, and still requires the expired credential to receive HTTP 401.
+- The complete Community API/PostgreSQL suite passed on a fresh UTF-8 PostgreSQL 16.16 cluster bound to loopback. It covered all 42 administrative route mappings, anonymous and Member denial across 16 reads and 26 writes, all 20 private account routes, MFA key-loss recovery, Device Trust, ownership/privacy, Support ratings, CTF tiers, achievements, profile media, and rate limiting.
+- Post-run checks found zero fixture accounts, sessions, tickets, forum topics, messages, custom roles, or Dispatch entries. The API and dedicated PostgreSQL process were stopped. Production and Website content were unchanged; this test-harness-only correction does not change public website behavior.
+
 # 2026-12-05 · Control Center localization and API asset parity
 
 - Localized support ticket categories, statuses, and priorities in the website Control Center while preserving API keys and submitted values.

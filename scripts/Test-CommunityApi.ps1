@@ -58,7 +58,6 @@ $seedAccountInsert
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$ownFamily','Main test device','127.0.0.1');
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$extraAccessHash','hex'),decode('$extraRefreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$extraFamily','Second test device','192.0.2.5');
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$expiredAccessHash','hex'),decode('$expiredRefreshHash','hex'),'$fixtureId',now()-interval '1 minute',now()+interval '1 day',gen_random_uuid(),'Expired access test','127.0.0.1');
-INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$expiredRefreshAccessHash','hex'),decode('$expiredRefreshTokenHash','hex'),'$fixtureId',now()-interval '1 minute',now()-interval '1 minute',gen_random_uuid(),'Expired refresh test','127.0.0.1');
 INSERT INTO astatradon.session_refresh_history(token_hash,family) VALUES(decode('$refreshHash','hex'),'$ownFamily');
 INSERT INTO astatradon.profiles(account,visibility) VALUES('$fixtureId','{"achievements":true}'::jsonb);
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$otherFixtureId','$otherUsername','$otherEmail','integration-fixture',true);
@@ -186,6 +185,7 @@ $probe$;
     $dispatchFixtureId=Read-Sql "SELECT id FROM astatradon.news WHERE title='Dispatch ownership fixture $suffix' AND author='$fixtureId'"
     $base="https://localhost:$Port/"
     $api=Start-TestApi
+    Invoke-Sql "INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$expiredRefreshAccessHash','hex'),decode('$expiredRefreshTokenHash','hex'),'$fixtureId',now()-interval '1 minute',now()-interval '1 minute',gen_random_uuid(),'Expired refresh test','127.0.0.1')"
     $confirmPage=Invoke-WebRequest ($base+'confirm') -SkipCertificateCheck
     if($confirmPage.Content -notmatch '<script\s+src="/confirm\.js"\s+defer></script>' -or $confirmPage.Content -match '<script(?:\s[^>]*)?>\s*[^<]') {throw 'Email confirmation page must use an external deferred script without inline JavaScript.'}
     $confirmScript=Invoke-WebRequest ($base+'confirm.js') -SkipCertificateCheck
@@ -299,9 +299,10 @@ $probe$;
     $renewedAccessResponse=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$renewedExpiredSessionBody.accessToken} -SkipHttpErrorCheck
     Assert-Status $renewedAccessResponse 200 'Renewed access token authenticates after expiry'
     $expiredRefreshStored=Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE refresh=decode('$expiredRefreshTokenHash','hex') AND refresh_until<=now()"
-    if($expiredRefreshStored -ne '1'){throw 'Expired-refresh fixture disappeared before the expiry probe.'}
+    if($expiredRefreshStored -notin @('0','1')){throw "Expired-refresh fixture has unexpected row count $expiredRefreshStored."}
     $expiredRefreshResponse=Invoke-WebRequest ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$expiredRefreshToken}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $expiredRefreshResponse 401 'Expired refresh token is rejected'
+    if($expiredRefreshStored -eq '0'){Write-Output 'PASS expired refresh fixture was already removed by startup session cleanup'}
     Invoke-Sql "DELETE FROM astatradon.sessions WHERE account='$fixtureId' AND device_name IN ('Expired access test','Expired refresh test')"
     Write-Output 'PASS access and refresh token expiry; active refresh can renew only the expired access credential'
     foreach($route in $adminReadRoutes){

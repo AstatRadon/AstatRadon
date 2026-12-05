@@ -1,3 +1,9 @@
+# 2026-12-05 · Community API suite rerun
+
+- Repaired an integration-test race caused by normal startup cleanup of expired refresh sessions. Expired credentials must still receive HTTP 401 whether the expired row is retained for the endpoint probe or already swept.
+- The complete suite passed on a fresh loopback-only UTF-8 PostgreSQL 16.16 cluster. All 42 administrative routes mapped one-to-one; anonymous and Member requests were denied across all 42 routes, and all 20 private account routes rejected unauthenticated requests. MFA key recovery, Device Trust, ownership boundaries, profile privacy/media, support ticket lifecycle/ratings, CTF tiers, achievement progression, and rate limits passed.
+- Verified zero remaining fixture accounts, sessions, support tickets, forum topics, chat messages, custom roles, and news. Stopped the temporary API and PostgreSQL services. Production was not touched. PostgreSQL 18.6 and wider visual/release acceptance remain separate gates.
+
 # 2026-12-05 progress · Control Center locale and compressed-asset parity
 
 - Localized support ticket categories, statuses, and priorities in the website Control Center while preserving API values.
