@@ -749,3 +749,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Translated the shared API's malformed/oversized JSON and invalid public DNS domain errors for DNS, RIPE, RDAP, and certificate lookups. Existing HTTP status codes and JSON `message` field remain unchanged.
 - API Release build passed with 0 warnings/errors. The full isolated Community API/PostgreSQL suite passed; the two new assertions verify malformed JSON and invalid-domain error text in Russian.
 - This improves shared Desktop/Web error copy but does not complete the specification's full localization audit. Production API deployment remains part of the unaccepted 0.5.0 release and is not claimed here.
+
+## Gateway runtime inspection · 2026-12-05
+
+- Read-only visual inspection of the currently running packaged Gateway (`r21`) at 1920×1080 confirmed the sign-in, registration, and password-recovery views render; registration shows password guidance and confirmation, and recovery shows reset/resend actions. The app was returned to the sign-in view. No credentials were entered, forms submitted, or account/local data changed.
+- This does not verify the current `r27` candidate, smaller windows, DPI scaling, keyboard-only navigation, server responses, or an authenticated Workspace session. A signed-in UI review still requires the owner to sign in.
+- `Get-Tpm` on the available Windows host reports `TpmPresent=False`; TPM-backed key signing cannot be runtime-verified on this machine. DPAPI/software-key fallback evidence remains as previously recorded. This hardware-specific acceptance item stays open.
