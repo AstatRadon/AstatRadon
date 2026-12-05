@@ -545,7 +545,7 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 ## 2026-12-05 · MFA key loss and restore integration coverage
 
 - Extended `scripts/Test-CommunityApi.ps1` to restart the isolated API after a confirmed MFA enrollment with the encryption key removed, require HTTP 503 for new enrollment and TOTP login, assert both probes leave database state unchanged, then restore the original key, restart again, and require successful TOTP login against the persisted encrypted secret.
-- PowerShell parser validation and `git diff --check` passed. The full integration suite was not run: this checkout has no `.tools/services/local-pg.xml`, local PostgreSQL binaries/service, or isolated test database configuration. The new restart and HTTP behavior remain unverified at runtime until that isolated test service is available. Production was not touched.
+- PowerShell parser validation and `git diff --check` passed. The full Community API integration suite completed with exit code 0 on isolated API port 17050 and loopback PostgreSQL port 55436, with Mailpit bound to loopback. The missing-key enrollment/login checks returned 503, wrote no pending enrollment or session, and the original key restored TOTP login after API restart. Post-run SQL found zero generated fixture accounts, Dispatch announcements, or custom roles; PostgreSQL and Mailpit were stopped. Production was not touched.
 # 2026-12-05 · Reduced motion accessibility
 
 - Extended `prefers-reduced-motion` support across the public site, Control Center, and Community workspace, including the API-served CSS copies. Repeated animation is limited, transitions are minimized, and smooth scrolling is disabled when requested by the OS/browser.

@@ -425,13 +425,14 @@ try {
     if(!$restoredKeyLogin.accessToken){throw 'Restored encryption key did not decrypt the persisted TOTP secret after API restart.'}
     Invoke-WebRequest ($base+'auth/logout') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$restoredKeyLogin.refreshToken}|ConvertTo-Json -Compress)|Out-Null
     Write-Output 'PASS persisted TOTP secret remains usable after API restart with the original encryption key restored'
+    while([int64][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30) -le $restoredKeyStep){Start-Sleep -Milliseconds 250}
     $loginJson=@{email=$email;password=$fixturePassword}|ConvertTo-Json -Compress
     $mfaChallenge=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body $loginJson -SkipHttpErrorCheck
     Assert-Status $mfaChallenge 401 'MFA login challenge after password validation'
     if(($mfaChallenge.Content|ConvertFrom-Json).code -ne 'totp_required'){throw 'MFA login response did not identify the required second factor.'}
     $wrongMfa=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode='1234'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $wrongMfa 401 'Invalid second factor rejected'
-    $nextStep=[int64][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30)+1;$freshCode=Get-Totp $totpSecret $nextStep
+    $nextStep=[int64][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30)+1;if($nextStep -le $restoredKeyStep){$nextStep=$restoredKeyStep+1};$freshCode=Get-Totp $totpSecret $nextStep
     $totpLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$freshCode;deviceName='Password MFA device';operatingSystem='Test Linux';appVersion='api-fixture'}|ConvertTo-Json -Compress)
     if(!$totpLogin.accessToken){throw 'Valid TOTP did not issue a session.'}
     $passwordHistory=Invoke-RestMethod ($base+'account/security/login-history') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$totpLogin.accessToken}
