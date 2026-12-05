@@ -1547,7 +1547,7 @@ app.MapPost("/auth/device/challenge",async(HttpContext ctx,DeviceTrustChallengeR
     if(request.DeviceId==Guid.Empty||request.TrustToken?.Length!=43)return Results.Unauthorized();
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     Guid? account=null;byte[]? currentHash=null;byte[]? sidHash=null;byte[]? installHash=null;bool revoked=true,strict=false;string? boundIp=null;
-    await using(var find=new NpgsqlCommand("SELECT account,trust_token_hash,revoked_at IS NOT NULL OR expires_at<=now(),strict_ip,bound_ip::text,sid_pseudonym_hash,installation_id_hash FROM astatradon.trusted_devices WHERE id=$1 FOR UPDATE",connection,transaction)){
+    await using(var find=new NpgsqlCommand("SELECT account,trust_token_hash,revoked_at IS NOT NULL OR expires_at<=now(),strict_ip,host(bound_ip),sid_pseudonym_hash,installation_id_hash FROM astatradon.trusted_devices WHERE id=$1 FOR UPDATE",connection,transaction)){
         Add(find,request.DeviceId);await using var reader=await find.ExecuteReaderAsync(ct);if(await reader.ReadAsync(ct)){account=reader.GetGuid(0);currentHash=reader.IsDBNull(1)?null:(byte[])reader[1];revoked=reader.GetBoolean(2);strict=reader.GetBoolean(3);boundIp=reader.IsDBNull(4)?null:reader.GetString(4);sidHash=reader.IsDBNull(5)?null:(byte[])reader[5];installHash=reader.IsDBNull(6)?null:(byte[])reader[6];}}
     var providedHash=Digest(request.TrustToken);
     if(account is null){await transaction.RollbackAsync(ct);return Results.Unauthorized();}
@@ -1574,7 +1574,7 @@ app.MapPost("/auth/device/login",async(HttpContext ctx,DeviceTrustLoginRequest r
     byte[] signature;try{signature=Convert.FromBase64String(request.Signature!);}catch(FormatException){return Results.BadRequest();}
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     Guid? account=null;byte[]? currentHash=null;byte[]? publicKey=null;byte[]? sidHash=null;byte[]? installHash=null;bool revoked=true,strict=false;string? boundIp=null;string email="",role="Member",deviceName="Unknown device",operatingSystem="Unknown OS",appVersion="Unknown version";
-    await using(var find=new NpgsqlCommand("SELECT d.account,d.trust_token_hash,d.public_key,d.revoked_at IS NOT NULL OR d.expires_at<=now(),d.strict_ip,d.bound_ip::text,a.email,a.role,d.sid_pseudonym_hash,d.installation_id_hash,d.name,d.os,d.app_version FROM astatradon.trusted_devices d JOIN astatradon.accounts a ON a.id=d.account WHERE d.id=$1 AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now())) FOR UPDATE OF d",connection,transaction)){
+    await using(var find=new NpgsqlCommand("SELECT d.account,d.trust_token_hash,d.public_key,d.revoked_at IS NOT NULL OR d.expires_at<=now(),d.strict_ip,host(d.bound_ip),a.email,a.role,d.sid_pseudonym_hash,d.installation_id_hash,d.name,d.os,d.app_version FROM astatradon.trusted_devices d JOIN astatradon.accounts a ON a.id=d.account WHERE d.id=$1 AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now())) FOR UPDATE OF d",connection,transaction)){
         Add(find,request.DeviceId);await using var reader=await find.ExecuteReaderAsync(ct);if(await reader.ReadAsync(ct)){account=reader.GetGuid(0);currentHash=reader.IsDBNull(1)?null:(byte[])reader[1];publicKey=(byte[])reader[2];revoked=reader.GetBoolean(3);strict=reader.GetBoolean(4);boundIp=reader.IsDBNull(5)?null:reader.GetString(5);email=reader.GetString(6);role=reader.GetString(7);sidHash=reader.IsDBNull(8)?null:(byte[])reader[8];installHash=reader.IsDBNull(9)?null:(byte[])reader[9];deviceName=reader.GetString(10);operatingSystem=reader.GetString(11);appVersion=reader.GetString(12);}}
     if(account is null){await transaction.RollbackAsync(ct);return Results.Unauthorized();}
     var tokenHash=Digest(request.TrustToken);
@@ -2237,6 +2237,8 @@ app.MapPost("/auth/reset", async (ResetPasswordRequest request,CancellationToken
     }
     await using (var update=new NpgsqlCommand("UPDATE astatradon.accounts SET password_hash=$1 WHERE id=$2",connection,transaction))
     { Add(update,hasher.HashPassword(email,request.Password),accountId); await update.ExecuteNonQueryAsync(ct); }
+    await using (var devices=new NpgsqlCommand("UPDATE astatradon.trusted_devices SET revoked_at=COALESCE(revoked_at,now()),trust_token_hash=NULL WHERE account=$1 AND revoked_at IS NULL",connection,transaction))
+    { Add(devices,accountId); await devices.ExecuteNonQueryAsync(ct); }
     await using (var sessions=new NpgsqlCommand("DELETE FROM astatradon.sessions WHERE account=$1",connection,transaction))
     { Add(sessions,accountId); await sessions.ExecuteNonQueryAsync(ct); }
     await using (var consume=new NpgsqlCommand("DELETE FROM astatradon.password_resets WHERE id=$1",connection,transaction))

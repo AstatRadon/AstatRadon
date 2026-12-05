@@ -1,3 +1,9 @@
+# 2026-12-05 · Trusted-device and password-reset security · API candidate
+
+- Strict-IP trusted-device sign-in now compares canonical IP addresses so returning to the bound address restores trusted login while address changes still require password sign-in.
+- Successful email password reset now revokes active trusted devices and sessions atomically with the password update.
+- Full Release solution build and complete isolated Community API/PostgreSQL suite passed. This API change is not deployed; production remains on the previously accepted service until the paired 0.5.0 release gates are complete.
+
 # 2026-12-05 · Workspace dashboard notifications · r27
 
 - Completed the Workspace widgets from specification section 7: account, rank/XP, achievements, local investigations/active cases, recent/favorite Arsenal tools, news, forum topics, login-security notifications, public Stable update status, and API status. Preferences are configurable and saved locally. Default is all visible, while the greeting and quick links remain available. Disabled widgets skip their data requests where applicable; guest and empty states are explicit.

@@ -736,3 +736,11 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Added a direct warning that browser-local records and JSON exports are not encrypted and users should not store secrets there. The UI test requires this disclosure. All 19 Website regression scripts and 23 JavaScript syntax checks passed.
 - GitHub commit `4211285` is pushed. The main website is on `site-20261205-case-manager-r2`; previous site r1 remains as rollback, and a verified root-only snapshot of the two changed files is retained. The public homepage, Workspace, updated UI script, release manifest and API health all returned HTTP 200; API reports `ready`. No release catalog, archive, API binary, database or account record changed.
 - Website candidate r2 SHA-256: `4AFA74493B49CC4B24FD823B372B3DC50DFD9F7A9D780E3CBE5E72B0CBD30C77`.
+
+## Trusted-device and password-reset security follow-up · 2026-12-05
+
+- Strict-IP trusted-device checks now read PostgreSQL `inet` values with `host()` so `IPAddress.TryParse` receives a canonical address. The isolated integration flow proves a changed address is denied, the original address can authenticate again, and explicit revocation ends the resulting session.
+- Successful email-based password reset now revokes all active trusted devices and sessions in the same PostgreSQL transaction as the password update. The API integration test checks the previous session and trust token fail, the device row remains as revoked audit history, and a fresh login with the new password succeeds.
+- Corrected the test harness to use an explicit IPv4 loopback endpoint and a distinct one-time recovery code for each MFA operation.
+- Verification: full Release solution build succeeded with 0 warnings/errors; full `scripts/Test-CommunityApi.ps1` passed against an isolated PostgreSQL 16 cluster, including all 42 administrative route probes, 20 private-account route checks, trust-device lifecycle, account isolation, password reset and rate limiting. No production service or data changed.
+- The source, regression test, and audit entries are being committed to the GitHub feature branch. The public Website is unchanged because this patch only changes API behavior; production API deployment remains gated on full 0.5.0 acceptance.

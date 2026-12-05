@@ -204,3 +204,9 @@ This is a candidate pair, not a production release. The active Website download 
 - The Workspace now explicitly says local cases/notes and downloaded JSON backup files are unencrypted and advises users not to store secrets. Only the Workspace HTML and UI script changed; the prior r1 website is retained for rollback.
 - Published `site-20261205-case-manager-r2` after preserving and verifying the prior two files in `/srv/astatradon/backups/site-case-manager-r2-20261205`; `nginx -t` succeeded. HTTPS checks for homepage, Workspace, updated script, release manifest and API health all returned 200; health reports `ready`, with HSTS and CSP.
 - GitHub commit `4211285` carries the disclosure, test and documentation. No release catalog, package, API binary, database or account data changed.
+
+## Trusted-device and password-reset security follow-up · 2026-12-05
+
+- Fixed strict trusted-device IP comparison to normalize PostgreSQL `inet` values via `host()`. Successful email password reset now atomically revokes active trusted devices as well as sessions. The isolated Community API/PostgreSQL suite verifies changed-IP denial, return-to-bound-IP success, password-reset invalidation, and fresh login.
+- Full Release solution build succeeded with 0 warnings/errors. The complete isolated Community API suite passed, including authorization matrix, MFA and trusted-device flows, account ownership boundaries, password reset, and rate limiting.
+- The source and regression test are committed to the GitHub feature branch. No Website file changes are needed for this API-only patch. Production API was not switched: the paired 0.5.0 candidate remains unaccepted under the documented release gates, and staging it still exceeds available VPS space. No live database, account, or service state changed.

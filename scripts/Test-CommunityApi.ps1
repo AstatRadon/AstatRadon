@@ -10,7 +10,7 @@ $psql=Join-Path $services 'pgsql/bin/psql.exe'
 $serverDll=Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'
 $connection="Host=127.0.0.1;Port=$PgPort;Database=postgres;Username=astat_dev;Password=$password"
 $env:ConnectionStrings__Accounts=$connection
-$env:ASPNETCORE_URLS="https://localhost:$Port"
+$env:ASPNETCORE_URLS="https://127.0.0.1:$Port"
 $env:PublicOrigin=$env:ASPNETCORE_URLS
 $env:ASPNETCORE_ENVIRONMENT='Development'
 $env:Smtp__Host='127.0.0.1';$env:Smtp__Port='11025';$env:Smtp__From='AstatRadon <test@localhost.test>'
@@ -185,7 +185,7 @@ $probe$;
     $dispatchFixtureId=Read-Sql "SELECT id FROM astatradon.news WHERE title='Dispatch ownership fixture $suffix' AND author='$fixtureId'"
     $configuredOwnerCount=Read-Sql "SELECT count(*) FROM astatradon.accounts WHERE role='Owner' AND confirmed AND deleted_at IS NULL"
     if($configuredOwnerCount -ne '0'){throw 'Owner-identity probes require an isolated database without a preconfigured Owner account.'}
-    $base="https://localhost:$Port/"
+    $base="https://127.0.0.1:$Port/"
     $api=Start-TestApi
     Invoke-Sql "INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$expiredRefreshAccessHash','hex'),decode('$expiredRefreshTokenHash','hex'),'$fixtureId',now()-interval '1 minute',now()-interval '1 minute',gen_random_uuid(),'Expired refresh test','127.0.0.1')"
     $confirmPage=Invoke-WebRequest ($base+'confirm') -SkipCertificateCheck
@@ -1077,7 +1077,7 @@ $probe$;
     if($otherSessionsAfterRevoke.Count -ne 1){throw 'Revoke-all affected another account.'};Write-Output 'PASS revoke-all is account-scoped'
 
     $mfaAdminLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=$mfaConfirm.recoveryCodes[4]}|ConvertTo-Json -Compress)
-    $disableMfa=Invoke-WebRequest ($base+'account/mfa/disable') -Method Post -SkipCertificateCheck -Headers @{Authorization='Bearer '+$mfaAdminLogin.accessToken} -ContentType 'application/json' -Body (@{password=$fixturePassword;code=$mfaConfirm.recoveryCodes[2]}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    $disableMfa=Invoke-WebRequest ($base+'account/mfa/disable') -Method Post -SkipCertificateCheck -Headers @{Authorization='Bearer '+$mfaAdminLogin.accessToken} -ContentType 'application/json' -Body (@{password=$fixturePassword;code=$mfaConfirm.recoveryCodes[5]}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $disableMfa 204 'Disable MFA with password and recovery code'
     $revokedAfterDisable=Invoke-WebRequest ($base+'account/mfa/status') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$mfaAdminLogin.accessToken} -SkipHttpErrorCheck
     Assert-Status $revokedAfterDisable 401 'MFA disable revokes all prior sessions'
@@ -1086,6 +1086,26 @@ $probe$;
     if($disabledStatus.enabled){throw 'MFA remained enabled after disable.'}
     Invoke-WebRequest ($base+'auth/logout') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$passwordLogin.refreshToken}|ConvertTo-Json -Compress)|Out-Null
     Write-Output 'PASS password re-authentication for MFA removal and session revocation'
+
+    $resetToken=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+    $resetCode='482951';$resetDeviceId=[guid]::NewGuid().ToString();$resetTrustToken=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+    $resetHash=[Security.Cryptography.SHA256]::Create()
+    $resetTokenHash=([BitConverter]::ToString($resetHash.ComputeHash([Text.Encoding]::UTF8.GetBytes($resetToken)))).Replace('-','')
+    $resetCodeHash=([BitConverter]::ToString($resetHash.ComputeHash([Text.Encoding]::UTF8.GetBytes($resetToken+$resetCode)))).Replace('-','')
+    $resetTrustHash=([BitConverter]::ToString($resetHash.ComputeHash([Text.Encoding]::UTF8.GetBytes($resetTrustToken)))).Replace('-','')
+    $resetHash.Dispose()
+    Invoke-Sql "INSERT INTO astatradon.password_resets(account,token_hash,code_hash,expires) VALUES('$fixtureId',decode('$resetTokenHash','hex'),decode('$resetCodeHash','hex'),now()+interval '10 minutes'); INSERT INTO astatradon.trusted_devices(id,account,name,os,app_version,public_key,expires_at,trust_token_hash) VALUES('$resetDeviceId','$fixtureId','Reset invalidation fixture','Windows test','0.5.0',decode('00','hex'),now()+interval '30 days',decode('$resetTrustHash','hex'))"
+    $replacementPassword='Reset-Verified-'+$suffix+'!'
+    $passwordReset=Invoke-WebRequest ($base+'auth/reset') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$resetToken;code=$resetCode;password=$replacementPassword}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $passwordReset 204 'Password reset completes with a valid one-time token and code'
+    if((Read-Sql "SELECT count(*) FROM astatradon.trusted_devices WHERE id='$resetDeviceId' AND revoked_at IS NOT NULL AND trust_token_hash IS NULL") -ne '1'){throw 'Successful password reset left the trusted device active.'}
+    if((Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE account='$fixtureId'") -ne '0'){throw 'Successful password reset left an active account session.'}
+    Assert-Status (Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 401 'Password reset revokes the previous account session'
+    $staleTrustedChallenge=Invoke-WebRequest ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$resetDeviceId;trustToken=$resetTrustToken}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $staleTrustedChallenge 401 'Password reset invalidates existing trusted-device credentials'
+    $resetLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$replacementPassword}|ConvertTo-Json -Compress)
+    if(!$resetLogin.accessToken){throw 'Password reset did not permit a fresh password login.'}
+    Write-Output 'PASS successful password reset revokes sessions and trusted devices and allows fresh login'
 
     $authThrottleReached=$false;$authThrottleResponse=$null
     $invalidLoginBody=@{email='rate-limit-probe@invalid.example';password='deliberately-invalid-password'}|ConvertTo-Json -Compress
