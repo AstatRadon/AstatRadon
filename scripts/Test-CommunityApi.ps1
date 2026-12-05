@@ -204,7 +204,34 @@ try {
         $declaredAdminRouteCount += [regex]::Matches($source,'app\.Map(?:Get|Post|Put|Delete|Patch)\("/account/admin/').Count
     }
     if($declaredAdminRouteCount -ne ($adminReadRoutes.Count+$adminWriteRoutes.Count)){throw "Administrative route authorization matrix is incomplete: source declares $declaredAdminRouteCount routes; tests cover $($adminReadRoutes.Count+$adminWriteRoutes.Count)."}
-    Write-Output "PASS authorization matrix covers all $declaredAdminRouteCount declared administrative routes"
+    $adminProbes=[System.Collections.Generic.List[object]]::new()
+    foreach($route in $adminReadRoutes){$adminProbes.Add([pscustomobject]@{Method='Get';Path='/'+(($route -split '\?',2)[0].Trim('/'))})}
+    foreach($route in $adminWriteRoutes){$adminProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
+    $declaredAdminRoutes=[System.Collections.Generic.List[object]]::new()
+    foreach($sourceFile in $serverSourceFiles){
+        $source=Get-Content -Raw $sourceFile.FullName
+        foreach($match in [regex]::Matches($source,'app\.Map(Get|Post|Put|Patch|Delete)\("(/account/admin/[^"]+)"')){
+            $declaredAdminRoutes.Add([pscustomobject]@{Method=$match.Groups[1].Value;Template=$match.Groups[2].Value})
+        }
+    }
+    foreach($declared in $declaredAdminRoutes){
+        $patternParts=[System.Collections.Generic.List[string]]::new()
+        foreach($part in $declared.Template.Trim('/').Split('/')){
+            if($part -match '^\{[^}:]+:long\}$'){$patternParts.Add('\d+')}
+            elseif($part -match '^\{[^}:]+:guid\}$'){$patternParts.Add('[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')}
+            elseif($part -match '^\{[^}]+\}$'){$patternParts.Add('[^/]+')}
+            else{$patternParts.Add([regex]::Escape($part))}
+        }
+        $routePattern='^/'+($patternParts -join '/')+'$'
+        $probeIndexes=[System.Collections.Generic.List[int]]::new()
+        for($index=0;$index -lt $adminProbes.Count;$index++){
+            if($adminProbes[$index].Method -ieq $declared.Method -and $adminProbes[$index].Path -match $routePattern){$probeIndexes.Add($index)}
+        }
+        if($probeIndexes.Count -ne 1){throw "Administrative route $($declared.Method) $($declared.Template) maps to $($probeIndexes.Count) authorization probes; expected exactly one."}
+        $adminProbes.RemoveAt($probeIndexes[0])
+    }
+    if($adminProbes.Count -ne 0){throw "Authorization matrix contains $($adminProbes.Count) probes that do not map to a declared administrative route."}
+    Write-Output "PASS authorization matrix maps all $declaredAdminRouteCount declared administrative routes one-to-one by method and path"
     foreach($route in $adminWriteRoutes){
         $request=@{Uri=($base+$route.route);Method=$route.method;SkipCertificateCheck=$true;SkipHttpErrorCheck=$true}
         if($route.method -ne 'Delete'){$request.ContentType='application/json';$request.Body=$route.body}

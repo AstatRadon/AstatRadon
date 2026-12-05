@@ -1,5 +1,10 @@
 # 2026-12-05 · Desktop navigation taxonomy and paired release candidates
 
+## 2026-12-05 · Administrative authorization probe identity
+
+- Strengthened the Community API integration guard: it now matches every declared administrative endpoint to exactly one test probe by HTTP method and route template, rather than relying only on equal route counts. This catches a missing route probe hidden by a duplicate and rejects extra probes. PowerShell parsing passed; offline extraction and matching found all 42 endpoints mapped one-to-one (16 reads, 26 writes).
+- The database-backed Community API suite was not rerun because this checkout has no isolated PostgreSQL binaries or test credential. Existing dynamic anonymous/Member denial and role/ownership runs are recorded below and in the security review; exhaustive authorization audit remains open.
+
 ## 2026-12-05 · Refreshed Website candidate r11-mobile
 
 - Rebuilt the Website 0.5.0 candidate from the current canonical site source and Desktop r10. The candidate ZIP is `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r11-mobile-candidate.zip` (SHA-256 `9B0B7626AD6F3E9363C8ABF395C4F337F0A1E86DFFDE389E13B2BF8851E95FF6`). Its 12 packaged download parts reconstruct Desktop r10 exactly: 149,021,882 bytes, SHA-256 `2A2857B9424B5B8D95A2B30EF5E50A5B4F62888944339CC4BC07280921F030A5`.
