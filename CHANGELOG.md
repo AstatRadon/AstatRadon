@@ -1310,3 +1310,8 @@
 - Изменения опубликованы с root-only резервной копией `/srv/astatradon/backups/site-api-errors-r1-before-20261205` и SHA-256-проверкой payload и исходного набора файлов.
 - Главная, Workspace, карта, локализация, Workspace JS и API health ответили HTTP 200. API и Desktop релиз не менялись.
 - Проверка одобренной очистки VPS: пять ранее названных каталогов `release-0.4.83-20261130{b,c,e,f,g}` уже отсутствуют в `/srv/astatradon` и `/opt/astatradon`; удаление не выполнялось. Другие каталоги сохранены.
+# 2026-12-06 · Paired 0.5.0 candidate refresh · r28
+
+- Rebuilt the portable Desktop package from the current Release source and regenerated the Website Beta download manifest/chunks so both artifacts refer to the same Desktop archive. No production files or data changed.
+- Desktop archive: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r28-desktop-status-localization-win-x64.zip` (149,048,753 bytes; SHA-256 `FF2393F7E3F7A38C6EA5FD9738F308358CA6319615F1C079CF16F295A88CF066`). Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-r28-desktop-status-localization-candidate.zip` (148,507,143 bytes; SHA-256 `FB920E0F2E83422B993B50F75D40347CEBA322D6F900011469F7DD89CD301B35`).
+- The Website release manifest has 12 parts; independently streaming them in order reproduced the Desktop archive SHA-256 exactly. Desktop Smoke passed, and all 19 Website regression scripts passed. This refreshes candidate evidence only; production release gates and the paired 0.5.0 acceptance remain open.
