@@ -8,6 +8,8 @@ const html = fs.readFileSync(path.join(root, 'releases/index.html'), 'utf8');
 const script = fs.readFileSync(path.join(root, 'releases/releases.js'), 'utf8');
 assert.match(html, /id="catalog-status"[^>]*role="status"[^>]*aria-live="polite"/, 'catalog comparison must be announced accessibly');
 const homepageClient = fs.readFileSync(path.join(root, 'site.js'), 'utf8');
+const homepageHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+assert.match(homepageHtml, /<button id="get" class="primary" disabled>/, 'homepage download must start disabled before catalog verification');
 assert.match(homepageClient, /fetch\('\/download\/release\.json'/, 'homepage must load the package manifest');
 assert.match(homepageClient, /fetch\('\/releases'/, 'homepage must load the API release catalog');
 assert.match(homepageClient, /published\.channel!==manifest\.channel/, 'homepage must compare release channels');
