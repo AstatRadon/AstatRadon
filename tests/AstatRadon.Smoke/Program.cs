@@ -379,6 +379,11 @@ Check(mainWindowSource.Contains("ui:navigation-collapsed", StringComparison.Ordi
       mainWindowSource.Contains("NavigationGlyph", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (shellRail is not null) shellRail.Visibility", StringComparison.Ordinal),
     "Desktop navigation scrolls, collapses persistently, exposes accessible names, and retains role-gated items");
+Check(mainWindowSource.Contains("(\"СООБЩЕСТВО\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"АККАУНТ\", [\"Identity\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"СИСТЕМА\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"АДМИНИСТРИРОВАНИЕ\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Moderation\", \"Audit Logs\", \"Platform Admin\"])", StringComparison.Ordinal),
+    "Desktop navigation groups profile/support under account and updates/GitHub under system while preserving community and gated administration");
 Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Text = \"Мой профиль\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Text = \"Безопасность аккаунта\"", StringComparison.Ordinal) &&

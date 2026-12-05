@@ -81,10 +81,10 @@ public sealed class MainWindow : Window
     private static readonly (string Heading, string[] Items)[] NavigationGroups =
     [
         ("РАБОЧЕЕ ПРОСТРАНСТВО", ["Workspace", "Arsenal", "Investigations", "Intelligence Map"]),
-        ("СООБЩЕСТВО", ["Nexus", "Forum", "Dispatch", "Identity"]),
-        ("РАЗВИТИЕ", ["Academy", "Achievements", "Releases"]),
-        ("АККАУНТ", ["Plans", "Support", "GitHub"]),
-        ("СИСТЕМА", ["Roadmap", "System Status", "Settings"]),
+        ("СООБЩЕСТВО", ["Nexus", "Forum", "Dispatch"]),
+        ("РАЗВИТИЕ И РЕЙТИНГ", ["Academy", "Achievements"]),
+        ("АККАУНТ", ["Identity", "Plans", "Support"]),
+        ("СИСТЕМА", ["Releases", "GitHub", "Roadmap", "System Status", "Settings"]),
         ("АДМИНИСТРИРОВАНИЕ", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Moderation", "Audit Logs", "Platform Admin"])
     ];
     private readonly ShellViewModel vm;

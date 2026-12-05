@@ -1,3 +1,10 @@
+# 2026-12-05 · Desktop navigation taxonomy
+
+- Reorganized the existing grouped Desktop navigation to match the overhaul specification: Identity moved under Account; Releases and GitHub moved under System; community and development sections now contain only their matching destinations. Role-gated administration is unchanged.
+- Added a focused Desktop Smoke assertion for the group assignments; Desktop Smoke passed.
+- Built Desktop candidate `artifacts/AstatRadon-0.5.0-overhaul-20261205-r8-win-x64.zip` (149,021,466 bytes; SHA-256 `5B945901983C24FE008DF2AFC964EAAD5578BEEA69D745FA8C1A2577D802CCE8`) and paired Website candidate `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r8-nav1-candidate.zip` (148,471,257 bytes; SHA-256 `0D1E5AF8407EE94A73B346E36DD7AB40964DCA474F99AD7B99FAF41F244D7375`). All 12 website chunks reconstruct the Desktop archive with matching size and SHA-256; 23 JavaScript syntax checks and all 14 Website regression scripts passed.
+- Candidates only; production remains on the existing fail-closed catalog gate while the API advertises 0.4.83.
+
 # 2026-12-05 · Production API availability recheck
 
 - The sign-in screenshot showed an HTTP 502 from the API gateway. A fresh read-only check now returns HTTP 200 from the homepage, `/api/health` (`status: ready`), and `/releases`. An empty `{}` login-route probe without credentials returned HTTP 401, not 502; an authenticated sign-in was not attempted. The earlier 502 is not currently reproducible, and no production configuration was changed.
