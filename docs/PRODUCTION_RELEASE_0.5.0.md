@@ -222,3 +222,8 @@ This is a candidate pair, not a production release. The active Website download 
 - A later read-only check over fingerprint-pinned SSH found `Security__TotpEncryptionKey` present in the active API process and both `account_mfa` and `mfa_recovery_codes` present in PostgreSQL database `astatradon_accounts`. The earlier “absent” readiness entry above records the state before subsequent provisioning/migration and is superseded by this recheck. The secret value was not read or printed; no service, setting, or account data changed.
 - The local DPAPI-encrypted key backup exists and a same-profile encrypt/decrypt round-trip was recorded earlier. Because the blob is bound to the current Windows profile, an independent recovery path is still unverified; keep the MFA recovery gate open until that is addressed.
 - All five specifically approved legacy staging paths remain absent. Current site/API release targets are `site-20261205-case-manager-r2` and `api-20261205-device-revoke`. VPS root has approximately 101.6 MiB free, which is insufficient for the current 149 MiB Desktop candidate. No production files were deleted or published during this read-only check.
+
+## Desktop r27 Gateway visual review · 2026-12-05
+
+- The local r27 candidate rendered sign-in, registration, and recovery screens without visible clipping at 1920×1080, and displayed a confirmed platform connection. No account credentials were entered and no form was submitted.
+- Smaller window sizes, alternate DPI scales, keyboard-only navigation, and authenticated screens remain unverified. This check does not change candidate or production release status.
