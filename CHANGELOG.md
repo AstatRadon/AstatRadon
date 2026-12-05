@@ -1,3 +1,9 @@
+# 2026-12-05 · Full isolated verification and Website candidate r12
+
+- Full Release solution rebuild completed with 0 warnings and 0 errors. Desktop Smoke, ServerChecks, all 14 Website regression scripts, and syntax checks for all 23 packaged JavaScript files passed. The NuGet advisory scan found no vulnerable packages in the eight projects.
+- The full Community API/PostgreSQL suite passed against a fresh loopback-only UTF-8 test cluster with local Mailpit. The suite verified 16 admin-read, 26 admin-write, and 20 private-account route guards, MFA and Device Trust lifecycle, role/capability boundaries, ownership isolation, community/support, progression, privacy, uploads, and rate limiting. Post-run fixture counts for test accounts, Dispatch entries, and custom roles were zero; the API, database, and Mailpit listeners were stopped.
+- Website candidate `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r12-candidate.zip` · 148,471,123 bytes · SHA-256 `35E5C4E5BDD3C494CDBC8F933851832920A14A75E73EB3C426BA1692AF91FC29`. Its 12 chunks reconstruct Desktop r7 exactly: 149,021,447 bytes, SHA-256 `C558C79B0E20E7D8D40ED2C8ADC280EF33721834AC5500736BCC3F8136F5BE2C`. This is a local candidate; production release metadata remains mismatched and gated.
+- The isolated test database files remain at `A:\AstatRadon-artifacts\communityapi-isolated-20261205-0122` after the shell's recursive-cleanup safety gate rejected deletion. Its services are stopped; no production or personal database was used.
 # 2026-12-05 · Production release catalog safety gate · site hotfix r11
 
 - Published the homepage and Releases-page catalog checks to the main site. Downloads and local archive verification remain disabled unless API catalog and package metadata match by version, channel, size, and SHA-256.
