@@ -132,6 +132,7 @@ public sealed class MainWindow : Window
     {
         this.vm = vm; this.account = account; this.deviceTrustVault = deviceTrustVault; this.api = api;
         toastText = new TextBlock { Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap, MaxWidth = 410 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(toastText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         toast = new Border
         {
             Background = Brush(UiTokens.SurfaceRaised), BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1),
@@ -139,6 +140,7 @@ public sealed class MainWindow : Window
             VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 20, 46), Visibility = Visibility.Collapsed,
             IsHitTestVisible = false, Child = toastText
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toast, "Уведомление");
         Title = "AstatRadon";
         try { AppWindow.Resize(new SizeInt32(1440, 920)); } catch { }
         var root = new Grid { Background = Brush(UiTokens.Canvas), RequestedTheme = ElementTheme.Dark };

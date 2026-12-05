@@ -1,3 +1,10 @@
+# 2026-12-05 · Desktop toast accessibility · candidate r4
+
+- Added a polite UI Automation live region and accessible name to the Desktop async-error toast. The message remains transient and non-modal while the status line retains its text.
+- Release candidate build succeeded; Desktop Smoke, all 13 Website regression scripts, and ServerChecks passed.
+- Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r4-win-x64.zip` · 149,012,129 bytes · SHA-256 `8814754716E014DAB811F72055ADC6B8D100663C48C016C1061C9AB937F58848`. Website candidate: `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r4-candidate.zip` · SHA-256 `05A7E7EA12BAC912D96617097029BDB8EEAB92840FC8F9A10CD20E0B2C283CBD`; 12 chunks match the Desktop archive, 23 JavaScript files parse, and launcher `--inspect` exits 0 without changing local session data.
+- Production unchanged. Homepage, Workspace, and API health currently return HTTP 200; an empty login request returns expected HTTP 401. The screenshot's 502 was not reproducible. Live publication remains pending client-key availability for PuTTY/Pageant.
+
 ## 2026-12-05 · Desktop transient action feedback · candidate r3
 
 - Added a non-modal, six-second Desktop toast for asynchronous button failures while retaining the persistent status message. Added a smoke regression assertion.

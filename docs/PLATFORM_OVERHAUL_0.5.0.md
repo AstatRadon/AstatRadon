@@ -1,3 +1,10 @@
+# 2026-12-05 · Screen-reader announcements and paired candidate r4
+
+- Desktop action-error toast now has a polite UI Automation live region and an accessible name, so transient failures are announced to screen-reader users. The Desktop Smoke assertion checks this accessibility wiring.
+- Release candidate build succeeded; Desktop Smoke, all 13 Website regression scripts, and ServerChecks passed. The candidate contains 149,012,129 bytes and has SHA-256 `8814754716E014DAB811F72055ADC6B8D100663C48C016C1061C9AB937F58848`.
+- Paired Website candidate `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r4-candidate.zip` has SHA-256 `05A7E7EA12BAC912D96617097029BDB8EEAB92840FC8F9A10CD20E0B2C283CBD`. Its 12 declared download parts reconstruct the Desktop archive with exact size and SHA-256; all 23 JavaScript files pass `node --check`. Packaged launcher `--inspect` exited 0 and left local session data unchanged.
+- Read-only public checks returned HTTP 200 for `/`, `/workspace/`, and `/api/health`; an empty `{}` login request returned HTTP 401 as expected. The earlier screenshot's 502 was not reproducible during this check. Production was not changed; SSH publication still requires a client key loaded into PuTTY/Pageant.
+
 # 2026-12-05 · Desktop action feedback and candidate r3
 
 - Added a non-modal Desktop toast for asynchronous button failures, alongside the persistent status-line message. The toast auto-dismisses after six seconds; a smoke assertion guards its shared handler.

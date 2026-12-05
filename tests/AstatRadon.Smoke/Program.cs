@@ -461,9 +461,10 @@ Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison
 Check(mainWindowSource.Contains("private void ShowToast(string message, bool isError)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("toastTimer.Interval = TimeSpan.FromSeconds(6)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ShowToast(message, isError: true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetLiveSetting(toastText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("status.Text = message", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("private static async Task Run(Func<Task> action) { try { await action(); } catch { } }", StringComparison.Ordinal),
-    "Async button failures appear in the shared status line and a dismissing toast");
+    "Async button failures appear in the status line and accessible dismissing toast");
 Check(mainWindowSource.Contains("public const string Surface = \"#111218\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("public const string Success = \"#32D583\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("public const string AccentBright = \"#FF7040\"", StringComparison.Ordinal) &&
