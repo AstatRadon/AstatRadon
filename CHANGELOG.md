@@ -1,3 +1,8 @@
+# 2026-12-05 · Unconfigured Owner authorization matrix
+
+- Extended `scripts/Test-CommunityApi.ps1` to exercise the fake `Owner` role against every declared administrative endpoint. Each of the 16 reads and 26 writes returned HTTP 403; the profile exposed neither owner nor administrative capabilities. The fixture refuses to run this identity-spoof matrix if the isolated database contains a configured Owner account.
+- The complete Community API suite passed again on the dedicated loopback PostgreSQL 16.16 cluster. Post-run fixture counts were zero, and both test services were stopped. No Website behavior or production state changed.
+
 # 2026-12-05 · Full isolated Community API integration rerun
 
 - Corrected the refresh-expiry fixture in `scripts/Test-CommunityApi.ps1`: the API's startup cleanup may remove already-expired sessions before the endpoint probe. The test now accepts either a retained expired row or a row already swept, and still requires the expired credential to receive HTTP 401.

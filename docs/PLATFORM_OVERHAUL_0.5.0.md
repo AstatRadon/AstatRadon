@@ -1,3 +1,8 @@
+# 2026-12-05 · Configured-owner identity boundary
+
+- Expanded the API integration matrix to assign the fixture the `Owner` role without configuring it as the platform owner, then test all 42 administrative routes. All 16 reads and 26 writes returned HTTP 403, and its profile advertised no owner/admin capabilities. The test stops early if the isolated database already contains a configured Owner.
+- The complete Community API/PostgreSQL suite passed after this addition; post-run fixture tables were empty and the temporary API/PostgreSQL services were stopped. This verifies the unconfigured-owner denial matrix but does not close the broader per-permission role audit or production MFA-key recovery gate.
+
 # 2026-12-05 · Community API suite rerun
 
 - Repaired an integration-test race caused by normal startup cleanup of expired refresh sessions. Expired credentials must still receive HTTP 401 whether the expired row is retained for the endpoint probe or already swept.

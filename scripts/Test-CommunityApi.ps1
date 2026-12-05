@@ -183,6 +183,8 @@ $probe$;
     Write-Output 'PASS PostgreSQL rejects tier and XP mismatches'
     Invoke-Sql "INSERT INTO astatradon.news(title,summary,body,category,author) VALUES('Dispatch ownership fixture $suffix','Per-account read-state fixture','Test-only announcement body','Announcement','$fixtureId')"
     $dispatchFixtureId=Read-Sql "SELECT id FROM astatradon.news WHERE title='Dispatch ownership fixture $suffix' AND author='$fixtureId'"
+    $configuredOwnerCount=Read-Sql "SELECT count(*) FROM astatradon.accounts WHERE role='Owner' AND confirmed AND deleted_at IS NULL"
+    if($configuredOwnerCount -ne '0'){throw 'Owner-identity probes require an isolated database without a preconfigured Owner account.'}
     $base="https://localhost:$Port/"
     $api=Start-TestApi
     Invoke-Sql "INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$expiredRefreshAccessHash','hex'),decode('$expiredRefreshTokenHash','hex'),'$fixtureId',now()-interval '1 minute',now()-interval '1 minute',gen_random_uuid(),'Expired refresh test','127.0.0.1')"
@@ -317,6 +319,21 @@ $probe$;
         Assert-Status $memberDenied 403 "Member cannot perform administrative write: $($route.method) $($route.route)"
     }
     Write-Output "PASS Member role denied all $($adminWriteRoutes.Count) administrative write routes"
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Owner' WHERE id='$fixtureId'"
+    $unconfiguredOwnerProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
+    if($unconfiguredOwnerProfile.capabilities.isOwner -or $unconfiguredOwnerProfile.capabilities.canManagePlatform -or $unconfiguredOwnerProfile.capabilities.canManageRoles){throw 'An unconfigured Owner role received server-backed owner or administrative capabilities.'}
+    foreach($route in $adminReadRoutes){
+        $fakeOwnerDenied=Invoke-WebRequest ($base+$route) -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+        Assert-Status $fakeOwnerDenied 403 "Unconfigured Owner cannot read administrative route: $route"
+    }
+    foreach($route in $adminWriteRoutes){
+        $request=@{Uri=($base+$route.route);Method=$route.method;SkipCertificateCheck=$true;SkipHttpErrorCheck=$true;Headers=$headers}
+        if($route.method -ne 'Delete'){$request.ContentType='application/json';$request.Body=$route.body.Replace('"fixture"',('"'+$username+'"'))}
+        $fakeOwnerDenied=Invoke-WebRequest @request
+        Assert-Status $fakeOwnerDenied 403 "Unconfigured Owner cannot perform administrative write: $($route.method) $($route.route)"
+    }
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'"
+    Write-Output 'PASS unconfigured Owner role denied every administrative route and receives no elevated capability'
     $accountRoutes=@(
         @{method='Get';route='account/mfa/status'},
         @{method='Post';route='account/mfa/enroll'},
