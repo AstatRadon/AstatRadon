@@ -818,4 +818,5 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Rebuilt the portable Desktop package late on December 5 and verified the paired Website candidate on December 6. The Desktop archive is 149,048,753 bytes with SHA-256 `FF2393F7E3F7A38C6EA5FD9738F308358CA6319615F1C079CF16F295A88CF066`; the paired Website candidate is 148,507,143 bytes with SHA-256 `FB920E0F2E83422B993B50F75D40347CEBA322D6F900011469F7DD89CD301B35`.
 - Independently concatenated the 12 Website package chunks as a stream; the reconstructed hash matches the Desktop archive and the release manifest. Desktop Smoke passed and all 19 Website regression scripts passed.
+- A fresh fingerprint-pinned SSH check on December 6 confirmed the five approved staging-copy paths were absent. No production files were deleted.
 - These are local candidates only. Production remains on its current paired state; its release catalog/API mismatch and limited root-disk capacity still prevent publishing 0.5.0. No production file or data was changed.
