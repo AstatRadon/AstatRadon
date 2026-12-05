@@ -586,8 +586,13 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
       mainWindowSource.Contains("ui:overview-widgets", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ConfigureOverviewWidgetsAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("JsonSerializer.Serialize(selected)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("active-cases", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("recent-tools", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("favorite-tools", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetSettingAsync(\"arsenal:recent\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetSettingAsync(\"arsenal:favorites\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("visibleWidgets.Contains(\"news\")", StringComparison.Ordinal),
-    "Workspace dashboard uses server/local data and configurable, locally persisted widgets");
+    "Workspace dashboard uses server/local data and configurable, locally persisted widgets including active cases and Arsenal tools");
 Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Интеллектуальная платформа AstatRadon", StringComparison.Ordinal) &&
       mainWindowSource.Contains("LocalizeCardTitle(title)", StringComparison.Ordinal) &&

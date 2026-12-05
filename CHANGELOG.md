@@ -1260,3 +1260,8 @@
 
 - Reconciled the production API release catalog with the active public download manifest: `0.5.0 Beta` now points to the exact r10e Desktop archive currently served in 12 website parts (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). The older `0.4.83` entry remains available.
 - Verified `/api/releases` returns both entries and the new 0.5.0 hash/size. Newer Desktop r21 remains a local candidate; the VPS has only about 114 MiB free, below the archive size. No production files were deleted: all five approved staging paths were already absent.
+# 2026-12-05 · Workspace active cases and Arsenal widgets · r24
+
+- Extended the configurable Desktop Overview with active local cases and the existing Arsenal recent/favorites lists. Case titles/statuses and tool labels come from the local database/settings; hidden widgets are not fetched. Empty, disabled-history, and unavailable-storage states are explicit.
+- Desktop Smoke passed, including guards for both persisted Arsenal lists and active-case wiring. Desktop Release build succeeded with 0 warnings and 0 errors.
+- Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r24-workspace-widgets-win-x64.zip` (149,047,218 bytes; SHA-256 `2D906A58165B0D1CA47307B26099260800DA10394627B19335E8E7C35764FB29`). Paired website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-r24-workspace-widgets-candidate.zip` (SHA-256 `30C6A9A883D0A99E61CD4C6C1D437EDA9FDF6E3312BB8901201783910FD41E73`); contains 12 parts for the exact Desktop archive. Production still serves r10e; VPS capacity is below the new archive size.

@@ -91,6 +91,9 @@ public sealed class MainWindow : Window
     private static readonly (string Key, string Label)[] OverviewWidgets =
     [
         ("local-investigations", "Локальные расследования"),
+        ("active-cases", "Активные расследования"),
+        ("recent-tools", "Недавние инструменты"),
+        ("favorite-tools", "Избранные инструменты"),
         ("account", "Аккаунт"),
         ("rank", "ASTAT Rank и прогресс"),
         ("achievements", "Последние достижения"),
@@ -1468,14 +1471,36 @@ public sealed class MainWindow : Window
         actions.Children.Add(Button("Настроить виджеты", () => _ = ConfigureOverviewWidgetsAsync(visibleWidgets)));
         body.Children.Add(actions);
 
-        if (visibleWidgets.Contains("local-investigations"))
+        List<Note>? localNotes = null;
+        if (visibleWidgets.Contains("local-investigations") || visibleWidgets.Contains("active-cases"))
         {
             try
             {
-                var notes = await store.SearchNotesAsync();
-                Card("Локальные расследования", notes.Count == 0 ? "Кейсов и заметок пока нет." : $"Локальных записей: {notes.Count}. Их содержимое не синхронизируется с сервером.");
+                localNotes = await store.SearchNotesAsync();
             }
-            catch { Card("Локальные расследования", "Локальное хранилище сейчас недоступно."); }
+            catch { /* Local workspace widgets below show a clear unavailable state. */ }
+        }
+        if (visibleWidgets.Contains("local-investigations"))
+            Card("Локальные расследования", localNotes is null ? "Локальное хранилище сейчас недоступно." : localNotes.Count == 0 ? "Кейсов и заметок пока нет." : $"Локальных записей: {localNotes.Count}. Их содержимое не синхронизируется с сервером.");
+        if (visibleWidgets.Contains("active-cases"))
+        {
+            var activeCases = localNotes?.Where(note => note.Kind == "Case" && note.Status != "Closed").OrderByDescending(note => note.UpdatedAt).Take(3).ToArray();
+            Card("Активные расследования", activeCases is null ? "Локальное хранилище сейчас недоступно." : activeCases.Length == 0 ? "Активных кейсов пока нет." : string.Join("\n", activeCases.Select(note => $"{note.Title} · {note.Status switch { "Active" => "В работе", "On Hold" => "Приостановлен", _ => "Открыт" }}")));
+        }
+        if (visibleWidgets.Contains("recent-tools") || visibleWidgets.Contains("favorite-tools"))
+        {
+            List<string>? recentTools = null;
+            List<string>? favoriteTools = null;
+            try
+            {
+                recentTools = (await store.GetSettingAsync("arsenal:recent") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(5).Select(OverviewToolLabel).Where(label => label.Length > 0).ToList();
+                favoriteTools = (await store.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(OverviewToolLabel).Where(label => label.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).ToList();
+            }
+            catch { /* Preserve the rest of the Overview if local preferences cannot be read. */ }
+            if (visibleWidgets.Contains("recent-tools"))
+                Card("Недавние инструменты", recentTools is null ? "Локальные настройки Arsenal сейчас недоступны." : recentTools.Count == 0 ? "История запусков пуста или отключена в настройках." : string.Join("\n", recentTools));
+            if (visibleWidgets.Contains("favorite-tools"))
+                Card("Избранные инструменты", favoriteTools is null ? "Локальные настройки Arsenal сейчас недоступны." : favoriteTools.Count == 0 ? "Избранные инструменты пока не выбраны." : string.Join("\n", favoriteTools));
         }
 
         if (!vm.HasProfileAccount)
@@ -1531,6 +1556,12 @@ public sealed class MainWindow : Window
             return saved is null ? defaults : saved.Where(key => defaults.Contains(key)).ToHashSet(StringComparer.Ordinal);
         }
         catch { return defaults; }
+    }
+
+    private static string OverviewToolLabel(string key)
+    {
+        var separator = key.IndexOf("::", StringComparison.Ordinal);
+        return separator >= 0 && separator + 2 < key.Length ? key[(separator + 2)..].Trim() : "";
     }
 
     private async Task ConfigureOverviewWidgetsAsync(HashSet<string> current)

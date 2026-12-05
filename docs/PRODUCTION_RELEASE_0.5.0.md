@@ -176,3 +176,8 @@ Desktop settings search now indexes visible checkbox labels when their content i
 
 This is a candidate pair, not a production release. The active Website download and API catalog continue to describe the verified r10e Beta archive. The VPS has about 114 MiB free, less than the r22 archive size, so there is insufficient safe staging space for publication.
 
+## Workspace active cases and Arsenal widgets · 2026-12-05
+
+- Configurable Overview now includes active local case summaries plus the user's existing Arsenal history and favorites. Values come from the local SQLite store; remote account data is not used for these widgets. Default visibility remains enabled for all new widgets.
+- Desktop Smoke passed, and the Desktop Release build succeeded with 0 warnings/errors. Desktop r24 archive: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r24-workspace-widgets-win-x64.zip` (149,047,218 bytes; SHA-256 `2D906A58165B0D1CA47307B26099260800DA10394627B19335E8E7C35764FB29`). Paired website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-r24-workspace-widgets-candidate.zip` (SHA-256 `30C6A9A883D0A99E61CD4C6C1D437EDA9FDF6E3312BB8901201783910FD41E73`), 12 parts included.
+- Production was not changed. The public website manifest remains on r10e, and the VPS has 118,222,848 bytes free, less than the Desktop archive size. The five specifically approved staging paths remain absent; no other production data was removed.
