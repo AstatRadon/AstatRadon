@@ -315,3 +315,11 @@ API можно остановить командой `systemctl disable --now as
 - Website SHA-256: `28EC638B9A2598B88EB107E1FE0149808088280D37855C45CFF103090499B383`.
 - Server preparation ZIP SHA-256: `FA04B164A0645B72F81D860CE9105557421EE99BCB6FC0BE35775D72334EEE66`.
 - Локальные кандидаты; production не изменялся.
+
+## Workspace Case Manager · 2026-12-05
+
+- Активный сайт переключён на `/srv/astatradon/releases/site-20261205-case-manager-r1/root`; сохранён rollback symlink на `/srv/astatradon/releases/site-20261205-ctf-localization-r21/root`.
+- Изменены только `workspace/index.html`, `workspace/investigation-tools.js` и `workspace/investigation-tools-ui.js`. Старые версии этих трёх файлов и прежняя цель `current` сохранены в root-only снимке `/srv/astatradon/backups/site-case-manager-r1-20261205`; все четыре записи проверены через `sha256sum -c SHA256SUMS`.
+- Новый root создан hard-link-клоном прежнего релиза, поэтому занятое место увеличилось только на копии трёх файлов и снимок; старые файлы, архивы, API, БД и пользовательские данные не удалялись. `nginx -t` прошёл.
+- После переключения внешние HTTPS-проверки дали HTTP 200 для главной, Workspace, двух обновлённых JS-ресурсов, download manifest и `/api/health`; API вернул `ready`. HSTS и CSP присутствуют. Старый download manifest и Desktop r10e оставлены без изменений.
+- Website-кандидат: `artifacts/candidates/AstatRadon-Website-0.5.0-case-manager-r1-candidate.zip`, SHA-256 `D0DF91E24F2D1E3124286C39B5524A55FD76F7AC45B33AB95990ABE559554D3D`. Его 12 частей восстанавливают Desktop r27 (149,048,727 bytes; SHA-256 `D3CA6918169C03EB9BB80594A02097047A5962055B444DD1753EB98A64E42762`). На VPS после публикации осталось 106,648 KiB свободно.

@@ -82,7 +82,7 @@ async function main() {
   assert.match(ui, /экспорт локальной копии/i);
   assert.match(ui, /Объединить копию/);
   assert.match(ui, /svg\.setAttribute\('viewBox'/, 'Link Graph should render a vector graph');
-  assert.match(ui, /не зашифрованы/, 'backup export should disclose that JSON copies are unencrypted');
+  assert.match(ui, /локальные данные и JSON-резервные копии не зашифрованы/i, 'Workspace should disclose that local records and JSON copies are unencrypted');
   const workspace = fs.readFileSync(path.resolve(__dirname, '../src/workspace/workspace.js'), 'utf8');
   for (const name of ['Case Manager', 'Research Notes', 'Link Graph', 'Timeline Builder', 'Entity Manager']) assert.match(workspace, new RegExp(`\\['${name}',[^\\]]*,'Ready'\\]`), `${name} should be enabled in the catalog`);
   const serverWorkspaceRoot = path.resolve(__dirname, '../../../src/AstatRadon.Server/wwwroot/workspace');
