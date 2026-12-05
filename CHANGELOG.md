@@ -1,3 +1,10 @@
+# 2026-12-05 · Control Center localization and API asset parity
+
+- Localized support ticket categories, statuses, and priorities in the website Control Center while preserving API keys and submitted values.
+- Updated Server builds to embed the canonical Website Control Center script and Russian locale. Added a release-preparation sync step and deterministic gzip/Brotli regeneration with decompression/hash verification; Website regression checks now enforce parity across source, API static files, and compressed variants.
+- API Release build passed with 0 warnings and 0 errors; all 19 Website regression scripts and PowerShell parser checks passed. Built Website candidate `artifacts/AstatRadon-Website-0.5.0-support-status-l10n-r18-candidate.zip` (148,490,511 bytes; SHA-256 `972CB23BA9214F8BC505F601E3AF1F0CFDD5827BFCFEA92317B4E5429BA95B39`); its 12 package parts carry Desktop r16 exactly (149,033,813 bytes; SHA-256 `869F2324D4F5BE5F83D92E45CB8BCDC593793E87577AEF79CFF6CD10C478B86B`).
+- Website source and candidate are ready for review, but production was not changed. The live-release gates and SSH access requirement remain open.
+
 # 2026-12-05 · Support queue labels localized in Russian
 
 - Localized the Website Control Center's support ticket statuses and priorities (`Open`, `In Progress`, `Waiting for User`, `Resolved`, `Closed`, and priority levels) while preserving the original option values sent to the API.

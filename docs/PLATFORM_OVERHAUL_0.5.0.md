@@ -1,3 +1,10 @@
+# 2026-12-05 progress · Control Center locale and compressed-asset parity
+
+- Localized support ticket categories, statuses, and priorities in the website Control Center while preserving API values.
+- Server build and Server release preparation now synchronize the canonical Website Control Center script and Russian locale into API-served assets. Release preparation regenerates gzip/Brotli variants and verifies their decoded SHA-256; Website regression checks enforce all copies remain aligned.
+- Verification: API Release build passed with 0 warnings and 0 errors; all 19 Website regression scripts and PowerShell parser checks passed. Website r18 candidate SHA-256: `972CB23BA9214F8BC505F601E3AF1F0CFDD5827BFCFEA92317B4E5429BA95B39`; its 12 download parts reconstruct Desktop r16 byte-for-byte.
+- Production deployment, exhaustive auth/object-permission review, hardware TPM run, MFA recovery-key backup/restore, and final release acceptance remain open.
+
 # 2026-12-05 · Russian labels in the support queue
 
 - Added Russian display labels for all support ticket statuses and priorities in the dynamic Control Center dropdowns. The option values remain the exact API strings; regression coverage verifies that translation does not alter them.

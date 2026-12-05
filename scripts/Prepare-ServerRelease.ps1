@@ -20,6 +20,16 @@ $apiDestination=Join-Path $stage 'api'
 New-Item -ItemType Directory -Path $apiDestination | Out-Null
 Get-ChildItem -LiteralPath $apiSource -Force | Where-Object {$_.Extension -ne '.pdb'} | ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination $apiDestination -Recurse -Force}
 if(!(Test-Path -LiteralPath (Join-Path $apiDestination 'libSkiaSharp.so'))){throw 'Linux x64 API publish is missing the required SkiaSharp native decoder.'}
+# Keep the API-served Control Center and its Russian labels aligned with the canonical site source.
+$siteSource=Join-Path $root 'sites/astatradon/src'
+foreach($relativePath in @('control/control.js','localization/ru-RU.js')){
+    $sourcePath=Join-Path $siteSource $relativePath
+    $destinationPath=Join-Path $apiDestination $relativePath
+    if(!(Test-Path -LiteralPath $sourcePath -PathType Leaf)){throw "Canonical website asset is missing: $sourcePath"}
+    New-Item -ItemType Directory -Path (Split-Path $destinationPath) -Force | Out-Null
+    Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
+}
+& (Join-Path $PSScriptRoot 'Sync-ControlCenterCompression.ps1') -WwwRoot $apiDestination
 $siteDestination=Join-Path $stage 'site'
 Expand-Archive -LiteralPath $siteArchive -DestinationPath $siteDestination -Force
 New-Item -ItemType Directory -Path (Join-Path $stage 'nginx') | Out-Null

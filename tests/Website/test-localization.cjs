@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '../../sites/astatradon/src');
@@ -50,7 +51,9 @@ assert.equal(ticketStatusText.nodeValue, 'Ожидает ответа польз
 assert.equal(ticketStatusOption.value, 'Waiting for User', 'support ticket statuses must keep their API values after localization');
 for (const [status, russian] of Object.entries({
   Open: 'Открыт', 'In Progress': 'В работе', 'Waiting for User': 'Ожидает ответа пользователя',
-  Resolved: 'Решён', Closed: 'Закрыт', Low: 'Низкий', Normal: 'Обычный', High: 'Высокий', Urgent: 'Срочный'
+  Resolved: 'Решён', Closed: 'Закрыт', Low: 'Низкий', Normal: 'Обычный', High: 'Высокий', Urgent: 'Срочный',
+  Technical: 'Техническая проблема', Account: 'Аккаунт', Security: 'Безопасность',
+  Suggestion: 'Предложение', Report: 'Жалоба', Appeal: 'Апелляция'
 })) assert.equal(window.astatText(status), russian, `support status or priority ${status} should have a Russian label`);
 assert.equal(placeholder.attributes.placeholder, 'Имя пользователя');
 assert.equal(window.astatText('Alpha'), 'Альфа');
@@ -135,6 +138,28 @@ assert.match(homeClient, /stateLabels=\{ready:"Готов",api_required:"Тре�
 const workspaceClient = fs.readFileSync(path.join(root, 'workspace/workspace.js'), 'utf8');
 assert.match(workspaceClient, /window\.astatText\?\.\(n\.category\)\?\?n\.category/,
   'Workspace news should localize server-provided category labels');
+const controlClient = fs.readFileSync(path.join(root, 'control/control.js'), 'utf8');
+assert.match(controlClient, /const displaySupportLabel\s*=\s*\(value\)\s*=>\s*window\.astatText\?\.\(value\)\s*\?\?\s*value/,
+  'support queue uses the shared Russian label map');
+assert.match(controlClient, /category=displaySupportLabel\(ticket\.category\)/,
+  'server-provided support categories are localized in queue metadata');
+assert.match(controlClient, /element\('option','',displaySupportLabel\(v\)\);o\.value=v/,
+  'support status and priority labels are localized without changing API values');
+const apiRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot');
+for (const relativePath of ['control/control.js', 'localization/ru-RU.js']) {
+  assert.deepEqual(fs.readFileSync(path.join(apiRoot, relativePath)), fs.readFileSync(path.join(root, relativePath)),
+    `${relativePath} must match the canonical Website source embedded by the API`);
+}
+const apiControl = fs.readFileSync(path.join(apiRoot, 'control/control.js'));
+assert.deepEqual(zlib.gunzipSync(fs.readFileSync(path.join(apiRoot, 'control/control.js.gz'))), apiControl,
+  'gzip Control Center script must match the current API static asset');
+assert.deepEqual(zlib.brotliDecompressSync(fs.readFileSync(path.join(apiRoot, 'control/control.js.br'))), apiControl,
+  'Brotli Control Center script must match the current API static asset');
+const serverPrep = fs.readFileSync(path.resolve(__dirname, '../../scripts/Prepare-ServerRelease.ps1'), 'utf8');
+assert.match(serverPrep, /sites\/astatradon\/src/, 'server release preparation uses canonical Website assets');
+assert.match(serverPrep, /foreach\(\$relativePath in @\('control\/control\.js','localization\/ru-RU\.js'\)\)/,
+  'server release preparation copies the canonical Control Center script and locale into the API bundle');
+assert.match(serverPrep, /Sync-ControlCenterCompression\.ps1/, 'server release preparation regenerates compressed Control Center assets');
 const academyClient = fs.readFileSync(path.join(root, 'academy/academy.js'), 'utf8');
 assert.match(academyClient, /astatText\?\.\(c\.title\)/, 'CTF titles should be localized at render time');
 assert.match(academyClient, /ctfDifficultyLabels\[c\.difficulty\]/, 'CTF difficulty labels should be localized before rendering');
