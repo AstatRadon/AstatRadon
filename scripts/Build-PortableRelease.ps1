@@ -1,6 +1,21 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[string]$LauncherVersion='auth-root-20261129-01',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='')
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[ValidatePattern('^[A-Za-z0-9-]+$')][string]$LauncherVersion='',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
+$startupRoot=Join-Path $root 'artifacts/startup'
+$probeRoot=Join-Path $startupRoot 'probe'
+if(!(Test-Path -LiteralPath $probeRoot -PathType Container)){throw "Required startup probe directory is missing: $probeRoot"}
+if([string]::IsNullOrWhiteSpace($LauncherVersion)){
+    $launcherCandidate=Get-ChildItem -LiteralPath (Join-Path $startupRoot 'releases') -Directory -ErrorAction SilentlyContinue |
+        Where-Object { (Test-Path -LiteralPath (Join-Path $_.FullName 'AstatRadon.exe')) -and (Test-Path -LiteralPath (Join-Path $_.FullName 'AstatRadon.runtimeconfig.json')) } |
+        Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if($null -eq $launcherCandidate){throw 'No complete startup launcher release was found under artifacts/startup/releases.'}
+    $LauncherVersion=$launcherCandidate.Name
+    $launcher=$launcherCandidate.FullName
+} else {
+    $launcher=Join-Path $startupRoot "releases/$LauncherVersion"
+    if(!(Test-Path -LiteralPath $launcher -PathType Container)){throw "Requested startup launcher release is missing: $launcher"}
+    if(!(Test-Path -LiteralPath (Join-Path $launcher 'AstatRadon.exe')) -or !(Test-Path -LiteralPath (Join-Path $launcher 'AstatRadon.runtimeconfig.json'))){throw "Requested startup launcher release is incomplete: $launcher"}
+}
 $package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon"
 if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
 New-Item -ItemType Directory -Path $package -Force | Out-Null
@@ -9,10 +24,8 @@ New-Item -ItemType Directory -Path $desktopTarget -Force | Out-Null
 $assemblyVersion="$Version.0"
 dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 --self-contained true -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
 if($LASTEXITCODE){throw 'Native WinUI desktop publish failed.'}
-$startupRoot=Join-Path $root 'artifacts/startup'
 New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe') -Force | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $startupRoot 'probe') | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse
-$launcher=Join-Path $startupRoot "releases/$LauncherVersion"
+Get-ChildItem -LiteralPath $probeRoot | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse
 Get-ChildItem -LiteralPath $launcher -File | Where-Object Extension -ne '.pdb' | Copy-Item -Destination $package
 # Portable clients do not need diagnostic symbols. Keep them in the source/build
 # directories for local debugging, but do not distribute them in either component.

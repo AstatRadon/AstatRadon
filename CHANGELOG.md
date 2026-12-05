@@ -1,3 +1,9 @@
+# 2026-12-05 · Portable release launcher discovery
+
+- Fixed `Build-PortableRelease.ps1` defaulting to a removed launcher path. It now resolves the newest launcher directory containing both `AstatRadon.exe` and its runtime config before creating build output; callers can still select a specific launcher explicitly, which is validated before publishing.
+- PowerShell parsing and Desktop Smoke passed. A real portable build with no `LauncherVersion` selected `overhaul-20261205-r14-gateway-retry`; the packaged launcher hash matched its source. Desktop archive `artifacts/AstatRadon-0.5.0-overhaul-20261205-r18-dynamic-launcher-win-x64.zip` (149,034,024 bytes; SHA-256 `ef3885271e9c810ecca6429c9996d5ff18160caa46b8b1037448ba1dbada96f5`).
+- Paired Website candidate `artifacts/AstatRadon-Website-0.5.0-20261205-r18-dynamic-launcher-candidate.zip` (SHA-256 `bcbdc58deb605f4ea0420f1b0ee4372ccd67125116e20b3e1b87ee09424d26cb`) has 12 download parts that reconstruct the Desktop archive with its exact size and hash. It remains local; the VPS capacity and release-catalog gates are unchanged.
+
 # 2026-12-05 · Desktop responsive context pane
 
 - The Desktop shell now hides the 236-DIP context pane below 1280 effective pixels and restores it when the window grows. This gives the main workspace its width back on compact windows and high-DPI displays without changing the saved navigation preference.

@@ -1,3 +1,9 @@
+# 2026-12-05 · Portable release launcher discovery
+
+- Corrected the portable packager's stale default launcher name. With no explicit version, it selects the newest complete launcher directory; an explicitly requested release must exist and include both the executable and runtime config. Missing probe input is rejected before build output is created.
+- PowerShell parsing and Desktop Smoke passed. A full portable package run auto-selected r14 and the embedded launcher SHA-256 matched the source file. Desktop candidate SHA-256 `ef3885271e9c810ecca6429c9996d5ff18160caa46b8b1037448ba1dbada96f5`; paired Website candidate SHA-256 `bcbdc58deb605f4ea0420f1b0ee4372ccd67125116e20b3e1b87ee09424d26cb`. Reassembled all 12 Website chunks and verified their size/hash against the Desktop archive manifest.
+- The Website candidate remains local. Production release catalog reconciliation and VPS capacity remain open gates.
+
 # 2026-12-05 · Desktop responsive context pane
 
 - The Desktop shell now hides its 236-DIP context pane below 1280 effective pixels and restores it when resized wider. The change leaves the persisted navigation preference untouched.

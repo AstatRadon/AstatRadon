@@ -358,6 +358,11 @@ Check(launcherSource.Contains("localBackendAvailable", StringComparison.Ordinal)
       startupBuildSource.Contains("--self-contained true", StringComparison.Ordinal) &&
       !portableReleaseSource.Contains("-r linux-x64", StringComparison.Ordinal),
     "Portable Desktop ships self-contained runtimes, reports API health separately, and validates local package integrity offline");
+Check(portableReleaseSource.Contains("[string]$LauncherVersion=''", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("Sort-Object LastWriteTimeUtc -Descending", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("AstatRadon.runtimeconfig.json", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("No complete startup launcher release was found", StringComparison.Ordinal),
+    "Portable release packaging auto-selects the newest complete launcher and rejects missing or incomplete launcher inputs before publishing");
 Check(launcherGatewaySource.Contains("LoginHandoff.WriteAsync", StringComparison.Ordinal) &&
       shellSource.Contains("LoginHandoff.TakeAsync", StringComparison.Ordinal) &&
       handoffSource.Contains("ProtectedData.Protect", StringComparison.Ordinal) &&
