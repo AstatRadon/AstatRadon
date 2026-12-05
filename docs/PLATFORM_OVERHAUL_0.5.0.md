@@ -825,3 +825,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Opened the newly built r28 candidate and visually checked sign-in, registration, and password recovery at the captured 1920×1080 viewport. Each form remained centered and fully visible, the API connection status was confirmed, and registration displayed its initial password-strength guidance before entry. No credentials were entered and no form was submitted.
 - The captured app surface remained 1920×1080 after standard window-menu, keyboard-resize, and edge-drag attempts. Smaller-window and alternate-DPI behavior therefore remain unverified; this is a Gateway-only visual review, not overall release acceptance.
+
+## Community route authorization inventory · 2026-12-06
+
+- Extended `scripts/Test-CommunityApi.ps1` with anonymous 401 probes for all 33 authenticated Community feature endpoints and an explicit one-to-one classification check for all 68 routes declared by `CommunityEndpoints.cs` (admin, private account, authenticated feature, or public).
+- The complete Community API integration suite passed against the isolated loopback PostgreSQL cluster on 55439 and disposable Mailpit on 11025. All route classifications and anonymous-denial probes passed; generated account fixtures were cleaned. Test services were stopped and their listeners closed. Production was not used.
+- This closes the missing route-inventory and anonymous-access regression coverage for these declarations. It does not replace authenticated role/ownership testing of every route or independent production security review.

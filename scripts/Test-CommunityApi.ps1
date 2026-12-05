@@ -378,6 +378,50 @@ $probe$;
         @{method='Get';route='account/progression'},
         @{method='Get';route='account/progression/history'}
     )
+    $communityAuthRoutes=@(
+        @{method='Post';route='academy/quiz/check';body='{"courseId":"osint-fundamentals","answerIndex":1}'},
+        @{method='Get';route='forum/topics'},
+        @{method='Post';route='forum/topics';body='{"category":"General","title":"Authorization probe","body":"Authorization probe"}'},
+        @{method='Put';route='forum/topics/1';body='{"category":"General","title":"Authorization probe","body":"Authorization probe"}'},
+        @{method='Put';route='forum/topics/1/vote';body='{"helpful":true}'},
+        @{method='Get';route='forum/topics/1/posts'},
+        @{method='Post';route='forum/topics/1/posts';body='{"body":"Authorization probe"}'},
+        @{method='Put';route='forum/topics/1/posts/1';body='{"body":"Authorization probe"}'},
+        @{method='Put';route='forum/topics/1/subscription';body='{"subscribed":true}'},
+        @{method='Post';route='forum/topics/1/reports';body='{"reason":"Authorization probe"}'},
+        @{method='Get';route='community/channels'},
+        @{method='Get';route='community/channels/general/messages'},
+        @{method='Get';route='community/channels/general/events'},
+        @{method='Post';route='community/channels/general/messages';body='{"body":"Authorization probe"}'},
+        @{method='Put';route='community/messages/1';body='{"body":"Authorization probe"}'},
+        @{method='Delete';route='community/messages/1'},
+        @{method='Post';route='community/messages/1/pin';body='{"pinned":true}'},
+        @{method='Post';route='community/messages/1/reactions';body='{"emoji":"👍"}'},
+        @{method='Post';route='community/messages/1/reports';body='{"reason":"Authorization probe"}'},
+        @{method='Get';route='community/search?q=authorization'},
+        @{method='Get';route='dispatch'},
+        @{method='Post';route='dispatch/1/read'},
+        @{method='Get';route='support/tickets'},
+        @{method='Post';route='support/tickets';body='{"category":"Technical","subject":"Authorization probe","body":"Authorization probe"}'},
+        @{method='Get';route='support/tickets/1/messages'},
+        @{method='Post';route='support/tickets/1/messages';body='{"body":"Authorization probe"}'},
+        @{method='Post';route='support/tickets/1/reopen'},
+        @{method='Put';route='support/tickets/1/rating';body='{"rating":5}'},
+        @{method='Post';route='support/tickets/1/attachments';body='{"fileName":"probe.txt","contentBase64":"cHJvYmU="}'},
+        @{method='Get';route='support/tickets/1/attachments/1'},
+        @{method='Get';route='rank/leaderboard'},
+        @{method='Post';route='academy/ctf/submit';body='{"challengeId":"lab-base64-warmup","answer":"ASTAT{offline_lab}"}'},
+        @{method='Post';route='academy/complete';body='{"courseId":"osint-fundamentals","answerIndex":1}'}
+    )
+    $communityPublicRoutes=@(
+        @{method='Get';route='achievements/catalog'},
+        @{method='Get';route='academy/catalog'},
+        @{method='Get';route='releases'},
+        @{method='Get';route='roadmap/items'},
+        @{method='Get';route='status/incidents'},
+        @{method='Get';route='profiles/authorization-probe'},
+        @{method='Get';route='dispatch/public'}
+    )
     $declaredAccountRouteCount=0
     foreach($sourceFile in @('src/AstatRadon.Server/Program.cs','src/AstatRadon.Server/CommunityEndpoints.cs')){
         $source=Get-Content -Raw (Join-Path $root $sourceFile)
@@ -391,6 +435,39 @@ $probe$;
         Assert-Status $response 401 "Private account route requires an active session: $($route.method) $($route.route)"
     }
     Write-Output "PASS all $($accountRoutes.Count) private account routes require an active session"
+    foreach($route in $communityAuthRoutes){
+        $request=@{Uri=($base+$route.route);Method=$route.method;SkipCertificateCheck=$true;SkipHttpErrorCheck=$true}
+        if($route.ContainsKey('body')){$request.ContentType='application/json';$request.Body=$route.body}
+        $response=Invoke-WebRequest @request
+        Assert-Status $response 401 "Unauthenticated community route is denied: $($route.method) $($route.route)"
+    }
+    Write-Output "PASS all $($communityAuthRoutes.Count) authenticated Community feature routes reject anonymous requests"
+    $communityProbes=[System.Collections.Generic.List[object]]::new()
+    foreach($route in $adminReadRoutes){$communityProbes.Add([pscustomobject]@{Method='Get';Path='/'+(($route -split '\?',2)[0].Trim('/'))})}
+    foreach($route in $adminWriteRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
+    foreach($route in $accountRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
+    foreach($route in $communityAuthRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
+    foreach($route in $communityPublicRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
+    $communitySource=Get-Content -Raw (Join-Path $root 'src/AstatRadon.Server/CommunityEndpoints.cs')
+    $communityDeclarations=[regex]::Matches($communitySource,'app\.Map(Get|Post|Put|Patch|Delete)\("([^\"]+)"')
+    foreach($declaration in $communityDeclarations){
+        $parts=[System.Collections.Generic.List[string]]::new()
+        foreach($part in $declaration.Groups[2].Value.Trim('/').Split('/')){
+            if($part -match '^\{[^}:]+:long\}$'){$parts.Add('\d+')}
+            elseif($part -match '^\{[^}:]+:guid\}$'){$parts.Add('[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')}
+            elseif($part -match '^\{[^}]+\}$'){$parts.Add('[^/]+')}
+            else{$parts.Add([regex]::Escape($part))}
+        }
+        $pattern='^/'+($parts -join '/')+'$'
+        $matchingProbeIndexes=[System.Collections.Generic.List[int]]::new()
+        for($index=0;$index -lt $communityProbes.Count;$index++){
+            if($communityProbes[$index].Method -ieq $declaration.Groups[1].Value -and $communityProbes[$index].Path -match $pattern){$matchingProbeIndexes.Add($index)}
+        }
+        if($matchingProbeIndexes.Count -ne 1){throw "Community route $($declaration.Groups[1].Value) $($declaration.Groups[2].Value) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
+        $communityProbes.RemoveAt($matchingProbeIndexes[0])
+    }
+    if($communityDeclarations.Count -ne 68){throw "Community endpoint inventory changed to $($communityDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
+    Write-Output "PASS all $($communityDeclarations.Count) Community endpoints have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'
     $oversizedHandler=[System.Net.Http.HttpClientHandler]::new()
     $oversizedHandler.ServerCertificateCustomValidationCallback=[System.Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator

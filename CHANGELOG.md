@@ -1,3 +1,8 @@
+# 2026-12-06 · Community API authorization inventory
+
+- Added anonymous-denial checks for 33 authenticated Community feature routes and a one-to-one access classification assertion for all 68 Community endpoint declarations.
+- The full isolated Community API/PostgreSQL integration suite passed. Generated fixtures were cleaned and local test services were stopped; production was not used.
+
 # 2026-12-05 · Website test guard maintenance
 
 - Changed the Arsenal/Workspace Website regression check to require a non-empty cache-busting query version instead of one historical tag.

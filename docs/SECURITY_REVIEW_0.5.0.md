@@ -2,6 +2,12 @@
 
 Date: 2026-12-01. This records a source-level spot check, not a complete security audit or production assessment.
 
+## 2026-12-06 · Community route inventory and anonymous denial
+
+- Added 33 unauthenticated probes for authenticated Community feature routes and a one-to-one method/path classification assertion covering all 68 declarations in `CommunityEndpoints.cs`.
+- The full isolated Community API/PostgreSQL suite passed, including all 33 new 401 checks and the 68-route inventory assertion. Generated fixtures were cleaned, and the loopback test services were stopped. Production was not used.
+- This verifies anonymous denial and route classification. It does not prove each route's authenticated role, ownership, or object-level authorization behavior.
+
 ## 2026-12-05 · Email lifecycle integration coverage
 
 - The isolated email integration now exercises the real registration, email confirmation, login/logout, password reset and post-reset session revocation routes using a randomly named QA account and loopback Mailpit. Invalid/replayed confirmation and reset tokens are denied; the old password is denied and the newly set password succeeds.
