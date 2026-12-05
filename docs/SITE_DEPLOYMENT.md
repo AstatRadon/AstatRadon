@@ -1,3 +1,11 @@
+## Mobile workspace navigation · 2026-12-05
+
+- Fixed the landing-page workspace demo at narrow widths: its seven navigation buttons now remain visible in a two-column grid. Added a version query to `style.css` so browsers do not keep applying the previously cached mobile rule.
+- Published immutable release `/srv/astatradon/releases/site-20261205-mobile-workspace-nav-r2/root`; `/srv/astatradon/current` resolves there. Rollback links preserve both the prior r1 release and the original `case-manager-r2` release.
+- Root-only recovery snapshots: CSS before r1 at `/srv/astatradon/backups/site-mobile-workspace-nav-r1-20261205`; HTML before r2 at `/srv/astatradon/backups/site-mobile-workspace-nav-index-r1-20261205`. Both `SHA256SUMS` manifests verified before switching.
+- The new stylesheet SHA-256 is `3ad9ecb28fabb8f1e37bcbddcc554843000773eaca7cf44a15441bc72be171c0`; the published CSS URL returned the same hash. Homepage returned 200, `/api/health` returned `ready`, and `nginx -t` passed.
+- At 375 CSS pixels, visual verification showed all seven demo buttons with nonzero bounds and no horizontal document overflow (`scrollWidth = 375`). The full Website script suite passed (19 scripts).
+
 ## Локальный кандидат 0.4.82 · 2026-11-30
 
 - Запросы DNS, RIPE IP/ASN и RDAP из Desktop, Website Tools и браузерного Workspace переведены на JSON POST без значений поиска в URL. Backend ограничивает тело поиска 4 КиБ, сохраняет проверку и кеш; GET оставлен для старых клиентов. Встроенный `/auth/` и `/account/` route candidate остаётся только в локальной подготовке.
