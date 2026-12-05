@@ -1,7 +1,8 @@
 # 2026-12-05 · Desktop security notification preference
 
 - Added a persistent Desktop setting for the automatic 30-second refresh of the unread login counter. Disabling it stops background polling and clears the displayed count; users can still open and review login history manually. Failed preference saves restore the prior control state.
-- Desktop-only source change; the public Website and production services were not changed.
+- Rebuilt the paired portable 0.5.0 Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r13-notifications-win-x64.zip` (149,025,816 bytes; SHA-256 `2C1573DD3EF3C24371AAAA4B485B5F9091D1F360C78BC0E4980380629658B5A6`). Refreshed the Website candidate at `artifacts/AstatRadon-Website-0.5.0-r13-notifications-candidate.zip` (SHA-256 `2778A108F891DFEB52D518330CBCFCA09B496BD76D360903787B55065DFE529D`); its 12 download chunks reconstruct the Desktop archive with the exact size and hash.
+- Release build passed with 0 warnings and 0 errors; Desktop Smoke passed, as did all 18 Website regression scripts and syntax checks for 23 JavaScript files. The Website source did not change. Production homepage and Workspace returned HTTP 200, API health reported `ready`, and an empty login probe returned the expected 401. The screenshot's 502 was not reproducible; production was not changed because the release catalog and package metadata still disagree.
 
 # 2026-12-05 · Email-account lifecycle integration coverage
 
