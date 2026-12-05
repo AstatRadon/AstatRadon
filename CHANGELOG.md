@@ -1,3 +1,9 @@
+# 2026-12-05 · Production release catalog safety gate · site hotfix r11
+
+- Published the homepage and Releases-page catalog checks to the main site. Downloads and local archive verification remain disabled unless API catalog and package metadata match by version, channel, size, and SHA-256.
+- Published with an immutable site-release clone and atomic symlink switch. The prior active release and its SHA-256 recovery manifest still verify; API files, release metadata, database, and Nginx configuration were not changed.
+- Live checks: homepage, Releases, their JavaScript/CSS, package manifest, release API, and API health return HTTP 200; Nginx, API, and PostgreSQL are active. An empty `{}` login request returns the expected HTTP 401; the screenshot's HTTP 502 was not reproducible during the check.
+- Production metadata remains mismatched (`/releases` reports 0.4.83; `/download/release.json` reports 0.5.0), so the disabled download is the expected fail-closed state. All 14 Website regression scripts pass.
 # 2026-12-05 · Website release catalog safety gate · candidate r10
 
 - The homepage download button now starts disabled and requires a fresh match between `/releases` and `/download/release.json` by version, channel, archive size, and SHA-256; a failed check keeps it disabled. The Releases page applies the same checks to each listed release, enabling download and file verification only for a matching version. Status is accessible to screen readers.
