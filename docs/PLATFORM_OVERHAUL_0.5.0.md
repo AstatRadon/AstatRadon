@@ -761,6 +761,7 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - The public `academy/ctf.json` now exposes five challenge cards, matching the API's existing five server-verified challenge IDs. The two missing challenges were not submitted to the API until included in the live catalog; no API or user records changed.
 - Deployed atomically with verified root-only backup `/srv/astatradon/backups/academy-ctf-r1-20261205`; remote backup checksum passed. Public HTTPS returned HTTP 200 with all five IDs; API health returned `ready`.
 - Targeted `test-ctf-five-tiers.cjs` passed. Website suite result: 18/19; one unrelated pre-existing stale cache-key expectation in `test-arsenal-help.cjs` remains open.
+- A no-credentials POST to the live `/academy/ctf/submit` endpoint returned HTTP 401, confirming that the production route exists and enforces authentication; the request created no progress.
 
 ### Follow-up verification · 2026-12-05
 
