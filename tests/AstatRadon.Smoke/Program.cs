@@ -283,6 +283,13 @@ Check(HealthDisplayText.Component("Email Service") == "Почтовая служ
       mainWindowSource.Contains("HealthDisplayText.Component(name)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("HealthDisplayText.Status(state)", StringComparison.Ordinal),
     "Desktop System Status translates known health labels and preserves unknown API values");
+Check(RoadmapDisplayText.Status("In Development") == "В разработке" &&
+      RoadmapDisplayText.Status("future-status") == "future-status" &&
+      RoadmapDisplayText.Priority("High") == "Высокий" &&
+      RoadmapDisplayText.Priority("future-priority") == "future-priority" &&
+      mainWindowSource.Contains("RoadmapDisplayText.Status(status)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoadmapDisplayText.Priority(priority)", StringComparison.Ordinal),
+    "Desktop Roadmap translates known workflow values while preserving backend keys and future values");
 Check(CommunityDisplayText.NewsCategory("Security Advisory") == "Предупреждение безопасности" &&
       CommunityDisplayText.NewsCategoryValue("Новые инструменты") == "New Tools" &&
       CommunityDisplayText.ForumCategory("Digital Forensics") == "Цифровая криминалистика" &&
