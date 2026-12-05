@@ -2,6 +2,10 @@
 $ErrorActionPreference='Stop'
 $rows=foreach($part in 'desktop','server'){
     $base=Join-Path $Root "artifacts/owner-profile/$part"
+    if(!(Test-Path -LiteralPath $base -PathType Container)){
+        if($part -eq 'desktop'){throw "Required startup component directory is missing: $base"}
+        continue
+    }
     foreach($f in Get-ChildItem -LiteralPath $base -File -Recurse){
         if ($f.Extension -in '.pdb','.md','.txt') {continue}
         $rel=$f.FullName.Substring($base.Length+1)

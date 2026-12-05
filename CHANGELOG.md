@@ -1,3 +1,8 @@
+# 2026-12-05 · Startup manifest handles optional Server output
+
+- `Build-StartupManifest.ps1` now skips an absent optional Server staging directory, while failing early with a clear message if required Desktop output is missing. Added `tests/Test-StartupManifest.ps1` for both cases.
+- The targeted test passed, including expected rejection of missing Desktop output; `Build-Startup.ps1 -Inspect` then completed successfully. This is a local build-tool improvement and does not change Website source or production services.
+
 # 2026-12-05 · Gateway retry after transient sign-in failures
 
 - The Gateway now retains the entered password when sign-in fails due to a network error, timeout, HTTP 408, or HTTP 5xx, so the user can retry after temporary API errors such as the reported HTTP 502. It always clears the one-time TOTP code; rejected credentials and other failures still clear the password.

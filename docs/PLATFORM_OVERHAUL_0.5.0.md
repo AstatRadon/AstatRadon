@@ -1,3 +1,8 @@
+# 2026-12-05 · Optional Server staging in startup manifest build
+
+- Updated `scripts/Build-StartupManifest.ps1` to omit the Server component when its staging directory is absent, while requiring the Desktop directory and reporting a clear failure if it is missing. Added `tests/Test-StartupManifest.ps1` to cover both conditions.
+- The targeted test passed; `scripts/Build-Startup.ps1 -VersionName overhaul-20261205-r14-gateway-retry -Inspect` also completed successfully. No Website source or production services changed.
+
 # 2026-12-05 · Gateway transient sign-in retry
 
 - Changed the Gateway sign-in error path to retain the password only for transient transport errors, timeouts, HTTP 408, and HTTP 5xx. TOTP input is cleared on every failed attempt, while authentication and other non-transient errors clear the password. Added a Desktop Smoke source guard for these conditions.
