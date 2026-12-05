@@ -186,8 +186,9 @@ try {
         @{method='Post';route="account/admin/achievements/$fixtureId";body='{"code":"bug_hunter","reason":"authorization probe"}'}
     )
     $declaredAdminRouteCount=0
-    foreach($sourceFile in @('src/AstatRadon.Server/Program.cs','src/AstatRadon.Server/CommunityEndpoints.cs')){
-        $source=Get-Content -Raw (Join-Path $root $sourceFile)
+    $serverSourceFiles=Get-ChildItem (Join-Path $root 'src/AstatRadon.Server') -Filter '*.cs' -File -Recurse
+    foreach($sourceFile in $serverSourceFiles){
+        $source=Get-Content -Raw $sourceFile.FullName
         $declaredAdminRouteCount += [regex]::Matches($source,'app\.Map(?:Get|Post|Put|Delete|Patch)\("/account/admin/').Count
     }
     if($declaredAdminRouteCount -ne ($adminReadRoutes.Count+$adminWriteRoutes.Count)){throw "Administrative route authorization matrix is incomplete: source declares $declaredAdminRouteCount routes; tests cover $($adminReadRoutes.Count+$adminWriteRoutes.Count)."}
