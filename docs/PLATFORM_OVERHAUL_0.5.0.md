@@ -1,7 +1,8 @@
 # 2026-12-05 · Sign-in 502 recheck
 
-- The supplied screenshot showed a transient HTTP 502 during sign-in. A read-only follow-up currently returns HTTP 200 from the home page, `/api/health` (`status: ready`), and `/releases`. No login POST, credential use, or production mutation was performed.
+- The supplied screenshot showed an HTTP 502 during sign-in. A read-only follow-up currently returns HTTP 200 from the home page, `/api/health` (`status: ready`), and `/releases`. An empty `{}` login-route probe without credentials returned HTTP 401; authenticated sign-in was not attempted, and no production configuration was changed.
 - The API release catalog is still `0.4.83 Beta`; the website package metadata targets 0.5.0, so website download controls remain correctly disabled pending reconciliation.
+- The five exact staging-directory names the owner previously authorized for removal are absent from the VPS filesystem. API, Nginx, and PostgreSQL are active; no deletion was performed.
 
 # 2026-12-05 · Candidate r12 and full isolated verification
 

@@ -1,7 +1,8 @@
 # 2026-12-05 · Production API availability recheck
 
-- The sign-in screenshot showed an HTTP 502 from the API gateway. A fresh read-only check now returns HTTP 200 from the homepage, `/api/health` (`status: ready`), and `/releases`; the earlier 502 is not currently reproducible. No sign-in attempt or production change was made.
+- The sign-in screenshot showed an HTTP 502 from the API gateway. A fresh read-only check now returns HTTP 200 from the homepage, `/api/health` (`status: ready`), and `/releases`. An empty `{}` login-route probe without credentials returned HTTP 401, not 502; an authenticated sign-in was not attempted. The earlier 502 is not currently reproducible, and no production configuration was changed.
 - The production release catalog still advertises `0.4.83 Beta`; the public 0.5.0 package remains gated until catalog metadata is reconciled.
+- Rechecked the previously authorized cleanup targets on the VPS: all five exact staging directory names are absent, while the API, Nginx, and PostgreSQL services are active. No directories were removed.
 
 # 2026-12-05 · Full isolated verification and Website candidate r12
 
