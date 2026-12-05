@@ -80,8 +80,15 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		{
 			return;
 		}
-		using (await PostAsync("auth/logout", new TokenRequest(session.RefreshToken), ct))
+		try
 		{
+			using (await PostAsync("auth/logout", new TokenRequest(session.RefreshToken), ct))
+			{
+			}
+		}
+		finally
+		{
+			// A failed network request must not keep credentials usable in this process.
 			Session = null;
 		}
 	}

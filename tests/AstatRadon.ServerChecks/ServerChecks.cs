@@ -131,6 +131,24 @@ internal static class ServerChecks
         if (challengeClient.Session is not null) throw new InvalidOperationException("MFA challenge unexpectedly created a client session");
         Console.WriteLine("PASS API client exposes MFA login challenge and stays signed out");
 
+        using var logoutHttp = new HttpClient(new StaticResponseHandler(
+            new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            {
+                Content = new StringContent("API unavailable")
+            }));
+        var logoutClient = new AccountClient(logoutHttp);
+        logoutClient.Configure("https://localhost/");
+        logoutClient.Restore(new SessionResponse("access-token", "refresh-token", DateTimeOffset.UtcNow.AddMinutes(5)));
+        try
+        {
+            await logoutClient.LogoutAsync();
+            throw new InvalidOperationException("Unavailable logout endpoint was treated as successful server revocation");
+        }
+        catch (AccountApiException error) when (error.StatusCode == HttpStatusCode.ServiceUnavailable) { }
+        if (logoutClient.Session is not null)
+            throw new InvalidOperationException("Failed server logout retained local session credentials");
+        Console.WriteLine("PASS failed server logout clears local credentials while surfacing API unavailability");
+
         foreach (var (status, expectedMessage) in new[]
         {
             (HttpStatusCode.BadGateway, "Шлюз не получил корректный ответ от API"),

@@ -404,6 +404,19 @@ Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("vm.LogoutCommand.ExecuteAsync(null)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("accountIdentity.IsEnabled = vm.HasProfileAccount", StringComparison.Ordinal),
     "Desktop account menu exposes profile, security, login history, and server-backed sign-out only when signed in");
+var logoutMethodStart = shellSource.IndexOf("private Task LogoutAsync()", StringComparison.Ordinal);
+var logoutMethodEnd = shellSource.IndexOf("private Task GenerateAsync()", logoutMethodStart, StringComparison.Ordinal);
+var logoutMethod = logoutMethodStart >= 0 && logoutMethodEnd > logoutMethodStart
+    ? shellSource[logoutMethodStart..logoutMethodEnd]
+    : "";
+Check(logoutMethod.Contains("finally", StringComparison.Ordinal) &&
+      logoutMethod.Contains("account.Restore(null)", StringComparison.Ordinal) &&
+      logoutMethod.Contains("await vault.SaveAsync(null)", StringComparison.Ordinal) &&
+      logoutMethod.Contains("HasProfileAccount = false", StringComparison.Ordinal) &&
+      logoutMethod.Contains("CanManageRoles = false", StringComparison.Ordinal) &&
+      logoutMethod.Contains("ModerationWarnings.Clear()", StringComparison.Ordinal) &&
+      logoutMethod.Contains("сервер не подтвердил отзыв сессии", StringComparison.Ordinal),
+    "Desktop logout clears local credentials and user-scoped state even when server revocation fails");
 Check(mainWindowSource.Contains("BuildAdminOverviewAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("BuildAdminUsersAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("BuildAdminRolesAsync", StringComparison.Ordinal) &&

@@ -1,5 +1,9 @@
 # 2026-12-05 · Desktop navigation taxonomy and paired release candidates
 
+- Fixed Desktop sign-out so local credentials, the remembered-session vault entry, profile identity, server-derived capabilities, and user-scoped moderation/session state are cleared even when the API cannot confirm remote revocation. The client now always drops its in-process session in `finally`, while the UI reports that server revocation must be checked separately. ServerChecks simulate HTTP 503; Desktop Smoke guards cleanup; both suites passed. Full Release build passed with 0 warnings/errors.
+- Refreshed Desktop candidate r10: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r10-win-x64.zip`, 149,021,882 bytes, SHA-256 `2A2857B9424B5B8D95A2B30EF5E50A5B4F62888944339CC4BC07280921F030A5`. Paired Website candidate `artifacts/AstatRadon-Website-0.5.0-r10-logout-candidate.zip`, SHA-256 `9A6946B6A5EC1104C08A8BCD3801A461E4FA1354A8E556295E6209C0CBCCAC35`; its 12 package parts reproduce the Desktop size and hash, and the packaged launcher `--inspect` exits 0. Production catalog mismatch remains, so candidates were not published.
+
+
 - Localized the Desktop Roadmap's API-provided status and priority labels through a dedicated Core display mapper; backend keys and unknown future values pass through unchanged. Desktop Smoke passed with the mapping assertions, and the full Release solution build completed with 0 warnings and 0 errors.
 - Built Desktop candidate r9: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r9-win-x64.zip`, 149,021,712 bytes, SHA-256 `F260BF48960300F92D2872AF7264D6D31D81FE5784B699B127804101736E46BF`. Built the paired Website candidate `artifacts/AstatRadon-Website-0.5.0-r9-roadmap-candidate.zip`, SHA-256 `F41790C82A45D0C2C1F9882429EE04F6605525271E8D672E76D734CE1C12B103`; its 12 download parts independently reproduce the Desktop archive's declared size and SHA-256. The live API still has no 0.5.0 release record, so this candidate was not published.
 

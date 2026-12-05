@@ -2001,21 +2001,40 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		return AccountAction(async () =>
 		{
-			await account.LogoutAsync();
-			await vault.SaveAsync(null);
-			CanManageRoles = false;
-			CanManageProfessionalStatuses = false;
-			CanManageSupport = false;
-			CanModerateCommunity = false;
-			CanManageUsers = false;
-			CanViewAuditLogs = false;
-			IsOwner = false;
-			HasProfileAccount = false;
-			ProfileAccountId = null;
-			AccountPlan = "";
-			ProfileAvatar = null;
-			AdminUsers.Clear();
-			ProfileText = "Вы вышли из аккаунта.";
+			try
+			{
+				await account.LogoutAsync();
+			}
+			catch (Exception ex)
+			{
+				throw new InvalidOperationException("Локальный выход выполнен, но сервер не подтвердил отзыв сессии. Проверьте активные сессии на сайте.", ex);
+			}
+			finally
+			{
+				account.Restore(null);
+				await vault.SaveAsync(null);
+				CanManageRoles = false;
+				CanManageProfessionalStatuses = false;
+				CanManageSupport = false;
+				CanModerateCommunity = false;
+				CanManageUsers = false;
+				CanViewAuditLogs = false;
+				IsOwner = false;
+				HasProfileAccount = false;
+				ProfileAccountId = null;
+				AccountPlan = "";
+				UserName = "";
+				Email = "";
+				ProfileRoleName = "";
+				ProfileRoleBrush = RoleOption.CreateBrush("#94A3B8");
+				ProfileAvatar = null;
+				IsMuted = false;
+				ModerationWarnings.Clear();
+				AdminUsers.Clear();
+				Sessions.Clear();
+				SelectedSession = null;
+				ProfileText = "Вы вышли из аккаунта на этом устройстве.";
+			}
 		}, "Сессия отозвана на сервере.");
 	}
 	private Task GenerateAsync()
