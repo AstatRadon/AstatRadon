@@ -21,7 +21,7 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 
 ## Production MFA configuration check
 
-- On 2026-12-01, a read-only check of the active production service process confirmed `Security__TotpEncryptionKey` is absent. The check reported only presence/length/validity metadata and did not reveal any secret material. Production MFA operations consequently remain fail-closed. Provisioning, backup, and restoration verification are still release gates; no production setting was changed.
+- On 2026-12-05, a read-only check of `/proc/<API-pid>/environ` confirmed `Security__TotpEncryptionKey` is absent without printing environment values. `/etc/astatradon/api.env` is root-owned mode 600. PostgreSQL catalog inspection confirmed the deployed 0.4.83 database has neither `astatradon.account_mfa` nor `astatradon.mfa_recovery_codes`; no production MFA enrollment can be stranded in those tables. No configuration, service, or account data changed. The 0.5.0 API's MFA operations remain fail-closed without the key; provisioning, independent backup/restore verification, and release-time enablement remain open gates.
 
 ## Latest isolated integration run
 

@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 Beta candidate
 
+## Production MFA readiness recheck · 2026-12-05
+
+- Read-only runtime inspection confirmed the active API process has no `Security__TotpEncryptionKey`; `/etc/astatradon/api.env` remains root-owned with mode 600. The key value was not read or printed.
+- PostgreSQL catalog checks found `astatradon.account_mfa` and `astatradon.mfa_recovery_codes` do not exist on the deployed 0.4.83 backend. No existing production MFA enrollment is stored in this schema. API, Nginx, and PostgreSQL are active; no setting, service, or account data was changed.
+- Provisioning the 32-byte key and verifying an independent backup/restore remain required before deploying the 0.5.0 API or enabling MFA.
+
 ## Main website localization update · 2026-12-05
 
 - Published homepage news category, roadmap metadata, provider-state, and Workspace news category localization in immutable site release `/srv/astatradon/releases/site-20261205-home-localization-r1/root`.
