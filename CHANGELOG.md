@@ -1123,4 +1123,11 @@
 - The additive migration and endpoint were covered by the full isolated Community API/PostgreSQL suite, including anonymous denial, status/range validation, cross-account isolation, update, and persistence. The suite completed successfully against PostgreSQL 16.16 on loopback; the archive SHA-256 matched EDB's published checksum. Full Release build, Desktop Smoke, ServerChecks, all Website regression scripts, JavaScript syntax checks, PowerShell parsing, and `git diff --check` pass.
 - Candidate source only. The live API does not expose the related support routes and release catalog metadata remains inconsistent, so production Website/API were not changed.
 
+## 2026-12-05 · Support rating paired release candidates
+
+- Built a versioned Desktop candidate from the rating-enabled source: `artifacts/candidates/AstatRadon-0.5.0-support-rating-r1-win-x64.zip` · 149,024,048 bytes · SHA-256 `D95CE4F98A6A0E17E9B5A0EBE877CD4BFF2863AE48DAE664FBC2C03FDC5CAFFC` (778 ZIP entries; no PDB files).
+- Built `artifacts/candidates/AstatRadon-Website-0.5.0-support-rating-r1-candidate.zip` · 148,480,036 bytes · SHA-256 `E5CDD49A15751FD3593E6C572E95EAC01B81B6D85BCDC79B4F2CCBE74C0596FB`. Its support client matches canonical Website source, and its 12 download parts reconstruct the Desktop archive byte-for-byte, matching size and SHA-256.
+- Published the current API source for Linux x64 and prepared `artifacts/AstatRadon-Server-Release-0.5.0-support-rating-r1-preparation.zip` · 158,243,428 bytes · SHA-256 `97203909ADC8D3D2780443942609AEEC79096CD3D052F915AAFF46F3C7DD8542`. All 60 API and 70 Website file entries match their size/SHA-256 manifest; `secretsIncluded=false`, with no forbidden secret-looking paths or PDBs.
+- These are unaccepted local candidates. Production remains unchanged pending the API deployment/recovery gates and release-catalog reconciliation.
+
 \n
