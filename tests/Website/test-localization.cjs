@@ -105,7 +105,7 @@ for (const page of pages) {
   assert.match(html, /<script src="\/localization\/ru-RU\.js(?:\?[^\"]*)?"(?: defer)?><\/script>/, `${path.relative(root, page)} must load the shared locale resource`);
 }
 const resetHtml = fs.readFileSync(path.join(root, 'reset/index.html'), 'utf8');
-assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js" defer><\/script>/,
+assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js\?v=20261205-api-errors-r1" defer><\/script>/,
   'reset page localization must wait until document.body exists');
 const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online']);
 const staticLabels = new Set();
@@ -146,7 +146,7 @@ assert.match(controlClient, /category=displaySupportLabel\(ticket\.category\)/,
 assert.match(controlClient, /element\('option','',displaySupportLabel\(v\)\);o\.value=v/,
   'support status and priority labels are localized without changing API values');
 const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
-assert.match(controlHtml, /ru-RU\.js\?v=20261205-support-status-l10n-r18/, 'Control Center locale update has a fresh cache key');
+assert.match(controlHtml, /ru-RU\.js\?v=20261205-api-errors-r1/, 'shared locale update has a fresh cache key');
 assert.match(controlHtml, /control\.js\?v=20261205-support-status-l10n-r18/, 'Control Center script update has a fresh cache key');
 const apiRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot');
 for (const relativePath of ['control/control.js', 'localization/ru-RU.js']) {
@@ -172,4 +172,19 @@ for (const course of courses) assert.notEqual(window.astatText(course.title), co
 for (const challenge of ctf) {
   assert.notEqual(window.astatText(challenge.title), challenge.title, `CTF title needs a Russian label: ${challenge.title}`);
 }
-console.log(`PASS centralized Russian localization runtime, option value preservation, and ${pages.length} page entry points`);
+const apiErrorChecks = [
+  [400, { message: 'Provide a public DNS domain.' }, 'Укажите корректный публичный домен DNS.'],
+  [400, { message: 'Укажите корректный публичный домен.' }, 'Укажите корректный публичный домен DNS.'],
+  [400, { message: 'Lookup JSON body is invalid or exceeds 4 KiB.' }, 'Тело JSON-запроса некорректно или превышает 4 КиБ.'],
+  [400, { message: 'untrusted server detail' }, 'Проверьте введённые данные.'],
+  [503, { message: 'internal detail' }, 'API временно недоступен (HTTP 503). Попробуйте позже.']
+];
+Promise.all(apiErrorChecks.map(async ([status, payload, expected]) => {
+  const response = { status, clone: () => ({ json: async () => payload }) };
+  assert.equal(await window.astatApiError(response), expected, `HTTP ${status} API message must be safe and localized`);
+})).then(() => {
+  console.log(`PASS centralized Russian localization, safe API validation errors, option value preservation, and ${pages.length} page entry points`);
+}).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

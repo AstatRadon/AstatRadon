@@ -20,11 +20,23 @@ const clients = [
 
 for (const relativePath of clients) {
   const source = fs.readFileSync(path.join(root, relativePath), 'utf8');
+  if (relativePath.endsWith('/workspace/workspace.js')) {
+    if (!source.includes('window.astatApiError(r)')) {
+      throw new Error(`${relativePath} must use the centralized safe API error localizer.`);
+    }
+    continue;
+  }
   for (const [status, message] of statusMessages) {
     if (!source.includes(status) || !source.includes(message)) {
       throw new Error(`${relativePath} is missing the HTTP ${status} availability message.`);
     }
   }
+}
+
+const locale = fs.readFileSync(path.join(root, 'sites/astatradon/src/localization/ru-RU.js'), 'utf8');
+if (!locale.includes('window.astatApiError = async') || !locale.includes('Provide a public DNS domain.') ||
+    !locale.includes('Lookup JSON body is invalid or exceeds 4 KiB.')) {
+  throw new Error('Shared Website locale is missing safe public-intelligence validation messages.');
 }
 
 const websiteWorkspace = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/workspace.js'));

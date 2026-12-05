@@ -335,6 +335,36 @@
 
   window.astatText = translate;
   window.astatRole = (role) => translate(role);
+  const apiStatusMessages = Object.freeze({
+    400: 'Проверьте введённые данные.',
+    401: 'Сессия завершена. Войдите снова.',
+    403: 'Недостаточно прав.',
+    404: 'Запись не найдена.',
+    408: 'Сервер не получил ответ вовремя (HTTP 408). Повторите позже.',
+    429: 'Слишком много запросов. Попробуйте позже.',
+    500: 'На сервере произошла ошибка (HTTP 500). Попробуйте позже.',
+    502: 'Шлюз API временно недоступен (HTTP 502). Попробуйте позже.',
+    503: 'API временно недоступен (HTTP 503). Попробуйте позже.',
+    504: 'API не ответил вовремя (HTTP 504). Попробуйте позже.'
+  });
+  const apiValidationMessages = Object.freeze({
+    'Provide a public DNS domain.': 'Укажите корректный публичный домен DNS.',
+    'Укажите корректный публичный домен.': 'Укажите корректный публичный домен DNS.',
+    'Укажите корректный публичный домен DNS.': 'Укажите корректный публичный домен DNS.',
+    'Lookup JSON body is invalid or exceeds 4 KiB.': 'Тело JSON-запроса некорректно или превышает 4 КиБ.',
+    'Тело JSON-запроса некорректно или превышает 4 КиБ.': 'Тело JSON-запроса некорректно или превышает 4 КиБ.'
+  });
+  window.astatApiError = async (response) => {
+    if (response.status === 400) {
+      try {
+        const payload = await response.clone().json();
+        if (typeof payload?.message === 'string' && Object.hasOwn(apiValidationMessages, payload.message)) {
+          return apiValidationMessages[payload.message];
+        }
+      } catch { /* Fall back to the generic validation message. */ }
+    }
+    return apiStatusMessages[response.status] || `Ошибка запроса (${response.status}).`;
+  };
   window.astatLocale = 'ru-RU';
   document.title = translate(document.title);
 })();
