@@ -1,3 +1,8 @@
+# 2026-12-05 · Sign-in 502 recheck
+
+- The supplied screenshot showed a transient HTTP 502 during sign-in. A read-only follow-up currently returns HTTP 200 from the home page, `/api/health` (`status: ready`), and `/releases`. No login POST, credential use, or production mutation was performed.
+- The API release catalog is still `0.4.83 Beta`; the website package metadata targets 0.5.0, so website download controls remain correctly disabled pending reconciliation.
+
 # 2026-12-05 · Candidate r12 and full isolated verification
 
 - Full `dotnet build AstatRadon.sln -c Release --no-restore -t:Rebuild` passed with 0 warnings and errors. Desktop Smoke, ServerChecks, all 14 Website regression scripts, syntax checks for 23 packaged JavaScript files, and the NuGet vulnerability scan passed.

@@ -1,3 +1,8 @@
+# 2026-12-05 · Production API availability recheck
+
+- The sign-in screenshot showed an HTTP 502 from the API gateway. A fresh read-only check now returns HTTP 200 from the homepage, `/api/health` (`status: ready`), and `/releases`; the earlier 502 is not currently reproducible. No sign-in attempt or production change was made.
+- The production release catalog still advertises `0.4.83 Beta`; the public 0.5.0 package remains gated until catalog metadata is reconciled.
+
 # 2026-12-05 · Full isolated verification and Website candidate r12
 
 - Full Release solution rebuild completed with 0 warnings and 0 errors. Desktop Smoke, ServerChecks, all 14 Website regression scripts, and syntax checks for all 23 packaged JavaScript files passed. The NuGet advisory scan found no vulnerable packages in the eight projects.
