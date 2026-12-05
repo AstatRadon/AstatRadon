@@ -34,6 +34,10 @@ $otherAccess=[Convert]::ToBase64String($otherAccessBytes).TrimEnd('=').Replace('
 $otherRefresh=[Convert]::ToBase64String($otherRefreshBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 $extraAccess=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
 $extraRefresh=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+$expiredAccess=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+$expiredRefresh=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+$expiredRefreshAccess=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+$expiredRefreshToken=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
 $ownFamily=[guid]::NewGuid().ToString();$extraFamily=[guid]::NewGuid().ToString();$otherFamily=[guid]::NewGuid().ToString()
 $sha=[Security.Cryptography.SHA256]::Create()
 $accessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($access)))).Replace('-','')
@@ -42,11 +46,17 @@ $otherAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF
 $otherRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherRefresh)))).Replace('-','')
 $extraAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($extraAccess)))).Replace('-','')
 $extraRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($extraRefresh)))).Replace('-','')
+$expiredAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($expiredAccess)))).Replace('-','')
+$expiredRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($expiredRefresh)))).Replace('-','')
+$expiredRefreshAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($expiredRefreshAccess)))).Replace('-','')
+$expiredRefreshTokenHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($expiredRefreshToken)))).Replace('-','')
 $sha.Dispose()
 $seed=@"
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','$fixturePasswordHash',true);
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$ownFamily','Main test device','127.0.0.1');
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$extraAccessHash','hex'),decode('$extraRefreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$extraFamily','Second test device','192.0.2.5');
+INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$expiredAccessHash','hex'),decode('$expiredRefreshHash','hex'),'$fixtureId',now()-interval '1 minute',now()+interval '1 day',gen_random_uuid(),'Expired access test','127.0.0.1');
+INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$expiredRefreshAccessHash','hex'),decode('$expiredRefreshTokenHash','hex'),'$fixtureId',now()-interval '1 minute',now()-interval '1 minute',gen_random_uuid(),'Expired refresh test','127.0.0.1');
 INSERT INTO astatradon.session_refresh_history(token_hash,family) VALUES(decode('$refreshHash','hex'),'$ownFamily');
 INSERT INTO astatradon.profiles(account,visibility) VALUES('$fixtureId','{"achievements":true}'::jsonb);
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$otherFixtureId','$otherUsername','$otherEmail','integration-fixture',true);
@@ -246,6 +256,21 @@ try {
     Write-Output "PASS all $($adminWriteRoutes.Count) administrative write routes require an active session"
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
+    $expiredAccessStored=Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE access=decode('$expiredAccessHash','hex') AND expires<=now() AND refresh_until>now()"
+    if($expiredAccessStored -ne '1'){throw 'Expired-access fixture was not active in the database.'}
+    $expiredAccessResponse=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$expiredAccess} -SkipHttpErrorCheck
+    Assert-Status $expiredAccessResponse 401 'Expired access token is rejected'
+    $renewedExpiredSession=Invoke-WebRequest ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$expiredRefresh}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $renewedExpiredSession 200 'Valid refresh token renews an expired access session'
+    $renewedExpiredSessionBody=$renewedExpiredSession.Content|ConvertFrom-Json
+    $renewedAccessResponse=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$renewedExpiredSessionBody.accessToken} -SkipHttpErrorCheck
+    Assert-Status $renewedAccessResponse 200 'Renewed access token authenticates after expiry'
+    $expiredRefreshStored=Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE refresh=decode('$expiredRefreshTokenHash','hex') AND refresh_until<=now()"
+    if($expiredRefreshStored -ne '1'){throw 'Expired-refresh fixture disappeared before the expiry probe.'}
+    $expiredRefreshResponse=Invoke-WebRequest ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$expiredRefreshToken}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $expiredRefreshResponse 401 'Expired refresh token is rejected'
+    Invoke-Sql "DELETE FROM astatradon.sessions WHERE account='$fixtureId' AND device_name IN ('Expired access test','Expired refresh test')"
+    Write-Output 'PASS access and refresh token expiry; active refresh can renew only the expired access credential'
     foreach($route in $adminReadRoutes){
         $memberDenied=Invoke-WebRequest ($base+$route) -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
         Assert-Status $memberDenied 403 "Member cannot read administrative route: $route"

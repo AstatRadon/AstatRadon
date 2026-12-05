@@ -1,3 +1,8 @@
+# 2026-12-05 · Проверка истечения сессий
+
+- Расширен изолированный API integration suite: access-токен с истекшим сроком отклоняется (`401`), действующий refresh-токен продлевает такую сессию (`200`), новый access-токен работает (`200`), а истёкший refresh-токен отклоняется (`401`). Временные сессии удаляются до продолжения остальных проверок.
+- Полный Community API/PostgreSQL suite завершился с кодом 0 на отдельной loopback-БД; тестовая БД остановлена. Production не использовался и не изменялся.
+
 # 2026-12-05 · Desktop global search navigation · candidate r11
 
 - Extended Desktop's shared search to include only navigation destinations currently visible to the signed-in account. Search results navigate directly to the section; server-hidden administration entries are excluded. Existing authorized community queries and local-note search remain available.

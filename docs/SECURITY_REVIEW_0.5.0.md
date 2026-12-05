@@ -91,3 +91,8 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 - ServerChecks covers private, loopback, link-local, documentation, and IPv4-mapped loopback rejection; known public IPv4/IPv6 acceptance; loopback DNS resolution denial; and non-443 denial before resolver invocation.
 - Full solution Release build passed with 0 warnings/errors. ServerChecks and Desktop Smoke passed. The full isolated Community API/PostgreSQL suite also passed on API port 17043 and loopback PostgreSQL port 55432, including live IANA-bootstrap RDAP lookup. This is connection-time egress hardening and focused regression evidence, not an exhaustive audit of every outbound HTTP client or all SSRF classes.
 - The prepared Linux x64 API/site bundle contains 389 API and 70 Website file records, declares `secretsIncluded=false`, and contains no PDBs. SHA-256: `9FC70B3573897764771A3778DDA6AC51D41E104EEE909EB7ACCEFA69041239A1`. Production API/configuration/database were not changed; the disposable PostgreSQL cluster was stopped after verification.
+
+## 2026-12-05 · Access and refresh token expiration
+
+- The isolated API suite seeds one session with an expired access credential and a still-valid refresh credential, plus a separate fully expired session. It asserts the expired access token receives 401, the active refresh can rotate it and the resulting access token succeeds, and the expired refresh credential receives 401. The temporary sessions are deleted before subsequent session-list assertions.
+- The full Community API/PostgreSQL suite passed after adding these cases. The suite uses its loopback-only disposable PostgreSQL cluster and generated account fixtures; production was not used.
