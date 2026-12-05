@@ -9,12 +9,16 @@ function draw(now){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)re
 }
 new ResizeObserver(resize).observe(canvas);reducedMotion.addEventListener('change',()=>{cancelAnimationFrame(raf);draw(0)});
 const button=document.querySelector('#get'),state=document.querySelector('#state');
-async function release(){const r=await fetch('download/release.json');if(!r.ok) throw Error();return r.json();}
-release().then(r=>document.querySelector('#size').textContent='· '+(r.size/1048576).toFixed(1)+' МБ').catch(()=>{});
+let verifiedReleaseVersion=null;
+async function release(){const [manifestResponse,catalogResponse]=await Promise.all([fetch('/download/release.json',{cache:'no-store'}),fetch('/releases',{cache:'no-store'})]);if(!manifestResponse.ok||!catalogResponse.ok)throw Error('Не удалось проверить официальный каталог выпусков.');const [manifest,catalog]=await Promise.all([manifestResponse.json(),catalogResponse.json()]);if(!Array.isArray(catalog))throw Error('Официальный API-каталог имеет неверный формат.');const published=catalog.find(item=>item.version===manifest.version);if(!published||published.channel!==manifest.channel||!Number.isSafeInteger(published.sizeBytes)||published.sizeBytes!==manifest.size||typeof published.sha256!=='string'||typeof manifest.sha256!=='string'||published.sha256.toLowerCase()!==manifest.sha256.toLowerCase())throw Error('Официальный API-каталог и пакет расходятся; загрузка отключена.');return manifest;}
+button.disabled=true;state.textContent='Проверяю официальный каталог и пакет…';
+release().then(r=>{verifiedReleaseVersion=r.version;document.querySelector('#size').textContent='· '+(r.size/1048576).toFixed(1)+' МБ';button.disabled=false;state.textContent='Каталог API и пакет согласованы.'}).catch(error=>{state.textContent=error.message||'Не удалось проверить релиз; загрузка отключена.'});
 button.onclick=async()=>{
   button.disabled=true;
+  verifiedReleaseVersion=null;
   try {
     const info=await release(),chunks=[];let bytes=0;
+    verifiedReleaseVersion=info.version;
     for (const part of info.parts) {
       state.textContent='Загрузка архива · '+Math.floor(bytes/info.size*100)+'%';
       const response=await fetch('download/'+part);if(!response.ok)throw Error();
@@ -28,7 +32,7 @@ button.onclick=async()=>{
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=info.name;document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);state.textContent='Архив готов к сохранению.';
   } catch {state.textContent='Не удалось загрузить или проверить архив. Попробуйте ещё раз.';}
-  finally {button.disabled=false;}
+  finally {button.disabled=verifiedReleaseVersion===null;}
 };
 
 async function loadHomepageFeeds(){const news=document.querySelector("#latestNews");try{const r=await fetch("/dispatch/public",{cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const rows=await r.json();news.replaceChildren();if(!rows.length){news.textContent="Официальных новостей пока нет."}for(const item of rows.slice(0,3)){const card=document.createElement("article"),symbol=document.createElement("div"),title=document.createElement("h3"),summary=document.createElement("p"),meta=document.createElement("small");symbol.className="symbol";symbol.textContent=item.pinned?"◆":"▤";title.textContent=item.title;summary.textContent=item.summary;meta.textContent=`${item.category} · ${new Date(item.createdAt).toLocaleDateString()} · ${item.author}`;card.append(symbol,title,summary,meta);news.append(card)}}catch{news.textContent="Новости временно недоступны."}const roadmap=document.querySelector("#roadmapPreview"),roadmapStatus=document.querySelector("#roadmapPreviewStatus");try{const r=await fetch("/roadmap/items",{cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const rows=await r.json();roadmap.replaceChildren();if(!rows.length){roadmapStatus.textContent="Опубликованных задач пока нет."}else for(const item of rows.slice(0,3)){const card=document.createElement("article"),title=document.createElement("h3"),summary=document.createElement("p"),meta=document.createElement("small");title.textContent=item.title;summary.textContent=item.description;meta.textContent=`${item.status} · ${item.category} · ${item.priority}`;card.append(title,summary,meta);roadmap.append(card)}}catch{roadmapStatus.textContent="Опубликованный roadmap сейчас недоступен."}try{const r=await fetch("/intel/providers",{cache:"no-store",signal:AbortSignal.timeout(8000)});if(r.ok){const data=await r.json(),map=document.querySelector("#mapSourceStatus");map.textContent="CVE · NVD + CISA KEV · "+(data.providers||[]).map(x=>`${x.id}: ${x.state==="ready"?"READY":"API REQUIRED"}`).join(" · ")}}catch{}}

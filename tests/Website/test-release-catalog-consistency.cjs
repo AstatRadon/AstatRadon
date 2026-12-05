@@ -7,6 +7,13 @@ const root = path.resolve(__dirname, '../../sites/astatradon/src');
 const html = fs.readFileSync(path.join(root, 'releases/index.html'), 'utf8');
 const script = fs.readFileSync(path.join(root, 'releases/releases.js'), 'utf8');
 assert.match(html, /id="catalog-status"[^>]*role="status"[^>]*aria-live="polite"/, 'catalog comparison must be announced accessibly');
+const homepageClient = fs.readFileSync(path.join(root, 'site.js'), 'utf8');
+assert.match(homepageClient, /fetch\('\/download\/release\.json'/, 'homepage must load the package manifest');
+assert.match(homepageClient, /fetch\('\/releases'/, 'homepage must load the API release catalog');
+assert.match(homepageClient, /published\.channel!==manifest\.channel/, 'homepage must compare release channels');
+assert.match(homepageClient, /published\.sizeBytes!==manifest\.size/, 'homepage must compare release sizes');
+assert.match(homepageClient, /published\.sha256\.toLowerCase\(\)!==manifest\.sha256\.toLowerCase\(\)/, 'homepage must compare release checksums');
+assert.match(homepageClient, /button\.disabled=verifiedReleaseVersion===null/, 'homepage must keep downloads disabled unless the latest manifest was verified');
 
 class Element {
   constructor(tag = 'div') {
