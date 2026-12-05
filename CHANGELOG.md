@@ -1245,3 +1245,8 @@
 - Added an isolated PostgreSQL integration assertion for trusted login → explicit revoke → session HTTP 401. It was not run because this worktree lacks the isolated PostgreSQL binaries, credentials, and data directory. No production account was used.
 - Release solution build passed with 0 warnings and 0 errors; ServerChecks and Desktop Smoke passed. No schema migration was required.
 - Published API archive `artifacts/candidates/api-device-revoke-20261205.zip` (9,783,909 bytes; SHA-256 `A2F6DAB9A8D26394EE7042BBB513BAD65B1066871CB19DCFAE072596DAE692C7`). Production health is HTTP 200 (`ready`); homepage and Workspace are HTTP 200, and API/Nginx/PostgreSQL are active. Previous API release and rollback symlink were preserved.
+# 2026-12-05 · Production release catalog synchronized
+
+- Reconciled the production API release catalog with the active public download manifest: `0.5.0 Beta` now points to the exact r10e Desktop archive currently served in 12 website parts (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). The older `0.4.83` entry remains available.
+- Verified `/api/releases` returns both entries and the new 0.5.0 hash/size. Newer Desktop r21 remains a local candidate; the VPS has only about 114 MiB free, below the archive size. No production files were deleted: all five approved staging paths were already absent.
+
