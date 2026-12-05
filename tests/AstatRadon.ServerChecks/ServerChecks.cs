@@ -58,6 +58,46 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Built-in role permission policy is inconsistent for {role}/{permission}.");
         }
         Console.WriteLine("PASS the full built-in role permission matrix matches the seeded catalog and Owner identity is verified");
+        foreach (var address in new[] { "127.0.0.1", "10.0.0.1", "169.254.169.254", "100.64.0.1", "192.0.2.1", "::1", "fc00::1", "fe80::1", "2001:db8::1", "::ffff:127.0.0.1" })
+            if (PublicRdapHttpHandler.IsPublicAddress(IPAddress.Parse(address)))
+                throw new InvalidOperationException($"RDAP public-address filter accepted non-public address {address}");
+        foreach (var address in new[] { "8.8.8.8", "2606:4700:4700::1111" })
+            if (!PublicRdapHttpHandler.IsPublicAddress(IPAddress.Parse(address)))
+                throw new InvalidOperationException($"RDAP public-address filter rejected global address {address}");
+
+        var privateResolutionUsed = false;
+        using (var rdapHandler = PublicRdapHttpHandler.CreateHandler((host, _) =>
+               {
+                   privateResolutionUsed = host == "registry.example";
+                   return Task.FromResult(new[] { IPAddress.Loopback });
+               }))
+        using (var rdapClient = new HttpClient(rdapHandler) { Timeout = TimeSpan.FromSeconds(2) })
+        {
+            try
+            {
+                using var _ = await rdapClient.GetAsync("https://registry.example/ip/8.8.8.8");
+                throw new InvalidOperationException("RDAP connected to a registry hostname resolved to loopback.");
+            }
+            catch (HttpRequestException) when (privateResolutionUsed) { }
+        }
+
+        var nonStandardPortResolved = false;
+        using (var rdapHandler = PublicRdapHttpHandler.CreateHandler((_, _) =>
+               {
+                   nonStandardPortResolved = true;
+                   return Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") });
+               }))
+        using (var rdapClient = new HttpClient(rdapHandler) { Timeout = TimeSpan.FromSeconds(2) })
+        {
+            try
+            {
+                using var _ = await rdapClient.GetAsync("https://registry.example:444/ip/8.8.8.8");
+                throw new InvalidOperationException("RDAP opened a non-standard HTTPS port.");
+            }
+            catch (HttpRequestException) when (!nonStandardPortResolved) { }
+        }
+        Console.WriteLine("PASS RDAP connects only to public IPs on HTTPS port 443 and blocks loopback DNS resolution");
+
         if (AstatRankProgression.LevelForXp(-1) != 1 ||
             AstatRankProgression.LevelForXp(99) != 1 ||
             AstatRankProgression.LevelForXp(100) != 2 ||

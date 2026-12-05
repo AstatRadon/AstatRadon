@@ -1130,4 +1130,7 @@
 - Published the current API source for Linux x64 and prepared `artifacts/AstatRadon-Server-Release-0.5.0-support-rating-r1-preparation.zip` · 158,243,428 bytes · SHA-256 `97203909ADC8D3D2780443942609AEEC79096CD3D052F915AAFF46F3C7DD8542`. All 60 API and 70 Website file entries match their size/SHA-256 manifest; `secretsIncluded=false`, with no forbidden secret-looking paths or PDBs.
 - These are unaccepted local candidates. Production remains unchanged pending the API deployment/recovery gates and release-catalog reconciliation.
 
-\n
+# 2026-12-05 · RDAP SSRF connection guard
+
+- Added connection-time IP validation for IANA-selected RDAP registries: outbound connections are pinned to resolved global addresses, restricted to HTTPS port 443, and do not follow redirects or use proxies/cookies. TLS certificate validation still uses the original registry hostname.
+- ServerChecks now covers private/public address classifications, DNS-to-loopback rejection, and alternate-port rejection. Release build, ServerChecks, Desktop Smoke, and full isolated Community API/PostgreSQL integration (including IANA RDAP lookup) passed. Linux API preparation paired with the current Desktop/Website candidates: `artifacts/AstatRadon-Server-Release-0.5.0-rdap-r1-preparation.zip`, 208,204,549 bytes, SHA-256 `9FC70B3573897764771A3778DDA6AC51D41E104EEE909EB7ACCEFA69041239A1`; 389 API and 70 Website file records, no PDBs or secrets. Production was not changed.
