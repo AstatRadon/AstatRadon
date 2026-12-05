@@ -1,5 +1,11 @@
 # 2026-12-05 · Desktop navigation taxonomy and paired release candidates
 
+## 2026-12-05 · Web Arsenal availability and help
+
+- Matched the Workspace availability list to its actual handlers. Cookie analysis, IOC extraction, log review, file inspection/hash/signature, and evidence hash tools were previously disabled despite implemented handlers; they are now launchable. Certificate Transparency lookup is marked available because the backend route already proxies crt.sh, bounds and filters results, and caches them for 30 minutes.
+- Replaced the generic help text with Russian per-tool guidance covering required input, example, output, limits, network/API use, and data handling for every enabled Arsenal tool. Removed the shadowed duplicate dispatcher and retained local recent-tool history in the active handler. Website and API-served Workspace source copies are byte-identical; cache key advanced to `20261205-arsenal-guidance-r1`.
+- All 16 Website regression scripts pass, including the 33-tool action/delegate guard and the new check that every enabled tool has detailed guidance. `node --check` passes for all 23 Website JavaScript files, both Workspace copies match by SHA-256, and `git diff --check` passes. This source update is not yet a production deployment.
+
 ## 2026-12-05 · Administrative authorization probe identity
 
 - Strengthened the Community API integration guard: it now matches every declared administrative endpoint to exactly one test probe by HTTP method and route template, rather than relying only on equal route counts. This catches a missing route probe hidden by a duplicate and rejects extra probes. PowerShell parsing passed; offline extraction and matching found all 42 endpoints mapped one-to-one (16 reads, 26 writes), and a negative check confirmed the guard rejects a duplicated probe.
