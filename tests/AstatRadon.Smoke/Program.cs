@@ -371,6 +371,9 @@ Check(launcherGatewaySource.Contains("LoginHandoff.WriteAsync", StringComparison
       handoffSource.Contains("File.Move(PathName, ClaimPath, overwrite: false)", StringComparison.Ordinal) &&
       handoffSource.IndexOf("File.Delete(ClaimPath)", StringComparison.Ordinal) < handoffSource.IndexOf("ProtectedData.Unprotect", StringComparison.Ordinal),
     "Gateway transfers one short-lived DPAPI session that Desktop consumes once");
+Check(launcherGatewaySource.Contains("gatewayVisible = true;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("Text = \"AstatRadon · ASTAT Gateway\";", StringComparison.Ordinal),
+    "Gateway window title reflects the active sign-in screen");
 Check(launcherGatewaySource.Contains("if (!ShouldRetainLoginPasswordForRetry(ex)) loginPassword.Clear();", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("loginTotp.Clear();", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("private static bool ShouldRetainLoginPasswordForRetry(Exception exception)", StringComparison.Ordinal) &&

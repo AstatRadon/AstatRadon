@@ -1,3 +1,10 @@
+# 2026-12-05 · Gateway window title
+
+- The startup window now identifies itself as `AstatRadon · ASTAT Gateway` when the sign-in screen is shown, instead of keeping the startup-only “Загрузка” title. Added a Desktop Smoke regression guard.
+- Full Release solution build succeeded with 0 warnings and 0 errors; Desktop Smoke passed. Built launcher r19 with `--inspect`, then visually verified the packaged Gateway title and sign-in layout at 1920×1080 without entering credentials.
+- Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r19-gateway-title-win-x64.zip` (149,034,270 bytes; SHA-256 `03EB21F9AF43099E2E5103D70206582E386312967BEE30D84DA37C5E72B8E96B`). Website candidate: `artifacts/AstatRadon-Website-0.5.0-r19-gateway-title-candidate.zip` (SHA-256 `769C81E00D51CE0322FB51512BB839AF69E36C08A442D40351DB276CF0A7A7C0`); all 12 parts reconstruct the Desktop archive with its exact size and hash.
+- The public Website/API release pair was not activated because the API catalog and Website package metadata remain inconsistent. Multi-resolution/DPI review and production release acceptance remain open.
+
 # 2026-12-05 · Configured Owner authorization path
 
 - Extended `scripts/Test-CommunityApi.ps1` to verify both sides of the Owner boundary: a role-only, unconfigured Owner remains denied, while a confirmed configured Owner receives server-derived capabilities and reaches Owner-only operations.

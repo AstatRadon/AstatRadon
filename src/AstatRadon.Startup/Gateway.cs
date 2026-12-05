@@ -257,6 +257,7 @@ internal sealed partial class Startup
     private void ShowGateway(string message = "Войдите, чтобы открыть рабочее пространство.")
     {
         gatewayVisible = true;
+        Text = "AstatRadon · ASTAT Gateway";
         expanded = false;
         log.Visible = false;
         details.Visible = false;
