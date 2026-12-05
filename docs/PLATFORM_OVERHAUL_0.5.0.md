@@ -1,5 +1,7 @@
 # 2026-12-05 · Desktop navigation taxonomy and paired release candidates
 
+- Rechecked the live public site after the latest source update: `/`, `/control/`, `/workspace/`, `/api/health`, `/releases`, and `/download/release.json` return HTTP 200; API health is `ready`. The live package manifest names `AstatRadon-0.5.0-overhaul-20261204-r10e-win-x64.zip` (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`), while `/releases` still advertises 0.4.83. The catalog guard must keep 0.5.0 downloads disabled until the API release record is reconciled and accepted; no production mutation was made.
+
 - Expanded the API authorization-matrix completeness guard to discover administrative routes recursively across every server C# source file, instead of checking only `Program.cs` and `CommunityEndpoints.cs`. PowerShell parser validation passed and the current source inventory still matches all 42 read/write route probes. All 15 Website regression scripts and ServerChecks passed. The full isolated Community API run could not start because this checkout lacks `.tools/services/local-pg.xml`; no production API or database was used.
 - Committed and pushed as `1553281` (`Discover admin routes across server source`). This is a test/documentation-only update, so no website publication was needed.
 
