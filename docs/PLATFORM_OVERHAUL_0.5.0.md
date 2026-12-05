@@ -1,3 +1,8 @@
+# 2026-12-05 · Final Desktop status labels localized
+
+- Translated the HTTPS/TLS result headings and Support error prefix in the Desktop UI. Added a Desktop Smoke regression check for the Russian labels and absence of the old English copy.
+- `dotnet build AstatRadon.sln -c Release --no-restore` and `dotnet run --project tests/AstatRadon.Smoke -c Release --no-build` completed with exit code 0. This is a local Desktop candidate; the public Website and production API/catalog were not changed because this copy is not an accepted paired release.
+
 # 2026-12-05 · Portable release launcher discovery
 
 - Corrected the portable packager's stale default launcher name. With no explicit version, it selects the newest complete launcher directory; an explicitly requested release must exist and include both the executable and runtime config. Missing probe input is rejected before build output is created.

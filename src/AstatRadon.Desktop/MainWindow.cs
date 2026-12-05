@@ -2659,7 +2659,7 @@ public sealed class MainWindow : Window
                     if (scope.Length != 2) throw new ArgumentException("Укажите HTTPS URL и точный разрешённый hostname, каждый на отдельной строке.");
                     var headers = await checker.InspectAsync(input.Text, runToken);
                     var tls = await checker.InspectTlsAsync(scope[1] + "\n" + scope[1], runToken);
-                    output.Text = "HTTPS configuration · response headers\n" + headers + "\n\nTLS certificate\n" + tls;
+                    output.Text = "Параметры HTTPS · заголовки ответа\n" + headers + "\n\nСертификат TLS\n" + tls;
                 }
                 else if (entry.Item2 is "system.info" or "system.processes" or "regex.test" or "timestamp.convert" or "dns.lookup" or "url.inspect" or "headers.inspect" or "cookies.inspect")
                 {
@@ -4381,7 +4381,7 @@ try {
                 await api.CreateTicketAsync((picker.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Technical", subject.Text, message.Text);
                 status.Text = "Обращение создано"; page = "Support"; RenderPage();
             }
-            catch (Exception ex) { status.Text = "Support: " + Explain(ex); }
+            catch (Exception ex) { status.Text = "Поддержка: " + Explain(ex); }
         }));
         try
         {

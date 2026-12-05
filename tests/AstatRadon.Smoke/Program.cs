@@ -248,6 +248,12 @@ Check(communityClientSource.Contains("RateSupportTicketAsync", StringComparison.
     "Desktop ticket owner can rate a completed support ticket and read its saved rating");
 var forumWebsiteSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "forum", "forum.js"));
+Check(mainWindowSource.Contains("Параметры HTTPS · заголовки ответа", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сертификат TLS", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Поддержка: " + '"', StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("HTTPS configuration · response headers", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Support: " + '"', StringComparison.Ordinal),
+    "Desktop HTTPS and Support status messages use Russian labels");
 Check(communityClientSource.Contains("UpdateForumTopicAsync", StringComparison.Ordinal) &&
       communityClientSource.Contains("UpdateForumReplyAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Изменить тему", StringComparison.Ordinal) &&
