@@ -766,6 +766,7 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - The stale assertion was replaced with a contract check for any non-empty Workspace cache-busting version. All 19 Website regression scripts now pass.
 - Read-only SSH confirmed `/srv/astatradon/current` resolves to `site-20261205-case-manager-r2/root`; after the 3.6 KiB CTF file update, root free space was 106,692,608 bytes. The five previously approved staging copies remain absent.
+- Read-only browser review of the live Academy at an approximately 1090×880 viewport showed the five CTF cards, Russian course catalog, and course lesson content; the course grid rendered in two columns. No answer was submitted or progress written. This is not a mobile-width or full-page visual audit.
 
 ### Website regression guard maintenance · 2026-12-05
 
