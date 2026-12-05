@@ -51,8 +51,10 @@ $expiredRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::
 $expiredRefreshAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($expiredRefreshAccess)))).Replace('-','')
 $expiredRefreshTokenHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($expiredRefreshToken)))).Replace('-','')
 $sha.Dispose()
+$fixtureCreatedBeforeMigration=$false
+$seedAccountInsert="INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','$fixturePasswordHash',true);"
 $seed=@"
-INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','$fixturePasswordHash',true);
+$seedAccountInsert
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$ownFamily','Main test device','127.0.0.1');
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$extraAccessHash','hex'),decode('$extraRefreshHash','hex'),'$fixtureId',now()+interval '10 minutes',now()+interval '1 day','$extraFamily','Second test device','192.0.2.5');
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$expiredAccessHash','hex'),decode('$expiredRefreshHash','hex'),'$fixtureId',now()-interval '1 minute',now()+interval '1 day',gen_random_uuid(),'Expired access test','127.0.0.1');
@@ -125,8 +127,23 @@ try {
     $pg=Join-Path $services 'pgsql/bin/pg_ctl.exe'
     & $pg -D $pgData status *> $null
     if($LASTEXITCODE -ne 0){throw 'The isolated local PostgreSQL test service is not running.'}
+    $ctfTableBefore=Read-Sql "SELECT count(*) FROM information_schema.tables WHERE table_schema='astatradon' AND table_name='academy_ctf_completions'"
+    $ctfRowStateSql="SELECT count(*)::text||':'||md5(COALESCE(string_agg(account::text||'|'||challenge||'|'||difficulty||'|'||score::text||'|'||completed_at::text,E'\n' ORDER BY account,challenge),'')) FROM astatradon.academy_ctf_completions"
+    if($ctfTableBefore -eq '1'){
+        Invoke-Sql "INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$fixtureId','$username','$email','$fixturePasswordHash',true); INSERT INTO astatradon.academy_ctf_completions(account,challenge,difficulty,score) VALUES('$fixtureId','legacy-migration-preservation-probe','Easy',100)"
+        $fixtureCreatedBeforeMigration=$true
+        $seed=$seed.Replace($seedAccountInsert,'')
+        $seedAccountInsert=''
+    }
+    $legacyCtfRows=if($ctfTableBefore -eq '1'){Read-Sql $ctfRowStateSql}else{$null}
     & dotnet $serverDll --migrate
     if($LASTEXITCODE -ne 0){throw 'Local test database migration failed.'}
+    if($null -ne $legacyCtfRows){$ctfRowsAfter=Read-Sql $ctfRowStateSql;if($ctfRowsAfter -cne $legacyCtfRows){throw "Five-tier migration changed existing CTF completion rows ($legacyCtfRows -> $ctfRowsAfter)."};Write-Output "PASS five-tier migration preserved all existing CTF rows ($($legacyCtfRows.Split(':')[0]))"}
+    if($fixtureCreatedBeforeMigration){Invoke-Sql "DELETE FROM astatradon.academy_ctf_completions WHERE account='$fixtureId' AND challenge='legacy-migration-preservation-probe'"}
+    $ctfTierMarker=Read-Sql "SELECT count(*) FROM astatradon.schema_migrations WHERE version='ctf-five-tiers-v1'"
+    $ctfTierConstraint=Read-Sql "SELECT count(*) FROM pg_constraint WHERE conrelid='astatradon.academy_ctf_completions'::regclass AND conname='academy_ctf_completions_tier_score_check' AND convalidated"
+    if($ctfTierMarker -ne '1' -or $ctfTierConstraint -ne '1'){throw 'Five-tier CTF migration marker or validated tier/XP database constraint is missing.'}
+    Write-Output 'PASS additive five-tier CTF migration marker and validated PostgreSQL constraint'
     $releaseChannels=Read-Sql "SELECT count(*) FROM pg_constraint WHERE conrelid='astatradon.releases'::regclass AND conname='releases_channel_check' AND pg_get_constraintdef(oid) LIKE '%Alpha%' AND pg_get_constraintdef(oid) LIKE '%Experimental%'"
     if($releaseChannels -ne '1'){throw 'Release catalog must preserve Alpha and legacy Experimental channels.'}
     Write-Output 'PASS release catalog schema accepts Alpha and preserves Experimental compatibility'
@@ -149,6 +166,22 @@ try {
     Invoke-Sql "DELETE FROM astatradon.professional_status_audit WHERE account_id='$legacyAnalystId'; DELETE FROM astatradon.accounts WHERE id='$legacyAnalystId'"
     Write-Output 'PASS legacy Analyst assignment migrates to Member account role plus Analyst professional status'
     Invoke-Sql $seed
+    $invalidCtfProbe=@'
+DO $probe$
+BEGIN
+    BEGIN
+        INSERT INTO astatradon.academy_ctf_completions(account,challenge,difficulty,score)
+        VALUES('{FIXTURE_ID}','invalid-tier-score-probe','Beginner',750);
+        RAISE EXCEPTION 'Five-tier constraint accepted an invalid XP pair.';
+    EXCEPTION WHEN check_violation THEN
+        NULL;
+    END;
+END
+$probe$;
+'@
+    $invalidCtfProbe=$invalidCtfProbe.Replace('{FIXTURE_ID}',$fixtureId)
+    Invoke-Sql $invalidCtfProbe
+    Write-Output 'PASS PostgreSQL rejects tier and XP mismatches'
     Invoke-Sql "INSERT INTO astatradon.news(title,summary,body,category,author) VALUES('Dispatch ownership fixture $suffix','Per-account read-state fixture','Test-only announcement body','Announcement','$fixtureId')"
     $dispatchFixtureId=Read-Sql "SELECT id FROM astatradon.news WHERE title='Dispatch ownership fixture $suffix' AND author='$fixtureId'"
     $base="https://localhost:$Port/"
@@ -912,7 +945,7 @@ try {
     $badRankFilter=Invoke-WebRequest ($base+'rank/leaderboard?period=weekly&direction=admin') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
     Assert-Status $badRankFilter 400 'Invalid leaderboard filter rejected'
     $publicProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
-    if($publicProfile.xp -ne 1000 -or $publicProfile.level -ne 7 -or $publicProfile.rank -ne 'Intern' -or @($publicProfile.achievements).Count -ne @($finalProgress.achievements).Count -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile nonlinear progression and email privacy'
+    if($publicProfile.xp -ne 1800 -or $publicProfile.level -ne 10 -or $publicProfile.rank -ne 'Operator' -or @($publicProfile.achievements).Count -ne @($finalProgress.achievements).Count -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile nonlinear progression and email privacy'
     $tinyPng='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABHNCSVQICAgIfAhkiAAAAAtJREFUCJljYAACAAAFAAFiVTKIAAAAAElFTkSuQmCC'
     $imageProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$tinyPng;bannerData=$tinyPng;visibility=@{avatar=$true;banner=$true}}|ConvertTo-Json -Depth 6
     $savedImages=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $imageProfile
@@ -957,7 +990,7 @@ try {
     $otherViewerProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck -Headers $otherHeaders
     if($null -ne $otherViewerProfile.xp -or $null -ne $otherViewerProfile.achievements -or $null -ne $otherViewerProfile.customLinks -or $null -ne $otherViewerProfile.courseCount -or $null -ne $otherViewerProfile.ctfCount){throw 'Private profile fields leaked to another authenticated account.'};Write-Output 'PASS profile privacy for another authenticated account'
     $ownerProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck -Headers $headers
-    if(@($ownerProfile.achievements).Count -lt 15 -or @($ownerProfile.featuredAchievements).Count -ne 2 -or @($ownerProfile.customLinks).Count -ne 2 -or $ownerProfile.courseCount -ne 2 -or $ownerProfile.ctfCount -ne 3){throw 'Profile owner could not review earned achievements, selected badges, hidden links, or progress.'};Write-Output 'PASS profile owner can edit private fields while public visibility is disabled'
+    if(@($ownerProfile.achievements).Count -lt 15 -or @($ownerProfile.featuredAchievements).Count -ne 2 -or @($ownerProfile.customLinks).Count -ne 2 -or $ownerProfile.courseCount -ne 2 -or $ownerProfile.ctfCount -ne 5){throw 'Profile owner could not review earned achievements, selected badges, hidden links, or progress.'};Write-Output 'PASS profile owner can edit private fields while public visibility is disabled'
     $privateRank=Invoke-RestMethod ($base+'rank/leaderboard') -SkipCertificateCheck -Headers $headers
     if(@($privateRank).username -contains $username){throw 'Private Rank entry was not removed from the leaderboard.'};Write-Output 'PASS private Rank leaderboard visibility'
     $dnsPost=Invoke-RestMethod ($base+'intel/dns') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com';types='A,AAAA,CNAME,MX,NS,TXT'}|ConvertTo-Json)
