@@ -2,8 +2,9 @@
 
 - Localized support ticket categories, statuses, and priorities in the website Control Center while preserving API values.
 - Server build and Server release preparation now synchronize the canonical Website Control Center script and Russian locale into API-served assets. Release preparation regenerates gzip/Brotli variants and verifies their decoded SHA-256; Website regression checks enforce all copies remain aligned.
-- Verification: API Release build passed with 0 warnings and 0 errors; all 19 Website regression scripts and PowerShell parser checks passed. Website r18 candidate SHA-256: `972CB23BA9214F8BC505F601E3AF1F0CFDD5827BFCFEA92317B4E5429BA95B39`; its 12 download parts reconstruct Desktop r16 byte-for-byte.
-- Production deployment, exhaustive auth/object-permission review, hardware TPM run, MFA recovery-key backup/restore, and final release acceptance remain open.
+- Verification: API Release build passed with 0 warnings and 0 errors; all 19 Website regression scripts and PowerShell parser checks passed. Website r18 candidate SHA-256: `176DACC46DCBAED02960CAEBD8502645D4E9F6AD235FB5F352782A0936E95875`; its 12 download parts reconstruct Desktop r16 byte-for-byte.
+- Published the Control Center HTML, JS, and locale in a new site release after a verified root-only site snapshot. Live HTTPS checks returned 200 for the homepage, Control Center and both versioned assets; API health returned `ready`. The 0.5.0 release manifest and downloadable Desktop parts remain unchanged. Current site target and rollback path are recorded in `docs/SITE_DEPLOYMENT.md`.
+- Exhaustive auth/object-permission review, hardware TPM run, production MFA recovery-key backup/restore, low VPS capacity, and full 0.5.0 release acceptance remain open.
 
 # 2026-12-05 · Russian labels in the support queue
 

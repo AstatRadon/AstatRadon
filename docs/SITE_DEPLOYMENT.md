@@ -28,6 +28,14 @@
 - Desktop shortcut обновлён; закрепление на панели задач осталось ручным действием Windows. Сборка прошла; функциональные проверки не запускались. Production не изменялся. Изолированная интеграционная проверка и согласование перед публикацией остаются обязательными.
 # Публикация основного сайта
 
+## Support status localization r18 · 2026-12-05
+
+- Published `/srv/astatradon/releases/site-20261205-support-status-l10n-r18/root`; active `/srv/astatradon/current` resolves there. Rollback target is preserved at `/srv/astatradon/current.rollback-support-status-l10n-r18` and `/srv/astatradon/releases/site-20261205-arsenal-guidance-r1/root`.
+- Updated only `control/index.html`, `control/control.js`, and `localization/ru-RU.js`. The previous release's download parts and `/download/release.json` were preserved byte-for-byte; the manifest still points to Desktop r10e. No API binary, PostgreSQL, account data, Nginx config, or release metadata changed.
+- Before switching, a mode-700 root-only recovery directory was created at `/srv/astatradon/backups/site-support-status-l10n-r18-20261205`; its full-site `site-root.tar.gz` SHA-256 is `e62e37569a6643edb250fd61d7b8a5856948ad1ff178fc47e3164fba0730c565`. `sha256sum -c SHA256SUMS`, `tar -tzf`, and `nginx -t` passed.
+- The pinned SSH session verified the deployed files against the local patch SHA-256 values. Public checks passed for `/`, `/control/`, the cache-versioned Control Center script and locale, `/download/release.json`, and `/api/health`; every route returned 200, the API reports `ready`, and HSTS/CSP remain present.
+- Website r18 candidate ZIP: 148,490,515 bytes, SHA-256 `176DACC46DCBAED02960CAEBD8502645D4E9F6AD235FB5F352782A0936E95875`; its 12 download parts reconstruct Desktop r16 with SHA-256 `869F2324D4F5BE5F83D92E45CB8BCDC593793E87577AEF79CFF6CD10C478B86B`. The public manifest intentionally remains on its previous r10e artifact pending full release acceptance. VPS free space after this site-only deployment was about 165 MB.
+
 ## Reduced motion · 2026-12-05
 
 - Published immutable site release `/srv/astatradon/releases/site-20261205-reduced-motion-r1/root`; active symlink points there. Previous release `/srv/astatradon/releases/site-20261205-release-gate-r11/root` remains intact for rollback.

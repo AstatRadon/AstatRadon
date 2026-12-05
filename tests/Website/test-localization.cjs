@@ -102,7 +102,7 @@ assert.deepEqual(pages.map((page) => path.relative(root, page).replaceAll(path.s
 for (const page of pages) {
   const html = fs.readFileSync(page, 'utf8');
   assert.match(html, /<html\s+lang="ru"/i, `${path.relative(root, page)} must default to Russian`);
-  assert.match(html, /<script src="\/localization\/ru-RU\.js"(?: defer)?><\/script>/, `${path.relative(root, page)} must load the shared locale resource`);
+  assert.match(html, /<script src="\/localization\/ru-RU\.js(?:\?[^\"]*)?"(?: defer)?><\/script>/, `${path.relative(root, page)} must load the shared locale resource`);
 }
 const resetHtml = fs.readFileSync(path.join(root, 'reset/index.html'), 'utf8');
 assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js" defer><\/script>/,
@@ -145,6 +145,9 @@ assert.match(controlClient, /category=displaySupportLabel\(ticket\.category\)/,
   'server-provided support categories are localized in queue metadata');
 assert.match(controlClient, /element\('option','',displaySupportLabel\(v\)\);o\.value=v/,
   'support status and priority labels are localized without changing API values');
+const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
+assert.match(controlHtml, /ru-RU\.js\?v=20261205-support-status-l10n-r18/, 'Control Center locale update has a fresh cache key');
+assert.match(controlHtml, /control\.js\?v=20261205-support-status-l10n-r18/, 'Control Center script update has a fresh cache key');
 const apiRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot');
 for (const relativePath of ['control/control.js', 'localization/ru-RU.js']) {
   assert.deepEqual(fs.readFileSync(path.join(apiRoot, relativePath)), fs.readFileSync(path.join(root, relativePath)),
