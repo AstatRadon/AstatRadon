@@ -332,8 +332,30 @@ $probe$;
         $fakeOwnerDenied=Invoke-WebRequest @request
         Assert-Status $fakeOwnerDenied 403 "Unconfigured Owner cannot perform administrative write: $($route.method) $($route.route)"
     }
-    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'"
     Write-Output 'PASS unconfigured Owner role denied every administrative route and receives no elevated capability'
+    Stop-TestApi $api
+    $api=Start-TestApi
+    $configuredOwnerProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
+    if(!$configuredOwnerProfile.capabilities.isOwner -or !$configuredOwnerProfile.capabilities.canManagePlatform -or !$configuredOwnerProfile.capabilities.canManageRoles){throw 'The configured Owner did not receive the expected server-derived capabilities.'}
+    $invalidOwnerIncident=Invoke-WebRequest ($base+'account/admin/status/incidents') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body '{"component":"invalid-fixture-component","status":"Operational","title":"Invalid test fixture","message":"Authorization probe","startsAt":null,"endsAt":null}' -SkipHttpErrorCheck
+    Assert-Status $invalidOwnerIncident 400 'Configured Owner passes authorization and reaches incident validation without creating a record'
+    $ownerSettings=Invoke-RestMethod ($base+'platform/settings') -SkipCertificateCheck
+    $ownerSettingsBody=@{
+        supportEmail=if($null -eq $ownerSettings.supportEmail){''}else{$ownerSettings.supportEmail}
+        officialGitHubUrl=if($null -eq $ownerSettings.officialGitHubUrl){''}else{$ownerSettings.officialGitHubUrl}
+        officialWebsiteUrl=if($null -eq $ownerSettings.officialWebsiteUrl){''}else{$ownerSettings.officialWebsiteUrl}
+        platformName=if($null -eq $ownerSettings.platformName){''}else{$ownerSettings.platformName}
+    } | ConvertTo-Json -Compress
+    $ownerSettingsWrite=Invoke-WebRequest ($base+'account/admin/platform-settings') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $ownerSettingsBody -SkipHttpErrorCheck
+    Assert-Status $ownerSettingsWrite 204 'Configured Owner can save the unchanged platform settings without modifying them'
+    $ownerSettingsAfter=Invoke-RestMethod ($base+'platform/settings') -SkipCertificateCheck
+    foreach($field in @('supportEmail','officialGitHubUrl','officialWebsiteUrl','platformName')){
+        if($ownerSettingsAfter.$field -cne $ownerSettings.$field){throw "Owner no-op settings probe changed $field."}
+    }
+    Write-Output 'PASS configured Owner capabilities and owner-only operations; incident/settings probes leave persistent state unchanged'
+    Stop-TestApi $api
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'"
+    $api=Start-TestApi
     $accountRoutes=@(
         @{method='Get';route='account/mfa/status'},
         @{method='Post';route='account/mfa/enroll'},

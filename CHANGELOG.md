@@ -1,3 +1,9 @@
+# 2026-12-05 · Configured Owner authorization path
+
+- Extended `scripts/Test-CommunityApi.ps1` to verify both sides of the Owner boundary: a role-only, unconfigured Owner remains denied, while a confirmed configured Owner receives server-derived capabilities and reaches Owner-only operations.
+- The success probes are state-neutral: an invalid incident payload stops at validation (HTTP 400), and saving the current platform settings returns HTTP 204 without changing them. The test restarts only its isolated API around Owner discovery and restores the fixture role before continuing.
+- The full isolated Community API/PostgreSQL suite passed (exit 0). Post-run SQL found no generated fixture accounts or incident; the loopback PostgreSQL and Mailpit processes were stopped. Production was not used.
+
 # 2026-12-05 · Portable release launcher discovery
 
 - Fixed `Build-PortableRelease.ps1` defaulting to a removed launcher path. It now resolves the newest launcher directory containing both `AstatRadon.exe` and its runtime config before creating build output; callers can still select a specific launcher explicitly, which is validated before publishing.
