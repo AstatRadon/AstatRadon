@@ -594,6 +594,8 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
       mainWindowSource.Contains("GetOverviewUpdateSummaryAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetPublicReleasesAsync()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Доступно стабильное обновление", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("notifications", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Открыть историю входов", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (visibleWidgets.Contains(\"rank\") || visibleWidgets.Contains(\"achievements\"))", StringComparison.Ordinal) &&
       mainWindowSource.Contains("visibleWidgets.Contains(\"news\")", StringComparison.Ordinal),
     "Workspace dashboard uses server/local data and configurable, locally persisted widgets including active cases, Arsenal tools, and release updates");

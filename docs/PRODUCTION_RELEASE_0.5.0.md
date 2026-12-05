@@ -1,3 +1,8 @@
+## Workspace dashboard notifications · 2026-12-05
+
+- Added an independently configurable login-notifications widget to Desktop Overview. It shows the unread successful-login count, opens the existing account-scoped login history, and explains guest/disabled-auto-refresh states.
+- Desktop Smoke passed, and Release Desktop build succeeded with 0 warnings/errors. Portable Desktop r27: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r27-workspace-notifications-win-x64.zip` (149,048,727 bytes; SHA-256 `D3CA6918169C03EB9BB80594A02097047A5962055B444DD1753EB98A64E42762`). Paired Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-r27-workspace-notifications-candidate.zip` (SHA-256 `CE578CCB5D433CF6A0A78E302112F932953633909B4026C4EF9C0AE1912BA8BC`); 12 parts independently verified.
+- Production was not switched. API is ready; API Release Catalog remains Beta 0.4.83 while the public package manifest remains 0.5.0 r10e. The VPS has 118,222,848 bytes free and no separate volume; the new package is 149,048,727 bytes. The authenticated dashboard remains unreviewed because the current app window is at Gateway and no credentials were entered.
 ## Workspace dashboard release status · 2026-12-05
 
 - Desktop Overview now includes independently configurable local investigations/cases, Arsenal recent/favorites, account, rank/progress, awards, news, forum, release status, and API status widgets. Preferences are saved locally; missing settings default to all visible. The release widget checks the public API Stable catalogue and clearly distinguishes no Stable release, no newer Stable release, an available version, and a failed lookup.

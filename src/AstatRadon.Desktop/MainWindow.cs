@@ -99,6 +99,7 @@ public sealed class MainWindow : Window
         ("achievements", "Последние достижения"),
         ("news", "Последние новости"),
         ("forum", "Последние темы форума"),
+        ("notifications", "Уведомления о входах"),
         ("updates", "Обновления"),
         ("api-status", "Состояние API")
     ];
@@ -1507,6 +1508,7 @@ public sealed class MainWindow : Window
         if (!vm.HasProfileAccount)
         {
             if (visibleWidgets.Contains("account")) Card("Аккаунт", "Подключите аккаунт через Gateway для сообщества, прогресса и уведомлений.");
+            if (visibleWidgets.Contains("notifications")) Card("Уведомления о входах", "Войдите в аккаунт, чтобы просматривать уведомления безопасности.");
             if (visibleWidgets.Contains("updates")) Card("Обновления", await GetOverviewUpdateSummaryAsync());
             if (visibleWidgets.Contains("api-status")) Card("Состояние API", status.Text);
             return;
@@ -1544,6 +1546,14 @@ public sealed class MainWindow : Window
         }
         catch { Card("Последние темы форума", "Форум временно недоступен."); }
         await RefreshLoginNotificationsAsync();
+        if (visibleWidgets.Contains("notifications"))
+        {
+            var summary = securityNotificationsEnabled
+                ? unreadLoginCount == 0 ? "Непросмотренных успешных входов нет." : $"Непросмотренных успешных входов: {unreadLoginCount}."
+                : "Автообновление отключено. Историю входов можно открыть вручную.";
+            Card("Уведомления о входах", summary);
+            body.Children.Add(Button("Открыть историю входов", async () => await ShowLoginHistoryAsync()));
+        }
         if (visibleWidgets.Contains("updates")) Card("Обновления", await GetOverviewUpdateSummaryAsync());
         if (visibleWidgets.Contains("api-status")) Card("Состояние API", status.Text);
     }
