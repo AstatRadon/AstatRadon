@@ -397,7 +397,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Add up to five custom profile links. The server accepts HTTPS URLs only, rejects credentials and unsafe schemes, applies per-field privacy, and preserves links when older clients omit the field; Desktop edits and displays validated links.
 - [x] Expose Academy course and CTF completion counts plus the ten most recent item IDs on public profiles only when `activity` visibility is enabled; authenticated owners can still inspect hidden profile fields for non-destructive editing.
 - [x] Bound server-accepted profile image dimensions (maximum 4096 px per side and 8,388,608 pixels total), then fully decode PNG/JPEG/WebP with SkiaSharp before storage. Integration verifies successful PNG/JPEG/WebP decoding, avatar/banner upload, public visibility, owner access when hidden, malformed-image rejection, and rejection of an oversized PNG dimension declaration. Linux x64 server publish includes only its matching SkiaSharp native library.
-- [ ] Provision and verify backup/restore for production `Security__TotpEncryptionKey` before enabling MFA. On 2026-12-05, the running API process still had no key; the production MFA and recovery-code tables are absent, so no current MFA enrollment can be stranded. Key provisioning and independent recovery verification remain a release gate; configuration was not changed.
+- [ ] Preserve and independently verify recovery for production `Security__TotpEncryptionKey`. The latest read-only check on 2026-12-05 confirmed the running API has the key configured and the production MFA/recovery-code tables exist; the key value was not read. A DPAPI-encrypted local backup exists, but an independent restore outside the current Windows profile has not been demonstrated, so the MFA recovery gate remains open.
 - [ ] Reconcile remaining P0 security issues and API authorization before visual feature expansion; retain user data and existing public contracts. This iteration adds capability-based Control Center navigation and role/status controls, but the complete authorization audit remains open.
 - [ ] Implement and verify remaining UI/navigation, Academy/CTF, profile, rank/achievement, community, support, settings, and localization requirements. Academy/CTF course and challenge titles/difficulty are now explicitly localized, but remaining screens still need full copy, interaction, and visual coverage.
 - [x] Add an owner-only reopen transition for resolved/closed support tickets, with a row lock, 404 ownership isolation, and staff notification; expose it to ticket owners in Website and Desktop, and gate Desktop staff controls on `ManageSupport`. The complete isolated PostgreSQL integration suite verifies owner/foreign-account behavior and the Open transition.
@@ -784,6 +784,11 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Opened the current local Desktop r27 candidate and visually reviewed sign-in, registration, and password recovery at 1920×1080. All three screens fit the captured viewport without visible clipping; the Gateway showed the platform connection as confirmed. No credentials were entered and no forms were submitted.
 - The candidate's window could not be resized through the available window controls, so smaller viewport, multi-DPI, keyboard-only, and authenticated-workspace reviews remain open. This is a focused Gateway visual check, not release acceptance.
+
+### Gateway keyboard focus follow-up · 2026-12-05
+
+- On r27, Tab and Shift+Tab visibly focus the sign-in, registration, and password-recovery buttons in order and in reverse. No form was submitted and no credentials were entered. This is a focused check of the Gateway action buttons, not a complete keyboard accessibility audit.
+- The window did not expose a system resize menu to the available automation, so smaller-window and alternate-DPI review remain open.
 
 ## Release regression run · 2026-12-05
 
