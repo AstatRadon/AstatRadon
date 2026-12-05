@@ -88,6 +88,16 @@ public sealed class MainWindow : Window
         ("СИСТЕМА", ["Releases", "GitHub", "Roadmap", "System Status", "Settings"]),
         ("АДМИНИСТРИРОВАНИЕ", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Moderation", "Audit Logs", "Platform Admin"])
     ];
+    private static readonly (string Key, string Label)[] OverviewWidgets =
+    [
+        ("local-investigations", "Локальные расследования"),
+        ("account", "Аккаунт"),
+        ("rank", "ASTAT Rank и прогресс"),
+        ("achievements", "Последние достижения"),
+        ("news", "Последние новости"),
+        ("forum", "Последние темы форума"),
+        ("api-status", "Состояние API")
+    ];
     private readonly ShellViewModel vm;
     private readonly AccountClient account;
     private readonly DeviceTrustVault deviceTrustVault;
@@ -1445,6 +1455,8 @@ public sealed class MainWindow : Window
 
     private async Task BuildOverviewAsync()
     {
+        var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        var visibleWidgets = await LoadOverviewWidgetsAsync(store);
         Card($"Добро пожаловать{(string.IsNullOrWhiteSpace(vm.UserName) ? "" : ", " + vm.UserName)}", vm.HasProfileAccount
             ? $"{vm.ProfileRoleName} · подключение к серверному аккаунту активно. Локальные расследования остаются на этом устройстве."
             : "Войдите через ASTAT Gateway, чтобы открыть синхронизированные функции. Локальные инструменты и расследования доступны на этом устройстве.");
@@ -1453,49 +1465,102 @@ public sealed class MainWindow : Window
         actions.Children.Add(Button("Расследования", () => { page = "Investigations"; RenderPage(); }));
         actions.Children.Add(Button("Академия", () => { page = "Academy"; RenderPage(); }));
         actions.Children.Add(Button("Сообщество", () => { page = "Nexus"; RenderPage(); }));
+        actions.Children.Add(Button("Настроить виджеты", () => _ = ConfigureOverviewWidgetsAsync(visibleWidgets)));
         body.Children.Add(actions);
 
-        var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
-        try
+        if (visibleWidgets.Contains("local-investigations"))
         {
-            var notes = await store.SearchNotesAsync();
-            Card("Локальные расследования", notes.Count == 0 ? "Кейсов и заметок пока нет." : $"Локальных записей: {notes.Count}. Их содержимое не синхронизируется с сервером.");
+            try
+            {
+                var notes = await store.SearchNotesAsync();
+                Card("Локальные расследования", notes.Count == 0 ? "Кейсов и заметок пока нет." : $"Локальных записей: {notes.Count}. Их содержимое не синхронизируется с сервером.");
+            }
+            catch { Card("Локальные расследования", "Локальное хранилище сейчас недоступно."); }
         }
-        catch { Card("Локальные расследования", "Локальное хранилище сейчас недоступно."); }
 
         if (!vm.HasProfileAccount)
         {
-            Card("Аккаунт", "Подключите аккаунт через Gateway для сообщества, прогресса и уведомлений.");
-            Card("Состояние API", status.Text);
+            if (visibleWidgets.Contains("account")) Card("Аккаунт", "Подключите аккаунт через Gateway для сообщества, прогресса и уведомлений.");
+            if (visibleWidgets.Contains("api-status")) Card("Состояние API", status.Text);
             return;
         }
 
         try
         {
             var progress = await api.GetProgressionAsync();
-            var total = Math.Max(1, progress.Xp + progress.XpToNextLevel);
-            Card("ASTAT Rank", $"{LocalizeRank(progress.Rank)} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
-            var progressBar = new ProgressBar { Minimum = 0, Maximum = total, Value = progress.Xp, Height = 8, Margin = new Thickness(0, -10, 0, 12), Foreground = Brush(UiTokens.Accent) };
-            body.Children.Add(progressBar);
+            if (visibleWidgets.Contains("rank"))
+            {
+                var total = Math.Max(1, progress.Xp + progress.XpToNextLevel);
+                Card("ASTAT Rank", $"{LocalizeRank(progress.Rank)} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
+                var progressBar = new ProgressBar { Minimum = 0, Maximum = total, Value = progress.Xp, Height = 8, Margin = new Thickness(0, -10, 0, 12), Foreground = Brush(UiTokens.Accent) };
+                body.Children.Add(progressBar);
+            }
             var recentAwards = progress.Achievements.Take(3).ToArray();
-            Card("Последние достижения", recentAwards.Length == 0 ? "Подтверждённых достижений пока нет." : string.Join("\n", recentAwards.Select(x => x.Title)));
+            if (visibleWidgets.Contains("achievements")) Card("Последние достижения", recentAwards.Length == 0 ? "Подтверждённых достижений пока нет." : string.Join("\n", recentAwards.Select(x => x.Title)));
         }
-        catch (Exception ex) { Card("Прогресс аккаунта", "Данные временно недоступны: " + Explain(ex)); }
+        catch (Exception ex)
+        {
+            if (visibleWidgets.Contains("rank") || visibleWidgets.Contains("achievements"))
+                Card("Прогресс аккаунта", "Данные временно недоступны: " + Explain(ex));
+        }
 
-        try
+        if (visibleWidgets.Contains("news")) try
         {
             var news = (await api.GetNewsAsync()).Take(3).ToArray();
             Card("Последние новости", news.Length == 0 ? "Опубликованных новостей пока нет." : string.Join("\n", news.Select(x => $"{x.Title} · {x.CreatedAt.ToLocalTime():d}")));
         }
         catch { Card("Последние новости", "Новости временно недоступны."); }
-        try
+        if (visibleWidgets.Contains("forum")) try
         {
             var topics = (await api.GetForumTopicsAsync()).Take(3).ToArray();
             Card("Последние темы форума", topics.Length == 0 ? "Тем форума пока нет." : string.Join("\n", topics.Select(x => $"{x.Title} · {x.Replies} ответов")));
         }
         catch { Card("Последние темы форума", "Форум временно недоступен."); }
         await RefreshLoginNotificationsAsync();
-        Card("Состояние API", status.Text);
+        if (visibleWidgets.Contains("api-status")) Card("Состояние API", status.Text);
+    }
+
+    private static async Task<HashSet<string>> LoadOverviewWidgetsAsync(AstatRadon.Infrastructure.Persistence.LocalStore store)
+    {
+        var defaults = OverviewWidgets.Select(widget => widget.Key).ToHashSet(StringComparer.Ordinal);
+        try
+        {
+            var raw = await store.GetSettingAsync("ui:overview-widgets");
+            if (string.IsNullOrWhiteSpace(raw)) return defaults;
+            var saved = JsonSerializer.Deserialize<string[]>(raw);
+            return saved is null ? defaults : saved.Where(key => defaults.Contains(key)).ToHashSet(StringComparer.Ordinal);
+        }
+        catch { return defaults; }
+    }
+
+    private async Task ConfigureOverviewWidgetsAsync(HashSet<string> current)
+    {
+        var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        var checks = OverviewWidgets.Select(widget => (widget.Key, Check: new CheckBox
+        {
+            Content = widget.Label,
+            IsChecked = current.Contains(widget.Key),
+            Margin = new Thickness(0, 3, 0, 3)
+        })).ToArray();
+        var panel = new StackPanel { Spacing = 3 };
+        foreach (var item in checks) panel.Children.Add(item.Check);
+        var dialog = new ContentDialog
+        {
+            Title = "Виджеты обзора",
+            Content = panel,
+            PrimaryButtonText = "Сохранить",
+            CloseButtonText = "Отмена",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = Content.XamlRoot
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        var selected = checks.Where(item => item.Check.IsChecked == true).Select(item => item.Key).ToArray();
+        try
+        {
+            await store.SetSettingAsync("ui:overview-widgets", JsonSerializer.Serialize(selected));
+            RenderPage();
+        }
+        catch (Exception ex) { status.Text = "Не удалось сохранить виджеты обзора: " + Explain(ex); }
     }
 
     private async Task OpenGlobalSearchAsync()

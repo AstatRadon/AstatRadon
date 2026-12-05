@@ -1,3 +1,8 @@
+## Configurable Desktop Workspace widgets · 2026-12-05
+
+- Overview now has a “Настроить виджеты” dialog for local investigation count, account prompt, rank/progress, recent achievements, news, forum topics, and API status. Preferences persist locally under `ui:overview-widgets`; missing, invalid, or unreadable preferences default to all widgets visible. No server or account data changes.
+- Desktop Smoke passed, including a regression guard for the widget dialog and local setting persistence. Desktop Release build succeeded with 0 warnings and 0 errors.
+- The website source code did not change, but a paired website candidate was generated with a release manifest and 12 download parts for the new Desktop archive. Desktop archive `artifacts/AstatRadon-0.5.0-overhaul-20261205-r23-workspace-widgets-win-x64.zip`: 149,046,246 bytes, SHA-256 `578DE5408B2F223AF79F64FEA4A02D0311FEC3A5BDC8D914251B8D4D4FBB9071`. Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-r23-workspace-widgets-candidate.zip`: SHA-256 `B86181CB8D0177141A5C997D331524E93EC46AB9DC251C284A124B19CD7D844B`; all 12 parts are packaged for the exact archive.
 # AstatRadon 0.5.0 Beta candidate
 
 ## Trusted-device revocation · 2026-12-05

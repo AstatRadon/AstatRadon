@@ -581,8 +581,13 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
       mainWindowSource.Contains("GetProgressionAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetNewsAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetForumTopicsAsync()", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("await store.SearchNotesAsync()", StringComparison.Ordinal),
-    "Workspace dashboard uses server rank/news/forum data and local investigation counts");
+      mainWindowSource.Contains("await store.SearchNotesAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Настроить виджеты", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:overview-widgets", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ConfigureOverviewWidgetsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("JsonSerializer.Serialize(selected)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("visibleWidgets.Contains(\"news\")", StringComparison.Ordinal),
+    "Workspace dashboard uses server/local data and configurable, locally persisted widgets");
 Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Интеллектуальная платформа AstatRadon", StringComparison.Ordinal) &&
       mainWindowSource.Contains("LocalizeCardTitle(title)", StringComparison.Ordinal) &&

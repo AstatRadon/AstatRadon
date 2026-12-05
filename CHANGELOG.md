@@ -1,3 +1,7 @@
+# 2026-12-05 · Configurable Workspace widgets · r23
+
+- Desktop Overview now lets each user show or hide local investigations, account status, rank/progress, achievements, news, forum topics, and API status. The selected widgets are stored in the local SQLite settings table; all widgets stay enabled for existing users until they choose otherwise.
+- Desktop Smoke passed with the new persistence/wiring guard. Release Desktop build succeeded with 0 warnings and 0 errors. Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r23-workspace-widgets-win-x64.zip` (149,046,246 bytes; SHA-256 `578DE5408B2F223AF79F64FEA4A02D0311FEC3A5BDC8D914251B8D4D4FBB9071`). Paired website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-r23-workspace-widgets-candidate.zip` (SHA-256 `B86181CB8D0177141A5C997D331524E93EC46AB9DC251C284A124B19CD7D844B`), with 12 verified download parts. The candidate website updates its download manifest to this Desktop package; it was not activated because the VPS has 118,222,848 bytes free, below the package size.
 # 2026-12-05 · Settings search indexes checkbox labels · r22
 
 - Settings search now reads labels from checkbox content rendered as `TextBlock`, so options such as automatic security-notification refresh can be found by their visible wording. No settings values or backend data change.
