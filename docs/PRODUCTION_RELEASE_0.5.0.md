@@ -236,3 +236,9 @@ This is a candidate pair, not a production release. The active Website download 
 ## Production Workspace asset parity · 2026-12-05
 
 - Public `/workspace/`, versioned `workspace.js`, and versioned Russian localization returned HTTP 200 and their decoded text matched the local Website assets exactly. The live HTML already uses the current `20261205-api-errors-r1` cache keys. No production upload was required; the source change below only brings the API project's tracked Website mirror in line with canonical Website source.
+
+## Full Community API/PostgreSQL integration · 2026-12-05
+
+- The complete `scripts/Test-CommunityApi.ps1` suite passed with exit code 0 against a fresh PostgreSQL 18.6 cluster bound to loopback port 55439, an isolated Mailpit sink on loopback, and the API on loopback port 17043. These versions match the current production PostgreSQL major/minor; production was not used.
+- The run covered migration/constraint checks, 42 administrative route probes, private routes, built-in/custom role capabilities, ownership boundaries, MFA and recovery, Device Trust, session rotation/revocation, Support/Forum/Community, profile/media privacy, Academy/CTF/rank, rate limiting, and bounded public intelligence routes.
+- Post-run counts for generated accounts, Dispatch fixtures, and custom roles were zero. API, PostgreSQL, and Mailpit were stopped and test listeners closed. The isolated test cluster is retained, stopped, on A: for reproducibility. No production files or data changed.

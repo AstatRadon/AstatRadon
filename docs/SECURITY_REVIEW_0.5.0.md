@@ -107,3 +107,8 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 
 - A read-only check over fingerprint-pinned SSH found the TOTP encryption setting present in the active API process and both MFA tables present in PostgreSQL database `astatradon_accounts`. This supersedes earlier same-day “missing key/table” observations, which preceded provisioning and migration. The secret value and MFA row contents were not read; no production state was changed.
 - The DPAPI-encrypted backup file exists on the local A: backup volume; the prior same-profile round-trip is documented in the production release record. Since that backup is bound to the current Windows profile, independent recovery remains unverified. Keep the production MFA recovery gate open until an independent protected recovery path is confirmed.
+
+## 2026-12-05 · Full isolated Community API/PostgreSQL suite
+
+- The full `scripts/Test-CommunityApi.ps1` run passed with exit code 0 on a fresh PostgreSQL 18.6 cluster and Mailpit instance bound only to loopback; the API also listened only on loopback. Coverage included 42 administrative routes, private-route denials, 19 built-in role projections, custom-role permission/hierarchy checks, ownership and IDOR boundaries, MFA/Device Trust/session lifecycle, support/forum/community, profile privacy and media validation, Academy/CTF/rank, rate limits, and bounded public intelligence endpoints.
+- Generated-account, Dispatch-fixture, and custom-role counts were zero afterward. API, PostgreSQL, and Mailpit were stopped. Production state was not used or changed. This closes the isolated integration-test availability gap, not the broader manual authorization audit or a penetration test.
