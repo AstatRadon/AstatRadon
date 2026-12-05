@@ -743,4 +743,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Successful email-based password reset now revokes all active trusted devices and sessions in the same PostgreSQL transaction as the password update. The API integration test checks the previous session and trust token fail, the device row remains as revoked audit history, and a fresh login with the new password succeeds.
 - Corrected the test harness to use an explicit IPv4 loopback endpoint and a distinct one-time recovery code for each MFA operation.
 - Verification: full Release solution build succeeded with 0 warnings/errors; full `scripts/Test-CommunityApi.ps1` passed against an isolated PostgreSQL 16 cluster, including all 42 administrative route probes, 20 private-account route checks, trust-device lifecycle, account isolation, password reset and rate limiting. No production service or data changed.
-- The source, regression test, and audit entries are being committed to the GitHub feature branch. The public Website is unchanged because this patch only changes API behavior; production API deployment remains gated on full 0.5.0 acceptance.
+- The source, regression test, and audit entries were committed to the GitHub feature branch as `2eed4d5`. The public Website is unchanged because that patch only changed API behavior; production API deployment remains gated on full 0.5.0 acceptance.
+# 2026-12-05 · Russian public-intelligence validation messages
+
+- Translated the shared API's malformed/oversized JSON and invalid public DNS domain errors for DNS, RIPE, RDAP, and certificate lookups. Existing HTTP status codes and JSON `message` field remain unchanged.
+- API Release build passed with 0 warnings/errors. The full isolated Community API/PostgreSQL suite passed; the two new assertions verify malformed JSON and invalid-domain error text in Russian.
+- This improves shared Desktop/Web error copy but does not complete the specification's full localization audit. Production API deployment remains part of the unaccepted 0.5.0 release and is not claimed here.

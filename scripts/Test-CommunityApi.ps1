@@ -1053,6 +1053,10 @@ $probe$;
     Test-PublicIntelEndpoint 'intel/rdap/domain' @{domain='example.com'} {param($payload) $payload.state -eq 'ready' -and $payload.domain -and $payload.PSObject.Properties.Name -cnotcontains 'entities' -and $payload.PSObject.Properties.Name -cnotcontains 'vcardArray'} 'IANA-bootstrap RDAP POST with contact redaction'
     $certInvalid=Invoke-WebRequest ($base+'intel/certificates') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='invalid..domain'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $certInvalid 400 'Certificate lookup validates JSON POST domain'
+    if(($certInvalid.Content|ConvertFrom-Json).message -cne 'Укажите корректный публичный домен DNS.'){throw 'Certificate lookup validation error is not localized.'};Write-Output 'PASS Russian certificate lookup validation message'
+    $certMalformed=Invoke-WebRequest ($base+'intel/certificates') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body '{' -SkipHttpErrorCheck
+    Assert-Status $certMalformed 400 'Certificate lookup rejects malformed JSON'
+    if(($certMalformed.Content|ConvertFrom-Json).message -cne 'Тело JSON-запроса некорректно или превышает 4 КиБ.'){throw 'Certificate lookup JSON error is not localized.'};Write-Output 'PASS Russian malformed JSON message with unchanged message field'
     $manualAward=Invoke-WebRequest ($base+'account/admin/achievements/'+$fixtureId) -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bug_hunter';reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $manualAward 403 'Manual achievement Owner-only'
     $rotated=Invoke-RestMethod ($base+'auth/refresh') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$refresh}|ConvertTo-Json)

@@ -1,3 +1,8 @@
+# 2026-12-05 · Russian public-intelligence validation messages · API candidate
+
+- Localized the shared API's bounded-JSON and public-DNS validation errors used by DNS, RIPE, RDAP, and certificate lookups. Response shape and HTTP status contracts are unchanged.
+- API Release build passed with 0 warnings/errors. The complete isolated Community API/PostgreSQL suite passed, including explicit checks for Russian malformed-JSON and invalid-domain messages. Production API was not deployed; paired 0.5.0 acceptance gates remain open.
+
 # 2026-12-05 · Trusted-device and password-reset security · API candidate
 
 - Strict-IP trusted-device sign-in now compares canonical IP addresses so returning to the bound address restores trusted login while address changes still require password sign-in.
