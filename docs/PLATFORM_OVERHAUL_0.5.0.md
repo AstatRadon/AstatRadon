@@ -1,5 +1,9 @@
 # 2026-12-05 · Desktop navigation taxonomy and paired release candidates
 
+- Expanded the API authorization-matrix completeness guard to discover administrative routes recursively across every server C# source file, instead of checking only `Program.cs` and `CommunityEndpoints.cs`. PowerShell parser validation passed and the current source inventory still matches all 42 read/write route probes. All 15 Website regression scripts and ServerChecks passed. The full isolated Community API run could not start because this checkout lacks `.tools/services/local-pg.xml`; no production API or database was used.
+- Committed and pushed as `1553281` (`Discover admin routes across server source`). This is a test/documentation-only update, so no website publication was needed.
+
+
 - Reorganized the grouped Desktop navigation: Identity is under Account; Releases and GitHub are under System; Community and Development contain their matching sections. Administrative entries remain role-gated. Added a Desktop Smoke assertion for these assignments; the complete Desktop Smoke suite passed.
 - Published candidate artifacts locally: Desktop r8 is 149,021,466 bytes, SHA-256 `5B945901983C24FE008DF2AFC964EAAD5578BEEA69D745FA8C1A2577D802CCE8`; Website r8-nav1 is 148,471,257 bytes, SHA-256 `0D1E5AF8407EE94A73B346E36DD7AB40964DCA474F99AD7B99FAF41F244D7375`. Its twelve download chunks reproduce the Desktop package exactly. All 23 JavaScript syntax checks and all 14 Website regression scripts passed.
 - These are candidates, not production releases. Production catalog reconciliation and explicit 0.5.0 release acceptance remain open.
