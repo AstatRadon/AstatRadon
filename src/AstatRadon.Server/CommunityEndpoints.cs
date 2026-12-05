@@ -836,7 +836,7 @@ internal static class CommunityEndpoints
                 FROM astatradon.accounts a
                 LEFT JOIN astatradon.profiles p ON p.account=a.id
                 JOIN astatradon.xp_events x ON x.account=a.id AND ({sourcePredicate})
-                    AND (@period='overall' OR x.created_at >= (date_trunc('month',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'))
+                    AND (@period='overall' OR x.created_at >= (date_trunc('quarter',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'))
                 WHERE a.confirmed AND a.deleted_at IS NULL AND COALESCE((p.visibility->>'achievements')::boolean,true)
                 GROUP BY a.id,a.name,a.public_id,a.created_at ORDER BY SUM(x.amount) DESC,a.created_at ASC LIMIT 25
                 """;

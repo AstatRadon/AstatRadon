@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 Beta candidate
 
+## Quarterly seasonal leaderboard · 2026-12-05
+
+- Seasonal leaderboard totals now start at the beginning of the current UTC calendar quarter rather than the beginning of the current month. Overall totals remain unchanged.
+- Full Release solution build succeeded with 0 warnings and 0 errors. API package `artifacts/candidates/api-quarter-20261205.zip` SHA-256: `A53DF00E908B62CB4F48FBE7211D29C54E6F414EF193007458D042EAC5A16A9B`. The complete published Linux x64 directory is active at `/opt/astatradon/releases/api-20261205-quarter`; the previous API release remains available at `/opt/astatradon/releases/api-20261130-0483g` and the prior API DLL is backed up under `/opt/astatradon/backups/api-quarter-20261205/`.
+- Production API health returned `ready` (HTTP 200), and `/`, `/workspace/` returned HTTP 200. API, Nginx, and PostgreSQL are active. The VPS has about 145 MiB free, so the complete Website/Desktop package was not staged.
+- A single-DLL deployment attempt failed on a missing `AstatRadon.Core` dependency; the previous DLL was restored and health verified before publishing the complete directory. No database or account data changed.
+
 ## Approved staging cleanup recheck · 2026-12-05
 
 - The owner approved removal of only `release-0.4.83-20261130b`, `c`, `e`, `f`, and `g` under `/srv/astatradon/staging`. Fingerprint-pinned SSH inspection at 2026-12-05 15:31 UTC found all five paths absent; the only matching legacy directories still present are the unsuffixed tree and suffix `d`, which were left untouched. No deletion was needed or performed.

@@ -1232,3 +1232,8 @@
 
 - Added connection-time IP validation for IANA-selected RDAP registries: outbound connections are pinned to resolved global addresses, restricted to HTTPS port 443, and do not follow redirects or use proxies/cookies. TLS certificate validation still uses the original registry hostname.
 - ServerChecks now covers private/public address classifications, DNS-to-loopback rejection, and alternate-port rejection. Release build, ServerChecks, Desktop Smoke, and full isolated Community API/PostgreSQL integration (including IANA RDAP lookup) passed. Linux API preparation paired with the current Desktop/Website candidates: `artifacts/AstatRadon-Server-Release-0.5.0-rdap-r1-preparation.zip`, 208,204,549 bytes, SHA-256 `9FC70B3573897764771A3778DDA6AC51D41E104EEE909EB7ACCEFA69041239A1`; 389 API and 70 Website file records, no PDBs or secrets. Production was not changed.
+# 2026-12-05 · Quarterly seasonal leaderboard window
+
+- Changed the API seasonal rank window from a rolling calendar-month boundary to the start of the current UTC calendar quarter. Overall rank history is unchanged; category-specific seasonal totals use the same quarter boundary.
+- Full Release solution build succeeded with 0 warnings and 0 errors. Published a complete Linux x64 API directory (no PDBs), switched `/opt/astatradon/current` to `api-20261205-quarter`, and preserved the prior release. API health returned `ready` (HTTP 200); homepage and Workspace returned HTTP 200; API, Nginx, and PostgreSQL are active.
+- A first single-DLL trial failed because the deployment requires the complete published dependency set; the previous DLL was immediately restored and health returned to HTTP 200 before the complete release was staged. The current API is healthy on the complete release.
