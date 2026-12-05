@@ -7,6 +7,12 @@
 - Production API health returned `ready` (HTTP 200), and `/`, `/workspace/` returned HTTP 200. API, Nginx, and PostgreSQL are active. The VPS has about 145 MiB free, so the complete Website/Desktop package was not staged.
 - A single-DLL deployment attempt failed on a missing `AstatRadon.Core` dependency; the previous DLL was restored and health verified before publishing the complete directory. No database or account data changed.
 
+## Production schema alignment · 2026-12-05
+
+- The complete 0.5.0 API now runs against its required production schema. Before migration, `/var/backups/astatradon_accounts_pre_migrate_20261205.dump` was created as a PostgreSQL custom-format dump, mode `0600`, and verified with `pg_restore --list` (118,225 bytes; SHA-256 `63ABE9F75BEB25297B1DB03A348AC008AC5FCFFA338C7ED3587C132CEBFD1EBE`).
+- The API's documented `--migrate` command completed successfully using the service's environment file. Read-only post-checks confirmed the MFA, recovery-code, and Device Trust tables exist and contain zero records; role counts remain `Owner=1`, `Admin=1`; the existing rank and CTF migration markers remain present. No account or authentication data was rewritten by this migration.
+- API remains active and healthy (HTTP 200); homepage and Workspace return HTTP 200. The TOTP encryption key is still absent, so MFA enrollment remains unavailable (503) until a protected key and independent recovery copy are provisioned. No MFA or trusted device is enrolled.
+
 ## Approved staging cleanup recheck · 2026-12-05
 
 - The owner approved removal of only `release-0.4.83-20261130b`, `c`, `e`, `f`, and `g` under `/srv/astatradon/staging`. Fingerprint-pinned SSH inspection at 2026-12-05 15:31 UTC found all five paths absent; the only matching legacy directories still present are the unsuffixed tree and suffix `d`, which were left untouched. No deletion was needed or performed.
