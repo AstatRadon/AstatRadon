@@ -1,3 +1,8 @@
+# 2026-12-06 · Dependency and rendering security spot checks
+
+- NuGet reported no vulnerable packages across all eight solution projects. Targeted Website review found user-controlled display values inserted as text; remaining `innerHTML` assignments use fixed markup.
+- This is focused audit evidence and does not claim complete dependency or XSS coverage.
+
 # 2026-12-06 · Community API authorization inventory
 
 - Added anonymous-denial checks for 33 authenticated Community feature routes and a one-to-one access classification assertion for all 68 Community endpoint declarations.

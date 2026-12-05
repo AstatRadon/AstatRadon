@@ -2,6 +2,11 @@
 
 Date: 2026-12-01. This records a source-level spot check, not a complete security audit or production assessment.
 
+## 2026-12-06 · Dependency and browser-rendering spot checks
+
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` queried the configured NuGet source and reported no vulnerable packages in all eight solution projects.
+- Reviewed Website `innerHTML` sinks in the source tree. Dynamic entity/profile and error content is placed using text nodes or `textContent`; remaining markup assignments are fixed literals. This is a targeted source review, not a complete XSS assessment of all sinks, templates, or third-party code.
+
 ## 2026-12-06 · Community route inventory and anonymous denial
 
 - Added 33 unauthenticated probes for authenticated Community feature routes and a one-to-one method/path classification assertion covering all 68 declarations in `CommunityEndpoints.cs`.
