@@ -5,6 +5,12 @@
 - The owner approved removal of only `release-0.4.83-20261130b`, `c`, `e`, `f`, and `g` under `/srv/astatradon/staging`. Fingerprint-pinned SSH inspection at 2026-12-05 15:31 UTC found all five paths absent; the only matching legacy directories still present are the unsuffixed tree and suffix `d`, which were left untouched. No deletion was needed or performed.
 - At that check the API and Nginx/PostgreSQL services were active, and `/` had 170,754,048 bytes available. Do not infer this cleanup approval covers other VPS paths.
 
+## Narrow Academy localization release · 2026-12-05
+
+- Published only the Academy entry point and client script as `/srv/astatradon/releases/site-20261205-ctf-localization-r21/root`; the clone uses hard links for unchanged website files. Root-only backup: `/srv/astatradon/backups/site-ctf-localization-r21-20261205`, containing the previous target and exact previous Academy files with `SHA256SUMS`. Rollback symlink: `/srv/astatradon/current.rollback-ctf-localization-r21` → `site-20261205-support-status-l10n-r18/root`.
+- New `academy/index.html` SHA-256: `737BC7AD91B7805A24BD3F13169EB6920EA7658B3BB45E875D2B4C29943CBC0F`; it cache-busts the new Academy script. New `academy/academy.js` SHA-256: `D51BB61142AA78B386F3A30BB9CCFD59F72E69C12B55A559E9C86511FC37C895`. Public HTTPS returns HTTP 200 for `/` and `/academy/`; the served JavaScript hash matches, API health is `ready`, and API/Nginx/PostgreSQL remain active. No API, Nginx configuration, database, or account data changed.
+- The complete 0.5.0 release package was not activated: current API/Website release metadata remains inconsistent and the root filesystem has about 162 MiB free. At the final check it had 169,947,136 bytes available.
+
 ## Production MFA readiness recheck · 2026-12-05
 
 - Read-only runtime inspection confirmed the active API process has no `Security__TotpEncryptionKey`; `/etc/astatradon/api.env` remains root-owned with mode 600. The key value was not read or printed.
