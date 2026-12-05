@@ -4,7 +4,7 @@ namespace AstatRadon.Server;
 
 internal enum AchievementMetric
 {
-    TenureDays, Xp, AcademyCount, Course, CtfCount, CtfEasy, CtfMedium, CtfHard,
+    TenureDays, Xp, AcademyCount, Course, CtfCount, CtfBeginner, CtfEasy, CtfMedium, CtfHard, CtfExpert,
     HelpfulTopics, HelpfulVotes, HelpfulReplies, ProfileFields, OwnerOnly, WinterCourse, LaunchCohort
 }
 
@@ -92,9 +92,11 @@ internal static class AchievementProgression
               (SELECT count(*)::int FROM astatradon.academy_completions c WHERE c.account=a.id),
               (SELECT array_agg(c.course) FROM astatradon.academy_completions c WHERE c.account=a.id),
               (SELECT count(*)::int FROM astatradon.academy_ctf_completions c WHERE c.account=a.id),
+              (SELECT count(*)::int FROM astatradon.academy_ctf_completions c WHERE c.account=a.id AND c.difficulty='Beginner'),
               (SELECT count(*)::int FROM astatradon.academy_ctf_completions c WHERE c.account=a.id AND c.difficulty='Easy'),
               (SELECT count(*)::int FROM astatradon.academy_ctf_completions c WHERE c.account=a.id AND c.difficulty='Medium'),
               (SELECT count(*)::int FROM astatradon.academy_ctf_completions c WHERE c.account=a.id AND c.difficulty='Hard'),
+              (SELECT count(*)::int FROM astatradon.academy_ctf_completions c WHERE c.account=a.id AND c.difficulty='Expert'),
               (SELECT count(DISTINCT t.id)::int FROM astatradon.forum_topics t WHERE t.author=a.id AND t.deleted_at IS NULL
                  AND EXISTS(SELECT 1 FROM astatradon.forum_votes v WHERE v.topic=t.id AND v.helpful)),
               (SELECT count(*)::int FROM astatradon.forum_votes v JOIN astatradon.forum_topics t ON t.id=v.topic
@@ -127,9 +129,9 @@ internal static class AchievementProgression
             reader.GetFieldValue<string[]>(3).ToHashSet(StringComparer.Ordinal);
         return new Metrics(
             reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt32(2), completedCourses,
-            reader.GetInt32(4), reader.GetInt32(5), reader.GetInt32(6), reader.GetInt32(7),
-            reader.GetInt32(8), reader.GetInt32(9), reader.GetInt32(10), reader.GetBoolean(11),
-            reader.GetBoolean(12), reader.IsDBNull(13) ? 0 : reader.GetInt32(13));
+            reader.GetInt32(4), reader.GetInt32(5), reader.GetInt32(6), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt32(9),
+            reader.GetInt32(10), reader.GetInt32(11), reader.GetInt32(12), reader.GetBoolean(13),
+            reader.GetBoolean(14), reader.IsDBNull(15) ? 0 : reader.GetInt32(15));
     }
 
     private static bool MeetsCondition(AchievementDefinition d, Metrics m, Guid accountId, Guid? ownerAccountId) => d.Metric switch
@@ -139,9 +141,11 @@ internal static class AchievementProgression
         AchievementMetric.AcademyCount => m.AcademyCount >= d.Target,
         AchievementMetric.Course => d.Key is not null && m.Courses.Contains(d.Key),
         AchievementMetric.CtfCount => m.CtfCount >= d.Target,
+        AchievementMetric.CtfBeginner => m.CtfBeginner >= d.Target,
         AchievementMetric.CtfEasy => m.CtfEasy >= d.Target,
         AchievementMetric.CtfMedium => m.CtfMedium >= d.Target,
         AchievementMetric.CtfHard => m.CtfHard >= d.Target,
+        AchievementMetric.CtfExpert => m.CtfExpert >= d.Target,
         AchievementMetric.HelpfulTopics => m.HelpfulTopics >= d.Target,
         AchievementMetric.HelpfulVotes => m.HelpfulVotes >= d.Target,
         AchievementMetric.HelpfulReplies => m.HelpfulReplies >= d.Target,
@@ -159,9 +163,11 @@ internal static class AchievementProgression
         AchievementMetric.AcademyCount => Math.Min(m.AcademyCount, d.Target),
         AchievementMetric.Course => earned ? 1 : d.Key is not null && m.Courses.Contains(d.Key) ? 1 : 0,
         AchievementMetric.CtfCount => Math.Min(m.CtfCount, d.Target),
+        AchievementMetric.CtfBeginner => Math.Min(m.CtfBeginner, d.Target),
         AchievementMetric.CtfEasy => Math.Min(m.CtfEasy, d.Target),
         AchievementMetric.CtfMedium => Math.Min(m.CtfMedium, d.Target),
         AchievementMetric.CtfHard => Math.Min(m.CtfHard, d.Target),
+        AchievementMetric.CtfExpert => Math.Min(m.CtfExpert, d.Target),
         AchievementMetric.HelpfulTopics => Math.Min(m.HelpfulTopics, d.Target),
         AchievementMetric.HelpfulVotes => Math.Min(m.HelpfulVotes, d.Target),
         AchievementMetric.HelpfulReplies => Math.Min(m.HelpfulReplies, d.Target),
@@ -199,10 +205,12 @@ internal static class AchievementProgression
         AddCourse(list, "linux-fundamentals", "Linux Practitioner", "Завершите курс основ Linux.", "terminal", "Uncommon");
         AddCourse(list, "ctf-challenges", "Challenge Tactician", "Завершите вводный курс CTF.", "flag-triangle-right", "Rare");
         AddSeries(list, AchievementMetric.CtfCount, "ctf", "CTF", "flag", "Количество решённых уникальных учебных задач.",
-            [(1,"First Flag","Common"),(2,"Lab Explorer","Rare"),(3,"Lab Finisher","Epic")]);
+            [(1,"First Flag","Common"),(2,"Lab Explorer","Rare"),(5,"Lab Finisher","Epic")]);
+        AddSeries(list, AchievementMetric.CtfBeginner, "ctf_beginner", "CTF", "flag", "Решённые задания начального уровня.", [(1,"Offline Lab Starter","Common")]);
         AddSeries(list, AchievementMetric.CtfEasy, "ctf_easy", "CTF", "flag", "Решённые задачи уровня Easy.", [(1,"Easy Solver","Common")]);
         AddSeries(list, AchievementMetric.CtfMedium, "ctf_medium", "CTF", "flag", "Решённые задачи уровня Medium.", [(1,"Evidence Analyst","Rare")]);
         AddSeries(list, AchievementMetric.CtfHard, "ctf_hard", "CTF", "flag", "Решённые задачи уровня Hard.", [(1,"Hard Challenge Solver","Legendary")]);
+        AddSeries(list, AchievementMetric.CtfExpert, "ctf_expert", "CTF", "flag", "Решённые задания экспертного уровня.", [(1,"Timeline Correlator","Mythic")]);
         AddSeries(list, AchievementMetric.HelpfulTopics, "helpful_topics", "Сообщество", "thumbs-up", "Ваши темы с хотя бы одной отметкой «Полезно» от другого аккаунта.",
             [(1,"Useful Topic","Uncommon"),(2,"Research Contributor","Rare"),(5,"Trusted Researcher","Epic"),(10,"Community Reference","Legendary"),(25,"Knowledge Beacon","Mythic")]);
         AddSeries(list, AchievementMetric.HelpfulVotes, "helpful_votes", "Сообщество", "heart-handshake", "Полученные отметки «Полезно» на ваших темах.",
@@ -238,7 +246,8 @@ internal static class AchievementProgression
         new(code, title, description, category, rarity, condition, icon, metric, target, key, hidden);
 
     private sealed record Metrics(long Xp, DateTimeOffset CreatedAt, int AcademyCount, HashSet<string> Courses,
-        int CtfCount, int CtfEasy, int CtfMedium, int CtfHard, int HelpfulTopics, int HelpfulVotes,
+        int CtfCount, int CtfBeginner, int CtfEasy, int CtfMedium, int CtfHard, int CtfExpert,
+        int HelpfulTopics, int HelpfulVotes,
         int HelpfulReplies, bool WinterCourse, bool LaunchCohort, int ProfileFields)
     {
         public int TenureDays => Math.Max(0, (int)(DateTimeOffset.UtcNow - CreatedAt).TotalDays);

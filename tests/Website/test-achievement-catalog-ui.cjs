@@ -37,7 +37,7 @@ assert.match(websiteAdminJs, /achievement-form[\s\S]*?d\.get\('target'\)[\s\S]*?
 assert.doesNotMatch(adminHtml, /value="founder"/, 'Founder must remain system assigned');
 assert.match(catalogJs, /item\.limited \|\| item\.available === false/);
 assert.match(catalogHtml, /achievements\.js\?v=20261202-server-progress/);
-assert.match(profileJs, /items\.slice\(0,100\)/, 'profile should show the full 67-entry achievement catalog');
+assert.match(profileJs, /items\.slice\(0,100\)/, 'profile should show the full 69-entry achievement catalog');
 assert.match(profileJs, /if\(item\.earnedAt\)/, 'public profile should show award dates');
 for (const label of ['Обычное', 'Необычное', 'Редкое', 'Эпическое', 'Легендарное', 'Мифическое', 'Уникальное']) {
   assert.ok(profileJs.includes(label), `public profiles should localize ${label} rarity`);

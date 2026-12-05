@@ -125,12 +125,11 @@ assert.match(workspaceClient, /window\.astatText\?\.\(n\.category\)\?\?n\.catego
   'Workspace news should localize server-provided category labels');
 const academyClient = fs.readFileSync(path.join(root, 'academy/academy.js'), 'utf8');
 assert.match(academyClient, /astatText\?\.\(c\.title\)/, 'CTF titles should be localized at render time');
-assert.match(academyClient, /astatText\?\.\(c\.difficulty\)/, 'composed CTF difficulty labels should be localized before rendering');
+assert.match(academyClient, /ctfDifficultyLabels\[c\.difficulty\]/, 'CTF difficulty labels should be localized before rendering');
 const courses = JSON.parse(fs.readFileSync(path.join(root, 'academy/courses.json'), 'utf8'));
 const ctf = JSON.parse(fs.readFileSync(path.join(root, 'academy/ctf.json'), 'utf8'));
 for (const course of courses) assert.notEqual(window.astatText(course.title), course.title, `course title needs a Russian label: ${course.title}`);
 for (const challenge of ctf) {
   assert.notEqual(window.astatText(challenge.title), challenge.title, `CTF title needs a Russian label: ${challenge.title}`);
-  assert.notEqual(window.astatText(challenge.difficulty), challenge.difficulty, `CTF difficulty needs a Russian label: ${challenge.difficulty}`);
 }
 console.log(`PASS centralized Russian localization runtime, option value preservation, and ${pages.length} page entry points`);

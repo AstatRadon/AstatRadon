@@ -539,8 +539,9 @@ if (args.Contains("--migrate"))
         CREATE TABLE IF NOT EXISTS astatradon.academy_ctf_completions (
             account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             challenge text NOT NULL CHECK(length(challenge) BETWEEN 1 AND 80),
-            difficulty text NOT NULL CHECK(difficulty IN ('Easy','Medium','Hard')),
-            score integer NOT NULL CHECK(score IN (100,250,500)),
+            difficulty text NOT NULL,
+            score integer NOT NULL,
+            CONSTRAINT academy_ctf_completions_tier_score_check CHECK((difficulty,score) IN (('Beginner',50),('Easy',100),('Medium',250),('Hard',500),('Expert',750))),
             completed_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(account,challenge));
         CREATE INDEX IF NOT EXISTS academy_ctf_account ON astatradon.academy_ctf_completions(account,completed_at DESC);
         CREATE TABLE IF NOT EXISTS astatradon.achievements (
@@ -569,6 +570,22 @@ if (args.Contains("--migrate"))
         WHERE EXISTS(SELECT 1 FROM applied) ON CONFLICT(account,event_key) DO NOTHING;
         """);
     await migration.ExecuteNonQueryAsync();
+    await using (var ctfMigrationConnection = await db.OpenConnectionAsync())
+    await using (var ctfMigrationTransaction = await ctfMigrationConnection.BeginTransactionAsync())
+    {
+        await using var marker = new NpgsqlCommand("INSERT INTO astatradon.schema_migrations(version) VALUES('ctf-five-tiers-v1') ON CONFLICT(version) DO NOTHING", ctfMigrationConnection, ctfMigrationTransaction);
+        if (await marker.ExecuteNonQueryAsync() == 1)
+        {
+            await using var constraints = new NpgsqlCommand("""
+                ALTER TABLE astatradon.academy_ctf_completions DROP CONSTRAINT IF EXISTS academy_ctf_completions_difficulty_check;
+                ALTER TABLE astatradon.academy_ctf_completions DROP CONSTRAINT IF EXISTS academy_ctf_completions_score_check;
+                ALTER TABLE astatradon.academy_ctf_completions DROP CONSTRAINT IF EXISTS academy_ctf_completions_tier_score_check;
+                ALTER TABLE astatradon.academy_ctf_completions ADD CONSTRAINT academy_ctf_completions_tier_score_check CHECK((difficulty,score) IN (('Beginner',50),('Easy',100),('Medium',250),('Hard',500),('Expert',750)));
+                """, ctfMigrationConnection, ctfMigrationTransaction);
+            await constraints.ExecuteNonQueryAsync();
+        }
+        await ctfMigrationTransaction.CommitAsync();
+    }
     if (configuredOwnerId is Guid ownerId)
     {
         await using var assignOwner = db.CreateCommand("""

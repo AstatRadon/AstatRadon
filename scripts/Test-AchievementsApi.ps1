@@ -37,7 +37,9 @@ INSERT INTO astatradon.academy_completions(account,course,score) VALUES
 ('$fixtureId','network-security',100),('$fixtureId','web-security',100),('$fixtureId','linux-fundamentals',100),
 ('$fixtureId','programming',100),('$fixtureId','ctf-challenges',100),('$fixtureId','digital-privacy',100);
 INSERT INTO astatradon.academy_ctf_completions(account,challenge,difficulty,score) VALUES
-('$fixtureId','lab-auth-source','Easy',100),('$fixtureId','lab-evidence-sha256','Medium',250),('$fixtureId','lab-auth-pattern','Hard',500);
+('$fixtureId','lab-base64-warmup','Beginner',50),('$fixtureId','lab-auth-source','Easy',100),
+('$fixtureId','lab-evidence-sha256','Medium',250),('$fixtureId','lab-auth-pattern','Hard',500),
+('$fixtureId','lab-auth-timeline','Expert',750);
 "@
     Invoke-Sql $seed
     $api=Start-Process -FilePath (Get-Command dotnet.exe).Source -ArgumentList @('"'+$serverDll+'"') -WorkingDirectory (Join-Path $root 'src/AstatRadon.Server') -WindowStyle Hidden -PassThru -RedirectStandardOutput $apiLog -RedirectStandardError $apiError
@@ -47,7 +49,7 @@ INSERT INTO astatradon.academy_ctf_completions(account,challenge,difficulty,scor
     $headers=@{Authorization='Bearer '+$access}
     $catalogResponse=Invoke-WebRequest ($base+'achievements/catalog') -SkipCertificateCheck
     $catalog=ConvertFrom-Json -InputObject $catalogResponse.Content -NoEnumerate
-    if($catalog.Count -lt 60 -or @($catalog.code|Select-Object -Unique).Count -ne $catalog.Count){throw "Expected at least 60 unique achievement entries; received $($catalog.Count)."}
+    if($catalog.Count -lt 69 -or @($catalog.code|Select-Object -Unique).Count -ne $catalog.Count){throw "Expected at least 69 unique achievement entries; received $($catalog.Count)."}
     if(@($catalog|Where-Object {$_.hidden -and ($_.code -match 'founder|responsible|partner|contribution|beta|developer' -or $_.title -ne 'Скрытое достижение' -or $_.criteria -or $_.icon -ne 'hidden')}).Count){throw 'Hidden achievement metadata was exposed.'}
     Write-Output "PASS public achievement catalog ($($catalog.Count) entries; hidden metadata masked)"
     $unauthorized=Invoke-WebRequest ($base+'account/achievements/progress') -SkipCertificateCheck -SkipHttpErrorCheck
@@ -57,14 +59,14 @@ INSERT INTO astatradon.academy_ctf_completions(account,challenge,difficulty,scor
     if($before.Count -ne $catalog.Count -or @($before|Where-Object {$_.manual -and ($null -ne $_.progress -or $null -ne $_.target)}).Count){throw 'Authenticated progress catalog/manual boundaries are invalid.'}
     Write-Output 'PASS authenticated progress and Owner-only manual award boundaries'
     $evaluation=Invoke-RestMethod ($base+'account/achievements/evaluate') -Method Post -SkipCertificateCheck -Headers $headers
-    $required=@('community_three_years','rank_recruit','rank_operator','rank_analyst','rank_specialist','rank_legend','academy_analyst','academy_specialist','academy_graduate','investigator','ethical_hacker','forensics_analyst','network_hunter','cyber_defender','linux_operator','code_master','ctf_student','ctf_first_flag','ctf_all_labs','ctf_auth_source','ctf_evidence_sha256','ctf_auth_pattern','ctf_difficulty_easy','ctf_difficulty_medium','ctf_difficulty_hard','profile_complete','season_2026_q4_1000','season_2026_q4_2500','field_ready')
+    $required=@('tenure_1095','xp_5000','academy_9','first_trace','investigator','network_hunter','code_master','cyber_defender','digital_ghost','course_ethical_hacking','course_digital_forensics','course_linux_fundamentals','course_ctf_challenges','ctf_1','ctf_2','ctf_5','ctf_beginner_1','ctf_easy_1','ctf_medium_1','ctf_hard_1','ctf_expert_1','profile_10','winter_learner')
     foreach($code in $required){if(@($evaluation.awarded) -notcontains $code){throw "Verified fixture conditions did not award '$code'."}}
     $again=Invoke-RestMethod ($base+'account/achievements/evaluate') -Method Post -SkipCertificateCheck -Headers $headers
     if(@($again.awarded).Count){throw 'Achievement evaluation is not idempotent.'}
     $afterResponse=Invoke-WebRequest ($base+'account/achievements/progress') -SkipCertificateCheck -Headers $headers
     $after=ConvertFrom-Json -InputObject $afterResponse.Content -NoEnumerate
-    $allLabs=@($after|Where-Object {$_.code -eq 'ctf_all_labs'});$invalidPercent=@($after|Where-Object {$null -ne $_.percent -and ($_.percent -lt 0 -or $_.percent -gt 100)})
-    if($allLabs.Count -ne 1 -or !$allLabs[0].earned -or $allLabs[0].progress -ne 3 -or $allLabs[0].target -ne 3 -or $allLabs[0].percent -ne 100 -or $invalidPercent.Count){throw "Achievement progress invalid: all-labs=$($allLabs|ConvertTo-Json -Compress); invalid percentages=$($invalidPercent.Count)."}
+    $allLabs=@($after|Where-Object {$_.code -eq 'ctf_5'});$invalidPercent=@($after|Where-Object {$null -ne $_.percent -and ($_.percent -lt 0 -or $_.percent -gt 100)})
+    if($allLabs.Count -ne 1 -or !$allLabs[0].earned -or $allLabs[0].progress -ne 5 -or $allLabs[0].target -ne 5 -or $allLabs[0].percent -ne 100 -or $invalidPercent.Count){throw "Achievement progress invalid: all-labs=$($allLabs|ConvertTo-Json -Compress); invalid percentages=$($invalidPercent.Count)."}
     if(@($after|Where-Object {$_.hidden -and $_.earned -and $_.title -eq 'Скрытое достижение'}).Count){throw 'Earned hidden achievements did not reveal their earned metadata.'}
     Write-Output "PASS server-verified award conditions, idempotency, earned dates, and bounded progress ($(@($after|Where-Object {$_.earned}).Count)/$($after.Count))"
 }

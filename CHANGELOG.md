@@ -1,3 +1,11 @@
+# 2026-12-05 · Isolated CTF now covers all five requested tiers
+
+- Added Beginner and Expert offline challenges alongside Easy, Medium, and Hard. Correct answers stay in the API; per-tier XP awards (50/100/250/500/750) are written only after server validation and unique completion. Added server-side Beginner/Expert progress achievements and moved the all-labs milestone to five completions.
+- Added an additive PostgreSQL migration that replaces legacy CTF constraints with an exact tier-to-XP constraint while preserving existing rows. Updated Website and Desktop localization and the API regression suites.
+- Full Release solution build succeeded with 0 warnings and 0 errors; Desktop Smoke, ServerChecks, all 19 Website regression scripts, JavaScript syntax checks, and PowerShell parsing passed. Database-backed CTF migration/submission tests were prepared but not run because this checkout has no isolated PostgreSQL binaries or test credentials.
+- Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r16-ctf-five-tiers-win-x64.zip` (149,033,813 bytes; SHA-256 `869F2324D4F5BE5F83D92E45CB8BCDC593793E87577AEF79CFF6CD10C478B86B`). Website candidate: `artifacts/AstatRadon-Website-0.5.0-r16-ctf-five-tiers-candidate.zip` (SHA-256 `5FE914734C4B6B3854DA006C4062C2FC458BCC525B76A6CED670B7FF9A68E34F`); its 12 package parts carry the Desktop archive with exact size and hash. Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-ctf-five-tiers-r16-preparation.zip` (SHA-256 `6535C1C3CCF6AC497FA82DB85C718C775A214B2C5CB028302F3E2CD44E58982A`).
+- Production was not changed: the public API currently advertises 0.4.83 while the package feed is 0.5.0, and the Website must not expose new CTF submissions before the matching API is deployed. VPS capacity and release reconciliation remain open.
+
 # 2026-12-05 · Startup manifest handles optional Server output
 
 - `Build-StartupManifest.ps1` now skips an absent optional Server staging directory, while failing early with a clear message if required Desktop output is missing. Added `tests/Test-StartupManifest.ps1` for both cases.

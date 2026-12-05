@@ -1,4 +1,11 @@
-# 2026-12-05 · Optional Server staging in startup manifest build
+# 2026-12-05 · CTF five-tier lab
+
+- Completed the missing Beginner and Expert tiers in the isolated lab, retaining the existing Easy, Medium, and Hard tasks. Added answer-free client artifacts, server-owned answer checks, exact XP awards, idempotent persistence, per-tier achievements, and an additive migration that enforces the five tier/XP pairs without removing existing completions.
+- Full Release build passed with 0 warnings and 0 errors; Desktop Smoke, ServerChecks, all 19 Website regression scripts, JavaScript syntax checks, and PowerShell parsing passed. The PostgreSQL-backed migration and submission flows remain unverified in this checkout because its isolated PostgreSQL binaries and test credential are absent.
+- Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r16-ctf-five-tiers-win-x64.zip`, 149,033,813 bytes, SHA-256 `869F2324D4F5BE5F83D92E45CB8BCDC593793E87577AEF79CFF6CD10C478B86B`. Website candidate: `artifacts/AstatRadon-Website-0.5.0-r16-ctf-five-tiers-candidate.zip`, SHA-256 `5FE914734C4B6B3854DA006C4062C2FC458BCC525B76A6CED670B7FF9A68E34F`; its 12 package parts carry the Desktop archive with exact size and hash. Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-ctf-five-tiers-r16-preparation.zip`, SHA-256 `6535C1C3CCF6AC497FA82DB85C718C775A214B2C5CB028302F3E2CD44E58982A`.
+- No production deployment was made. The public API release catalog is still 0.4.83 while package metadata is 0.5.0; deploy Website and API together after release reconciliation and capacity checks.
+
+# 2026-12-05 · Optional Server staging in startup manifest
 
 - Updated `scripts/Build-StartupManifest.ps1` to omit the Server component when its staging directory is absent, while requiring the Desktop directory and reporting a clear failure if it is missing. Added `tests/Test-StartupManifest.ps1` to cover both conditions.
 - The targeted test passed; `scripts/Build-Startup.ps1 -VersionName overhaul-20261205-r14-gateway-retry -Inspect` also completed successfully. No Website source or production services changed.

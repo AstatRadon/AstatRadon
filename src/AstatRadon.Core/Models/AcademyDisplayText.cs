@@ -23,14 +23,18 @@ public static class AcademyDisplayText
     {
         ["Authentication Log: Source Address"] = "Журнал аутентификации: адрес источника",
         ["Evidence Integrity: SHA-256"] = "Целостность доказательств: SHA-256",
-        ["Authentication Log: Pattern Classification"] = "Журнал аутентификации: классификация событий"
+        ["Authentication Log: Pattern Classification"] = "Журнал аутентификации: классификация событий",
+        ["Offline Artifact: Base64 Warm-up"] = "Локальный артефакт: основы Base64",
+        ["Authentication Timeline: Evidence Correlation"] = "Временная шкала входов: корреляция событий"
     };
 
     private static readonly IReadOnlyDictionary<string, string> Difficulties = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["Easy"] = "Простой",
+        ["Beginner"] = "Начальный",
+        ["Easy"] = "Лёгкий",
         ["Medium"] = "Средний",
-        ["Hard"] = "Сложный"
+        ["Hard"] = "Сложный",
+        ["Expert"] = "Экспертный"
     };
 
     public static string CourseTitle(string value) => Translate(CourseTitles, value);

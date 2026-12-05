@@ -223,6 +223,9 @@ Check(academyCourses.RootElement.EnumerateArray().All(course =>
       academyChallenges.RootElement.EnumerateArray().All(challenge =>
           AcademyDisplayText.ChallengeTitle(challenge.GetProperty("title").GetString()!) != challenge.GetProperty("title").GetString() &&
           AcademyDisplayText.Difficulty(challenge.GetProperty("difficulty").GetString()!) != challenge.GetProperty("difficulty").GetString()) &&
+      academyChallenges.RootElement.GetArrayLength() == 5 &&
+      new[] { "Beginner", "Easy", "Medium", "Hard", "Expert" }.All(level =>
+          academyChallenges.RootElement.EnumerateArray().Any(challenge => challenge.GetProperty("difficulty").GetString() == level)) &&
       mainWindowSource.Contains("AcademyDisplayText.CourseTitle", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AcademyDisplayText.ChallengeTitle", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AcademyDisplayText.Difficulty", StringComparison.Ordinal),
