@@ -25,9 +25,10 @@ Date: 2026-12-01. This records a source-level spot check, not a complete securit
 
 This review did not exhaustively enumerate and exercise every API route, test every role/IDOR boundary, run a penetration test, or evaluate third-party dependencies. Production proxy/header configuration received a focused spot-check documented below. The isolated API suite remains the stronger automated evidence for the specific cases it covers; full authorization/security review remains an open release gate.
 
-## Production MFA configuration check
+## Production MFA configuration timeline
 
-- On 2026-12-05, a read-only check of `/proc/<API-pid>/environ` confirmed `Security__TotpEncryptionKey` is absent without printing environment values. `/etc/astatradon/api.env` is root-owned mode 600. PostgreSQL catalog inspection confirmed the deployed 0.4.83 database has neither `astatradon.account_mfa` nor `astatradon.mfa_recovery_codes`; no production MFA enrollment can be stranded in those tables. No configuration, service, or account data changed. The 0.5.0 API's MFA operations remain fail-closed without the key; provisioning, independent backup/restore verification, and release-time enablement remain open gates.
+- An earlier read-only check on 2026-12-05 found `Security__TotpEncryptionKey` absent from the active API process and both MFA tables absent. That observation was superseded later the same day after production provisioning/migration; it must not be used as the current readiness state.
+- Latest fingerprint-pinned read-only check on 2026-12-05 confirmed the active API process has `Security__TotpEncryptionKey` and PostgreSQL database `astatradon_accounts` contains `astatradon.account_mfa` and `astatradon.mfa_recovery_codes`. The key value was not read or printed; API, PostgreSQL, and Nginx are active. No production settings, services, or account data changed during this check. Independent recovery outside the current Windows profile remains unverified, so the MFA recovery gate stays open.
 
 ## Latest isolated integration run
 
