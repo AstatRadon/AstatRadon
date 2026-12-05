@@ -2,7 +2,7 @@
 
 ## 2026-12-05 · Administrative authorization probe identity
 
-- Strengthened the Community API integration guard: it now matches every declared administrative endpoint to exactly one test probe by HTTP method and route template, rather than relying only on equal route counts. This catches a missing route probe hidden by a duplicate and rejects extra probes. PowerShell parsing passed; offline extraction and matching found all 42 endpoints mapped one-to-one (16 reads, 26 writes).
+- Strengthened the Community API integration guard: it now matches every declared administrative endpoint to exactly one test probe by HTTP method and route template, rather than relying only on equal route counts. This catches a missing route probe hidden by a duplicate and rejects extra probes. PowerShell parsing passed; offline extraction and matching found all 42 endpoints mapped one-to-one (16 reads, 26 writes), and a negative check confirmed the guard rejects a duplicated probe.
 - The database-backed Community API suite was not rerun because this checkout has no isolated PostgreSQL binaries or test credential. Existing dynamic anonymous/Member denial and role/ownership runs are recorded below and in the security review; exhaustive authorization audit remains open.
 
 ## 2026-12-05 · Refreshed Website candidate r11-mobile
