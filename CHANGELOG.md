@@ -1,3 +1,10 @@
+# 2026-12-05 · Local investigation archive and synchronized release candidates
+
+- Desktop backup now exports `.arvbackup` archives containing the SQLite database and DPAPI-encrypted Evidence Vault files. Export verifies each referenced evidence hash; import bounds archive size, rejects unsafe ZIP paths/reparse points, validates evidence before merging, remaps restored files to fresh local paths, and retains existing records/settings on ID conflicts. The UI explains that the SQLite portion is not encrypted as a whole and DPAPI restore is limited to the same Windows account. Legacy `.db` import remains available.
+- Website CTF difficulty now uses the shared Russian localization map. Updated the localization regression to accept cache-busted locale script URLs; all six Website checks passed.
+- Full Release solution build succeeded with 0 warnings/errors and Desktop Smoke passed, including archive export/import and evidence integrity. Desktop package `artifacts/AstatRadon-0.5.0-overhaul-20261205-r21-investigation-archive-win-x64.zip` (149,043,984 bytes; SHA-256 `72DA2AEAB73C8ECFBAA0364466747C01CAF9186273BCBE123E30537A75CF211C`). Paired Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-20261205-r21-investigation-archive-candidate.zip` (SHA-256 `24E357A20A4E68D0B120C58951212124C7AAC23FD10A86D3A63BD49CA26CC08A`); its 12 download parts reconstruct the Desktop archive exactly.
+- On the authorized VPS cleanup check, all five approved staging paths were already absent. No deletion was performed; the unsuffixed and `d` directories were left untouched. Production website files were not switched because current Website/API release metadata is inconsistent and root disk space is limited.
+
 # 2026-12-05 · Gateway window title
 
 - The startup window now identifies itself as `AstatRadon · ASTAT Gateway` when the sign-in screen is shown, instead of keeping the startup-only “Загрузка” title. Added a Desktop Smoke regression guard.

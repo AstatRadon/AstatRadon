@@ -208,6 +208,8 @@ var accountClientSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "AccountClient.cs"));
 var localStoreSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "LocalStore.cs"));
+var investigationArchiveSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "InvestigationArchiveStore.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var responsiveWrapPanelSource = await File.ReadAllTextAsync(Path.Combine(
@@ -528,6 +530,12 @@ Check(localStoreSource.Contains("RestoreAsync(string source) => _ = await Import
       localStoreSource.Contains("INSERT OR IGNORE INTO notes", StringComparison.Ordinal) &&
       localStoreSource.Contains("INSERT OR IGNORE INTO settings", StringComparison.Ordinal),
     "Local restore merges validated backup records without deleting or overwriting existing data");
+Check(investigationArchiveSource.Contains("EvidenceVaultStore.VerifyEncryptedCopyAsync", StringComparison.Ordinal) &&
+      investigationArchiveSource.Contains("MaxArchiveBytes", StringComparison.Ordinal) &&
+      investigationArchiveSource.Contains("ReparsePoint", StringComparison.Ordinal) &&
+      mainWindowSource.Contains(".arvbackup", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("InvestigationArchiveStore.ImportAsync", StringComparison.Ordinal),
+    "Investigation archive validates encrypted evidence, bounds ZIP contents, rejects path links, and is wired to Desktop backup settings");
 Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparison.Ordinal) &&
       mainWindowSource.Contains("categoryCards", StringComparison.Ordinal) &&
       mainWindowSource.Contains("new ResponsiveWrapPanel", StringComparison.Ordinal) &&
@@ -670,6 +678,26 @@ try
         try { tamperingRejected = !(await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceTampered, savedEvidence.Sha256)).Match; }
         catch (CryptographicException) { tamperingRejected = true; }
         Check(tamperingRejected, "Evidence Vault rejects modified DPAPI-protected chunks");
+
+        var archiveVault = Path.Combine(directory.FullName, "archive-vault");
+        var restoredVault = Path.Combine(directory.FullName, "restored-vault");
+        Directory.CreateDirectory(archiveVault);
+        var archiveBlob = Path.Combine(archiveVault, "0123456789abcdef0123456789abcdef.arve");
+        File.Copy(evidenceEncrypted, archiveBlob);
+        var archiveSource = new LocalStore(Path.Combine(directory.FullName, "archive-source.sqlite"));
+        await archiveSource.InitializeAsync();
+        await archiveSource.SaveNoteAsync(new Note("archive-case", "Portable case", "Case data", false, false, DateTimeOffset.UtcNow, "Case", "Active", "High", "backup"));
+        await archiveSource.SaveNoteAsync(new Note("archive-evidence", "Evidence · sample", $"SHA-256: {savedEvidence.Sha256}\nЛокальная копия: {archiveBlob}", false, false, DateTimeOffset.UtcNow, "Evidence"));
+        var archivePath = Path.Combine(directory.FullName, "investigation.arvbackup");
+        await InvestigationArchiveStore.ExportAsync(archiveSource, archivePath, archiveVault);
+        var archiveTarget = new LocalStore(Path.Combine(directory.FullName, "archive-target.sqlite"));
+        await archiveTarget.InitializeAsync();
+        await archiveTarget.SaveNoteAsync(new Note("archive-case", "Local case", "Keep this version", false, false, DateTimeOffset.UtcNow, "Case"));
+        Check(await InvestigationArchiveStore.ImportAsync(archiveTarget, archivePath, restoredVault) == 1, "Investigation archive restores only non-conflicting records");
+        var restoredEvidence = (await archiveTarget.SearchNotesAsync()).Single(note => note.Id == "archive-evidence");
+        var restoredEvidencePath = restoredEvidence.Content.Split('\n').Single(line => line.StartsWith("Локальная копия: ", StringComparison.Ordinal))["Локальная копия: ".Length..];
+        var restoredVerification = await EvidenceVaultStore.VerifyEncryptedCopyAsync(restoredEvidencePath, savedEvidence.Sha256);
+        Check(File.Exists(restoredEvidencePath) && restoredVerification.Match && (await archiveTarget.SearchNotesAsync()).Single(note => note.Id == "archive-case").Content == "Keep this version", "Investigation archive remaps authenticated encrypted evidence and preserves ID conflicts");
     }
 
     var path = Path.Combine(directory.FullName, "test.sqlite");

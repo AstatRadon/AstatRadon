@@ -191,7 +191,9 @@ public sealed class LocalStore(string path)
 
 	public async Task RestoreAsync(string source) => _ = await ImportBackupAsync(source);
 
-	public Task<int> ImportBackupAsync(string source)
+	public Task<int> ImportBackupAsync(string source) => ImportBackupAsync(source, null);
+
+	public Task<int> ImportBackupAsync(string source, Func<Note, Note>? transformNote)
 	{
 		return WithConnection((SqliteConnection db) =>
 		{
@@ -220,6 +222,7 @@ public sealed class LocalStore(string path)
 						if (notes.Count >= 50000) throw new InvalidOperationException("В копии слишком много локальных записей.");
 						var id = reader.GetString(0); var title = reader.GetString(1); var content = reader.GetString(2);
 						var note = new Note(id, title, content, reader.GetBoolean(3), reader.GetBoolean(4), DateTimeOffset.Parse(reader.GetString(5), CultureInfo.InvariantCulture), reader.GetString(6), reader.GetString(7), reader.GetString(8), reader.GetString(9));
+						if (transformNote is not null) note = transformNote(note);
 						try { ValidateNote(note); }
 						catch (ArgumentException ex) { throw new InvalidOperationException("В резервной копии найдена недопустимая локальная запись.", ex); }
 						notes.Add(note);

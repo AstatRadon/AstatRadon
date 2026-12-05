@@ -3506,29 +3506,34 @@ try {
 
     private async Task AddLocalBackupSettingsAsync()
     {
-        Card("Резервная копия локальных данных", "Копия содержит локальные кейсы, заметки и настройки. Храните файл как конфиденциальные данные; он не отправляется на сервер.");
+        Card("Резервная копия локальных данных", "Архив содержит кейсы, заметки, настройки и зашифрованные файлы Evidence Vault. SQLite-часть архива целиком не шифруется — храните файл как конфиденциальный. DPAPI-привязка позволяет восстановить доказательства только под той же учётной записью Windows. Архив остаётся на выбранном диске и не отправляется на сервер.");
         var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        var vault = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "EvidenceVault");
         body.Children.Add(Button("Сохранить резервную копию…", async () =>
         {
             var picker = new FileSavePicker();
-            picker.FileTypeChoices.Add("База SQLite", new List<string> { ".db" });
-            picker.SuggestedFileName = $"AstatRadon-local-{DateTime.Now:yyyyMMdd-HHmm}.db";
+            picker.FileTypeChoices.Add("Архив расследований", new List<string> { ".arvbackup" });
+            picker.SuggestedFileName = $"AstatRadon-local-{DateTime.Now:yyyyMMdd-HHmm}.arvbackup";
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
             var file = await picker.PickSaveFileAsync();
             if (file is null) return;
-            try { await store.BackupAsync(file.Path); status.Text = "Резервная копия сохранена локально."; }
+            try { await AstatRadon.Infrastructure.Persistence.InvestigationArchiveStore.ExportAsync(store, file.Path, vault); status.Text = "Архив кейсов и зашифрованных доказательств сохранён локально."; }
             catch (Exception ex) { status.Text = "Не удалось сохранить резервную копию: " + Explain(ex); }
         }));
         body.Children.Add(Button("Импортировать резервную копию…", async () =>
         {
             var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".arvbackup");
             picker.FileTypeFilter.Add(".db");
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
             var file = await picker.PickSingleFileAsync();
             if (file is null) return;
             try
             {
-                var imported = await store.ImportBackupAsync(file.Path);
+                var archive = string.Equals(Path.GetExtension(file.Path), ".arvbackup", StringComparison.OrdinalIgnoreCase);
+                var imported = archive
+                    ? await AstatRadon.Infrastructure.Persistence.InvestigationArchiveStore.ImportAsync(store, file.Path, vault)
+                    : await store.ImportBackupAsync(file.Path);
                 status.Text = $"Импорт завершён: добавлено записей {imported}. Совпадающие ID и существующие настройки сохранены без изменений.";
                 page = "Настройки"; RenderPage();
             }

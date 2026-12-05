@@ -110,10 +110,10 @@ assert.deepEqual(pages.map((page) => path.relative(path.join(root, 'src'), page)
 for (const page of pages) {
   const html = fs.readFileSync(page, 'utf8');
   assert.match(html, /<html\s+lang="ru"/i, `${path.relative(root, page)} must default to Russian`);
-  assert.match(html, /<script src="\/localization\/ru-RU\.js"(?: defer)?><\/script>/, `${path.relative(root, page)} must load the shared locale resource`);
+  assert.match(html, /<script src="\/localization\/ru-RU\.js(?:\?[^\"]*)?"(?: defer)?><\/script>/, `${path.relative(root, page)} must load the shared locale resource`);
 }
 const resetHtml = fs.readFileSync(path.join(root, 'src/reset/index.html'), 'utf8');
-assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js" defer><\/script>/,
+assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js(?:\?[^\"]*)?" defer><\/script>/,
   'reset page localization must wait until document.body exists');
 const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online']);
 const staticLabels = new Set();

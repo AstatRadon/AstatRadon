@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 Beta candidate
 
+## Approved staging cleanup recheck · 2026-12-05
+
+- The owner approved removal of only `release-0.4.83-20261130b`, `c`, `e`, `f`, and `g` under `/srv/astatradon/staging`. Fingerprint-pinned SSH inspection at 2026-12-05 15:31 UTC found all five paths absent; the only matching legacy directories still present are the unsuffixed tree and suffix `d`, which were left untouched. No deletion was needed or performed.
+- At that check the API and Nginx/PostgreSQL services were active, and `/` had 170,754,048 bytes available. Do not infer this cleanup approval covers other VPS paths.
+
 ## Production MFA readiness recheck · 2026-12-05
 
 - Read-only runtime inspection confirmed the active API process has no `Security__TotpEncryptionKey`; `/etc/astatradon/api.env` remains root-owned with mode 600. The key value was not read or printed.
