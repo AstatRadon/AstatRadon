@@ -172,6 +172,12 @@ internal static class ServerChecks
             throw new InvalidOperationException($"Nexus reaction mutation without a database returned {reactionUnavailable.StatusCode}");
         Console.WriteLine("PASS Nexus reaction mutation fails closed when the database is unavailable");
 
+        using var reopenUnavailable = await http.PostAsync("/support/tickets/1/reopen",
+            new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+        if (reopenUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new InvalidOperationException($"Support ticket reopen without a database returned {reopenUnavailable.StatusCode}");
+        Console.WriteLine("PASS support ticket reopen fails closed when the database is unavailable");
+
         var client = new AccountClient(http);
         client.Configure(http.BaseAddress!.AbsoluteUri);
         var registration = new RegisterRequest("check_user", "check@example.test", "Example-Only-92!", true);
