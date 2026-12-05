@@ -401,11 +401,11 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [ ] Reconcile remaining P0 security issues and API authorization before visual feature expansion; retain user data and existing public contracts. This iteration adds capability-based Control Center navigation and role/status controls, but the complete authorization audit remains open.
 - [ ] Implement and verify remaining UI/navigation, Academy/CTF, profile, rank/achievement, community, support, settings, and localization requirements. Academy/CTF course and challenge titles/difficulty are now explicitly localized, but remaining screens still need full copy, interaction, and visual coverage.
 - [x] Add an owner-only reopen transition for resolved/closed support tickets, with a row lock, 404 ownership isolation, and staff notification; expose it to ticket owners in Website and Desktop, and gate Desktop staff controls on `ManageSupport`. The complete isolated PostgreSQL integration suite verifies owner/foreign-account behavior and the Open transition.
-- [ ] Accept and publish Desktop r16 / Website r16 / Server r16 only after isolated Community API/PostgreSQL verification and the open production release gates. Local package hashes and paired download chunks are verified in `CHANGELOG.md`; production was not changed.
+- [ ] Accept and publish the current paired 0.5.0 Desktop, Website, and Server candidates only after isolated Community API/PostgreSQL verification and all production release gates pass. The current Desktop candidate is r27; do not treat historical r16/r17/r18 candidates below as current. Candidate hashes and paired download chunks remain recorded in `CHANGELOG.md`.
 - [x] Support owners can reopen resolved or closed tickets through an authenticated, owner-scoped API transition; Support staff are notified. Website and Desktop expose the control only to the ticket owner, and Desktop staff assignment/status controls follow `ManageSupport`. Database-backed integration coverage checks owner isolation and the Open transition; current build/runtime result is recorded in the changelog after verification.
 - [x] Owners can rate resolved/closed Support tickets from 1–5 in Website and Desktop. The additive nullable migration is range-constrained; API requests enforce login, ownership, and completed status, and allow rating updates. Full isolated integration verifies anonymous denial, open-status conflict, foreign-owner 404, range rejection, and persistence.
 - [x] Run requested smoke/integration checks on isolated data only; inspect build warnings and fix regressions. Full Release rebuild is warning-free; ServerChecks, Desktop Smoke, RDAP isolation probes, and the full Community API/PostgreSQL suite pass. Integration now covers expired access and refresh credentials as well as rotation/replay.
-- [ ] Prepare and accept versioned website, API, and Desktop candidates, hashes, changelog, upgrade/rollback notes, and install path only after acceptance criteria pass. Support-rating Desktop/Website/API candidates and complete file manifests are prepared and integrity-checked; acceptance and remaining release gates remain open.
+- [ ] Prepare and accept the current versioned Website, API, and Desktop candidates, hashes, changelog, upgrade/rollback notes, and install path only after acceptance criteria pass. The current paired Desktop candidate is r27; manifests are integrity-checked, but acceptance and production release gates remain open.
 - [x] Published the narrowly scoped public-site demo-script fix after creating and verifying the required root-only recovery snapshot. The 0.5.0 Desktop/API rollout and irreversible server/database actions remain separately gated.
 
 ## Candidate package checkpoint · 2026-12-01
@@ -761,6 +761,11 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - The public `academy/ctf.json` now exposes five challenge cards, matching the API's existing five server-verified challenge IDs. The two missing challenges were not submitted to the API until included in the live catalog; no API or user records changed.
 - Deployed atomically with verified root-only backup `/srv/astatradon/backups/academy-ctf-r1-20261205`; remote backup checksum passed. Public HTTPS returned HTTP 200 with all five IDs; API health returned `ready`.
 - Targeted `test-ctf-five-tiers.cjs` passed. Website suite result: 18/19; one unrelated pre-existing stale cache-key expectation in `test-arsenal-help.cjs` remains open.
+
+### Follow-up verification · 2026-12-05
+
+- The stale assertion was replaced with a contract check for any non-empty Workspace cache-busting version. All 19 Website regression scripts now pass.
+- Read-only SSH confirmed `/srv/astatradon/current` resolves to `site-20261205-case-manager-r2/root`; after the 3.6 KiB CTF file update, root free space was 106,692,608 bytes. The five previously approved staging copies remain absent.
 
 ### Website regression guard maintenance · 2026-12-05
 
