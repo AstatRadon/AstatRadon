@@ -68,3 +68,8 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 - Strengthened `scripts/Test-CommunityApi.ps1` so the cross-account `POST /account/revoke-session` probe immediately verifies the denied action leaves both the actor's own session families and the target account's foreign family intact.
 - The complete Community API/PostgreSQL suite passed on a fresh UTF-8 test cluster bound only to `127.0.0.1:55435` and isolated API port `17047`. A post-run SQL check found zero generated fixture accounts, Dispatch announcements, or custom test roles; the API exited and the database cluster was stopped. Production was not used.
 - This adds a direct non-mutation assertion for this session-family boundary. It does not complete an exhaustive audit of every API role and object-ownership path; broader authorization review and the other documented release gates remain open.
+
+## 2026-12-05 · MFA key loss and restoration test coverage
+
+- The isolated Community API harness now restarts the test API without `Security__TotpEncryptionKey` after MFA enrollment. It expects enrollment and TOTP login to fail with HTTP 503, verifies no pending MFA record or login session was persisted, restores the exact original test key, restarts again, and checks the existing encrypted TOTP secret can authenticate.
+- PowerShell syntax parsing and `git diff --check` passed. This added integration scenario has not yet run against PostgreSQL because the current checkout lacks the isolated test database credential/configuration and PostgreSQL service binaries. It provides no production readiness evidence; production configuration and data were untouched.

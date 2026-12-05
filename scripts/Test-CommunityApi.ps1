@@ -93,6 +93,23 @@ function Get-Totp([byte[]]$Secret,[long]$Step=-1) {
     $offset=$hash[$hash.Length-1] -band 15;$binary=([int64]($hash[$offset] -band 127) -shl 24) -bor ([int64]$hash[$offset+1] -shl 16) -bor ([int64]$hash[$offset+2] -shl 8) -bor [int64]$hash[$offset+3]
     return ([int]($binary%1000000)).ToString('D6',[Globalization.CultureInfo]::InvariantCulture)
 }
+function Start-TestApi {
+    $process=Start-Process -FilePath (Get-Command dotnet.exe).Source -ArgumentList @('"'+$serverDll+'"') -WorkingDirectory (Join-Path $root 'src/AstatRadon.Server') -WindowStyle Hidden -PassThru -RedirectStandardOutput $apiLog -RedirectStandardError $apiError
+    $ready=$false
+    for($i=0;$i -lt 20;$i++) {
+        try {$health=Invoke-RestMethod ($base+'health') -SkipCertificateCheck -TimeoutSec 2;if($health.status -eq 'ready'){$ready=$true;break}} catch {}
+        if($process.HasExited){break}
+        Start-Sleep -Milliseconds 300
+    }
+    if(!$ready){
+        if(!$process.HasExited){$process.Kill();$process.WaitForExit()}
+        throw 'Source API did not become ready on its loopback test port.'
+    }
+    return $process
+}
+function Stop-TestApi($process) {
+    if($null -ne $process -and !$process.HasExited){$process.Kill();$process.WaitForExit()}
+}
 try {
     if(!(Test-Path $serverDll)){throw 'Build the Release solution before running this integration check.'}
     $pg=Join-Path $services 'pgsql/bin/pg_ctl.exe'
@@ -121,13 +138,8 @@ try {
     Invoke-Sql $seed
     Invoke-Sql "INSERT INTO astatradon.news(title,summary,body,category,author) VALUES('Dispatch ownership fixture $suffix','Per-account read-state fixture','Test-only announcement body','Announcement','$fixtureId')"
     $dispatchFixtureId=Read-Sql "SELECT id FROM astatradon.news WHERE title='Dispatch ownership fixture $suffix' AND author='$fixtureId'"
-    $api=Start-Process -FilePath (Get-Command dotnet.exe).Source -ArgumentList @('"'+$serverDll+'"') -WorkingDirectory (Join-Path $root 'src/AstatRadon.Server') -WindowStyle Hidden -PassThru -RedirectStandardOutput $apiLog -RedirectStandardError $apiError
-    $base="https://localhost:$Port/";$ready=$false
-    for($i=0;$i -lt 20;$i++) {
-        try {$health=Invoke-RestMethod ($base+'health') -SkipCertificateCheck -TimeoutSec 2;if($health.status -eq 'ready'){$ready=$true;break}} catch {}
-        Start-Sleep -Milliseconds 300
-    }
-    if(!$ready){throw 'Source API did not become ready on its loopback test port.'}
+    $base="https://localhost:$Port/"
+    $api=Start-TestApi
     $confirmPage=Invoke-WebRequest ($base+'confirm') -SkipCertificateCheck
     if($confirmPage.Content -notmatch '<script\s+src="/confirm\.js"\s+defer></script>' -or $confirmPage.Content -match '<script(?:\s[^>]*)?>\s*[^<]') {throw 'Email confirmation page must use an external deferred script without inline JavaScript.'}
     $confirmScript=Invoke-WebRequest ($base+'confirm.js') -SkipCertificateCheck
@@ -387,6 +399,32 @@ try {
     $mfaStatus=Invoke-RestMethod ($base+'account/mfa/status') -SkipCertificateCheck -Headers $headers
     if(!$mfaStatus.enabled -or $mfaStatus.recoveryCodesRemaining -ne 10 -or @($mfaConfirm.recoveryCodes).Count -ne 10 -or @($mfaConfirm.recoveryCodes|Where-Object {$_ -notmatch '^[A-F0-9]{32}$'}).Count){throw 'MFA confirmation or one-time recovery code response was invalid.'}
     Write-Output 'PASS encrypted TOTP enrollment, proof confirmation, and one-time recovery code issuance'
+    $totpEncryptionKey=$env:Security__TotpEncryptionKey
+    Stop-TestApi $api;$api=$null
+    Remove-Item Env:Security__TotpEncryptionKey -ErrorAction Stop
+    try {
+        $api=Start-TestApi
+        $missingKeyEnrollment=Invoke-WebRequest ($base+'account/mfa/enroll') -Method Post -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+        Assert-Status $missingKeyEnrollment 503 'MFA enrollment fails closed without encryption key'
+        if(($missingKeyEnrollment.Content|ConvertFrom-Json).message -ne 'Серверная защита MFA не настроена.'){throw 'Missing-key enrollment returned an unexpected response.'}
+        $missingKeyStep=[int64][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30)+1
+        $missingKeyLogin=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=(Get-Totp $totpSecret $missingKeyStep);deviceName='Missing MFA key probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+        Assert-Status $missingKeyLogin 503 'MFA login fails closed without encryption key'
+        $pendingEnrollmentCount=Read-Sql "SELECT count(*) FROM astatradon.account_mfa WHERE account='$fixtureId' AND enabled_at IS NULL AND pending_secret IS NOT NULL"
+        $missingKeySessionCount=Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE account='$fixtureId' AND device_name='Missing MFA key probe'"
+        if($pendingEnrollmentCount -ne '0' -or $missingKeySessionCount -ne '0'){throw 'Missing-key probes persisted pending enrollment data or created a login session.'}
+        Write-Output 'PASS missing-key probes leave enrollment and session state unchanged'
+    }
+    finally {
+        Stop-TestApi $api;$api=$null
+        $env:Security__TotpEncryptionKey=$totpEncryptionKey
+        $api=Start-TestApi
+    }
+    $restoredKeyStep=[int64][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30)+1
+    $restoredKeyLogin=Invoke-RestMethod ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=$email;password=$fixturePassword;totpCode=(Get-Totp $totpSecret $restoredKeyStep);deviceName='Restored MFA key probe'}|ConvertTo-Json -Compress)
+    if(!$restoredKeyLogin.accessToken){throw 'Restored encryption key did not decrypt the persisted TOTP secret after API restart.'}
+    Invoke-WebRequest ($base+'auth/logout') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{token=$restoredKeyLogin.refreshToken}|ConvertTo-Json -Compress)|Out-Null
+    Write-Output 'PASS persisted TOTP secret remains usable after API restart with the original encryption key restored'
     $loginJson=@{email=$email;password=$fixturePassword}|ConvertTo-Json -Compress
     $mfaChallenge=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body $loginJson -SkipHttpErrorCheck
     Assert-Status $mfaChallenge 401 'MFA login challenge after password validation'
@@ -886,8 +924,8 @@ try {
 }
 finally {
     if($oversizedHttpResponse){$oversizedHttpResponse.Dispose()};if($oversizedRequest){$oversizedRequest.Dispose()};if($oversizedClient){$oversizedClient.Dispose()}
-    if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}
+    Stop-TestApi $api
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
     try {Invoke-Sql "DELETE FROM astatradon.professional_status_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR account_id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId'); DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR target IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId');"} catch {}
-    Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute,Env:AuthenticationRateLimit__RequestsPerMinute -ErrorAction SilentlyContinue
+    Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute,Env:AuthenticationRateLimit__RequestsPerMinute,Env:Security__TotpEncryptionKey -ErrorAction SilentlyContinue
 }
