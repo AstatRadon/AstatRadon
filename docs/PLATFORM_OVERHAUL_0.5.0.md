@@ -96,6 +96,12 @@
 - GitHub PR #23 was merged to main as `d1ee6c47879e7d350327ada328f5387d4321414a`. It restores the corrupted main-branch `website/tools/tools.js`, restores the missing Workspace certificate catalog handler, and applies the bounded compatibility fallback. `Test-IntelRouting.cjs`, JavaScript syntax checks, and `git diff --check` passed.
 - Site candidate `AstatRadon-Website-0.5.0-cert405-r1-candidate.zip`: 148,449,765 bytes; SHA-256 `9A19F3EEB4322EEEC50271FE3061601A60D1CCCEEE8AC6326B5EAF53BC514653`. Its 12 release chunks match the Desktop archive in size and hash.
 - Release verification also passed: `dotnet build AstatRadon.sln -c Release --no-restore` (0 warnings/errors), Desktop smoke suite, and ServerChecks (TOTP protection/role policy/authentication failure paths). Candidate only; production was not changed. Deployment remains gated on locating the SSH private-key file, checking candidate-wide live API compatibility, and taking a fresh recovery snapshot.
+# 2026-12-05 · Website release catalog consistency warning · candidate r8
+
+- The Releases page now compares the public API release row with `/download/release.json` for matching version, channel, byte size, and SHA-256. It clearly distinguishes agreement, catalog mismatch, and unavailable sources using an accessible live status message.
+- Added `tests/Website/test-release-catalog-consistency.cjs`; all 14 Website regression scripts pass. All 23 packaged JavaScript files parse, and all 12 chunks in the new Website candidate reconstruct Desktop candidate r7 exactly: 149,021,447 bytes, SHA-256 `C558C79B0E20E7D8D40ED2C8ADC280EF33721834AC5500736BCC3F8136F5BE2C`.
+- Website candidate `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r8-candidate.zip`: 148,470,460 bytes, SHA-256 `453D136325FF189645891BA04BE21A85D9D7773C74F7DFBD25C72BC82F83308F`. Production was not changed; SSH publication still requires a client key, and the live release catalogs remain mismatched.
+
 # AstatRadon 0.5.0 Platform Overhaul
 
 ## 2026-12-04 · Web Forum profile preview

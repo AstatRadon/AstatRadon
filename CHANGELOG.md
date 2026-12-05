@@ -1,3 +1,9 @@
+# 2026-12-05 · Website release catalog consistency warning · candidate r8
+
+- The Releases page now compares the API catalog with `/download/release.json` by version, channel, archive size, and SHA-256. It warns visitors when the package is absent from the API catalog, metadata disagrees, or either source cannot be checked; successful checks are announced accessibly.
+- Added an executable Website regression check for matching metadata, mismatched hashes, missing API versions, and API outage behavior. All 14 Website regression scripts pass; all 23 packaged JavaScript files pass `node --check`; all 12 published candidate chunks reconstruct the Desktop r7 ZIP byte-for-byte (149,021,447 bytes, SHA-256 `C558C79B0E20E7D8D40ED2C8ADC280EF33721834AC5500736BCC3F8136F5BE2C`).
+- Website candidate `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r8-candidate.zip` · 148,470,460 bytes · SHA-256 `453D136325FF189645891BA04BE21A85D9D7773C74F7DFBD25C72BC82F83308F`. Production was not changed; API catalog and package metadata still need reconciliation before publication.
+
 # 2026-12-05 · Verified Desktop release downloads · candidate r7
 
 - Added progress, cancellation, collision-safe download names, and a download-folder shortcut to Desktop Releases. Parts stream to a temporary file and become a ZIP only after exact size and SHA-256 checks; unsafe paths, skipped parts, and redirects are rejected. The UI clearly keeps unsigned packages manual.

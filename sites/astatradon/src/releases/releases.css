@@ -1,5 +1,8 @@
 .releases{width:min(980px,calc(100% - 36px));margin:70px auto 120px}
 .releases h1{font-size:clamp(36px,6vw,62px);margin:8px 0}
+.catalogStatus{padding:12px 14px;border:1px solid #474751;background:#101014;color:#c4c4ce;line-height:1.55;border-radius:5px}
+.catalogStatus.checked{border-color:#9b4d2e;color:#ffb08d}
+.catalogStatus.unavailable{border-color:#806b37;color:#ffd978}
 .releaseList{display:grid;gap:14px;margin-top:34px}
 .release{padding:22px;background:#101014;border:1px solid #292932;border-radius:7px}
 .release h2{margin:5px 0}

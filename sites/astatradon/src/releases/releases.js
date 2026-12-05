@@ -1,6 +1,29 @@
 const root = document.querySelector('#items');
 const channel = document.querySelector('#channel');
+const catalogStatus = document.querySelector('#catalog-status');
 let releases = [];
+
+function showCatalogStatus(message, state) {
+  catalogStatus.className = `catalogStatus ${state}`;
+  catalogStatus.textContent = message;
+}
+
+function compareCatalogs(apiReleases, manifest) {
+  if (!Array.isArray(apiReleases)) throw Error('API вернул неверный формат каталога.');
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw Error('Манифест пакета имеет неверный формат.');
+  const published = apiReleases.find((item) => item.version === manifest.version);
+  if (!published) {
+    return `Расхождение: пакет ${manifest.version ?? 'без версии'} из манифеста отсутствует в официальном API-каталоге. Перед загрузкой сверьте выпуск с владельцем.`;
+  }
+  const sameHash = typeof published.sha256 === 'string' && typeof manifest.sha256 === 'string'
+    && published.sha256.toLowerCase() === manifest.sha256.toLowerCase();
+  const sameSize = Number.isSafeInteger(published.sizeBytes) && Number.isSafeInteger(manifest.size)
+    && published.sizeBytes === manifest.size;
+  if (!sameHash || !sameSize || published.channel !== manifest.channel) {
+    return `Расхождение для ${manifest.version}: канал, размер или SHA-256 в API-каталоге не совпадает с манифестом загружаемого пакета. Не загружайте этот выпуск до исправления каталога.`;
+  }
+  return `Каталог API и пакет ${manifest.version} согласованы по каналу, размеру и SHA-256.`;
+}
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -90,14 +113,38 @@ function render() {
 }
 
 async function load() {
-  try {
-    const response = await fetch('/releases', { cache: 'no-store' });
-    if (!response.ok) throw Error(`HTTP ${response.status}`);
-    releases = await response.json();
-    render();
-  } catch (error) {
-    root.textContent = `Не удалось загрузить список выпусков (${error.message}).`;
+  const [apiResult, manifestResult] = await Promise.allSettled([
+    fetch('/releases', { cache: 'no-store' }).then(async (response) => {
+      if (!response.ok) throw Error(`HTTP ${response.status}`);
+      return response.json();
+    }),
+    fetch('/download/release.json', { cache: 'no-store' }).then(async (response) => {
+      if (!response.ok) throw Error(`HTTP ${response.status}`);
+      return response.json();
+    }),
+  ]);
+
+  if (apiResult.status === 'fulfilled' && manifestResult.status === 'fulfilled') {
+    try {
+      showCatalogStatus(compareCatalogs(apiResult.value, manifestResult.value), 'checked');
+    } catch (error) {
+      showCatalogStatus(`Не удалось сверить каталоги: ${error.message}`, 'unavailable');
+    }
+  } else {
+    const failed = [apiResult, manifestResult].filter((result) => result.status === 'rejected');
+    showCatalogStatus(`Сверка недоступна: ${failed.map((result) => result.reason?.message ?? 'ошибка запроса').join('; ')}.`, 'unavailable');
   }
+
+  if (apiResult.status === 'rejected') {
+    root.textContent = `Не удалось загрузить список выпусков (${apiResult.reason?.message ?? 'ошибка запроса'}).`;
+    return;
+  }
+  if (!Array.isArray(apiResult.value)) {
+    root.textContent = 'Не удалось загрузить список выпусков (неверный формат API).';
+    return;
+  }
+  releases = apiResult.value;
+  render();
 }
 
 channel.addEventListener('change', render);
