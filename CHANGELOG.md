@@ -1,3 +1,8 @@
+# 2026-12-05 · Public CTF catalog synchronization · Website
+
+- Synced all five server-supported CTF challenges into the main site's public catalog. This fixes two missing cards on the Website; API challenge IDs and grading were already present.
+- Website static JSON check and `test-ctf-five-tiers.cjs` passed. Production backup and post-publish SHA-256 were verified; public catalog returned HTTP 200 with five challenge IDs, and API health remained `ready`.
+- Full Website suite: 18/19 passed. The existing Arsenal help test fails because it expects a superseded Workspace script cache key, unrelated to this catalog-only update.
 # 2026-12-05 · Russian public-intelligence validation messages · API candidate
 
 - Localized the shared API's bounded-JSON and public-DNS validation errors used by DNS, RIPE, RDAP, and certificate lookups. Response shape and HTTP status contracts are unchanged.

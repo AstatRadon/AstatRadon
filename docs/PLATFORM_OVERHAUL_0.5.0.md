@@ -755,3 +755,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Read-only visual inspection of the currently running packaged Gateway (`r21`) at 1920×1080 confirmed the sign-in, registration, and password-recovery views render; registration shows password guidance and confirmation, and recovery shows reset/resend actions. The app was returned to the sign-in view. No credentials were entered, forms submitted, or account/local data changed.
 - This does not verify the current `r27` candidate, smaller windows, DPI scaling, keyboard-only navigation, server responses, or an authenticated Workspace session. A signed-in UI review still requires the owner to sign in.
 - `Get-Tpm` on the available Windows host reports `TpmPresent=False`; TPM-backed key signing cannot be runtime-verified on this machine. DPAPI/software-key fallback evidence remains as previously recorded. This hardware-specific acceptance item stays open.
+
+### Website CTF catalog sync · 2026-12-05
+
+- The public `academy/ctf.json` now exposes five challenge cards, matching the API's existing five server-verified challenge IDs. The two missing challenges were not submitted to the API until included in the live catalog; no API or user records changed.
+- Deployed atomically with verified root-only backup `/srv/astatradon/backups/academy-ctf-r1-20261205`; remote backup checksum passed. Public HTTPS returned HTTP 200 with all five IDs; API health returned `ready`.
+- Targeted `test-ctf-five-tiers.cjs` passed. Website suite result: 18/19; one unrelated pre-existing stale cache-key expectation in `test-arsenal-help.cjs` remains open.

@@ -338,3 +338,9 @@ API можно остановить командой `systemctl disable --now as
 - HTTPS-проверки главной, Workspace, карты, локализации, Workspace JS и `/api/health` вернули HTTP 200. API health отвечает; службы API, Nginx и PostgreSQL не перезапускались.
 - Исправлены русские сообщения для allowlisted ошибок валидации. Неизвестные ошибки остаются общими и не показывают детали backend.
 - Остаток диска VPS после публикации: около 103 MiB; API и Desktop 0.5.0 не менялись.
+
+## 2026-12-05 · Public CTF catalog synchronization
+
+- Published the current five-tier `academy/ctf.json` catalog to the active Website. Production previously exposed only three of the five challenges even though the shared API already recognizes and grades all five IDs.
+- The live file was atomically replaced after saving the prior JSON and SHA-256 manifest in root-only backup `/srv/astatradon/backups/academy-ctf-r1-20261205`. Backup verification passed. Public HTTPS returned 200 and all five challenge IDs; `/api/health` returned `ready`.
+- `test-ctf-five-tiers.cjs` passed. The full 19-script Website suite had one unrelated stale assertion in `test-arsenal-help.cjs` (expects a prior Workspace cache key); the other 18 passed. No API, Desktop package, database, or account data changed.
