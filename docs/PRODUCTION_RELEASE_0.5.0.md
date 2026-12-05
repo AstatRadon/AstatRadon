@@ -1,5 +1,13 @@
 # AstatRadon 0.5.0 Beta candidate
 
+## Main website localization update · 2026-12-05
+
+- Published homepage news category, roadmap metadata, provider-state, and Workspace news category localization in immutable site release `/srv/astatradon/releases/site-20261205-home-localization-r1/root`.
+- Before switching, a root-only recovery snapshot was created at `/srv/astatradon/backups/site-home-localization-20261205-r1`, containing the previous live `site.js`, Workspace client, active target, their SHA-256 manifest, and an Nginx configuration hash. The full previous site remains reachable at `/srv/astatradon/current.rollback-home-localization-r1`.
+- Nginx configuration validation passed; no configuration reload was needed. Production API, Nginx configuration, PostgreSQL, accounts, and release catalog were not changed. API, Nginx, and PostgreSQL services remained active.
+- External HTTPS returned HTTP 200 for `/`, `/workspace/`, `/site.js`, `/workspace/workspace.js`, `/download/release.json`, `/releases`, and `/api/health`. Both JavaScript responses match their local SHA-256; API health returned `ready`.
+- The live package manifest remains unchanged (SHA-256 `14D6BA5309C234A40F11544C995B06B10585EECDC5E7BD5CA42FFF5011AAF459`). The API catalog still lists 0.4.83 while package metadata says 0.5.0; website download verification remains gated. The locally built Website candidate `AstatRadon-Website-0.5.0-home-localization-r1-candidate.zip` is 148,471,973 bytes (SHA-256 `46A01DF07288EA3B7E952B50FCA7DE2EE95E3639053A8670BD1FB9E64BED8A0A`) and its 12 parts reconstruct Desktop candidate r10, but its new package manifest was not deployed.
+
 ## Website accessibility hotfix · 2026-12-05 02:44 UTC
 
 - Published reduced-motion support as `/srv/astatradon/releases/site-20261205-reduced-motion-r1/root`. The change covers public `style.css`, `/control/control.css`, and `/workspace/workspace.css`.
