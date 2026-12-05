@@ -165,4 +165,3 @@ The latest public spot check returned HTTP 200 for `/` and `/download/release.js
 The API release catalog now contains `0.5.0 Beta` metadata matching the active public Website manifest and downloadable Desktop r10e archive exactly: 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. The previous `0.4.83` record remains in the catalog. A live `GET /api/releases` check returned both entries and matching metadata.
 
 The later Desktop r21 package (149,043,984 bytes) is still a local candidate and is not represented as the public release. VPS root has about 114 MiB free, so it cannot stage the package. The five owner-approved cleanup paths were all absent; no directories were deleted. The API binary and Website files were not changed during this catalog-only update.
-

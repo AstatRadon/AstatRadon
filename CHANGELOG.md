@@ -1249,4 +1249,3 @@
 
 - Reconciled the production API release catalog with the active public download manifest: `0.5.0 Beta` now points to the exact r10e Desktop archive currently served in 12 website parts (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). The older `0.4.83` entry remains available.
 - Verified `/api/releases` returns both entries and the new 0.5.0 hash/size. Newer Desktop r21 remains a local candidate; the VPS has only about 114 MiB free, below the archive size. No production files were deleted: all five approved staging paths were already absent.
-
