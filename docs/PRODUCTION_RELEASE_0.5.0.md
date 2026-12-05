@@ -227,3 +227,12 @@ This is a candidate pair, not a production release. The active Website download 
 
 - The local r27 candidate rendered sign-in, registration, and recovery screens without visible clipping at 1920×1080, and displayed a confirmed platform connection. No account credentials were entered and no form was submitted.
 - Smaller window sizes, alternate DPI scales, keyboard-only navigation, and authenticated screens remain unverified. This check does not change candidate or production release status.
+
+## Release regression run · 2026-12-05
+
+- `dotnet build AstatRadon.sln -c Release --no-restore` passed with 0 warnings and 0 errors. `AstatRadon.ServerChecks` and `AstatRadon.Smoke` passed; all 19 Website regression scripts passed.
+- The PostgreSQL-backed Community API suite remains unrun in this checkout because its isolated PostgreSQL executables/service/configuration are absent. Production was not used for testing. Full database-backed end-to-end coverage and the other documented release acceptance gates remain open.
+
+## Production Workspace asset parity · 2026-12-05
+
+- Public `/workspace/`, versioned `workspace.js`, and versioned Russian localization returned HTTP 200 and their decoded text matched the local Website assets exactly. The live HTML already uses the current `20261205-api-errors-r1` cache keys. No production upload was required; the source change below only brings the API project's tracked Website mirror in line with canonical Website source.

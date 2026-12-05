@@ -784,3 +784,14 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Opened the current local Desktop r27 candidate and visually reviewed sign-in, registration, and password recovery at 1920×1080. All three screens fit the captured viewport without visible clipping; the Gateway showed the platform connection as confirmed. No credentials were entered and no forms were submitted.
 - The candidate's window could not be resized through the available window controls, so smaller viewport, multi-DPI, keyboard-only, and authenticated-workspace reviews remain open. This is a focused Gateway visual check, not release acceptance.
+
+## Release regression run · 2026-12-05
+
+- `dotnet build AstatRadon.sln -c Release --no-restore` passed with 0 warnings and 0 errors. `AstatRadon.ServerChecks` and `AstatRadon.Smoke` completed successfully, and all 19 `tests/Website/test-*.cjs` scripts passed.
+- The database-backed `scripts/Test-CommunityApi.ps1` suite was not run: this checkout has no `postgres`, `initdb`, `pg_ctl`, or `psql` executable, no local PostgreSQL service, and no isolated `.tools/services` database. Production was not used as a substitute.
+- These results refresh focused regression evidence; they do not close the exhaustive authorization review, PostgreSQL end-to-end coverage, multi-DPI review, or release acceptance gates.
+
+## Production Website asset parity · 2026-12-05
+
+- Compared public `/workspace/`, its versioned `workspace.js`, and its versioned Russian localization bundle with the corresponding local server Website assets. All returned HTTP 200 and their decoded content matched exactly. The live Workspace already carries the current `20261205-api-errors-r1` cache keys, so no additional production upload was needed.
+- The Release build also synchronized the API project's tracked Workspace HTML mirror to the canonical Website source; its only delta is the matching cache-busting references. Website regression tests pass. Production content was not modified.
