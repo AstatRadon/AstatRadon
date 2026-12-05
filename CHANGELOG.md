@@ -1108,3 +1108,12 @@
 - Website candidate: `artifacts/AstatRadon-Website-0.5.0-20261205-motion1-candidate.zip` · 148,471,523 bytes · SHA-256 `11D40A02580D1E1A87760396AEE8283987D5FBAF255F1FEE5153B1E3991CD761`.
 - Reconstructed the candidate's 12 download chunks and verified byte-for-byte size and SHA-256 against Desktop r8 (149,021,466 bytes; `5B945901983C24FE008DF2AFC964EAAD5578BEEA69D745FA8C1A2577D802CCE8`).
 - Desktop Smoke now guards the existing Gateway reduced-motion preference: it loads and saves the persistent setting and stops the background timer when enabled. The full Desktop Smoke suite passed on Windows; the physical TPM branch remains unavailable on this host.
+# 2026-12-05 · Owner-controlled support ticket reopening
+
+- Added an owner-only API action that reopens resolved/closed support tickets, locks and updates the ticket in one transaction, returns 404 for another account's ticket, and notifies support staff. Website and Desktop clients expose the action only to the ticket owner.
+- Corrected Desktop support assignment/status controls to use `ManageSupport`, so SupportAgent access no longer depends on the unrelated community-moderation permission.
+- Added static contract checks and database-backed integration coverage for the owner/foreign-account boundary and status transition. The full Release build completed with zero warnings/errors; Desktop Smoke, ServerChecks, all 18 Website regression tests, JavaScript syntax validation, PowerShell parsing, and `git diff --check` pass. The database-backed test was added but has not yet been run against an isolated PostgreSQL cluster.
+- Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r12-support-reopen-win-x64.zip` · 149,022,759 bytes · SHA-256 `4F84AADC914235F6BDB7E21B099877036F041B3C28847683E3AF291FD60FAE53`.
+- Paired Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-support-reopen-r13-candidate.zip` · 148,478,548 bytes · SHA-256 `95B6333F4D405DAEDC18BBB4763D7AE7FB33BEEB5AB02A02B1CF8470CBBAB681`. The 12 download parts reconstruct Desktop r12 at the exact size and hash, and the packaged support client matches canonical Website source. This remains a candidate; production Website/API deployment waits for isolated database verification and the existing release gates.
+
+\n

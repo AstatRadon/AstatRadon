@@ -801,6 +801,17 @@ try {
     Assert-Status $corruptAttachment 500 'Corrupted support attachment is rejected before download'
     $ticketStatus=Invoke-WebRequest ($base+'account/admin/support/tickets/'+$ticket.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{status='Resolved';priority='Normal'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $ticketStatus 403 'Support status staff-only'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='SupportAgent' WHERE id='$fixtureId'"
+    $resolveForReopen=Invoke-WebRequest ($base+'account/admin/support/tickets/'+$ticket.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{status='Resolved';priority='Normal'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $resolveForReopen 204 'Support staff resolves ticket before owner reopen test'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'"
+    $foreignReopen=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/reopen') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{}' -SkipHttpErrorCheck
+    Assert-Status $foreignReopen 404 'Other account cannot reopen a private support ticket'
+    $ownerReopen=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/reopen') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body '{}'
+    Assert-Status $ownerReopen 204 'Ticket owner can reopen a resolved support ticket'
+    $reopenedTicket=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $headers
+    if(!(@($reopenedTicket)|Where-Object {$_.id -eq $ticket.id -and $_.status -eq 'Open'})){throw 'Reopened ticket did not return to Open status.'}
+    Write-Output 'PASS support ticket owner reopen permission and status transition'
 
     $progress=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
     if($progress.xp -ne 0){throw 'Fixture progression did not start at zero XP.'};Write-Output 'PASS progression read'

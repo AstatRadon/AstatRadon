@@ -665,6 +665,35 @@ internal static class CommunityEndpoints
             else await NotifySupportStaffAsync(connection,tx,id,actor.Value.Id,eventKey,summary,ct);
             await tx.CommitAsync(ct);return Results.Created($"/support/tickets/{id}/messages/{messageId}",new{id=messageId});
         });
+        app.MapPost("/support/tickets/{id:long}/reopen", async (HttpContext ctx, long id, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
+            await using var connection = await db.OpenConnectionAsync(ct);
+            await using var tx = await connection.BeginTransactionAsync(ct);
+            string status;
+            string subject;
+            await using (var current = new NpgsqlCommand("SELECT status,subject FROM astatradon.support_tickets WHERE id=$1 AND owner=$2 FOR UPDATE", connection, tx))
+            {
+                current.Parameters.AddWithValue(id);
+                current.Parameters.AddWithValue(actor.Value.Id);
+                await using var reader = await current.ExecuteReaderAsync(ct);
+                if (!await reader.ReadAsync(ct)) return Results.NotFound();
+                status = reader.GetString(0);
+                subject = reader.GetString(1);
+            }
+            if (status is not ("Resolved" or "Closed")) return Results.Conflict();
+            await using (var update = new NpgsqlCommand("UPDATE astatradon.support_tickets SET status='Open',updated_at=now() WHERE id=$1 AND owner=$2", connection, tx))
+            {
+                update.Parameters.AddWithValue(id);
+                update.Parameters.AddWithValue(actor.Value.Id);
+                if (await update.ExecuteNonQueryAsync(ct) != 1) return Results.NotFound();
+            }
+            await NotifySupportStaffAsync(connection, tx, id, actor.Value.Id,
+                $"ticket-reopened:{id}:{DateTimeOffset.UtcNow.UtcTicks}", $"Пользователь переоткрыл обращение #{id}: {subject}.", ct);
+            await tx.CommitAsync(ct);
+            return Results.NoContent();
+        });
         app.MapPost("/support/tickets/{id:long}/attachments",async(HttpContext ctx,long id,SupportAttachmentRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();

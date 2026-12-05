@@ -144,6 +144,9 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task PostTicketMessageAsync(long id, string body, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"support/tickets/{id}/messages", new { body }, ct);
 
+    public Task ReopenTicketAsync(long id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"support/tickets/{id}/reopen", new { }, ct);
+
     public Task<CreatedSupportAttachmentDto> UploadTicketAttachmentAsync(long id,string fileName,byte[] content,CancellationToken ct=default) =>
         PostAsync<CreatedSupportAttachmentDto>($"support/tickets/{id}/attachments",new{fileName,contentBase64=Convert.ToBase64String(content)},ct);
 

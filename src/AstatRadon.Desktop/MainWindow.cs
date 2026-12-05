@@ -4201,7 +4201,7 @@ try {
                 card.Children.Add(new TextBlock { Text = $"#{ticket.Id}  •  {CommunityDisplayText.TicketStatus(ticket.Status)}  •  {CommunityDisplayText.TicketPriority(ticket.Priority)}", Foreground = Brush(UiTokens.AccentBright) });
                 card.Children.Add(new TextBlock { Text = ticket.Subject, FontSize = 18, Foreground = Brush(UiTokens.TextHigh) });
                 card.Children.Add(new TextBlock { Text = $"{ticket.Category} · обновлено {ticket.UpdatedAt.ToLocalTime():g} · сообщений {ticket.Messages}", Foreground = Brush(UiTokens.TextMuted) });
-                if(vm.CanModerateCommunity)card.Children.Add(new TextBlock{Text=ticket.Assignee is null?"Ответственный: не назначен":"Ответственный: "+ticket.Assignee,Foreground=Brush(UiTokens.TextMuted)});
+                if(vm.CanManageSupport)card.Children.Add(new TextBlock{Text=ticket.Assignee is null?"Ответственный: не назначен":"Ответственный: "+ticket.Assignee,Foreground=Brush(UiTokens.TextMuted)});
                 card.Children.Add(Button("Открыть переписку", async () => await OpenSupportTicketAsync(ticket)));
                 body.Children.Add(card);
             }
@@ -4230,7 +4230,15 @@ try {
                 panel.Children.Add(reply); panel.Children.Add(Button("Отправить ответ", async () => { await api.PostTicketMessageAsync(ticket.Id, reply.Text); await OpenSupportTicketAsync(ticket); }));
                 panel.Children.Add(Button("＋ Приложить .txt / .log / .csv / .json",async()=>await AttachSupportFileAsync(ticket)));
             }
-            if (vm.CanModerateCommunity)
+            else if (string.Equals(ticket.Owner, vm.UserName, StringComparison.OrdinalIgnoreCase))
+            {
+                panel.Children.Add(Button("Переоткрыть обращение", async () =>
+                {
+                    try { await api.ReopenTicketAsync(ticket.Id); status.Text = "Обращение переоткрыто."; page = "Support"; RenderPage(); }
+                    catch (Exception ex) { status.Text = "Не удалось переоткрыть обращение: " + Explain(ex); }
+                }));
+            }
+            if (vm.CanManageSupport)
             {
                 var states = new ComboBox { MinWidth = 200 };
                 foreach (var state in new[] { "Open", "In Progress", "Waiting for User", "Resolved", "Closed" }) states.Items.Add(new ComboBoxItem { Content = CommunityDisplayText.TicketStatus(state), Tag = state });
