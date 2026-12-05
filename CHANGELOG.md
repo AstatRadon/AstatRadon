@@ -1,3 +1,8 @@
+# 2026-12-05 · Desktop security notification preference
+
+- Added a persistent Desktop setting for the automatic 30-second refresh of the unread login counter. Disabling it stops background polling and clears the displayed count; users can still open and review login history manually. Failed preference saves restore the prior control state.
+- Desktop-only source change; the public Website and production services were not changed.
+
 # 2026-12-05 · Email-account lifecycle integration coverage
 
 - `Test-EmailLogin.ps1` now tests registration, unverified-login denial, invalid/valid/replayed email confirmation, sign-in/sign-out, password-recovery mail, invalid/valid/replayed reset, revocation of a pre-reset session, old-password denial, and new-password sign-in through a disposable Mailpit sink.

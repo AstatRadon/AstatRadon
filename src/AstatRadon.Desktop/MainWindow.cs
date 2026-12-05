@@ -113,6 +113,7 @@ public sealed class MainWindow : Window
     private Button? navigationToggle;
     private Button? loginNotificationButton;
     private int unreadLoginCount;
+    private bool securityNotificationsEnabled = true;
     private bool navigationCollapsed;
     private Canvas? constellationCanvas;
     private readonly List<(Ellipse Dot, double X, double Y, double Phase)> constellationNodes = [];
@@ -242,7 +243,7 @@ public sealed class MainWindow : Window
         Content = root; RenderPage();
         toastTimer = DispatcherQueue.CreateTimer(); toastTimer.Interval = TimeSpan.FromSeconds(6);
         toastTimer.Tick += (_, _) => { toast.Visibility = Visibility.Collapsed; toastTimer.Stop(); };
-        refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += async (_, _) => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); if (vm.HasProfileAccount) await RefreshLoginNotificationsAsync(); }; refreshTimer.Start();
+        refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += async (_, _) => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); if (vm.HasProfileAccount && securityNotificationsEnabled) await RefreshLoginNotificationsAsync(); }; refreshTimer.Start();
     }
 
     public async Task InitializeWorkspaceAsync()
@@ -251,6 +252,7 @@ public sealed class MainWindow : Window
         {
             await vm.InitializeAsync();
             var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+            securityNotificationsEnabled = !string.Equals(await localStore.GetSettingAsync("notifications:login-history-auto-refresh"), "false", StringComparison.OrdinalIgnoreCase);
             var motionSetting = await localStore.GetSettingAsync("ui:reduced-motion");
             reducedMotion = bool.TryParse(motionSetting, out var reduce) && reduce;
             navigationCollapsed = await localStore.GetSettingAsync("ui:navigation-collapsed") == "true";
@@ -3288,7 +3290,7 @@ try {
         await AddSettingsGroup("Безопасность", AddLoginHistorySettingsAsync);
         await AddSettingsGroup("Доверенные устройства", AddDeviceTrustSettingsAsync);
         await AddSettingsGroup("Активные сессии", AddSessionSettingsAsync);
-        await AddSettingsGroup("Уведомления", () => { Card("Уведомления безопасности", "Успешные входы отображаются в истории и счётчике уведомлений; ознакомьтесь с историей в разделе Безопасность."); return Task.CompletedTask; });
+        await AddSettingsGroup("Уведомления", AddSecurityNotificationSettingsAsync);
         await AddSettingsGroup("Конфиденциальность", async () =>
         {
             Card("Локальные данные", "Расследования, результаты Arsenal, избранное и ключи провайдеров остаются на устройстве. История запусков Arsenal хранит только названия инструментов; ввод и результаты не сохраняются.");
@@ -3364,14 +3366,61 @@ try {
 
     private async Task RefreshLoginNotificationsAsync()
     {
+        if (!securityNotificationsEnabled) return;
         try
         {
             var history = await account.LoginHistoryAsync();
+            if (!securityNotificationsEnabled) return;
             unreadLoginCount = Math.Max(0, history.UnreadCount);
             if (loginNotificationButton is not null)
                 loginNotificationButton.Content = unreadLoginCount == 0 ? "◷ Входы" : $"◷ Входы · {unreadLoginCount}";
         }
         catch { /* Auth/session state can change between the UI timer and the API request. */ }
+    }
+
+    private async Task AddSecurityNotificationSettingsAsync()
+    {
+        var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        Card("Уведомления безопасности", "Счётчик новых входов можно обновлять автоматически раз в 30 секунд. История входов остаётся доступна вручную независимо от этой настройки.");
+        var updating = false;
+        var preference = new CheckBox
+        {
+            Content = new TextBlock { Text = "Автоматически обновлять счётчик новых входов", TextWrapping = TextWrapping.Wrap },
+            IsChecked = securityNotificationsEnabled,
+            Foreground = Brush(UiTokens.Text),
+            Margin = new Thickness(4, 8, 4, 12)
+        };
+
+        async Task PersistPreferenceAsync(bool enabled)
+        {
+            if (updating) return;
+            var previous = securityNotificationsEnabled;
+            try
+            {
+                await localStore.SetSettingAsync("notifications:login-history-auto-refresh", enabled ? "true" : "false");
+                securityNotificationsEnabled = enabled;
+                if (!enabled)
+                {
+                    unreadLoginCount = 0;
+                    if (loginNotificationButton is not null) loginNotificationButton.Content = "◷ Входы";
+                }
+                else if (vm.HasProfileAccount)
+                    await RefreshLoginNotificationsAsync();
+                status.Text = enabled ? "Автоматическое обновление счётчика новых входов включено." : "Автоматическое обновление выключено; историю входов можно открыть вручную.";
+            }
+            catch (Exception ex)
+            {
+                securityNotificationsEnabled = previous;
+                updating = true;
+                preference.IsChecked = previous;
+                updating = false;
+                status.Text = "Не удалось сохранить настройку уведомлений: " + Explain(ex);
+            }
+        }
+
+        preference.Checked += async (_, _) => await PersistPreferenceAsync(true);
+        preference.Unchecked += async (_, _) => await PersistPreferenceAsync(false);
+        body.Children.Add(preference);
     }
 
     private async Task ShowLoginHistoryAsync()
