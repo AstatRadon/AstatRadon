@@ -1,3 +1,9 @@
+# 2026-12-05 · Email-account lifecycle integration coverage
+
+- `Test-EmailLogin.ps1` now tests registration, unverified-login denial, invalid/valid/replayed email confirmation, sign-in/sign-out, password-recovery mail, invalid/valid/replayed reset, revocation of a pre-reset session, old-password denial, and new-password sign-in through a disposable Mailpit sink.
+- `Run-LocalEmailIntegration.ps1` accepts an external test-services directory and cleans only the exact GUID-named account created by that run. It no longer deletes every account matching a broad `qa_%` SQL pattern.
+- PowerShell parsing and the end-to-end local API/PostgreSQL/Mailpit flow passed on loopback. The disposable PostgreSQL cluster was stopped afterward; production was not used. No Website source changed in this update.
+
 # 2026-12-05 · Проверка истечения сессий
 
 - Расширен изолированный API integration suite: access-токен с истекшим сроком отклоняется (`401`), действующий refresh-токен продлевает такую сессию (`200`), новый access-токен работает (`200`), а истёкший refresh-токен отклоняется (`401`). Временные сессии удаляются до продолжения остальных проверок.

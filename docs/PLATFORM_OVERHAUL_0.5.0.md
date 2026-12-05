@@ -1,3 +1,10 @@
+# 2026-12-05 · Complete email lifecycle integration run
+
+- Expanded `scripts/Test-EmailLogin.ps1` from confirmation/login only to cover invalid and replayed confirmation, logout, the password-recovery email flow, invalid and replayed reset, session revocation after password reset, and successful authentication with the new password. The test uses an ephemeral account name constrained to `qa_<12 hex>`.
+- Changed `scripts/Run-LocalEmailIntegration.ps1` to accept a test-services path and remove only the exact generated fixture account. It no longer issues a broad `LIKE 'qa_%@example.test'` deletion against the test database.
+- The PowerShell parser, whitespace check, and full email integration run passed against the isolated PostgreSQL cluster on loopback with local Mailpit. All expected responses were observed (registration 202; confirmation 400/204/400; initial and post-reset login 200; reset 400/204/400; revoked session 401; logout and refresh denial 204/401). API and PostgreSQL stopped afterward. Production was not used or changed.
+- This closes the missing end-to-end email confirmation and password-reset test flow only. Exhaustive authorization review, Windows visual/DPI review, production MFA-key provisioning/backup/restore, release metadata reconciliation, and final acceptance remain open.
+
 # 2026-12-05 · Desktop navigation taxonomy and paired release candidates
 
 ## 2026-12-05 · Web Arsenal availability and help

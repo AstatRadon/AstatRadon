@@ -2,6 +2,12 @@
 
 Date: 2026-12-01. This records a source-level spot check, not a complete security audit or production assessment.
 
+## 2026-12-05 · Email lifecycle integration coverage
+
+- The isolated email integration now exercises the real registration, email confirmation, login/logout, password reset and post-reset session revocation routes using a randomly named QA account and loopback Mailpit. Invalid/replayed confirmation and reset tokens are denied; the old password is denied and the newly set password succeeds.
+- Cleanup is scoped to the exact generated fixture email. The complete integration run passed against the local isolated PostgreSQL cluster; the cluster and API were stopped. Production data and configuration were not used.
+- This is functional lifecycle coverage, not a review of SMTP provider security, reset throttling under load, or a full auth penetration test.
+
 ## Reviewed
 
 - `src/AstatRadon.Server/Program.cs`: session issuance stores SHA-256 digests of access and refresh tokens; refresh rotation uses the digest; `SignedInAccountId`, `ReadAdminActor`, and `ReadLockedActor` authenticate against active, unexpired sessions. Admin actor queries require confirmed, non-deleted accounts and reject blocked or currently suspended accounts.
