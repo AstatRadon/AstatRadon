@@ -177,6 +177,11 @@ internal static class ServerChecks
         if (reopenUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
             throw new InvalidOperationException($"Support ticket reopen without a database returned {reopenUnavailable.StatusCode}");
         Console.WriteLine("PASS support ticket reopen fails closed when the database is unavailable");
+        using var ratingUnavailable = await http.PutAsync("/support/tickets/1/rating",
+            new StringContent("{\"rating\":5}", System.Text.Encoding.UTF8, "application/json"));
+        if (ratingUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new InvalidOperationException($"Support ticket rating without a database returned {ratingUnavailable.StatusCode}");
+        Console.WriteLine("PASS support ticket rating fails closed when the database is unavailable");
 
         var client = new AccountClient(http);
         client.Configure(http.BaseAddress!.AbsoluteUri);

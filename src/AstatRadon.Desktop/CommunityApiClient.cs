@@ -147,6 +147,9 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task ReopenTicketAsync(long id, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"support/tickets/{id}/reopen", new { }, ct);
 
+    public Task RateSupportTicketAsync(long id, int rating, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"support/tickets/{id}/rating", new { rating }, ct);
+
     public Task<CreatedSupportAttachmentDto> UploadTicketAttachmentAsync(long id,string fileName,byte[] content,CancellationToken ct=default) =>
         PostAsync<CreatedSupportAttachmentDto>($"support/tickets/{id}/attachments",new{fileName,contentBase64=Convert.ToBase64String(content)},ct);
 
@@ -220,7 +223,7 @@ public sealed record PublicProfileDto(string Username, long AstatId, string Role
 public sealed record ProfileActivityDto(string Kind,string Title,string Category,DateTimeOffset CreatedAt,long TopicId);
 public sealed record ModerationReportDto(long Id, long MessageId, string Reason, DateTimeOffset CreatedAt, string Reporter, long ReporterAstatId, string Channel, string Body);
 public sealed record ModerationQueueItemDto(string Name,long AstatId,string Role,bool Blocked,DateTimeOffset? SuspendedUntil,DateTimeOffset? MutedUntil,bool ReviewRequired,string? ReviewReason,int WarningCount,string? LatestWarning);
-public sealed record SupportTicketDto(long Id,string Category,string Subject,string Status,string Priority,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Owner,long OwnerAstatId,long Messages,Guid? AssigneeId=null,string? Assignee=null);
+public sealed record SupportTicketDto(long Id,string Category,string Subject,string Status,string Priority,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Owner,long OwnerAstatId,long Messages,Guid? AssigneeId=null,string? Assignee=null,int? Rating=null);
 public sealed record SupportAssigneeDto(Guid Id,string Username,long AstatId,string Role);
 public sealed record SupportNotificationDto(long Id,long TicketId,string Summary,DateTimeOffset CreatedAt,string Subject);
 public sealed record CreatedSupportTicketDto(long Id);

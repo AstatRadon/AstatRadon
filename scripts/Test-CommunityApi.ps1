@@ -126,8 +126,11 @@ try {
     $roleFk=Read-Sql "SELECT count(*) FROM pg_constraint WHERE conname='accounts_role_fk' AND convalidated"
     $oldRoleCheck=Read-Sql "SELECT count(*) FROM pg_constraint WHERE conname='accounts_role_check'"
     $professionalStatusFk=Read-Sql "SELECT count(*) FROM pg_constraint WHERE conname='accounts_professional_status_fk' AND convalidated"
+    $supportRatingColumn=Read-Sql "SELECT count(*) FROM information_schema.columns WHERE table_schema='astatradon' AND table_name='support_tickets' AND column_name='rating' AND data_type='smallint'"
     if($builtInRoleCount -ne '19' -or $professionalStatusCount -ne '12' -or $professionalStatusFk -ne '1' -or $ownerRoleSeed -ne '1' -or $roleFk -ne '1' -or $oldRoleCheck -ne '0'){throw 'Role/status catalogs, protected Owner metadata, or validated account foreign keys are incomplete.'}
     Write-Output 'PASS separate administrative role and professional status catalogs with validated account foreign keys'
+    if($supportRatingColumn -ne '1'){throw 'The additive support-ticket rating migration is missing or has the wrong PostgreSQL type.'}
+    Write-Output 'PASS additive support-ticket satisfaction rating migration'
     Invoke-Sql "INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed,role) VALUES('$legacyAnalystId','legacyanalyst_$suffix','legacyanalyst_$suffix@example.test','fixture',true,'Analyst')"
     & dotnet $serverDll --migrate
     if($LASTEXITCODE -ne 0){throw 'Repeat local database migration failed.'}
@@ -146,6 +149,8 @@ try {
     if([int]$confirmScript.StatusCode -ne 200 -or $confirmScript.Content -notmatch '/auth/confirm' -or $confirmScript.Headers['Content-Type'] -notmatch 'javascript') {throw 'Email confirmation script route is missing or invalid.'}
     if((Get-FileHash (Join-Path $root 'src/AstatRadon.Server/wwwroot/confirm.js') -Algorithm SHA256).Hash -ne (Get-FileHash (Join-Path $root 'sites/astatradon/src/confirm.js') -Algorithm SHA256).Hash) {throw 'Website and API email confirmation scripts have drifted.'}
     Write-Output 'PASS email confirmation uses the external same-origin script on both website and API sources'
+    $anonymousRating=Invoke-WebRequest ($base+'support/tickets/1/rating') -Method Put -SkipCertificateCheck -ContentType 'application/json' -Body '{"rating":5}' -SkipHttpErrorCheck
+    Assert-Status $anonymousRating 401 'Unauthenticated support ticket rating is denied'
     $adminReadRoutes=@(
         'account/admin/academy/catalog',
         "account/admin/academy/progression/$fixtureId",
@@ -811,7 +816,23 @@ try {
     Assert-Status $ownerReopen 204 'Ticket owner can reopen a resolved support ticket'
     $reopenedTicket=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $headers
     if(!(@($reopenedTicket)|Where-Object {$_.id -eq $ticket.id -and $_.status -eq 'Open'})){throw 'Reopened ticket did not return to Open status.'}
-    Write-Output 'PASS support ticket owner reopen permission and status transition'
+    $ratingBeforeResolve=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/rating') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{rating=5}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $ratingBeforeResolve 409 'Open support ticket cannot be rated'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='SupportAgent' WHERE id='$fixtureId'"
+    $resolveForRating=Invoke-WebRequest ($base+'account/admin/support/tickets/'+$ticket.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{status='Resolved';priority='Normal'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $resolveForRating 204 'Support staff resolves ticket before owner rating test'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'"
+    $foreignRating=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/rating') -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{rating=4}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $foreignRating 404 'Other account cannot rate a private support ticket'
+    $invalidRating=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/rating') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{rating=6}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $invalidRating 400 'Support rating range is enforced'
+    $ownerRating=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/rating') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{rating=5}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $ownerRating 200 'Ticket owner can rate a resolved support ticket'
+    $updatedRating=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/rating') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{rating=3}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $updatedRating 200 'Ticket owner can update a support rating'
+    $reopenedTicket=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $headers
+    if(!(@($reopenedTicket)|Where-Object {$_.id -eq $ticket.id -and $_.status -eq 'Resolved' -and $_.rating -eq 3})){throw 'Resolved ticket rating did not persist in the owner ticket list.'}
+    Write-Output 'PASS support ticket owner reopen and satisfaction-rating permission, status, range and persistence'
 
     $progress=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
     if($progress.xp -ne 0){throw 'Fixture progression did not start at zero XP.'};Write-Output 'PASS progression read'

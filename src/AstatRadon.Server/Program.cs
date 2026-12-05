@@ -461,6 +461,7 @@ if (args.Contains("--migrate"))
             priority text NOT NULL DEFAULT 'Normal' CHECK(priority IN ('Low','Normal','High','Urgent')),
             assignee uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,
             created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+        ALTER TABLE astatradon.support_tickets ADD COLUMN IF NOT EXISTS rating smallint CHECK(rating IS NULL OR rating BETWEEN 1 AND 5);
         CREATE INDEX IF NOT EXISTS support_tickets_owner_updated ON astatradon.support_tickets(owner,updated_at DESC);
         CREATE TABLE IF NOT EXISTS astatradon.support_messages (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

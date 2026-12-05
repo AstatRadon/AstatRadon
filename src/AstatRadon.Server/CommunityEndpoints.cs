@@ -599,14 +599,14 @@ internal static class CommunityEndpoints
             var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
             var staff = await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageSupport,ct);
             await using var cmd = db.CreateCommand("""
-                SELECT t.id,t.category,t.subject,t.status,t.priority,t.created_at,t.updated_at,a.name,a.public_id,t.assignee,assignee.name,
+                SELECT t.id,t.category,t.subject,t.status,t.priority,t.created_at,t.updated_at,a.name,a.public_id,t.assignee,assignee.name,t.rating,
                        (SELECT count(*) FROM astatradon.support_messages m WHERE m.ticket=t.id)
                 FROM astatradon.support_tickets t JOIN astatradon.accounts a ON a.id=t.owner LEFT JOIN astatradon.accounts assignee ON assignee.id=t.assignee
                 WHERE ($1 OR t.owner=$2) ORDER BY t.updated_at DESC LIMIT 200
                 """);
             cmd.Parameters.AddWithValue(staff); cmd.Parameters.AddWithValue(actor.Value.Id);
             await using var rd = await cmd.ExecuteReaderAsync(ct); var rows = new List<object>();
-            while (await rd.ReadAsync(ct)) rows.Add(new { id=rd.GetInt64(0), category=rd.GetString(1), subject=rd.GetString(2), status=rd.GetString(3), priority=rd.GetString(4), createdAt=rd.GetDateTime(5), updatedAt=rd.GetDateTime(6), owner=rd.GetString(7), ownerAstatId=rd.GetInt64(8), assigneeId=staff&&!rd.IsDBNull(9)?rd.GetGuid(9):(Guid?)null, assignee=staff&&!rd.IsDBNull(10)?rd.GetString(10):null, messages=rd.GetInt64(11) });
+            while (await rd.ReadAsync(ct)) rows.Add(new { id=rd.GetInt64(0), category=rd.GetString(1), subject=rd.GetString(2), status=rd.GetString(3), priority=rd.GetString(4), createdAt=rd.GetDateTime(5), updatedAt=rd.GetDateTime(6), owner=rd.GetString(7), ownerAstatId=rd.GetInt64(8), assigneeId=staff&&!rd.IsDBNull(9)?rd.GetGuid(9):(Guid?)null, assignee=staff&&!rd.IsDBNull(10)?rd.GetString(10):null, rating=rd.IsDBNull(11)?(int?)null:rd.GetInt16(11), messages=rd.GetInt64(12) });
             return Results.Ok(rows);
         });
         app.MapGet("/account/admin/support/assignees",async(HttpContext ctx,CancellationToken ct)=>
@@ -693,6 +693,29 @@ internal static class CommunityEndpoints
                 $"ticket-reopened:{id}:{DateTimeOffset.UtcNow.UtcTicks}", $"Пользователь переоткрыл обращение #{id}: {subject}.", ct);
             await tx.CommitAsync(ct);
             return Results.NoContent();
+        });
+        app.MapPut("/support/tickets/{id:long}/rating", async (HttpContext ctx, long id, SupportRatingRequest request, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
+            if (request.Rating is < 1 or > 5) return Results.BadRequest(new { message = "Оценка должна быть от 1 до 5." });
+            await using var connection = await db.OpenConnectionAsync(ct);
+            await using var tx = await connection.BeginTransactionAsync(ct);
+            string? status;
+            await using (var ticket = new NpgsqlCommand("SELECT status FROM astatradon.support_tickets WHERE id=$1 AND owner=$2 FOR UPDATE", connection, tx))
+            {
+                ticket.Parameters.AddWithValue(id); ticket.Parameters.AddWithValue(actor.Value.Id);
+                status = await ticket.ExecuteScalarAsync(ct) as string;
+            }
+            if (status is null) return Results.NotFound();
+            if (status is not ("Resolved" or "Closed")) return Results.Conflict(new { message = "Оценить можно только завершённое обращение." });
+            await using (var save = new NpgsqlCommand("UPDATE astatradon.support_tickets SET rating=$3,updated_at=now() WHERE id=$1 AND owner=$2", connection, tx))
+            {
+                save.Parameters.AddWithValue(id); save.Parameters.AddWithValue(actor.Value.Id); save.Parameters.AddWithValue((short)request.Rating);
+                if (await save.ExecuteNonQueryAsync(ct) != 1) return Results.NotFound();
+            }
+            await tx.CommitAsync(ct);
+            return Results.Ok(new { rating = request.Rating });
         });
         app.MapPost("/support/tickets/{id:long}/attachments",async(HttpContext ctx,long id,SupportAttachmentRequest request,CancellationToken ct)=>
         {
@@ -1070,6 +1093,7 @@ internal sealed record NewsRequest(string? Title,string? Summary,string? Body,st
 internal sealed record ChannelPolicyRequest(string? PostMode,string[]? AllowedRoles);
 internal sealed record ProfileUpdateRequest(string? DisplayName,string? About,string? Specialization,string[]? Skills,string[]? Languages,string[]? OperatingSystems,string[]? Interests,string? GitHubUrl,string? Experience,string? AvatarData,Dictionary<string,bool>? Visibility,string? BannerData=null,string[]? FeaturedAchievements=null,string[]? CustomLinks=null);
 internal sealed record SupportTicketRequest(string Category,string? Subject,string? Body);
+internal sealed record SupportRatingRequest(int Rating);
 internal sealed record SupportMessageRequest(string? Body);
 internal sealed record SupportAttachmentRequest(string? FileName,string? ContentBase64);
 internal sealed record SupportTicketStatusRequest(string Status,string Priority,Guid? Assignee=null,bool ClearAssignee=false);

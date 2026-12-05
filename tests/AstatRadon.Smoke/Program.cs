@@ -236,6 +236,11 @@ var communityClientSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
 var communityEndpointsSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));
+Check(communityClientSource.Contains("RateSupportTicketAsync", StringComparison.Ordinal) &&
+      communityClientSource.Contains("int? Rating=null", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Оценка поддержки", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RateSupportTicketAsync(ticket.Id, score)", StringComparison.Ordinal),
+    "Desktop ticket owner can rate a completed support ticket and read its saved rating");
 var forumWebsiteSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "forum", "forum.js"));
 Check(communityClientSource.Contains("UpdateForumTopicAsync", StringComparison.Ordinal) &&

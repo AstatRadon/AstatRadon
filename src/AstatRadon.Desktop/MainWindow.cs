@@ -4237,6 +4237,19 @@ try {
                     try { await api.ReopenTicketAsync(ticket.Id); status.Text = "Обращение переоткрыто."; page = "Support"; RenderPage(); }
                     catch (Exception ex) { status.Text = "Не удалось переоткрыть обращение: " + Explain(ex); }
                 }));
+                var rating = new ComboBox { MinWidth = 200 };
+                for (var value = 1; value <= 5; value++) rating.Items.Add(new ComboBoxItem { Content = $"{value} / 5", Tag = value });
+                rating.SelectedItem = rating.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Rating));
+                panel.Children.Add(new TextBlock { Text = "Оценка поддержки", Foreground = Brush(UiTokens.TextMuted) });
+                panel.Children.Add(rating);
+                var ratingStatus = new TextBlock { Text = ticket.Rating is int savedRating ? $"Текущая оценка: {savedRating} / 5" : "Оцените решение обращения от 1 до 5.", Foreground = Brush(UiTokens.TextMuted), TextWrapping = TextWrapping.Wrap };
+                panel.Children.Add(ratingStatus);
+                panel.Children.Add(Button("Сохранить оценку", async () =>
+                {
+                    if (rating.SelectedItem is not ComboBoxItem { Tag: int score }) { ratingStatus.Text = "Выберите оценку от 1 до 5."; return; }
+                    try { await api.RateSupportTicketAsync(ticket.Id, score); ratingStatus.Text = $"Оценка {score} / 5 сохранена."; }
+                    catch (Exception ex) { ratingStatus.Text = "Не удалось сохранить оценку: " + Explain(ex); }
+                }));
             }
             if (vm.CanManageSupport)
             {

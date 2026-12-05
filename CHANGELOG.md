@@ -1117,4 +1117,10 @@
 - Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r12-support-reopen-win-x64.zip` · 149,022,759 bytes · SHA-256 `4F84AADC914235F6BDB7E21B099877036F041B3C28847683E3AF291FD60FAE53`.
 - Paired Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-support-reopen-r13-candidate.zip` · 148,478,548 bytes · SHA-256 `95B6333F4D405DAEDC18BBB4763D7AE7FB33BEEB5AB02A02B1CF8470CBBAB681`. The 12 download parts reconstruct Desktop r12 at the exact size and hash, and the packaged support client matches canonical Website source. This remains a candidate; production Website/API deployment waits for isolated database verification and the existing release gates.
 
+# 2026-12-05 · Support ticket satisfaction rating
+
+- Added an optional owner rating (1–5) for resolved or closed support tickets, with a constrained nullable database column and an authenticated, owner-scoped API update. Open tickets return 409, other owners receive 404, and invalid ratings return 400. Website and Desktop show rating controls only after completion.
+- The additive migration and endpoint were covered by the full isolated Community API/PostgreSQL suite, including anonymous denial, status/range validation, cross-account isolation, update, and persistence. The suite completed successfully against PostgreSQL 16.16 on loopback; the archive SHA-256 matched EDB's published checksum. Full Release build, Desktop Smoke, ServerChecks, all Website regression scripts, JavaScript syntax checks, PowerShell parsing, and `git diff --check` pass.
+- Candidate source only. The live API does not expose the related support routes and release catalog metadata remains inconsistent, so production Website/API were not changed.
+
 \n

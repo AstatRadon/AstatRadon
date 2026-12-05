@@ -50,6 +50,13 @@ async function openTicket(ticket){
       const reopen=document.createElement('button');reopen.className='primary';reopen.textContent='Переоткрыть обращение';
       reopen.onclick=async()=>{reopen.disabled=true;try{await api('/support/tickets/'+ticket.id+'/reopen',{method:'POST',body:JSON.stringify({})});message('Обращение переоткрыто.');await loadTickets();const refreshed=(await api('/support/tickets')).find(x=>x.id===ticket.id);if(refreshed)await openTicket(refreshed)}catch(error){message(error.message,true)}finally{reopen.disabled=false}};
       section.append(reopen)
+      const ratingForm=document.createElement('form'),ratingLabel=document.createElement('label'),rating=document.createElement('select'),save=document.createElement('button');
+      ratingForm.className='supportForm';ratingLabel.textContent='Оценка поддержки';
+      for(let value=1;value<=5;value++){const option=document.createElement('option');option.value=String(value);option.textContent=value+' / 5';rating.append(option)}
+      if(ticket.rating!=null)rating.value=String(ticket.rating);
+      ratingLabel.append(rating);save.type='submit';save.className='primary';save.textContent='Сохранить оценку';ratingForm.append(ratingLabel,save);
+      ratingForm.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{await api('/support/tickets/'+ticket.id+'/rating',{method:'PUT',body:JSON.stringify({rating:Number(rating.value)})});ticket.rating=Number(rating.value);message('Спасибо за оценку поддержки.');}catch(error){message(error.message,true)}finally{save.disabled=false}};
+      section.append(ratingForm)
     }
   }catch(error){message(error.message,true)}
 }
