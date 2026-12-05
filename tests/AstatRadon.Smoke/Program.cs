@@ -379,6 +379,12 @@ Check(mainWindowSource.Contains("ui:navigation-collapsed", StringComparison.Ordi
       mainWindowSource.Contains("NavigationGlyph", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (shellRail is not null) shellRail.Visibility", StringComparison.Ordinal),
     "Desktop navigation scrolls, collapses persistently, exposes accessible names, and retains role-gated items");
+Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetSettingAsync(\"ui:reduced-motion\", enabled.ToString())", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("IsChecked = reducedMotion", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (gatewayScreen && !reducedMotion)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("constellationTimer.Stop()", StringComparison.Ordinal),
+    "Desktop reduced-motion preference persists and stops Gateway animation");
 Check(mainWindowSource.Contains("(\"СООБЩЕСТВО\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"АККАУНТ\", [\"Identity\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"СИСТЕМА\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\"])", StringComparison.Ordinal) &&

@@ -6,6 +6,7 @@
 - Root-only snapshot `/srv/astatradon/backups/site-reduced-motion-20261205T0240Z/` preserves the old CSS files and their verified SHA-256 manifest. The previous immutable release at `/srv/astatradon/releases/site-20261205-release-gate-r11/root` remains intact.
 - Nginx config validation and post-switch checks passed for `/`, `/control/`, `/workspace/`, all three CSS responses, and `/api/health` (`ready`). API, database, release catalog, and user data were not changed.
 - Candidate archive: `AstatRadon-Website-0.5.0-20261205-motion1-candidate.zip` · 148,471,523 bytes · SHA-256 `11D40A02580D1E1A87760396AEE8283987D5FBAF255F1FEE5153B1E3991CD761`.
+- The Desktop Smoke suite passed after adding a source guard for the Gateway reduced-motion preference and animation-timer stop path. Full visual and TPM-backed runtime gates remain open.
 
 ## Availability recheck · 2026-12-04 23:08 UTC
 
