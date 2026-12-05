@@ -1094,3 +1094,7 @@
 - Added progressive XP thresholds and twelve server-authoritative ASTAT ranks; XP balances remain unchanged. Desktop, Website, public/private API profiles and tests use the shared rank model.
 - Release build, ServerChecks, Desktop Smoke, website localization checks, and isolated Community API integration passed. Desktop archive SHA-256: `82D94BBBD7A9EEF34F418E3F147BEE0D902D7A179A4EA0E14333621A7C119902`; Website candidate SHA-256: `8854488BAB8BC8DC4D8E9A2FEE6DA0CBB315B485A3E03FD5E819320BB7687482`.
 - Local candidates only; no production deployment.
+# 2026-12-05 · Reduced motion accessibility
+
+- Extended `prefers-reduced-motion` support across the public site, Control Center, and Community workspace. Repeated animations, transitions, and smooth scrolling are reduced for visitors who request less motion; API-served CSS copies are covered too.
+- Added `tests/Website/test-reduced-motion.cjs`. All 15 Website regression scripts pass, and `git diff --check` passes. Production was not changed in this entry.
