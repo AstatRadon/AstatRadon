@@ -1,3 +1,9 @@
+# 2026-12-05 · Desktop responsive context pane
+
+- The Desktop shell now hides its 236-DIP context pane below 1280 effective pixels and restores it when resized wider. The change leaves the persisted navigation preference untouched.
+- Desktop Smoke passed; the Release solution built with 0 warnings and 0 errors. Packaged candidates were rebuilt: Desktop SHA-256 `e32defaba67ff0236b2e9e424757f55ee9ad0fd34ed72f423d6c34c1bebde772` and Website SHA-256 `04c308ad909d7d8429c943ba8a9c40803690f3deefa69a7ce3802990165f88f6`. The 12 Website chunks were recombined and match the Desktop manifest exactly.
+- Multi-DPI visual verification remains open. Production and Website source were not changed; publication remains gated by VPS capacity and API/release catalog reconciliation.
+
 # 2026-12-05 · Configured-owner identity boundary
 
 - Expanded the API integration matrix to assign the fixture the `Owner` role without configuring it as the platform owner, then test all 42 administrative routes. All 16 reads and 26 writes returned HTTP 403, and its profile advertised no owner/admin capabilities. The test stops early if the isolated database already contains a configured Owner.

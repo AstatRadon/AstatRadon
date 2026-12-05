@@ -1,3 +1,9 @@
+# 2026-12-05 · Desktop responsive context pane
+
+- The Desktop shell now hides the 236-DIP context pane below 1280 effective pixels and restores it when the window grows. This gives the main workspace its width back on compact windows and high-DPI displays without changing the saved navigation preference.
+- Desktop Smoke passed, and the full Release solution built with 0 warnings and 0 errors. Runtime multi-DPI/resize visual acceptance remains open.
+- Built Desktop candidate `artifacts/AstatRadon-0.5.0-overhaul-20261205-r17-responsive-context-win-x64.zip` (149,034,048 bytes; SHA-256 `e32defaba67ff0236b2e9e424757f55ee9ad0fd34ed72f423d6c34c1bebde772`) and paired Website candidate `artifacts/AstatRadon-Website-0.5.0-20261205-r17-responsive-context-candidate.zip` (SHA-256 `04c308ad909d7d8429c943ba8a9c40803690f3deefa69a7ce3802990165f88f6`). All 12 packaged Website parts reconstruct the Desktop archive with the manifest's exact size and SHA-256. No Website source changed; the candidates remain local because the VPS has 164 MB free and its API catalog still advertises 0.4.83.
+
 # 2026-12-05 · Unconfigured Owner authorization matrix
 
 - Extended `scripts/Test-CommunityApi.ps1` to exercise the fake `Owner` role against every declared administrative endpoint. Each of the 16 reads and 26 writes returned HTTP 403; the profile exposed neither owner nor administrative capabilities. The fixture refuses to run this identity-spoof matrix if the isolated database contains a configured Owner account.

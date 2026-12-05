@@ -33,6 +33,7 @@ namespace AstatRadon.Desktop;
 
 public sealed class MainWindow : Window
 {
+    private const double ContextPaneBreakpoint = 1280;
     private static class UiTokens
     {
         public const string Canvas = "#090B10";
@@ -107,6 +108,7 @@ public sealed class MainWindow : Window
     private CancellationTokenSource? releaseDownloadCts;
     private DispatcherQueueTimer? constellationTimer;
     private Grid? shellRoot;
+    private ColumnDefinition? shellContextColumn;
     private Grid? shellHeader;
     private StackPanel? shellRail;
     private StackPanel? shellContext;
@@ -150,14 +152,19 @@ public sealed class MainWindow : Window
         shellRoot = root;
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
+        shellContextColumn = new ColumnDefinition { Width = new GridLength(236) };
+        root.ColumnDefinitions.Add(shellContextColumn);
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var constellation = new Canvas { IsHitTestVisible = false, Opacity = 0.28 };
         constellationCanvas = constellation;
         Grid.SetColumnSpan(constellation, 3); Grid.SetRowSpan(constellation, 2); root.Children.Add(constellation);
         CreateConstellation(constellation);
-        root.SizeChanged += (_, _) => RenderConstellation();
+        root.SizeChanged += (_, _) =>
+        {
+            RenderConstellation();
+            ApplyResponsiveShellLayout(root.ActualWidth);
+        };
         var rail = new StackPanel { Background = Brush(UiTokens.Rail), Padding = new Thickness(14, 20, 12, 12), Spacing = 7 };
         shellRail = rail;
         rail.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 24, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush("#FF4B16"), Margin = new Thickness(6, 0, 0, 14) });
@@ -4428,6 +4435,14 @@ try {
             else if (item is Border border) border.Visibility = navigationCollapsed ? Visibility.Collapsed : Visibility.Visible;
         }
         UpdateAdminNavigationVisibility();
+    }
+
+    private void ApplyResponsiveShellLayout(double windowWidth)
+    {
+        if (shellContextColumn is null || shellContext is null) return;
+        var showContext = windowWidth >= ContextPaneBreakpoint;
+        shellContextColumn.Width = new GridLength(showContext ? 236 : 0);
+        shellContext.Visibility = showContext ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static bool IsAdminNavigationItem(string item) => item is "Admin Overview" or "Users" or "Roles & Permissions" or "Professional Statuses" or "Moderation" or "Audit Logs" or "Platform Admin";
