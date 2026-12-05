@@ -1,3 +1,10 @@
+# 2026-12-05 · Support queue labels localized in Russian
+
+- Localized the Website Control Center's support ticket statuses and priorities (`Open`, `In Progress`, `Waiting for User`, `Resolved`, `Closed`, and priority levels) while preserving the original option values sent to the API.
+- All 19 Website regression scripts passed, including explicit checks that visible option labels are Russian and API status values remain unchanged.
+- Built Website candidate `artifacts/AstatRadon-Website-0.5.0-support-status-l10n-r17-candidate.zip` (148,490,410 bytes; SHA-256 `D4165CAD18549B70EAC55BB677CCBA33E8E6FA756893B0FBEA8930F26FB546DB`). Its 12 download parts match Desktop r16 exactly (149,033,813 bytes; SHA-256 `869F2324D4F5BE5F83D92E45CB8BCDC593793E87577AEF79CFF6CD10C478B86B`).
+- The live Website was not changed: the latest SSH inspection found the five approved cleanup paths absent, but no client key is configured for a fresh server check. Release and production gates remain open.
+
 # 2026-12-05 · Isolated CTF now covers all five requested tiers
 
 - Added Beginner and Expert offline challenges alongside Easy, Medium, and Hard. Correct answers stay in the API; per-tier XP awards (50/100/250/500/750) are written only after server validation and unique completion. Added server-side Beginner/Expert progress achievements and moved the all-labs milestone to five completions.

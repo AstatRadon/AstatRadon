@@ -1,3 +1,9 @@
+# 2026-12-05 · Russian labels in the support queue
+
+- Added Russian display labels for all support ticket statuses and priorities in the dynamic Control Center dropdowns. The option values remain the exact API strings; regression coverage verifies that translation does not alter them.
+- All 19 Website regression scripts pass. Built Website r17 candidate `artifacts/AstatRadon-Website-0.5.0-support-status-l10n-r17-candidate.zip` (148,490,410 bytes, SHA-256 `D4165CAD18549B70EAC55BB677CCBA33E8E6FA756893B0FBEA8930F26FB546DB`). Its 12 chunks carry Desktop r16 exactly (149,033,813 bytes, SHA-256 `869F2324D4F5BE5F83D92E45CB8BCDC593793E87577AEF79CFF6CD10C478B86B`). The build preserves `sites/astatradon/dist` and writes only an isolated candidate.
+- Production and the live main site were not changed. This session cannot authenticate to the VPS with a client SSH key; further publication remains subject to the existing release gates.
+
 # 2026-12-05 · CTF five-tier lab
 
 - Completed the missing Beginner and Expert tiers in the isolated lab, retaining the existing Easy, Medium, and Hard tasks. Added answer-free client artifacts, server-owned answer checks, exact XP awards, idempotent persistence, per-tier achievements, and an additive migration that enforces the five tier/XP pairs without removing existing completions.

@@ -12,13 +12,19 @@ const option = {
   hasAttribute: (name) => name === 'value' ? false : false
 };
 const channelText = { nodeValue: 'Stable', parentElement: option };
+const ticketStatusOption = {
+  tagName: 'OPTION',
+  value: 'Waiting for User',
+  hasAttribute: (name) => name === 'value'
+};
+const ticketStatusText = { nodeValue: 'Waiting for User', parentElement: ticketStatusOption };
 const placeholder = {
   attributes: { placeholder: 'Username' },
   hasAttribute(name) { return Object.hasOwn(this.attributes, name); },
   getAttribute(name) { return this.attributes[name]; },
   setAttribute(name, value) { this.attributes[name] = value; }
 };
-const nodes = [translatedText, channelText];
+const nodes = [translatedText, channelText, ticketStatusText];
 const body = { nodeType: 1, querySelectorAll: () => [placeholder], hasAttribute: () => false };
 let observeMutations;
 const document = {
@@ -40,6 +46,12 @@ vm.runInNewContext(source, { document, NodeFilter: { SHOW_TEXT: 4 }, MutationObs
 assert.equal(translatedText.nodeValue, 'Обзор');
 assert.equal(channelText.nodeValue, 'Стабильный');
 assert.equal(option.value, 'Stable', 'visible option translation must preserve its API value');
+assert.equal(ticketStatusText.nodeValue, 'Ожидает ответа пользователя');
+assert.equal(ticketStatusOption.value, 'Waiting for User', 'support ticket statuses must keep their API values after localization');
+for (const [status, russian] of Object.entries({
+  Open: 'Открыт', 'In Progress': 'В работе', 'Waiting for User': 'Ожидает ответа пользователя',
+  Resolved: 'Решён', Closed: 'Закрыт', Low: 'Низкий', Normal: 'Обычный', High: 'Высокий', Urgent: 'Срочный'
+})) assert.equal(window.astatText(status), russian, `support status or priority ${status} should have a Russian label`);
 assert.equal(placeholder.attributes.placeholder, 'Имя пользователя');
 assert.equal(window.astatText('Alpha'), 'Альфа');
 assert.equal(window.astatRole('Admin'), 'Администратор');
