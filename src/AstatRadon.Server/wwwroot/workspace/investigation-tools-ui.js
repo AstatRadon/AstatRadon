@@ -58,6 +58,49 @@
     const button = make('button', label, className); button.type = 'button'; button.onclick = action; return button;
   }
 
+  function renderCaseManager(ui) {
+    const form = make('form', undefined, 'form-grid'), title = field('Название дела', 'input', 'text', 180), status = field('Статус', 'select'), summary = field('Описание и цель', 'textarea', 'text', 2000), submit = make('button', 'Создать дело', 'primary'), cancel = actionButton('Отмена', () => { editing = null; form.reset(); submit.textContent = 'Создать дело'; cancel.hidden = true; });
+    for (const [value, caption] of [['open', 'Активно'], ['paused', 'Приостановлено'], ['closed', 'Закрыто']]) { const option = make('option', caption); option.value = value; status.input.append(option); }
+    let editing = null; cancel.hidden = true;
+    const list = make('div', undefined, 'cards'), empty = make('p', 'Дел пока нет. Создайте дело и сохраните его только в этом браузере.', 'hint');
+    form.append(title.label, status.label, summary.label, submit, cancel);
+    const render = () => {
+      const data = store().list(), query = title.input.value.trim().toLocaleLowerCase(); list.replaceChildren();
+      const rows = [...data.cases].filter(item => `${item.title} ${item.summary}`.toLocaleLowerCase().includes(query)).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt));
+      empty.textContent = data.cases.length === 0 ? 'Дел пока нет. Создайте дело и сохраните его только в этом браузере.' : rows.length === 0 ? 'По этому запросу дела не найдены.' : '';
+      empty.hidden = rows.length > 0; list.hidden = rows.length === 0;
+      for (const item of rows) {
+        const card = make('article', undefined, 'panel'), heading = make('strong', item.title), badge = make('span', ({open:'Активно',paused:'Приостановлено',closed:'Закрыто'})[item.status] || 'Активно', 'badge'), detail = make('p', item.summary || 'Описание не добавлено.', 'hint'), updated = make('small', `Обновлено: ${new Date(item.updatedAt).toLocaleString()}`, 'hint'), actions = make('div', undefined, 'actions');
+        actions.append(actionButton('Изменить', () => { editing = item.id; title.input.value = item.title; status.input.value = item.status; summary.input.value = item.summary; submit.textContent = 'Сохранить дело'; cancel.hidden = false; title.input.focus(); }), actionButton('Удалить', () => { if (!confirm('Удалить это локальное дело?')) return; store().removeCase(item.id); ui.status.textContent = 'Дело удалено из локального хранилища этого браузера.'; render(); }));
+        card.append(heading, badge, detail, updated, actions); list.append(card);
+      }
+    };
+    title.input.placeholder = 'Поиск по названию и описанию'; title.input.oninput = render;
+    form.onsubmit = event => { event.preventDefault(); try { store().upsertCase({ id: editing || undefined, title: title.input.value, status: status.input.value, summary: summary.input.value }); editing = null; form.reset(); submit.textContent = 'Создать дело'; cancel.hidden = true; ui.status.textContent = 'Дело сохранено только в локальном хранилище этого браузера.'; render(); } catch (error) { ui.status.textContent = error.message; } };
+    ui.body.append(form, empty, list); ui.body.addEventListener('astat-render', render); render();
+  }
+
+  function renderResearchNotes(ui) {
+    const form = make('form', undefined, 'form-grid'), title = field('Заголовок', 'input', 'text', 180), caseField = field('Связанное дело (необязательно)', 'select'), body = field('Текст заметки', 'textarea', 'text', 4000), submit = make('button', 'Сохранить заметку', 'primary'), cancel = actionButton('Отмена', () => { editing = null; form.reset(); submit.textContent = 'Сохранить заметку'; cancel.hidden = true; });
+    let editing = null; cancel.hidden = true;
+    const list = make('div', undefined, 'cards'), empty = make('p', 'Исследовательских заметок пока нет.', 'hint');
+    form.append(title.label, caseField.label, body.label, submit, cancel);
+    const render = () => {
+      const data = store().list(), selected = caseField.input.value, current = editing && data.notes.find(item => item.id === editing);
+      caseField.input.replaceChildren(); const noCase = make('option', 'Без привязки к делу'); noCase.value = ''; caseField.input.append(noCase);
+      for (const item of data.cases) { const option = make('option', item.title); option.value = item.id; caseField.input.append(option); }
+      caseField.input.value = current?.caseId ?? selected;
+      list.replaceChildren(); const rows = [...data.notes].sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)); empty.hidden = rows.length > 0; list.hidden = rows.length === 0;
+      for (const item of rows) {
+        const card = make('article', undefined, 'panel'), related = data.cases.find(row => row.id === item.caseId), heading = make('strong', item.title), context = make('small', related ? `Дело: ${related.title}` : 'Без привязки к делу', 'hint'), textBlock = make('p', item.body, 'hint'), actions = make('div', undefined, 'actions');
+        actions.append(actionButton('Изменить', () => { editing = item.id; title.input.value = item.title; caseField.input.value = item.caseId; body.input.value = item.body; submit.textContent = 'Обновить заметку'; cancel.hidden = false; title.input.focus(); }), actionButton('Удалить', () => { if (!confirm('Удалить эту локальную заметку?')) return; store().removeNote(item.id); ui.status.textContent = 'Заметка удалена из локального хранилища этого браузера.'; render(); }));
+        card.append(heading, context, textBlock, actions); list.append(card);
+      }
+    };
+    form.onsubmit = event => { event.preventDefault(); try { store().upsertNote({ id: editing || undefined, title: title.input.value, body: body.input.value, caseId: caseField.input.value }); editing = null; form.reset(); submit.textContent = 'Сохранить заметку'; cancel.hidden = true; ui.status.textContent = 'Заметка сохранена только в локальном хранилище этого браузера.'; render(); } catch (error) { ui.status.textContent = error.message; } };
+    ui.body.append(form, empty, list); ui.body.addEventListener('astat-render', render); render();
+  }
+
   function renderEntityManager(ui) {
     const form = make('form', undefined, 'form-grid'), search = field('Поиск сущностей'), type = field('Тип сущности', 'select'), label = field('Значение сущности', 'input', 'text', 240), notes = field('Заметка (необязательно)', 'textarea', 'text', 1000);
     for (const [value, caption] of [['domain','Домен'],['ip','IP-адрес'],['url','URL'],['email','Email'],['person','Персона'],['organization','Организация'],['file','Файл / хэш'],['other','Другое']]) { const option = make('option', caption); option.value = value; type.input.append(option); }
@@ -121,6 +164,8 @@
 
   window.runTool = function(category, name) {
     const localTools = {
+      'Case Manager': ['Менеджер дел', 'Дела и их состояние хранятся только в локальном хранилище этого браузера.'],
+      'Research Notes': ['Исследовательские заметки', 'Заметки можно связать с локальным делом; содержимое не отправляется на сервер.'],
       'Entity Manager': ['Менеджер сущностей', 'Сущности, заметки и связи остаются в локальном хранилище этого браузера.'],
       'Timeline Builder': ['Временная шкала событий', 'События сортируются по времени; источник и основание записываются вручную.'],
       'Link Graph': ['Граф связей', 'Граф отражает только связи, явно добавленные исследователем; он не выводит причинность.'],
@@ -128,7 +173,9 @@
     if (!localTools[name]) return previousRunTool(category, name);
     try {
       const [title, description] = localTools[name], ui = localDialog(title, description);
-      if (name === 'Entity Manager') renderEntityManager(ui);
+      if (name === 'Case Manager') renderCaseManager(ui);
+      else if (name === 'Research Notes') renderResearchNotes(ui);
+      else if (name === 'Entity Manager') renderEntityManager(ui);
       else if (name === 'Timeline Builder') renderTimeline(ui);
       else renderGraph(ui);
     } catch (error) { if (typeof window.toast === 'function') window.toast(error.message); else alert(error.message); }
