@@ -1492,7 +1492,7 @@ public sealed class MainWindow : Window
     private async Task OpenGlobalSearchAsync()
     {
         var query = new TextBox { PlaceholderText = "Слова для поиска (минимум 2 символа)", MinWidth = 480 };
-        var state = new TextBlock { Text = "Поиск охватывает доступные темы, сообщения, новости, курсы и локальные заметки.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap };
+        var state = new TextBlock { Text = "Поиск охватывает доступные разделы, темы, сообщения, новости, курсы и локальные заметки.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap };
         var hitsPanel = new StackPanel { Spacing = 8 };
         ContentDialog dialog = null!;
         var runSearch = Button("Найти", async () =>
@@ -1503,6 +1503,35 @@ public sealed class MainWindow : Window
             state.Text = "Ищем в доступных источниках…";
             var hits = new List<GlobalSearchHit>();
             var failures = new List<string>();
+            foreach (var button in shellRail?.Children.OfType<Button>() ?? Enumerable.Empty<Button>())
+            {
+                if (button.Visibility != Visibility.Visible || button.Tag is not string item)
+                    continue;
+                var label = NavigationLabel(item);
+                if (!(item + " " + label).Contains(term, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var destination = item switch
+                {
+                    "Workspace" => "Обзор",
+                    "Settings" => "Настройки",
+                    "Moderation" => "Модерация",
+                    "Admin Overview" => "Панель управления",
+                    "Users" => "Пользователи",
+                    "Roles & Permissions" => "Роли и разрешения",
+                    "Professional Statuses" => "Профессиональные статусы",
+                    "Audit Logs" => "Журнал аудита",
+                    "Platform Admin" => "Управление платформой",
+                    _ => item
+                };
+                hits.Add(new("Раздел", label, "Раздел приложения, доступный текущей учётной записи.", async () =>
+                {
+                    page = destination;
+                    dialog.Hide();
+                    RenderPage();
+                    await Task.CompletedTask;
+                }));
+            }
             try
             {
                 foreach (var topic in await api.GetForumTopicsAsync(term))

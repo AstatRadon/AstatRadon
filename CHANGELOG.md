@@ -1,3 +1,10 @@
+# 2026-12-05 · Desktop global search navigation · candidate r11
+
+- Extended Desktop's shared search to include only navigation destinations currently visible to the signed-in account. Search results navigate directly to the section; server-hidden administration entries are excluded. Existing authorized community queries and local-note search remain available.
+- Full Release solution build succeeded with 0 warnings and 0 errors. Desktop Smoke passed with the new visibility guard and all existing checks.
+- Portable Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r11-win-x64.zip` · 149,022,394 bytes · SHA-256 `00D8DBF294F06B6610E8BA23EBE56BE4A7BF26D64E93A3F379AAB4BEE3AF17B6`. Packaged launcher `--inspect` exited 0; its report found all bundled components and HTTPS health available.
+- Paired Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-r12-global-search-candidate.zip` · SHA-256 `F4DAE60F64B66491890C2774871E078C107CE99F34DEBA5784CF8F789427C57B`; its 12 download parts reconstruct the Desktop archive with exact size and SHA-256. No website source changed in this step; the live site already carries the latest website update.
+- Candidate only. Production download metadata remains behind the 0.4.83/0.5.0 catalog consistency gate; no release manifest, API, database or production user data was changed.
 # 2026-12-05 · Desktop navigation taxonomy
 
 - Reorganized the existing grouped Desktop navigation to match the overhaul specification: Identity moved under Account; Releases and GitHub moved under System; community and development sections now contain only their matching destinations. Role-gated administration is unchanged.

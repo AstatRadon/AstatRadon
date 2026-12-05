@@ -486,8 +486,10 @@ Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordina
       mainWindowSource.Contains("api.SearchMessagesAsync(term)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetNewsAsync()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("store.SearchNotesAsync(term)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("button.Visibility != Visibility.Visible", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("hits.Add(new(\"Раздел\"", StringComparison.Ordinal) &&
       communityEndpointsSource.Contains("channel=rd.GetString(11)", StringComparison.Ordinal),
-    "Global search queries real authorized API and local sources and retains message channel navigation");
+    "Global search covers visible navigation and real authorized API/local sources without exposing hidden admin pages");
 Check(accountClientSource.Contains("LoginHistoryAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("MarkLoginHistoryReadAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RefreshLoginNotificationsAsync", StringComparison.Ordinal) &&
