@@ -647,7 +647,16 @@ $probe$;
     Invoke-Sql "UPDATE astatradon.trusted_devices SET bound_ip='192.0.2.1' WHERE id='$($strictDevice.deviceId)'"
     $strictIpDenied=Invoke-WebRequest ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$strictDevice.deviceId;trustToken=$strictDevice.trustToken;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $strictIpDenied 401 'Strict IP mode rejects a changed server-observed address'
+    Invoke-Sql "UPDATE astatradon.trusted_devices SET bound_ip=last_ip WHERE id='$($strictDevice.deviceId)'"
+    $strictLoginChallenge=Invoke-RestMethod ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$strictDevice.deviceId;trustToken=$strictDevice.trustToken;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
+    $strictCanonical=([guid]$strictLoginChallenge.challengeId).ToString('N')+':'+$strictLoginChallenge.challenge
+    $strictLoginSignature=[Convert]::ToBase64String($strictKey.SignData([Text.Encoding]::UTF8.GetBytes($strictCanonical),[Security.Cryptography.HashAlgorithmName]::SHA256))
+    $strictTrustedLogin=Invoke-RestMethod ($base+'auth/device/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{challengeId=$strictLoginChallenge.challengeId;deviceId=$strictDevice.deviceId;trustToken=$strictDevice.trustToken;signature=$strictLoginSignature;totpCode=$mfaConfirm.recoveryCodes[2];sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
+    $strictTrustedHeaders=@{Authorization='Bearer '+$strictTrustedLogin.accessToken}
+    Assert-Status (Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $strictTrustedHeaders -SkipHttpErrorCheck) 200 'Trusted device session exists before explicit revocation'
     Invoke-WebRequest ($base+'account/device-trust/revoke') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{deviceId=$strictDevice.deviceId;password=$fixturePassword}|ConvertTo-Json -Compress)|Out-Null
+    Assert-Status (Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $strictTrustedHeaders -SkipHttpErrorCheck) 401 'Explicit single-device revocation terminates its active session'
+    Write-Output 'PASS explicit trusted-device revocation terminates existing sessions'
     $strictKey.Dispose()
     $keyPair.Dispose()
     $otherSessionList=Invoke-RestMethod ($base+'account/sessions') -SkipCertificateCheck -Headers $otherHeaders

@@ -1,5 +1,13 @@
 # AstatRadon 0.5.0 Beta candidate
 
+## Trusted-device revocation · 2026-12-05
+
+- Fixed single-device revocation to delete the device's active server sessions in the same PostgreSQL transaction that revokes its trust token. The old behavior left an already-issued session usable until expiration; revoke-all already removed those sessions.
+- Added an isolated integration assertion that creates a trusted login, revokes that device, and expects its active session to return HTTP 401. This integration assertion could not be run in this worktree because `.tools/services/pgsql`, `.tools/services/local-pg.xml`, and the isolated `devdata` cluster are absent. No production account was used for testing.
+- `dotnet build AstatRadon.sln -c Release --no-restore` completed with 0 warnings and 0 errors; `AstatRadon.ServerChecks` and `AstatRadon.Smoke` passed. No database migration was needed.
+- Deployed complete Linux x64 API archive `artifacts/candidates/api-device-revoke-20261205.zip` (9,783,909 bytes; SHA-256 `A2F6DAB9A8D26394EE7042BBB513BAD65B1066871CB19DCFAE072596DAE692C7`) to `/opt/astatradon/releases/api-20261205-device-revoke`. The previous release is preserved at `/opt/astatradon/releases/api-20261205-quarter` and rollback symlink `/opt/astatradon/current.rollback-device-revoke-20261205`.
+- Initial activation exposed that ZIP extraction did not preserve the Linux executable bit or service ownership. The new release was corrected to `astatradon:astatradon` ownership with executable mode on its apphost before health verification. Final public checks: `/api/health` HTTP 200 (`ready`, build hash `789A51C6C42B93F6D0FED73EF9657D81E6A504218E120FC4766CFC2439BC5946`), `/` HTTP 200, `/workspace/` HTTP 200; API, Nginx, and PostgreSQL are active.
+
 ## Quarterly seasonal leaderboard · 2026-12-05
 
 - Seasonal leaderboard totals now start at the beginning of the current UTC calendar quarter rather than the beginning of the current month. Overall totals remain unchanged.

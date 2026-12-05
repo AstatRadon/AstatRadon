@@ -1526,6 +1526,7 @@ app.MapPost("/account/device-trust/revoke",async(HttpContext ctx,DeviceTrustRevo
     await using(var verify=db.CreateCommand("SELECT email,password_hash FROM astatradon.accounts WHERE id=$1")){Add(verify,account.Value);await using var reader=await verify.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct)||hasher.VerifyHashedPassword(reader.GetString(0),reader.GetString(1),request.Password)==PasswordVerificationResult.Failed)return Results.Unauthorized();}
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var cmd=new NpgsqlCommand("UPDATE astatradon.trusted_devices SET revoked_at=COALESCE(revoked_at,now()),trust_token_hash=NULL WHERE id=$1 AND account=$2",connection,transaction)){Add(cmd,request.DeviceId,account.Value);if(await cmd.ExecuteNonQueryAsync(ct)==0){await transaction.RollbackAsync(ct);return Results.NotFound();}}
+    await using(var sessions=new NpgsqlCommand("DELETE FROM astatradon.sessions WHERE device_hash=$1",connection,transaction)){Add(sessions,Digest(request.DeviceId.ToString("N")));await sessions.ExecuteNonQueryAsync(ct);}
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,$1,'trusted_device_revoked','Account owner revoked a trusted device after password re-authentication')",connection,transaction)){Add(audit,account.Value);await audit.ExecuteNonQueryAsync(ct);}
     await transaction.CommitAsync(ct);return Results.NoContent();
 });
