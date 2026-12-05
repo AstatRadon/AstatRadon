@@ -4,6 +4,11 @@
 - Published candidate artifacts locally: Desktop r8 is 149,021,466 bytes, SHA-256 `5B945901983C24FE008DF2AFC964EAAD5578BEEA69D745FA8C1A2577D802CCE8`; Website r8-nav1 is 148,471,257 bytes, SHA-256 `0D1E5AF8407EE94A73B346E36DD7AB40964DCA474F99AD7B99FAF41F244D7375`. Its twelve download chunks reproduce the Desktop package exactly. All 23 JavaScript syntax checks and all 14 Website regression scripts passed.
 - These are candidates, not production releases. Production catalog reconciliation and explicit 0.5.0 release acceptance remain open.
 
+# 2026-12-05 · TPM runtime availability
+
+- Read-only Windows `Get-Tpm` reports `TpmPresent=False`, so hardware-backed Device Trust cannot be runtime-verified on this host. The Desktop Smoke suite verifies the DPAPI software fallback. No TPM settings were changed.
+- Production TOTP key provisioning and verified backup/restore remain open release gates; no key material was inspected or changed during this check.
+
 # 2026-12-05 · Sign-in 502 recheck
 
 - The supplied screenshot showed an HTTP 502 during sign-in. A read-only follow-up currently returns HTTP 200 from the home page, `/api/health` (`status: ready`), and `/releases`. An empty `{}` login-route probe without credentials returned HTTP 401; authenticated sign-in was not attempted, and no production configuration was changed.
