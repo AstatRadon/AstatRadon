@@ -1295,3 +1295,9 @@
 - Synchronized the two Workspace scripts and cache-busted entry point into the API's canonical `wwwroot` mirror.
 - All 19 Website regression scripts passed; 23 Website JavaScript files passed `node --check`; the new storage tests cover case/note CRUD behavior, legacy data, backup merge, and safe note detachment. Candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-case-manager-r1-candidate.zip`, 148,506,338 bytes, SHA-256 `D0DF91E24F2D1E3124286C39B5524A55FD76F7AC45B33AB95990ABE559554D3D`. Its 12 Desktop download chunks reconstruct r27 exactly (149,048,727 bytes; SHA-256 `D3CA6918169C03EB9BB80594A02097047A5962055B444DD1753EB98A64E42762`).
 - Publication is tracked in `docs/SITE_DEPLOYMENT.md`; the public release manifest remains on its previously published archive until a separately accepted Desktop release is ready.
+# 2026-12-05 · Workspace: русские сообщения об ошибках · сайт
+
+- Опубликован проверенный статический hotfix: Workspace теперь показывает локализованные сообщения только для известных ошибок валидации; неизвестные backend-ошибки остаются обобщёнными.
+- Изменения опубликованы с root-only резервной копией `/srv/astatradon/backups/site-api-errors-r1-before-20261205` и SHA-256-проверкой payload и исходного набора файлов.
+- Главная, Workspace, карта, локализация, Workspace JS и API health ответили HTTP 200. API и Desktop релиз не менялись.
+- Проверка одобренной очистки VPS: пять ранее названных каталогов `release-0.4.83-20261130{b,c,e,f,g}` уже отсутствуют в `/srv/astatradon` и `/opt/astatradon`; удаление не выполнялось. Другие каталоги сохранены.

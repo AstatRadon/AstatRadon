@@ -330,3 +330,11 @@ API можно остановить командой `systemctl disable --now as
 - Опубликован `/srv/astatradon/releases/site-20261205-case-manager-r2/root`; rollback-цель r1 и root-only снимок `/srv/astatradon/backups/site-case-manager-r2-20261205` сохранены. `nginx -t` и все записи снимка прошли проверку.
 - Внешние проверки `/`, `/workspace/`, версии JS r2, `/download/release.json` и `/api/health` вернули HTTP 200; privacy disclosure виден в выдаваемом UI script, API сообщает `ready`, CSP и HSTS присутствуют. VPS свободно 106,440 KiB.
 - Кандидат r2: `artifacts/candidates/AstatRadon-Website-0.5.0-case-manager-r2-candidate.zip`, 148,506,359 bytes, SHA-256 `4AFA74493B49CC4B24FD823B372B3DC50DFD9F7A9D780E3CBE5E72B0CBD30C77`; 12 Desktop частей сохраняют точную пару r27.
+
+## Понятные ошибки Workspace и локализация публичных проверок · 2026-12-05
+
+- Опубликованы обновлённые `workspace/workspace.js`, `localization/ru-RU.js` и 14 HTML-ссылок с cache-busting; на `/map/` обновлена только ссылка локализации.
+- Перед изменением создан root-only снимок файлов `/srv/astatradon/backups/site-api-errors-r1-before-20261205/site-assets-before.tar`; исходные SHA-256 сохранены рядом в `original.sha256`. Payload проверен по manifest, развёрнутые файлы — повторно по SHA-256.
+- HTTPS-проверки главной, Workspace, карты, локализации, Workspace JS и `/api/health` вернули HTTP 200. API health отвечает; службы API, Nginx и PostgreSQL не перезапускались.
+- Исправлены русские сообщения для allowlisted ошибок валидации. Неизвестные ошибки остаются общими и не показывают детали backend.
+- Остаток диска VPS после публикации: около 103 MiB; API и Desktop 0.5.0 не менялись.
