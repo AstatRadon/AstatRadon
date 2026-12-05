@@ -1,3 +1,8 @@
+## Workspace dashboard release status · 2026-12-05
+
+- Desktop Overview now includes independently configurable local investigations/cases, Arsenal recent/favorites, account, rank/progress, awards, news, forum, release status, and API status widgets. Preferences are saved locally; missing settings default to all visible. The release widget checks the public API Stable catalogue and clearly distinguishes no Stable release, no newer Stable release, an available version, and a failed lookup.
+- Desktop Smoke passed and the Desktop Release build completed with 0 warnings/errors. Desktop archive `artifacts/AstatRadon-0.5.0-overhaul-20261205-r26-workspace-dashboard-win-x64.zip`: 149,048,333 bytes; SHA-256 `0956CC596F98B466F07AC0D50DB5BBC48A001D2E9D9801EAE0C1621DF9F103C1`. Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-r26-workspace-dashboard-candidate.zip`: SHA-256 `AF8748BC4525989CFF14EA4E830FC9FEB94ACE39EB6468B22CEF3C2B1013AEB7`; all 12 download parts were independently verified against the package manifest.
+- Production site was not switched: live API is ready, but API `/releases` still advertises Beta 0.4.83 while `/download/release.json` advertises 0.5.0 r10e. VPS root free space is 118,222,848 bytes, less than the new package. No production files or data were changed.
 ## Configurable Desktop Workspace widgets · 2026-12-05
 
 - Overview now has a “Настроить виджеты” dialog for local investigation count, account prompt, rank/progress, recent achievements, news, forum topics, and API status. Preferences persist locally under `ui:overview-widgets`; missing, invalid, or unreadable preferences default to all widgets visible. No server or account data changes.

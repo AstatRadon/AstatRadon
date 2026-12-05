@@ -99,6 +99,7 @@ public sealed class MainWindow : Window
         ("achievements", "Последние достижения"),
         ("news", "Последние новости"),
         ("forum", "Последние темы форума"),
+        ("updates", "Обновления"),
         ("api-status", "Состояние API")
     ];
     private readonly ShellViewModel vm;
@@ -1506,11 +1507,12 @@ public sealed class MainWindow : Window
         if (!vm.HasProfileAccount)
         {
             if (visibleWidgets.Contains("account")) Card("Аккаунт", "Подключите аккаунт через Gateway для сообщества, прогресса и уведомлений.");
+            if (visibleWidgets.Contains("updates")) Card("Обновления", await GetOverviewUpdateSummaryAsync());
             if (visibleWidgets.Contains("api-status")) Card("Состояние API", status.Text);
             return;
         }
 
-        try
+        if (visibleWidgets.Contains("rank") || visibleWidgets.Contains("achievements")) try
         {
             var progress = await api.GetProgressionAsync();
             if (visibleWidgets.Contains("rank"))
@@ -1542,7 +1544,37 @@ public sealed class MainWindow : Window
         }
         catch { Card("Последние темы форума", "Форум временно недоступен."); }
         await RefreshLoginNotificationsAsync();
+        if (visibleWidgets.Contains("updates")) Card("Обновления", await GetOverviewUpdateSummaryAsync());
         if (visibleWidgets.Contains("api-status")) Card("Состояние API", status.Text);
+    }
+
+    private async Task<string> GetOverviewUpdateSummaryAsync()
+    {
+        var currentVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
+        try
+        {
+            var releases = await api.GetPublicReleasesAsync();
+            var stable = releases
+                .Where(release => release.TryGetProperty("channel", out var channelNode) && channelNode.ValueKind == JsonValueKind.String && string.Equals(channelNode.GetString(), "Stable", StringComparison.OrdinalIgnoreCase))
+                .Select(release => release.TryGetProperty("version", out var versionNode) && versionNode.ValueKind == JsonValueKind.String ? versionNode.GetString()?.TrimStart('v', 'V') : null)
+                .Where(version => Version.TryParse(version, out _))
+                .Select(version => Version.Parse(version!))
+                .OrderByDescending(version => version)
+                .FirstOrDefault();
+            if (Version.TryParse(currentVersion, out var current) && stable is not null && stable > current)
+                return $"Установлена версия {currentVersion}. Доступно стабильное обновление {stable}; проверьте SHA-256 в разделе Releases перед установкой.";
+            if (stable is not null)
+                return $"Установлена версия {currentVersion}. Последний опубликованный Stable: {stable}; обновления Stable новее установленной версии нет.";
+            var latest = releases.FirstOrDefault();
+            if (latest.ValueKind == JsonValueKind.Object)
+            {
+                var channel = latest.TryGetProperty("channel", out var channelNode) ? channelNode.ToString() : "";
+                var version = latest.TryGetProperty("version", out var versionNode) ? versionNode.ToString() : "";
+                return $"Установлена версия {currentVersion}. Стабильный выпуск не опубликован; каталог API сообщает {channel} {version}. Проверьте раздел Releases.";
+            }
+            return $"Установлена версия {currentVersion}. В каталоге API пока нет опубликованных выпусков.";
+        }
+        catch { return $"Установлена версия {currentVersion}. Не удалось проверить каталог API; откройте раздел Releases для повторной проверки."; }
     }
 
     private static async Task<HashSet<string>> LoadOverviewWidgetsAsync(AstatRadon.Infrastructure.Persistence.LocalStore store)

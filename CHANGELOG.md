@@ -1,3 +1,9 @@
+# 2026-12-05 · Workspace dashboard widgets and release status · r26
+
+- Completed the configurable Workspace dashboard set from the specification: local investigation/case summaries, recent and favorite Arsenal tools, account prompt, rank/XP, recent awards, news, forum topics, release status, and API status. Widget preferences persist in local SQLite; default remains all visible. The release card uses the public API catalogue and reports Stable availability or the exact unavailable/catalog state. It does not claim that a Beta package is a newer Stable release.
+- Desktop Smoke passed with guards for saved widgets, local data sources and release checks. Desktop Release build succeeded with 0 warnings and 0 errors.
+- Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r26-workspace-dashboard-win-x64.zip` (149,048,333 bytes; SHA-256 `0956CC596F98B466F07AC0D50DB5BBC48A001D2E9D9801EAE0C1621DF9F103C1`). Paired website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-r26-workspace-dashboard-candidate.zip` (SHA-256 `AF8748BC4525989CFF14EA4E830FC9FEB94ACE39EB6468B22CEF3C2B1013AEB7`). Independently streamed all 12 candidate download parts; combined size and SHA-256 match the Desktop archive and manifest exactly.
+- Production was not changed. The live API is ready, but release catalog and package metadata still disagree; `/releases` advertises Beta 0.4.83 while the website manifest serves 0.5.0 r10e. VPS root has 118,222,848 bytes free, below the new 149,048,333-byte archive. The paired candidate is staged locally until release reconciliation and server capacity are resolved.
 # 2026-12-05 · Configurable Workspace widgets · r23
 
 - Desktop Overview now lets each user show or hide local investigations, account status, rank/progress, achievements, news, forum topics, and API status. The selected widgets are stored in the local SQLite settings table; all widgets stay enabled for existing users until they choose otherwise.
