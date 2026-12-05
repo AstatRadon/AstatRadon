@@ -102,3 +102,8 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 
 - The isolated API suite seeds one session with an expired access credential and a still-valid refresh credential, plus a separate fully expired session. It asserts the expired access token receives 401, the active refresh can rotate it and the resulting access token succeeds, and the expired refresh credential receives 401. The temporary sessions are deleted before subsequent session-list assertions.
 - The full Community API/PostgreSQL suite passed after adding these cases. The suite uses its loopback-only disposable PostgreSQL cluster and generated account fixtures; production was not used.
+
+## 2026-12-05 · Production MFA readiness recheck
+
+- A read-only check over fingerprint-pinned SSH found the TOTP encryption setting present in the active API process and both MFA tables present in PostgreSQL database `astatradon_accounts`. This supersedes earlier same-day “missing key/table” observations, which preceded provisioning and migration. The secret value and MFA row contents were not read; no production state was changed.
+- The DPAPI-encrypted backup file exists on the local A: backup volume; the prior same-profile round-trip is documented in the production release record. Since that backup is bound to the current Windows profile, independent recovery remains unverified. Keep the production MFA recovery gate open until an independent protected recovery path is confirmed.
