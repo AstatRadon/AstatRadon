@@ -1,3 +1,7 @@
+# 2026-12-05 · Website test guard maintenance
+
+- Changed the Arsenal/Workspace Website regression check to require a non-empty cache-busting query version instead of one historical tag.
+- All 19 Website regression scripts now pass. No production files or data changed in this follow-up.
 # 2026-12-05 · Public CTF catalog synchronization · Website
 
 - Synced all five server-supported CTF challenges into the main site's public catalog. This fixes two missing cards on the Website; API challenge IDs and grading were already present.

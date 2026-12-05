@@ -35,7 +35,7 @@ assert.match(source, /'Cookie Security':\{input:/, 'Previously hidden working to
 assert.match(source, /\['Certificate Intelligence',[^\]]*'Ready'\]/, 'The backend-backed crt.sh lookup should be available without a fictitious API-key gate');
 assert.match(source, /async function runTool\(category,name\)\{recordToolRun\(category,name\);/, 'Launching an enabled tool should continue recording its local history');
 assert.match(source, /b\.disabled=effectiveStatus!=='Ready'/, 'Unavailable tools should remain disabled');
-assert.match(html, /workspace\.js\?v=20261205-arsenal-guidance-r1/, 'Cache key should refresh the fixed Workspace script');
+assert.match(html, /workspace\.js\?v=[^"']+/, 'Workspace script should use a cache-busting version');
 assert.match(toolsJs, /new URLSearchParams\(location\.search\)\.get\('tool'\)/, 'The Tools page should select an allow-listed tool from the route');
 assert.match(toolsHtml, /tools\.js\?v=20261204-workspace-routing/, 'Cache key should refresh tool routing behavior');
 

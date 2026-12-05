@@ -344,3 +344,8 @@ API можно остановить командой `systemctl disable --now as
 - Published the current five-tier `academy/ctf.json` catalog to the active Website. Production previously exposed only three of the five challenges even though the shared API already recognizes and grades all five IDs.
 - The live file was atomically replaced after saving the prior JSON and SHA-256 manifest in root-only backup `/srv/astatradon/backups/academy-ctf-r1-20261205`. Backup verification passed. Public HTTPS returned 200 and all five challenge IDs; `/api/health` returned `ready`.
 - `test-ctf-five-tiers.cjs` passed. The full 19-script Website suite had one unrelated stale assertion in `test-arsenal-help.cjs` (expects a prior Workspace cache key); the other 18 passed. No API, Desktop package, database, or account data changed.
+
+## 2026-12-05 · Website cache-busting regression guard
+
+- Updated `test-arsenal-help.cjs` to assert that the Workspace script URL carries a cache-busting version, without pinning the test to a superseded release tag.
+- Re-ran the complete Website regression suite: all 19 scripts passed. This changes test brittleness only; live site assets remain unchanged.

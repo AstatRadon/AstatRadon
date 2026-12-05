@@ -761,3 +761,7 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - The public `academy/ctf.json` now exposes five challenge cards, matching the API's existing five server-verified challenge IDs. The two missing challenges were not submitted to the API until included in the live catalog; no API or user records changed.
 - Deployed atomically with verified root-only backup `/srv/astatradon/backups/academy-ctf-r1-20261205`; remote backup checksum passed. Public HTTPS returned HTTP 200 with all five IDs; API health returned `ready`.
 - Targeted `test-ctf-five-tiers.cjs` passed. Website suite result: 18/19; one unrelated pre-existing stale cache-key expectation in `test-arsenal-help.cjs` remains open.
+
+### Website regression guard maintenance · 2026-12-05
+
+- Removed the fixed historical Workspace cache key from the Arsenal test and retained the actual contract: the script URL must carry a cache-busting version. All 19 Website regression scripts now pass. No live assets changed.
