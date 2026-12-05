@@ -1316,3 +1316,8 @@
 - Desktop archive: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r28-desktop-status-localization-win-x64.zip` (149,048,753 bytes; SHA-256 `FF2393F7E3F7A38C6EA5FD9738F308358CA6319615F1C079CF16F295A88CF066`). Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-r28-desktop-status-localization-candidate.zip` (148,507,143 bytes; SHA-256 `FB920E0F2E83422B993B50F75D40347CEBA322D6F900011469F7DD89CD301B35`).
 - The Website release manifest has 12 parts; independently streaming them in order reproduced the Desktop archive SHA-256 exactly. Desktop Smoke passed, and all 19 Website regression scripts passed. This refreshes candidate evidence only; production release gates and the paired 0.5.0 acceptance remain open.
 - After the owner supplied the PuTTY key location, a fresh fingerprint-pinned SSH check on December 6 confirmed all five specifically approved staging paths were still absent; no deletion was needed or performed.
+
+# 2026-12-06 · r28 Gateway visual review
+
+- Reviewed sign-in, registration, and password recovery in the local r28 Desktop candidate at the captured 1920×1080 viewport. Forms were centered and unclipped, and registration showed its initial password guidance. No credentials were entered or forms submitted.
+- Standard window controls did not reduce the captured app surface below 1920×1080; smaller-window and alternate-DPI verification remain open.

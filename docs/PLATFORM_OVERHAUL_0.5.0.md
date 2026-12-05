@@ -820,3 +820,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Independently concatenated the 12 Website package chunks as a stream; the reconstructed hash matches the Desktop archive and the release manifest. Desktop Smoke passed and all 19 Website regression scripts passed.
 - A fresh fingerprint-pinned SSH check on December 6 confirmed the five approved staging-copy paths were absent. No production files were deleted.
 - These are local candidates only. Production remains on its current paired state; its release catalog/API mismatch and limited root-disk capacity still prevent publishing 0.5.0. No production file or data was changed.
+
+## Desktop r28 Gateway visual review · 2026-12-06
+
+- Opened the newly built r28 candidate and visually checked sign-in, registration, and password recovery at the captured 1920×1080 viewport. Each form remained centered and fully visible, the API connection status was confirmed, and registration displayed its initial password-strength guidance before entry. No credentials were entered and no form was submitted.
+- The captured app surface remained 1920×1080 after standard window-menu, keyboard-resize, and edge-drag attempts. Smaller-window and alternate-DPI behavior therefore remain unverified; this is a Gateway-only visual review, not overall release acceptance.
