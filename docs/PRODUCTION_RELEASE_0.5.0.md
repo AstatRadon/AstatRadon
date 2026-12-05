@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 Beta candidate
 
+## Website accessibility hotfix · 2026-12-05 02:44 UTC
+
+- Published reduced-motion support as `/srv/astatradon/releases/site-20261205-reduced-motion-r1/root`. The change covers public `style.css`, `/control/control.css`, and `/workspace/workspace.css`.
+- Root-only snapshot `/srv/astatradon/backups/site-reduced-motion-20261205T0240Z/` preserves the old CSS files and their verified SHA-256 manifest. The previous immutable release at `/srv/astatradon/releases/site-20261205-release-gate-r11/root` remains intact.
+- Nginx config validation and post-switch checks passed for `/`, `/control/`, `/workspace/`, all three CSS responses, and `/api/health` (`ready`). API, database, release catalog, and user data were not changed.
+- Candidate archive: `AstatRadon-Website-0.5.0-20261205-motion1-candidate.zip` · 148,471,523 bytes · SHA-256 `11D40A02580D1E1A87760396AEE8283987D5FBAF255F1FEE5153B1E3991CD761`.
+
 ## Availability recheck · 2026-12-04 23:08 UTC
 
 - Read-only public checks now return HTTP 200 for `/`, `/workspace/`, and `/api/health`. A credential-free `{}` POST to `/auth/login` returned HTTP 401, confirming the API route is responding without submitting any account credentials. The earlier HTTP 502 in the supplied screenshot was not present at this recheck; authenticated sign-in was not attempted. No production service, configuration, files, or data were changed.

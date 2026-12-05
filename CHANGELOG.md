@@ -1097,4 +1097,5 @@
 # 2026-12-05 · Reduced motion accessibility
 
 - Extended `prefers-reduced-motion` support across the public site, Control Center, and Community workspace. Repeated animations, transitions, and smooth scrolling are reduced for visitors who request less motion; API-served CSS copies are covered too.
-- Added `tests/Website/test-reduced-motion.cjs`. All 15 Website regression scripts pass, and `git diff --check` passes. Production was not changed in this entry.
+- Added `tests/Website/test-reduced-motion.cjs`. All 15 Website regression scripts pass, and `git diff --check` passes. Published as site release `site-20261205-reduced-motion-r1` after backing up and verifying the prior CSS files; `/`, `/control/`, `/workspace/`, the three CSS assets, and `/api/health` passed live checks.
+- Website candidate: `artifacts/AstatRadon-Website-0.5.0-20261205-motion1-candidate.zip` · 148,471,523 bytes · SHA-256 `11D40A02580D1E1A87760396AEE8283987D5FBAF255F1FEE5153B1E3991CD761`.

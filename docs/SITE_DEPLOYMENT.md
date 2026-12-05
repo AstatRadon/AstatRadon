@@ -1,0 +1,309 @@
+## Локальный кандидат 0.4.82 · 2026-11-30
+
+- Запросы DNS, RIPE IP/ASN и RDAP из Desktop, Website Tools и браузерного Workspace переведены на JSON POST без значений поиска в URL. Backend ограничивает тело поиска 4 КиБ, сохраняет проверку и кеш; GET оставлен для старых клиентов. Встроенный `/auth/` и `/account/` route candidate остаётся только в локальной подготовке.
+- Desktop/API SHA-256: `FC66C7F8440089D0D59E01058B404058BD054FF395DD3960FE3105AC5827066D`.
+- Website SHA-256: `F583C93679B9A102581479E64A2B960658554E04BDEFBA8BA7CA8FC24D5C2A73`.
+- Server preparation ZIP SHA-256: `65DD1A36DE260C127928605CA341CB04CD82286D1E851EC7C5A635D1728B558E`.
+- Сборки завершены, функциональные проверки не выполнялись. Ярлык указывает на 0.4.82; закрепление на панели задач требует ручного действия. Production не изменён.
+## Локальный кандидат 0.4.81 · 2026-11-30
+
+- В нативном ASTAT Arsenal выбранная категория теперь отображается заданным цветовым акцентом; при выборе инструмента показывается описание назначения, источника и ограничений. Существующие поиск, избранное, недавние, статусы и проверки разрешений сохранены.
+- Desktop/API SHA-256: `9B3C820AC65376D509BC9F4B1ADD9EFD5AC4AA09180C7C81217E11CD5787F285`.
+- Website SHA-256: `4E9B1136945159750A86000667507562129882AC33F5CC9D57BBF9243C52AB0E`.
+- Server preparation ZIP SHA-256: `8063BEEFCDF9274B6259C43DE7388281C4C407EFC3B5FA6B51875F74BCEB9DE3`.
+- Сборка и упаковка завершены. Ярлык указывает на 0.4.81; закрепление на панели задач требует ручного действия Windows. Функциональные проверки не запускались, production не изменён.
+## Локальный кандидат 0.4.80 · 2026-11-30
+
+- Общий DNS API поддерживает A, AAAA, CNAME, MX, NS и TXT; типы проверяются по allowlist, ограничены шестью значениями и включены в ключ кеша. Desktop, Website Tools и Workspace запрашивают один и тот же набор записей.
+- Desktop/API SHA-256: `0DCC3F78963FDB5EAAA1EC14577EA24839FAF2A776981CA21E39BA3C4CF1E155`.
+- Website SHA-256: `ABA0EFA1227743602FDD474A817F1A6594A51215AC11C9A8B0285A502E363EAA`.
+- Server preparation ZIP SHA-256: `A129E94169FCFD9A43429E94BE0A48BDF29A0894F23600C2811A5EA50AF6ADFC`.
+- Сборка и упаковка завершены. Ярлык обновлён; закрепление на панели задач требует ручного действия Windows. Проверки функций не запускались; production не изменён, release gates открыты.
+## Локальный кандидат 0.4.79 · 2026-11-30
+
+- Desktop и Website переведены на единые backend-маршруты для DNS, RIPEstat IP/ASN и доменного RDAP. Запросы валидируются, кешируются; применяется общий серверный лимит запросов. Доменные записи RDAP берутся из IANA bootstrap, персональные контактные поля не возвращаются.
+- Desktop/API SHA-256: `05A7CC0429491A5BA41F685E7D72450D8FB2AC473C5085D07F0AF68FBF07052E`.
+- Website SHA-256: `456D0EF4C196E52332340B0C91C5D82D7893E443F5246C16106C436DB46EAD80`.
+- Server preparation ZIP SHA-256: `9418617EB53800790ACC4AB2265A1918428E8701E6164205E573249CC0180E99`.
+- Desktop shortcut обновлён; закрепление на панели задач осталось ручным действием Windows. Сборка прошла; функциональные проверки не запускались. Production не изменялся. Изолированная интеграционная проверка и согласование перед публикацией остаются обязательными.
+# Публикация основного сайта
+
+## Reduced motion · 2026-12-05
+
+- Published immutable site release `/srv/astatradon/releases/site-20261205-reduced-motion-r1/root`; active symlink points there. Previous release `/srv/astatradon/releases/site-20261205-release-gate-r11/root` remains intact for rollback.
+- Root-only snapshot: `/srv/astatradon/backups/site-reduced-motion-20261205T0240Z/`, containing the three previous CSS assets, SHA-256 manifest, and prior target. The manifest verified `OK` before deployment.
+- Candidate archive: `AstatRadon-Website-0.5.0-20261205-motion1-candidate.zip`, 148,471,523 bytes, SHA-256 `11D40A02580D1E1A87760396AEE8283987D5FBAF255F1FEE5153B1E3991CD761`.
+- Nginx config test passed before switch. Live checks passed for `/`, `/control/`, `/workspace/`, all three CSS assets (each serves `prefers-reduced-motion`), and `/api/health` (`ready`). API, database, release catalog, and user data were not changed.
+
+## Локальный кандидат 0.4.78 · 2026-11-30
+
+- Password Generator использует равномерную выборку символов, строгий диапазон длины 8–128 и локальный Web Crypto.
+- Desktop/API SHA-256: `F4FB69FD3F19BD6756DF69812723FE0F32B9E21845A46E9D0583F3873652B843`.
+- Website SHA-256: `9F58E298851636C1826A9401458778EE690EB30F7CB0CFC9DE61AE3C0226EE1F`.
+- Server preparation ZIP SHA-256: `591F98D49DECEDA8C03770B6EC8285609C682D5B582F01A719E9A4E2E3A47BC1`.
+- Локальная сборка завершена; functional/runtime-проверки и production-публикация не выполнялись. Ярлык обновлён; закрепление на панели задач требует ручного действия.
+
+## Локальный кандидат 0.4.77 · 2026-11-30
+
+- Website Arsenal Base64 добавил двустороннее преобразование UTF-8; файл и текст не передаются на backend.
+- Desktop/API SHA-256: `0119299E21193B1C103010BCEF29EFD40D514310D6A2F74526FB77AE3A647673`.
+- Website SHA-256: `E03F8586964D18038C841BD50945D27B3FDE5E09B8EA6A7F6BB341A34D3698C6`.
+- Server preparation ZIP SHA-256: `28AADF7B01CB60926151AFF8BF0ABBBF8274940E9039E8D7823A123802E88738`.
+- Локальная сборка завершена; runtime-проверки и production-публикация не выполнялись. Ярлык обновлён; закрепление на панели задач требует ручного действия.
+
+## Локальный кандидат 0.4.76 · 2026-11-30
+
+- Исправлен путь сборки Gateway: новый launcher компилируется из обновлённого исходника и входит в portable ZIP. 0.4.75 помечен superseded и использоваться не должен.
+- Desktop/API SHA-256: `6A116FE39EF6EA9274AD9557A30A6F9C743C24E0844FD48F02201AD566BBC901`.
+- Website SHA-256: `5F66F706BECDFF854BF00F6D010DFF00B1C4DA908D8B1226A48419EE6EDAE43E`.
+- Server preparation ZIP SHA-256: `71EA160B2E92FA229E10B5890E6787A86B60B581C3B89936F3D5F177587A1FC3`.
+- Сборка и локальная подготовка завершены; функциональные проверки и production-публикация не выполнялись. Ярлык обновлён; закрепление на панели задач остаётся ручным.
+
+
+## Superseded · 0.4.75
+
+- Не публиковать: portable-архив включил предыдущий launcher, поэтому изменение Gateway в нём отсутствует. Использовать полный согласованный набор артефактов 0.4.76.
+- Desktop/API SHA-256: `B1602CF8C75C5E305F84FA7B3C16F0A5D9C3196477A3FC2D4DDFE1717014B6C3`.
+- Website SHA-256: `0B03E72A1CDAFBA3C8FEC0B94285CB6D12F6961CFAD3A7A7DDE0C8E8103C0183`.
+- Server preparation ZIP SHA-256: `BFC1A033B665DC127F19F651FFB3E19F67F437DF9B4524C4BBEDB48E3890AF32`.
+- Локальная сборка и подготовка пакета завершены. Проверки и production-публикация не выполнялись; задача закрепить ярлык на панели задач вручную.
+
+## Локальный кандидат 0.4.63 · 2026-11-30
+
+- System Status выделяет будущие незакрытые записи `Maintenance` в список плановых работ; Owner может отменить план через аудируемое разрешение записи. Миграция схемы не требуется.
+- Desktop/API SHA-256: `EE7EA7CCF782F34B4782FB6DB356EE5B3694D16F18EDC95F90BC9AD60C5E2E59`.
+- Website SHA-256: `A205C2BA193F33C05C79DA92868733AA263557DD002297906E83BF2A4B45A386`.
+- Server preparation ZIP SHA-256: `D104BB4DC44F6554868604E4A79F20126314876CADA6AEFC69F6E02C2E74B48B`.
+- Локальный кандидат; проверки и публикация не выполнялись.
+
+## Локальный кандидат 0.4.62 · 2026-11-30
+
+- В Desktop и RDAP выровнена классификация публичных адресов: глобальный IPv6 unicast без scope ID, исключение специальных диапазонов IANA и IPv4 `192.88.99.0/24`.
+- Desktop/API SHA-256: `BA49707331072501C9040C5BC627D940913F17AAB9850B84056A5B074FCFCA8D`.
+- Website SHA-256: `C2309DBBA8A8A1D879B3B9A537710E8E4BDC444581753220CF43E87264BF549C`.
+- Server preparation ZIP SHA-256: `23F6F47F54645B65CFAAD77936ACAF7AA4E8443AF7E977D7FC63E8024A2DD67A`.
+- Кандидат локальный. Проверки и публикация не выполнялись.
+
+## Локальный кандидат 0.4.61 · 2026-11-30
+
+- В веб-инструменте RIPEstat IPv6 literal парсится, а не проходит по первому символу: исключены non-global, documentation, benchmarking, Teredo, 6to4 и special-purpose ranges. API RDAP дополнительно запрещает `3fff::/20`.
+- Desktop/API SHA-256: `4DA6BCADB387856ECC648C404954A522CABB75A456D070E4F210DB94D07E2F47`.
+- Website SHA-256: `B4770F8130C231A39E2B7884477E57EF3AE7F65C653F4CDED0BA1F90FA7F6829`.
+- Server preparation ZIP SHA-256: `FDE11E46C38FAF03D2CDFCCF89EC7C18A54DCAB3B8A59D60B272594A0CF04F6B`.
+- Кандидаты локальные; функциональные тесты, runtime проверка и публикация не выполнялись.
+
+## Локальный кандидат 0.4.60 · 2026-11-30
+
+- Ужесточена проверка HTTPS URL IANA RDAP bootstrap и перенаправлений: запрещены userinfo, query и fragment; redirect разрешён только к HTTPS-хостам, перечисленным в выбранном IANA bootstrap.
+- Desktop/API SHA-256: `F549877F1F0F1FFAC82879D17D2BF4709173ABF7002DD7CBE199593E5B4D9235`.
+- Website SHA-256: `701C1A0CD50B476D41E0D23115C0306CF2705E425CD71F29B5F78DAD60C9F8EC`.
+- Server preparation ZIP SHA-256: `855912C26B5BE8A53F5CA086447BEE1E8979500E2BEB467AC75A3CA39BCFA30D`.
+- Локальные кандидаты подготовлены; integration/runtime проверки и публикация не выполнялись. Перед VPS обновлением нужны изолированная проверка, свежая резервная копия и отдельное согласование.
+
+## Локальный кандидат 0.4.59 · 2026-11-29
+
+- Добавлен явный consent-gated запрос страны регистрации публичного IP через IANA bootstrap и authoritative RIR RDAP. Карта использует точку Natural Earth для кода страны и сообщает, что это страна регистрации, а не точное место сервера или оператора угроз.
+- Desktop/API SHA-256: `607929F17181BAEBB41338CD6D5E406F57BD7E3DC165E9249375A56F6FF3B0C1`.
+- Website SHA-256: `BC8368DF160715DF84E5322E7FD6B4292DE9522D5316E3F30ED98B86D39AA76E`.
+- Server preparation ZIP SHA-256: `5773F29573BBA717063E577B387122D04243871EAD867C5107A3BCC855D3686F`.
+- Локальный кандидат; API runtime и consent flow не проверялись, production не изменялся.
+
+## Локальный кандидат 0.4.58 · 2026-11-29
+
+- Добавлены Natural Earth basemap, controls масштаба и доступная панель геонаблюдений; координаты отображаются только при наличии bounded lat/lon и HTTPS provenance от источника. Текущие CISA KEV, NIST NVD, URLhaus и ThreatFox геоданные не возвращают, поэтому маркеры не выдумываются.
+- Desktop/API SHA-256: `7393F78A38FF614DAAB6846659744C367CAE7FE1C3EFEFE44FDBDB90C7B5D82E`.
+- Website SHA-256: `1AEB51472083D6BBB8E6C55958D648DCED705AEA4979230BAADB41B34332F090`.
+- Server preparation ZIP SHA-256: `2241F2F9C1C6699D58B3A4666EC2036B1F1FA559C0D24B6B6492C02985B6DCBA`.
+- Локальный кандидат; тесты/экран не использовались. Production не изменялся.
+
+## Локальный кандидат 0.4.57 · 2026-11-29
+
+- Статичный homepage preview заменён интерактивными демонстрационными разделами; локальный Arsenal пример выполняет JSON, SHA-256, Base64 и разбор URL без сетевой передачи.
+- Desktop/API SHA-256: `906AB624A8EDC15E3072653769F1DDD2A59FD98636A8F43C3D7891795C85DC72`.
+- Website SHA-256: `A0A59202B21944C88BF2C51D9883C746927AB5BEC030675CA10975C6FA70D26D`.
+- Server preparation ZIP SHA-256: `85D60A191F9CC0C763ED96A2F405BA3FAC927F0B01F9AB3A3C45379BAA608D50`.
+- Local-only release candidate; tests/screens and production deployment were not performed.
+
+## Локальный кандидат 0.4.56 · 2026-11-29
+
+- В каталоге Achievements созданы отдельные технологические SVG-значки для каждой из десяти наград серверного каталога; сохранены форма шестиугольника, цвет редкости и доступные подписи.
+- Desktop/API SHA-256: `F7BD1ADA0A6F59DFAA7E1C934861778BD9B5FAE57C33682AA7FF1E41C45D89B8`.
+- Website SHA-256: `C1FC6893EA3FF9F64DD01BC6C1ABC72C1FB88A19F565C4FF77ABB0F1409888B2`.
+- Server preparation ZIP SHA-256: `D65C678D8E0C5AC6764CEBD9F1D717F51B7CEEED9E237D2BF0F70950B9061149`.
+- Кандидаты локальные; production не изменялся, тесты/экран не использовались.
+
+## Локальный кандидат 0.4.55 · 2026-11-29
+
+- Редактор ASTAT Identity в Desktop переведён на одно нативное окно с отдельными настройками видимости полей; username и ASTAT ID остаются неизменяемыми.
+- Desktop/API SHA-256: `C203ABBABEF172B910E6981D5E121713AF59C89B3FF64B981561FE0C4CF4E5F9`.
+- Website SHA-256: `141226BAE79D7BE119EE8F9A5CA317F156E4E168EEE58625F17F9FBDE4DAD9D5`.
+- Server preparation ZIP SHA-256: `859FC7A36CB8B57EDA85FFE331E2487D9800DBA5B6F7BE4003E2715809A10252`.
+- Локальные кандидаты; GUI/тесты не запускались, VPS не менялся. Перед публикацией требуются отдельные проверки и согласование.
+
+## Локальный кандидат 0.4.54 · 2026-11-29
+
+- В нативном Forum автора темы и каждого ответа можно открыть в ASTAT Identity по нажатию username; ASTAT ID виден рядом с именем.
+- Desktop/API SHA-256: `53C45450F6E496ADEB2F5849429BE84C3675A2C0C3E8CFDD9D9D27D529C2406C`.
+- Website SHA-256: `76487DB2728F9FC9BAAC41EF93F977F0823CB9E42AEC9A9D51B440D293ED8EE8`.
+- Server preparation ZIP SHA-256: `11DE26F95ED004D93A2C5582AEF6EC988A41A9BDF3C154E9C7150EC4F5A0E651`.
+- Пакет подготовки локальный. Тесты/GUI не выполнялись; VPS только осмотрен по SSH, без изменений. Требуются изолированная интеграция, свежий проверенный backup и отдельное согласование.
+
+## Локальный кандидат 0.4.53 · 2026-11-29
+
+- Website Releases проверяет локальный выбранный файл по опубликованным размеру и SHA-256; файл не загружается. Браузерная проверка ограничена 256 МиБ и не подтверждает подпись издателя.
+- Desktop/API SHA-256: `D95C93742D49458DF6E461A7C92CF293E7A699EFD18BF05C63BFFEB678C8AC66`.
+- Website SHA-256: `816951522AEC0A1636D288C07B05C1AD030D2142804983A01128276220B41479`.
+- Server preparation ZIP SHA-256: `BA99EDB81FDF1DF91407851A034E80D24A0DFB6B4DE4A731FDF6BCC809BB69A3`.
+- Read-only SSH snapshot и состояние исторических backup-каталогов записаны в `docs/PRODUCTION_RELEASE_0.4.53.md`. Production не менялся. Перед развертыванием обязательны свежая проверенная резервная копия, изолированная интеграционная проверка и отдельное подтверждение владельца.
+
+Владелец разрешил выкладывать изменения главного сайта на VPS после проверки и создания точки отката. Секреты и PPK-файл не хранить в репозитории.
+
+## Текущая схема
+
+- Домен: `astatradon.online` и `www.astatradon.online`.
+- Nginx serving root: `/srv/astatradon/current`.
+- Каждый релиз хранится отдельно в `/srv/astatradon/releases/`.
+- Текущий сайт: `/srv/astatradon/releases/site-20261129-control`.
+- Предыдущий сайт: `/srv/astatradon/releases/site-20261128-231322`.
+- Резервная копия конфигурации до переключения на стабильный root: `/srv/astatradon/backups/astatradon.online.nginx-before-download-update`.
+- Backup перед Control Center: `/srv/astatradon/backups/control-before-20261129/` (старый Nginx config и target симлинка).
+- Защищённый backup PostgreSQL: `/srv/astatradon/backups/control-before-20261129/astatradon_accounts.dump` (root-only).
+- Текущий API: `/opt/astatradon/releases/api-20261129-control`, стабильная ссылка `/opt/astatradon/current`.
+- PostgreSQL 18 работает локально на VPS; API запускается как `astatradon-api.service` на `127.0.0.1:7043`.
+- Секреты хранятся только в `/etc/astatradon/api.env` с правами root-only.
+- База `astatradon_accounts` содержит аккаунт `_RoMaNtIk_` с ролью Owner и ASTAT ID `1`; сессии с компьютера разработчика не переносились.
+
+## Проверка сайта перед выкладкой
+
+1. Собрать `sites/astatradon/src` в отдельный новый каталог `sites/astatradon/dist`.
+2. Для ZIP-пакета пересчитать SHA-256 и размер, затем проверить последовательную сборку частей. Не подменять контрольную сумму ожидаемым значением без проверки.
+3. Перед публикацией проверить главную, CSS, JavaScript, логотип, манифест и каждый chunk через HTTPS.
+4. На VPS создать новый неизменяемый каталог релиза, загрузить его и проверить SHA-256 всех частей.
+5. До переключения сохранить каталог текущего релиза и конфигурацию Nginx.
+6. Переключать только символьную ссылку `/srv/astatradon/current` через `current.next` и атомарный `mv -T`.
+7. Проверить внешние HTTPS URL и начать откат, если любая проверка не прошла.
+
+## Откат сайта
+
+```bash
+ln -s /srv/astatradon/releases/site-20261128-231322 /srv/astatradon/current.rollback
+mv -Tf /srv/astatradon/current.rollback /srv/astatradon/current
+curl -fsS https://astatradon.online/ -o /dev/null
+```
+
+## Проверка опубликованной панели
+
+- `https://astatradon.online/control/` отдаёт страницу панели.
+- `/api/health` возвращает `status: ready` от API и PostgreSQL.
+- `/account/admin/overview` без авторизации возвращает HTTP 401.
+- Сервис и логи: `systemctl status astatradon-api`, `journalctl -u astatradon-api`.
+- PostgreSQL слушает только локально; API не опубликован отдельным внешним портом.
+
+Владелец изменил UpCloud Public Firewall: входящее правило по умолчанию теперь Accept, исходящее правило по умолчанию Accept, специальная блокировка TCP/25 сохранена. UFW на VPS остаётся включён с default deny для входящих и разрешениями только 22/80/443. Gmail TLS/auth успешно проверены на 587 и 465; публичная health-проверка API отвечает `ready`. Сквозная регистрация тестового пользователя на уникальный plus-alias Gmail вернула HTTP 202 после успешной отправки письма сервером. Временная запись теста удалена из PostgreSQL; получение письма в почтовом ящике независимо не проверялось. SMTP-секрет хранится только в `/etc/astatradon/api.env` и не выводится/не коммитится.
+
+## Откат API и панели
+
+Вернуть старый статический сайт, который не содержит Control Center:
+
+```bash
+cp -a /srv/astatradon/backups/control-before-20261129/nginx-site.conf /etc/nginx/sites-available/astatradon.online
+nginx -t && systemctl reload nginx
+ln -sfn /srv/astatradon/releases/site-20261129-download /srv/astatradon/current.rollback
+mv -Tf /srv/astatradon/current.rollback /srv/astatradon/current
+```
+
+API можно остановить командой `systemctl disable --now astatradon-api`. Секретный env-файл и базу не удалять при откате сайта.
+
+## Local intelligence release candidate
+
+- Portable Beta candidate: `artifacts/AstatRadon-0.4.30-win-x64.zip`.
+- Preserved static release candidate: `artifacts/AstatRadon-Website-0.4.30-candidate.zip`.
+- The candidate overlays `sites/astatradon/src` on the local `dist` snapshot while retaining the existing `/control/` and `/workspace/` routes; it does not alter `dist`.
+- Production has not been switched. The current Nginx configuration does not proxy `/intel/`, `/forum/topics`, `/rank/`, `/academy/complete`, `/academy/ctf/`, `/releases`, `/roadmap/items`, `/status/incidents`, `/status/health`, `/status/health/history`, or `/support/tickets`; apply `docs/nginx/astatradon-api-routes.conf` to the TLS server block along with the matching API release before publishing.
+- Existing `/srv/astatradon/current` is `site-20261129-017`, and `/opt/astatradon/current` is `api-20261129-community`. Keep these targets and the existing Control Center/Community routes available for rollback.
+
+## Подготовка локального релиза 0.4.41 · 2026-11-29
+
+- Собран пакет подготовки `artifacts/AstatRadon-Server-Release-0.4.41-preparation.zip`, SHA-256 `8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285`.
+- В распакованной папке лежат новый API publish output, сайт-кандидат 0.4.41, candidate Nginx routes и `release-manifest.json` с per-file SHA-256. Секреты и дамп БД не включаются; упаковщик отказывается добавлять PPK/PEM/ключи/дампы и файлы с именами credential/secret/token.
+- Добавлен отдельный proxy route `/profiles/` для privacy-aware публичных профилей. Перед включением вставить candidate routes в существующий TLS server block, предварительно сверив каждое совпадающее `location` с активной конфигурацией.
+- Этот пакет подготовлен локально. Production VPS, Nginx, API и PostgreSQL не подключались и не изменялись. Сначала нужна изолированная миграция/API проверка, root-only backup текущего сайта/API/Nginx/PostgreSQL, план отката и отдельное подтверждение владельца на production переключение.
+
+- Bundle содержит также DEPLOYMENT-GUIDE.md с capture-at-deploy backup/rollback-процедурой. Финальный SHA-256 после включения runbook: 8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285.
+
+
+- release-manifest.json перечисляет SHA-256 и размеры всех файлов API и сайта, а также SHA-256 Nginx snippet. Финальный bundle SHA-256: 8E99F89C66B3A7DF43E72DB3CAD61F72EDFA8ECCBD4217731CF2744E22250285.
+
+
+
+## Локальный кандидат Control Center 0.4.42
+
+- Добавлена отдельная очередь Moderation для ролей Moderator+, без email/UUID в списке; сервер повторно проверяет права и audit-логирует действия.
+- Nginx candidate includes exact route /account/admin/moderation/queue. Подготовительный bundle: rtifacts/AstatRadon-Server-Release-0.4.42-preparation.zip, SHA-256 8645357AED74453C4279D5CB912A860A9298AC1C1339080F5F179DE9A5DE11F4.
+- Candidate remains local. Production was not contacted or updated.
+
+## Локальный кандидат 0.4.43 · 2026-11-29
+
+- Native Desktop queue Moderation is backed by the existing `/account/admin/moderation/queue` API and opens the current permission-checked moderation controls by ASTAT ID.
+- Desktop/API archive SHA-256: `F5EA671A803D0EDBC8EC86110EFDDC2DED8F7D79D1148E5FB8D3E84F9DE52A88`.
+- Website candidate SHA-256: `F08C57429645A925C5EC2BFF08724E84A33B89EF977525F2A817D65181645C6F`.
+- Server preparation ZIP: `artifacts/AstatRadon-Server-Release-0.4.43-preparation.zip`, SHA-256 `840C0855F3D263EDFC77B987233B8D63796F09C70784A033989D028D0AEE647B`.
+- All artifacts are local candidates. Automated tests and screen interaction were not used; production was not contacted or modified. Isolated API/schema verification and explicit release approval are still required before deployment.
+
+
+## Локальный кандидат 0.4.45 · 2026-11-29
+
+- Desktop Nexus получает авторизованные SSE invalidation-события по каналам; ответ содержит только ID сообщений. История перечитывается из API, есть переподключение и 30-секундный fallback.
+- Desktop/API archive SHA-256: `0D1DF2B6B6D5DF02D94F6FE123C0FF2AA30AB76EB454956FEC937F61BFEDD130`.
+- Website candidate SHA-256: `57BA69F0B0C81CB97C889491FB60B0BBF76A4AA16F98B57E3F8476DB1226ED0C`.
+- Server preparation ZIP SHA-256: `662AB32BD8492602EB3B43FE729DCC575A4C3BA7B5236B7DB606D400622F111D`.
+- Пакет локальный; production не подключался и не обновлялся. Тесты/экран не использовались.
+
+
+## Локальный кандидат 0.4.46 · 2026-11-29
+
+- SSE Nexus перепроверяет действительность сессии и доступ к каналу перед отправкой событий и keepalive; прекращает поток после отзыва сессии или прав.
+- Desktop/API SHA-256: `B2A9F0D282E548E4DFB4EA950D778C0677054511E099CF59AA13A1CD5D10998E`.
+- Website candidate SHA-256: `9F57D8EB149F8A5CCC441B52A12241D52CD3B56FAA33CD9851B8C559743A4E72`.
+- Server preparation ZIP SHA-256: `92BAC34E67D9FA81B8793A5DCC482592866EFBD6AA459252E0B44ACD45A1CC37`.
+- Только локальные кандидаты; тесты/экран и production не использовались.
+
+## Локальный кандидат 0.4.48 · 2026-11-29
+
+- Website Nexus теперь подписан на тот же авторизованный SSE-поток, что и Desktop; быстрые события объединяются перед перечитыванием истории из общего API.
+- Desktop/API SHA-256: `9E1021DA9D909BAC60ECB7F82A6397522C310146A0EC7875561D939CC1D1266B`.
+- Website SHA-256: `8DC610485546B2F0CED44C251C2BE32B40941218E28E3927CD65243F6B4C52F8`.
+- Server preparation ZIP SHA-256: `5A525467509375A524376C57644E95FABF22AC1194A9AB0E0013EC12072BCFD1`.
+- Локальные кандидаты; тесты, экран и production не использовались.
+
+## Локальный кандидат 0.4.49 · 2026-11-29
+
+- Desktop Releases выводит фактическую версию из assembly metadata; сборщик проставляет номер кандидата в Desktop и API. Metadata DLL подтверждает `0.4.49.0`.
+- Desktop/API SHA-256: `87FA69AEABD4EC53D24FB1F3333BA0FF10BC5A1D349C5967303BCECAA6D5B2FF`.
+- Website SHA-256: `CBA65070147993E95990607AFE22D16D50AA9822BF3F89A5B5FC0D9EF84F0CF1`.
+- Server preparation ZIP SHA-256: `93C739759C55528CF56779C6111A7BDC92A3148BD864D24DF48516AE8438131A`.
+- Локальные кандидаты; тесты/экран и production не использовались.
+
+## Локальный кандидат 0.4.50 · 2026-11-29
+
+- User-Agent внешних публичных источников использует текущую версию Desktop/API из assembly metadata вместо устаревших констант.
+- Desktop/API SHA-256: `699599A28F9541C2756AB344F5FC164BF262D6A524A99E6D11A6C8265703C4CA`.
+- Website SHA-256: `CD539C0F2D0EBD56145A4472EC243D1FD1F07DDD4CCF9E8B1718975383377E6E`.
+- Server preparation ZIP SHA-256: `8217E842BEA8FF088069E601F979507B6F940B4E3F255A9BF0015B6AD5F09573`.
+- Локальные кандидаты; тесты/экран и production не использовались.
+
+## Локальный кандидат 0.4.51 · 2026-11-29
+
+- Website Nexus перечитывает историю текущего канала раз в 30 секунд, пока чат открыт; SSE остаётся немедленным каналом обновления. Таймер отключается при выходе из учётной записи.
+- Desktop/API SHA-256: `C4F3535BFC09DB295560481E743822D39D0431F5BD4193AC1AB2D5AA12C2A8A5`.
+- Website SHA-256: `044AF6E7CE5EBF10BB40052C76F90B920A8FB4C65630CADF09AEE386F4C0685D`.
+- Server preparation ZIP SHA-256: `B95BF9503568585083ECE4F5E3711CDCBC0E35375ADADA3A1F67263F3059ABA3`.
+- Локальные кандидаты; тесты/экран и production не использовались.
+
+## Локальный кандидат 0.4.47 · 2026-11-29
+
+- Веб-сообщество подписано на тот же авторизованный SSE-поток Nexus, что и Desktop; использует существующий API обновления короткоживущей сессии.
+- Desktop/API SHA-256: `BDC026586C5540234FF11FA2B86595C020811A9C839E1863BC75CF46D4C3FCDE`.
+- Website SHA-256: `28EC638B9A2598B88EB107E1FE0149808088280D37855C45CFF103090499B383`.
+- Server preparation ZIP SHA-256: `FA04B164A0645B72F81D860CE9105557421EE99BCB6FC0BE35775D72334EEE66`.
+- Локальные кандидаты; production не изменялся.
