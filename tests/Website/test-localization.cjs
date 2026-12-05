@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const root = path.resolve(__dirname, '../../website');
+const root = path.resolve(__dirname, '../../sites/astatradon/src');
 const source = fs.readFileSync(path.join(root, 'localization/ru-RU.js'), 'utf8');
 const translatedText = { nodeValue: 'Overview', parentElement: { tagName: 'H1' } };
 const option = {
@@ -114,6 +114,15 @@ assert.match(releaseClient, /astatText\?\.\(item\.channel\)/, 'release channel n
 assert.match(releaseClient, /МиБ/, 'release sizes should use Russian unit labels');
 const roadmapClient = fs.readFileSync(path.join(root, 'roadmap/roadmap.js'), 'utf8');
 assert.match(roadmapClient, /heading\.textContent=tr\(status\)/, 'roadmap statuses should be localized without changing filter keys');
+const homeClient = fs.readFileSync(path.join(root, 'site.js'), 'utf8');
+assert.match(homeClient, /\$\{tr\(item\.category\)\}/, 'homepage news categories should use Russian display labels');
+assert.match(homeClient, /\$\{tr\(item\.status\)\} · \$\{tr\(item\.category\)\} · \$\{tr\(item\.priority\)\}/,
+  'homepage roadmap metadata should localize status, category, and priority');
+assert.match(homeClient, /stateLabels=\{ready:"Готов",api_required:"Требуется API"\}/,
+  'homepage intelligence provider states should be Russian while matching stable API keys');
+const workspaceClient = fs.readFileSync(path.join(root, 'workspace/workspace.js'), 'utf8');
+assert.match(workspaceClient, /window\.astatText\?\.\(n\.category\)\?\?n\.category/,
+  'Workspace news should localize server-provided category labels');
 const academyClient = fs.readFileSync(path.join(root, 'academy/academy.js'), 'utf8');
 assert.match(academyClient, /astatText\?\.\(c\.title\)/, 'CTF titles should be localized at render time');
 assert.match(academyClient, /astatText\?\.\(c\.difficulty\)/, 'composed CTF difficulty labels should be localized before rendering');
