@@ -1,3 +1,10 @@
+# 2026-12-05 · Settings search indexes checkbox labels · r22
+
+- Settings search now reads labels from checkbox content rendered as `TextBlock`, so options such as automatic security-notification refresh can be found by their visible wording. No settings values or backend data change.
+- Release solution and the affected Desktop project built with 0 warnings and 0 errors; Desktop Smoke passed, including the settings-search guard.
+- Desktop candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r22-settings-search-win-x64.zip` (149,044,050 bytes; SHA-256 `BBB63A3283FDAB29E32FA8A0365687EC2C299D0FA0FD7AAF96E10329D162A2AE`). Paired Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-r22-settings-search-candidate.zip` (SHA-256 `70ABD88988E5C2DD0AFDE345975916E3471D51C9356A008DD88ACB0C29CE2FC6`); its 12 download parts reconstruct the Desktop archive with the manifest's exact size and hash.
+- Website and Desktop candidates are prepared together. Production remains on the verified r10e download; the r22 archive exceeds the VPS's approximately 114 MiB free space, so the public download was not switched.
+
 # 2026-12-05 · Local investigation archive and synchronized release candidates
 
 - Desktop backup now exports `.arvbackup` archives containing the SQLite database and DPAPI-encrypted Evidence Vault files. Export verifies each referenced evidence hash; import bounds archive size, rejects unsafe ZIP paths/reparse points, validates evidence before merging, remaps restored files to fresh local paths, and retains existing records/settings on ID conflicts. The UI explains that the SQLite portion is not encrypted as a whole and DPAPI restore is limited to the same Windows account. Legacy `.db` import remains available.

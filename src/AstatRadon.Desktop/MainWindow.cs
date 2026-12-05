@@ -3263,7 +3263,14 @@ try {
             {
                 case TextBlock textBlock: values.Add(textBlock.Text); break;
                 case Button button when button.Content is string value: values.Add(value); break;
-                case CheckBox checkBox: values.Add(checkBox.Content?.ToString() ?? ""); break;
+                case CheckBox checkBox:
+                    values.Add(checkBox.Content switch
+                    {
+                        string value => value,
+                        TextBlock textBlock => textBlock.Text,
+                        _ => string.Empty
+                    });
+                    break;
                 case TextBox textBox: values.Add(textBox.PlaceholderText); break;
                 case PasswordBox passwordBox: values.Add(passwordBox.Header?.ToString() ?? ""); values.Add(passwordBox.PlaceholderText); break;
             }

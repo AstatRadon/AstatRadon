@@ -630,6 +630,8 @@ Check(ToolAvailabilityDisplayText.Label("API Required") == "Требуется A
       toolAvailabilitySource.Contains("_ => availability", StringComparison.Ordinal),
     "Arsenal availability labels are centralized in Russian while stable status keys and unknown future values are preserved");
 Check(mainWindowSource.Contains("Поиск по настройкам", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case CheckBox checkBox:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextBlock textBlock => textBlock.Text", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Активные сессии", StringComparison.Ordinal) &&
       mainWindowSource.Contains("account.SessionsAsync()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("account.RevokeSessionAsync(session)", StringComparison.Ordinal) &&

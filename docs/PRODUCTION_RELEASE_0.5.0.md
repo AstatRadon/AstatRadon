@@ -165,3 +165,9 @@ The latest public spot check returned HTTP 200 for `/` and `/download/release.js
 The API release catalog now contains `0.5.0 Beta` metadata matching the active public Website manifest and downloadable Desktop r10e archive exactly: 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. The previous `0.4.83` record remains in the catalog. A live `GET /api/releases` check returned both entries and matching metadata.
 
 The later Desktop r21 package (149,043,984 bytes) is still a local candidate and is not represented as the public release. VPS root has about 114 MiB free, so it cannot stage the package. The five owner-approved cleanup paths were all absent; no directories were deleted. The API binary and Website files were not changed during this catalog-only update.
+# Candidate r22 · Settings search · 2026-12-05
+
+Desktop settings search now indexes visible checkbox labels when their content is a `TextBlock`. Release solution and Desktop project builds completed with zero warnings/errors; Desktop Smoke passed. Desktop archive `artifacts/AstatRadon-0.5.0-overhaul-20261205-r22-settings-search-win-x64.zip` is 149,044,050 bytes (SHA-256 `BBB63A3283FDAB29E32FA8A0365687EC2C299D0FA0FD7AAF96E10329D162A2AE`). Paired Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-r22-settings-search-candidate.zip` has SHA-256 `70ABD88988E5C2DD0AFDE345975916E3471D51C9356A008DD88ACB0C29CE2FC6`; independently concatenating its 12 download parts reproduces the Desktop archive byte-for-byte.
+
+This is a candidate pair, not a production release. The active Website download and API catalog continue to describe the verified r10e Beta archive. The VPS has about 114 MiB free, less than the r22 archive size, so there is insufficient safe staging space for publication.
+
