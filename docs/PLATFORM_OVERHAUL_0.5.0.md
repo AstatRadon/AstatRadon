@@ -1,3 +1,10 @@
+# 2026-12-05 · Verified cancellable Desktop release downloads · candidate r7
+
+- Desktop Releases now streams the Website package parts to a temporary file, displays progress, supports cancellation, avoids overwriting existing files, and publishes the ZIP only after size and SHA-256 verification. It rejects unsafe part paths and HTTP redirects; failed, canceled, or mismatched downloads leave no partial archive. Users can open the download folder. Installation remains manual because a trusted publisher signature is not available; the UI states this explicitly.
+- Desktop Smoke added checks for streamed progress, collision-safe saving, path traversal and skipped-part rejection, failed-hash cleanup, cancellation, redirect rejection, and the unsigned/manual-install disclosure. Release solution build completed with 0 warnings and 0 errors; Desktop Smoke, all 13 Website regression scripts, and all 18 ServerChecks passed.
+- Desktop candidate `artifacts/AstatRadon-0.5.0-overhaul-20261205-r7-win-x64.zip` · 149,021,447 bytes · SHA-256 `C558C79B0E20E7D8D40ED2C8ADC280EF33721834AC5500736BCC3F8136F5BE2C`. Paired Website candidate `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r7-candidate.zip` · SHA-256 `C9D3E3F53BAEF9D152FE5FD8528B572E6364B2963F167C1BCCAF58F4E7D31389`; all 12 parts reconstruct the Desktop ZIP exactly, all 23 JavaScript files parse, and packaged launcher `--inspect` exits 0 without changing local session data.
+- Read-only production check found the API release catalog reports `0.4.83 Beta`, while the Website download manifest reports `0.5.0 Beta` (r10e). The Desktop now surfaces this disagreement before manual installation. Production files and services were not changed; deployment still requires the PuTTY/Pageant client key, and the release catalog needs reconciliation.
+
 # 2026-12-05 · Screen-reader announcements and paired candidate r4
 
 - Desktop action-error toast now has a polite UI Automation live region and an accessible name, so transient failures are announced to screen-reader users. The Desktop Smoke assertion checks this accessibility wiring.

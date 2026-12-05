@@ -6,6 +6,7 @@ using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
 using AstatRadon.Server;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 static void Check(bool passed, string test)
@@ -18,6 +19,77 @@ static void Check(bool passed, string test)
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
+
+var releaseBytes = Encoding.UTF8.GetBytes("verified package bytes");
+var releaseManifestJson = JsonSerializer.Serialize(new
+{
+    version = "0.5.0",
+    channel = "Beta",
+    name = "AstatRadon-0.5.0.zip",
+    size = releaseBytes.Length,
+    sha256 = Convert.ToHexString(SHA256.HashData(releaseBytes)),
+    parts = new[] { "part-0.bin" }
+});
+var releaseRoot = new Uri("https://astatradon.online/download/");
+var releaseHandler = new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+{
+    RequestMessage = request,
+    Content = request.RequestUri!.AbsolutePath.EndsWith("release.json", StringComparison.Ordinal)
+        ? new StringContent(releaseManifestJson, Encoding.UTF8, "application/json")
+        : new ByteArrayContent(releaseBytes)
+}));
+using (var releaseHttp = new HttpClient(releaseHandler))
+{
+    var downloader = new ReleasePackageDownloader(releaseHttp);
+    var releaseTestDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-release-smoke-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var manifest = await downloader.GetManifestAsync(releaseRoot);
+        var reports = new List<ReleaseDownloadProgress>();
+        var saved = await downloader.DownloadAndVerifyAsync(releaseRoot, manifest, releaseTestDirectory,
+            new InlineProgress<ReleaseDownloadProgress>(reports.Add));
+        Check(File.ReadAllBytes(saved).SequenceEqual(releaseBytes) && reports.Any(item => item.BytesReceived == releaseBytes.Length),
+            "Release downloader streams package parts and reports progress");
+        var second = await downloader.DownloadAndVerifyAsync(releaseRoot, manifest, releaseTestDirectory);
+        Check(Path.GetFileName(second) == "AstatRadon-0.5.0 (2).zip" && File.ReadAllBytes(saved).SequenceEqual(releaseBytes),
+            "Release downloader never overwrites an existing package");
+
+        var unsafeManifestRejected = false;
+        try { ReleasePackageDownloader.ValidateManifest(manifest with { Parts = ["../outside.bin"] }); }
+        catch (InvalidDataException) { unsafeManifestRejected = true; }
+        Check(unsafeManifestRejected, "Release downloader rejects path traversal in package parts");
+        var skippedPartRejected = false;
+        try { ReleasePackageDownloader.ValidateManifest(manifest with { Parts = ["part-1.bin"] }); }
+        catch (InvalidDataException) { skippedPartRejected = true; }
+        Check(skippedPartRejected, "Release downloader requires a gap-free ordered package manifest");
+
+        var wrongHashRejected = false;
+        try { await downloader.DownloadAndVerifyAsync(releaseRoot, manifest with { Sha256 = new string('0', 64) }, releaseTestDirectory); }
+        catch (InvalidDataException) { wrongHashRejected = true; }
+        Check(wrongHashRejected && Directory.GetFiles(releaseTestDirectory, "*.download").Length == 0 && Directory.GetFiles(releaseTestDirectory, "*.zip").Length == 2,
+            "Release downloader deletes unverified temporary files and never publishes a mismatched archive");
+
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        var cancellationObserved = false;
+        try { await downloader.DownloadAndVerifyAsync(releaseRoot, manifest, releaseTestDirectory, cancellationToken: canceled.Token); }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check(cancellationObserved && Directory.GetFiles(releaseTestDirectory, "*.download").Length == 0,
+            "Release downloader honors cancellation without leaving partial data");
+
+        var redirectHandler = new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Redirect)
+        {
+            RequestMessage = request,
+            Headers = { Location = new Uri("https://downloads.example.invalid/release.json") }
+        }));
+        using var redirectHttp = new HttpClient(redirectHandler);
+        var redirectRejected = false;
+        try { await new ReleasePackageDownloader(redirectHttp).GetManifestAsync(releaseRoot); }
+        catch (HttpRequestException) { redirectRejected = true; }
+        Check(redirectRejected, "Release downloader rejects redirects before following an alternate host");
+    }
+    finally { if (Directory.Exists(releaseTestDirectory)) Directory.Delete(releaseTestDirectory, recursive: true); }
+}
 
 using (var intelCache = new IntelResponseCache(sizeLimitBytes: 2048, maxEntryBytes: 1024))
 {
@@ -465,6 +537,11 @@ Check(mainWindowSource.Contains("private void ShowToast(string message, bool isE
       mainWindowSource.Contains("status.Text = message", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("private static async Task Run(Func<Task> action) { try { await action(); } catch { } }", StringComparison.Ordinal),
     "Async button failures appear in the status line and accessible dismissing toast");
+Check(mainWindowSource.Contains("Скачать и проверить пакет", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отменить загрузку", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Открыть папку загрузок", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Подпись издателя не проверяется; автоматической установки нет", StringComparison.Ordinal),
+    "Releases provides cancellable verified downloads and keeps unsigned packages manual");
 Check(mainWindowSource.Contains("public const string Surface = \"#111218\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("public const string Success = \"#32D583\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("public const string AccentBright = \"#FF7040\"", StringComparison.Ordinal) &&
@@ -609,4 +686,14 @@ sealed class SmokeSessionVault(SessionResponse? storedSession) : ISessionVault
         StoredSession = session;
         return Task.CompletedTask;
     }
+}
+
+sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+{
+    public void Report(T value) => report(value);
+}
+
+sealed class DelegateHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => send(request, cancellationToken);
 }

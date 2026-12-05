@@ -73,6 +73,7 @@ public sealed class MainWindow : Window
     }
 
     private static string ProductUserAgent => $"AstatRadon/{typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "dev"}";
+    private static readonly ReleasePackageDownloader ReleaseDownloader = new(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = Timeout.InfiniteTimeSpan });
     private static readonly SemaphoreSlim AbuseChRequestGate = new(1, 1);
     private static DateTimeOffset lastAbuseChRequest = DateTimeOffset.MinValue;
     private static readonly SemaphoreSlim SourceVerificationGate = new(1, 1);
@@ -103,6 +104,7 @@ public sealed class MainWindow : Window
     private DispatcherQueueTimer? refreshTimer;
     private DispatcherQueueTimer? toastTimer;
     private CancellationTokenSource? nexusEventsCts;
+    private CancellationTokenSource? releaseDownloadCts;
     private DispatcherQueueTimer? constellationTimer;
     private Grid? shellRoot;
     private Grid? shellHeader;
@@ -354,12 +356,34 @@ public sealed class MainWindow : Window
     private async Task BuildReleasesAsync()
     {
         var currentVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
-        Card("ASTAT Releases", $"Текущая версия настольного приложения: {currentVersion}. Каталог публичный; автоматическая установка отключена до проверки подписи пакета.");
+        Card("ASTAT Releases", $"Текущая версия настольного приложения: {currentVersion}. Загрузка проверяет размер и SHA-256 по HTTPS-манифесту. Цифровая подпись пакета пока недоступна, поэтому автоматическая установка отключена.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
         {
             var releases = await api.GetPublicReleasesAsync();
-            if (releases.Count == 0) { Card("Нет опубликованных релизов", "Backend не вернул опубликованные версии. Никакие тестовые или вымышленные записи не показаны."); return; }
+            if (releases.Count == 0) Card("Нет опубликованных записей API", "Backend не вернул историю релизов. Проверю отдельный HTTPS-манифест сайта, если он доступен.");
+            ReleasePackageManifest? websitePackage = null;
+            Uri? downloadRoot = null;
+            try
+            {
+                if (!Uri.TryCreate(vm.ApiUrl, UriKind.Absolute, out var apiUri) || apiUri.Scheme != Uri.UriSchemeHttps ||
+                    !(apiUri.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || apiUri.IdnHost.EndsWith(".astatradon.online", StringComparison.OrdinalIgnoreCase) || apiUri.IsLoopback))
+                    throw new InvalidOperationException("Манифест релизов загружается только с официального HTTPS-хоста.");
+                downloadRoot = new Uri(apiUri, "download/");
+                websitePackage = await ReleaseDownloader.GetManifestAsync(downloadRoot);
+            }
+            catch (Exception ex) { Card("Манифест загрузки недоступен", Explain(ex)); }
+
+            if (websitePackage is not null && downloadRoot is not null)
+            {
+                var matchingApiRelease = releases.Any(release =>
+                    release.TryGetProperty("version", out var version) && string.Equals(version.GetString()?.TrimStart('v', 'V'), websitePackage.Version.TrimStart('v', 'V'), StringComparison.OrdinalIgnoreCase) &&
+                    release.TryGetProperty("sha256", out var hash) && string.Equals(hash.GetString(), websitePackage.Sha256, StringComparison.OrdinalIgnoreCase) &&
+                    release.TryGetProperty("sizeBytes", out var size) && size.TryGetInt64(out var bytes) && bytes == websitePackage.Size);
+                Card("Загрузка пакета сайта", $"{websitePackage.Version} · {websitePackage.Channel} · {websitePackage.Size / 1048576d:F1} MiB\nSHA-256: {websitePackage.Sha256}\n{(matchingApiRelease ? "Каталог API и сайт совпадают." : "Каталоги API и сайта пока расходятся; перед ручной установкой сверьте опубликованную версию.")} Подпись издателя не проверяется; автоматической установки нет.");
+                AddReleaseDownloadControls(downloadRoot, websitePackage);
+            }
+
             string? latestStable = null; Version? latestVersion = null;
             foreach (var release in releases)
             {
@@ -421,6 +445,80 @@ public sealed class MainWindow : Window
         }
         catch (Exception ex) { Card("Каталог релизов недоступен", Explain(ex)); }
     }
+
+    private void AddReleaseDownloadControls(Uri downloadRoot, ReleasePackageManifest manifest)
+    {
+        var progress = new ProgressBar { Minimum = 0, Maximum = 100, Value = 0, Visibility = Visibility.Collapsed, Height = 8 };
+        var progressText = new TextBlock { Foreground = Brush(UiTokens.TextMuted), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        Button? start = null;
+        Button? cancel = null;
+        start = Button("Скачать и проверить пакет", async () =>
+        {
+            if (releaseDownloadCts is not null) return;
+            var cancellation = new CancellationTokenSource();
+            releaseDownloadCts = cancellation;
+            start!.IsEnabled = false;
+            cancel!.IsEnabled = true;
+            progress.Visibility = Visibility.Visible;
+            progressText.Visibility = Visibility.Visible;
+            progressText.Text = "Подготовка загрузки…";
+            var finished = false;
+            try
+            {
+                var directory = GetReleaseDownloadDirectory();
+                var reporter = new Progress<ReleaseDownloadProgress>(snapshot => DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (finished) return;
+                    progress.Value = snapshot.Percentage;
+                    progressText.Text = $"{snapshot.Percentage:F0}% · {snapshot.BytesReceived:N0} / {snapshot.TotalBytes:N0} байт · часть {snapshot.PartNumber}/{snapshot.PartCount}";
+                }));
+                var savedPath = await ReleaseDownloader.DownloadAndVerifyAsync(downloadRoot, manifest, directory, reporter, cancellation.Token);
+                finished = true;
+                progress.Value = 100;
+                progressText.Text = $"SHA-256 совпадает. Сохранено: {Path.GetFileName(savedPath)}. Подпись не проверена; пакет не установлен.";
+                status.Text = "Пакет загружен и проверен по SHA-256; установите его вручную после проверки источника.";
+            }
+            catch (OperationCanceledException) { finished = true; progressText.Text = "Загрузка отменена; временный файл удалён."; }
+            catch (Exception ex) { finished = true; progressText.Text = "Загрузка или проверка не выполнена: " + Explain(ex); }
+            finally
+            {
+                releaseDownloadCts = null;
+                cancel!.IsEnabled = false;
+                start!.IsEnabled = true;
+                cancellation.Dispose();
+            }
+        });
+        cancel = Button("Отменить загрузку", () => releaseDownloadCts?.Cancel());
+        cancel.IsEnabled = false;
+        var openFolder = Button("Открыть папку загрузок", () =>
+        {
+            var directory = GetReleaseDownloadDirectory();
+            Directory.CreateDirectory(directory);
+            Process.Start(new ProcessStartInfo { FileName = directory, UseShellExecute = true });
+        });
+        body.Children.Add(progress);
+        body.Children.Add(progressText);
+        body.Children.Add(start);
+        body.Children.Add(cancel);
+        body.Children.Add(openFolder);
+    }
+
+    private static string GetReleaseDownloadDirectory()
+    {
+        var knownFolder = new Guid("374DE290-123F-4565-9164-39C4925E467B");
+        var result = SHGetKnownFolderPath(ref knownFolder, 0, IntPtr.Zero, out var pathPointer);
+        if (result < 0) Marshal.ThrowExceptionForHR(result);
+        try
+        {
+            var downloads = Marshal.PtrToStringUni(pathPointer);
+            if (string.IsNullOrWhiteSpace(downloads)) throw new IOException("Windows не вернул путь к папке загрузок.");
+            return Path.Combine(downloads, "AstatRadon");
+        }
+        finally { if (pathPointer != IntPtr.Zero) Marshal.FreeCoTaskMem(pathPointer); }
+    }
+
+    [DllImport("shell32.dll", PreserveSig = true)]
+    private static extern int SHGetKnownFolderPath(ref Guid rfid, uint dwFlags, IntPtr hToken, out IntPtr ppszPath);
 
     private async Task BuildRoadmapAsync()
     {

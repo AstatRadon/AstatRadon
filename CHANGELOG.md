@@ -1,3 +1,10 @@
+# 2026-12-05 · Verified Desktop release downloads · candidate r7
+
+- Added progress, cancellation, collision-safe download names, and a download-folder shortcut to Desktop Releases. Parts stream to a temporary file and become a ZIP only after exact size and SHA-256 checks; unsafe paths, skipped parts, and redirects are rejected. The UI clearly keeps unsigned packages manual.
+- Release solution build: 0 warnings/errors. Desktop Smoke, all 13 Website regression scripts, and 18 ServerChecks passed.
+- Desktop: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r7-win-x64.zip` · 149,021,447 bytes · SHA-256 `C558C79B0E20E7D8D40ED2C8ADC280EF33721834AC5500736BCC3F8136F5BE2C`. Website: `artifacts/AstatRadon-Website-0.5.0-overhaul-20261205-r7-candidate.zip` · SHA-256 `C9D3E3F53BAEF9D152FE5FD8528B572E6364B2963F167C1BCCAF58F4E7D31389`; 12 parts match the Desktop archive, 23 JavaScript files parse, and launcher inspection passed without changing session data.
+- Production API catalog currently says `0.4.83 Beta`, while the Website download manifest says `0.5.0 Beta`. The client now warns when those differ. Production remains unchanged pending the client SSH key; publisher signing infrastructure is still absent, so automatic installation stays disabled.
+
 # 2026-12-05 · Desktop toast accessibility · candidate r4
 
 - Added a polite UI Automation live region and accessible name to the Desktop async-error toast. The message remains transient and non-modal while the status line retains its text.
