@@ -1,3 +1,9 @@
+# 2026-12-05 · Gateway retry after transient sign-in failures
+
+- The Gateway now retains the entered password when sign-in fails due to a network error, timeout, HTTP 408, or HTTP 5xx, so the user can retry after temporary API errors such as the reported HTTP 502. It always clears the one-time TOTP code; rejected credentials and other failures still clear the password.
+- Full Release solution build passed with 0 warnings and 0 errors; Desktop Smoke passed, including the new retry/secret-clearing guard. Rebuilt portable candidate `artifacts/AstatRadon-0.5.0-overhaul-20261205-r14-gateway-retry-win-x64.zip` (149,033,095 bytes; SHA-256 `1AE888A29AA2FDD7CC1766989A422A456928BC7CFBB4F25AB94214FEBCE975A1`). Refreshed paired Website candidate `artifacts/AstatRadon-Website-0.5.0-r14-gateway-retry-candidate.zip` (SHA-256 `6C13E19760368546C396835EB71C6A114637D10AF3B6A7502FA44785DC04C0A0`); its 12 parts reconstruct the Desktop archive with the exact size and hash.
+- Website source did not change. Both artifacts are candidates only: production was not changed because its release catalog still advertises 0.4.83 while the candidate package is 0.5.0, and VPS disk space remains constrained.
+
 # 2026-12-05 · Desktop security notification preference
 
 - Added a persistent Desktop setting for the automatic 30-second refresh of the unread login counter. Disabling it stops background polling and clears the displayed count; users can still open and review login history manually. Failed preference saves restore the prior control state.

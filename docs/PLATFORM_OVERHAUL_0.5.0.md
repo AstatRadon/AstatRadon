@@ -1,3 +1,9 @@
+# 2026-12-05 · Gateway transient sign-in retry
+
+- Changed the Gateway sign-in error path to retain the password only for transient transport errors, timeouts, HTTP 408, and HTTP 5xx. TOTP input is cleared on every failed attempt, while authentication and other non-transient errors clear the password. Added a Desktop Smoke source guard for these conditions.
+- Full Release solution build passed with 0 warnings and 0 errors; Desktop Smoke passed. Portable candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261205-r14-gateway-retry-win-x64.zip`, 149,033,095 bytes, SHA-256 `1AE888A29AA2FDD7CC1766989A422A456928BC7CFBB4F25AB94214FEBCE975A1`. Website candidate: `artifacts/AstatRadon-Website-0.5.0-r14-gateway-retry-candidate.zip`, SHA-256 `6C13E19760368546C396835EB71C6A114637D10AF3B6A7502FA44785DC04C0A0`; all 12 chunks independently reconstructed the exact Desktop archive.
+- Website source was unchanged. No production service, release catalog, database, or user data was modified. Production activation remains gated by the 0.4.83/0.5.0 catalog mismatch and limited VPS disk headroom.
+
 # 2026-12-05 · Complete email lifecycle integration run
 
 - Expanded `scripts/Test-EmailLogin.ps1` from confirmation/login only to cover invalid and replayed confirmation, logout, the password-recovery email flow, invalid and replayed reset, session revocation after password reset, and successful authentication with the new password. The test uses an ephemeral account name constrained to `qa_<12 hex>`.

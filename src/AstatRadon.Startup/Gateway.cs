@@ -372,7 +372,14 @@ internal sealed partial class Startup
             SetGatewayMessage("Здравствуйте, " + authenticated.Profile.UserName + ". Открываю AstatRadon…", false);
             await OpenDesktop();
         }
-        catch (Exception ex) { LoginHandoff.ClearPending(); loginPassword.Clear(); LogGatewayFailure("login", ex); SetGatewayMessage(ExplainGatewayError(ex), true); }
+        catch (Exception ex)
+        {
+            LoginHandoff.ClearPending();
+            if (!ShouldRetainLoginPasswordForRetry(ex)) loginPassword.Clear();
+            loginTotp.Clear();
+            LogGatewayFailure("login", ex);
+            SetGatewayMessage(ExplainGatewayError(ex), true);
+        }
     }
 
     private async Task RegisterFromGateway()
@@ -463,6 +470,18 @@ internal sealed partial class Startup
         }
         if (cause is ArgumentException or InvalidOperationException) return cause.Message;
         return "Не удалось выполнить запрос. Проверьте введённые данные и повторите попытку.";
+    }
+
+    private static bool ShouldRetainLoginPasswordForRetry(Exception exception)
+    {
+        Exception cause = exception.GetBaseException();
+        if (cause is HttpRequestException or TaskCanceledException) return true;
+        return cause is AccountApiException apiException &&
+            apiException.StatusCode is System.Net.HttpStatusCode.RequestTimeout
+                or System.Net.HttpStatusCode.InternalServerError
+                or System.Net.HttpStatusCode.BadGateway
+                or System.Net.HttpStatusCode.ServiceUnavailable
+                or System.Net.HttpStatusCode.GatewayTimeout;
     }
 
     private static void LogGatewayFailure(string operation, Exception exception)

@@ -363,6 +363,13 @@ Check(launcherGatewaySource.Contains("LoginHandoff.WriteAsync", StringComparison
       handoffSource.Contains("File.Move(PathName, ClaimPath, overwrite: false)", StringComparison.Ordinal) &&
       handoffSource.IndexOf("File.Delete(ClaimPath)", StringComparison.Ordinal) < handoffSource.IndexOf("ProtectedData.Unprotect", StringComparison.Ordinal),
     "Gateway transfers one short-lived DPAPI session that Desktop consumes once");
+Check(launcherGatewaySource.Contains("if (!ShouldRetainLoginPasswordForRetry(ex)) loginPassword.Clear();", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("loginTotp.Clear();", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("private static bool ShouldRetainLoginPasswordForRetry(Exception exception)", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("HttpStatusCode.BadGateway", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("HttpStatusCode.ServiceUnavailable", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("HttpStatusCode.GatewayTimeout", StringComparison.Ordinal),
+    "Gateway keeps the password only for transient login failures and always clears one-time MFA codes");
 Check(shellSource.Contains("GetSettingAsync(\"deviceTrustEnabled\") == \"true\"", StringComparison.Ordinal) &&
       shellSource.Contains("LoginTrustedDeviceAsync(trustVault)", StringComparison.Ordinal) &&
       shellSource.Contains("deviceTrustEnabled\", \"false\"", StringComparison.Ordinal) &&
