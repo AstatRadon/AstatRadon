@@ -874,6 +874,13 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Post-run checks found zero generated account, Dispatch, or custom-role fixtures. API, PostgreSQL, and Mailpit listeners were stopped. Production was not used.
 - GitHub feature-branch commit: `d8b4950`.
 
+## Server security and fail-closed regression recheck · 2026-12-06
+
+- Re-ran `dotnet run --project tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj --no-restore`; all checks passed, including RFC 6238 TOTP vectors, the complete built-in role permission matrix, RDAP public-address and loopback-DNS protections, cryptographic key handling, client error mapping, and database-unavailable fail-closed behavior.
+- A focused source review confirmed the RDAP registry client disables proxy, cookies, and redirects and connects only to vetted public addresses on HTTPS 443. Other public intelligence clients use fixed provider endpoints; URLhaus input is submitted as an IOC rather than fetched as an arbitrary server-side URL. This review is not a full penetration test.
+- Fingerprint-pinned SSH reconfirmed all five previously approved staging paths are absent; no production removal was performed. The PPK file was used for authentication but its contents were not read or logged.
+- No production website, API, database, or user data changed. Production deployment remains gated by paired-release acceptance, independent MFA key recovery, and sufficient staging headroom.
+
 ## Gateway keyboard runtime spot-check · 2026-12-06
 
 - Opened the existing r29 Desktop Gateway at 1920×1080. The backend connection was confirmed, credential fields were empty, and a `Tab` key press showed the system focus outline. The UI Automation tree exposed Russian names for the sign-in, registration, recovery, password visibility, and submit controls. No credentials were entered and no form was submitted.
