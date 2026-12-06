@@ -173,3 +173,9 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 
 - `/auth/login` now rejects email values longer than 254 characters before performing an account lookup, matching the bound already enforced by registration, password recovery, and platform support settings. The response remains generic HTTP 401.
 - A 255-character login email returned HTTP 401 in the full isolated Community API/PostgreSQL suite. The Release API build completed with zero warnings/errors; no production API or account data was used or changed.
+# 2026-12-06 · Website DOM XSS sink review
+
+- Scanned the maintained `sites/astatradon/src/**/*.js` tree (23 files) for `innerHTML`, `outerHTML`, `insertAdjacentHTML`, and `document.write`. Six `innerHTML` assignments exist; each currently uses a fixed string literal. In inspected dynamic views, API/user-provided values are inserted through `textContent`, DOM node properties, or text nodes.
+- Added `tests/Website/test-no-dynamic-html-sinks.cjs` to fail when a future `innerHTML` assignment is dynamic or non-literal. It passed, as did all 23 Website regression checks.
+- This is a targeted static-source check. It does not prove absence of all XSS across server-rendered HTML, URL sinks, third-party code, or runtime payload combinations; broader security review remains open.
+

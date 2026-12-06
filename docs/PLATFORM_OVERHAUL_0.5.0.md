@@ -1074,3 +1074,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Linux x64 preparation bundle `artifacts/AstatRadon-Server-Release-0.5.0-r35-device-trust-preparation.zip` · 208,397,282 bytes · SHA-256 `639DD4A39510535719ACEDD839507971AD62092230ADB2D051474E9C32941D35`. Verified all 396 API and 72 Website file sizes and hashes; manifest binds Desktop r34 and Website r34 and declares `secretsIncluded=false`.
 - Production API and public site were not changed. This is a local release-preparation artifact, not a deployment.
 
+# Website DOM sink regression guard · 2026-12-06
+
+- Scanned 23 maintained Website JavaScript files. The six current `innerHTML` assignments use fixed string literals; reviewed dynamic result rendering uses DOM text APIs.
+- Added `tests/Website/test-no-dynamic-html-sinks.cjs`; all 23 Website regression checks passed. This is a targeted XSS sink guard, not a complete penetration test.
+
