@@ -1551,6 +1551,8 @@
 
 ## Support ticket priority selection · 2026-12-06
 
-- Added Normal, Low, High, and Urgent priority selection to Website and Desktop ticket creation. The API validates the allowlist, defaults older clients to Normal, and persists the requested priority.
-- Updated the isolated Community API fixture to check invalid priority rejection and saved High priority; added a Website regression script covering the Website/Desktop/API wiring. The full isolated Community API fixture could not run because `.tools/services` is absent; the production database was not used.
-- Release build, ServerChecks, Desktop Smoke, and all 24 Website scripts passed. This remains a candidate: production publishing is held until the required isolated Community API integration gate is available. The Desktop UI review also awaits screen access.
+- Website and Desktop ticket creation now offer Normal, Low, High, and Urgent. The API validates the allowlist, defaults older clients to Normal, and persists the requested priority.
+- Full Community API/PostgreSQL integration passed on the isolated loopback cluster (451 assertions), including invalid-priority rejection, saved High priority, and Normal default for older requests. The full Release build completed with 0 warnings/errors; ServerChecks, Desktop Smoke, and all 24 Website scripts passed.
+- Production is live at `/srv/astatradon/releases/site-20261206-support-priority-r1/root` and `/opt/astatradon/releases/api-20261206-support-priority-r1`; rollback targets are retained. The API reports `ready` with build hash `80C3C7CAA9CCAAB7AE1AF5A5B85C3EBD8534E0CA86DB8083B40307959ED61A4F`; live Support HTML/JS SHA-256 match source.
+- Root-only snapshots at `/srv/astatradon/backups/support-priority-20261206-r1` and `/opt/astatradon/backups/support-priority-20261206-r1` passed SHA-256 checks; the PostgreSQL dump is 274,131 bytes (`66BBB7DA1482593D977907C3F6676FEC30E9CDC515C8FFF7908B1127A6058736`) and `pg_restore -l` passed. No database rows were used for tests; migration markers and release manifest/catalog remain unchanged.
+- Source and release records are published on the GitHub development branch. The portable Desktop download was not replaced; visual Desktop acceptance remains pending while screen use is paused.

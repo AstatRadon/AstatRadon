@@ -1127,7 +1127,7 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Forwarded IP/protocol headers are now accepted only from a single IPv4/IPv6 loopback proxy hop. This matches the checked-in Nginx API upstream. TestServer confirms trusted, excessive-chain, and untrusted-peer behavior.
 - Linux x64 server preparation bundle r36 binds Desktop and Website r34 and verifies all 468 API/site payload hashes; `secretsIncluded=false`. SHA-256 `B0CF4157A31C9930AC9A84F92137EEB87FED56AB1738FAF2F33FD50703171647`.
-- Full Community API/PostgreSQL suite could not be rerun because `.tools/services` is absent from this checkout; production database was not used. No production deployment was made; full browser-based CSRF/CORS review remains open.
+- The local isolated Community API/PostgreSQL environment was recovered from the preserved A: test-tools backup and the full suite later passed on loopback; production was not used for testing. A browser-based CSRF/CORS review and overall release acceptance remain open.
 
 ## Production Website candidate r40 · 2026-12-06
 
@@ -1146,6 +1146,12 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Localized the display names for all eight Workspace categories and 51 catalog tools while retaining their stable internal identifiers. Search accepts both localized and canonical names; action dispatch and deep links are unchanged.
 - All 23 Website regression scripts passed, including action coverage, credential clearing, source parity, and Russian label assertions. JavaScript syntax validation passed. Production Website r43 is active with an r42 rollback target; served asset SHA-256 matches the local source and API health remains `ready`.
 - This update changed static Website assets only. It did not change the API binary, PostgreSQL, account data, downloadable release metadata, or Desktop package. GUI acceptance remains pending until screen use resumes.
-# Support ticket priority · 2026-12-06
 
-Website and Desktop ticket creation now accept Normal, Low, High, and Urgent. The API validates values and writes them to the existing `support_tickets.priority` column; requests from older clients default to Normal. Website regression checks, Release build, ServerChecks, and Desktop Smoke passed. The full PostgreSQL Community API integration suite could not be run because `.tools/services` is unavailable in this checkout. Do not publish this paired API/UI change until isolated integration verification is available; production was not used for testing.
+# Support priority selection · production release · 2026-12-06
+
+- Website and Desktop offer Normal/Low/High/Urgent; API validates, persists, and supplies Normal for legacy clients. Full isolated Community API/PostgreSQL suite passed 451 assertions, including invalid priority rejection, saved High, and default Normal. Release build had 0 warnings/errors; ServerChecks, Desktop Smoke, and all 24 Website scripts passed.
+- Active Website/API roots: `/srv/astatradon/releases/site-20261206-support-priority-r1/root` and `/opt/astatradon/releases/api-20261206-support-priority-r1`. Rollback symlinks retain previous r43 Website and role-capabilities API. No new DB migration marker was introduced; production migration markers remain unchanged.
+- Root-only snapshots passed SHA-256 verification. PostgreSQL dump `/opt/astatradon/backups/support-priority-20261206-r1/astatradon_accounts.dump`: 274,131 bytes, SHA-256 `66BBB7DA1482593D977907C3F6676FEC30E9CDC515C8FFF7908B1127A6058736`; `pg_restore -l` passed. No production test account or ticket was created.
+- API health is `ready` with build hash `80C3C7CAA9CCAAB7AE1AF5A5B85C3EBD8534E0CA86DB8083B40307959ED61A4F`; live Support HTML/JS match source. Static root diff contains only those two assets; download manifest/catalog is unchanged.
+- An initial activation self-rolled back after the new static root was unreadable to Nginx because its parent was mode `0700`. Corrected only the new release parent to `0755`, confirmed Nginx-user read access, and completed the paired switch. No data loss; post-switch health checks passed.
+- Native Desktop visual acceptance remains pending while screen use is paused; the public Desktop package catalog was not changed.

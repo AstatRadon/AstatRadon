@@ -288,3 +288,11 @@ Release acceptance remains incomplete. Independent recovery of the production TO
 ## Workspace auth credential clearing · 2026-12-06
 
 The live Workspace login and logout flow was manually verified with the user-provided test account. The password input is cleared after successful login and logout. The server confirmed refresh-session revocation on logout. The static fix is live in `site-20261206-r33-auth-clear-r1`; HTTPS Workspace, its cache-versioned script, and API health returned HTTP 200. No account data was changed. Full release acceptance remains open.
+
+## Support priority production update · 2026-12-06
+
+- Published API archive `artifacts/candidates/api-support-priority-20261206-r1.zip` (9,812,804 bytes; SHA-256 `F77D9E05BC4D27B02117739E11EB52F63A28AD80D1EF7FEF6357F8B282D1E294`). It is framework-dependent on the server's .NET 10.0.15 runtime, includes the Linux SkiaSharp native dependency, and excludes PDBs/secrets. API DLL SHA-256 `80C3C7CAA9CCAAB7AE1AF5A5B85C3EBD8534E0CA86DB8083B40307959ED61A4F`; Core DLL `2E37B79A8AAB3108A79286D6C33FA81845F7A9AE9216D953443B9182C5FB8C6A`.
+- Website assets are live at r1 and match source hashes: Support HTML `41E7AE2EC3EFD403D066B5C5EA1D174CA23288400244F97CEA5E9F814624D0DA`, Support JS `A2258B75D53BE6785C0490749729225AFC554D74879DF2C5EDBE5F3BA7F43CF9`. Only those two files differ from r43; public download manifest remains byte-for-byte unchanged.
+- Full Release build, ServerChecks, Desktop Smoke, all 24 Website regressions, and 451 isolated Community API assertions passed. The API is ready and rejects anonymous support-ticket creation with HTTP 401. No new database migration markers appeared.
+- Pre-switch rollback data is retained under the paired root-only Website/API backup directories. The account database dump passed `pg_restore -l` and its SHA-256 manifest; no production test ticket/account was created. Rollback symlinks retain the previous Website r43 and API role-capabilities r1 releases.
+- Nginx syntax and HSTS/CSP headers passed; API, Nginx, and PostgreSQL are active. Desktop visual review and public package acceptance remain open; the production Desktop download catalog was not changed.
