@@ -1,5 +1,10 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-06 · Achievement catalog integrity guard
+
+- ServerChecks now verifies the runtime catalog contains at least 60 distinct achievement definitions and that each definition has a title, description, category, condition, icon, and supported rarity. The current runtime catalog contains 64.
+- Release ServerChecks completed successfully. This confirms catalog metadata and count; it does not independently validate every award condition against database fixtures.
+
 ## 2026-12-06 · Moderator audit-log boundary
 
 - Added a direct negative authorization test for a Moderator reading `/account/admin/audit`. The scenario asserts HTTP 403 and complements the existing server-derived capability assertion (`canViewAuditLogs=false`) and positive Admin audit read.

@@ -1359,3 +1359,8 @@
 - Added an isolated Community API authorization assertion that a Moderator receives HTTP 403 from `/account/admin/audit` because the role lacks `ViewAuditLogs`.
 - The targeted test could not run from this checkout: `.tools/services/local-pg.xml` and the isolated PostgreSQL service bundle are absent. No production service was used or changed.
 
+# 2026-12-06 · Achievement catalog coverage guard
+
+- ServerChecks now inspects the runtime achievement catalog and requires at least 60 unique definitions with non-empty titles, descriptions, categories, conditions, icons, and one of the seven supported rarities. The current catalog reports 64 entries.
+- `dotnet run --project tests/AstatRadon.ServerChecks -c Release` passed, including existing permission, MFA, RDAP, rank, and fail-closed checks. This is local verification; production was not changed.
+

@@ -18,6 +18,26 @@ internal static class ServerChecks
             TotpService.FindMatchingStep(vectorSecret, "00000x", DateTimeOffset.FromUnixTimeSeconds(59)) is not null)
             throw new InvalidOperationException("RFC 6238 TOTP verification failed");
         Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
+        var achievementType = typeof(TotpService).Assembly.GetType("AstatRadon.Server.AchievementProgression")
+            ?? throw new InvalidOperationException("Achievement progression catalog was not found");
+        var achievementCatalog = achievementType.GetProperty("Catalog", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            ?.GetValue(null) as System.Collections.IDictionary
+            ?? throw new InvalidOperationException("Achievement catalog could not be inspected");
+        var rarityValues = new HashSet<string>(["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Unique"], StringComparer.Ordinal);
+        foreach (var item in achievementCatalog.Values)
+        {
+            if (item is null) throw new InvalidOperationException("Achievement catalog contains a null definition");
+            var definitionType = item.GetType();
+            string ReadText(string name) => definitionType.GetProperty(name)?.GetValue(item) as string ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(ReadText("Code")) || string.IsNullOrWhiteSpace(ReadText("Title")) ||
+                string.IsNullOrWhiteSpace(ReadText("Description")) || string.IsNullOrWhiteSpace(ReadText("Category")) ||
+                string.IsNullOrWhiteSpace(ReadText("Condition")) || string.IsNullOrWhiteSpace(ReadText("Icon")) ||
+                !rarityValues.Contains(ReadText("Rarity")))
+                throw new InvalidOperationException("Achievement catalog contains an incomplete or unsupported definition");
+        }
+        if (achievementCatalog.Count < 60)
+            throw new InvalidOperationException($"Achievement catalog has {achievementCatalog.Count} definitions; at least 60 are required");
+        Console.WriteLine($"PASS achievement catalog has {achievementCatalog.Count} unique definitions with condition, category, icon, description, and supported rarity");
         var builtInRolePermissions = new Dictionary<string, HashSet<PlatformPermission>>(StringComparer.Ordinal)
         {
             ["Owner"] = Enum.GetValues<PlatformPermission>().ToHashSet(),

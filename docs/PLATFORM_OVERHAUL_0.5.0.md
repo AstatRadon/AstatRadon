@@ -949,3 +949,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Added a focused integration assertion that a Moderator without `ViewAuditLogs` receives HTTP 403 from the administrative audit endpoint. The script change is ready for the isolated Community API suite.
 - The test run could not start because this checkout lacks `.tools/services/local-pg.xml` and the isolated PostgreSQL service bundle. Production was not used or changed; this check remains unverified.
 
+# 2026-12-06 · Achievement catalog verification
+
+- Added a runtime ServerChecks guard for the specification's minimum 60 meaningful achievements: distinct catalog keys, required descriptive/condition/icon fields, and supported rarity values. Verified catalog count is 64.
+- `dotnet run --project tests/AstatRadon.ServerChecks -c Release` passed. This covers catalog structure, not every metric-to-award transition in PostgreSQL.
+
