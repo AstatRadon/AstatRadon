@@ -165,7 +165,6 @@ public sealed class MainWindow : Window
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toast, "Уведомление");
         Title = "AstatRadon";
-        try { AppWindow.Resize(new SizeInt32(1440, 920)); } catch { }
         windowSizeSaveTimer = DispatcherQueue.CreateTimer();
         windowSizeSaveTimer.Interval = TimeSpan.FromMilliseconds(700);
         windowSizeSaveTimer.Tick += async (_, _) =>
@@ -300,27 +299,29 @@ public sealed class MainWindow : Window
     {
         try
         {
-            await vm.InitializeAsync();
             var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
             rememberWindowSize = !string.Equals(await localStore.GetSettingAsync("ui:remember-window-size"), "false", StringComparison.OrdinalIgnoreCase);
+            var widthDip = 1440;
+            var heightDip = 920;
             if (rememberWindowSize)
             {
                 var savedWidth = await localStore.GetSettingAsync("ui:window-width-dip");
                 var savedHeight = await localStore.GetSettingAsync("ui:window-height-dip");
-                if (int.TryParse(savedWidth, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var widthDip) &&
-                    int.TryParse(savedHeight, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var heightDip) &&
-                    widthDip >= 640 && heightDip >= 480)
+                if (int.TryParse(savedWidth, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var savedWidthDip) &&
+                    int.TryParse(savedHeight, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var savedHeightDip) &&
+                    savedWidthDip >= 640 && savedHeightDip >= 480)
                 {
-                    var scale = Content?.XamlRoot?.RasterizationScale ?? 1d;
-                    if (!double.IsFinite(scale) || scale <= 0) scale = 1d;
-                    var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest);
-                    var maxWidthDip = display is null ? 7680 : Math.Max(640, (int)Math.Floor(display.WorkArea.Width / scale));
-                    var maxHeightDip = display is null ? 4320 : Math.Max(480, (int)Math.Floor(display.WorkArea.Height / scale));
-                    var width = (int)Math.Round(Math.Clamp(widthDip, 640, Math.Min(7680, maxWidthDip)) * scale);
-                    var height = (int)Math.Round(Math.Clamp(heightDip, 480, Math.Min(4320, maxHeightDip)) * scale);
-                    AppWindow.Resize(new SizeInt32(width, height));
+                    widthDip = savedWidthDip;
+                    heightDip = savedHeightDip;
                 }
+                else { widthDip = 1440; heightDip = 920; }
             }
+            var scale = Content?.XamlRoot?.RasterizationScale ?? 1d;
+            var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest);
+            var pixelSize = WindowSizePolicy.ResolvePixelSize(widthDip, heightDip, scale,
+                display?.WorkArea.Width ?? 0, display?.WorkArea.Height ?? 0);
+            AppWindow.Resize(new SizeInt32(pixelSize.Width, pixelSize.Height));
+            await vm.InitializeAsync();
             windowSizeSettingsLoaded = true;
             securityNotificationsEnabled = !string.Equals(await localStore.GetSettingAsync("notifications:login-history-auto-refresh"), "false", StringComparison.OrdinalIgnoreCase);
             var motionSetting = await localStore.GetSettingAsync("ui:reduced-motion");

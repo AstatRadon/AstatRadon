@@ -891,3 +891,10 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Opened the existing r29 Desktop Gateway at 1920×1080. The backend connection was confirmed, credential fields were empty, and a `Tab` key press showed the system focus outline. The UI Automation tree exposed Russian names for the sign-in, registration, recovery, password visibility, and submit controls. No credentials were entered and no form was submitted.
 - Alt+Space did not expose window controls in this surface, so smaller-window, keyboard-only full-flow, and alternate-DPI behavior remain unverified. This check is against r29; r30 has the explicit common-button focus and automation-name changes, verified by compilation and Smoke.
+
+## Desktop DPI-aware startup sizing · 2026-12-06
+
+- Replaced the fixed 1440×920 pixel startup resize with a policy that treats preferred and remembered sizes as logical DIP, applies the current WinUI rasterization scale, and clamps to the active display work area. This preserves the intended logical size across DPI settings and prevents the initial window from exceeding a smaller work area.
+- Added Smoke coverage for 100% and 150% scaling, a 1366×728 work area, remembered DIP size, and invalid-scale fallback. `dotnet build AstatRadon.sln -c Release --no-restore` passed with 0 warnings/errors; the full Desktop Smoke suite passed.
+- Rebuilt paired candidates: Desktop `artifacts/AstatRadon-0.5.0-overhaul-20261206-r31-window-dpi-win-x64.zip`, 149,051,601 bytes, SHA-256 `B86D292479FB366BE262FFC7BD6C7B1F28483134135BEA400DAC4D7C090FBB83`; Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-20261206-r31-window-dpi-candidate.zip`, 148,511,635 bytes, SHA-256 `C4D51EDE798ABD0207BF94FA8C0CFA6B6F97CD74AAADDB2FE76E2CAA5FBE1087`. All 12 Website download parts independently reconstruct to the exact Desktop archive size and hash.
+- This fixes the calculated startup bounds, but physical multi-DPI visual review remains open. Website source did not change; the paired candidate was refreshed, while production publishing remains gated by the documented release prerequisites. No production service or data changed.
