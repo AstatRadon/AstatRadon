@@ -65,7 +65,8 @@ public sealed class CommunityApiClient(AccountClient account)
             {
                 failures = Math.Min(failures + 1, 5);
                 var delaySeconds = Math.Min(30, 2 * (1 << (failures - 1)));
-                await Task.Delay(TimeSpan.FromSeconds(delaySeconds), ct);
+                try { await Task.Delay(TimeSpan.FromSeconds(delaySeconds), ct); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             }
         }
     }

@@ -6,6 +6,7 @@ using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
 using AstatRadon.Server;
 using AstatRadon.Desktop.Services;
+using AstatRadon.Desktop;
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
 using System.Text;
@@ -54,6 +55,26 @@ static void ThrowForDiagnosticLog() => throw new InvalidOperationException("exce
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
+
+var eventRequestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var eventHandler = new DelegateHttpMessageHandler((_, _) =>
+{
+    eventRequestStarted.TrySetResult();
+    return Task.FromException<HttpResponseMessage>(new HttpRequestException("network-canary"));
+});
+using (var eventHttp = new HttpClient(eventHandler))
+using (var eventCancellation = new CancellationTokenSource())
+{
+    var eventAccount = new AccountClient(eventHttp);
+    eventAccount.Configure("https://astatradon.online");
+    eventAccount.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
+    var eventClient = new CommunityApiClient(eventAccount);
+    var eventListener = eventClient.ListenForMessageEventsAsync("general", static _ => { }, eventCancellation.Token);
+    await eventRequestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    eventCancellation.Cancel();
+    await eventListener.WaitAsync(TimeSpan.FromSeconds(2));
+    Check(eventListener.IsCompletedSuccessfully, "Nexus event-stream cancellation during reconnect backoff completes cleanly");
+}
 
 var releaseBytes = Encoding.UTF8.GetBytes("verified package bytes");
 var releaseManifestJson = JsonSerializer.Serialize(new
