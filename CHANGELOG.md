@@ -1387,3 +1387,10 @@
 - Current server source declares 42 `/account/admin/*` routes. The isolated API suite derives that count, requires a one-to-one mapping from every route/method to an authorization probe, and asserts unauthenticated denial plus 403 for Member and unconfigured Owner on every route.
 - Reviewed Owner-only release, roadmap, incident, and cross-account Academy progression handlers: each authenticates and verifies the configured Owner identity. Delegated handlers use explicit capability checks; role priority alone is not authorization.
 - The isolated PostgreSQL tooling/data are absent from this checkout, so no live suite run was made in this audit turn. Previously recorded full integration results remain the runtime evidence. Broader P0 review and runtime gates remain open.
+
+# 2026-12-06 · Full verification on rebuilt Release solution
+
+- `dotnet build AstatRadon.sln -c Release --no-restore` succeeded with 0 warnings and 0 errors (12m 36s). `AstatRadon.Smoke`, `AstatRadon.ServerChecks`, and all 21 `tests/Website/test-*.cjs` scripts passed.
+- Re-ran `scripts/Test-CommunityApi.ps1` against the freshly rebuilt API and the isolated PostgreSQL 18.6 cluster on loopback. Exit code 0. The suite verified migrations and existing CTF-row preservation; one-to-one classification of 42 admin routes, 68 Community routes, and 67 Program routes; capability/ownership boundaries; MFA and Device Trust replay, rotation, revocation, strict-IP and reset behavior; Support attachments/reopen/ratings; Nexus/Forum; achievements, rank, Academy/CTF; profile image validation/privacy; public intelligence input bounds; security headers; and authentication throttling.
+- Post-run SQL found zero test-prefixed accounts and zero matching support attachment fixtures. The isolated PostgreSQL cluster was stopped. Production was not used or changed.
+- This runtime verification does not close TPM-backed startup validation on TPM hardware, independent off-profile recovery of the production TOTP key, authenticated desktop visual review, or final paired release acceptance.
