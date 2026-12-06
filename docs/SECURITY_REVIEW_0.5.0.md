@@ -163,3 +163,8 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 
 - The Control Center hides cross-account learning-progress lookup unless `isOwner` is true. Delegated AcademyManager/Instructor users retain course-catalog management but do not see a form that would invoke the Owner-only progress endpoint.
 - The full isolated Community API/PostgreSQL suite passed the AcademyManager catalog (200) and progress (403) cases; 22 Website checks passed. The r2 site is live, with the r1 site kept for rollback. No additional backend permission was granted.
+
+## 2026-12-06 · Device Trust hardware availability
+
+- The current Windows host reports `TpmPresent=False` and `TpmReady=False`, so the TPM-backed signing path cannot be exercised on this machine. The existing Desktop Smoke suite passed its DPAPI software-key fallback, protected credential round-trip, signing, revoke, and TPM-key metadata checks. The code path for a real platform TPM remains unverified until run on TPM-equipped Windows hardware.
+- `AstatRadon.ServerChecks` also passed its current suite. No device credentials were created on the host, and no production services or data were changed.
