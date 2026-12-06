@@ -13,6 +13,12 @@ Date: 2026-12-01. This records a source-level spot check, not a complete securit
 - The full isolated Community API/PostgreSQL suite passed, including all 33 new 401 checks and the 68-route inventory assertion. Generated fixtures were cleaned, and the loopback test services were stopped. Production was not used.
 - This verifies anonymous denial and route classification. It does not prove each route's authenticated role, ownership, or object-level authorization behavior.
 
+## 2026-12-06 · Program route inventory and trusted-device denial
+
+- Extended the integration guard to map all 57 HTTP routes declared by `Program.cs` one-to-one to explicit authorization/public probes, in addition to the 68 `CommunityEndpoints.cs` routes. Added runtime anonymous 401 probes for `/auth/device/challenge` and `/auth/device/login` using empty JSON requests.
+- The complete isolated API/PostgreSQL suite passed after the change: both route inventories matched exactly, both trusted-device probes returned 401, and the remaining integration cases completed successfully. Test services were loopback-only and stopped afterward; production was not used.
+- The one-to-one inventory proves every declared route has a corresponding classified probe. It does not prove exhaustive authenticated permission, ownership, or object-level behavior for all 125 routes; the overall security review remains targeted and incomplete.
+
 ## 2026-12-05 · Email lifecycle integration coverage
 
 - The isolated email integration now exercises the real registration, email confirmation, login/logout, password reset and post-reset session revocation routes using a randomly named QA account and loopback Mailpit. Invalid/replayed confirmation and reset tokens are denied; the old password is denied and the newly set password succeeds.
