@@ -1030,3 +1030,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - The full Community API/PostgreSQL suite then passed with exit code 0 against the freshly built API and isolated PostgreSQL 18.6 on loopback. It checked the 42-route administrative matrix and ownership/capability protections, auth/session/MFA/Device Trust lifecycle, Community/Forum/Support, profiles and media, progression/achievements/CTF, bounded public intelligence routes, and security headers.
 - SQL cleanup verification found zero test-prefixed accounts and zero test support-attachment fixtures; the isolated cluster was stopped. No production service, release metadata, database, or user data was used or changed.
 - TPM hardware execution, independent production MFA-key recovery outside its Windows profile, authenticated Desktop visual review, and final paired release acceptance remain open.
+# 2026-12-06 · Read-only production reconciliation
+
+- Authenticated to the pinned production host with the user-provided PuTTY key. All five specifically authorized staging directories (`release-0.4.83-20261130b/c/e/f/g`) were already absent, so no deletion was made.
+- Read-only server inventory: API, Nginx, and PostgreSQL are active; API current symlink resolves to `api-20261206-role-capabilities-r1`, website current to `site-20261206-public-copy-r1/root`; available root filesystem space is 131,977,216 bytes.
+- Public homepage and `/api/health` returned HTTP 200 (`ready`). The public catalog still advertises 0.5.0 Beta r10e. The r33 candidates have not been deployed and the release catalog was not changed.
+

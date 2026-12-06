@@ -1419,3 +1419,9 @@
 - Re-ran `scripts/Test-CommunityApi.ps1` against the freshly rebuilt API and the isolated PostgreSQL 18.6 cluster on loopback. Exit code 0. The suite verified migrations and existing CTF-row preservation; one-to-one classification of 42 admin routes, 68 Community routes, and 67 Program routes; capability/ownership boundaries; MFA and Device Trust replay, rotation, revocation, strict-IP and reset behavior; Support attachments/reopen/ratings; Nexus/Forum; achievements, rank, Academy/CTF; profile image validation/privacy; public intelligence input bounds; security headers; and authentication throttling.
 - Post-run SQL found zero test-prefixed accounts and zero matching support attachment fixtures. The isolated PostgreSQL cluster was stopped. Production was not used or changed.
 - This runtime verification does not close TPM-backed startup validation on TPM hardware, independent off-profile recovery of the production TOTP key, authenticated desktop visual review, or final paired release acceptance.
+# 2026-12-06 · Read-only production reconciliation
+
+- Confirmed SSH access with the previously pinned host fingerprint. The five specifically authorized 2026-11-30 staging paths are already absent; no production files were deleted.
+- Read-only checks: public homepage and `/api/health` return HTTP 200; API, Nginx, and PostgreSQL are active. The public release catalog still advertises 0.5.0 Beta r10e. VPS root has only 131,977,216 bytes available, so no release was deployed or catalog changed.
+- The local r33 Desktop, Website, and server candidates remain unpublished pending full release acceptance and adequate production storage.
+
