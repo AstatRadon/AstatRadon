@@ -452,6 +452,9 @@ Check(launcherGatewaySource.Contains("AcceptButton = page == loginPage ? loginSu
 Check(launcherGatewaySource.Contains("string email = loginPage.Visible ? loginEmail.Text :", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("registerPage.Visible ? registerEmail.Text : recoveryEmail.Text;", StringComparison.Ordinal),
     "Gateway resend-confirmation uses the email from the active form");
+Check(launcherGatewaySource.Contains("input.AccessibleName = label;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("input.AccessibleDescription = secret ?", StringComparison.Ordinal),
+    "Gateway fields expose their labels and secure-input role to assistive technology");
 Check(launcherGatewaySource.Contains("if (!ShouldRetainLoginPasswordForRetry(ex)) loginPassword.Clear();", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("loginTotp.Clear();", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("private static bool ShouldRetainLoginPasswordForRetry(Exception exception)", StringComparison.Ordinal) &&

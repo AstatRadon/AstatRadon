@@ -146,6 +146,8 @@ internal sealed partial class Startup
         input.BorderStyle = BorderStyle.FixedSingle;
         input.Font = new Font("Segoe UI", 11);
         input.UseSystemPasswordChar = secret;
+        input.AccessibleName = label;
+        input.AccessibleDescription = secret ? "Защищённое поле ввода." : label;
         input.SetBounds(left, top + 23, 386, 34);
         page.Controls.Add(caption);
         page.Controls.Add(input);

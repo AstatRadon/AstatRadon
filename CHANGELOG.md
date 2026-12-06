@@ -1,3 +1,11 @@
+# 2026-12-06 · Доступные подписи полей ASTAT Gateway · кандидат r38
+
+- Поля Gateway получили AccessibleName по видимой подписи и AccessibleDescription для защищённых полей пароля. Это улучшает объявление полей средствами экранного доступа.
+- Release Smoke build и все проверки прошли; Startup --inspect прошёл без интерактивного окна.
+- Desktop x64 r38: artifacts/AstatRadon-0.5.0-overhaul-20261206-r38-gateway-a11y-win-x64.zip · 149062635 байт · SHA-256 35C5A165CB24EBC8155E541315E14BF9697DAA115183C603775B0E56163BBA0C.
+- Website кандидат r38: artifacts/AstatRadon-Website-0.5.0-r38-gateway-a11y-candidate.zip · SHA-256 110BAB6AAB631E7B05414BDF4D73FCCEF41E0EAFA8277BDAD92EC88223E2450E.
+- Linux server preparation r40: artifacts/AstatRadon-Server-Release-0.5.0-r40-gateway-a11y-preparation.zip · 208406180 байт · SHA-256 971A8A78B1BF3BE6688377D27778AF1DC599FB7902D59D97C8355176B9E0559B. Проверены 12 частей Desktop, 468 API/Website file hashes и обе привязки; secretsIncluded=false.
+- Production не менялся; визуальный тест отложен.
 # 2026-12-06 · Исправлена повторная отправка письма в ASTAT Gateway · кандидат r37
 
 - Повторная отправка письма теперь берёт адрес из активной вкладки Gateway. Из формы восстановления больше не используется устаревший адрес, ранее введённый на вкладке входа. Smoke-регрессия, Release-сборка и Startup --inspect прошли.
