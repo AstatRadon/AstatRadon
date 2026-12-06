@@ -1066,3 +1066,10 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Production HTTPS returned 200 for `/`, `/achievements/`, `/profile/`, `/workspace/`, and all updated cache-versioned resources. Live SHA-256 values match the canonical assets. API health remains `ready`; the public API currently returns 64 awards. A 1440×1600 live screenshot confirmed the catalog layout and rarity colors: `artifacts/website-achievements-live-r33.png`.
 - All 21 Website regression scripts passed. Refreshed Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-r33-rarity-username-cache-r2-candidate.zip` (SHA-256 `BE6EFEAA7FF29DEACE2065E15814041E221590B334D6F38430EF80F87F0F392E`) and server preparation `artifacts/AstatRadon-Server-Release-0.5.0-r33-rarity-username-cache-r2-preparation.zip` (SHA-256 `7D247744DE09CF3E1B5968D5A46152616451CE671585D9571C997444E48A1DAD`). All 12 Website chunks reconstruct the exact 149,051,690-byte Desktop r33 archive; the server manifest verifies 396 API and 72 Website files and declares `secretsIncluded=false`.
 - This was a static Website update only. Public Desktop download/release metadata, API binaries, PostgreSQL, and user records were unchanged; Desktop r33 remains a candidate and full release gates are open. VPS root had 122,384,384 bytes free after publication. Earlier same-day notes claiming 69 current awards are corrected: live catalog and ServerChecks report 64.
+# Device Trust signature validation · 2026-12-06
+
+- Enrollment now rejects missing or whitespace-only SPKI/signature inputs before Base64 decoding. This closes a malformed-request path that could throw `ArgumentNullException` and return HTTP 500.
+- Enrollment and trusted login share a verifier that requires a fully consumed SubjectPublicKeyInfo buffer, the P-256 curve, and a valid SHA-256 ECDSA signature. Unsupported curves fail closed.
+- Release API build passed with zero warnings/errors. ServerChecks passed valid P-256 and rejected P-384, trailing SPKI bytes, and malformed SPKI.
+- Production API and public site were not changed. The Linux server preparation bundle needs regeneration before any release acceptance.
+

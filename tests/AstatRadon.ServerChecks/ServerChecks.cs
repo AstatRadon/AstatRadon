@@ -18,6 +18,21 @@ internal static class ServerChecks
             TotpService.FindMatchingStep(vectorSecret, "00000x", DateTimeOffset.FromUnixTimeSeconds(59)) is not null)
             throw new InvalidOperationException("RFC 6238 TOTP verification failed");
         Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
+        var deviceProof = System.Text.Encoding.UTF8.GetBytes("device-trust-test-proof");
+        using (var p256 = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256))
+        using (var p384 = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP384))
+        {
+            var p256Spki = p256.ExportSubjectPublicKeyInfo();
+            var p256Signature = p256.SignData(deviceProof, System.Security.Cryptography.HashAlgorithmName.SHA256);
+            var p384Spki = p384.ExportSubjectPublicKeyInfo();
+            var p384Signature = p384.SignData(deviceProof, System.Security.Cryptography.HashAlgorithmName.SHA256);
+            if (!DeviceTrustSignatureVerifier.VerifyP256(p256Spki, deviceProof, p256Signature) ||
+                DeviceTrustSignatureVerifier.VerifyP256(p384Spki, deviceProof, p384Signature) ||
+                DeviceTrustSignatureVerifier.VerifyP256(p256Spki.Concat(new byte[] { 0 }).ToArray(), deviceProof, p256Signature) ||
+                DeviceTrustSignatureVerifier.VerifyP256(new byte[] { 1, 2, 3 }, deviceProof, p256Signature))
+                throw new InvalidOperationException("Device Trust signature verification accepted an unsupported or malformed key.");
+        }
+        Console.WriteLine("PASS Device Trust accepts complete P-256 proofs and rejects other curves, trailing SPKI data, and malformed keys");
         var achievementType = typeof(TotpService).Assembly.GetType("AstatRadon.Server.AchievementProgression")
             ?? throw new InvalidOperationException("Achievement progression catalog was not found");
         var achievementCatalog = achievementType.GetProperty("Catalog", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
