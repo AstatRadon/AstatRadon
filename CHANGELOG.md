@@ -1548,3 +1548,9 @@
 - Зеркало Workspace в API совпадает с каноническими файлами сайта. Все 23 веб-регрессионных теста прошли.
 - Публикация: `site-20261206-0.5.0-r43-russian-workspace-r1`; снимок прежних файлов с проверенной SHA-256 ведомостью: `/srv/astatradon/backups/site-r43-russian-workspace-20261206`; откат: `site-20261206-0.5.0-r42-workspace-tools-r1`.
 - Live `/workspace/` и версия скрипта вернули HTTP 200; SHA-256 скрипта совпадает с исходником; API health — `ready`; HSTS/CSP присутствуют. API, база данных, каталог выпусков и пользовательские данные не менялись.
+
+## Support ticket priority selection · 2026-12-06
+
+- Added Normal, Low, High, and Urgent priority selection to Website and Desktop ticket creation. The API validates the allowlist, defaults older clients to Normal, and persists the requested priority.
+- Updated the isolated Community API fixture to check invalid priority rejection and saved High priority; added a Website regression script covering the Website/Desktop/API wiring. The full isolated Community API fixture could not run because `.tools/services` is absent; the production database was not used.
+- Release build, ServerChecks, Desktop Smoke, and all 24 Website scripts passed. This remains a candidate: production publishing is held until the required isolated Community API integration gate is available. The Desktop UI review also awaits screen access.

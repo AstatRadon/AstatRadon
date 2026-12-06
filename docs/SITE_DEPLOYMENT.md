@@ -426,3 +426,7 @@ API можно остановить командой `systemctl disable --now as
 - All eight category names and 51 tool names now have Russian display labels. Stable internal tool/category keys remain unchanged; search matches both Russian and English labels. The API-served copies exactly match canonical Website source.
 - All 23 Website regression scripts passed; JavaScript syntax and `git diff --check` passed. Live `/workspace/` and its cache-versioned script returned HTTP 200; served JavaScript SHA-256 `D82DB9D8FA51840AAC144B2833B57E947A4CB42284B0915ACDC202821A93F356` matches local source. API health is `ready`; HSTS/CSP remain present; `nginx -t` passed before and after the switch.
 - API binaries, PostgreSQL, account data, Nginx configuration, release catalog, and downloadable packages were unchanged. Visual GUI acceptance remains pending while screen use is paused.
+## Кандидат выбора приоритета поддержки · 2026-12-06
+
+- Website добавляет выбор приоритета обращения Normal/Low/High/Urgent; API проверяет allowlist, сохраняет значение в существующую колонку и выдаёт Normal старым клиентам. Одновременно изменён UI Desktop.
+- Candidate не опубликован: обязательный изолированный Community API/PostgreSQL прогон недоступен в текущем checkout (`.tools/services` отсутствует). Production БД не использовалась. Сначала восстановить изолированный integration runner и пройти end-to-end проверку, затем публиковать API и статические assets согласованно.

@@ -623,11 +623,13 @@ internal static class CommunityEndpoints
             if (db is null) return Results.StatusCode(503);
             var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
             string[] categories = ["Technical","Account","Security","Suggestion","Report","Appeal"];
-            if (request.Subject is null || request.Subject.Trim().Length is <3 or >140 || request.Body is null || request.Body.Trim().Length is <1 or >8000 || !categories.Contains(request.Category)) return Results.BadRequest();
+            string[] priorities = ["Low","Normal","High","Urgent"];
+            var priority = request.Priority ?? "Normal";
+            if (request.Subject is null || request.Subject.Trim().Length is <3 or >140 || request.Body is null || request.Body.Trim().Length is <1 or >8000 || !categories.Contains(request.Category) || !priorities.Contains(priority, StringComparer.Ordinal)) return Results.BadRequest();
             await using var connection = await db.OpenConnectionAsync(ct); await using var tx = await connection.BeginTransactionAsync(ct);
             long id;
-            await using (var create = new NpgsqlCommand("INSERT INTO astatradon.support_tickets(owner,category,subject) VALUES($1,$2,$3) RETURNING id", connection, tx))
-            { create.Parameters.AddWithValue(actor.Value.Id); create.Parameters.AddWithValue(request.Category); create.Parameters.AddWithValue(request.Subject.Trim()); id = (long)(await create.ExecuteScalarAsync(ct))!; }
+            await using (var create = new NpgsqlCommand("INSERT INTO astatradon.support_tickets(owner,category,subject,priority) VALUES($1,$2,$3,$4) RETURNING id", connection, tx))
+            { create.Parameters.AddWithValue(actor.Value.Id); create.Parameters.AddWithValue(request.Category); create.Parameters.AddWithValue(request.Subject.Trim()); create.Parameters.AddWithValue(priority); id = (long)(await create.ExecuteScalarAsync(ct))!; }
             await using (var message = new NpgsqlCommand("INSERT INTO astatradon.support_messages(ticket,sender,body) VALUES($1,$2,$3)", connection, tx))
             { message.Parameters.AddWithValue(id); message.Parameters.AddWithValue(actor.Value.Id); message.Parameters.AddWithValue(request.Body.Trim()); await message.ExecuteNonQueryAsync(ct); }
             await NotifySupportStaffAsync(connection,tx,id,actor.Value.Id,$"ticket-created:{id}",$"Новое обращение #{id}: {request.Subject.Trim()}",ct);
@@ -1094,7 +1096,7 @@ internal sealed record ReportRequest(string? Reason);
 internal sealed record NewsRequest(string? Title,string? Summary,string? Body,string Category,string? ImageUrl,string? AppVersion,bool Pinned=false);
 internal sealed record ChannelPolicyRequest(string? PostMode,string[]? AllowedRoles);
 internal sealed record ProfileUpdateRequest(string? DisplayName,string? About,string? Specialization,string[]? Skills,string[]? Languages,string[]? OperatingSystems,string[]? Interests,string? GitHubUrl,string? Experience,string? AvatarData,Dictionary<string,bool>? Visibility,string? BannerData=null,string[]? FeaturedAchievements=null,string[]? CustomLinks=null);
-internal sealed record SupportTicketRequest(string Category,string? Subject,string? Body);
+internal sealed record SupportTicketRequest(string Category,string? Subject,string? Body,string? Priority=null);
 internal sealed record SupportRatingRequest(int Rating);
 internal sealed record SupportMessageRequest(string? Body);
 internal sealed record SupportAttachmentRequest(string? FileName,string? ContentBase64);

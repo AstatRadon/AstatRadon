@@ -136,8 +136,8 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task MarkSupportNotificationReadAsync(long id, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Put, $"account/notifications/{id}/read", new { }, ct);
 
-    public Task<CreatedSupportTicketDto> CreateTicketAsync(string category, string subject, string body, CancellationToken ct = default) =>
-        PostAsync<CreatedSupportTicketDto>("support/tickets", new { category, subject, body }, ct);
+    public Task<CreatedSupportTicketDto> CreateTicketAsync(string category, string subject, string body, CancellationToken ct = default, string priority = "Normal") =>
+        PostAsync<CreatedSupportTicketDto>("support/tickets", new { category, subject, body, priority }, ct);
 
     public Task<IReadOnlyList<SupportMessageDto>> GetTicketMessagesAsync(long id, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<SupportMessageDto>>($"support/tickets/{id}/messages", ct);

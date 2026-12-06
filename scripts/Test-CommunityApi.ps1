@@ -1024,10 +1024,12 @@ $probe$;
     $forumModDenied=Invoke-WebRequest ($base+'account/admin/forum/topics/'+$forumTopic.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{pinned=$false;locked=$true;deleted=$false;reason='fixture'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $forumModDenied 403 'Forum moderation role enforcement'
 
-    $ticket=Invoke-RestMethod ($base+'support/tickets') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='Technical';subject='Integration support fixture '+$suffix;body='Initial support message'}|ConvertTo-Json)
-    if(!$ticket.id){throw 'Support ticket create returned no id.'};Write-Output 'PASS support ticket create'
+    $invalidPriority=Invoke-WebRequest ($base+'support/tickets') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='Technical';subject='Invalid priority fixture '+$suffix;body='Invalid priority';priority='Critical'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $invalidPriority 400 'Support ticket creation rejects unknown priorities'
+    $ticket=Invoke-RestMethod ($base+'support/tickets') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='Technical';subject='Integration support fixture '+$suffix;body='Initial support message';priority='High'}|ConvertTo-Json)
+    if(!$ticket.id){throw 'Support ticket create returned no id.'};Write-Output 'PASS support ticket create with requested priority'
     $ticketList=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $headers
-    if(!(@($ticketList)|Where-Object {$_.id -eq $ticket.id -and $_.subject -like '*'+$suffix})){throw 'User ticket list did not contain its ticket.'};Write-Output 'PASS owner-only support ticket list'
+    if(!(@($ticketList)|Where-Object {$_.id -eq $ticket.id -and $_.subject -like '*'+$suffix -and $_.priority -eq 'High'})){throw 'User ticket list did not contain the ticket with its requested priority.'};Write-Output 'PASS owner-only support ticket list and saved priority'
     $otherTickets=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $otherHeaders
     if(@($otherTickets).Count -ne 0){throw 'A different member can see another account ticket.'};Write-Output 'PASS support ticket isolation between accounts'
     $otherTicket=Invoke-RestMethod ($base+'support/tickets') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{category='Technical';subject='Other support fixture '+$suffix;body='Other account support message'}|ConvertTo-Json)

@@ -4509,14 +4509,17 @@ try {
             var categories = new[] { ("Техническая проблема", "Technical"), ("Аккаунт", "Account"), ("Безопасность", "Security"), ("Предложение", "Suggestion"), ("Жалоба", "Report"), ("Обжалование блокировки", "Appeal") };
             var picker = new ComboBox { SelectedIndex = 0, MinWidth = 240 };
             foreach (var item in categories) picker.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
+            var priorities = new[] { ("Обычный", "Normal"), ("Низкий", "Low"), ("Высокий", "High"), ("Срочный", "Urgent") };
+            var priorityPicker = new ComboBox { SelectedIndex = 0, MinWidth = 240, Header = "Приоритет" };
+            foreach (var item in priorities) priorityPicker.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
             var subject = new TextBox { Header = "Тема", PlaceholderText = "Кратко опишите вопрос" };
             var message = new TextBox { Header = "Сообщение", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110, PlaceholderText = "Не отправляйте пароли, коды входа или секретные ключи." };
-            var panel = new StackPanel { Spacing = 12 }; panel.Children.Add(picker); panel.Children.Add(subject); panel.Children.Add(message);
+            var panel = new StackPanel { Spacing = 12 }; panel.Children.Add(picker); panel.Children.Add(priorityPicker); panel.Children.Add(subject); panel.Children.Add(message);
             var dialog = new ContentDialog { Title = "Новое обращение", Content = panel, PrimaryButtonText = "Отправить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
             try
             {
-                await api.CreateTicketAsync((picker.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Technical", subject.Text, message.Text);
+                await api.CreateTicketAsync((picker.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Technical", subject.Text, message.Text, priority: (priorityPicker.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Normal");
                 status.Text = "Обращение создано"; page = "Support"; RenderPage();
             }
             catch (Exception ex) { status.Text = "Поддержка: " + Explain(ex); }
