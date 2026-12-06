@@ -18,6 +18,13 @@ internal static class ServerChecks
             TotpService.FindMatchingStep(vectorSecret, "00000x", DateTimeOffset.FromUnixTimeSeconds(59)) is not null)
             throw new InvalidOperationException("RFC 6238 TOTP verification failed");
         Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
+        var forwardedOptions = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions();
+        LoopbackForwardedHeaders.Configure(forwardedOptions);
+        if (forwardedOptions.ForwardedHeaders != (Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto) ||
+            forwardedOptions.ForwardLimit != 1 || forwardedOptions.KnownIPNetworks.Count != 0 || forwardedOptions.KnownProxies.Count != 2 ||
+            !forwardedOptions.KnownProxies.Contains(System.Net.IPAddress.Loopback) || !forwardedOptions.KnownProxies.Contains(System.Net.IPAddress.IPv6Loopback))
+            throw new InvalidOperationException("Forwarded-header trust must be limited to a single loopback proxy hop.");
+        Console.WriteLine("PASS forwarded client metadata trusts only one IPv4/IPv6 loopback proxy hop");
         var deviceProof = System.Text.Encoding.UTF8.GetBytes("device-trust-test-proof");
         using (var p256 = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256))
         using (var p384 = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP384))

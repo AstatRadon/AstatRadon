@@ -1079,3 +1079,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Scanned 23 maintained Website JavaScript files. The six current `innerHTML` assignments use fixed string literals; reviewed dynamic result rendering uses DOM text APIs.
 - Added `tests/Website/test-no-dynamic-html-sinks.cjs`; all 23 Website regression checks passed. This is a targeted XSS sink guard, not a complete penetration test.
 
+# Reverse-proxy trust boundary · 2026-12-06
+
+- Forwarded IP/protocol headers are now accepted only from a single IPv4/IPv6 loopback proxy hop. This matches the checked-in Nginx API upstream. ServerChecks asserts the trust set and hop limit.
+- Linux x64 server preparation bundle r36 binds Desktop and Website r34 and verifies all 468 API/site payload hashes; `secretsIncluded=false`. SHA-256 `B0CF4157A31C9930AC9A84F92137EEB87FED56AB1738FAF2F33FD50703171647`.
+- No production deployment was made; full browser-based CSRF/CORS review remains open.
+

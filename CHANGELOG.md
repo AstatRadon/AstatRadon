@@ -1,3 +1,9 @@
+# 2026-12-06 · Явная граница доверия reverse proxy
+
+- Forwarded client metadata теперь принимается только от одного loopback proxy hop (IPv4 или IPv6); список trusted networks очищается, а лимит цепочки зафиксирован явно. Это соответствует текущему Nginx upstream на `127.0.0.1` и снижает зависимость от framework defaults.
+- ServerChecks проверяет разрешённые адреса прокси, заголовки и ForwardLimit; Release-сборка проверок прошла без предупреждений/ошибок.
+- Новый Linux x64 server bundle `artifacts/AstatRadon-Server-Release-0.5.0-r36-proxy-trust-preparation.zip`: 208,397,497 байт, SHA-256 `B0CF4157A31C9930AC9A84F92137EEB87FED56AB1738FAF2F33FD50703171647`. Все 396 API и 72 Website файлов совпали с манифестом; привязка Desktop/Website r34 верна, `secretsIncluded=false`. Production не менялся.
+
 # 2026-12-06 · Website XSS sink regression guard
 
 - Добавлена проверка 23 канонических Website JavaScript-файлов: присваивания `innerHTML` должны содержать только строковый литерал. Текущие шесть sink-ов статические; динамических вставок HTML пользовательских/API-значений в просмотренном Website-коде не найдено.

@@ -23,8 +23,7 @@ const long MaxRequestBodyBytes = 3 * 1024 * 1024;
 builder.WebHost.UseUrls(cfg["urls"] ?? "https://localhost:7043");
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = MaxRequestBodyBytes);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+builder.Services.Configure<ForwardedHeadersOptions>(LoopbackForwardedHeaders.Configure);
 builder.Services.AddSingleton<IntelResponseCache>();
 builder.Services.AddSingleton<CommunityEventBroker>();
 builder.Services.AddHttpClient("PublicStatusCheck",client=>{client.Timeout=TimeSpan.FromSeconds(5);client.DefaultRequestHeaders.UserAgent.ParseAdd("AstatRadon-Status/1.0");}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
