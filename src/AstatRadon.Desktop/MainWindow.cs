@@ -115,6 +115,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock contextSession = new() { Foreground = Brush(UiTokens.AccentBright), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock pageHeading = new() { Foreground = Brush(UiTokens.TextSecondary), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
     private string page = "Обзор", channel = "general", roleFilter = "all";
+    private int renderGeneration;
     private long? replyId;
     private string? requestedProfile;
     private DispatcherQueueTimer? refreshTimer;
@@ -357,6 +358,7 @@ public sealed class MainWindow : Window
 
     private void RenderPage()
     {
+        var currentGeneration = Interlocked.Increment(ref renderGeneration);
         if (page != "Nexus") { nexusEventsCts?.Cancel(); nexusEventsCts?.Dispose(); nexusEventsCts = null; }
         pageHeading.Text = "ASTATRADON  /  " + page.ToUpperInvariant();
         accountIdentity.Content = "АККАУНТ  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  ВЛАДЕЛЕЦ" : "") + "  ▾");
@@ -414,9 +416,12 @@ public sealed class MainWindow : Window
             case "Plans": BuildPlans(); break;
             case "Support": if (RequireAccount()) _ = Run(BuildSupportAsync); break;
             case "GitHub": _ = Run(BuildGitHubAsync); break;
-            default: _ = Run(BuildOverviewAsync); break;
+            default: _ = Run(() => BuildOverviewAsync(currentGeneration)); break;
         }
     }
+
+    private bool IsCurrentOverviewRender(int generation) =>
+        generation == Volatile.Read(ref renderGeneration) && page == "Обзор";
 
     private bool RequireAccount()
     {
@@ -1533,10 +1538,11 @@ public sealed class MainWindow : Window
         UpdateConstellationAnimation(!vm.HasProfileAccount && !guestMode);
     }
 
-    private async Task BuildOverviewAsync()
+    private async Task BuildOverviewAsync(int generation)
     {
         var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         var visibleWidgets = await LoadOverviewWidgetsAsync(store);
+        if (!IsCurrentOverviewRender(generation)) return;
         Card($"Добро пожаловать{(string.IsNullOrWhiteSpace(vm.UserName) ? "" : ", " + vm.UserName)}", vm.HasProfileAccount
             ? $"{vm.ProfileRoleName} · подключение к серверному аккаунту активно. Локальные расследования остаются на этом устройстве."
             : "Войдите через ASTAT Gateway, чтобы открыть синхронизированные функции. Локальные инструменты и расследования доступны на этом устройстве.");
@@ -1556,6 +1562,7 @@ public sealed class MainWindow : Window
                 localNotes = await store.SearchNotesAsync();
             }
             catch { /* Local workspace widgets below show a clear unavailable state. */ }
+            if (!IsCurrentOverviewRender(generation)) return;
         }
         if (visibleWidgets.Contains("local-investigations"))
             Card("Локальные расследования", localNotes is null ? "Локальное хранилище сейчас недоступно." : localNotes.Count == 0 ? "Кейсов и заметок пока нет." : $"Локальных записей: {localNotes.Count}. Их содержимое не синхронизируется с сервером.");
@@ -1574,6 +1581,7 @@ public sealed class MainWindow : Window
                 favoriteTools = (await store.GetSettingAsync("arsenal:favorites") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(OverviewToolLabel).Where(label => label.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).ToList();
             }
             catch { /* Preserve the rest of the Overview if local preferences cannot be read. */ }
+            if (!IsCurrentOverviewRender(generation)) return;
             if (visibleWidgets.Contains("recent-tools"))
                 Card("Недавние инструменты", recentTools is null ? "Локальные настройки Arsenal сейчас недоступны." : recentTools.Count == 0 ? "История запусков пуста или отключена в настройках." : string.Join("\n", recentTools));
             if (visibleWidgets.Contains("favorite-tools"))
@@ -1584,7 +1592,12 @@ public sealed class MainWindow : Window
         {
             if (visibleWidgets.Contains("account")) Card("Аккаунт", "Подключите аккаунт через Gateway для сообщества, прогресса и уведомлений.");
             if (visibleWidgets.Contains("notifications")) Card("Уведомления о входах", "Войдите в аккаунт, чтобы просматривать уведомления безопасности.");
-            if (visibleWidgets.Contains("updates")) Card("Обновления", await GetOverviewUpdateSummaryAsync());
+            if (visibleWidgets.Contains("updates"))
+            {
+                var updateSummary = await GetOverviewUpdateSummaryAsync();
+                if (!IsCurrentOverviewRender(generation)) return;
+                Card("Обновления", updateSummary);
+            }
             if (visibleWidgets.Contains("api-status")) Card("Состояние API", status.Text);
             return;
         }
@@ -1592,6 +1605,7 @@ public sealed class MainWindow : Window
         if (visibleWidgets.Contains("rank") || visibleWidgets.Contains("achievements")) try
         {
             var progress = await api.GetProgressionAsync();
+            if (!IsCurrentOverviewRender(generation)) return;
             if (visibleWidgets.Contains("rank"))
             {
                 var total = Math.Max(1, progress.Xp + progress.XpToNextLevel);
@@ -1604,6 +1618,7 @@ public sealed class MainWindow : Window
         }
         catch (Exception ex)
         {
+            if (!IsCurrentOverviewRender(generation)) return;
             if (visibleWidgets.Contains("rank") || visibleWidgets.Contains("achievements"))
                 Card("Прогресс аккаунта", "Данные временно недоступны: " + Explain(ex));
         }
@@ -1611,16 +1626,19 @@ public sealed class MainWindow : Window
         if (visibleWidgets.Contains("news")) try
         {
             var news = (await api.GetNewsAsync()).Take(3).ToArray();
+            if (!IsCurrentOverviewRender(generation)) return;
             Card("Последние новости", news.Length == 0 ? "Опубликованных новостей пока нет." : string.Join("\n", news.Select(x => $"{x.Title} · {x.CreatedAt.ToLocalTime():d}")));
         }
-        catch { Card("Последние новости", "Новости временно недоступны."); }
+        catch { if (!IsCurrentOverviewRender(generation)) return; Card("Последние новости", "Новости временно недоступны."); }
         if (visibleWidgets.Contains("forum")) try
         {
             var topics = (await api.GetForumTopicsAsync()).Take(3).ToArray();
+            if (!IsCurrentOverviewRender(generation)) return;
             Card("Последние темы форума", topics.Length == 0 ? "Тем форума пока нет." : string.Join("\n", topics.Select(x => $"{x.Title} · {x.Replies} ответов")));
         }
-        catch { Card("Последние темы форума", "Форум временно недоступен."); }
+        catch { if (!IsCurrentOverviewRender(generation)) return; Card("Последние темы форума", "Форум временно недоступен."); }
         await RefreshLoginNotificationsAsync();
+        if (!IsCurrentOverviewRender(generation)) return;
         if (visibleWidgets.Contains("notifications"))
         {
             var summary = securityNotificationsEnabled
@@ -1629,7 +1647,12 @@ public sealed class MainWindow : Window
             Card("Уведомления о входах", summary);
             body.Children.Add(Button("Открыть историю входов", async () => await ShowLoginHistoryAsync()));
         }
-        if (visibleWidgets.Contains("updates")) Card("Обновления", await GetOverviewUpdateSummaryAsync());
+        if (visibleWidgets.Contains("updates"))
+        {
+            var updateSummary = await GetOverviewUpdateSummaryAsync();
+            if (!IsCurrentOverviewRender(generation)) return;
+            Card("Обновления", updateSummary);
+        }
         if (visibleWidgets.Contains("api-status")) Card("Состояние API", status.Text);
     }
 

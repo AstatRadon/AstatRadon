@@ -723,8 +723,13 @@ var guardedAsyncRoutes = new[]
     "BuildIntelligenceMapAsync", "BuildAcademyAsync", "BuildAchievementsAsync", "BuildReleasesAsync",
     "BuildRoadmapAsync", "BuildSystemStatusAsync", "BuildSupportAsync", "BuildGitHubAsync", "BuildOverviewAsync"
 };
-Check(guardedAsyncRoutes.All(builder => mainWindowSource.Contains($"_ = Run({builder});", StringComparison.Ordinal)),
+Check(guardedAsyncRoutes.All(builder => builder == "BuildOverviewAsync"
+        ? mainWindowSource.Contains("_ = Run(() => BuildOverviewAsync(currentGeneration));", StringComparison.Ordinal)
+        : mainWindowSource.Contains($"_ = Run({builder});", StringComparison.Ordinal)),
     "Async page builders route through the guarded UI error handler");
+Check(mainWindowSource.Contains("private bool IsCurrentOverviewRender(int generation)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (!IsCurrentOverviewRender(generation)) return;", StringComparison.Ordinal),
+    "Overview stops applying delayed results after navigation changes the rendered page");
 Check(mainWindowSource.Contains("Скачать и проверить пакет", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Отменить загрузку", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Открыть папку загрузок", StringComparison.Ordinal) &&
