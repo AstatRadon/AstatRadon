@@ -1576,3 +1576,8 @@
 
 - Полный Community API/PostgreSQL integration suite прошёл на изолированной loopback-базе. Добавлена проверка, что preflight с постороннего origin не получает CORS-разрешения, bearer-токены в cookies не аутентифицируют запрос и проба не меняет сессию.
 - Production не использовался; PostgreSQL и тестовый API после прогона остановлены. Это HTTP-проверка браузерной границы, не визуальная приёмка и не penetration test.
+# 2026-12-06 · Обновлённая связка кандидата Website/API/Desktop
+
+- Пересобран Website-кандидат из актуального maintained source после r43: `artifacts/candidates/AstatRadon-Website-0.5.0-r43-current-20261206-candidate.zip`, 148,557,194 байт, SHA-256 `E7FAF78D7CCE3342D2F3A81DFA28868038CD1E625352B474F171AFAAB90F9EAA`. Все 12 частей по-прежнему восстанавливают Desktop `support-priority-r1` (149,063,069 байт; SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`).
+- Пересобрана server preparation `artifacts/AstatRadon-Server-Release-0.5.0-r43-current-20261206-preparation.zip`, 158,483,360 байт, SHA-256 `F2B95C890E5E2E0A88763F86A6448ACAAC53CDE32940C926FA53B7E790A8DA10`. Связаны Desktop/Website архивы и API build `80C3C7CAA9CCAAB7AE1AF5A5B85C3EBD8534E0CA86DB8083B40307959ED61A4F`; 69 API и 72 Website hash/size-записей, `secretsIncluded=false`, PDB отсутствуют.
+- Обновлены release-досье и общий чек-лист. Это локальная связка кандидата; production и публичный download catalog не менялись, визуальная и прочие release-приёмки остаются открытыми.

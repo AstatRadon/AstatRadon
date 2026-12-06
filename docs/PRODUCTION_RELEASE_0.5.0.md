@@ -1,8 +1,8 @@
-## Paired candidate preparation support-priority-r1 · 2026-12-06
+## Paired candidate preparation r43-current-20261206 · 2026-12-06
 
-- Built Website r42 candidate `artifacts/candidates/AstatRadon-Website-0.5.0-r42-support-priority-candidate.zip` (148,557,194 bytes; SHA-256 `3AC40C697F3FF8C8196FF0B6DD5B727EE489FC45A47E590B976528A58365B762`). Its release manifest names the support-priority-r1 Desktop archive and its 12 download chunks reconstruct that exact 149,063,069-byte archive (SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`).
-- Built server preparation `artifacts/AstatRadon-Server-Release-0.5.0-support-priority-r1-preparation.zip` (158,483,028 bytes; SHA-256 `CCCC98B624CC47C0999370ED7B1A28293A88AE586A9B75A7C3E87DAE4EDD6939`). All 69 API and 72 Website payload entries match their SHA-256/size manifests; both archive bindings match; `secretsIncluded=false`; PDB count is zero.
-- Preparation uses the existing API support-priority-r1 archive and deployment guide. No production service or public release catalog was changed. The package is a candidate pending the remaining visual, security-recovery, and owner release gates.
+- Built Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-r43-current-20261206-candidate.zip` (148,557,194 bytes; SHA-256 `E7FAF78D7CCE3342D2F3A81DFA28868038CD1E625352B474F171AFAAB90F9EAA`) from the maintained current Website source. Its release manifest names the support-priority-r1 Desktop archive and all 12 download chunks reconstruct that exact 149,063,069-byte archive (SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`).
+- Built server preparation `artifacts/AstatRadon-Server-Release-0.5.0-r43-current-20261206-preparation.zip` (158,483,360 bytes; SHA-256 `F2B95C890E5E2E0A88763F86A6448ACAAC53CDE32940C926FA53B7E790A8DA10`). The manifest binds both archives and the API build (`80C3C7CAA9CCAAB7AE1AF5A5B85C3EBD8534E0CA86DB8083B40307959ED61A4F`), lists 69 API and 72 Website files, declares `secretsIncluded=false`, and the archive contains no PDB files.
+- This refresh corrects the former r42 Website candidate, which did not include the latest maintained Website source. Preparation remains local and undeployed; public catalog and production services were not changed. Visual, security-recovery, and owner release gates remain open.
 
 ## Desktop candidate support-priority-r1 · 2026-12-06
 
