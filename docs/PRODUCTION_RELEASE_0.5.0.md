@@ -334,3 +334,9 @@ The live Workspace login and logout flow was manually verified with the user-pro
 
 - Read-only check: API, Nginx, and PostgreSQL are active; API health is ready at build 80C3C7CAA9CCAAB7AE1AF5A5B85C3EBD8534E0CA86DB8083B40307959ED61A4F.
 - Root filesystem has 135,700,480 bytes free. The verified Desktop package and its download chunks require 149,063,046 bytes before staging/rollback overhead. The new candidate is therefore not safe to stage on this VPS without more space; production was left unchanged.
+
+## Verification pass · 2026-12-07
+
+- Complete Release solution build: 0 warnings, 0 errors. Website scripts: 24/24. Desktop Smoke and ServerChecks executables passed, including fail-closed behavior with no database.
+- NuGet vulnerability audit using the configured nuget.org source and transitive dependencies found no vulnerable packages in all eight solution projects.
+- The isolated Community/PostgreSQL end-to-end harness was not rerun in this environment because its local PostgreSQL tools, credentials file, and fixture data directory are absent. Visual acceptance remains deferred as requested; no screen/UI was used.
