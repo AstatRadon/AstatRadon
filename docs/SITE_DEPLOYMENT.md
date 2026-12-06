@@ -357,3 +357,10 @@ API можно остановить командой `systemctl disable --now as
 
 - Updated `test-arsenal-help.cjs` to assert that the Workspace script URL carries a cache-busting version, without pinning the test to a superseded release tag.
 - Re-ran the complete Website regression suite: all 19 scripts passed. This changes test brittleness only; live site assets remain unchanged.
+
+## Website keyboard focus visibility · 2026-12-06
+
+- Published `/srv/astatradon/releases/site-20261206-keyboard-focus-r1/root` using a hard-link clone of the prior active release and replaced only the two page entry points and two CSS files. The atomic `/srv/astatradon/current` switch is backed by `/srv/astatradon/current.rollback-keyboard-focus-r1`.
+- Root-only snapshot `/srv/astatradon/backups/site-keyboard-focus-r1-20261206` contains the previous target, four previous assets, and Nginx site config; `sha256sum -c SHA256SUMS` passed before switching. `nginx -t` passed; Nginx was not reloaded because configuration did not change.
+- HTTPS checks for home, Workspace, Control Center, both versioned CSS assets, release endpoints and API health returned HTTP 200; API health is `ready`. CSP and HSTS remain present. API binaries, database, release metadata and user records were unchanged.
+- Website keyboard focus update bundle is 15,492 bytes, SHA-256 `762D3BA4C9A1C3C65F26C15DD211863A61A95A793AFAC4CC2E2FD0F8AC80776D`. UI visual review was not possible because the screen-control service timed out during initialization.
