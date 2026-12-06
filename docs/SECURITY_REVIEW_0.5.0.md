@@ -15,9 +15,9 @@ Date: 2026-12-01. This records a source-level spot check, not a complete securit
 
 ## 2026-12-06 · Program route inventory and trusted-device denial
 
-- Extended the integration guard to map all 57 HTTP routes declared by `Program.cs` one-to-one to explicit authorization/public probes, in addition to the 68 `CommunityEndpoints.cs` routes. Added runtime anonymous 401 probes for `/auth/device/challenge` and `/auth/device/login` using empty JSON requests.
+- Extended the integration guard to map all 67 method/path combinations declared in `Program.cs` one-to-one to explicit authorization/public probes, in addition to the 68 `CommunityEndpoints.cs` routes. `MapMethods` declarations are expanded per HTTP verb (including GET/POST variants for DNS, RIPE, RDAP, and certificate lookups). Added runtime anonymous 401 probes for `/auth/device/challenge` and `/auth/device/login` using empty JSON requests.
 - The complete isolated API/PostgreSQL suite passed after the change: both route inventories matched exactly, both trusted-device probes returned 401, and the remaining integration cases completed successfully. Test services were loopback-only and stopped afterward; production was not used.
-- The one-to-one inventory proves every declared route has a corresponding classified probe. It does not prove exhaustive authenticated permission, ownership, or object-level behavior for all 125 routes; the overall security review remains targeted and incomplete.
+- The one-to-one inventory proves every method/path route declared in those two endpoint source files has a corresponding classified probe. It does not prove exhaustive authenticated permission, ownership, or object-level behavior for all 135 mapped routes; the overall security review remains targeted and incomplete.
 
 ## 2026-12-05 · Email lifecycle integration coverage
 

@@ -481,6 +481,16 @@ $probe$;
     $programProbes=[System.Collections.Generic.List[object]]::new()
     foreach($probe in $communityProbes){$programProbes.Add($probe)}
     $programOtherRoutes=@(
+        @{method='Get';route='intel/dns'},
+        @{method='Post';route='intel/dns'},
+        @{method='Get';route='intel/ripe/ip'},
+        @{method='Post';route='intel/ripe/ip'},
+        @{method='Get';route='intel/ripe/asn'},
+        @{method='Post';route='intel/ripe/asn'},
+        @{method='Get';route='intel/rdap/domain'},
+        @{method='Post';route='intel/rdap/domain'},
+        @{method='Get';route='intel/certificates'},
+        @{method='Post';route='intel/certificates'},
         @{method='Get';route='intel/providers'},
         @{method='Post';route='intel/threatfox'},
         @{method='Post';route='intel/urlhaus'},
@@ -505,10 +515,14 @@ $probe$;
     )
     foreach($route in $programOtherRoutes){$programProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
     $programSource=Get-Content -Raw (Join-Path $root 'src/AstatRadon.Server/Program.cs')
-    $programDeclarations=[regex]::Matches($programSource,'app\.Map(Get|Post|Put|Patch|Delete)\("([^\"]+)"')
+    $programDeclarations=[System.Collections.Generic.List[object]]::new()
+    foreach($match in [regex]::Matches($programSource,'app\.Map(Get|Post|Put|Patch|Delete)\("([^\"]+)"')){$programDeclarations.Add([pscustomobject]@{Method=$match.Groups[1].Value;Template=$match.Groups[2].Value})}
+    foreach($match in [regex]::Matches($programSource,'app\.MapMethods\("([^\"]+)"\s*,\s*\[([^\]]+)\]')){
+        foreach($method in [regex]::Matches($match.Groups[2].Value,'"(GET|POST|PUT|PATCH|DELETE)"')){$programDeclarations.Add([pscustomobject]@{Method=$method.Groups[1].Value.Substring(0,1)+$method.Groups[1].Value.Substring(1).ToLowerInvariant();Template=$match.Groups[1].Value})}
+    }
     foreach($declaration in $programDeclarations){
         $parts=[System.Collections.Generic.List[string]]::new()
-        foreach($part in $declaration.Groups[2].Value.Trim('/').Split('/')){
+        foreach($part in $declaration.Template.Trim('/').Split('/')){
             if($part -match '^\{[^}:]+:long\}$'){$parts.Add('\d+')}
             elseif($part -match '^\{[^}:]+:guid\}$'){$parts.Add('[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')}
             elseif($part -match '^\{[^}]+\}$'){$parts.Add('[^/]+')}
@@ -517,14 +531,14 @@ $probe$;
         $pattern='^/'+($parts -join '/')+'$'
         $matchingProbeIndexes=[System.Collections.Generic.List[int]]::new()
         for($index=0;$index -lt $programProbes.Count;$index++){
-            if($programProbes[$index].Method -ieq $declaration.Groups[1].Value -and $programProbes[$index].Path -match $pattern){$matchingProbeIndexes.Add($index)}
+            if($programProbes[$index].Method -ieq $declaration.Method -and $programProbes[$index].Path -match $pattern){$matchingProbeIndexes.Add($index)}
         }
-        if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Groups[1].Value) $($declaration.Groups[2].Value) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
+        if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 57){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 67){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
-    Write-Output "PASS all $($programDeclarations.Count) Program.cs endpoints have exactly one explicit auth, private-account, admin, or public classification"
+    Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'
     $oversizedHandler=[System.Net.Http.HttpClientHandler]::new()
     $oversizedHandler.ServerCertificateCustomValidationCallback=[System.Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
