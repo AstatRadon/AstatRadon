@@ -4743,8 +4743,10 @@ try {
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(7),
             MinHeight = 36,
-            Padding = new Thickness(12, 8, 12, 8)
+            Padding = new Thickness(12, 8, 12, 8),
+            UseSystemFocusVisuals = true
         };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, text);
         b.PointerEntered += (_, _) => b.Background = Brush("#252833");
         b.PointerExited += (_, _) => b.Background = Brush(UiTokens.SurfaceRaised);
         b.Click += (_, _) => action();
