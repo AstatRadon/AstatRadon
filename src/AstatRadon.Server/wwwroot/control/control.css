@@ -31,3 +31,9 @@
   html{scroll-behavior:auto!important}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+.login-card :focus-visible,
+.shell :focus-visible {
+  outline: 2px solid #ff7849;
+  outline-offset: 3px;
+}
