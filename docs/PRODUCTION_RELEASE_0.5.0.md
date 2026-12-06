@@ -254,3 +254,11 @@ This is a candidate pair, not a production release. The active Website download 
 
 - Read-only checks returned HTTP 200 for `/`, `/control/`, `/workspace/`, `/api/health`, `/api/releases`, and `/download/release.json`; API health reported `ready`.
 - The live API catalog and Website manifest still advertise Beta 0.5.0 r10e (Desktop archive 149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). Local r30 remains a different candidate; no production release metadata or files were changed.
+
+## Current release-state correction · 2026-12-06
+
+A fresh HTTPS read of `/api/releases` and `/download/release.json` confirms the live catalog and package manifest are synchronized on Beta `0.5.0` r10e: 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. The historical `0.4.83` catalog record remains. Earlier statements in this dossier about those two live records disagreeing describe an older state and are superseded by the catalog reconciliation and this check.
+
+The active Website is `/srv/astatradon/releases/site-20261206-keyboard-focus-r1/root`; the API remains `/opt/astatradon/releases/api-20261205-device-revoke`. The VPS root filesystem currently has 85,643,264 bytes available, less than the 149,051,601-byte local r31 Desktop archive, so this candidate must not be staged or published without additional capacity. The five specifically approved staging paths were confirmed absent; no other production data or files were deleted.
+
+Release acceptance remains incomplete. Independent recovery of the production TOTP encryption key outside its originating Windows profile, TPM-backed key validation, broad authenticated UI and authorization review, multi-DPI visual acceptance, and paired release verification are still open. No release metadata, API binaries, database, or user account data were changed by this read-only recheck.
