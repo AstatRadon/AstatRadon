@@ -435,6 +435,15 @@ $probe$;
         Assert-Status $response 401 "Private account route requires an active session: $($route.method) $($route.route)"
     }
     Write-Output "PASS all $($accountRoutes.Count) private account routes require an active session"
+    $deviceAuthRoutes=@(
+        @{method='Post';route='auth/device/challenge';body='{}'},
+        @{method='Post';route='auth/device/login';body='{}'}
+    )
+    foreach($route in $deviceAuthRoutes){
+        $response=Invoke-WebRequest ($base+$route.route) -Method $route.method -SkipCertificateCheck -ContentType 'application/json' -Body $route.body -SkipHttpErrorCheck
+        Assert-Status $response 401 "Trusted-device endpoint rejects an unauthenticated request: $($route.route)"
+    }
+    Write-Output "PASS all $($deviceAuthRoutes.Count) trusted-device authentication routes reject malformed unauthenticated requests"
     foreach($route in $communityAuthRoutes){
         $request=@{Uri=($base+$route.route);Method=$route.method;SkipCertificateCheck=$true;SkipHttpErrorCheck=$true}
         if($route.ContainsKey('body')){$request.ContentType='application/json';$request.Body=$route.body}
@@ -446,6 +455,7 @@ $probe$;
     foreach($route in $adminReadRoutes){$communityProbes.Add([pscustomobject]@{Method='Get';Path='/'+(($route -split '\?',2)[0].Trim('/'))})}
     foreach($route in $adminWriteRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
     foreach($route in $accountRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
+    foreach($route in $deviceAuthRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
     foreach($route in $communityAuthRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
     foreach($route in $communityPublicRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
     $communitySource=Get-Content -Raw (Join-Path $root 'src/AstatRadon.Server/CommunityEndpoints.cs')
@@ -468,6 +478,53 @@ $probe$;
     }
     if($communityDeclarations.Count -ne 68){throw "Community endpoint inventory changed to $($communityDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
     Write-Output "PASS all $($communityDeclarations.Count) Community endpoints have exactly one explicit auth, private-account, admin, or public classification"
+    $programProbes=[System.Collections.Generic.List[object]]::new()
+    foreach($probe in $communityProbes){$programProbes.Add($probe)}
+    $programOtherRoutes=@(
+        @{method='Get';route='intel/providers'},
+        @{method='Post';route='intel/threatfox'},
+        @{method='Post';route='intel/urlhaus'},
+        @{method='Post';route='intel/registration-country'},
+        @{method='Get';route='intel/cve'},
+        @{method='Get';route='intel/kev'},
+        @{method='Get';route='health'},
+        @{method='Get';route='api/health'},
+        @{method='Get';route='status/health'},
+        @{method='Get';route='status/health/history'},
+        @{method='Post';route='auth/register'},
+        @{method='Get';route='confirm'},
+        @{method='Get';route='confirm.js'},
+        @{method='Post';route='auth/confirm'},
+        @{method='Post';route='auth/resend'},
+        @{method='Post';route='auth/forgot'},
+        @{method='Post';route='auth/login'},
+        @{method='Post';route='auth/refresh'},
+        @{method='Post';route='auth/logout'},
+        @{method='Post';route='auth/reset'},
+        @{method='Get';route='platform/settings'}
+    )
+    foreach($route in $programOtherRoutes){$programProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
+    $programSource=Get-Content -Raw (Join-Path $root 'src/AstatRadon.Server/Program.cs')
+    $programDeclarations=[regex]::Matches($programSource,'app\.Map(Get|Post|Put|Patch|Delete)\("([^\"]+)"')
+    foreach($declaration in $programDeclarations){
+        $parts=[System.Collections.Generic.List[string]]::new()
+        foreach($part in $declaration.Groups[2].Value.Trim('/').Split('/')){
+            if($part -match '^\{[^}:]+:long\}$'){$parts.Add('\d+')}
+            elseif($part -match '^\{[^}:]+:guid\}$'){$parts.Add('[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')}
+            elseif($part -match '^\{[^}]+\}$'){$parts.Add('[^/]+')}
+            else{$parts.Add([regex]::Escape($part))}
+        }
+        $pattern='^/'+($parts -join '/')+'$'
+        $matchingProbeIndexes=[System.Collections.Generic.List[int]]::new()
+        for($index=0;$index -lt $programProbes.Count;$index++){
+            if($programProbes[$index].Method -ieq $declaration.Groups[1].Value -and $programProbes[$index].Path -match $pattern){$matchingProbeIndexes.Add($index)}
+        }
+        if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Groups[1].Value) $($declaration.Groups[2].Value) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
+        $programProbes.RemoveAt($matchingProbeIndexes[0])
+    }
+    if($programDeclarations.Count -ne 57){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
+    Write-Output "PASS all $($programDeclarations.Count) Program.cs endpoints have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'
     $oversizedHandler=[System.Net.Http.HttpClientHandler]::new()
     $oversizedHandler.ServerCertificateCustomValidationCallback=[System.Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
