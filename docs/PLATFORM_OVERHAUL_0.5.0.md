@@ -1140,3 +1140,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Implemented the two Workspace tools that were listed as Ready without actions: local URL-component encode/decode and local IOC candidate extraction. Input is capped at 1 MiB; IOC Lookup clearly states that it performs no reputation query. The 34 Ready catalog entries now map to real actions.
 - Added executable regression coverage for encoding/decoding, input bounds, IOC type extraction, Workspace/API source parity, and handler availability. All 23 Website regression scripts passed. Full Release solution build had zero warnings/errors; ServerChecks and Desktop Smoke passed.
 - Website candidate SHA-256 `6882AB1801B627173B16CFD457EE96E39767390E0BD5A2F7D8D6629F5E82F09D`; the deployed Workspace JS hash is `EDA348432E23F758248C0DF7A55C6C9DA575B4B7F18BD956E369A85E27F21AED`. The Workspace-only update is live; API, database, and Desktop package were unchanged. GUI review remains open.
+
+## Workspace Russian catalog labels r43 · 2026-12-06
+
+- Localized the display names for all eight Workspace categories and 51 catalog tools while retaining their stable internal identifiers. Search accepts both localized and canonical names; action dispatch and deep links are unchanged.
+- All 23 Website regression scripts passed, including action coverage, credential clearing, source parity, and Russian label assertions. JavaScript syntax validation passed. Production Website r43 is active with an r42 rollback target; served asset SHA-256 matches the local source and API health remains `ready`.
+- This update changed static Website assets only. It did not change the API binary, PostgreSQL, account data, downloadable release metadata, or Desktop package. GUI acceptance remains pending until screen use resumes.

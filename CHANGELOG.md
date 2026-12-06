@@ -1542,3 +1542,9 @@
 - Все 34 инструмента со статусом Ready имеют реальное действие. Полный набор из 23 Website regression checks прошёл; `node --check` прошёл для canonical и API-served Workspace JS; Release solution build завершился с 0 предупреждений и 0 ошибок, ServerChecks и Desktop Smoke прошли.
 - Website candidate `artifacts/AstatRadon-Website-0.5.0-r41-workspace-tools-candidate.zip`, SHA-256 `6882AB1801B627173B16CFD457EE96E39767390E0BD5A2F7D8D6629F5E82F09D`; он остаётся привязан к API-listed Desktop Beta r10e и его манифесту.
 - Опубликованы только Workspace HTML/JS: активный root `/srv/astatradon/releases/site-20261206-0.5.0-r42-workspace-tools-r1/root`; root-only backup `/srv/astatradon/backups/site-r42-workspace-tools-20261206`. Live Workspace и JS вернули 200, SHA-256 JS совпал с кандидатом, API health — `ready`; HSTS/CSP присутствуют. API и PostgreSQL не менялись; GUI acceptance отложен.
+# 2026-12-06 · Русские подписи каталога Workspace · r43
+
+- В веб Workspace локализованы подписи всех восьми категорий и 51 названия инструмента. Стабильные английские внутренние ключи сохранены для запуска, подсказок и глубоких ссылок; поиск принимает русские и английские названия.
+- Зеркало Workspace в API совпадает с каноническими файлами сайта. Все 23 веб-регрессионных теста прошли.
+- Публикация: `site-20261206-0.5.0-r43-russian-workspace-r1`; снимок прежних файлов с проверенной SHA-256 ведомостью: `/srv/astatradon/backups/site-r43-russian-workspace-20261206`; откат: `site-20261206-0.5.0-r42-workspace-tools-r1`.
+- Live `/workspace/` и версия скрипта вернули HTTP 200; SHA-256 скрипта совпадает с исходником; API health — `ready`; HSTS/CSP присутствуют. API, база данных, каталог выпусков и пользовательские данные не менялись.

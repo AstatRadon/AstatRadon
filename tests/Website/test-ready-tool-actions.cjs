@@ -23,6 +23,19 @@ const catalog = workspace.slice(catalogStart, catalogEnd);
 const readyTools = [...catalog.matchAll(/\['([^']+)','[^']*','Ready'\]/g)].map((match) => match[1]);
 assert.ok(readyTools.length > 0, 'Workspace should expose implemented tools');
 assert.equal(new Set(readyTools).size, readyTools.length, 'Tool names should be unique within the catalog');
+const allCatalogTools = [...catalog.matchAll(/\['([^']+)','[^']*','(?:Ready|API Required|Coming Soon)'\]/g)].map((match) => match[1]);
+const toolLabelsBody = workspace.match(/const toolLabels=\{([^}]*)\}/)?.[1];
+assert.ok(toolLabelsBody, 'Workspace tool display labels should be defined');
+const toolLabels = new Set([...toolLabelsBody.matchAll(/'([^']+)':/g)].map((match) => match[1]));
+const missingRussianToolLabels = [...new Set(allCatalogTools)].filter((name) => !toolLabels.has(name));
+assert.deepEqual(missingRussianToolLabels, [], 'Every catalog tool should have a Russian display label while retaining its stable key');
+const categoryLabels = workspace.match(/const categoryLabels=\{([^}]*)\}/)?.[1];
+assert.ok(categoryLabels, 'Workspace category display labels should be defined');
+for (const category of ['OSINT', 'Investigation', 'Network', 'Web Security', 'Forensics', 'Threat Intelligence', 'Utilities', 'System Security']) {
+  const key = category.includes(' ') ? `'${category}':` : `${category}:`;
+  assert.ok(categoryLabels.includes(key), `${category} should retain its internal category key`);
+}
+assert.match(workspace, /const displayTool=name=>toolLabels\[name\]\|\|name/);
 
 const implementationSet = workspace.match(/const implementedWorkspaceTools=new Set\(\[([^\]]*)\]\)/)?.[1];
 assert.ok(implementationSet, 'Workspace must keep an explicit set of tools with real actions');
@@ -66,6 +79,6 @@ const iocs = JSON.parse(JSON.stringify(helpers.extractLocalIocs(
 )));
 assert.deepEqual(iocs.map(({ type }) => type), ['domain', 'ip', 'hash', 'url']);
 assert.throws(() => helpers.extractLocalIocs('x'.repeat(1048577)), /1 МиБ/);
-assert.match(html, /workspace\.js\?v=[^"']+/, 'Workspace script URL should be versioned for browser cache refresh');
+assert.match(html, /workspace\.js\?v=20261206-russian-catalog-r1/, 'Workspace script URL should be versioned for browser cache refresh');
 
 console.log(`PASS ${readyTools.length} canonical Ready entries, ${implementedTools.size} real actions, Website/API source parity`);
