@@ -1131,6 +1131,6 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 ## Production Website candidate r40 · 2026-12-06
 
-- The static Website r40 candidate and its 12 Desktop download chunks are live at `astatradon.online`. The immutable active site root is `/srv/astatradon/releases/site-20261206-0.5.0-r40-logout-gateway-r1/root`; the preceding r33 root and a root-only verified backup remain available for rollback.
-- Verification passed for all 72 Website file hashes, Nginx syntax, homepage/API health, manifest, every download chunk, HSTS, and CSP. No API binary, database, or account data changed.
+- Website pages from candidate r40 are live at `astatradon.online`. The active root is `/srv/astatradon/releases/site-20261206-0.5.0-r41-release-catalog-align-r1/root`; it retains the r40 pages while its static download manifest/chunks remain aligned with the API-listed Beta r10e package. The r40 root and prior r33 root remain intact.
+- Verification passed for all 72 r40 Website file hashes before catalog alignment, the 13 restored release-file hashes, Nginx syntax, homepage/API health, exact manifest/catalog size and SHA-256 agreement, and every download chunk. No API binary, database, or account data changed.
 - Desktop r40 still awaits GUI acceptance when screen use is authorized. This production Website update does not close the overall platform acceptance gates.

@@ -407,3 +407,9 @@ API можно остановить командой `systemctl disable --now as
 - Root-only snapshot `/srv/astatradon/backups/site-r40-logout-gateway-20261206T195615Z` holds the prior active-site SHA-256 manifest and Nginx configuration snapshot. All 72 candidate site files passed `sha256sum -c`; the 15 uploaded delta files also matched their local hashes before assembly. `nginx -t` passed before and after the atomic symlink switch.
 - Live checks: homepage HTTP 200; `/api/health` reports `ready`; `/download/release.json` reports 0.5.0 and Desktop r40 SHA-256 `ADCECCE5A635EAE362245680A6C3E88569016EABDA82FE8648170572711B47AD`; all 12 advertised chunks return HTTP 200 with expected Content-Length. HSTS and CSP remain present.
 - This deploy updates static Website assets/download files only. API binaries, PostgreSQL, account data, Nginx configuration, and the API's independent `/api/releases` catalog were not changed. GUI acceptance remains pending until the user returns and authorizes screen use.
+
+## Release catalog alignment r41 · 2026-12-06
+
+- Active root is `/srv/astatradon/releases/site-20261206-0.5.0-r41-release-catalog-align-r1/root`. It retains the r40 Website pages while restoring `download/release.json` and all 12 download parts to the API-listed Beta r10e package. The r40 root remains intact; no API/DB changes were made.
+- Before switching, root-only snapshot `/srv/astatradon/backups/site-r41-release-catalog-20261206` captured the 13 replaced r40 download files and their SHA-256 manifest. The restored files passed SHA-256 verification against the immutable prior site; all 72 files remain present. `nginx -t` passed before the atomic symlink switch.
+- Live checks confirm homepage 200, API health `ready`, and exact static-manifest/API-catalog agreement on version, archive size, and SHA-256. All 12 chunks return 200 with expected Content-Length. GUI acceptance remains pending.
