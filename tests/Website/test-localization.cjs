@@ -75,6 +75,14 @@ assert.equal(window.astatLocale, 'ru-RU');
 assert.equal(window.astatText('OSINT Fundamentals'), 'Основы OSINT');
 assert.equal(window.astatText('Authentication Log: Source Address'), 'Журнал аутентификации: адрес источника');
 assert.equal(window.astatText('Easy'), 'Простой');
+for (const [sourceText, russian] of Object.entries({
+  'Сводка на основе текущих данных backend.': 'Сводка по актуальным данным сервера.',
+  'Поиск по ASTAT ID, UUID, username или email.': 'Поиск по ASTAT ID, UUID, имени пользователя или адресу электронной почты.',
+  'Каталог ролей и права проверяет backend. Owner protected.': 'Каталог ролей и разрешения проверяет сервер. Права владельца защищены.',
+  'Публикации отображаются на странице System Status. Записи и разрешение инцидентов попадут в Audit Logs.': 'Публикации отображаются на странице состояния системы. Записи и разрешение инцидентов попадут в журнал аудита.',
+  'Введите UUID из Users.': 'Введите UUID из списка пользователей.',
+  'Публичный Status': 'Публичная страница состояния'
+})) assert.equal(window.astatText(sourceText), russian, `Control Center copy ${sourceText} should be localized`);
 assert.equal(document.title, 'Центр управления ASTAT');
 const dynamicText = { nodeType: 3, nodeValue: 'Users', parentElement: { tagName: 'H2' } };
 observeMutations([{ type: 'childList', addedNodes: [dynamicText] }]);
@@ -146,7 +154,7 @@ assert.match(controlClient, /category=displaySupportLabel\(ticket\.category\)/,
 assert.match(controlClient, /element\('option','',displaySupportLabel\(v\)\);o\.value=v/,
   'support status and priority labels are localized without changing API values');
 const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
-assert.match(controlHtml, /ru-RU\.js\?v=20261205-api-errors-r1/, 'shared locale update has a fresh cache key');
+assert.match(controlHtml, /ru-RU\.js\?v=20261206-control-copy-r1/, 'Control Center copy update has a fresh cache key');
 assert.match(controlHtml, /control\.js\?v=20261206-role-capabilities-r2/, 'Control Center script update has a fresh cache key');
 const apiRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot');
 for (const relativePath of ['control/control.js', 'control/index.html', 'workspace/workspace.js', 'workspace/index.html', 'localization/ru-RU.js']) {

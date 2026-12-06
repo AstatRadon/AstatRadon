@@ -1,3 +1,10 @@
+## 2026-12-06 · Русская локализация Control Center · 0.5.0 overhaul
+
+- Переведены оставшиеся смешанные русско-английские подписи и пояснения в Control Center. Термины API, UUID, PostgreSQL и SHA-256, а также программные ключи сохранены.
+- Словарь локализации синхронизирован с API static bundle; обновлён ключ кеша страницы Control Center.
+- Опубликована отдельная immutable site release `site-20261206-control-copy-r1`; предыдущая версия сохранена для отката. Каталог API и публичный манифест загрузки не менялись.
+- Все 21 Website regression checks прошли; главная, Control Center, Workspace, словарь и API health вернули HTTP 200/`ready`.
+
 ## 2026-12-06 · Academy progress lookup visibility · 0.5.0 overhaul
 
 - AcademyManager and Instructor can manage the Academy catalog but do not see the Owner-only cross-account progress lookup. The server still rejects that route with 403; the client cache key was advanced to r2.
