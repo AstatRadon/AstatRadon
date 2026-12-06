@@ -362,13 +362,14 @@ internal sealed partial class Startup
     {
         string email = loginEmail.Text.Trim();
         string password = loginPassword.Text;
+        string totp = loginTotp.Text.Trim();
         SetGatewayMessage("Проверяю аккаунт…", false);
         try
         {
             var authenticated = await Task.Run(async () =>
             {
                 AccountClient account = await CreateAccountClientAsync();
-                await account.LoginAsync(new LoginRequest(email, password, TotpCode: loginTotp.Text.Trim()));
+                await account.LoginAsync(new LoginRequest(email, password, TotpCode: totp));
                 var result = await account.ProfileAsync();
                 if (!result.EmailConfirmed) throw new InvalidOperationException("Сначала подтвердите адрес по ссылке из письма.");
                 return (Profile: result, Session: account.Session);

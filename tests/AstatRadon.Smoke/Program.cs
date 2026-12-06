@@ -455,6 +455,11 @@ Check(launcherGatewaySource.Contains("string email = loginPage.Visible ? loginEm
 Check(launcherGatewaySource.Contains("input.AccessibleName = label;", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("input.AccessibleDescription = secret ?", StringComparison.Ordinal),
     "Gateway fields expose their labels and secure-input role to assistive technology");
+var gatewayTotpCapture = launcherGatewaySource.IndexOf("string totp = loginTotp.Text.Trim();", StringComparison.Ordinal);
+var gatewayLoginTask = launcherGatewaySource.IndexOf("var authenticated = await Task.Run", StringComparison.Ordinal);
+Check(gatewayTotpCapture >= 0 && gatewayTotpCapture < gatewayLoginTask &&
+      launcherGatewaySource.Contains("TotpCode: totp", StringComparison.Ordinal),
+    "Gateway captures TOTP on the UI thread before starting background login work");
 Check(launcherGatewaySource.Contains("if (!ShouldRetainLoginPasswordForRetry(ex)) loginPassword.Clear();", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("loginTotp.Clear();", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("private static bool ShouldRetainLoginPasswordForRetry(Exception exception)", StringComparison.Ordinal) &&

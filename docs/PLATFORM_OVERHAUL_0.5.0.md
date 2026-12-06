@@ -1,3 +1,10 @@
+# 2026-12-06 · Desktop/Website candidate r39 · capture TOTP before background login
+
+- Gateway now reads the TOTP control on the UI thread before entering Task.Run, so background login work no longer accesses a WinForms control. Release Smoke build and the full Smoke suite passed; Startup --inspect passed.
+- Desktop x64 r39: artifacts/AstatRadon-0.5.0-overhaul-20261206-r39-gateway-threadsafe-win-x64.zip · 149062679 bytes · SHA-256 2C416ACC107141CD71EE03907516422B31459010BD6D8D8CC76AAC27F52EB848.
+- Website candidate r39: artifacts/AstatRadon-Website-0.5.0-r39-gateway-threadsafe-candidate.zip · SHA-256 8F9B6E7BE33209F681F364C55D9CCD3AD82AE77D67E10448174858363E9EFB47.
+- Linux server preparation r41: artifacts/AstatRadon-Server-Release-0.5.0-r41-gateway-threadsafe-preparation.zip · 208406262 bytes · SHA-256 B52346D0E83A2B3A77F9D25196233EC3F05882E6888C63D20DBEEFF5B1ACE08A. Verified all 468 API/Website hashes, the 12 Desktop chunks, and both archive bindings; secretsIncluded=false.
+- Production was not changed. Screen-based acceptance remains deferred.
 # 2026-12-06 · Desktop/Website candidate r38 · accessible Gateway fields
 
 - Gateway inputs now expose an accessible name from their visible label and a protected-field description for passwords, improving screen-reader announcements.
@@ -471,7 +478,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Support owners can reopen resolved or closed tickets through an authenticated, owner-scoped API transition; Support staff are notified. Website and Desktop expose the control only to the ticket owner, and Desktop staff assignment/status controls follow `ManageSupport`. Database-backed integration coverage checks owner isolation and the Open transition; current build/runtime result is recorded in the changelog after verification.
 - [x] Owners can rate resolved/closed Support tickets from 1–5 in Website and Desktop. The additive nullable migration is range-constrained; API requests enforce login, ownership, and completed status, and allow rating updates. Full isolated integration verifies anonymous denial, open-status conflict, foreign-owner 404, range rejection, and persistence.
 - [x] Run requested smoke/integration checks on isolated data only; inspect build warnings and fix regressions. Full Release rebuild is warning-free; ServerChecks, Desktop Smoke, RDAP isolation probes, and the full Community API/PostgreSQL suite pass. Integration now covers expired access and refresh credentials as well as rotation/replay.
-- [ ] Prepare and accept the current versioned Website, API, and Desktop candidates, hashes, changelog, upgrade/rollback notes, and install path only after acceptance criteria pass. Desktop r38, Website r38, and server preparation r40 hashes/manifests are verified and recorded at the top of this document; acceptance and production release gates remain open.
+- [ ] Prepare and accept the current versioned Website, API, and Desktop candidates, hashes, changelog, upgrade/rollback notes, and install path only after acceptance criteria pass. Desktop r39, Website r39, and server preparation r41 hashes/manifests are verified and recorded at the top of this document; acceptance and production release gates remain open.
 - [x] Published the narrowly scoped public-site demo-script fix after creating and verifying the required root-only recovery snapshot. The 0.5.0 Desktop/API rollout and irreversible server/database actions remain separately gated.
 
 ## Candidate package checkpoint · 2026-12-01

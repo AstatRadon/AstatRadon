@@ -1,3 +1,10 @@
+# 2026-12-06 · Потокобезопасное чтение кода TOTP · кандидат r39
+
+- Код TOTP теперь считывается из поля Gateway в UI-потоке до Task.Run; фоновая задача больше не обращается к WinForms-контролу. Release Smoke build и полный Smoke прошли, Startup --inspect прошёл.
+- Desktop x64 r39: artifacts/AstatRadon-0.5.0-overhaul-20261206-r39-gateway-threadsafe-win-x64.zip · 149062679 байт · SHA-256 2C416ACC107141CD71EE03907516422B31459010BD6D8D8CC76AAC27F52EB848.
+- Website кандидат r39: artifacts/AstatRadon-Website-0.5.0-r39-gateway-threadsafe-candidate.zip · SHA-256 8F9B6E7BE33209F681F364C55D9CCD3AD82AE77D67E10448174858363E9EFB47.
+- Linux server preparation r41: artifacts/AstatRadon-Server-Release-0.5.0-r41-gateway-threadsafe-preparation.zip · 208406262 байт · SHA-256 B52346D0E83A2B3A77F9D25196233EC3F05882E6888C63D20DBEEFF5B1ACE08A. Все 468 API/Website хешей, 12 частей Desktop и обе архивные привязки проверены; secretsIncluded=false.
+- Production не менялся. Экранный acceptance отложен.
 # 2026-12-06 · Доступные подписи полей ASTAT Gateway · кандидат r38
 
 - Поля Gateway получили AccessibleName по видимой подписи и AccessibleDescription для защищённых полей пароля. Это улучшает объявление полей средствами экранного доступа.
