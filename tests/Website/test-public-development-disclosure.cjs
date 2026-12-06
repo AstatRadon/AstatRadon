@@ -3,17 +3,26 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '../..');
-const publicTextFiles = [
-  'CHANGELOG.md',
-  'README.md',
-  'sites/astatradon/src/index.html',
-  'src/AstatRadon.Desktop/MainWindow.cs'
-];
-const developmentDisclosure = /AI-generated|ChatGPT|OpenAI|Codex|Claude|Aider|recovery build|recovered version|recovered code|decompil|PDB\s*(?:и|and)\s*XBF|восстановленных сервисов|восстановленного[^\n]*кода/i;
+const publicTextFiles = ['CHANGELOG.md', 'README.md'];
+const textExtensions = new Set(['.html', '.js', '.css', '.json', '.md', '.cs', '.xaml', '.resw', '.xml']);
+
+function collectTextFiles(relativeDirectory) {
+  const absoluteDirectory = path.join(root, relativeDirectory);
+  for (const entry of fs.readdirSync(absoluteDirectory, { withFileTypes: true })) {
+    const relativePath = path.join(relativeDirectory, entry.name);
+    if (entry.isDirectory()) collectTextFiles(relativePath);
+    else if (entry.isFile() && textExtensions.has(path.extname(entry.name).toLowerCase())) publicTextFiles.push(relativePath);
+  }
+}
+
+collectTextFiles('sites/astatradon/src');
+collectTextFiles('src/AstatRadon.Desktop');
+
+const developmentDisclosure = /AI-generated|ChatGPT|OpenAI|Codex|Claude|Aider|recovery build|recovered version|recovered code|decompil|source reconstruction|reconstruction of (?:the )?(?:WinUI|Desktop) source|ожидают восстановления исходников|восстановления исходников WinUI|PDB\s*(?:и|and)\s*XBF|восстановленных сервисов|восстановленного[^\n]*кода/i;
 
 for (const relativePath of publicTextFiles) {
   const contents = fs.readFileSync(path.join(root, relativePath), 'utf8');
   assert.doesNotMatch(contents, developmentDisclosure, `${relativePath} must not expose internal development or recovery history`);
 }
 
-console.log(`PASS ${publicTextFiles.length} public text sources exclude internal development and recovery disclosures`);
+console.log(`PASS ${publicTextFiles.length} public text sources across Website and Desktop exclude internal development and recovery disclosures`);

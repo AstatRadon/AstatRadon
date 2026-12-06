@@ -853,4 +853,10 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 ## Public release-note copy audit · 2026-12-06
 
-- A repository-wide user-facing copy search found one stale historical `CHANGELOG.md` bullet exposing internal Desktop source-reconstruction status. Replaced it with the user-facing Gateway capabilities while retaining the historical feature milestone. Follow-up searches are limited to public README, CHANGELOG, Desktop UI, and Website assets; internal recovery and provenance records remain untouched.
+- A repository-wide user-facing copy search found one stale historical `CHANGELOG.md` bullet exposing internal Desktop source-reconstruction status. Replaced it with the user-facing Gateway capabilities while retaining the historical feature milestone. Expanded `tests/Website/test-public-development-disclosure.cjs` from four fixed sources to recursively inspect text assets in the complete Website source tree and Desktop source tree. The check passes across 107 files; internal recovery and provenance records remain untouched.
+
+## Production capacity recheck · 2026-12-06
+
+- Fingerprint-pinned, read-only SSH verified `/` has 96,624,640 bytes free; API, Nginx, and PostgreSQL are active. Nginx serves `/srv/astatradon/current`, currently pointing to `site-20261205-mobile-workspace-nav-r2`.
+- The live `/download/release.json` remains on 0.5.0 Beta r10e (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`), while the local paired Desktop candidate is r29. The archive alone exceeds available root space; publication remains unsafe without more capacity and paired-candidate acceptance.
+- The five previously approved staging paths remain absent. Other old release and backup directories exist, but no additional production files were removed because they are outside that specific authorization.
