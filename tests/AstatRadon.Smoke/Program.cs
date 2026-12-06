@@ -444,6 +444,11 @@ Check(launcherGatewaySource.Contains("LoginHandoff.WriteAsync", StringComparison
 Check(launcherGatewaySource.Contains("gatewayVisible = true;", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("Text = \"AstatRadon · ASTAT Gateway\";", StringComparison.Ordinal),
     "Gateway window title reflects the active sign-in screen");
+Check(launcherGatewaySource.Contains("AcceptButton = page == loginPage ? loginSubmit : page == registerPage ? registerSubmit : recoverySubmit;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("loginSubmit = AddAction(loginPage", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerSubmit = AddAction(registerPage", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("recoverySubmit = AddAction(recoveryPage", StringComparison.Ordinal),
+    "Gateway Enter key submits the active login, registration, or recovery form");
 Check(launcherGatewaySource.Contains("if (!ShouldRetainLoginPasswordForRetry(ex)) loginPassword.Clear();", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("loginTotp.Clear();", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("private static bool ShouldRetainLoginPasswordForRetry(Exception exception)", StringComparison.Ordinal) &&

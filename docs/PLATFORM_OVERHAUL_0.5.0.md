@@ -1,3 +1,10 @@
+# 2026-12-06 · Desktop/Website candidate r36 · Gateway keyboard submission
+
+- The active ASTAT Gateway form now submits from Enter: login, registration, or recovery. Startup --inspect completed without opening the interactive window. Release Smoke build and checks passed, including a regression assertion for active-form routing.
+- Desktop x64 r36: artifacts/AstatRadon-0.5.0-overhaul-20261206-r36-gateway-enter-win-x64.zip · 149062644 bytes · SHA-256 741751313D1C92E6C0B6DE6FD6128EBA8749ECD10F2F7630B5C8366BC79451CF.
+- Website candidate r36: artifacts/AstatRadon-Website-0.5.0-r36-gateway-enter-candidate.zip · SHA-256 168276B4409576F5ED8B4385B0D1A764DAE3D98873A404DEC4247537C684951D.
+- Linux server preparation r38: artifacts/AstatRadon-Server-Release-0.5.0-r38-gateway-enter-preparation.zip · 208406279 bytes · SHA-256 F09BF44AF5904F2339C5D75717053E11177F8D050CB2A173CE6041F423848D26. The 12 Website chunks match Desktop; all 468 API/Website payload hashes match the manifest, archive bindings were checked, and secretsIncluded=false.
+- Production was not changed. Screen-based acceptance remains deferred as requested.
 # 2026-12-06 · Desktop/Website candidate r35 · accessible Overview loading state
 
 - Desktop Overview now shows an accessible loading placeholder immediately while local widget preferences are read, then replaces it with the dashboard. Navigation clears the placeholder, and the render-generation guard prevents stale async results from updating a newer page.
@@ -449,7 +456,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Support owners can reopen resolved or closed tickets through an authenticated, owner-scoped API transition; Support staff are notified. Website and Desktop expose the control only to the ticket owner, and Desktop staff assignment/status controls follow `ManageSupport`. Database-backed integration coverage checks owner isolation and the Open transition; current build/runtime result is recorded in the changelog after verification.
 - [x] Owners can rate resolved/closed Support tickets from 1–5 in Website and Desktop. The additive nullable migration is range-constrained; API requests enforce login, ownership, and completed status, and allow rating updates. Full isolated integration verifies anonymous denial, open-status conflict, foreign-owner 404, range rejection, and persistence.
 - [x] Run requested smoke/integration checks on isolated data only; inspect build warnings and fix regressions. Full Release rebuild is warning-free; ServerChecks, Desktop Smoke, RDAP isolation probes, and the full Community API/PostgreSQL suite pass. Integration now covers expired access and refresh credentials as well as rotation/replay.
-- [ ] Prepare and accept the current versioned Website, API, and Desktop candidates, hashes, changelog, upgrade/rollback notes, and install path only after acceptance criteria pass. Desktop r35, Website r35, and server preparation r37 hashes/manifests are verified and recorded at the top of this document; acceptance and production release gates remain open.
+- [ ] Prepare and accept the current versioned Website, API, and Desktop candidates, hashes, changelog, upgrade/rollback notes, and install path only after acceptance criteria pass. Desktop r36, Website r36, and server preparation r38 hashes/manifests are verified and recorded at the top of this document; acceptance and production release gates remain open.
 - [x] Published the narrowly scoped public-site demo-script fix after creating and verifying the required root-only recovery snapshot. The 0.5.0 Desktop/API rollout and irreversible server/database actions remain separately gated.
 
 ## Candidate package checkpoint · 2026-12-01

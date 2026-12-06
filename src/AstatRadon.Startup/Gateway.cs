@@ -20,6 +20,9 @@ internal sealed partial class Startup
     private readonly Button tabLogin = new();
     private readonly Button tabRegister = new();
     private readonly Button tabRecovery = new();
+    private Button? loginSubmit;
+    private Button? registerSubmit;
+    private Button? recoverySubmit;
     private readonly Panel loginPage = new();
     private readonly Panel registerPage = new();
     private readonly Panel recoveryPage = new();
@@ -69,7 +72,7 @@ internal sealed partial class Startup
         AddPasswordVisibility(loginPage, loginPasswordVisibility, loginPassword);
         AddField(loginPage, "Код TOTP или восстановления (если включена двухфакторная защита)", loginTotp, 18, 186);
         loginTotp.MaxLength = 40;
-        AddAction(loginPage, "Войти", 18, 270, LoginFromGateway);
+        loginSubmit = AddAction(loginPage, "Войти", 18, 270, LoginFromGateway);
         AddAction(loginPage, "Отправить письмо подтверждения повторно", 18, 318, ResendFromGateway, secondary: true);
 
         ConfigurePage(registerPage);
@@ -91,11 +94,11 @@ internal sealed partial class Startup
         acceptTerms.BackColor = Color.Transparent;
         acceptTerms.SetBounds(18, 324, 400, 26);
         registerPage.Controls.Add(acceptTerms);
-        AddAction(registerPage, "Создать аккаунт", 18, 366, RegisterFromGateway);
+        registerSubmit = AddAction(registerPage, "Создать аккаунт", 18, 366, RegisterFromGateway);
 
         ConfigurePage(recoveryPage);
         AddField(recoveryPage, "Электронная почта", recoveryEmail, 18, 18);
-        AddAction(recoveryPage, "Восстановить пароль", 18, 102, ResetFromGateway);
+        recoverySubmit = AddAction(recoveryPage, "Восстановить пароль", 18, 102, ResetFromGateway);
         AddAction(recoveryPage, "Переотправить подтверждение", 18, 150, ResendFromGateway, secondary: true);
 
         gatewayMessage.ForeColor = Color.FromArgb(153, 153, 170);
@@ -187,7 +190,7 @@ internal sealed partial class Startup
         registerPasswordStrength.ForeColor = state.Color;
     }
 
-    private void AddAction(Panel page, string label, int left, int top, Func<Task> action, bool secondary = false)
+    private Button AddAction(Panel page, string label, int left, int top, Func<Task> action, bool secondary = false)
     {
         var button = new Button
         {
@@ -209,6 +212,7 @@ internal sealed partial class Startup
             finally { button.Enabled = true; }
         };
         page.Controls.Add(button);
+        return button;
     }
 
     private void SelectGatewayPage(Panel page)
@@ -216,6 +220,7 @@ internal sealed partial class Startup
         loginPage.Visible = page == loginPage;
         registerPage.Visible = page == registerPage;
         recoveryPage.Visible = page == recoveryPage;
+        AcceptButton = page == loginPage ? loginSubmit : page == registerPage ? registerSubmit : recoverySubmit;
         gatewayHeading.Text = page == loginPage ? "ASTAT GATEWAY · ВХОД" :
             page == registerPage ? "ASTAT GATEWAY · РЕГИСТРАЦИЯ" : "ASTAT GATEWAY · ДОСТУП";
         LayoutGateway();

@@ -1,3 +1,10 @@
+# 2026-12-06 · ASTAT Gateway submit по Enter · кандидат r36
+
+- Кнопка отправки текущей формы входа, регистрации или восстановления теперь назначается клавишей Enter. Проверка Startup --inspect прошла без показа окна; Release-сборка Smoke и все проверки прошли, включая регрессию на маршрутизацию Enter к активной форме.
+- Desktop x64 r36: artifacts/AstatRadon-0.5.0-overhaul-20261206-r36-gateway-enter-win-x64.zip · 149062644 байт · SHA-256 741751313D1C92E6C0B6DE6FD6128EBA8749ECD10F2F7630B5C8366BC79451CF.
+- Website кандидат r36: artifacts/AstatRadon-Website-0.5.0-r36-gateway-enter-candidate.zip · SHA-256 168276B4409576F5ED8B4385B0D1A764DAE3D98873A404DEC4247537C684951D.
+- Linux server preparation r38: artifacts/AstatRadon-Server-Release-0.5.0-r38-gateway-enter-preparation.zip · 208406279 байт · SHA-256 F09BF44AF5904F2339C5D75717053E11177F8D050CB2A173CE6041F423848D26. 12 частей Website совпали с Desktop; хеши всех 468 API/Website файлов совпали с манифестом, archive bindings проверены, secretsIncluded=false.
+- Production не менялся. Тест через экран отложен по просьбе пользователя.
 # 2026-12-06 · Доступный skeleton для загрузки Overview · кандидат r35
 
 - Desktop Overview теперь сразу показывает доступное состояние загрузки с live status, пока читаются локальные настройки виджетов; после загрузки оно заменяется данными. Смена страницы очищает placeholder, а поколение рендера защищает от устаревших async-результатов.
