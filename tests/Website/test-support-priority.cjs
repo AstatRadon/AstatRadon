@@ -13,6 +13,8 @@ const integration = read('scripts/Test-CommunityApi.ps1');
 
 assert.match(html, /<label>Приоритет<select id="priority">[\s\S]*?value="Normal">Обычный[\s\S]*?value="Low">Низкий[\s\S]*?value="High">Высокий[\s\S]*?value="Urgent">Срочный/,
   'Website ticket form should expose all supported priorities in Russian');
+assert.match(html, /support\.js\?v=20261206-support-priority-r1/,
+  'Website should use a new cache key for the changed Support client');
 assert.match(website, /priority:\$\('#priority'\)\.value/,
   'Website ticket creation should send the selected priority');
 assert.match(desktopUi, /var priorities = new\[\] \{ \("Обычный", "Normal"\).*\("Срочный", "Urgent"\) \}/,
@@ -40,5 +42,7 @@ assert.match(integration, /priority='Critical'[\s\S]*Support ticket creation rej
   'API integration suite should reject invalid priorities');
 assert.match(integration, /priority='High'[\s\S]*priority -eq 'High'/,
   'API integration suite should verify the selected priority is persisted and returned');
+assert.match(integration, /priority -eq 'Normal'[\s\S]*Second account support ticket did not default an omitted priority to Normal/,
+  'API integration suite should verify omitted priority defaults to Normal');
 
 console.log('PASS Website and Desktop support priority selection, server allowlist, backward-compatible default, and integration assertions');

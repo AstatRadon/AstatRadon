@@ -1033,6 +1033,8 @@ $probe$;
     $otherTickets=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $otherHeaders
     if(@($otherTickets).Count -ne 0){throw 'A different member can see another account ticket.'};Write-Output 'PASS support ticket isolation between accounts'
     $otherTicket=Invoke-RestMethod ($base+'support/tickets') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{category='Technical';subject='Other support fixture '+$suffix;body='Other account support message'}|ConvertTo-Json)
+    $otherTicketList=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $otherHeaders
+    if(!$otherTicket.id -or !(@($otherTicketList)|Where-Object {$_.id -eq $otherTicket.id -and $_.priority -eq 'Normal'})){throw 'Second account support ticket did not default an omitted priority to Normal.'};Write-Output 'PASS support ticket default priority'
     Invoke-Sql "UPDATE astatradon.accounts SET role='SupportAgent' WHERE id='$fixtureId'"
     $supportAgentProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
     if(!$supportAgentProfile.capabilities.canManageSupport -or $supportAgentProfile.capabilities.canModerateCommunity){throw 'SupportAgent profile capabilities must expose support without community moderation.'}
