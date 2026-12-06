@@ -99,6 +99,10 @@ function htmlFiles(directory) {
 }
 
 const pages = htmlFiles(path.join(root, 'src'));
+const achievementsPage = fs.readFileSync(path.join(root, 'src/achievements/index.html'), 'utf8');
+for (const label of ['Академия', 'Сообщество', 'РАНГ ASTAT', '<h1>Достижения</h1>', 'решения владельца']) {
+  assert.ok(achievementsPage.includes(label), `achievement page static interface should be Russian: ${label}`);
+}
 const expectedPages = [
   'index.html', 'academy/index.html', 'achievements/index.html', 'control/index.html',
   'forum/index.html', 'intelligence/index.html', 'map/index.html', 'profile/index.html',
