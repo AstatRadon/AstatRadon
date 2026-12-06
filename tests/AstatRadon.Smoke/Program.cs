@@ -449,6 +449,9 @@ Check(launcherGatewaySource.Contains("AcceptButton = page == loginPage ? loginSu
       launcherGatewaySource.Contains("registerSubmit = AddAction(registerPage", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("recoverySubmit = AddAction(recoveryPage", StringComparison.Ordinal),
     "Gateway Enter key submits the active login, registration, or recovery form");
+Check(launcherGatewaySource.Contains("string email = loginPage.Visible ? loginEmail.Text :", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerPage.Visible ? registerEmail.Text : recoveryEmail.Text;", StringComparison.Ordinal),
+    "Gateway resend-confirmation uses the email from the active form");
 Check(launcherGatewaySource.Contains("if (!ShouldRetainLoginPasswordForRetry(ex)) loginPassword.Clear();", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("loginTotp.Clear();", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("private static bool ShouldRetainLoginPasswordForRetry(Exception exception)", StringComparison.Ordinal) &&

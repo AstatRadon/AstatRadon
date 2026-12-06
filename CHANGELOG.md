@@ -1,3 +1,10 @@
+# 2026-12-06 · Исправлена повторная отправка письма в ASTAT Gateway · кандидат r37
+
+- Повторная отправка письма теперь берёт адрес из активной вкладки Gateway. Из формы восстановления больше не используется устаревший адрес, ранее введённый на вкладке входа. Smoke-регрессия, Release-сборка и Startup --inspect прошли.
+- Desktop x64 r37: artifacts/AstatRadon-0.5.0-overhaul-20261206-r37-gateway-resend-win-x64.zip · 149062638 байт · SHA-256 11B69129C5F2F95705F3A93431A318EF0A760CD1C5C5BDC40CFA7565BDDA0B1D.
+- Website кандидат r37: artifacts/AstatRadon-Website-0.5.0-r37-gateway-resend-candidate.zip · SHA-256 BD0F31D793C333C4147F3FD948542E206254080DC657CB3B722B729F3B046AF7.
+- Linux server preparation r39: artifacts/AstatRadon-Server-Release-0.5.0-r39-gateway-resend-preparation.zip · 208406265 байт · SHA-256 06B93EE53AD8D5B017314A2649E1009D716118B6E490074577D9A3A15D90F57E. Проверены 12 частей Desktop, 468 хешей API/Website и обе архивные привязки; secretsIncluded=false.
+- Production не менялся; интерактивный тест ждёт возвращения пользователя.
 # 2026-12-06 · ASTAT Gateway submit по Enter · кандидат r36
 
 - Кнопка отправки текущей формы входа, регистрации или восстановления теперь назначается клавишей Enter. Проверка Startup --inspect прошла без показа окна; Release-сборка Smoke и все проверки прошли, включая регрессию на маршрутизацию Enter к активной форме.

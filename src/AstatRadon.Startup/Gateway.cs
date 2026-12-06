@@ -416,9 +416,12 @@ internal sealed partial class Startup
         catch (Exception ex) { LogGatewayFailure("register", ex); SetGatewayMessage(ExplainGatewayError(ex), true); }
     }
 
-    private Task ResendFromGateway() => RunGatewayEmailActionAsync(
-        string.IsNullOrWhiteSpace(loginEmail.Text) ? (registerPage.Visible ? registerEmail.Text : recoveryEmail.Text) : loginEmail.Text,
-        resend: true);
+    private Task ResendFromGateway()
+    {
+        string email = loginPage.Visible ? loginEmail.Text :
+            registerPage.Visible ? registerEmail.Text : recoveryEmail.Text;
+        return RunGatewayEmailActionAsync(email, resend: true);
+    }
 
     private Task ResetFromGateway() => RunGatewayEmailActionAsync(recoveryEmail.Text, resend: false);
 
