@@ -117,6 +117,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock pageHeading = new() { Foreground = Brush(UiTokens.TextSecondary), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
     private string page = "Обзор", channel = "general", roleFilter = "all";
     private readonly RenderGeneration renderGeneration = new();
+    private Border? overviewLoadingPlaceholder;
     private long? replyId;
     private string? requestedProfile;
     private DispatcherQueueTimer? refreshTimer;
@@ -385,6 +386,7 @@ public sealed class MainWindow : Window
             UpdateConstellationAnimation(gatewayScreen);
         }
         body.Children.Clear();
+        overviewLoadingPlaceholder = null;
         if (gatewayScreen)
         {
             BuildGateway();
@@ -414,6 +416,11 @@ public sealed class MainWindow : Window
             case "Releases": _ = Run(BuildReleasesAsync); break;
             case "Roadmap": _ = Run(BuildRoadmapAsync); break;
             case "System Status": _ = Run(BuildSystemStatusAsync); break;
+            case "Обзор":
+                overviewLoadingPlaceholder = BuildOverviewSkeleton();
+                body.Children.Add(overviewLoadingPlaceholder);
+                _ = Run(() => BuildOverviewAsync(currentGeneration));
+                break;
             case "Plans": BuildPlans(); break;
             case "Support": if (RequireAccount()) _ = Run(BuildSupportAsync); break;
             case "GitHub": _ = Run(BuildGitHubAsync); break;
@@ -423,6 +430,32 @@ public sealed class MainWindow : Window
 
     private bool IsCurrentOverviewRender(int generation) =>
         renderGeneration.IsCurrent(generation) && page == "Обзор";
+
+    private Border BuildOverviewSkeleton()
+    {
+        var cards = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 12) };
+        for (var index = 0; index < 3; index++) cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var index = 0; index < 3; index++)
+        {
+            var lines = new StackPanel { Spacing = 11 };
+            lines.Children.Add(new Border { Background = Brush(UiTokens.BorderSubtle), Height = 8, Width = 62, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(4) });
+            lines.Children.Add(new Border { Background = Brush(UiTokens.BorderSubtle), Height = 20, Width = 104, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 3, 0, 1) });
+            lines.Children.Add(new Border { Background = Brush(UiTokens.BorderSubtle), Height = 9, HorizontalAlignment = HorizontalAlignment.Stretch, CornerRadius = new CornerRadius(4) });
+            var card = new Border { Background = Brush(UiTokens.Card), BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16), Child = lines, MinHeight = 104 };
+            Grid.SetColumn(card, index);
+            cards.Children.Add(card);
+        }
+        var state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        state.Children.Add(new ProgressRing { IsActive = true, Width = 16, Height = 16, Foreground = Brush(UiTokens.Accent) });
+        state.Children.Add(new TextBlock { Text = "Загружаем обзор…", Foreground = Brush(UiTokens.MutedText), VerticalAlignment = VerticalAlignment.Center });
+        var content = new StackPanel { Spacing = 8 };
+        content.Children.Add(state);
+        content.Children.Add(cards);
+        var skeleton = new Border { Child = content };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(skeleton, "Загрузка обзора");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(skeleton, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        return skeleton;
+    }
 
     private bool RequireAccount()
     {
@@ -1544,6 +1577,11 @@ public sealed class MainWindow : Window
         var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         var visibleWidgets = await LoadOverviewWidgetsAsync(store);
         if (!IsCurrentOverviewRender(generation)) return;
+        if (overviewLoadingPlaceholder is not null)
+        {
+            body.Children.Remove(overviewLoadingPlaceholder);
+            overviewLoadingPlaceholder = null;
+        }
         Card($"Добро пожаловать{(string.IsNullOrWhiteSpace(vm.UserName) ? "" : ", " + vm.UserName)}", vm.HasProfileAccount
             ? $"{vm.ProfileRoleName} · подключение к серверному аккаунту активно. Локальные расследования остаются на этом устройстве."
             : "Войдите через ASTAT Gateway, чтобы открыть синхронизированные функции. Локальные инструменты и расследования доступны на этом устройстве.");

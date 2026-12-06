@@ -1,3 +1,11 @@
+# 2026-12-06 · Доступный skeleton для загрузки Overview · кандидат r35
+
+- Desktop Overview теперь сразу показывает доступное состояние загрузки с live status, пока читаются локальные настройки виджетов; после загрузки оно заменяется данными. Смена страницы очищает placeholder, а поколение рендера защищает от устаревших async-результатов.
+- Desktop Smoke Release build и все Smoke-проверки прошли. Нативная проверка в приложении отложена по просьбе пользователя; экран не использовался.
+- Desktop x64 r35: `artifacts/AstatRadon-0.5.0-overhaul-20261206-r35-overview-skeleton-win-x64.zip` · 149052511 байт · SHA-256 `E9BF3C2249D9C95DC0C9BF15323FB8BC95E0521F72549C0B960C0BB72E28374D`.
+- Website кандидат r35: `artifacts/AstatRadon-Website-0.5.0-r35-overview-skeleton-candidate.zip` · SHA-256 `1132B1120C37D866FDBE98B02CBE6E8F9741116B3897446CDC26DE38514A0DFC`. 12 частей загрузки в серверном bundle дают точные размер и SHA-256 Desktop r35.
+- Linux server preparation r37: `artifacts/AstatRadon-Server-Release-0.5.0-r37-overview-skeleton-preparation.zip` · 208397823 байт · SHA-256 `8F6FED2DF9C86E7093F72BABDDB521435B8C85EFF732263C8AED06E613DEE820`. Перепроверены 396 API и 72 Website файла; Desktop/Website связаны манифестом, `secretsIncluded=false`.
+- Кандидаты локальные; production-сайт и API не менялись. Полная приемка 0.5.0 и визуальный тест остаются открытыми.
 # 2026-12-06 · Явная граница доверия reverse proxy
 
 - Forwarded client metadata теперь принимается только от одного loopback proxy hop (IPv4 или IPv6); список trusted networks очищается, а лимит цепочки зафиксирован явно. Это соответствует текущему Nginx upstream на `127.0.0.1` и снижает зависимость от framework defaults.

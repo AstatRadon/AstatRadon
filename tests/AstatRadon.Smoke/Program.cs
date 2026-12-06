@@ -665,6 +665,11 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       !mainWindowSource.Contains("BuildComingSoon", StringComparison.Ordinal),
     "Arsenal per-tool launch/favorites/help, 15 categories, local investigation capture, exports, graph, and shared rounded buttons are wired");
 Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildOverviewSkeleton", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("overviewLoadingPlaceholder", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Загружаем обзор…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetLiveSetting(skeleton", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("body.Children.Remove(overviewLoadingPlaceholder)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetProgressionAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetNewsAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetForumTopicsAsync()", StringComparison.Ordinal) &&
@@ -685,7 +690,7 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
       mainWindowSource.Contains("Открыть историю входов", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (visibleWidgets.Contains(\"rank\") || visibleWidgets.Contains(\"achievements\"))", StringComparison.Ordinal) &&
       mainWindowSource.Contains("visibleWidgets.Contains(\"news\")", StringComparison.Ordinal),
-    "Workspace dashboard uses server/local data and configurable, locally persisted widgets including active cases, Arsenal tools, and release updates");
+    "Workspace dashboard shows an accessible skeleton while loading, then uses server/local data and configurable widgets");
 Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Интеллектуальная платформа AstatRadon", StringComparison.Ordinal) &&
       mainWindowSource.Contains("LocalizeCardTitle(title)", StringComparison.Ordinal) &&
