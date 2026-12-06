@@ -21,6 +21,7 @@ New-Item -ItemType Directory -Path $candidateFull -Force|Out-Null
 Get-ChildItem -LiteralPath $existing -Force|Copy-Item -Destination $candidateFull -Recurse -Force
 # Overlay the version-controlled site source without deleting preserved local routes.
 Get-ChildItem -LiteralPath $source -Force|Copy-Item -Destination $candidateFull -Recurse -Force
+& (Join-Path $PSScriptRoot 'Sync-ControlCenterCompression.ps1') -WwwRoot $candidateFull
 $sourceIndex=Join-Path $candidateFull 'index.html'
 $html=Get-Content -LiteralPath $sourceIndex -Raw
 $html=[regex]::Replace($html,'Windows x64 · [0-9.]+ · Beta','Windows x64 · '+$Version+' · Beta')

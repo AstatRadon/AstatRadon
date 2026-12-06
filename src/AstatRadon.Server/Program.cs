@@ -1654,7 +1654,8 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
         CanPublishNews: await RolePermissions.HasAsync(db, role, PlatformPermission.PublishNews, isOwner, ct),
         CanManageSupport: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageSupport, isOwner, ct),
         CanManageProfessionalStatuses: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageProfessionalStatuses, isOwner, ct),
-        IsOwner: isOwner);
+        IsOwner: isOwner,
+        CanManageAcademy: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageAcademy, isOwner, ct));
     return Results.Ok(new ProfileResponse(accountId.ToString(),accountName,email,true,"BASIC",createdAt,[role],AstatId:publicId,Capabilities:capabilities,ProfessionalStatus:professionalStatus));
 });
 app.MapGet("/account/admin/role-catalog", async (HttpContext ctx, CancellationToken ct) => {

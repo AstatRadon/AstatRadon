@@ -8,7 +8,7 @@
 ## 2026-12-06 · Moderator audit-log boundary
 
 - Added a direct negative authorization test for a Moderator reading `/account/admin/audit`. The scenario asserts HTTP 403 and complements the existing server-derived capability assertion (`canViewAuditLogs=false`) and positive Admin audit read.
-- Execution is pending: the current checkout does not contain `.tools/services/local-pg.xml` or the isolated PostgreSQL service bundle. Static review only; the database-backed assertion has not passed yet.
+- The Moderator audit-read denial was verified in the full isolated Community API/PostgreSQL suite on 2026-12-06: the request returned HTTP 403.
 
 Date: 2026-12-01. This records a source-level spot check, not a complete security audit or production assessment.
 
@@ -152,3 +152,14 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 - Zeroed transient AES-GCM key, nonce, ciphertext, and tag buffers after serialization; cleared candidate OTP bytes after matching; cleared HMAC key/counter/hash buffers and generated recovery-code bytes after use. Returned ciphertext and plaintext remain caller-owned.
 - Expanded `AstatRadon.ServerChecks` to cover RFC 6238, recovery-code format, missing/short/wrong encryption keys, ciphertext round-trip, truncated payload, and modifications to nonce, tag, or ciphertext. `dotnet build tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj --no-restore` passed with 0 warnings/errors; running the built checks passed all cases.
 - This reduces transient secret material in process memory; managed runtime copies and crash dumps are outside this guarantee. Production MFA-key provisioning and independent restore remain open.
+
+## 2026-12-06 · Delegated News and Academy permissions
+
+- News create/update/delete now checks `PublishNews`; Academy catalog read/save checks `ManageAcademy`. `/account/profile` projects `canManageAcademy` from the server role catalog. Website controls use those server-computed capabilities and `canModerateCommunity`, removing hardcoded Owner/role-name gating for these operations.
+- Full isolated Community API/PostgreSQL integration passed the positive and negative ContentManager/AcademyManager cases and capability projection. All 21 Website regression scripts, Release API build, Desktop Smoke, and ServerChecks passed. The updated API/site pair is live; HTTPS checks returned 200 and health returned `ready`.
+- Scope is limited to the specified role-capability mismatch. It does not constitute a complete authorization/IDOR audit or production penetration test. TPM runtime, independent MFA key recovery, and paired release acceptance remain open.
+
+## 2026-12-06 · Academy progress lookup remains Owner-only
+
+- The Control Center hides cross-account learning-progress lookup unless `isOwner` is true. Delegated AcademyManager/Instructor users retain course-catalog management but do not see a form that would invoke the Owner-only progress endpoint.
+- The full isolated Community API/PostgreSQL suite passed the AcademyManager catalog (200) and progress (403) cases; 22 Website checks passed. The r2 site is live, with the r1 site kept for rollback. No additional backend permission was granted.

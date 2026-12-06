@@ -59,7 +59,7 @@ internal static class CommunityEndpoints
             if (db is null) return Results.StatusCode(503);
             var actor = await Actor(db, ctx, ct);
             if (actor is null) return Results.Unauthorized();
-            if (!IsOwner(actor.Value.Id, EffectiveRole(actor.Value.Id, actor.Value.Role, ownerAccountId), ownerAccountId)) return Results.StatusCode(403);
+            if (!await HasPermission(db, actor.Value.Id, actor.Value.Role, ownerAccountId, PlatformPermission.ManageAcademy, ct)) return Results.StatusCode(403);
             ctx.Response.Headers.CacheControl="no-store";
             ctx.Response.Headers["X-Content-Type-Options"]="nosniff";
             return Results.Content(await GetAcademyCatalogJsonAsync(db, ct), "application/json; charset=utf-8");
@@ -69,7 +69,7 @@ internal static class CommunityEndpoints
             if (db is null) return Results.StatusCode(503);
             var actor = await Actor(db, ctx, ct);
             if (actor is null) return Results.Unauthorized();
-            if (!IsOwner(actor.Value.Id, EffectiveRole(actor.Value.Id, actor.Value.Role, ownerAccountId), ownerAccountId)) return Results.StatusCode(403);
+            if (!await HasPermission(db, actor.Value.Id, actor.Value.Role, ownerAccountId, PlatformPermission.ManageAcademy, ct)) return Results.StatusCode(403);
             var content = request.Courses.ValueKind == JsonValueKind.Array ? request.Courses.GetRawText() : "";
             if (!ValidAcademyCatalog(content, out var count)) return Results.BadRequest(new { message = "Каталог не прошёл проверку структуры, размеров или тестовых ответов." });
             await using var connection = await db.OpenConnectionAsync(ct);
@@ -560,7 +560,7 @@ internal static class CommunityEndpoints
         app.MapPut("/account/admin/news/{id:long}",async(HttpContext ctx,long id,NewsRequest request,CancellationToken ct)=>await SaveNews(db,ownerAccountId,ctx,request,id,ct));
         app.MapDelete("/account/admin/news/{id:long}",async(HttpContext ctx,long id,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.PublishNews,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
             await using(var remove=connection.CreateCommand()){remove.Transaction=tx;remove.CommandText="UPDATE astatradon.news SET deleted_at=now(),updated_at=now() WHERE id=$1 AND deleted_at IS NULL";remove.Parameters.AddWithValue(id);if(await remove.ExecuteNonQueryAsync(ct)!=1)return Results.NotFound();}
             await using(var audit=connection.CreateCommand()){audit.Transaction=tx;audit.CommandText="INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,'dispatch.deleted',$2)";audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"news:{id}");await audit.ExecuteNonQueryAsync(ct);}
@@ -898,7 +898,7 @@ internal static class CommunityEndpoints
 
     private static async Task<IResult> SaveNews(NpgsqlDataSource? db,Guid? ownerAccountId,HttpContext ctx,NewsRequest request,long? id,CancellationToken ct)
     {
-        if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId))return Results.StatusCode(StatusCodes.Status403Forbidden);
+        if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.PublishNews,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
         if(request.Title is null||request.Title.Trim().Length is <1 or >180||request.Summary is null||request.Summary.Trim().Length is <1 or >500||request.Body is null||request.Body.Trim().Length is <1 or >20000||!NewsCategories.Contains(request.Category)||!SafeHttps(request.ImageUrl)||request.AppVersion?.Length>40)return Results.BadRequest();
         await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);long newsId;
         if(id is null)

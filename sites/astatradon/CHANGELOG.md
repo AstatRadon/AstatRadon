@@ -1,3 +1,14 @@
+## 2026-12-06 · Academy progress lookup visibility · 0.5.0 overhaul
+
+- AcademyManager and Instructor can manage the Academy catalog but do not see the Owner-only cross-account progress lookup. The server still rejects that route with 403; the client cache key was advanced to r2.
+- Published immutable site `site-20261206-role-capabilities-r2`; API r1 remains active. Root-only snapshot and rollback path are documented in `docs/SITE_DEPLOYMENT.md`.
+- Full isolated API/PostgreSQL integration, all 22 Website checks, Desktop Smoke, and ServerChecks passed. Public routes returned 200 and API health remained `ready`.
+## 2026-12-06 · Delegated News and Academy access · 0.5.0 overhaul
+
+- News and Academy UI actions now follow the server-computed capabilities; ContentManager can manage news and AcademyManager can manage the course catalog. The API enforces the matching `PublishNews` and `ManageAcademy` permissions.
+- Published immutable site `site-20261206-role-capabilities-r1` and API `api-20261206-role-capabilities-r1`. The site and API update is reversible through the prior immutable targets; the root-only recovery snapshot and checksums are recorded in `docs/SITE_DEPLOYMENT.md`.
+- Isolated API/PostgreSQL integration, all 21 Website regression scripts, API Release build, Desktop Smoke, and ServerChecks passed. Public homepage, Control Center, Workspace, versioned scripts, and API health returned HTTP 200/`ready`.
+- Desktop release and public download manifest were not changed. Full 0.5.0 paired release acceptance remains open.
 ## 2026-12-01 · Workspace certificate intelligence compatibility · 0.5.0 overhaul
 
 - Live production certificate API currently rejects POST with HTTP 405 while its same-origin GET route responds (invalid-domain probe: HTTP 400). The Workspace now retries only certificate lookup through same-origin GET after POST 405; other operations and errors are unchanged.

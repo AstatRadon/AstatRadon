@@ -147,9 +147,9 @@ assert.match(controlClient, /element\('option','',displaySupportLabel\(v\)\);o\.
   'support status and priority labels are localized without changing API values');
 const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
 assert.match(controlHtml, /ru-RU\.js\?v=20261205-api-errors-r1/, 'shared locale update has a fresh cache key');
-assert.match(controlHtml, /control\.js\?v=20261205-support-status-l10n-r18/, 'Control Center script update has a fresh cache key');
+assert.match(controlHtml, /control\.js\?v=20261206-role-capabilities-r2/, 'Control Center script update has a fresh cache key');
 const apiRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot');
-for (const relativePath of ['control/control.js', 'localization/ru-RU.js']) {
+for (const relativePath of ['control/control.js', 'control/index.html', 'workspace/workspace.js', 'workspace/index.html', 'localization/ru-RU.js']) {
   assert.deepEqual(fs.readFileSync(path.join(apiRoot, relativePath)), fs.readFileSync(path.join(root, relativePath)),
     `${relativePath} must match the canonical Website source embedded by the API`);
 }
@@ -160,8 +160,8 @@ assert.deepEqual(zlib.brotliDecompressSync(fs.readFileSync(path.join(apiRoot, 'c
   'Brotli Control Center script must match the current API static asset');
 const serverPrep = fs.readFileSync(path.resolve(__dirname, '../../scripts/Prepare-ServerRelease.ps1'), 'utf8');
 assert.match(serverPrep, /sites\/astatradon\/src/, 'server release preparation uses canonical Website assets');
-assert.match(serverPrep, /foreach\(\$relativePath in @\('control\/control\.js','localization\/ru-RU\.js'\)\)/,
-  'server release preparation copies the canonical Control Center script and locale into the API bundle');
+assert.match(serverPrep, /foreach\(\$relativePath in @\('control\/control\.js','control\/index\.html','workspace\/workspace\.js','workspace\/index\.html','localization\/ru-RU\.js'\)\)/,
+  'server release preparation copies canonical Control Center and Workspace assets into the API bundle');
 assert.match(serverPrep, /Sync-ControlCenterCompression\.ps1/, 'server release preparation regenerates compressed Control Center assets');
 const academyClient = fs.readFileSync(path.join(root, 'academy/academy.js'), 'utf8');
 assert.match(academyClient, /astatText\?\.\(c\.title\)/, 'CTF titles should be localized at render time');

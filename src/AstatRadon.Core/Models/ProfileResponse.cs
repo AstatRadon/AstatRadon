@@ -15,4 +15,5 @@ public sealed record AccountCapabilities(
     bool CanPublishNews,
     bool CanManageSupport,
     bool CanManageProfessionalStatuses,
-    bool IsOwner);
+    bool IsOwner,
+    bool CanManageAcademy = false);

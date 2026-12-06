@@ -97,8 +97,8 @@
         </section>
         <section id="view-academy" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / COURSE CATALOG</p><h1>Academy</h1><p>Редактор общей программы обучения. Изменения сохраняются в PostgreSQL и доступны сайту и настольному приложению.</p></div><button id="academy-load" class="button secondary">↻ Загрузить каталог</button></div>
-          <form id="academy-editor" class="panel settings-form"><label for="academy-content">Каталог курсов · JSON<textarea id="academy-content" rows="22" spellcheck="false" maxlength="262144" required></textarea></label><p class="muted">Каждый курс включает id, title, level, summary, sections, q, a и correct (индекс верного ответа). HTML не исполняется. Сервер проверит структуру и права Owner перед сохранением.</p><p id="academy-editor-status" class="message" role="status"></p><button class="button primary">Сохранить учебный каталог</button></form>
-          <div class="panel"><h2>Подтверждённый прогресс пользователя</h2><form id="academy-lookup" class="search"><input id="academy-account" placeholder="UUID аккаунта" maxlength="36" required><button class="button primary">Найти прогресс</button></form><div id="academy-result" class="table-panel"><div class="empty">Введите UUID из Users.</div></div></div>
+          <form id="academy-editor" class="panel settings-form"><label for="academy-content">Каталог курсов · JSON<textarea id="academy-content" rows="22" spellcheck="false" maxlength="262144" required></textarea></label><p class="muted">Каждый курс включает id, title, level, summary, sections, q, a и correct (индекс верного ответа). HTML не исполняется. Сервер проверит структуру и право ManageAcademy перед сохранением.</p><p id="academy-editor-status" class="message" role="status"></p><button class="button primary">Сохранить учебный каталог</button></form>
+          <div id="academy-progression-panel" class="panel"><h2>Подтверждённый прогресс пользователя</h2><form id="academy-lookup" class="search"><input id="academy-account" placeholder="UUID аккаунта" maxlength="36" required><button class="button primary">Найти прогресс</button></form><div id="academy-result" class="table-panel"><div class="empty">Введите UUID из Users.</div></div></div>
         </section>
         <section id="view-achievements" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / AUDITED AWARDS</p><h1>Achievements</h1><p>Назначение Early Access или Bug Hunter с обязательным основанием и записью в Audit Logs.</p></div></div>
@@ -131,6 +131,6 @@
       </div>
     </section>
   </div>
-  <script src="/localization/ru-RU.js?v=20261205-api-errors-r1"></script><script src="control.js?v=20261205-support-status-l10n-r18" defer></script>
+  <script src="/localization/ru-RU.js?v=20261205-api-errors-r1"></script><script src="control.js?v=20261206-role-capabilities-r2" defer></script>
 </body>
 </html>

@@ -960,3 +960,19 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Built paired Website r33 for Desktop r31: 12 chunks, 148,511,863-byte archive, SHA-256 `11D0F71B8F4FE77A9DC8C9560F89E709A3CE6244CA0E5BD787BF608907330F7F`.
 - Updated only the live `/achievements/index.html` after backing up its exact previous bytes. Live HTTPS checks confirmed the new page, homepage 200, API health `ready`, and CSP/HSTS. This does not accept or publish the complete 0.5.0 Desktop/API release.
 
+
+# 2026-12-06 · Role capability alignment and live deployment
+
+- Aligned News and Academy routes with their declared `PublishNews` and `ManageAcademy` permissions. Added the server-computed `canManageAcademy` capability and updated the Website Workspace and Control Center controls to follow server capabilities for news, Academy, and moderation.
+- The isolated Community API/PostgreSQL suite passed, including ContentManager create/edit/delete news (201/204), ContentManager Academy denial (403), AcademyManager catalog access (200), reverse news denial (403), and capability projection checks. All 21 Website regression scripts passed; the dedicated capability-gating test passed. API Release build passed with zero warnings/errors; prior Release Smoke and ServerChecks also passed.
+- Published site `/srv/astatradon/releases/site-20261206-role-capabilities-r1/root` and API `/opt/astatradon/releases/api-20261206-role-capabilities-r1`. Pre-switch root-only recovery snapshot `/srv/astatradon/backups/role-capabilities-r1-20261206` verified against its SHA-256 manifest. Previous site/API releases remain available as rollback targets.
+- `nginx -t` passed; the public homepage, Control Center, Workspace, and both cache-versioned scripts returned HTTP 200. `/api/health` returned `ready` with build hash `EEC8A0F96A1AB854F78D88591436E553EE67A07D42B4E40084F76B39511B5E5C`. The published Desktop download and release manifest were not changed.
+- Candidate artifacts: Desktop r31 SHA-256 `B86D292479FB366BE262FFC7BD6C7B1F28483134135BEA400DAC4D7C090FBB83`; Website candidate SHA-256 `669B23E01F96E77D3A70E8183A0573C29D2B775FA2DB86903B2AB7E6991E8078`; server preparation ZIP SHA-256 `3A057D651274E06D79A66A2C30352DEC97938CFECA5F96E9E049F19A4660FC74`.
+- VPS filesystem had about 131 MiB free after the hardlink-based deployment. Keep full paired 0.5.0 release acceptance open: independent production MFA recovery, TPM runtime, exhaustive manual authorization/visual review, and release catalog reconciliation are not covered by this update.
+
+# 2026-12-06 · Academy progress lookup visibility follow-up
+
+- Kept `/account/admin/academy/progression/{target}` Owner-only and hid its cross-account lookup panel from delegated AcademyManager/Instructor users; the catalog editor remains available through `ManageAcademy`. Corrected the form guidance and refreshed the Control Center JS cache key to r2.
+- The full isolated Community API/PostgreSQL suite passed again, including AcademyManager catalog access (200), cross-account progress denial (403), and news denial (403). All 22 Website checks passed, along with Desktop Smoke and ServerChecks.
+- Published site `/srv/astatradon/releases/site-20261206-role-capabilities-r2/root`; active API remains `/opt/astatradon/releases/api-20261206-role-capabilities-r1`. The verified root-only site snapshot is `/srv/astatradon/backups/site-role-capabilities-r2-20261206`; r1 remains the immediate rollback target. HTTPS checks returned 200 and API health remained `ready`.
+- r2 Website candidate SHA-256 `87A55F4610E3C7CBD9815D2DE6969823AACF605FBD9FB00F11E11C25003AB00B`; server preparation SHA-256 `87A437C538A4A56273D621EEC38357864C48290651A42CA37AA97163207D6412`. Desktop r31 and the public download manifest remain unchanged.

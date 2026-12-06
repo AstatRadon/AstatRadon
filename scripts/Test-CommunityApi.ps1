@@ -564,6 +564,25 @@ $probe$;
     Assert-Status $moderatorReset 403 'Moderator cannot start an administrative password reset without ManageAccounts'
     $moderatorDelete=Invoke-WebRequest ($base+'account/admin/delete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName='missing_boundary_user';confirmation='missing_boundary_user';reason='permission boundary integration';password='authorization probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $moderatorDelete 403 'Moderator cannot anonymize an account without ManageAccounts'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='ContentManager' WHERE id='$fixtureId'"
+    $publisherProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
+    if(!$publisherProfile.capabilities.canPublishNews -or $publisherProfile.capabilities.canManageAcademy){throw 'ContentManager profile capabilities do not match its catalog permissions.'}
+    $publisherNewsBody=@{title="Content manager fixture $suffix";summary='Permission integration fixture';body='Isolated test content';category='Announcement';pinned=$false}|ConvertTo-Json -Compress
+    $publisherNews=Invoke-WebRequest ($base+'account/admin/news') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $publisherNewsBody -SkipHttpErrorCheck
+    Assert-Status $publisherNews 201 'ContentManager can publish news with PublishNews permission'
+    $publisherNewsId=[long](($publisherNews.Content|ConvertFrom-Json).id)
+    $publisherNewsBody=@{title="Content manager fixture updated $suffix";summary='Permission integration fixture';body='Isolated test content';category='Announcement';pinned=$false}|ConvertTo-Json -Compress
+    Assert-Status (Invoke-WebRequest ($base+"account/admin/news/$publisherNewsId") -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $publisherNewsBody -SkipHttpErrorCheck) 204 'ContentManager can edit news with PublishNews permission'
+    Assert-Status (Invoke-WebRequest ($base+"account/admin/news/$publisherNewsId") -Method Delete -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 204 'ContentManager can remove news with PublishNews permission'
+    if((Read-Sql "SELECT count(*) FROM astatradon.news WHERE id=$publisherNewsId AND deleted_at IS NOT NULL") -ne '1'){throw 'ContentManager news actions did not leave the created fixture withdrawn.'}
+    Assert-Status (Invoke-WebRequest ($base+'account/admin/academy/catalog') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 403 'ContentManager cannot access academy catalog without ManageAcademy permission'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='AcademyManager' WHERE id='$fixtureId'"
+    $academyManagerProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
+    if(!$academyManagerProfile.capabilities.canManageAcademy -or $academyManagerProfile.capabilities.canPublishNews){throw 'AcademyManager profile capabilities do not match its catalog permissions.'}
+    Assert-Status (Invoke-WebRequest ($base+'account/admin/academy/catalog') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 200 'AcademyManager can read academy catalog with ManageAcademy permission'
+    Assert-Status (Invoke-WebRequest ($base+"account/admin/academy/progression/$fixtureId") -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 403 'AcademyManager cannot read Owner-only cross-account learning progress'
+    Assert-Status (Invoke-WebRequest ($base+'account/admin/news') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $publisherNewsBody -SkipHttpErrorCheck) 403 'AcademyManager cannot publish news without PublishNews permission'
+    Write-Output 'PASS delegated ContentManager and AcademyManager capabilities match their server-authorized routes'
     Invoke-Sql "UPDATE astatradon.accounts SET role='Admin' WHERE id='$fixtureId'"
     $adminProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
     if(!$adminProfile.capabilities.canModerateCommunity -or !$adminProfile.capabilities.canManageRoles -or !$adminProfile.capabilities.canViewAuditLogs -or $adminProfile.capabilities.isOwner){throw 'Admin capabilities do not match server authorization.'}

@@ -49,10 +49,12 @@ async function showApp(data) {
   document.querySelector('[data-view="audit"]').hidden = !canAudit;
   document.querySelector('[data-view="settings"]').hidden = !isOwner;
   document.querySelector('[data-view="newsroom"]').hidden = !capabilities.canPublishNews;
+  document.querySelector('[data-view="academy"]').hidden = capabilities.canManageAcademy !== true;
+  document.querySelector('#academy-progression-panel').hidden = !isOwner;
   document.querySelector('[data-view="community"]').hidden = !canModerate;
   document.querySelector('[data-view="moderation"]').hidden = !canModerate;
   document.querySelector('[data-view="support"]').hidden = !capabilities.canManageSupport;
-  for (const view of ['academy','achievements','releases','roadmap','incidents']) document.querySelector(`[data-view="${view}"]`).hidden = !isOwner;
+  for (const view of ['achievements','releases','roadmap','incidents']) document.querySelector(`[data-view="${view}"]`).hidden = !isOwner;
   renderOverview(data);
   if (canAudit) loadAudit().catch((e) => notify(e.message, true));
   if (isOwner) loadSettings().catch((e) => notify(e.message, true));

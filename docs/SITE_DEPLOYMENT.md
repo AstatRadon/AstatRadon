@@ -371,3 +371,18 @@ API можно остановить командой `systemctl disable --now as
 - Root-only snapshot `/srv/astatradon/backups/site-tools-localization-r1-20261206` contains the previous HTML, target path, and verified SHA-256 manifest. `nginx -t` passed before switching.
 - All 21 Website regression scripts passed. Live `/`, `/tools/`, cache-versioned `tools.js`, and `/api/health` returned HTTP 200; API reports `ready`; HSTS and CSP remain present. Published HTML SHA-256: `417B03D9B1BF9F6D316E640E746F214CE5FFD1073D3B59F9C84B4E4F650BB8D9`.
 
+
+## Delegated News and Academy permissions · 2026-12-06
+
+- Active site: `/srv/astatradon/releases/site-20261206-role-capabilities-r1/root`; active API: `/opt/astatradon/releases/api-20261206-role-capabilities-r1`.
+- Previous immutable rollback targets remain at `/srv/astatradon/releases/site-20261206-tools-localization-r1/root` and `/opt/astatradon/releases/api-20261205-device-revoke`.
+- Before switching, root-only snapshot `/srv/astatradon/backups/role-capabilities-r1-20261206` captured the four previous site HTML/JS files, previous API/Core assemblies, prior target paths, and a verified `SHA256SUMS` manifest. The new releases were hardlink-cloned from the old immutable releases and only the changed files were replaced.
+- Updated source SHA-256: Control Center JS `39A2F385C694A1E8A1D4E94C6DC4260D2685E7CD7EE5BA536F5338C03A2ECB28`; Control Center HTML `F9A34CB0EBE904045DCC276BFD6046F72AA5ED585E67DFFBF0B84122C6F9D8D3`; Workspace JS `3BE841F0166D00C4CDEF9494D772F1B4B915D01D948F03F4884117B496D3C396`; Workspace HTML `9012AD27CDFB20E782A4E8BDFD69C1B7152A43D426C998E38F20E7D779A4EA3C`. Server DLL `EEC8A0F96A1AB854F78D88591436E553EE67A07D42B4E40084F76B39511B5E5C`; Core DLL `4DBF5926B06D44730BF59446C3FB77299872F73C24675AD4898F46ABFCF12B3C`.
+- `nginx -t` passed. Live HTTPS checks: `/`, `/control/`, `/workspace/`, and both cache-versioned JS URLs returned 200; `/api/health` returned `ready`. No database schema, data, environment file, Nginx config, release manifest, or Desktop download was changed. Free space after publication: about 131 MiB.
+
+## Academy progress lookup visibility · 2026-12-06
+
+- Active site `/srv/astatradon/releases/site-20261206-role-capabilities-r2/root`; API remains `/opt/astatradon/releases/api-20261206-role-capabilities-r1`.
+- The new site release was hardlink-cloned from the r1 site. Only `control/control.js`, its gzip/Brotli representations, and `control/index.html` were replaced. Root-only snapshot `/srv/astatradon/backups/site-role-capabilities-r2-20261206` contains the preceding four files and a verified SHA-256 manifest. Immediate rollback target: `/srv/astatradon/releases/site-20261206-role-capabilities-r1/root`.
+- Updated Control Center JS SHA-256 `16F81A752E4032C4B081FA23E88789D610759B02A7FAA7ECF0BD1425C4713E7A`; HTML SHA-256 `9858165D27BB442309EE0D9B1AD130C9A61F8952CDF0FBE19E4A299D5A27E71A`. Cache key: `20261206-role-capabilities-r2`.
+- Nginx syntax passed. Homepage, Control Center, Workspace, versioned Control Center script, and API health returned 200; API reports `ready`. No API restart, database change, download-manifest change, or Desktop package change was made in this follow-up.

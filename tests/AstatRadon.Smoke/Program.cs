@@ -527,7 +527,11 @@ Check(mainWindowSource.Contains("p.CourseCount is int courseCount", StringCompar
     "Public Identity shows server-backed Academy and CTF progress only under activity privacy");
 var serverSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
+var profileResponseSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Models", "ProfileResponse.cs"));
 Check(serverSource.Contains("new AccountCapabilities(", StringComparison.Ordinal) &&
+      serverSource.Contains("CanManageAcademy: await RolePermissions.HasAsync", StringComparison.Ordinal) &&
+      profileResponseSource.Contains("bool CanManageAcademy = false", StringComparison.Ordinal) &&
       shellSource.Contains("capabilities?.CanModerateCommunity == true", StringComparison.Ordinal) &&
       shellSource.Contains("capabilities?.CanManageRoles == true", StringComparison.Ordinal) &&
       shellSource.Contains("capabilities?.CanManageUsers == true", StringComparison.Ordinal) &&
@@ -536,6 +540,9 @@ Check(serverSource.Contains("new AccountCapabilities(", StringComparison.Ordinal
       mainWindowSource.Contains("vm.CanViewAuditLogs", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("ProfileRoleName.Contains(\"модератор\"", StringComparison.Ordinal),
     "Administrative navigation and controls use server-computed capabilities and fail closed without them");
+Check(communityEndpointsSource.Contains("PlatformPermission.PublishNews", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("PlatformPermission.ManageAcademy", StringComparison.Ordinal),
+    "News and Academy administration use their server permission keys");
 Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.SearchMessagesAsync(term)", StringComparison.Ordinal) &&
