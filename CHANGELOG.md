@@ -1341,3 +1341,10 @@
 
 - Reviewed sign-in, registration, and password recovery in the local r28 Desktop candidate at the captured 1920×1080 viewport. Forms were centered and unclipped, and registration showed its initial password guidance. No credentials were entered or forms submitted.
 - Standard window controls did not reduce the captured app surface below 1920×1080; smaller-window and alternate-DPI verification remain open.
+# 2026-12-06 · Arsenal Tools Russian localization · Website candidate r32
+
+- Published Russian navigation and labels for all 15 tools at `/tools/`; stable tool keys and deep-link routing are unchanged. The cache-busted `tools.js` URL is `20261206-tools-localization-r1`.
+- Built `artifacts/candidates/AstatRadon-Website-0.5.0-r32-tools-localization-candidate.zip` (SHA-256 `4CF48D6B98AB9CF3AE3CE8787A20D85D35E82D7DB7061E9F095538A8CD8D5A3E`) paired with Desktop r31. Reconstructed all 12 package chunks: 149,051,601 bytes, SHA-256 `B86D292479FB366BE262FFC7BD6C7B1F28483134135BEA400DAC4D7C090FBB83`, matching the Desktop archive. Candidate manifest contains the localized page and current script cache key.
+- All 21 Website regressions pass. Live `/`, `/tools/`, cache-versioned script, and `/api/health` returned HTTP 200; API reports `ready`, CSP/HSTS remain enabled. Production update was static Website content only; API, database, release catalog and user data were unchanged.
+- Ran `dotnet list AstatRadon.sln package --vulnerable --include-transitive`; none of the eight solution projects reported packages with known NuGet advisories. This does not replace a broader security audit.
+
