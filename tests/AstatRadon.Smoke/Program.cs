@@ -643,6 +643,12 @@ Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison
       mainWindowSource.Contains("Текущая версия настольного приложения:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Идентификатор CVE или ключевые слова", StringComparison.Ordinal) &&
       mainWindowSource.Contains("той же серверной части, что и сайт", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сервер не вернул историю релизов.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Поиск по имени пользователя, адресу эл. почты", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("записано в журнал аудита", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("будут проверены подпись, токен, режим IP", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Backend не вернул историю релизов", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Поиск по username", StringComparison.Ordinal) &&
       mainWindowSource.Contains("В строгом режиме IP сравнивается", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Модерация в настольном приложении", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Moderation from Desktop", StringComparison.Ordinal),

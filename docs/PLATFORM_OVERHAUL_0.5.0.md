@@ -1,3 +1,9 @@
+# 2026-12-06 · Русские подписи Desktop
+
+- Переведены оставшиеся видимые смешанные англо-русские фразы в описаниях релизов, дорожной карты, тарифов, активных сессий, доверенного устройства и админ-каталога. Внутренние API-значения сохранены.
+- Полная Release-сборка решения завершилась успешно (0 предупреждений, 0 ошибок); Desktop Smoke прошёл.
+- Изменён только Desktop и регрессионная проверка. Главный сайт и production API не затрагивались; принятие парного релиза и производственные проверки остаются открытыми.
+
 # 2026-12-05 · Final Desktop status labels localized
 
 - Translated the HTTPS/TLS result headings and Support error prefix in the Desktop UI. Added a Desktop Smoke regression check for the Russian labels and absence of the old English copy.

@@ -428,13 +428,13 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
-        var currentVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
+        var currentVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "неизвестна";
         Card("ASTAT Releases", $"Текущая версия настольного приложения: {currentVersion}. Загрузка проверяет размер и SHA-256 по HTTPS-манифесту. Цифровая подпись пакета пока недоступна, поэтому автоматическая установка отключена.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
         {
             var releases = await api.GetPublicReleasesAsync();
-            if (releases.Count == 0) Card("Нет опубликованных записей API", "Backend не вернул историю релизов. Проверю отдельный HTTPS-манифест сайта, если он доступен.");
+            if (releases.Count == 0) Card("Нет опубликованных записей API", "Сервер не вернул историю релизов. Проверю отдельный HTTPS-манифест сайта, если он доступен.");
             ReleasePackageManifest? websitePackage = null;
             Uri? downloadRoot = null;
             try
@@ -602,7 +602,7 @@ public sealed class MainWindow : Window
             var rows = await api.GetRoadmapAsync();
             if (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() == 0)
             {
-                Card("Пунктов пока нет", "Backend не опубликовал элементы Roadmap.");
+                Card("Пунктов пока нет", "Сервер не опубликовал элементы дорожной карты.");
                 return;
             }
             foreach (var item in rows.EnumerateArray())
@@ -932,8 +932,8 @@ public sealed class MainWindow : Window
     private void BuildPlans()
     {
         Card("Тарифы ASTAT", vm.HasProfileAccount
-            ? $"Текущий план аккаунта: {vm.AccountPlan}. План получен из подтверждённого профиля backend."
-            : "Войдите, чтобы получить текущий план аккаунта из backend.");
+            ? $"Текущий план аккаунта: {vm.AccountPlan}. План получен из подтверждённого профиля на сервере."
+            : "Войдите, чтобы получить текущий план аккаунта с сервера.");
         Card("Платёжная система", "В текущем API нет подключённого каталога тарифов или обработки платежей. Поэтому здесь не показываются вымышленные цены и не предлагается неработающая оплата.");
         Card("Доступ аккаунта", vm.HasProfileAccount
             ? $"{vm.UserName} · административная роль: {vm.ProfileRoleName}. Возможности ниже вычислены сервером и могут не зависеть от тарифа."
@@ -1312,7 +1312,7 @@ public sealed class MainWindow : Window
         {
             var settings = await account.GetPlatformSettingsAsync();
             var url = settings?.OfficialGitHubUrl;
-            Card("Официальный GitHub", string.IsNullOrWhiteSpace(url) ? "Официальная ссылка не настроена на backend." : url);
+            Card("Официальный GitHub", string.IsNullOrWhiteSpace(url) ? "Официальная ссылка не настроена на сервере." : url);
             if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https")
                 body.Children.Add(Button("Открыть официальный GitHub", async () => await Windows.System.Launcher.LaunchUriAsync(uri)));
         }
@@ -3523,7 +3523,7 @@ try {
             Card("Локальные данные", "Расследования, результаты Arsenal, избранное и ключи провайдеров остаются на устройстве. История запусков Arsenal хранит только названия инструментов; ввод и результаты не сохраняются.");
             await AddArsenalHistoryPreferenceAsync();
         });
-        await AddSettingsGroup("Сеть", () => { Card("Сеть и API", "Сетевые функции используют настроенный backend и явно выбранные публичные источники. Отдельные тайм-ауты и отмена применяются к поддерживаемым запросам."); return Task.CompletedTask; });
+        await AddSettingsGroup("Сеть", () => { Card("Сеть и API", "Сетевые функции используют настроенный сервер и явно выбранные публичные источники. Отдельные тайм-ауты и отмена применяются к поддерживаемым запросам."); return Task.CompletedTask; });
         await AddSettingsGroup("API-ключи", () => { AddThreatFeedCredentialSettings(); return Task.CompletedTask; });
         await AddSettingsGroup("Локальное хранилище", () => { Card("Локальное хранилище", "Локальные кейсы и заметки находятся в SQLite на устройстве и не синхронизируются автоматически."); return Task.CompletedTask; });
         await AddSettingsGroup("Резервное копирование", AddLocalBackupSettingsAsync);
@@ -3700,11 +3700,11 @@ try {
 
     private async Task AddSessionSettingsAsync()
     {
-        Card("Активные сессии", "Список загружается из авторизованного backend. Отзыв прекращает действие выбранной сессии; текущую сессию здесь отозвать нельзя.");
+        Card("Активные сессии", "Список загружается с сервера после входа. Отзыв прекращает действие выбранной сессии; текущую сессию здесь отозвать нельзя.");
         try
         {
             var sessions = await account.SessionsAsync();
-            if (sessions.Count == 0) { Card("Активных сессий нет", "Backend не вернул действующих сессий."); return; }
+            if (sessions.Count == 0) { Card("Активных сессий нет", "Сервер не вернул действующих сессий."); return; }
             foreach (var session in sessions)
             {
                 Card(session.IsCurrent ? $"{session.DeviceName} · текущая сессия" : session.DeviceName,
@@ -3782,7 +3782,7 @@ try {
             {
                 await account.EnrollTrustedDeviceAsync(deviceTrustVault,password,strict.IsChecked==true);
                 await local.SetSettingAsync("deviceTrustEnabled","true");state.Text="Автоматический вход включён для этого устройства";state.Foreground=Brush(UiTokens.Success);
-                status.Text="Устройство зарегистрировано. Следующий запуск проверит подпись, token, IP-режим и SID-псевдоним.";
+                status.Text="Устройство зарегистрировано. При следующем запуске будут проверены подпись, токен, режим IP и псевдоним SID.";
                 page="Настройки";RenderPage();
             }
             catch(Exception ex){status.Text="Доверенное устройство не включено: "+Explain(ex);}
@@ -4195,7 +4195,7 @@ try {
 
     private async Task BuildUserModerationAsync()
     {
-        Card("Каталог пользователей","Поиск по username, email, ASTAT ID или UUID. Каждое изменение разрешает или отклоняет backend.");
+        Card("Каталог пользователей","Поиск по имени пользователя, адресу эл. почты, ASTAT ID или UUID. Каждое изменение подтверждает или отклоняет сервер.");
         var query=new TextBox{Width=340,PlaceholderText="Имя, ASTAT ID или UUID",Text=pendingAdminSearch??""};pendingAdminSearch=null;var results=new StackPanel{Spacing=8};
         async Task Search()
         {
@@ -4219,7 +4219,7 @@ try {
                         var why=reason.Text.Trim();if(why.Length<3){status.Text="Укажите причину (не менее 3 символов).";return;}
                         var selected=(action.SelectedItem as ComboBoxItem)?.Tag?.ToString()??"warn";int? minutes=null;
                         if(selected is "suspend" or "mute"){if(!int.TryParse(duration.Text,out var parsed)||parsed<1||parsed>(selected=="mute"?43200:525600)){status.Text="Срок должен быть от 1 минуты до максимума API.";return;}minutes=parsed;}
-                        try{await account.ModerateUserAsync(new ModerationRequest(user.UserName,selected,why,minutes));status.Text="Действие применено и записано в Audit Logs.";await Search();}catch(Exception ex){status.Text="Модерация: "+Explain(ex);}
+                        try{await account.ModerateUserAsync(new ModerationRequest(user.UserName,selected,why,minutes));status.Text="Действие применено и записано в журнал аудита.";await Search();}catch(Exception ex){status.Text="Модерация: "+Explain(ex);}
                     }));
                     if(vm.IsOwner||vm.CanManageRoles)
                     {

@@ -1,3 +1,8 @@
+# 2026-12-06 · Русские подписи Desktop
+
+- Заменены оставшиеся смешанные англо-русские подписи в релизах, дорожной карте, планах, сессиях, доверенном устройстве и административном каталоге пользователей. Внутренние API-ключи и названия маршрутов не менялись.
+- Release-сборка решения завершилась без предупреждений и ошибок; Desktop Smoke прошёл. Изменения пока локальные; выпуск и публикация сайта не выполнялись.
+
 # 2026-12-06 · Login email length bound · API candidate
 
 - Limited `/auth/login` email input to 254 characters, matching account creation and password recovery, and reject oversized input before the account lookup without changing the generic HTTP 401 response.
