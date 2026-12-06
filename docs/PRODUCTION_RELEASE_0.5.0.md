@@ -340,3 +340,9 @@ The live Workspace login and logout flow was manually verified with the user-pro
 - Complete Release solution build: 0 warnings, 0 errors. Website scripts: 24/24. Desktop Smoke and ServerChecks executables passed, including fail-closed behavior with no database.
 - NuGet vulnerability audit using the configured nuget.org source and transitive dependencies found no vulnerable packages in all eight solution projects.
 - The isolated Community/PostgreSQL end-to-end harness was not rerun in this environment because its local PostgreSQL tools, credentials file, and fixture data directory are absent. Visual acceptance remains deferred as requested; no screen/UI was used.
+
+## Candidate payload audit · 2026-12-07
+
+- Recomputed SHA-256 for every file inside the server-preparation archive against its embedded release manifest: all 468 API and Website files matched; no missing entries.
+- Recomputed every Desktop payload file in the portable ZIP against its internal startup manifest: all 543 entries matched; no PDB files.
+- Node.js syntax checks passed for all 23 Website JavaScript files. The 24 Website behavior/regression scripts also passed after the public changelog cleanup.
