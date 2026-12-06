@@ -265,4 +265,10 @@ The active Website is `/srv/astatradon/releases/site-20261206-keyboard-focus-r1/
 
 Release acceptance remains incomplete. Independent recovery of the production TOTP encryption key outside its originating Windows profile, TPM-backed key validation, broad authenticated UI and authorization review, multi-DPI visual acceptance, and paired release verification are still open. No release metadata, API binaries, database, or user account data were changed by this read-only recheck.
 
+## Public service and approved staging recheck · 2026-12-06
+
+- A fresh read-only HTTPS check returned HTTP 200 for `/`, `/api/health`, `/api/releases`, and `/download/release.json`; API health reported `ready`. The API catalog and Website manifest both advertise Beta 0.5.0 r10e with SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Using the owner-provided PuTTY key and the previously confirmed host fingerprint, a fresh read-only SSH check found the five specifically approved staging directories (`release-0.4.83-20261130b/c/e/f/g`) absent. No deletion was needed; no other server paths were touched.
+- No production files, services, metadata, or user data changed. Release acceptance gates above remain open.
+
 - 2026-12-06: Release rebuild passed with zero warnings/errors. Desktop Smoke, ServerChecks, and all 21 Website regression scripts passed. The full Community API/PostgreSQL suite passed against the freshly rebuilt API and isolated PostgreSQL 18.6 on loopback (exit 0), including route authorization coverage, MFA/Device Trust, ownership boundaries, Support, Forum/Community, profiles/media, progression/achievements/CTF, and bounded public intelligence. Post-run fixture counts were zero and the isolated cluster was stopped. Production was not used. TPM execution, independent production MFA recovery, authenticated Desktop visual review, and final paired release acceptance remain open.
