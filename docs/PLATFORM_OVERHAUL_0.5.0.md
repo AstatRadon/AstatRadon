@@ -1,3 +1,8 @@
+# Portable Desktop candidate support-priority-r1 · 2026-12-06
+
+- Собран self-contained Windows x64 Desktop-кандидат 0.5.0: `artifacts/AstatRadon-0.5.0-support-priority-r1-win-x64.zip`, 149,063,069 байт, SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`.
+- Проверены все 543 файла Desktop по SHA-256 манифесту внутри архива: несовпадений 0; PDB-файлов нет. Production download manifest/catalog не изменён; GUI-приёмка и проверка входа в Desktop остаются открытыми.
+
 # 2026-12-06 · Desktop/Website candidate r40 · logout returns to Gateway
 
 - Sign-out now clears guestMode before routing to Overview, so sessions that began in guest mode return to Gateway after local credentials are cleared. Smoke checks logout → guest reset → Overview; Release build and the complete Smoke suite passed.

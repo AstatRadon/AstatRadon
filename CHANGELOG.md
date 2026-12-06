@@ -1,3 +1,8 @@
+# 2026-12-06 · Portable Desktop 0.5.0 — support-priority-r1 кандидат
+
+- Собран portable Desktop архив `artifacts/AstatRadon-0.5.0-support-priority-r1-win-x64.zip` (149,063,069 байт; SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`).
+- Проверка 543 записей SHA-256 манифеста внутри ZIP завершилась с нулём несовпадений; PDB-файлов нет. Визуальная приёмка ещё не выполнена, поэтому пакет остаётся кандидатом и не включён в публичный каталог загрузок.
+
 # 2026-12-06 · Logout возвращает ASTAT Gateway · кандидат r40
 
 - Выход из аккаунта теперь очищает guestMode перед возвратом на Overview; при отсутствии авторизации экран снова направляет в Gateway. Smoke проверяет порядок logout → guest reset → Overview; Release-сборка и весь Smoke прошли.

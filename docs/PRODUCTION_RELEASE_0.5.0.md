@@ -1,3 +1,8 @@
+## Desktop candidate support-priority-r1 · 2026-12-06
+
+- Локальный portable Desktop архив `artifacts/AstatRadon-0.5.0-support-priority-r1-win-x64.zip`: 149,063,069 байт, SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`. Все 543 записи payload-манифеста проверены без несовпадений; PDB-файлов нет.
+- Архив остаётся кандидатом. Пользователь попросил не использовать экран до отдельного сигнала; GUI-проверка ASTAT Gateway и публичное обновление Desktop-каталога отложены. Текущие production Website/API и данные не менялись.
+
 ## Workspace dashboard notifications · 2026-12-05
 
 - Added an independently configurable login-notifications widget to Desktop Overview. It shows the unread successful-login count, opens the existing account-scoped login history, and explains guest/disabled-auto-refresh states.
