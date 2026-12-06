@@ -918,3 +918,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Inspected the already-open r29 portable Gateway at 1920×1080. The sign-in card, email/password/TOTP-or-recovery fields, password visibility control, and submit/resend actions all fit in the captured viewport; the API-connected status is visible. The form was empty and no credentials or codes were entered.
 - UI Automation exposed Russian accessible names for the sign-in, registration, recovery, email, password, TOTP/recovery, submit, and confirmation-resend controls. After a single Tab input the capture showed no clipping, but the helper returned no accessibility focus state, so sequential keyboard traversal is not counted as verified. This is a spot-check of r29 only and does not satisfy multi-DPI, narrow-window, or authenticated-screen review.
+
+## r31 Desktop candidate smoke and screen check · 2026-12-06
+
+- Launched the already-built r31 portable Desktop candidate and inspected its Gateway at 1920×1080. The sign-in controls and connected-platform status fit in the viewport; fields were empty and no credentials were entered. Computer-use returned no accessibility tree for this r31 window, so accessible-name and keyboard-traversal behavior were not inferred from the screenshot.
+- `dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj --no-restore` completed successfully. All Desktop Smoke assertions passed, including startup size bounds across DPI/work areas, fresh sign-in and legacy-session clearing, opt-in Device Trust and protected-key lifecycle, RBAC fail-closed behavior, logout cleanup, local restore safety, and Workspace/Arsenal data wiring.
+- This confirms current Desktop smoke behavior and one full-screen visual state only. It does not cover narrow windows, alternate physical DPI, authenticated screens, or production MFA-key recovery. No product files, production services, release metadata, or user data changed during this check.
