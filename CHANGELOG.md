@@ -1572,3 +1572,7 @@
 - Production is live at `/srv/astatradon/releases/site-20261206-support-priority-r1/root` and `/opt/astatradon/releases/api-20261206-support-priority-r1`; rollback targets are retained. The API reports `ready` with build hash `80C3C7CAA9CCAAB7AE1AF5A5B85C3EBD8534E0CA86DB8083B40307959ED61A4F`; live Support HTML/JS SHA-256 match source.
 - Root-only snapshots at `/srv/astatradon/backups/support-priority-20261206-r1` and `/opt/astatradon/backups/support-priority-20261206-r1` passed SHA-256 checks; the PostgreSQL dump is 274,131 bytes (`66BBB7DA1482593D977907C3F6676FEC30E9CDC515C8FFF7908B1127A6058736`) and `pg_restore -l` passed. No database rows were used for tests; migration markers and release manifest/catalog remain unchanged.
 - Source and release records are published on the GitHub development branch. The portable Desktop download was not replaced; visual Desktop acceptance remains pending while screen use is paused.
+# 2026-12-06 · Изолированная CORS/CSRF boundary-проверка API
+
+- Полный Community API/PostgreSQL integration suite прошёл на изолированной loopback-базе. Добавлена проверка, что preflight с постороннего origin не получает CORS-разрешения, bearer-токены в cookies не аутентифицируют запрос и проба не меняет сессию.
+- Production не использовался; PostgreSQL и тестовый API после прогона остановлены. Это HTTP-проверка браузерной границы, не визуальная приёмка и не penetration test.

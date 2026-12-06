@@ -291,6 +291,23 @@ $probe$;
     Write-Output "PASS all $($adminWriteRoutes.Count) administrative write routes require an active session"
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
+    $foreignOrigin='https://cross-origin-probe.invalid'
+    $cookieOnlyProfile=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Origin=$foreignOrigin;Cookie="access_token=$access; refresh_token=$refresh"} -SkipHttpErrorCheck
+    Assert-Status $cookieOnlyProfile 401 'Bearer credentials in cookies do not authenticate an API request'
+    if($cookieOnlyProfile.Headers['Access-Control-Allow-Origin'] -or $cookieOnlyProfile.Headers['Access-Control-Allow-Credentials']){
+        throw 'Cross-origin profile response unexpectedly grants browser CORS access.'
+    }
+    $corsPreflight=Invoke-WebRequest ($base+'account/profile') -Method Options -SkipCertificateCheck -Headers @{
+        Origin=$foreignOrigin
+        'Access-Control-Request-Method'='GET'
+        'Access-Control-Request-Headers'='authorization'
+    } -SkipHttpErrorCheck
+    if($corsPreflight.Headers['Access-Control-Allow-Origin'] -or $corsPreflight.Headers['Access-Control-Allow-Credentials']){
+        throw 'API preflight unexpectedly grants cross-origin browser access.'
+    }
+    $cookieSessionCount=Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE access=decode('$accessHash','hex') AND refresh=decode('$refreshHash','hex')"
+    if($cookieSessionCount -ne '1'){throw 'Cross-origin cookie-only probes changed or revoked the fixture session.'}
+    Write-Output 'PASS cross-origin preflight grants no CORS access; cookie-only requests cannot authenticate or mutate session state'
     $expiredAccessStored=Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE access=decode('$expiredAccessHash','hex') AND expires<=now() AND refresh_until>now()"
     if($expiredAccessStored -ne '1'){throw 'Expired-access fixture was not active in the database.'}
     $expiredAccessResponse=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$expiredAccess} -SkipHttpErrorCheck

@@ -1137,7 +1137,7 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Forwarded IP/protocol headers are now accepted only from a single IPv4/IPv6 loopback proxy hop. This matches the checked-in Nginx API upstream. TestServer confirms trusted, excessive-chain, and untrusted-peer behavior.
 - Linux x64 server preparation bundle r36 binds Desktop and Website r34 and verifies all 468 API/site payload hashes; `secretsIncluded=false`. SHA-256 `B0CF4157A31C9930AC9A84F92137EEB87FED56AB1738FAF2F33FD50703171647`.
-- The local isolated Community API/PostgreSQL environment was recovered from the preserved A: test-tools backup and the full suite later passed on loopback; production was not used for testing. A browser-based CSRF/CORS review and overall release acceptance remain open.
+- The local isolated Community API/PostgreSQL environment was recovered from the preserved A: test-tools backup and the full suite passed on loopback; production was not used for testing. Added and passed a browser-facing CORS/CSRF boundary probe: an untrusted-origin preflight receives no CORS grant, cookie-only bearer credentials cannot authenticate, and the fixture session remains unchanged. This HTTP policy test does not replace visual browser review or penetration testing; overall release acceptance remains open.
 
 ## Production Website candidate r40 · 2026-12-06
 
