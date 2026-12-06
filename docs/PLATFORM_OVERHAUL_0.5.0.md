@@ -944,3 +944,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Measured 15 live routes at 390 and 1280 CSS px (30 route/width combinations): `/`, `/academy/`, `/achievements/`, `/control/`, `/forum/`, `/intelligence/`, `/map/`, `/profile/`, `/releases/`, `/reset/`, `/roadmap/`, `/status/`, `/support/`, `/tools/`, and `/workspace/`. No route had `documentElement.scrollWidth > clientWidth`. `/map/` redirected to `/intelligence/`.
 - Visually inspected the unauthenticated `/workspace/` and `/control/` screens at 390×844: login card, fields, and submit control fit. No credentials were entered. These checks cover guest/login layouts and horizontal overflow only; authenticated pages, keyboard workflows, full-page visual review, and desktop app multi-DPI checks remain open.
 
+# 2026-12-06 · Moderator audit-log authorization coverage
+
+- Added a focused integration assertion that a Moderator without `ViewAuditLogs` receives HTTP 403 from the administrative audit endpoint. The script change is ready for the isolated Community API suite.
+- The test run could not start because this checkout lacks `.tools/services/local-pg.xml` and the isolated PostgreSQL service bundle. Production was not used or changed; this check remains unverified.
+

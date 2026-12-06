@@ -1,5 +1,10 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-06 · Moderator audit-log boundary
+
+- Added a direct negative authorization test for a Moderator reading `/account/admin/audit`. The scenario asserts HTTP 403 and complements the existing server-derived capability assertion (`canViewAuditLogs=false`) and positive Admin audit read.
+- Execution is pending: the current checkout does not contain `.tools/services/local-pg.xml` or the isolated PostgreSQL service bundle. Static review only; the database-backed assertion has not passed yet.
+
 Date: 2026-12-01. This records a source-level spot check, not a complete security audit or production assessment.
 
 ## 2026-12-06 · Custom-role priority escalation regression

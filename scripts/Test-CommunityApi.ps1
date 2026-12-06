@@ -558,6 +558,8 @@ $probe$;
     Invoke-Sql "UPDATE astatradon.accounts SET role='Moderator' WHERE id='$fixtureId'"
     $moderatorProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
     if(!$moderatorProfile.capabilities.canModerateCommunity -or !$moderatorProfile.capabilities.canManageUsers -or $moderatorProfile.capabilities.canManageRoles -or $moderatorProfile.capabilities.canViewAuditLogs){throw 'Moderator capabilities do not match server authorization.'}
+    $moderatorAudit=Invoke-WebRequest ($base+'account/admin/audit') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $moderatorAudit 403 'Moderator cannot read administrative audit logs without ViewAuditLogs'
     $moderatorReset=Invoke-WebRequest ($base+'account/admin/reset') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName='missing_boundary_user';reason='permission boundary integration';password='authorization probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $moderatorReset 403 'Moderator cannot start an administrative password reset without ManageAccounts'
     $moderatorDelete=Invoke-WebRequest ($base+'account/admin/delete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName='missing_boundary_user';confirmation='missing_boundary_user';reason='permission boundary integration';password='authorization probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck

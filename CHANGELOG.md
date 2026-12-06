@@ -1354,3 +1354,8 @@
 - Follow-up live visual review used Chrome device emulation at 390, 600, 768, 1280, and 1920 CSS px (DPR 1). The document and main content do not exceed the viewport; at 390 px the title wraps and navigation/form controls fit. Live `/tools/tools.css` matches source SHA-256 `791415E02F1CEF238EE5A3B7D8F631F38CF3B527FD7E6B7185DBD5E0C167C383`. This supersedes the earlier unverified capture note for this page only; no site source changed.
 - Expanded live responsive checks to 15 public routes at 390 and 1280 CSS px (30 route/width checks, zero horizontal overflow). Visually inspected the unauthenticated Workspace and Control Center login forms at 390 px; both fit, with no credentials entered. This does not cover authenticated screens or interaction flows.
 
+# 2026-12-06 · Moderator audit-log denial regression
+
+- Added an isolated Community API authorization assertion that a Moderator receives HTTP 403 from `/account/admin/audit` because the role lacks `ViewAuditLogs`.
+- The targeted test could not run from this checkout: `.tools/services/local-pg.xml` and the isolated PostgreSQL service bundle are absent. No production service was used or changed.
+
