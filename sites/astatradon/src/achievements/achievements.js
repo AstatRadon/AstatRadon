@@ -1,6 +1,6 @@
 const root = document.querySelector('#catalog');
 const status = document.querySelector('#catalogStatus');
-const colors = Object.freeze({ Common: '#94A3B8', Rare: '#38BDF8', Epic: '#D3294B', Legendary: '#FBBF24' });
+const colors = Object.freeze({ Common: '#94A3B8', Uncommon: '#32D583', Rare: '#38BDF8', Epic: '#D3294B', Legendary: '#FBBF24', Mythic: '#A78BFA', Unique: '#FF4D0D' });
 const marks = Object.freeze({
   first_trace: [
     ['circle', { cx: '40', cy: '40', r: '13' }],
@@ -85,6 +85,16 @@ function badge(item) {
   rarity.className = 'rarity';
   rarity.textContent = rarityText;
   description.textContent = item.description;
+  if (item.limited || item.seasonal || item.availableUntil) {
+    const availability = document.createElement('small');
+    availability.className = 'availability';
+    const until = Date.parse(item.availableUntil || '');
+    const date = Number.isFinite(until) ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(until)) : '';
+    availability.textContent = Number.isFinite(until) && until <= Date.now()
+      ? `Доступность завершена${date ? ` · ${date} UTC` : ''}`
+      : `${item.seasonal ? 'Сезонная награда' : 'Ограниченная награда'}${date ? ` · окончание ${date} UTC` : ''}`;
+    tile.append(availability);
+  }
   tile.append(svg, title, rarity, description);
   return tile;
 }

@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const sourceRoot = path.resolve(__dirname, '../../website/workspace');
+const sourceRoot = path.resolve(__dirname, '../../sites/astatradon/src/workspace');
 const context = vm.createContext({ Map, Set, Object, Array, String, Number, RegExp, Error, JSON });
 vm.runInContext(fs.readFileSync(path.join(sourceRoot, 'web-config-audit.js'), 'utf8'), context);
 const audit = context.astatWebConfigAudit;

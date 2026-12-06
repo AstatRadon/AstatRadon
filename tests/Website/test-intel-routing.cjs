@@ -2,9 +2,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const workspace = fs.readFileSync(path.resolve(__dirname, '../../website/workspace/workspace.js'), 'utf8');
+const workspace = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/workspace/workspace.js'), 'utf8');
 const api = fs.readFileSync(path.resolve(__dirname, '../../src/AstatRadon.Server/Program.cs'), 'utf8');
-const publicTools = fs.readFileSync(path.resolve(__dirname, '../../website/tools/tools.js'), 'utf8');
+const publicTools = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/tools/tools.js'), 'utf8');
 
 assert.ok(workspace.includes("if(name==='Domain Intelligence'){const domain=new URL('https://'+v).hostname;const data=await sharedIntel('/intel/rdap/domain','domain',domain)"),
   'domain lookup must use the shared RDAP API');

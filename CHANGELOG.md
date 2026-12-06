@@ -1430,3 +1430,11 @@
 - Launched the exact local r33 portable candidate and visually inspected its ASTAT Gateway at the available 1920×1080 desktop size. The login panel, labels, fields, and actions fit within the screen; the fields were empty and no clipping or visible error was present.
 - This verifies only the unauthenticated startup view at the current display configuration. It does not verify authenticated screens, keyboard traversal, smaller windows, or another physical DPI setting. No credentials were entered and no production state changed.
 
+# 2026-12-06 · Canonical Website checks and public profile awards
+
+- Redirected Website regression checks from the archival `website/` copy to the maintained `sites/astatradon/src/` tree. Workspace checks now compare the exact API-served copies, closing a false-green path.
+- Restored Username Research as a manual, opt-in link builder for GitHub, GitLab, and Reddit. The app validates and encodes the query, does not fetch provider results, and states that opening a link sends the query to that provider.
+- Added distinct colors for all seven achievement rarities, explicit seasonal/limited expiry labels, UTC award dates on public profile badges, and enough profile slots for all 69 current awards.
+- All 21 Website regression scripts passed. The r33 website candidate was rebuilt and streamed into 12 parts; reconstruction matched the 149,051,690-byte Desktop r33 archive SHA-256 `C106148F4E2109358A700467626C73D2CF09EBA34E6A627C394A6DE975CBC184`.
+- Website candidate SHA-256 `AED9B24E6F33D4B4E7BAB1A1BB5A7847FA07517E712DFAF66D0720C7F43B4D8F`; paired server preparation SHA-256 `A28D3CAFE983566C51DC1901C855665ADC13A910D9410F9FA6879F5240EF923A`. Its manifest verifies 396 API files and 72 Website files, matching Desktop/Website hashes, and `secretsIncluded=false`. These remain local candidates; production was not changed.
+
