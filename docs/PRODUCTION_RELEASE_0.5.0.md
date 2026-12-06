@@ -96,17 +96,15 @@
 - Latest fingerprint-pinned, read-only SSH inspection at 2026-12-04 18:30 UTC found only 14 MiB free on `/` (9.8 GiB total), `astatradon-api.service` inactive since 07:43 UTC, and 132 MiB available RAM with no swap. API and website links still point to `api-20261130-0483g` and `site-20261203-workspace-locale-r1`; root page is HTTP 200, `/api/health` is HTTP 502, and `/releases/desktop/release.json` is HTTP 404. Disk usage is concentrated in `/srv/astatradon` (5.0 GiB: 3.0 GiB releases, 525 MiB staging, 1.5 GiB backups), `/var` (752 MiB), and `/root` (228 MiB). The seven November 30 staging trees each contain 92 files and about 78.3 MB; checksums show two duplicate groups (`a`–`c` and `d`–`g`), with no references from systemd or Nginx. Keeping `c` and `g` would preserve one copy of each content set; removing the other five could recover about 373 MiB. No production files or services were changed; cleanup still needs explicit approval.
 - At the time of this snapshot, publication was blocked. The later recovery and Website r19 deployment are recorded below.
 
-## Current candidate artifacts
+## Current candidate artifacts · 2026-12-06
 
-Desktop and server archives remain review candidates. Website r19 was deployed separately; its release record and live checks follow below.
+These are local review candidates only. Production continues to publish the accepted Beta r10e package; do not switch its release metadata until the 0.5.0 acceptance gates pass and VPS staging capacity is adequate.
 
-- Website r19: `AstatRadon-Website-0.5.0-r19-profile-preview-candidate.zip` · 148,459,724 bytes · SHA-256 `178277F8C80BD17F181F9C3F879F508FE49A6258B3418C0CA839202319EDD2B1`. Adds compact profile previews to Forum author links; the 12 Desktop download chunks were regenerated. A matching server-preparation archive is pending because the Linux API publish directory is absent from this checkout.
+- Desktop x64 r31: `artifacts/AstatRadon-0.5.0-overhaul-20261206-r31-window-dpi-win-x64.zip` · 149,051,601 bytes · SHA-256 `B86D292479FB366BE262FFC7BD6C7B1F28483134135BEA400DAC4D7C090FBB83`.
+- Website r34 paired with Desktop r31: `artifacts/candidates/AstatRadon-Website-0.5.0-20261206-r34-window-dpi-public-copy-candidate.zip` · 148,543,972 bytes · SHA-256 `93880A16878AC74F06670D10EE28CFE845A1E75EC1D966F4153D78D520219349`. Its 12 download parts reconstruct to the exact Desktop r31 size and SHA-256.
+- Linux x64 API/site preparation: `artifacts/AstatRadon-Server-Release-0.5.0-rolecap-r2-public-copy-r34-preparation.zip` · SHA-256 `4E40A2A4BBDE02F70A56635637A3D7F4E8DDDA7C27FCA07FC32CD41374CE342D`. The embedded manifest binds the r31/r34 packages and records 396 API files, 72 site files, and `secretsIncluded=false`.
 
-- Desktop x64 (latest candidate): `AstatRadon-0.5.0-overhaul-20261204-r10e-win-x64.zip` · 149,011,451 bytes · SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. This candidate includes the responsive Desktop Arsenal category panel.
-- Website (r19, deployed): `AstatRadon-Website-0.5.0-r19-profile-preview-candidate.zip` · 148,459,724 bytes · SHA-256 `178277F8C80BD17F181F9C3F879F508FE49A6258B3418C0CA839202319EDD2B1`. It adds compact public profile previews to Forum author links and includes 12 download chunks reconstructing the r10e Desktop archive byte-for-byte.
-- A matching server-preparation archive is available alongside these candidates in `artifacts/`. It includes the Linux x64 API/site pair and per-file size/SHA-256 manifest; its archive hash is recorded in `CHANGELOG.md` and `docs/PLATFORM_OVERHAUL_0.5.0.md`.
-
-The packages exclude environment files, private keys, database dumps, and PDB symbols. Manifests provide per-file checksums. Verify the archive and every manifest entry before staging.
+Verification on 2026-12-06 checked every API/site file against the preparation manifest: 468 entries, zero missing files or hash mismatches. No environment files, private keys, database dumps, or PDB symbols were present. These checks verify archive integrity, not release acceptance. VPS capacity and the independent MFA recovery, TPM, authenticated UI/authorization, and paired release gates remain open.
 
 ## Verification completed
 
