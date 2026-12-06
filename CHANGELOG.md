@@ -1,3 +1,9 @@
+# 2026-12-06 · Website r33 public awards and profile update
+
+- Published eight canonical Workspace/profile/achievements assets in immutable site root `site-20261206-r33-static-r1`, then cache-busted the updated achievements stylesheet in `site-20261206-r33-static-r2`. Each switch used a root-only copy of the exact prior assets and retained a rollback symlink. The r1 backup is `/srv/astatradon/backups/site-r33-static-20261206`; r2 is `/srv/astatradon/backups/site-r33-static-r2-20261206`.
+- Production HTTPS returned 200 for `/`, `/achievements/`, `/profile/`, `/workspace/`, and all updated cache-versioned resources. Live SHA-256 values match the canonical assets. API health remains `ready`; the public API currently returns 64 awards. A 1440×1600 live screenshot confirmed the catalog layout and rarity colors: `artifacts/website-achievements-live-r33.png`.
+- All 21 Website regression scripts passed. Refreshed Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-r33-rarity-username-cache-r2-candidate.zip` (SHA-256 `BE6EFEAA7FF29DEACE2065E15814041E221590B334D6F38430EF80F87F0F392E`) and server preparation `artifacts/AstatRadon-Server-Release-0.5.0-r33-rarity-username-cache-r2-preparation.zip` (SHA-256 `7D247744DE09CF3E1B5968D5A46152616451CE671585D9571C997444E48A1DAD`). All 12 Website chunks reconstruct the exact 149,051,690-byte Desktop r33 archive; the server manifest verifies 396 API and 72 Website files and declares `secretsIncluded=false`.
+- This was a static Website update only. Public Desktop download/release metadata, API binaries, PostgreSQL, and user records were unchanged; Desktop r33 remains a candidate and full release gates are open. VPS root had 122,384,384 bytes free after publication. Earlier same-day notes claiming 69 current awards are corrected: live catalog and ServerChecks report 64.
 # 2026-12-06 · Русские подписи Desktop · кандидат r33
 
 - Уточнены русские фразы в сводке стабильных обновлений и подсказках/результатах поиска профиля в Arsenal; переведены отсутствующие значения Firewall-профиля. Добавлены Smoke-проверки текста.
@@ -1434,7 +1440,7 @@
 
 - Redirected Website regression checks from the archival `website/` copy to the maintained `sites/astatradon/src/` tree. Workspace checks now compare the exact API-served copies, closing a false-green path.
 - Restored Username Research as a manual, opt-in link builder for GitHub, GitLab, and Reddit. The app validates and encodes the query, does not fetch provider results, and states that opening a link sends the query to that provider.
-- Added distinct colors for all seven achievement rarities, explicit seasonal/limited expiry labels, UTC award dates on public profile badges, and enough profile slots for all 69 current awards.
+- Added distinct colors for all seven achievement rarities, explicit seasonal/limited expiry labels, UTC award dates on public profile badges, and enough profile slots for catalog growth; the live API currently returns 64 awards.
 - All 21 Website regression scripts passed. The r33 website candidate was rebuilt and streamed into 12 parts; reconstruction matched the 149,051,690-byte Desktop r33 archive SHA-256 `C106148F4E2109358A700467626C73D2CF09EBA34E6A627C394A6DE975CBC184`.
 - Website candidate SHA-256 `AED9B24E6F33D4B4E7BAB1A1BB5A7847FA07517E712DFAF66D0720C7F43B4D8F`; paired server preparation SHA-256 `A28D3CAFE983566C51DC1901C855665ADC13A910D9410F9FA6879F5240EF923A`. Its manifest verifies 396 API files and 72 Website files, matching Desktop/Website hashes, and `secretsIncluded=false`. These remain local candidates; production was not changed.
 

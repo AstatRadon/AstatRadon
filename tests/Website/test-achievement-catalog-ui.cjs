@@ -41,6 +41,7 @@ assert.match(catalogJs, /item\.limited \|\| item\.seasonal \|\| item\.availableU
 assert.match(catalogJs, /Доступность завершена/);
 assert.match(catalogJs, /Intl\.DateTimeFormat\('ru-RU'/, 'availability dates should be rendered in Russian using UTC');
 assert.match(catalogHtml, /achievements\.js\?v=20261206-rarity-colors-r1/);
+assert.match(catalogHtml, /achievements\.css\?v=20261206-rarity-colors-r1/, 'catalog rarity styles should use a cache-busted URL');
 assert.match(profileJs, /items\.slice\(0,100\)/, 'profile should retain a 100-award render limit for future catalog growth');
 assert.match(profileJs, /item\.earnedAt/, 'public profile should show server-provided award dates');
 assert.match(profileJs, /Intl\.DateTimeFormat\('ru-RU'/, 'award dates should be rendered in Russian using UTC');
