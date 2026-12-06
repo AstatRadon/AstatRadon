@@ -1,3 +1,10 @@
+# 2026-12-06 · Logout возвращает ASTAT Gateway · кандидат r40
+
+- Выход из аккаунта теперь очищает guestMode перед возвратом на Overview; при отсутствии авторизации экран снова направляет в Gateway. Smoke проверяет порядок logout → guest reset → Overview; Release-сборка и весь Smoke прошли.
+- Desktop x64 r40: artifacts/AstatRadon-0.5.0-overhaul-20261206-r40-logout-gateway-win-x64.zip · 149062690 байт · SHA-256 ADCECCE5A635EAE362245680A6C3E88569016EABDA82FE8648170572711B47AD.
+- Website кандидат r40: artifacts/AstatRadon-Website-0.5.0-r40-logout-gateway-candidate.zip · SHA-256 1C58E377819471CA51CE71A57743D85A0A1A8E143EFE62C0EC85E5443B8F6EB9.
+- Linux server preparation r42: artifacts/AstatRadon-Server-Release-0.5.0-r42-logout-gateway-preparation.zip · 208406264 байт · SHA-256 440F19C228CE60B3B860446D3E0A1125B0D813342A4242DEFA8FF8E60C73C1AC. Проверены 12 частей Desktop, 468 API/Website file hashes, привязки Desktop/Website и secretsIncluded=false.
+- Live read-only HTTP check: homepage 200, /api/health ready. Production не обновлён: на VPS около 115 MiB свободно, а полный набор загрузки около 149 MiB; staging и прежний релиз нельзя сохранить безопасно в текущем объёме. GUI acceptance остаётся отложенным.
 # 2026-12-06 · Потокобезопасное чтение кода TOTP · кандидат r39
 
 - Код TOTP теперь считывается из поля Gateway в UI-потоке до Task.Run; фоновая задача больше не обращается к WinForms-контролу. Release Smoke build и полный Smoke прошли, Startup --inspect прошёл.

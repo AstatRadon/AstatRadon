@@ -530,6 +530,11 @@ Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("vm.LogoutCommand.ExecuteAsync(null)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("accountIdentity.IsEnabled = vm.HasProfileAccount", StringComparison.Ordinal),
     "Desktop account menu exposes profile, security, login history, and server-backed sign-out only when signed in");
+var logoutUiStart = mainWindowSource.IndexOf("await vm.LogoutCommand.ExecuteAsync(null);", StringComparison.Ordinal);
+var guestModeReset = mainWindowSource.IndexOf("guestMode = false;", logoutUiStart, StringComparison.Ordinal);
+var logoutOverview = mainWindowSource.IndexOf("page = \"Обзор\";", logoutUiStart, StringComparison.Ordinal);
+Check(logoutUiStart >= 0 && guestModeReset > logoutUiStart && logoutOverview > guestModeReset,
+    "Logout from guest-origin sessions returns to the authenticated Gateway");
 var logoutMethodStart = shellSource.IndexOf("private Task LogoutAsync()", StringComparison.Ordinal);
 var logoutMethodEnd = shellSource.IndexOf("private Task GenerateAsync()", logoutMethodStart, StringComparison.Ordinal);
 var logoutMethod = logoutMethodStart >= 0 && logoutMethodEnd > logoutMethodStart

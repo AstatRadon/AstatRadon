@@ -263,6 +263,7 @@ public sealed class MainWindow : Window
         signOutItem.Click += async (_, _) =>
         {
             await vm.LogoutCommand.ExecuteAsync(null);
+            guestMode = false;
             page = "Обзор";
             RenderPage();
         };

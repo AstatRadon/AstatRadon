@@ -1,3 +1,10 @@
+# 2026-12-06 · Desktop/Website candidate r40 · logout returns to Gateway
+
+- Sign-out now clears guestMode before routing to Overview, so sessions that began in guest mode return to Gateway after local credentials are cleared. Smoke checks logout → guest reset → Overview; Release build and the complete Smoke suite passed.
+- Desktop x64 r40: artifacts/AstatRadon-0.5.0-overhaul-20261206-r40-logout-gateway-win-x64.zip · 149062690 bytes · SHA-256 ADCECCE5A635EAE362245680A6C3E88569016EABDA82FE8648170572711B47AD.
+- Website candidate r40: artifacts/AstatRadon-Website-0.5.0-r40-logout-gateway-candidate.zip · SHA-256 1C58E377819471CA51CE71A57743D85A0A1A8E143EFE62C0EC85E5443B8F6EB9.
+- Linux server preparation r42: artifacts/AstatRadon-Server-Release-0.5.0-r42-logout-gateway-preparation.zip · 208406264 bytes · SHA-256 440F19C228CE60B3B860446D3E0A1125B0D813342A4242DEFA8FF8E60C73C1AC. Verified all 12 Desktop chunks, all 468 API/Website hashes, archive bindings, and secretsIncluded=false.
+- Read-only live HTTP check: homepage 200 and /api/health ready. Production was not updated: VPS has about 115 MiB free, versus about 149 MiB for the full download chunks, so safe staging and rollback cannot fit. GUI acceptance remains deferred.
 # 2026-12-06 · Desktop/Website candidate r39 · capture TOTP before background login
 
 - Gateway now reads the TOTP control on the UI thread before entering Task.Run, so background login work no longer accesses a WinForms control. Release Smoke build and the full Smoke suite passed; Startup --inspect passed.
@@ -478,7 +485,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 - [x] Support owners can reopen resolved or closed tickets through an authenticated, owner-scoped API transition; Support staff are notified. Website and Desktop expose the control only to the ticket owner, and Desktop staff assignment/status controls follow `ManageSupport`. Database-backed integration coverage checks owner isolation and the Open transition; current build/runtime result is recorded in the changelog after verification.
 - [x] Owners can rate resolved/closed Support tickets from 1–5 in Website and Desktop. The additive nullable migration is range-constrained; API requests enforce login, ownership, and completed status, and allow rating updates. Full isolated integration verifies anonymous denial, open-status conflict, foreign-owner 404, range rejection, and persistence.
 - [x] Run requested smoke/integration checks on isolated data only; inspect build warnings and fix regressions. Full Release rebuild is warning-free; ServerChecks, Desktop Smoke, RDAP isolation probes, and the full Community API/PostgreSQL suite pass. Integration now covers expired access and refresh credentials as well as rotation/replay.
-- [ ] Prepare and accept the current versioned Website, API, and Desktop candidates, hashes, changelog, upgrade/rollback notes, and install path only after acceptance criteria pass. Desktop r39, Website r39, and server preparation r41 hashes/manifests are verified and recorded at the top of this document; acceptance and production release gates remain open.
+- [ ] Prepare and accept the current versioned Website, API, and Desktop candidates, hashes, changelog, upgrade/rollback notes, and install path only after acceptance criteria pass. Desktop r40, Website r40, and server preparation r42 hashes/manifests are verified and recorded at the top of this document; acceptance and production release gates remain open.
 - [x] Published the narrowly scoped public-site demo-script fix after creating and verifying the required root-only recovery snapshot. The 0.5.0 Desktop/API rollout and irreversible server/database actions remain separately gated.
 
 ## Candidate package checkpoint · 2026-12-01
