@@ -413,3 +413,9 @@ API можно остановить командой `systemctl disable --now as
 - Active root is `/srv/astatradon/releases/site-20261206-0.5.0-r41-release-catalog-align-r1/root`. It retains the r40 Website pages while restoring `download/release.json` and all 12 download parts to the API-listed Beta r10e package. The r40 root remains intact; no API/DB changes were made.
 - Before switching, root-only snapshot `/srv/astatradon/backups/site-r41-release-catalog-20261206` captured the 13 replaced r40 download files and their SHA-256 manifest. The restored files passed SHA-256 verification against the immutable prior site; all 72 files remain present. `nginx -t` passed before the atomic symlink switch.
 - Live checks confirm homepage 200, API health `ready`, and exact static-manifest/API-catalog agreement on version, archive size, and SHA-256. All 12 chunks return 200 with expected Content-Length. GUI acceptance remains pending.
+
+## Workspace tools r42 · 2026-12-06
+
+- Published only `workspace/index.html` and `workspace/workspace.js` in immutable root `/srv/astatradon/releases/site-20261206-0.5.0-r42-workspace-tools-r1/root`, cloned from r41. Root-only snapshot `/srv/astatradon/backups/site-r42-workspace-tools-20261206` contains both prior files and a verified SHA-256 manifest; the r41 release remains intact for rollback. `nginx -t` passed before and after the atomic switch.
+- URL Encoder and local IOC Lookup now have real handlers; neither sends input to a network source. The UI states its limits and both handlers bound input to 1 MiB. All 34 Workspace tools advertised as Ready are backed by handlers.
+- All 23 Website regression scripts passed before publication. Live `/workspace/` and its cache-versioned JS returned 200; served JS SHA-256 matches the candidate. API health is `ready`, the public release manifest remains aligned with API Beta r10e, and HSTS/CSP are present. API binaries, PostgreSQL, account data, and release payload were unchanged.

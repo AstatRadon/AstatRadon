@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '../..');
 const websiteRoot = path.join(root, 'sites/astatradon/src/workspace');
@@ -40,13 +41,31 @@ const delegatedTools = new Set(['Entity Manager', 'Timeline Builder', 'Link Grap
 const missingActions = [...implementedTools].filter((name) =>
   !delegatedTools.has(name) && !execution.includes(`name==='${name}'`));
 assert.deepEqual(missingActions, [], 'Every tool advertised as implemented must have an execution branch or explicit delegate');
-for (const name of ['URL Analyzer', 'IOC Analyzer', 'Password Generator', 'Hash Generator', 'Evidence Integrity Check']) {
+for (const name of ['URL Analyzer', 'URL Encoder', 'IOC Analyzer', 'IOC Lookup', 'Password Generator', 'Hash Generator', 'Evidence Integrity Check']) {
   assert.ok(implementedTools.has(name), `${name} should remain backed by a real action`);
 }
 assert.match(execution, /name==='URL Analyzer'\|\|name==='Source Verification'/,
   'URL analysis must be handled locally with explicit scope');
 assert.match(execution, /name==='IOC Analyzer'/,
   'IOC analysis must have a real local parser');
+assert.match(execution, /name==='URL Encoder'.*transformUrlComponent\(v,ui\.mode\.value\)/,
+  'URL Encoder must use its bounded local component helper');
+assert.match(execution, /name==='IOC Lookup'.*Репутация IOC не проверялась.*внешние источники не запрашивались/,
+  'IOC Lookup must not imply a reputation result or make an external lookup');
+assert.match(workspace, /function extractLocalIocs\(text\).*text\.length>1048576/,
+  'IOC extraction must have an explicit input bound');
+const helperStart = workspace.indexOf('function transformUrlComponent(');
+assert.ok(helperStart >= 0 && runStart > helperStart, 'Local URL and IOC helpers should be present');
+const helpersSource = workspace.slice(helperStart, runStart);
+const helpers = vm.runInNewContext(`(()=>{${helpersSource};return {transformUrlComponent,extractLocalIocs}})()`);
+assert.equal(helpers.transformUrlComponent('hello world', 'encode'), 'hello%20world');
+assert.equal(helpers.transformUrlComponent('hello%20world', 'decode'), 'hello world');
+assert.throws(() => helpers.transformUrlComponent('x'.repeat(1048577), 'encode'), /1 МиБ/);
+const iocs = JSON.parse(JSON.stringify(helpers.extractLocalIocs(
+  'example.org 8.8.8.8 d41d8cd98f00b204e9800998ecf8427e https://example.net/path'
+)));
+assert.deepEqual(iocs.map(({ type }) => type), ['domain', 'ip', 'hash', 'url']);
+assert.throws(() => helpers.extractLocalIocs('x'.repeat(1048577)), /1 МиБ/);
 assert.match(html, /workspace\.js\?v=[^"']+/, 'Workspace script URL should be versioned for browser cache refresh');
 
 console.log(`PASS ${readyTools.length} canonical Ready entries, ${implementedTools.size} real actions, Website/API source parity`);

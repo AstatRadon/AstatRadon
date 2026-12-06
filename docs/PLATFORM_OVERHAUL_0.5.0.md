@@ -1134,3 +1134,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Website pages from candidate r40 are live at `astatradon.online`. The active root is `/srv/astatradon/releases/site-20261206-0.5.0-r41-release-catalog-align-r1/root`; it retains the r40 pages while its static download manifest/chunks remain aligned with the API-listed Beta r10e package. The r40 root and prior r33 root remain intact.
 - Verification passed for all 72 r40 Website file hashes before catalog alignment, the 13 restored release-file hashes, Nginx syntax, homepage/API health, exact manifest/catalog size and SHA-256 agreement, and every download chunk. No API binary, database, or account data changed.
 - Desktop r40 still awaits GUI acceptance when screen use is authorized. This production Website update does not close the overall platform acceptance gates.
+
+## Workspace URL and IOC utilities · 2026-12-06
+
+- Implemented the two Workspace tools that were listed as Ready without actions: local URL-component encode/decode and local IOC candidate extraction. Input is capped at 1 MiB; IOC Lookup clearly states that it performs no reputation query. The 34 Ready catalog entries now map to real actions.
+- Added executable regression coverage for encoding/decoding, input bounds, IOC type extraction, Workspace/API source parity, and handler availability. All 23 Website regression scripts passed. Full Release solution build had zero warnings/errors; ServerChecks and Desktop Smoke passed.
+- Website candidate SHA-256 `6882AB1801B627173B16CFD457EE96E39767390E0BD5A2F7D8D6629F5E82F09D`; the deployed Workspace JS hash is `EDA348432E23F758248C0DF7A55C6C9DA575B4B7F18BD956E369A85E27F21AED`. The Workspace-only update is live; API, database, and Desktop package were unchanged. GUI review remains open.
