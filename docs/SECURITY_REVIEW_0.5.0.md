@@ -168,3 +168,8 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 
 - The current Windows host reports `TpmPresent=False` and `TpmReady=False`, so the TPM-backed signing path cannot be exercised on this machine. The existing Desktop Smoke suite passed its DPAPI software-key fallback, protected credential round-trip, signing, revoke, and TPM-key metadata checks. The code path for a real platform TPM remains unverified until run on TPM-equipped Windows hardware.
 - `AstatRadon.ServerChecks` also passed its current suite. No device credentials were created on the host, and no production services or data were changed.
+
+## 2026-12-06 · Login email length bound
+
+- `/auth/login` now rejects email values longer than 254 characters before performing an account lookup, matching the bound already enforced by registration, password recovery, and platform support settings. The response remains generic HTTP 401.
+- A 255-character login email returned HTTP 401 in the full isolated Community API/PostgreSQL suite. The Release API build completed with zero warnings/errors; no production API or account data was used or changed.

@@ -1,3 +1,9 @@
+# 2026-12-06 · Login email length bound · API candidate
+
+- Limited `/auth/login` email input to 254 characters, matching account creation and password recovery, and reject oversized input before the account lookup without changing the generic HTTP 401 response.
+- Release API build passed with zero warnings/errors. The full isolated Community API/PostgreSQL suite passed, including the new oversized-email case. Cleanup found zero generated accounts and support attachments; PostgreSQL, Mailpit, and API listeners were stopped.
+- Refreshed the local Linux x64 server candidate as r35, bound to existing Desktop r31 and Website r34. All 468 API/site manifest files matched; no PDB/secrets were included. This API candidate is not deployed; the live Website/API remain unchanged.
+
 # 2026-12-06 · Desktop window-size preference
 
 - Desktop now remembers and restores the last window size on the same device, stores dimensions in device-independent units, and clamps restoration to the active display's work area. The preference can be disabled in Appearance settings.

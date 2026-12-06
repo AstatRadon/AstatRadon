@@ -552,6 +552,8 @@ $probe$;
     Assert-Status $oversizedResponse 413 'Kestrel rejects request bodies larger than 3 MiB'
     if(($oversizedResponse.Content | ConvertFrom-Json).code -ne 'payload_too_large'){throw 'Oversized request did not return the structured 413 response.'}
     $oversizedJson=$null
+    $oversizedLoginEmail=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=('a'*255);password='bounded-input-probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $oversizedLoginEmail 401 'Login rejects email values longer than the shared 254-character account limit'
 
     $memberProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
     if($memberProfile.capabilities.canModerateCommunity -or $memberProfile.capabilities.canManageRoles -or $memberProfile.capabilities.isOwner){throw 'Member profile exposed administrative capabilities.'}

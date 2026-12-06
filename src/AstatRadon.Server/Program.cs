@@ -1248,7 +1248,7 @@ app.MapPost("/auth/forgot", async (EmailRequest request,CancellationToken ct) =>
 });
 app.MapPost("/auth/login", async (HttpContext ctx,LoginRequest r,CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
-    if (string.IsNullOrEmpty(r.Email) || string.IsNullOrEmpty(r.Password) || r.Password.Length>256) return Results.Unauthorized();
+    if (string.IsNullOrEmpty(r.Email) || r.Email.Length>254 || string.IsNullOrEmpty(r.Password) || r.Password.Length>256) return Results.Unauthorized();
     if(r.DeviceName?.Length>512)return Results.BadRequest();
     var deviceName=string.IsNullOrWhiteSpace(r.DeviceName)?"Неизвестное устройство":new string(r.DeviceName.Where(c=>!char.IsControl(c)).Take(80).ToArray()).Trim();
     if(string.IsNullOrWhiteSpace(deviceName))deviceName="Неизвестное устройство";
