@@ -1,3 +1,10 @@
+# 2026-12-06 · Desktop/Website candidate r34 · stale Overview render guard
+
+- Resolved the local self-contained crash dump to `BuildOverviewAsync` adding the progress indicator after an API response. Overview now checks a render generation after asynchronous operations; a focused Smoke check confirms a newer page render invalidates the stale generation. The original crash root cause still requires an authorized native UI retest.
+- Desktop x64 r34: `artifacts/AstatRadon-0.5.0-overhaul-20261206-r34-overview-render-guard-win-x64.zip` · 149,052,362 bytes · SHA-256 `6DE31463DCC467DF22BC911B34C07BF806DE65DD9DEF0775E4B0E6B9B848000A`. The portable package verifier matched all 543 Desktop manifest records; the self-contained runtime and launcher are present and no PDB files are included.
+- Website candidate r34: `artifacts/AstatRadon-Website-0.5.0-r34-overview-render-guard-candidate.zip` · SHA-256 `0E0D38705E855E3A75AFA8BB2149E4F73B7C121354713BED872D01F325D152A1`. All 12 download parts were hashed in sequence and match the exact Desktop archive size and SHA-256.
+- Desktop Release build and all Smoke checks passed. This remains a local paired Desktop/Website candidate: public production and release catalog were not changed while interactive Desktop acceptance remains pending.
+
 # 2026-12-06 · Русские подсказки Arsenal и версия · кандидат r33
 
 - В двух сводках обновлений `Stable` заменён на «стабильная версия»; локализованы публичный поиск профиля Arsenal (пример, placeholder, ошибка и результат), резервное отображение версии и отсутствующие данные Windows Firewall. Добавлены Desktop Smoke assertions; сборка Smoke завершилась без предупреждений/ошибок, все проверки Smoke прошли.
