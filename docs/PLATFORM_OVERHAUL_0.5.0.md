@@ -934,3 +934,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Post-deployment route smoke-check returned HTTP 200 for `/`, `/tools/`, `/workspace/`, `/control/`, `/status/`, `/api/releases`, and `/download/release.json`; `/api/health` remains `ready`, with CSP/HSTS present. The browser visual capture remains unverified because the computer-use helper timed out during startup.
 - Read-only pinned SSH using the key path supplied by the owner confirmed all five specifically approved staging directories are absent. The VPS root currently has 84,615,168 bytes free; this is below the paired Desktop archive size, so it remains unstaged. No server files were deleted or uploaded.
 
+## Live Arsenal Tools responsive visual follow-up · 2026-12-06
+
+- Rechecked `https://astatradon.online/tools/` in Chrome with device metrics emulation at 390, 600, 768, 1280, and 1920 CSS px (DPR 1). At each width the document, body, and main content stayed within the viewport; tool panel contents also stayed within their panel. At 390 px, visual inspection confirmed the heading wraps and the navigation and form controls fit.
+- The live `/tools/tools.css` SHA-256 matches `sites/astatradon/src/tools/tools.css` (`791415E02F1CEF238EE5A3B7D8F631F38CF3B527FD7E6B7185DBD5E0C167C383`). An initial CLI screenshot used a 500 px CSS viewport despite a 390 px output image; it was discarded. This follow-up resolves the visual-check gap for this public page only. Authenticated screens, other routes, and multi-DPI application review remain open; no site source or production data changed.
+
