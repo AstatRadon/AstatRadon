@@ -954,3 +954,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Added a runtime ServerChecks guard for the specification's minimum 60 meaningful achievements: distinct catalog keys, required descriptive/condition/icon fields, and supported rarity values. Verified catalog count is 64.
 - `dotnet run --project tests/AstatRadon.ServerChecks -c Release` passed. This covers catalog structure, not every metric-to-award transition in PostgreSQL.
 
+# 2026-12-06 · Public achievements page localization
+
+- Localized the public achievements page's static navigation, title, rank label, footer, and Owner reference. Added explicit Russian-copy assertions; all 21 Website regression scripts passed.
+- Built paired Website r33 for Desktop r31: 12 chunks, 148,511,863-byte archive, SHA-256 `11D0F71B8F4FE77A9DC8C9560F89E709A3CE6244CA0E5BD787BF608907330F7F`.
+- Updated only the live `/achievements/index.html` after backing up its exact previous bytes. Live HTTPS checks confirmed the new page, homepage 200, API health `ready`, and CSP/HSTS. This does not accept or publish the complete 0.5.0 Desktop/API release.
+

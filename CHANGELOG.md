@@ -1364,3 +1364,10 @@
 - ServerChecks now inspects the runtime achievement catalog and requires at least 60 unique definitions with non-empty titles, descriptions, categories, conditions, icons, and one of the seven supported rarities. The current catalog reports 64 entries.
 - `dotnet run --project tests/AstatRadon.ServerChecks -c Release` passed, including existing permission, MFA, RDAP, rank, and fail-closed checks. This is local verification; production was not changed.
 
+# 2026-12-06 · Public achievements page localization
+
+- Replaced the English achievements heading, navigation labels, rank eyebrow, footer label, and Owner reference with Russian copy. Added explicit source-level localization regression assertions.
+- All 21 Website regression scripts passed. The paired Website r33 candidate uses Desktop r31, has 12 download chunks, and archives to 148,511,863 bytes with SHA-256 `11D0F71B8F4FE77A9DC8C9560F89E709A3CE6244CA0E5BD787BF608907330F7F`.
+- Published only `/achievements/index.html` to the main site after creating an exact rollback copy at `/srv/astatradon/backups/site-achievements-russian-f792103/achievements/index.html`. Live backup SHA-256 `803245F0A97D898C872206D93AB0A2719255B96AFB0A6B309274736A88E29338`; live file SHA-256 `03337A6ABD1E388C269EA329DECABB7BFAE6E7D4ACEA14D3D179CC169B3E00B6`.
+- HTTPS verification: achievements page and homepage returned 200, page showed the Russian heading and no old English heading, API health returned `ready`, and CSP/HSTS remained present. This is a narrow static-page update; 0.5.0 Desktop/API release gates remain open.
+
