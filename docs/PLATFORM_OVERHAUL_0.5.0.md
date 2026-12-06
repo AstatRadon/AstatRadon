@@ -939,3 +939,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Rechecked `https://astatradon.online/tools/` in Chrome with device metrics emulation at 390, 600, 768, 1280, and 1920 CSS px (DPR 1). At each width the document, body, and main content stayed within the viewport; tool panel contents also stayed within their panel. At 390 px, visual inspection confirmed the heading wraps and the navigation and form controls fit.
 - The live `/tools/tools.css` SHA-256 matches `sites/astatradon/src/tools/tools.css` (`791415E02F1CEF238EE5A3B7D8F631F38CF3B527FD7E6B7185DBD5E0C167C383`). An initial CLI screenshot used a 500 px CSS viewport despite a 390 px output image; it was discarded. This follow-up resolves the visual-check gap for this public page only. Authenticated screens, other routes, and multi-DPI application review remain open; no site source or production data changed.
 
+## Website responsive route spot-check · 2026-12-06
+
+- Measured 15 live routes at 390 and 1280 CSS px (30 route/width combinations): `/`, `/academy/`, `/achievements/`, `/control/`, `/forum/`, `/intelligence/`, `/map/`, `/profile/`, `/releases/`, `/reset/`, `/roadmap/`, `/status/`, `/support/`, `/tools/`, and `/workspace/`. No route had `documentElement.scrollWidth > clientWidth`. `/map/` redirected to `/intelligence/`.
+- Visually inspected the unauthenticated `/workspace/` and `/control/` screens at 390×844: login card, fields, and submit control fit. No credentials were entered. These checks cover guest/login layouts and horizontal overflow only; authenticated pages, keyboard workflows, full-page visual review, and desktop app multi-DPI checks remain open.
+
