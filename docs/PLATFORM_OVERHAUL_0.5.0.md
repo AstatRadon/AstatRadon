@@ -1036,3 +1036,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Read-only server inventory: API, Nginx, and PostgreSQL are active; API current symlink resolves to `api-20261206-role-capabilities-r1`, website current to `site-20261206-public-copy-r1/root`; available root filesystem space is 131,977,216 bytes.
 - Public homepage and `/api/health` returned HTTP 200 (`ready`). The public catalog still advertises 0.5.0 Beta r10e. The r33 candidates have not been deployed and the release catalog was not changed.
 
+# 2026-12-06 · r33 Desktop visual spot-check
+
+- Opened the exact local r33 portable Desktop candidate and inspected the unauthenticated ASTAT Gateway on the available 1920×1080 screen. The panel and all visible controls fit; fields were empty; no clipping or visible error was observed.
+- Scope is limited to this startup view at the current display configuration. Authenticated screens, keyboard traversal, smaller-window behavior, and physical alternate-DPI review remain open. No credentials were entered and production was not changed.
+

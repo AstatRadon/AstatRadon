@@ -1425,3 +1425,8 @@
 - Read-only checks: public homepage and `/api/health` return HTTP 200; API, Nginx, and PostgreSQL are active. The public release catalog still advertises 0.5.0 Beta r10e. VPS root has only 131,977,216 bytes available, so no release was deployed or catalog changed.
 - The local r33 Desktop, Website, and server candidates remain unpublished pending full release acceptance and adequate production storage.
 
+# 2026-12-06 · r33 Desktop visual spot-check
+
+- Launched the exact local r33 portable candidate and visually inspected its ASTAT Gateway at the available 1920×1080 desktop size. The login panel, labels, fields, and actions fit within the screen; the fields were empty and no clipping or visible error was present.
+- This verifies only the unauthenticated startup view at the current display configuration. It does not verify authenticated screens, keyboard traversal, smaller windows, or another physical DPI setting. No credentials were entered and no production state changed.
+
