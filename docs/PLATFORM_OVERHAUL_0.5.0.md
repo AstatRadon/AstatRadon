@@ -400,6 +400,7 @@ This is a tracked implementation checkpoint, not a release declaration. The supp
 
 ## Remaining work and release gates
 
+- [x] Improve Desktop failure diagnostics without logging secrets: SafeLogProvider now writes bounded exception stack traces for local troubleshooting while continuing to omit exception messages and formatted user input. Async page builders are routed through the shared UI error handler. Release build completed with 0 warnings and 0 errors; Desktop Smoke verifies stack redaction and all async page routes. Self-contained Release sign-in previously reproduced `0xc000027b`; root cause and UI retest remain required before candidate acceptance.
 - [ ] Audit the full Desktop, website, API, PostgreSQL migration, session, permission, update, and tool flows against the attached sections. Recent focused additions/tests cover Arsenal privacy preference and Academy/CTF display localization; full end-to-end coverage remains open.
 - [x] Add role catalog management to the website Control Center source: capability-gated create, edit, delete, and history actions use the server catalog API. Custom role actions remain backend-authorized; generated `dist/` was left untouched to preserve pre-existing release files.
 - [x] Add Desktop and website UI for assigning professional statuses and reviewing status history. Both use a least-privilege status-specific account search, server-provided catalog, mandatory reason, and audited history API; status does not alter the administrative role.

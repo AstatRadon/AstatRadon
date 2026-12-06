@@ -9,5 +9,6 @@
     <ProjectReference Include="../../src/AstatRadon.Application/AstatRadon.Application.csproj" />
     <ProjectReference Include="../../src/AstatRadon.Infrastructure/AstatRadon.Infrastructure.csproj" />
     <ProjectReference Include="../../src/AstatRadon.Server/AstatRadon.Server.csproj" />
+    <Compile Include="../../src/AstatRadon.Desktop/Services/SafeLogProvider.cs" Link="Desktop/SafeLogProvider.cs" />
   </ItemGroup>
 </Project>

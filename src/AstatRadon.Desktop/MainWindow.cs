@@ -392,29 +392,29 @@ public sealed class MainWindow : Window
         switch (page)
         {
             case "Nexus": if (RequireAccount()) BuildNexus(); break;
-            case "Forum": if (RequireAccount()) _ = BuildForumAsync(); break;
-            case "Dispatch": if (RequireAccount()) _ = BuildDispatchAsync(); break;
-            case "Identity": if (RequireAccount()) _ = BuildIdentityAsync(); break;
-            case "Arsenal": _ = BuildArsenalPageAsync(); break;
-            case "Настройки": if (RequireAccount()) _ = BuildSettingsAsync(); break;
-            case "Модерация": if (RequireAccount()) _ = BuildModerationAsync(); break;
-            case "Панель управления": if (RequireAccount()) _ = BuildAdminOverviewAsync(); break;
-            case "Пользователи": if (RequireAccount()) _ = BuildAdminUsersAsync(); break;
-            case "Роли и разрешения": if (RequireAccount()) _ = BuildAdminRolesAsync(); break;
-            case "Профессиональные статусы": if (RequireAccount()) _ = BuildProfessionalStatusesAsync(); break;
-            case "Журнал аудита": if (RequireAccount()) _ = BuildAdminAuditAsync(); break;
-            case "Управление платформой": if (RequireAccount()) _ = BuildSettingsAsync(); break;
-            case "Investigations": _ = BuildInvestigationsAsync(); break;
-            case "Intelligence Map": _ = BuildIntelligenceMapAsync(); break;
-            case "Academy": _ = BuildAcademyAsync(); break;
-            case "Achievements": if (RequireAccount()) _ = BuildAchievementsAsync(); break;
-            case "Releases": _ = BuildReleasesAsync(); break;
-            case "Roadmap": _ = BuildRoadmapAsync(); break;
-            case "System Status": _ = BuildSystemStatusAsync(); break;
+            case "Forum": if (RequireAccount()) _ = Run(BuildForumAsync); break;
+            case "Dispatch": if (RequireAccount()) _ = Run(BuildDispatchAsync); break;
+            case "Identity": if (RequireAccount()) _ = Run(BuildIdentityAsync); break;
+            case "Arsenal": _ = Run(BuildArsenalPageAsync); break;
+            case "Настройки": if (RequireAccount()) _ = Run(BuildSettingsAsync); break;
+            case "Модерация": if (RequireAccount()) _ = Run(BuildModerationAsync); break;
+            case "Панель управления": if (RequireAccount()) _ = Run(BuildAdminOverviewAsync); break;
+            case "Пользователи": if (RequireAccount()) _ = Run(BuildAdminUsersAsync); break;
+            case "Роли и разрешения": if (RequireAccount()) _ = Run(BuildAdminRolesAsync); break;
+            case "Профессиональные статусы": if (RequireAccount()) _ = Run(BuildProfessionalStatusesAsync); break;
+            case "Журнал аудита": if (RequireAccount()) _ = Run(BuildAdminAuditAsync); break;
+            case "Управление платформой": if (RequireAccount()) _ = Run(BuildSettingsAsync); break;
+            case "Investigations": _ = Run(BuildInvestigationsAsync); break;
+            case "Intelligence Map": _ = Run(BuildIntelligenceMapAsync); break;
+            case "Academy": _ = Run(BuildAcademyAsync); break;
+            case "Achievements": if (RequireAccount()) _ = Run(BuildAchievementsAsync); break;
+            case "Releases": _ = Run(BuildReleasesAsync); break;
+            case "Roadmap": _ = Run(BuildRoadmapAsync); break;
+            case "System Status": _ = Run(BuildSystemStatusAsync); break;
             case "Plans": BuildPlans(); break;
-            case "Support": if (RequireAccount()) _ = BuildSupportAsync(); break;
-            case "GitHub": _ = BuildGitHubAsync(); break;
-            default: _ = BuildOverviewAsync(); break;
+            case "Support": if (RequireAccount()) _ = Run(BuildSupportAsync); break;
+            case "GitHub": _ = Run(BuildGitHubAsync); break;
+            default: _ = Run(BuildOverviewAsync); break;
         }
     }
 

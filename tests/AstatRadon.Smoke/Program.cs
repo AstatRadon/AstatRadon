@@ -5,6 +5,8 @@ using AstatRadon.Core.Tools;
 using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
 using AstatRadon.Server;
+using AstatRadon.Desktop.Services;
+using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -22,6 +24,32 @@ Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920)
       WindowSizePolicy.ResolvePixelSize(900, 600, 1.5, 1920, 1040) == (1350, 900) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, double.NaN, 0, 0) == (1440, 920),
     "Desktop startup window size respects logical DPI dimensions and active display work-area bounds");
+
+var diagnosticDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-safe-log-smoke-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(diagnosticDirectory);
+var diagnosticLog = Path.Combine(diagnosticDirectory, "events.log");
+try
+{
+    using var logProvider = new SafeLogProvider(diagnosticLog);
+    var logger = logProvider.CreateLogger("Smoke");
+    try { ThrowForDiagnosticLog(); }
+    catch (Exception exception)
+    {
+        logger.Log(LogLevel.Critical, new EventId(9), "formatted-secret-canary", exception,
+            static (state, _) => state);
+    }
+    var logged = await File.ReadAllTextAsync(diagnosticLog);
+    Check(logged.Contains(nameof(ThrowForDiagnosticLog), StringComparison.Ordinal) &&
+          !logged.Contains("exception-secret-canary", StringComparison.Ordinal) &&
+          !logged.Contains("formatted-secret-canary", StringComparison.Ordinal),
+        "Safe diagnostics record exception stack traces without exception messages or formatted user input");
+}
+finally
+{
+    if (Directory.Exists(diagnosticDirectory)) Directory.Delete(diagnosticDirectory, recursive: true);
+}
+
+static void ThrowForDiagnosticLog() => throw new InvalidOperationException("exception-secret-canary");
 
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
@@ -666,6 +694,16 @@ Check(mainWindowSource.Contains("private void ShowToast(string message, bool isE
       mainWindowSource.Contains("status.Text = message", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("private static async Task Run(Func<Task> action) { try { await action(); } catch { } }", StringComparison.Ordinal),
     "Async button failures appear in the status line and accessible dismissing toast");
+var guardedAsyncRoutes = new[]
+{
+    "BuildForumAsync", "BuildDispatchAsync", "BuildIdentityAsync", "BuildArsenalPageAsync",
+    "BuildSettingsAsync", "BuildModerationAsync", "BuildAdminOverviewAsync", "BuildAdminUsersAsync",
+    "BuildAdminRolesAsync", "BuildProfessionalStatusesAsync", "BuildAdminAuditAsync", "BuildInvestigationsAsync",
+    "BuildIntelligenceMapAsync", "BuildAcademyAsync", "BuildAchievementsAsync", "BuildReleasesAsync",
+    "BuildRoadmapAsync", "BuildSystemStatusAsync", "BuildSupportAsync", "BuildGitHubAsync", "BuildOverviewAsync"
+};
+Check(guardedAsyncRoutes.All(builder => mainWindowSource.Contains($"_ = Run({builder});", StringComparison.Ordinal)),
+    "Async page builders route through the guarded UI error handler");
 Check(mainWindowSource.Contains("Скачать и проверить пакет", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Отменить загрузку", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Открыть папку загрузок", StringComparison.Ordinal) &&

@@ -1,3 +1,8 @@
+# 2026-12-06 · Безопасная диагностика Desktop
+
+- Локальный SafeLogProvider сохраняет ограниченный стек необработанного исключения, чтобы определить место сбоя, но по-прежнему не записывает текст исключения и форматированное состояние с вводом пользователя. Асинхронные построители страниц Desktop направлены через общий UI-обработчик ошибок; Smoke проверяет все эти маршруты.
+- Desktop Release собрался без предупреждений и ошибок. Smoke-проверка подтвердила наличие стека и отсутствие обеих контрольных строк с секретными данными. Самодостаточный вход всё ещё падал с `0xc000027b` в предыдущем UI-прогоне; причина пока не установлена, сборка не принята и в production не публиковалась.
+
 # 2026-12-06 · Website r33 public awards and profile update
 
 - Published eight canonical Workspace/profile/achievements assets in immutable site root `site-20261206-r33-static-r1`, then cache-busted the updated achievements stylesheet in `site-20261206-r33-static-r2`. Each switch used a root-only copy of the exact prior assets and retained a rollback symlink. The r1 backup is `/srv/astatradon/backups/site-r33-static-20261206`; r2 is `/srv/astatradon/backups/site-r33-static-r2-20261206`.
