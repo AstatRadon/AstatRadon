@@ -1381,3 +1381,9 @@
 - Rebuilt the Website candidate r34 against Desktop r31 after the public-copy update. Its 12 package parts reconstruct the exact 149,051,601-byte Desktop archive (SHA-256 `B86D292479FB366BE262FFC7BD6C7B1F28483134135BEA400DAC4D7C090FBB83`). Website archive SHA-256: `93880A16878AC74F06670D10EE28CFE845A1E75EC1D966F4153D78D520219349`.
 - Re-prepared the paired Linux x64 API/site bundle: `artifacts/AstatRadon-Server-Release-0.5.0-rolecap-r2-public-copy-r34-preparation.zip`, SHA-256 `4E40A2A4BBDE02F70A56635637A3D7F4E8DDDA7C27FCA07FC32CD41374CE342D`. The embedded manifest binds Desktop r31 and Website r34. All 396 API and 72 Website file entries match their declared size and SHA-256; no forbidden secret/key/environment/database-dump/PDB entries were found and `secretsIncluded=false`.
 - These remain local candidates. No production release metadata or API was changed; documented capacity and acceptance gates remain open.
+
+# 2026-12-06 · Administrative route authorization audit
+
+- Current server source declares 42 `/account/admin/*` routes. The isolated API suite derives that count, requires a one-to-one mapping from every route/method to an authorization probe, and asserts unauthenticated denial plus 403 for Member and unconfigured Owner on every route.
+- Reviewed Owner-only release, roadmap, incident, and cross-account Academy progression handlers: each authenticates and verifies the configured Owner identity. Delegated handlers use explicit capability checks; role priority alone is not authorization.
+- The isolated PostgreSQL tooling/data are absent from this checkout, so no live suite run was made in this audit turn. Previously recorded full integration results remain the runtime evidence. Broader P0 review and runtime gates remain open.
