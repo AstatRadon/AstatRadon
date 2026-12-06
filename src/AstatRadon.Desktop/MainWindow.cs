@@ -9,6 +9,7 @@ using System.Net.Security;
 using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using AstatRadon.Desktop.ViewModels;
+using AstatRadon.Desktop.Services;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
 using AstatRadon.Infrastructure.Networking;
@@ -115,7 +116,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock contextSession = new() { Foreground = Brush(UiTokens.AccentBright), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock pageHeading = new() { Foreground = Brush(UiTokens.TextSecondary), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
     private string page = "Обзор", channel = "general", roleFilter = "all";
-    private int renderGeneration;
+    private readonly RenderGeneration renderGeneration = new();
     private long? replyId;
     private string? requestedProfile;
     private DispatcherQueueTimer? refreshTimer;
@@ -358,7 +359,7 @@ public sealed class MainWindow : Window
 
     private void RenderPage()
     {
-        var currentGeneration = Interlocked.Increment(ref renderGeneration);
+        var currentGeneration = renderGeneration.Begin();
         if (page != "Nexus") { nexusEventsCts?.Cancel(); nexusEventsCts?.Dispose(); nexusEventsCts = null; }
         pageHeading.Text = "ASTATRADON  /  " + page.ToUpperInvariant();
         accountIdentity.Content = "АККАУНТ  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  ВЛАДЕЛЕЦ" : "") + "  ▾");
@@ -421,7 +422,7 @@ public sealed class MainWindow : Window
     }
 
     private bool IsCurrentOverviewRender(int generation) =>
-        generation == Volatile.Read(ref renderGeneration) && page == "Обзор";
+        renderGeneration.IsCurrent(generation) && page == "Обзор";
 
     private bool RequireAccount()
     {

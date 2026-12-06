@@ -10,6 +10,7 @@
     <ProjectReference Include="../../src/AstatRadon.Infrastructure/AstatRadon.Infrastructure.csproj" />
     <ProjectReference Include="../../src/AstatRadon.Server/AstatRadon.Server.csproj" />
     <Compile Include="../../src/AstatRadon.Desktop/Services/SafeLogProvider.cs" Link="Desktop/SafeLogProvider.cs" />
+    <Compile Include="../../src/AstatRadon.Desktop/Services/RenderGeneration.cs" Link="Desktop/RenderGeneration.cs" />
     <Compile Include="../../src/AstatRadon.Desktop/CommunityApiClient.cs" Link="Desktop/CommunityApiClient.cs" />
   </ItemGroup>
 </Project>

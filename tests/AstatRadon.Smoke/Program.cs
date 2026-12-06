@@ -26,6 +26,12 @@ Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920)
       WindowSizePolicy.ResolvePixelSize(1440, 920, double.NaN, 0, 0) == (1440, 920),
     "Desktop startup window size respects logical DPI dimensions and active display work-area bounds");
 
+var renderGeneration = new RenderGeneration();
+var firstRenderGeneration = renderGeneration.Begin();
+var secondRenderGeneration = renderGeneration.Begin();
+Check(!renderGeneration.IsCurrent(firstRenderGeneration) && renderGeneration.IsCurrent(secondRenderGeneration),
+    "A newer page render invalidates delayed updates from an older render");
+
 var diagnosticDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-safe-log-smoke-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(diagnosticDirectory);
 var diagnosticLog = Path.Combine(diagnosticDirectory, "events.log");
