@@ -284,3 +284,7 @@ Release acceptance remains incomplete. Independent recovery of the production TO
 - Published immutable Website roots `site-20261206-r33-static-r1` and `site-20261206-r33-static-r2` with verified snapshots and rollback links. Updated eight Workspace/profile/achievements assets; the second release adds a cache-busted achievements stylesheet URL. No API binaries, database records, download manifest, or release catalog were changed.
 - Live HTTPS checks returned 200 for the homepage, achievements, profile, Workspace, and all updated assets; SHA-256 matched source. `/api/health` returned `ready`; public achievements catalog contains 64 entries. Root filesystem free space after publication: 122,384,384 bytes.
 - Desktop r33 remains local candidate-only. Refreshed paired Website and server preparation artifacts are recorded in `CHANGELOG.md`; full acceptance remains open.
+
+## Workspace auth credential clearing · 2026-12-06
+
+The live Workspace login and logout flow was manually verified with the user-provided test account. The password input is cleared after successful login and logout. The server confirmed refresh-session revocation on logout. The static fix is live in `site-20261206-r33-auth-clear-r1`; HTTPS Workspace, its cache-versioned script, and API health returned HTTP 200. No account data was changed. Full release acceptance remains open.

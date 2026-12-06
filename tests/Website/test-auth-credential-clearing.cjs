@@ -1,0 +1,12 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '../..');
+const website = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/workspace.js'), 'utf8');
+const apiServed = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/workspace.js'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/index.html'), 'utf8');
+const apiHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/index.html'), 'utf8');
+if (html !== apiHtml || !html.includes('workspace.js?v=20261206-auth-clear-r1')) throw new Error('Workspace must cache-bust the credential-clearing script in both site and API clients');
+if (website !== apiServed) throw new Error('Workspace credential-clearing behavior must match the API-served client');
+if (!/accessToken=s\.accessToken;refreshToken=s\.refreshToken;\$\('#login input\[name=password\]'\)\.value='';/.test(website)) throw new Error('Workspace must clear the password field as soon as login succeeds');
+if (!/accessToken=refreshToken=null;currentUser=currentRole=null;currentCapabilities=\{\};\$\('#login input\[name=password\]'\)\.value='';/.test(website)) throw new Error('Workspace logout must clear the password field before showing the login form');
+console.log('PASS Workspace clears password input on successful login and logout, with API-client parity');

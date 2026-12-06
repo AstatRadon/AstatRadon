@@ -1444,3 +1444,10 @@
 - All 21 Website regression scripts passed. The r33 website candidate was rebuilt and streamed into 12 parts; reconstruction matched the 149,051,690-byte Desktop r33 archive SHA-256 `C106148F4E2109358A700467626C73D2CF09EBA34E6A627C394A6DE975CBC184`.
 - Website candidate SHA-256 `AED9B24E6F33D4B4E7BAB1A1BB5A7847FA07517E712DFAF66D0720C7F43B4D8F`; paired server preparation SHA-256 `A28D3CAFE983566C51DC1901C855665ADC13A910D9410F9FA6879F5240EF923A`. Its manifest verifies 396 API files and 72 Website files, matching Desktop/Website hashes, and `secretsIncluded=false`. These remain local candidates; production was not changed.
 
+
+## Website r33 auth form credential clearing · 2026-12-06
+
+- Workspace now clears the password input immediately after a successful login response and again on logout. Added a regression check for both transitions and parity between canonical Website and API-served Workspace assets. All 22 Website regression scripts passed.
+- Published the two Workspace assets in immutable root `/srv/astatradon/releases/site-20261206-r33-auth-clear-r1/root`, preserving the previous root as `/srv/astatradon/current.rollback-r33-auth-clear-r1` and exact asset backup at `/srv/astatradon/backups/site-r33-auth-clear-20261206`. Nginx configuration check passed before and after the atomic switch.
+- Live manual check with the authorized test account: sign-in succeeded, password field was empty while authenticated, logout reported server session revoked, and password field remained empty afterward. No profile or community data was changed and no messages were sent. HTTPS Workspace, versioned script, and API health returned 200.
+- Website candidate SHA-256 `7675D5FD369CD6EE755D23FBB7BB628A9899EA61FDB851055EB64B27D5B5335B`; paired server preparation SHA-256 `88C7027C15EEF90CB7A5BFF47634AD87C2DADAF06C5D2188B194CD1A8E7DDA4B`. Website parts reconstruct the exact Desktop r33 archive; server manifest verifies 396 API and 72 Website files and declares `secretsIncluded=false`. These remain candidates; release catalog/API/database were not changed.
