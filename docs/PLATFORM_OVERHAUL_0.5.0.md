@@ -3,6 +3,7 @@
 - В двух сводках обновлений `Stable` заменён на «стабильная версия»; локализованы публичный поиск профиля Arsenal (пример, placeholder, ошибка и результат), резервное отображение версии и отсутствующие данные Windows Firewall. Добавлены Desktop Smoke assertions; сборка Smoke завершилась без предупреждений/ошибок, все проверки Smoke прошли.
 - Desktop x64 r33: `artifacts/AstatRadon-0.5.0-overhaul-20261206-r33-localized-copy-win-x64.zip` · 149,051,690 байт · SHA-256 `C106148F4E2109358A700467626C73D2CF09EBA34E6A627C394A6DE975CBC184`.
 - Website-кандидат r33: `artifacts/AstatRadon-Website-0.5.0-r33-localized-copy-candidate.zip` · SHA-256 `F01DD9C35CB6736D6A0EB912EAC603370648766C3F852350D20545B989A2829E`. 12 частей загрузки потоково пересчитаны; размер и SHA-256 совпадают с манифестом и Desktop-архивом. Упакованный Launcher `--inspect` завершился с кодом 0, состояние локального session-файла не изменилось.
+- Подготовлен Linux x64 серверный пакет `artifacts/AstatRadon-Server-Release-0.5.0-r33-paired-copy-preparation.zip` · 208,391,859 байт · SHA-256 `3ECDCD4DA77B57E39FC5D51E5D4F6A9A7E9E98182015E578DFD4D7FE11C87C6A`. Manifest binds Desktop/Website r33; проверены все 396 API и 72 Website file size/SHA-256 (ноль расхождений), `secretsIncluded=false`, PDB и секретных файлов в ZIP нет.
 - Production Website, API и release catalog не менялись. Авторизованный просмотр Desktop, TPM, независимое восстановление MFA-ключа и финальные paired-release гейты остаются открытыми.
 
 # 2026-12-06 · Связанный Desktop/Website-кандидат r32

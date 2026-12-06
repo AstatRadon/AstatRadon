@@ -3,6 +3,7 @@
 - Уточнены русские фразы в сводке стабильных обновлений и подсказках/результатах поиска профиля в Arsenal; переведены отсутствующие значения Firewall-профиля. Добавлены Smoke-проверки текста.
 - Desktop Smoke прошёл после изменения; автономный пакет `artifacts/AstatRadon-0.5.0-overhaul-20261206-r33-localized-copy-win-x64.zip` (149,051,690 байт; SHA-256 `C106148F4E2109358A700467626C73D2CF09EBA34E6A627C394A6DE975CBC184`) и Website-кандидат `artifacts/AstatRadon-Website-0.5.0-r33-localized-copy-candidate.zip` (SHA-256 `F01DD9C35CB6736D6A0EB912EAC603370648766C3F852350D20545B989A2829E`) собраны.
 - Все 12 Website-частей восстановлены и совпали с точными размером и SHA-256 Desktop-пакета. Упакованный запускатель `--inspect` завершился с кодом 0; session-файл до и после проверки отсутствовал. Production не изменялся.
+- Подготовлен Linux x64 server bundle `artifacts/AstatRadon-Server-Release-0.5.0-r33-paired-copy-preparation.zip` (208,391,859 байт; SHA-256 `3ECDCD4DA77B57E39FC5D51E5D4F6A9A7E9E98182015E578DFD4D7FE11C87C6A`). Все 396 API и 72 Website файла совпали с манифестом; он привязывает именно Desktop/Website r33, `secretsIncluded=false`, запрещённых файлов в ZIP нет. Только локальный кандидат.
 
 # 2026-12-06 · Русские подписи Desktop · кандидат r32
 
