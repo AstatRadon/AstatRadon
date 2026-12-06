@@ -924,3 +924,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Launched the already-built r31 portable Desktop candidate and inspected its Gateway at 1920×1080. The sign-in controls and connected-platform status fit in the viewport; fields were empty and no credentials were entered. Computer-use returned no accessibility tree for this r31 window, so accessible-name and keyboard-traversal behavior were not inferred from the screenshot.
 - `dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj --no-restore` completed successfully. All Desktop Smoke assertions passed, including startup size bounds across DPI/work areas, fresh sign-in and legacy-session clearing, opt-in Device Trust and protected-key lifecycle, RBAC fail-closed behavior, logout cleanup, local restore safety, and Workspace/Arsenal data wiring.
 - This confirms current Desktop smoke behavior and one full-screen visual state only. It does not cover narrow windows, alternate physical DPI, authenticated screens, or production MFA-key recovery. No product files, production services, release metadata, or user data changed during this check.
+# 2026-12-06 · Arsenal Tools Russian labels
+
+- Localized the public Arsenal Tools page navigation and all 15 visible tool names while preserving stable keys and deep links; added a focused regression test and generalized an obsolete cache-key assertion.
+- All 21 Website regression scripts passed. The static-only update is live at `/tools/`; homepage, cache-versioned script and API health returned 200, API reports `ready`, and HSTS/CSP remain enabled. Recovery snapshot and immutable rollback target were verified before switching.
+

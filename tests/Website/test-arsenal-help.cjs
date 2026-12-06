@@ -37,6 +37,6 @@ assert.match(source, /async function runTool\(category,name\)\{recordToolRun\(ca
 assert.match(source, /b\.disabled=effectiveStatus!=='Ready'/, 'Unavailable tools should remain disabled');
 assert.match(html, /workspace\.js\?v=[^"']+/, 'Workspace script should use a cache-busting version');
 assert.match(toolsJs, /new URLSearchParams\(location\.search\)\.get\('tool'\)/, 'The Tools page should select an allow-listed tool from the route');
-assert.match(toolsHtml, /tools\.js\?v=20261204-workspace-routing/, 'Cache key should refresh tool routing behavior');
+assert.match(toolsHtml, /tools\.js\?v=[^"']+/, 'Tools script should use a cache-busting version');
 
 console.log('PASS Workspace initializes Arsenal after loading the catalog and provides tool guidance');

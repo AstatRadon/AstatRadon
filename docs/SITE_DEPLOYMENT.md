@@ -364,3 +364,10 @@ API можно остановить командой `systemctl disable --now as
 - Root-only snapshot `/srv/astatradon/backups/site-keyboard-focus-r1-20261206` contains the previous target, four previous assets, and Nginx site config; `sha256sum -c SHA256SUMS` passed before switching. `nginx -t` passed; Nginx was not reloaded because configuration did not change.
 - HTTPS checks for home, Workspace, Control Center, both versioned CSS assets, release endpoints and API health returned HTTP 200; API health is `ready`. CSP and HSTS remain present. API binaries, database, release metadata and user records were unchanged.
 - Website keyboard focus update bundle is 15,492 bytes, SHA-256 `762D3BA4C9A1C3C65F26C15DD211863A61A95A793AFAC4CC2E2FD0F8AC80776D`. UI visual review was not possible because the screen-control service timed out during initialization.
+## Arsenal Tools Russian localization r1 · 2026-12-06
+
+- Translated the public `/tools/` navigation, local-first eyebrow, and all 15 tool option labels. Stable tool values and deep-link routing remain unchanged; `tools.js` uses cache key `20261206-tools-localization-r1`.
+- Published immutable release `/srv/astatradon/releases/site-20261206-tools-localization-r1/root`; `/srv/astatradon/current` resolves there. Previous release preserved at `/srv/astatradon/current.rollback-tools-localization-r1`.
+- Root-only snapshot `/srv/astatradon/backups/site-tools-localization-r1-20261206` contains the previous HTML, target path, and verified SHA-256 manifest. `nginx -t` passed before switching.
+- All 21 Website regression scripts passed. Live `/`, `/tools/`, cache-versioned `tools.js`, and `/api/health` returned HTTP 200; API reports `ready`; HSTS and CSP remain present. Published HTML SHA-256: `417B03D9B1BF9F6D316E640E746F214CE5FFD1073D3B59F9C84B4E4F650BB8D9`.
+
