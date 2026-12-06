@@ -83,6 +83,12 @@ for (const [sourceText, russian] of Object.entries({
   'Введите UUID из Users.': 'Введите UUID из списка пользователей.',
   'Публичный Status': 'Публичная страница состояния'
 })) assert.equal(window.astatText(sourceText), russian, `Control Center copy ${sourceText} should be localized`);
+for (const [sourceText, russian] of Object.entries({
+  'Прогресс хранится в браузере и синхронизируется с подтверждённым аккаунтом, когда доступен backend. Войдите через Support в этой же вкладке.': 'Прогресс хранится в браузере и синхронизируется с подтверждённым аккаунтом при доступе к серверу. Войдите через раздел «Поддержка» в этой же вкладке.',
+  'Интерактивная демонстрация интерфейса и локального Arsenal. Карточки с пометкой «Пример» не связаны с аккаунтами или production.': 'Интерактивная демонстрация интерфейса и локального арсенала ASTAT. Карточки с пометкой «Пример» не связаны с учётными записями или рабочей системой.',
+  'Индикатор будет отправлен выбранному публичному threat-intelligence provider. Не вводите секреты или частные данные. Загрузка образцов не выполняется.': 'Индикатор будет отправлен выбранному публичному поставщику данных об угрозах. Не вводите секреты или личные данные. Образцы файлов не загружаются.',
+  'Username и ASTAT ID неизменяемы. Публичная карточка никогда не раскрывает email, IP или токены.': 'Имя пользователя и ASTAT ID нельзя изменить. Публичная карточка никогда не раскрывает электронную почту, IP-адрес или токены.'
+})) assert.equal(window.astatText(sourceText), russian, `Public page copy ${sourceText} should be localized`);
 assert.equal(document.title, 'Центр управления ASTAT');
 const dynamicText = { nodeType: 3, nodeValue: 'Users', parentElement: { tagName: 'H2' } };
 observeMutations([{ type: 'childList', addedNodes: [dynamicText] }]);
@@ -113,7 +119,7 @@ for (const page of pages) {
   assert.match(html, /<script src="\/localization\/ru-RU\.js(?:\?[^\"]*)?"(?: defer)?><\/script>/, `${path.relative(root, page)} must load the shared locale resource`);
 }
 const resetHtml = fs.readFileSync(path.join(root, 'reset/index.html'), 'utf8');
-assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js\?v=20261205-api-errors-r1" defer><\/script>/,
+assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js\?v=20261206-public-copy-r1" defer><\/script>/,
   'reset page localization must wait until document.body exists');
 const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online']);
 const staticLabels = new Set();
@@ -128,6 +134,30 @@ for (const page of pages) {
 }
 const untranslated = [...staticLabels].filter((label) => window.astatText(label) === label && !staticUiWhitelist.has(label));
 assert.deepEqual(untranslated, [], `static user-facing English labels need Russian mappings: ${untranslated.join(' | ')}`);
+const mixedTechnicalWhitelist = new Set([
+  'РАНГ ASTAT', 'Академия ASTAT ↗', 'Проверка доступности серверного API и базы данных.',
+  'Редактор общей программы обучения. Изменения сохраняются в PostgreSQL и доступны сайту и настольному приложению.',
+  'Каталог курсов · JSON', 'UUID аккаунта', 'JSON, регулярные выражения и временные метки',
+  'URLhaus · URL или SHA-256', 'ThreatFox · точное совпадение IOC', 'Импорт JSON', 'Экспорт JSON',
+  'Сброс пароля · AstatRadon', 'Кодирование и декодирование Base64 · локально',
+  'Форматировщик JSON · локально', 'Анализатор URL · локально', 'Генератор UUID · локально',
+  'Поиск DNS · Cloudflare DoH', 'Сведения об IP-адресе · RIPEstat',
+  'Поиск сведений о домене · публичный реестр RDAP', 'Поиск уязвимостей · NIST NVD',
+  'На сайт AstatRadon', 'Аватар PNG/JPEG/WebP', 'Баннер PNG/JPEG/WebP'
+]);
+const mixedLabels = new Set();
+for (const page of pages) {
+  const html = fs.readFileSync(page, 'utf8')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+  for (const match of html.matchAll(/<[^>]+>([^<>]+)</g)) {
+    const label = match[1].replace(/&amp;/gi, '&').replace(/&(?:[a-z]+|#\d+);/gi, ' ').trim();
+    if (/[A-Za-z]/.test(label) && /[А-Яа-яЁё]/.test(label) && label.length < 180) mixedLabels.add(label);
+  }
+}
+const unreviewedMixedCopy = [...mixedLabels].filter((label) =>
+  window.astatText(label) === label && !mixedTechnicalWhitelist.has(label));
+assert.deepEqual(unreviewedMixedCopy, [], `mixed Russian/English copy needs translation or an explicit technical-term review: ${unreviewedMixedCopy.join(' | ')}`);
 const statusClient = fs.readFileSync(path.join(root, 'status/status.js'), 'utf8');
 assert.match(statusClient, /title\.textContent\s*=\s*tr\(item\.name\)/, 'health component names should be localized for display');
 assert.match(statusClient, /state\.textContent\s*=\s*tr\(item\.state\)/, 'health state labels should be localized for display');
@@ -154,7 +184,7 @@ assert.match(controlClient, /category=displaySupportLabel\(ticket\.category\)/,
 assert.match(controlClient, /element\('option','',displaySupportLabel\(v\)\);o\.value=v/,
   'support status and priority labels are localized without changing API values');
 const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
-assert.match(controlHtml, /ru-RU\.js\?v=20261206-control-copy-r1/, 'Control Center copy update has a fresh cache key');
+assert.match(controlHtml, /ru-RU\.js\?v=20261206-public-copy-r1/, 'public copy update has a fresh locale cache key');
 assert.match(controlHtml, /control\.js\?v=20261206-role-capabilities-r2/, 'Control Center script update has a fresh cache key');
 const apiRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot');
 for (const relativePath of ['control/control.js', 'control/index.html', 'workspace/workspace.js', 'workspace/index.html', 'localization/ru-RU.js']) {
