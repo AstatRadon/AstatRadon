@@ -1128,3 +1128,9 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Forwarded IP/protocol headers are now accepted only from a single IPv4/IPv6 loopback proxy hop. This matches the checked-in Nginx API upstream. TestServer confirms trusted, excessive-chain, and untrusted-peer behavior.
 - Linux x64 server preparation bundle r36 binds Desktop and Website r34 and verifies all 468 API/site payload hashes; `secretsIncluded=false`. SHA-256 `B0CF4157A31C9930AC9A84F92137EEB87FED56AB1738FAF2F33FD50703171647`.
 - Full Community API/PostgreSQL suite could not be rerun because `.tools/services` is absent from this checkout; production database was not used. No production deployment was made; full browser-based CSRF/CORS review remains open.
+
+## Production Website candidate r40 · 2026-12-06
+
+- The static Website r40 candidate and its 12 Desktop download chunks are live at `astatradon.online`. The immutable active site root is `/srv/astatradon/releases/site-20261206-0.5.0-r40-logout-gateway-r1/root`; the preceding r33 root and a root-only verified backup remain available for rollback.
+- Verification passed for all 72 Website file hashes, Nginx syntax, homepage/API health, manifest, every download chunk, HSTS, and CSP. No API binary, database, or account data changed.
+- Desktop r40 still awaits GUI acceptance when screen use is authorized. This production Website update does not close the overall platform acceptance gates.

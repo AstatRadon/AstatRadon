@@ -1529,3 +1529,9 @@
 - Published the two Workspace assets in immutable root `/srv/astatradon/releases/site-20261206-r33-auth-clear-r1/root`, preserving the previous root as `/srv/astatradon/current.rollback-r33-auth-clear-r1` and exact asset backup at `/srv/astatradon/backups/site-r33-auth-clear-20261206`. Nginx configuration check passed before and after the atomic switch.
 - Live manual check with the authorized test account: sign-in succeeded, password field was empty while authenticated, logout reported server session revoked, and password field remained empty afterward. No profile or community data was changed and no messages were sent. HTTPS Workspace, versioned script, and API health returned 200.
 - Website candidate SHA-256 `7675D5FD369CD6EE755D23FBB7BB628A9899EA61FDB851055EB64B27D5B5335B`; paired server preparation SHA-256 `88C7027C15EEF90CB7A5BFF47634AD87C2DADAF06C5D2188B194CD1A8E7DDA4B`. Website parts reconstruct the exact Desktop r33 archive; server manifest verifies 396 API and 72 Website files and declares `secretsIncluded=false`. These remain candidates; release catalog/API/database were not changed.
+
+### Публикация Website кандидата r40 · 2026-12-06
+
+- После очистки восстанавливаемого APT download cache освободилось место для delta-деплоя. Главный сайт переключён на `/srv/astatradon/releases/site-20261206-0.5.0-r40-logout-gateway-r1/root`; опубликованы Website-кандидат и его 12 частей Desktop r40. Предыдущий сайт и root-only snapshot сохранены для отката.
+- Сверены SHA-256 всех 72 Website-файлов, `nginx -t` прошёл. Внешние проверки: `/` — 200, `/api/health` — `ready`, manifest — 200, все 12 частей — 200 с ожидаемым размером; HSTS и CSP присутствуют.
+- API release catalog и API/БД не менялись. Экранный acceptance отложен до возвращения пользователя; r40 остаётся кандидатом, а не объявлением о завершённой общей приёмке платформы.
