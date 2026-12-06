@@ -18,6 +18,10 @@ function collectTextFiles(relativeDirectory) {
 collectTextFiles('sites/astatradon/src');
 collectTextFiles('src/AstatRadon.Desktop');
 
+const publicChangelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+assert.ok(publicChangelog.startsWith('# AstatRadon 0.5.0 — Platform Overhaul'), 'public release notes must use the product release title');
+assert.doesNotMatch(publicChangelog, /candidate|кандидат|artifacts[\\/]|secretsIncluded|rollback|production|\br\d+-/i, 'public release notes must not contain temporary build or deployment metadata');
+
 const developmentDisclosure = /AI-generated|ChatGPT|OpenAI|Codex|Claude|Aider|recovery build|recovered version|recovered code|decompil|source reconstruction|reconstruction of (?:the )?(?:WinUI|Desktop) source|ожидают восстановления исходников|восстановления исходников WinUI|PDB\s*(?:и|and)\s*XBF|восстановленных сервисов|восстановленного[^\n]*кода/i;
 
 for (const relativePath of publicTextFiles) {
