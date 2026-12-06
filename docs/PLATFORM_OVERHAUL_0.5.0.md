@@ -881,6 +881,12 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Fingerprint-pinned SSH reconfirmed all five previously approved staging paths are absent; no production removal was performed. The PPK file was used for authentication but its contents were not read or logged.
 - No production website, API, database, or user data changed. Production deployment remains gated by paired-release acceptance, independent MFA key recovery, and sufficient staging headroom.
 
+## Full solution and client regression run · 2026-12-06
+
+- `dotnet build AstatRadon.sln -c Release --no-restore` passed for all projects with 0 warnings and 0 errors.
+- All 19 `tests/Website/test-*.cjs` regressions passed. `AstatRadon.Smoke` passed its full Desktop suite, including opt-in/fresh-login behavior, portable release integrity, keyboard accessibility, window-size persistence, reduced motion, RBAC visibility, profile privacy, local investigation backup, and the enabled Arsenal tool catalog. `AstatRadon.ServerChecks` also passed in the same verification cycle.
+- These checks establish current source/build/test health; they do not prove all display scales, production recovery, or complete cross-client behavior. The paired r30 candidate remains the latest packaged source; no product source changed in this verification cycle.
+
 ## Gateway keyboard runtime spot-check · 2026-12-06
 
 - Opened the existing r29 Desktop Gateway at 1920×1080. The backend connection was confirmed, credential fields were empty, and a `Tab` key press showed the system focus outline. The UI Automation tree exposed Russian names for the sign-in, registration, recovery, password visibility, and submit controls. No credentials were entered and no form was submitted.
