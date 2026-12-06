@@ -1,3 +1,10 @@
+# 2026-12-06 · Русские подсказки Arsenal и версия · кандидат r33
+
+- В двух сводках обновлений `Stable` заменён на «стабильная версия»; локализованы публичный поиск профиля Arsenal (пример, placeholder, ошибка и результат), резервное отображение версии и отсутствующие данные Windows Firewall. Добавлены Desktop Smoke assertions; сборка Smoke завершилась без предупреждений/ошибок, все проверки Smoke прошли.
+- Desktop x64 r33: `artifacts/AstatRadon-0.5.0-overhaul-20261206-r33-localized-copy-win-x64.zip` · 149,051,690 байт · SHA-256 `C106148F4E2109358A700467626C73D2CF09EBA34E6A627C394A6DE975CBC184`.
+- Website-кандидат r33: `artifacts/AstatRadon-Website-0.5.0-r33-localized-copy-candidate.zip` · SHA-256 `F01DD9C35CB6736D6A0EB912EAC603370648766C3F852350D20545B989A2829E`. 12 частей загрузки потоково пересчитаны; размер и SHA-256 совпадают с манифестом и Desktop-архивом. Упакованный Launcher `--inspect` завершился с кодом 0, состояние локального session-файла не изменилось.
+- Production Website, API и release catalog не менялись. Авторизованный просмотр Desktop, TPM, независимое восстановление MFA-ключа и финальные paired-release гейты остаются открытыми.
+
 # 2026-12-06 · Связанный Desktop/Website-кандидат r32
 
 - Создан автономный Desktop x64-кандидат `artifacts/AstatRadon-0.5.0-overhaul-20261206-r32-status-copy-win-x64.zip`: 149,051,725 байт, SHA-256 `9202E64E421F7C9272D3614721B63BAC07DB14BC13A2C531B410518085B0A2A5`.

@@ -647,6 +647,12 @@ Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison
       mainWindowSource.Contains("Поиск по имени пользователя, адресу эл. почты", StringComparison.Ordinal) &&
       mainWindowSource.Contains("записано в журнал аудита", StringComparison.Ordinal) &&
       mainWindowSource.Contains("будут проверены подпись, токен, режим IP", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("последняя стабильная версия:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Точное имя пользователя AstatRadon", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Введите точное имя пользователя", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Имя пользователя: {profile.Username}", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Последний опубликованный Stable", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Точный username AstatRadon", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Backend не вернул историю релизов", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Поиск по username", StringComparison.Ordinal) &&
       mainWindowSource.Contains("В строгом режиме IP сравнивается", StringComparison.Ordinal) &&

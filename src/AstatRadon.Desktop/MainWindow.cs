@@ -465,7 +465,7 @@ public sealed class MainWindow : Window
                 if (Version.TryParse(normalized, out var candidateVersion) && (latestVersion is null || candidateVersion > latestVersion)) { latestVersion = candidateVersion; latestStable = candidateName; }
             }
             var updateAvailable = Version.TryParse(currentVersion, out var current) && latestVersion is not null && latestVersion.CompareTo(current) > 0;
-            Card(updateAvailable ? "Доступно стабильное обновление" : "Проверка завершена", updateAvailable ? $"Опубликована версия {latestStable}. Скачайте её и сверьте SHA-256 перед заменой приложения." : latestStable is null ? "Стабильная версия ещё не опубликована." : $"Установленная версия {currentVersion}; последняя Stable: {latestStable}.");
+            Card(updateAvailable ? "Доступно стабильное обновление" : "Проверка завершена", updateAvailable ? $"Опубликована версия {latestStable}. Скачайте её и сверьте SHA-256 перед заменой приложения." : latestStable is null ? "Стабильная версия ещё не опубликована." : $"Установленная версия {currentVersion}; последняя стабильная версия: {latestStable}.");
             foreach (var release in releases)
             {
                 static string Read(JsonElement item, string key) => item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
@@ -1635,7 +1635,7 @@ public sealed class MainWindow : Window
 
     private async Task<string> GetOverviewUpdateSummaryAsync()
     {
-        var currentVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
+        var currentVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "неизвестна";
         try
         {
             var releases = await api.GetPublicReleasesAsync();
@@ -1649,7 +1649,7 @@ public sealed class MainWindow : Window
             if (Version.TryParse(currentVersion, out var current) && stable is not null && stable > current)
                 return $"Установлена версия {currentVersion}. Доступно стабильное обновление {stable}; проверьте SHA-256 в разделе Releases перед установкой.";
             if (stable is not null)
-                return $"Установлена версия {currentVersion}. Последний опубликованный Stable: {stable}; обновления Stable новее установленной версии нет.";
+                return $"Установлена версия {currentVersion}. Последняя опубликованная стабильная версия: {stable}; обновления новее установленной версии нет.";
             var latest = releases.FirstOrDefault();
             if (latest.ValueKind == JsonValueKind.Object)
             {
@@ -2532,7 +2532,7 @@ public sealed class MainWindow : Window
                 "ripe.asn" => "AS3333",
                 "cve.search" => "CVE-2024-0001 или короткий поисковый запрос",
                 "kev.feed" => "CVE-2024-0001 или пустой фильтр",
-                "profile.lookup" => "точный_username",
+                "profile.lookup" => "точное имя пользователя",
                 "sha256" or "sha512" => "любая строка или текст для анализа",
                 "base64.decode" => "SGVsbG8=",
                 "json.pretty" => "{\"ok\":true}",
@@ -2628,7 +2628,7 @@ public sealed class MainWindow : Window
                     "ping.monitor" or "network.trace" => "Один IP-адрес или hostname, на проверку которого есть разрешение",
                     "ripe.ip" => "Публичный IP-адрес; он будет отправлен в RIPEstat",
                     "ripe.asn" => "Номер публичной AS, например AS3333; запрос RIPEstat покажет holder и статус объявления",
-                    "profile.lookup" => "Точный username AstatRadon; проверяется только публичный профиль",
+                    "profile.lookup" => "Точное имя пользователя AstatRadon; проверяется только публичный профиль",
                     "source.verify" => "HTTPS URL и точное имя публичного hostname, по одной строке; один GET без чтения содержимого",
                     "logs.file" => "Выберите локальный .log, .txt или .csv до 5 МиБ; строки не загружаются в сеть",
                     _ => "Входные данные"
@@ -2887,10 +2887,10 @@ try {
             lines.Add("Профили Windows Firewall:");
             foreach (var profile in profiles.EnumerateArray())
             {
-                var name = profile.TryGetProperty("Name", out var n) ? n.GetString() : "unknown";
+                var name = profile.TryGetProperty("Name", out var n) ? n.GetString() : "неизвестно";
                 var enabled = Flag(profile, "Enabled");
-                var inbound = profile.TryGetProperty("DefaultInboundAction", out var i) ? i.ToString() : "unknown";
-                var outbound = profile.TryGetProperty("DefaultOutboundAction", out var o) ? o.ToString() : "unknown";
+                var inbound = profile.TryGetProperty("DefaultInboundAction", out var i) ? i.ToString() : "неизвестно";
+                var outbound = profile.TryGetProperty("DefaultOutboundAction", out var o) ? o.ToString() : "неизвестно";
                 lines.Add($"  {name}: {(enabled ? "включён" : "выключен")} · входящие по умолчанию: {inbound} · исходящие: {outbound}");
             }
         }
@@ -2902,13 +2902,13 @@ try {
     {
         var username = input.Trim();
         if (username.Length is < 1 or > 40 || !Regex.IsMatch(username, @"\A[A-Za-z0-9_.-]+\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)))
-            throw new ArgumentException("Введите точный username (1–40 символов: буквы, цифры, точка, дефис или подчёркивание).");
+            throw new ArgumentException("Введите точное имя пользователя (1–40 символов: буквы, цифры, точка, дефис или подчёркивание).");
         var profile = await api.GetProfileAsync(username, cancellationToken);
         var lines = new List<string>
         {
             "Публичный профиль AstatRadon · серверные настройки приватности соблюдены",
             $"Имя: {profile.DisplayName ?? profile.Username}",
-            $"Username: {profile.Username}",
+            $"Имя пользователя: {profile.Username}",
             $"ASTAT ID: #{profile.AstatId:D15}",
             $"Роль: {RoleCatalog.RussianName(profile.Role)}",
             $"Регистрация: {profile.CreatedAt.ToLocalTime():yyyy-MM-dd}"
