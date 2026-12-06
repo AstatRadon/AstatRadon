@@ -1071,5 +1071,6 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Enrollment now rejects missing or whitespace-only SPKI/signature inputs before Base64 decoding. This closes a malformed-request path that could throw `ArgumentNullException` and return HTTP 500.
 - Enrollment and trusted login share a verifier that requires a fully consumed SubjectPublicKeyInfo buffer, the P-256 curve, and a valid SHA-256 ECDSA signature. Unsupported curves fail closed.
 - Release API build passed with zero warnings/errors. ServerChecks passed valid P-256 and rejected P-384, trailing SPKI bytes, and malformed SPKI.
-- Production API and public site were not changed. The Linux server preparation bundle needs regeneration before any release acceptance.
+- Linux x64 preparation bundle `artifacts/AstatRadon-Server-Release-0.5.0-r35-device-trust-preparation.zip` · 208,397,282 bytes · SHA-256 `639DD4A39510535719ACEDD839507971AD62092230ADB2D051474E9C32941D35`. Verified all 396 API and 72 Website file sizes and hashes; manifest binds Desktop r34 and Website r34 and declares `secretsIncluded=false`.
+- Production API and public site were not changed. This is a local release-preparation artifact, not a deployment.
 
