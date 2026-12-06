@@ -1,3 +1,10 @@
+# 2026-12-07 · Полная связка кандидата AstatRadon 0.5.0 r1
+
+- Выполнена Release-сборка решения: 0 предупреждений, 0 ошибок. Website-регрессии: 24/24; Desktop Smoke: все проверки пройдены; ServerChecks: все проверки пройдены, включая RFC 6238, проверку Device Trust и закрытый отказ при недоступности БД.
+- Portable Windows x64: artifacts/AstatRadon-0.5.0-overhaul-20261207-r1-win-x64.zip, 149,063,046 байт, SHA-256 1C7EAEB2C199A5CD650F4078D5BC31D4BDC5F3C00D34D9F19B54993CBC42FB43.
+- Website-кандидат: artifacts/AstatRadon-Website-0.5.0-overhaul-20261207-r1-candidate.zip, 148,557,093 байт, SHA-256 21E50FC9B704E8B3363117AEA87724BA710519168FF6D0DB55DCF5DC6DE8CE0F. Публичное имя пакета в manifest нейтральное (AstatRadon-0.5.0-Beta-win-x64.zip); 12 частей проверены потоковой реконструкцией, размер и SHA совпадают с Desktop архивом.
+- Server preparation: artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261207-r1-preparation.zip, 208,416,120 байт, SHA-256 B9BF4C9651716932578172B974E7E08BCF9AFE269B9855DADCCD75BFC1102A2F. Manifest связывает Desktop и Website SHA-256, перечисляет 396 API и 72 Website файла; secretsIncluded=false, PDB отсутствуют.
+- API AstatRadon.Server.dll: SHA-256 C324DFFA8D3C0D1C47D101E3385EC63012A0062EA26BFE32EA2F056661CC4B1A. Эти пакеты — локальные кандидаты, production не менялся. Экранный acceptance и внешняя release approval остаются открытыми.
 # 2026-12-06 · Собрана связка кандидата 0.5.0 support-priority-r1
 
 - Website-архив `artifacts/candidates/AstatRadon-Website-0.5.0-r42-support-priority-candidate.zip`: 148,557,194 байт; SHA-256 `3AC40C697F3FF8C8196FF0B6DD5B727EE489FC45A47E590B976528A58365B762`. Его download manifest и 12 частей содержат Desktop `support-priority-r1` без расхождений.

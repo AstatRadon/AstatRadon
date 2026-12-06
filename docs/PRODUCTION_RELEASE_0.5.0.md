@@ -321,3 +321,11 @@ The live Workspace login and logout flow was manually verified with the user-pro
 - Before changing the API metadata, a root-only PostgreSQL custom-format backup was stored at `/opt/astatradon/backups/public-release-copy-clean-20261207/astatradon_accounts.dump` (SHA-256 `666bbfbe2236ee6a0ccf89d4edf17025036a82691a601ed82772f2f81d2c19ed`); the prior manifest was also backed up. The metadata change was recorded in the platform admin audit log.
 - Website release root is `/srv/astatradon/releases/site-20261207-release-copy-clean-r1/root`; rollback symlink points to `/srv/astatradon/releases/site-20261206-support-priority-r1/root`. API build and package bytes were not changed.
 - Post-switch CLI checks passed: API health `ready`, release page HTTP 200, neutral title/notes/filename, catalog and manifest size/hash match, 12 parts present, and no internal candidate labels in public release copy. `tests/Website/test-release-catalog-consistency.cjs` passed. Visual UI verification remains deferred until the user returns.
+
+## Candidate bundle r1 · 2026-12-07
+
+- Complete Release solution build succeeded with 0 warnings and 0 errors. All 24 Website regression scripts passed; Desktop Smoke and isolated ServerChecks passed.
+- Portable Windows x64 archive: artifacts/AstatRadon-0.5.0-overhaul-20261207-r1-win-x64.zip · 149,063,046 bytes · SHA-256 1C7EAEB2C199A5CD650F4078D5BC31D4BDC5F3C00D34D9F19B54993CBC42FB43.
+- Website candidate: artifacts/AstatRadon-Website-0.5.0-overhaul-20261207-r1-candidate.zip · 148,557,093 bytes · SHA-256 21E50FC9B704E8B3363117AEA87724BA710519168FF6D0DB55DCF5DC6DE8CE0F. Its manifest presents the neutral package name AstatRadon-0.5.0-Beta-win-x64.zip; all 12 chunks reconstruct the Desktop archive with matching size and SHA-256.
+- Linux x64 server preparation: artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261207-r1-preparation.zip · 208,416,120 bytes · SHA-256 B9BF4C9651716932578172B974E7E08BCF9AFE269B9855DADCCD75BFC1102A2F. Release manifest binds both archives and enumerates 396 API and 72 Website payload files; secretsIncluded=false; no PDB files.
+- API assembly SHA-256 C324DFFA8D3C0D1C47D101E3385EC63012A0062EA26BFE32EA2F056661CC4B1A. Packages remain local candidates. Production was not changed; visual acceptance and publication gates remain open.
