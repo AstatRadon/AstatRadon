@@ -845,3 +845,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - Extended `scripts/Test-CommunityApi.ps1` to map all 67 method/path combinations declared in `Program.cs` one-to-one to explicit authorization/public probes, alongside the 68 `CommunityEndpoints.cs` routes. `MapMethods` declarations expand once per HTTP verb. Added dedicated anonymous 401 probes for trusted-device challenge and login.
 - The complete isolated Community API/PostgreSQL suite passed after the change, including the 33 Community anonymous-denial probes, 20 private-account probes, 42-route admin matrix, and the two trusted-device auth probes. Both the 68- and 67-route inventories reported exact one-to-one classification. PostgreSQL and Mailpit were loopback-only; production was not used.
 - This improves route inventory and anonymous-access regression coverage. Authenticated role and ownership testing is not exhaustive for every `Program.cs` endpoint; independent security review and release acceptance remain open.
+
+## TOTP transient-buffer hardening · 2026-12-06
+
+- Cleared temporary cryptographic buffers in the server TOTP implementation and expanded local regression checks for encryption key validation, AES-GCM tamper detection, and recovery-code format. Focused server-check build succeeded (0 warnings/errors), and all ServerChecks passed.
+- No production configuration or secret was accessed or changed. Independent recovery of the production MFA encryption key remains an open release gate.

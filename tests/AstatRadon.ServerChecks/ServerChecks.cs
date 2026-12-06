@@ -126,16 +126,47 @@ internal static class ServerChecks
         var encryptionKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
         var encryptedSecret = TotpService.Protect(vectorSecret, encryptionKey);
         var decryptedSecret = TotpService.Unprotect(encryptedSecret, encryptionKey);
-        if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(vectorSecret, decryptedSecret))
-            throw new InvalidOperationException("TOTP secret encryption round-trip failed");
-        encryptedSecret[12] ^= 0xff;
         try
         {
-            _ = TotpService.Unprotect(encryptedSecret, encryptionKey);
-            throw new InvalidOperationException("Tampered TOTP ciphertext was accepted");
+            if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(vectorSecret, decryptedSecret))
+                throw new InvalidOperationException("TOTP secret encryption round-trip failed");
+        }
+        finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(decryptedSecret); }
+        var wrongKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        try
+        {
+            _ = TotpService.Unprotect(encryptedSecret, wrongKey);
+            throw new InvalidOperationException("TOTP secret decryption accepted a different key");
         }
         catch (System.Security.Cryptography.CryptographicException) { }
-        Console.WriteLine("PASS AES-GCM TOTP secret protection");
+        try
+        {
+            _ = TotpService.Protect(vectorSecret, Convert.ToBase64String(new byte[31]));
+            throw new InvalidOperationException("TOTP secret protection accepted a short key");
+        }
+        catch (InvalidOperationException error) when (error.Message.Contains("32 bytes", StringComparison.Ordinal)) { }
+        try
+        {
+            _ = TotpService.Unprotect(encryptedSecret.AsSpan(0, 27), encryptionKey);
+            throw new InvalidOperationException("TOTP secret decryption accepted truncated data");
+        }
+        catch (System.Security.Cryptography.CryptographicException) { }
+        foreach (var tamperOffset in new[] { 0, 12, 28 })
+        {
+            var tampered = encryptedSecret.ToArray();
+            tampered[tamperOffset] ^= 0xff;
+            try
+            {
+                _ = TotpService.Unprotect(tampered, encryptionKey);
+                throw new InvalidOperationException($"Tampered TOTP ciphertext at offset {tamperOffset} was accepted");
+            }
+            catch (System.Security.Cryptography.CryptographicException) { }
+            finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(tampered); }
+        }
+        if (TotpService.CreateRecoveryCode() is not { Length: 32 } recoveryCode || recoveryCode.Any(c => !Uri.IsHexDigit(c) || char.IsLower(c)))
+            throw new InvalidOperationException("TOTP recovery code format is invalid");
+        System.Security.Cryptography.CryptographicOperations.ZeroMemory(encryptedSecret);
+        Console.WriteLine("PASS AES-GCM TOTP key validation, round-trip, and tamper rejection; recovery code format");
 
         using (var kevCatalog = JsonDocument.Parse("""
         {"vulnerabilities":[

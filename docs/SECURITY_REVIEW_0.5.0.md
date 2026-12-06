@@ -130,3 +130,9 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 
 - The full `scripts/Test-CommunityApi.ps1` run passed with exit code 0 on a fresh PostgreSQL 18.6 cluster and Mailpit instance bound only to loopback; the API also listened only on loopback. Coverage included 42 administrative routes, private-route denials, 19 built-in role projections, custom-role permission/hierarchy checks, ownership and IDOR boundaries, MFA/Device Trust/session lifecycle, support/forum/community, profile privacy and media validation, Academy/CTF/rank, rate limits, and bounded public intelligence endpoints.
 - Generated-account, Dispatch-fixture, and custom-role counts were zero afterward. API, PostgreSQL, and Mailpit were stopped. Production state was not used or changed. This closes the isolated integration-test availability gap, not the broader manual authorization audit or a penetration test.
+
+## TOTP temporary-buffer minimization · 2026-12-06
+
+- Zeroed transient AES-GCM key, nonce, ciphertext, and tag buffers after serialization; cleared candidate OTP bytes after matching; cleared HMAC key/counter/hash buffers and generated recovery-code bytes after use. Returned ciphertext and plaintext remain caller-owned.
+- Expanded `AstatRadon.ServerChecks` to cover RFC 6238, recovery-code format, missing/short/wrong encryption keys, ciphertext round-trip, truncated payload, and modifications to nonce, tag, or ciphertext. `dotnet build tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj --no-restore` passed with 0 warnings/errors; running the built checks passed all cases.
+- This reduces transient secret material in process memory; managed runtime copies and crash dumps are outside this guarantee. Production MFA-key provisioning and independent restore remain open.

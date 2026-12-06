@@ -37,10 +37,12 @@ public static class TotpService
     {
         var key = ReadKey(configuredKey);
         var nonce = RandomNumberGenerator.GetBytes(12);
+        byte[]? cipher = null;
+        byte[]? tag = null;
         try
         {
-            var cipher = new byte[secret.Length];
-            var tag = new byte[TagSize];
+            cipher = new byte[secret.Length];
+            tag = new byte[TagSize];
             using (var aes = new AesGcm(key, TagSize)) aes.Encrypt(nonce, secret, cipher, tag);
             var result = new byte[nonce.Length + tag.Length + cipher.Length];
             nonce.CopyTo(result, 0);
@@ -48,7 +50,13 @@ public static class TotpService
             cipher.CopyTo(result, nonce.Length + tag.Length);
             return result;
         }
-        finally { CryptographicOperations.ZeroMemory(key); }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
+            CryptographicOperations.ZeroMemory(nonce);
+            if (cipher is not null) CryptographicOperations.ZeroMemory(cipher);
+            if (tag is not null) CryptographicOperations.ZeroMemory(tag);
+        }
     }
 
     public static byte[] Unprotect(ReadOnlySpan<byte> protectedSecret, string? configuredKey)
@@ -76,16 +84,20 @@ public static class TotpService
         if (suppliedCode is null || suppliedCode.Length != 6 || suppliedCode.Any(c => c is < '0' or > '9')) return null;
         var current = now.ToUnixTimeSeconds() / StepSeconds;
         var supplied = Encoding.ASCII.GetBytes(suppliedCode);
-        for (var offset = -1; offset <= 1; offset++)
+        try
         {
-            var step = current + offset;
-            if (step < 0) continue;
-            var expected = Encoding.ASCII.GetBytes(CodeFor(secret, step));
-            var matches = CryptographicOperations.FixedTimeEquals(supplied, expected);
-            CryptographicOperations.ZeroMemory(expected);
-            if (matches) return step;
+            for (var offset = -1; offset <= 1; offset++)
+            {
+                var step = current + offset;
+                if (step < 0) continue;
+                var expected = Encoding.ASCII.GetBytes(CodeFor(secret, step));
+                var matches = CryptographicOperations.FixedTimeEquals(supplied, expected);
+                CryptographicOperations.ZeroMemory(expected);
+                if (matches) return step;
+            }
+            return null;
         }
-        return null;
+        finally { CryptographicOperations.ZeroMemory(supplied); }
     }
 
     public static string CodeFor(ReadOnlySpan<byte> secret, long step)
@@ -93,9 +105,14 @@ public static class TotpService
         Span<byte> counter = stackalloc byte[8];
         BinaryPrimitives.WriteInt64BigEndian(counter, step);
         var key = secret.ToArray();
+        var counterBytes = counter.ToArray();
         byte[] hash;
-        try { using var hmac = new HMACSHA1(key); hash = hmac.ComputeHash(counter.ToArray()); }
-        finally { CryptographicOperations.ZeroMemory(key); }
+        try { using var hmac = new HMACSHA1(key); hash = hmac.ComputeHash(counterBytes); }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
+            CryptographicOperations.ZeroMemory(counterBytes);
+        }
         var offset = hash[^1] & 0x0f;
         var binary = ((hash[offset] & 0x7f) << 24) | (hash[offset + 1] << 16) |
                      (hash[offset + 2] << 8) | hash[offset + 3];
@@ -103,7 +120,12 @@ public static class TotpService
         return (binary % 1_000_000).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    public static string CreateRecoveryCode() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+    public static string CreateRecoveryCode()
+    {
+        var bytes = RandomNumberGenerator.GetBytes(16);
+        try { return Convert.ToHexString(bytes); }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+    }
 
     private static byte[] ReadKey(string? configuredKey)
     {
