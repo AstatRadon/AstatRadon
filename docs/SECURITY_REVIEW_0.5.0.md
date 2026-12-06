@@ -182,7 +182,8 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 # 2026-12-06 · Forwarded-header proxy trust boundary
 
 - API now explicitly trusts `X-Forwarded-For` and `X-Forwarded-Proto` from a maximum of one IPv4/IPv6 loopback proxy only; known network ranges are cleared. This matches the checked-in Nginx API upstream (`127.0.0.1`). No CORS middleware is registered; browser clients use bearer Authorization headers from session storage, not ambient auth cookies.
-- ServerChecks validates the exact trusted proxy set and one-hop limit. Release build and checks passed with zero warnings/errors.
+- ServerChecks exercises the actual ASP.NET forwarded-header middleware in TestServer: a loopback proxy can supply one client IP/proto, extra spoofed chain entries are ignored, and forwarded headers from an untrusted external peer are ignored. Release build and checks passed with zero warnings/errors.
 - Rebuilt Linux x64 preparation bundle `artifacts/AstatRadon-Server-Release-0.5.0-r36-proxy-trust-preparation.zip` · 208,397,497 bytes · SHA-256 `B0CF4157A31C9930AC9A84F92137EEB87FED56AB1738FAF2F33FD50703171647`. All 468 API/site payload entries match their hashes, paired r34 archives match, and `secretsIncluded=false`.
+- Full Community API/PostgreSQL integration was not rerun because this checkout has no `.tools/services` local test cluster. Production database was not used.
 - Production API/site were not contacted for deployment. This configuration review does not replace a full CSRF/CORS penetration test.
 

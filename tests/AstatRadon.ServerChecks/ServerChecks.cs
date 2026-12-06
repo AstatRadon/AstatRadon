@@ -4,8 +4,12 @@ using AstatRadon.Core.Models;
 using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Server;
 using AstatRadon.Server.Security;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 internal static class ServerChecks
 {
@@ -24,6 +28,33 @@ internal static class ServerChecks
             forwardedOptions.ForwardLimit != 1 || forwardedOptions.KnownIPNetworks.Count != 0 || forwardedOptions.KnownProxies.Count != 2 ||
             !forwardedOptions.KnownProxies.Contains(System.Net.IPAddress.Loopback) || !forwardedOptions.KnownProxies.Contains(System.Net.IPAddress.IPv6Loopback))
             throw new InvalidOperationException("Forwarded-header trust must be limited to a single loopback proxy hop.");
+        var proxyBuilder = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder();
+        proxyBuilder.WebHost.UseTestServer();
+        proxyBuilder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(LoopbackForwardedHeaders.Configure);
+        var proxyApp = proxyBuilder.Build();
+        proxyApp.Use(async (context, next) =>
+        {
+            if (context.Request.Path == "/untrusted") context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.9");
+            await next();
+        });
+        proxyApp.UseForwardedHeaders();
+        proxyApp.Run(async context => await context.Response.WriteAsync($"{context.Connection.RemoteIpAddress}|{context.Request.Scheme}"));
+        await proxyApp.StartAsync();
+        var proxyClient = proxyApp.GetTestClient();
+        var trustedRequest = new HttpRequestMessage(HttpMethod.Get, "/trusted");
+        trustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-For", "192.0.2.77, 198.51.100.5");
+        trustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");
+        var trustedResponse = await proxyClient.SendAsync(trustedRequest);
+        var trustedProjection = await trustedResponse.Content.ReadAsStringAsync();
+        var untrustedRequest = new HttpRequestMessage(HttpMethod.Get, "/untrusted");
+        untrustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-For", "198.51.100.5");
+        untrustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");
+        var untrustedResponse = await proxyClient.SendAsync(untrustedRequest);
+        var untrustedProjection = await untrustedResponse.Content.ReadAsStringAsync();
+        await proxyApp.StopAsync();
+        await proxyApp.DisposeAsync();
+        if (trustedProjection != "198.51.100.5|https" || untrustedProjection != "203.0.113.9|http")
+            throw new InvalidOperationException("Forwarded-header middleware accepted an untrusted proxy or more than one hop.");
         Console.WriteLine("PASS forwarded client metadata trusts only one IPv4/IPv6 loopback proxy hop");
         var deviceProof = System.Text.Encoding.UTF8.GetBytes("device-trust-test-proof");
         using (var p256 = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256))

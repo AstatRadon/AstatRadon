@@ -1081,7 +1081,7 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 # Reverse-proxy trust boundary · 2026-12-06
 
-- Forwarded IP/protocol headers are now accepted only from a single IPv4/IPv6 loopback proxy hop. This matches the checked-in Nginx API upstream. ServerChecks asserts the trust set and hop limit.
+- Forwarded IP/protocol headers are now accepted only from a single IPv4/IPv6 loopback proxy hop. This matches the checked-in Nginx API upstream. TestServer confirms trusted, excessive-chain, and untrusted-peer behavior.
 - Linux x64 server preparation bundle r36 binds Desktop and Website r34 and verifies all 468 API/site payload hashes; `secretsIncluded=false`. SHA-256 `B0CF4157A31C9930AC9A84F92137EEB87FED56AB1738FAF2F33FD50703171647`.
-- No production deployment was made; full browser-based CSRF/CORS review remains open.
+- Full Community API/PostgreSQL suite could not be rerun because `.tools/services` is absent from this checkout; production database was not used. No production deployment was made; full browser-based CSRF/CORS review remains open.
 
