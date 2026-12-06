@@ -422,6 +422,15 @@ Check(mainWindowSource.Contains("private const double ContextPaneBreakpoint = 12
       mainWindowSource.Contains("shellContextColumn.Width = new GridLength(showContext ? 236 : 0)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("shellContext.Visibility = showContext ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
     "Desktop reclaims the context pane below 1280 effective pixels as the window is resized");
+Check(mainWindowSource.Contains("AppWindow.Changed += (_, args)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("args.DidSizeChange", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TimeSpan.FromMilliseconds(700)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:window-width-dip", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:window-height-dip", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RasterizationScale", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:remember-window-size", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddWindowSizePreferenceAsync", StringComparison.Ordinal),
+    "Desktop window size preference persists debounced DIP dimensions and restores within the active display bounds");
 Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("SetSettingAsync(\"ui:reduced-motion\", enabled.ToString())", StringComparison.Ordinal) &&
       mainWindowSource.Contains("IsChecked = reducedMotion", StringComparison.Ordinal) &&

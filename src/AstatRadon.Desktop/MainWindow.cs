@@ -122,6 +122,9 @@ public sealed class MainWindow : Window
     private CancellationTokenSource? nexusEventsCts;
     private CancellationTokenSource? releaseDownloadCts;
     private DispatcherQueueTimer? constellationTimer;
+    private DispatcherQueueTimer? windowSizeSaveTimer;
+    private bool rememberWindowSize = true;
+    private bool windowSizeSettingsLoaded;
     private Grid? shellRoot;
     private ColumnDefinition? shellContextColumn;
     private Grid? shellHeader;
@@ -163,6 +166,31 @@ public sealed class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toast, "Уведомление");
         Title = "AstatRadon";
         try { AppWindow.Resize(new SizeInt32(1440, 920)); } catch { }
+        windowSizeSaveTimer = DispatcherQueue.CreateTimer();
+        windowSizeSaveTimer.Interval = TimeSpan.FromMilliseconds(700);
+        windowSizeSaveTimer.Tick += async (_, _) =>
+        {
+            windowSizeSaveTimer.Stop();
+            if (!windowSizeSettingsLoaded || !rememberWindowSize) return;
+            try
+            {
+                var scale = Content?.XamlRoot?.RasterizationScale ?? 1d;
+                if (!double.IsFinite(scale) || scale <= 0) scale = 1d;
+                var widthDip = (int)Math.Round(AppWindow.Size.Width / scale);
+                var heightDip = (int)Math.Round(AppWindow.Size.Height / scale);
+                if (widthDip < 640 || heightDip < 480) return;
+                var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+                await localStore.SetSettingAsync("ui:window-width-dip", widthDip.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                await localStore.SetSettingAsync("ui:window-height-dip", heightDip.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            catch (Exception ex) { status.Text = "Не удалось сохранить размер окна: " + Safe(ex.Message); }
+        };
+        AppWindow.Changed += (_, args) =>
+        {
+            if (!windowSizeSettingsLoaded || !rememberWindowSize || !args.DidSizeChange || windowSizeSaveTimer is null) return;
+            windowSizeSaveTimer.Stop();
+            windowSizeSaveTimer.Start();
+        };
         var root = new Grid { Background = Brush(UiTokens.Canvas), RequestedTheme = ElementTheme.Dark };
         shellRoot = root;
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
@@ -274,6 +302,26 @@ public sealed class MainWindow : Window
         {
             await vm.InitializeAsync();
             var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+            rememberWindowSize = !string.Equals(await localStore.GetSettingAsync("ui:remember-window-size"), "false", StringComparison.OrdinalIgnoreCase);
+            if (rememberWindowSize)
+            {
+                var savedWidth = await localStore.GetSettingAsync("ui:window-width-dip");
+                var savedHeight = await localStore.GetSettingAsync("ui:window-height-dip");
+                if (int.TryParse(savedWidth, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var widthDip) &&
+                    int.TryParse(savedHeight, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var heightDip) &&
+                    widthDip >= 640 && heightDip >= 480)
+                {
+                    var scale = Content?.XamlRoot?.RasterizationScale ?? 1d;
+                    if (!double.IsFinite(scale) || scale <= 0) scale = 1d;
+                    var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest);
+                    var maxWidthDip = display is null ? 7680 : Math.Max(640, (int)Math.Floor(display.WorkArea.Width / scale));
+                    var maxHeightDip = display is null ? 4320 : Math.Max(480, (int)Math.Floor(display.WorkArea.Height / scale));
+                    var width = (int)Math.Round(Math.Clamp(widthDip, 640, Math.Min(7680, maxWidthDip)) * scale);
+                    var height = (int)Math.Round(Math.Clamp(heightDip, 480, Math.Min(4320, maxHeightDip)) * scale);
+                    AppWindow.Resize(new SizeInt32(width, height));
+                }
+            }
+            windowSizeSettingsLoaded = true;
             securityNotificationsEnabled = !string.Equals(await localStore.GetSettingAsync("notifications:login-history-auto-refresh"), "false", StringComparison.OrdinalIgnoreCase);
             var motionSetting = await localStore.GetSettingAsync("ui:reduced-motion");
             reducedMotion = bool.TryParse(motionSetting, out var reduce) && reduce;
@@ -1448,6 +1496,32 @@ public sealed class MainWindow : Window
         var checkbox = new CheckBox { Content = "Снизить нагрузку · отключить движение фоновой сети", IsChecked = reducedMotion, Foreground = Brush(UiTokens.TextSecondary), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 18) };
         checkbox.Checked += async (_, _) => await SetReducedMotionAsync(true);
         checkbox.Unchecked += async (_, _) => await SetReducedMotionAsync(false);
+        body.Children.Add(checkbox);
+    }
+
+    private async Task AddWindowSizePreferenceAsync()
+    {
+        var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        var checkbox = new CheckBox
+        {
+            Content = new TextBlock { Text = "Запоминать размер окна на этом устройстве", TextWrapping = TextWrapping.Wrap },
+            IsChecked = rememberWindowSize,
+            Foreground = Brush(UiTokens.TextSecondary),
+            Margin = new Thickness(4, 4, 4, 12)
+        };
+
+        async Task Persist(bool enabled)
+        {
+            rememberWindowSize = enabled;
+            await localStore.SetSettingAsync("ui:remember-window-size", enabled ? "true" : "false");
+            if (!enabled) windowSizeSaveTimer?.Stop();
+            status.Text = enabled
+                ? "Размер окна будет сохраняться локально после изменения."
+                : "Запоминание размера окна выключено.";
+        }
+
+        checkbox.Checked += async (_, _) => await Persist(true);
+        checkbox.Unchecked += async (_, _) => await Persist(false);
         body.Children.Add(checkbox);
     }
 
@@ -3435,7 +3509,7 @@ try {
         settingsSearch.TextChanged += (_, _) => ApplySettingsFilter();
 
         await AddSettingsGroup("Общие", () => { Card("Общие настройки", "Текущая конфигурация сохраняется локально или на сервере в зависимости от функции. Поиск помогает найти доступные параметры."); return Task.CompletedTask; });
-        await AddSettingsGroup("Внешний вид", () => { Card("Доступность интерфейса", "Анимация фоновой сети работает только на экране Gateway. Режим сниженной нагрузки отключает её движение."); AddMotionPreference(); return Task.CompletedTask; });
+        await AddSettingsGroup("Внешний вид", async () => { Card("Доступность интерфейса", "Анимация фоновой сети работает только на экране Gateway. Режим сниженной нагрузки отключает её движение."); AddMotionPreference(); await AddWindowSizePreferenceAsync(); });
         await AddSettingsGroup("Производительность", () => { Card("Производительность", "На этой странице доступно снижение движения фоновой сети. Другие параметры производительности пока не предоставляются."); return Task.CompletedTask; });
         await AddSettingsGroup("Язык", () => { Card("Язык интерфейса", "Русский используется как язык по умолчанию. Переключение языка пока недоступно."); return Task.CompletedTask; });
         await AddSettingsGroup("Аккаунт", () => { Card("Аккаунт", $"Пользователь: {vm.UserName}\nРоль: {vm.ProfileRoleName}"); return Task.CompletedTask; });

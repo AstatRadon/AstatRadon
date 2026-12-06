@@ -1,3 +1,8 @@
+# 2026-12-06 · Desktop window-size preference
+
+- Desktop now remembers and restores the last window size on the same device, stores dimensions in device-independent units, and clamps restoration to the active display's work area. The preference can be disabled in Appearance settings.
+- Full Release solution build passed with 0 warnings and 0 errors; `AstatRadon.ServerChecks` and `AstatRadon.Smoke` passed. Desktop candidate `artifacts/AstatRadon-0.5.0-overhaul-20261206-r29-window-size-win-x64.zip` is 149,051,121 bytes (SHA-256 `A2D159334C7C26398BBBBF4867E1BD731CB754E7FB0ACC9E7BA24691D31D951E`). Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-r29-window-size-candidate.zip` is 148,511,123 bytes (SHA-256 `AE3ADC61CFB83EBF80FFA951DC1E2367C4D4A07A42C96471FE4EE9209A390656`); independently reconstructed all 12 download parts and verified size/hash against the Desktop archive. These are local candidates only; production Website/API were not changed.
+
 # 2026-12-06 · Dependency and rendering security spot checks
 
 - NuGet reported no vulnerable packages across all eight solution projects. Targeted Website review found user-controlled display values inserted as text; remaining `innerHTML` assignments use fixed markup.
