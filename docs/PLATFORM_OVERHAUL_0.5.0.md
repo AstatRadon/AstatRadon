@@ -3,6 +3,11 @@
 - Собран self-contained Windows x64 Desktop-кандидат 0.5.0: `artifacts/AstatRadon-0.5.0-support-priority-r1-win-x64.zip`, 149,063,069 байт, SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`.
 - Проверены все 543 файла Desktop по SHA-256 манифесту внутри архива: несовпадений 0; PDB-файлов нет. Production download manifest/catalog не изменён; GUI-приёмка и проверка входа в Desktop остаются открытыми.
 
+## Тестовый вход и отзыв сессии · 2026-12-06
+
+- Разрешённый тестовый аккаунт успешно прошёл login через production API (HTTP 200) и получение профиля (HTTP 200). Серверный logout вернул HTTP 204; повторный refresh с тем же токеном отклонён HTTP 401.
+- Пароль и содержимое профиля не включались в отчёт. Вход оставил ожидаемую запись в серверной истории аккаунта; профиль и прочие данные аккаунта не изменялись. Проверка не использовала экран и не проверяла UI Desktop.
+
 # 2026-12-06 · Desktop/Website candidate r40 · logout returns to Gateway
 
 - Sign-out now clears guestMode before routing to Overview, so sessions that began in guest mode return to Gateway after local credentials are cleared. Smoke checks logout → guest reset → Overview; Release build and the complete Smoke suite passed.
