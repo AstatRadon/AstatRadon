@@ -3,6 +3,7 @@
 - Анализ локального crash dump self-contained Desktop показал падение в `BuildOverviewAsync` при добавлении индикатора прогресса после ответа API. Overview теперь проверяет поколение текущего рендера после асинхронных обращений и прекращает обновление UI после перехода на другую страницу.
 - Desktop Release собрался без предупреждений и ошибок; все Smoke-проверки прошли, включая отдельную проверку инвалидирования старого поколения и guard асинхронного UI-маршрута. Повторный запуск UI для подтверждения исправления отложен до разрешения использовать экран; причину исходного сбоя окончательно не считаю закрытой.
 - Подготовлены локальные paired-кандидаты: Desktop r34 `artifacts/AstatRadon-0.5.0-overhaul-20261206-r34-overview-render-guard-win-x64.zip` (SHA-256 `6DE31463DCC467DF22BC911B34C07BF806DE65DD9DEF0775E4B0E6B9B848000A`) и Website r34 `artifacts/AstatRadon-Website-0.5.0-r34-overview-render-guard-candidate.zip` (SHA-256 `0E0D38705E855E3A75AFA8BB2149E4F73B7C121354713BED872D01F325D152A1`). Website-манифест проверен на 12 частях и совпадает с Desktop-архивом; кандидаты не опубликованы.
+- Подготовлен Linux API bundle r34 `artifacts/AstatRadon-Server-Release-0.5.0-r34-overview-render-guard-preparation.zip` (SHA-256 `67B1FDB2E26C20C7091DECF5E109FD9375CF1EB1AC30E7AE932CAD0FE786D6AD`). Все 396 API и 72 Website-файла сверены по размеру и SHA-256; bundle ссылается на точные Desktop и Website-кандидаты, объявляет `secretsIncluded=false` и остаётся локальной подготовкой.
 
 # 2026-12-06 · Безопасная диагностика Desktop
 
