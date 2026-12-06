@@ -946,8 +946,8 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 # 2026-12-06 · Moderator audit-log authorization coverage
 
-- Added a focused integration assertion that a Moderator without `ViewAuditLogs` receives HTTP 403 from the administrative audit endpoint. The script change is ready for the isolated Community API suite.
-- The test run could not start because this checkout lacks `.tools/services/local-pg.xml` and the isolated PostgreSQL service bundle. Production was not used or changed; this check remains unverified.
+- Added and passed a focused integration assertion that a Moderator without `ViewAuditLogs` receives HTTP 403 from the administrative audit endpoint.
+- The complete isolated Community API/PostgreSQL integration suite passed against a fresh PostgreSQL 18.6 cluster on loopback, including the Moderator HTTP 403 assertion. Fixtures were cleaned and local test services were stopped; production was not used or changed.
 
 # 2026-12-06 · Achievement catalog verification
 

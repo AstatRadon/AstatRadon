@@ -16,7 +16,7 @@
 # 2026-12-06 · Community API authorization inventory
 
 - Added anonymous-denial checks for 33 authenticated Community feature routes and a one-to-one access classification assertion for all 68 Community endpoint declarations.
-- The full isolated Community API/PostgreSQL integration suite passed. Generated fixtures were cleaned and local test services were stopped; production was not used.
+- The full isolated Community API/PostgreSQL integration suite passed against a fresh PostgreSQL 18.6 cluster on loopback, including the Moderator audit-log denial (HTTP 403). Fixture cleanup completed and local test services were stopped; production was not used.
 
 # 2026-12-05 · Website test guard maintenance
 
@@ -1357,7 +1357,11 @@
 # 2026-12-06 · Moderator audit-log denial regression
 
 - Added an isolated Community API authorization assertion that a Moderator receives HTTP 403 from `/account/admin/audit` because the role lacks `ViewAuditLogs`.
-- The targeted test could not run from this checkout: `.tools/services/local-pg.xml` and the isolated PostgreSQL service bundle are absent. No production service was used or changed.
+- The complete isolated Community API/PostgreSQL integration suite passed against PostgreSQL 18.6, including this HTTP 403 assertion. Test fixtures were cleaned and local services were stopped. Production was not used or changed.
+
+# 2026-12-06 · Approved staging path recheck
+
+- Using the user-provided PuTTY key and the previously confirmed host fingerprint, a fresh read-only SSH check found all five approved staging paths (`release-0.4.83-20261130b/c/e/f/g`) absent under `/srv/astatradon/staging`. No deletion was needed; no other paths were touched.
 
 # 2026-12-06 · Achievement catalog coverage guard
 

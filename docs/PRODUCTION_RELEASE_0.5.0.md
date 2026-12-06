@@ -41,6 +41,10 @@
 - The owner approved removal of only `release-0.4.83-20261130b`, `c`, `e`, `f`, and `g` under `/srv/astatradon/staging`. Fingerprint-pinned SSH inspection at 2026-12-05 15:31 UTC found all five paths absent; the only matching legacy directories still present are the unsuffixed tree and suffix `d`, which were left untouched. No deletion was needed or performed.
 - At that check the API and Nginx/PostgreSQL services were active, and `/` had 170,754,048 bytes available. Do not infer this cleanup approval covers other VPS paths.
 
+## Approved staging cleanup recheck · 2026-12-06
+
+- Using the user-provided PuTTY key and previously confirmed SSH host fingerprint, a fresh read-only check again found all five approved paths (`release-0.4.83-20261130b/c/e/f/g`) absent under `/srv/astatradon/staging`. No deletion was needed and no other server paths were touched.
+
 ## Narrow Academy localization release · 2026-12-05
 
 - Published only the Academy entry point and client script as `/srv/astatradon/releases/site-20261205-ctf-localization-r21/root`; the clone uses hard links for unchanged website files. Root-only backup: `/srv/astatradon/backups/site-ctf-localization-r21-20261205`, containing the previous target and exact previous Academy files with `SHA256SUMS`. Rollback symlink: `/srv/astatradon/current.rollback-ctf-localization-r21` → `site-20261205-support-status-l10n-r18/root`.
