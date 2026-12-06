@@ -1,3 +1,9 @@
+# 2026-12-06 · Собрана связка кандидата 0.5.0 support-priority-r1
+
+- Website-архив `artifacts/candidates/AstatRadon-Website-0.5.0-r42-support-priority-candidate.zip`: 148,557,194 байт; SHA-256 `3AC40C697F3FF8C8196FF0B6DD5B727EE489FC45A47E590B976528A58365B762`. Его download manifest и 12 частей содержат Desktop `support-priority-r1` без расхождений.
+- Server preparation `artifacts/AstatRadon-Server-Release-0.5.0-support-priority-r1-preparation.zip`: 158,483,028 байт; SHA-256 `CCCC98B624CC47C0999370ED7B1A28293A88AE586A9B75A7C3E87DAE4EDD6939`. Связаны Desktop, Website и API support-priority-r1; сверены 69 API и 72 Website файла с нулём несовпадений; `secretsIncluded=false`, PDB отсутствуют.
+- Это локальная связка кандидата, не production-релиз. GUI-приёмка и остальные release gates остаются открытыми.
+
 # 2026-12-06 · Portable Desktop 0.5.0 — support-priority-r1 кандидат
 
 - Собран portable Desktop архив `artifacts/AstatRadon-0.5.0-support-priority-r1-win-x64.zip` (149,063,069 байт; SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`).

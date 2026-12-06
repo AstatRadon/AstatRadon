@@ -1,3 +1,9 @@
+## Paired candidate preparation support-priority-r1 · 2026-12-06
+
+- Built Website r42 candidate `artifacts/candidates/AstatRadon-Website-0.5.0-r42-support-priority-candidate.zip` (148,557,194 bytes; SHA-256 `3AC40C697F3FF8C8196FF0B6DD5B727EE489FC45A47E590B976528A58365B762`). Its release manifest names the support-priority-r1 Desktop archive and its 12 download chunks reconstruct that exact 149,063,069-byte archive (SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`).
+- Built server preparation `artifacts/AstatRadon-Server-Release-0.5.0-support-priority-r1-preparation.zip` (158,483,028 bytes; SHA-256 `CCCC98B624CC47C0999370ED7B1A28293A88AE586A9B75A7C3E87DAE4EDD6939`). All 69 API and 72 Website payload entries match their SHA-256/size manifests; both archive bindings match; `secretsIncluded=false`; PDB count is zero.
+- Preparation uses the existing API support-priority-r1 archive and deployment guide. No production service or public release catalog was changed. The package is a candidate pending the remaining visual, security-recovery, and owner release gates.
+
 ## Desktop candidate support-priority-r1 · 2026-12-06
 
 - Локальный portable Desktop архив `artifacts/AstatRadon-0.5.0-support-priority-r1-win-x64.zip`: 149,063,069 байт, SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`. Все 543 записи payload-манифеста проверены без несовпадений; PDB-файлов нет.
