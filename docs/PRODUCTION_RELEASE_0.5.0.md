@@ -329,3 +329,8 @@ The live Workspace login and logout flow was manually verified with the user-pro
 - Website candidate: artifacts/AstatRadon-Website-0.5.0-overhaul-20261207-r1-candidate.zip · 148,557,093 bytes · SHA-256 21E50FC9B704E8B3363117AEA87724BA710519168FF6D0DB55DCF5DC6DE8CE0F. Its manifest presents the neutral package name AstatRadon-0.5.0-Beta-win-x64.zip; all 12 chunks reconstruct the Desktop archive with matching size and SHA-256.
 - Linux x64 server preparation: artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261207-r1-preparation.zip · 208,416,120 bytes · SHA-256 B9BF4C9651716932578172B974E7E08BCF9AFE269B9855DADCCD75BFC1102A2F. Release manifest binds both archives and enumerates 396 API and 72 Website payload files; secretsIncluded=false; no PDB files.
 - API assembly SHA-256 C324DFFA8D3C0D1C47D101E3385EC63012A0062EA26BFE32EA2F056661CC4B1A. Packages remain local candidates. Production was not changed; visual acceptance and publication gates remain open.
+
+## Production capacity check · 2026-12-07
+
+- Read-only check: API, Nginx, and PostgreSQL are active; API health is ready at build 80C3C7CAA9CCAAB7AE1AF5A5B85C3EBD8534E0CA86DB8083B40307959ED61A4F.
+- Root filesystem has 135,700,480 bytes free. The verified Desktop package and its download chunks require 149,063,046 bytes before staging/rollback overhead. The new candidate is therefore not safe to stage on this VPS without more space; production was left unchanged.

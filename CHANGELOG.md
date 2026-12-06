@@ -1589,3 +1589,7 @@
 - Пересобрана server preparation `artifacts/AstatRadon-Server-Release-0.5.0-r43-current-20261206-preparation.zip`, 158,483,360 байт, SHA-256 `F2B95C890E5E2E0A88763F86A6448ACAAC53CDE32940C926FA53B7E790A8DA10`. Связаны Desktop/Website архивы и API build `80C3C7CAA9CCAAB7AE1AF5A5B85C3EBD8534E0CA86DB8083B40307959ED61A4F`; 69 API и 72 Website hash/size-записей, `secretsIncluded=false`, PDB отсутствуют.
 - Обновлены release-досье и общий чек-лист. Это локальная связка кандидата; production и публичный download catalog не менялись, визуальная и прочие release-приёмки остаются открытыми.
 - Read-only HTTPS-проверка подтвердила 200 для главной, Workspace, Control Center, API health и release endpoints. SHA-256 трёх live JS-файлов совпадает с исходниками; API health — `ready`. Production API catalog и `download/release.json` согласованы между собой на старом r10e (149,011,451 байт; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`), поэтому r43-кандидат с новым архивом намеренно не публиковался.
+
+# 2026-12-07 · Production capacity recheck
+
+- Read-only VPS check: API, Nginx, and PostgreSQL are active; health is ready. Root has 135,700,480 bytes free, below the 149,063,046-byte Desktop package size before staging or rollback overhead. The fresh candidate was not deployed; production remains on the verified existing release pending storage capacity and visual acceptance.
