@@ -2,6 +2,12 @@
 
 Date: 2026-12-01. This records a source-level spot check, not a complete security audit or production assessment.
 
+## 2026-12-06 · Custom-role priority escalation regression
+
+- Added an isolated integration assertion that an administrator cannot raise an existing custom role's priority after creating it. The API rejected the increase with HTTP 400; the role remains at its lower stored priority.
+- The complete Community API/PostgreSQL suite passed against the retained PostgreSQL 18.6 cluster on loopback. Generated fixtures were cleaned, and API, PostgreSQL, and Mailpit listeners were stopped. Production was not used.
+- This adds a regression guard for one role-hierarchy boundary; it does not replace the broader authenticated permission and object-ownership review.
+
 ## 2026-12-06 · Dependency and browser-rendering spot checks
 
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive` queried the configured NuGet source and reported no vulnerable packages in all eight solution projects.
