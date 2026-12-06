@@ -850,3 +850,7 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 
 - Cleared temporary cryptographic buffers in the server TOTP implementation and expanded local regression checks for encryption key validation, AES-GCM tamper detection, and recovery-code format. Focused server-check build succeeded (0 warnings/errors), and all ServerChecks passed.
 - No production configuration or secret was accessed or changed. Independent recovery of the production MFA encryption key remains an open release gate.
+
+## Public release-note copy audit · 2026-12-06
+
+- A repository-wide user-facing copy search found one stale historical `CHANGELOG.md` bullet exposing internal Desktop source-reconstruction status. Replaced it with the user-facing Gateway capabilities while retaining the historical feature milestone. Follow-up searches are limited to public README, CHANGELOG, Desktop UI, and Website assets; internal recovery and provenance records remain untouched.
