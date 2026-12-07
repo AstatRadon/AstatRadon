@@ -85,6 +85,13 @@ function setGeoScale(value) {
 geoSection.querySelector('#geoZoomIn').onclick = () => setGeoScale(geoScale + 0.25);
 geoSection.querySelector('#geoZoomOut').onclick = () => setGeoScale(geoScale - 0.25);
 geoSection.querySelector('#geoZoomReset').onclick = () => { setGeoScale(1); geoViewport.scrollTo({ left: 0, top: 0, behavior: 'smooth' }); };
+function safeExternalHttpsUrl(value) {
+  if (typeof value !== 'string' || value.length > 2048 || /[\u0000-\u0020\u007f]/.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
 function drawGeoObservations(rows, feedName) {
   geoRecords.clear();
   for (const item of rows) {
@@ -92,9 +99,10 @@ function drawGeoObservations(rows, feedName) {
     if (!geo || typeof geo !== 'object') continue;
     const latitude = Number(geo.latitude), longitude = Number(geo.longitude);
     if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) continue;
-    if (typeof geo.source !== 'string' || !geo.source.trim() || geo.source.length > 120 || typeof geo.reference !== 'string' || geo.reference.length > 2048 || !/^https:\/\//i.test(geo.reference)) continue;
+    const reference = safeExternalHttpsUrl(geo.reference);
+    if (typeof geo.source !== 'string' || !geo.source.trim() || geo.source.length > 120 || !reference) continue;
     const name = String(item.ioc || item.url || item.host || item.id || 'Индикатор').slice(0, 300);
-    geoRecords.set(`${feedName}:${name}`, { latitude, longitude, name, feedName, source: geo.source.trim(), reference: geo.reference, type: String(item.threatType || item.threat || item.iocType || 'IOC').slice(0, 100), countryName: String(item.registrationCountry || '').slice(0, 120) });
+    geoRecords.set(`${feedName}:${name}`, { latitude, longitude, name, feedName, source: geo.source.trim(), reference, type: String(item.threatType || item.threat || item.iocType || 'IOC').slice(0, 100), countryName: String(item.registrationCountry || '').slice(0, 120) });
   }
   geoMarkers.replaceChildren();
   const values = [...geoRecords.values()].slice(0, 100);
