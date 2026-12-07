@@ -29,6 +29,11 @@ foreach($relativePath in @('control/control.js','control/index.html','workspace/
     New-Item -ItemType Directory -Path (Split-Path $destinationPath) -Force | Out-Null
     Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
 }
+& (Join-Path $PSScriptRoot 'Collect-ThirdPartyNotices.ps1') `
+    -AssetsFile (Join-Path $root 'src/AstatRadon.Server/obj/project.assets.json') `
+    -OutputDirectory $stage `
+    -Component 'Server API'
+if(!$?){throw 'Server API third-party license and notice collection failed.'}
 & (Join-Path $PSScriptRoot 'Sync-ControlCenterCompression.ps1') -WwwRoot $apiDestination
 $siteDestination=Join-Path $stage 'site'
 Expand-Archive -LiteralPath $siteArchive -DestinationPath $siteDestination -Force
@@ -46,6 +51,9 @@ $apiFiles=Get-ChildItem -LiteralPath $apiDestination -File -Recurse | Sort-Objec
 $siteFiles=Get-ChildItem -LiteralPath $siteDestination -File -Recurse | Sort-Object FullName | ForEach-Object {
     [ordered]@{path=$_.FullName.Substring($siteDestination.Length+1).Replace('\','/');size=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}
 }
+$thirdPartyFiles=Get-ChildItem -LiteralPath $stage -File -Recurse | Where-Object { $_.FullName.StartsWith((Join-Path $stage 'licenses')+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase) -or $_.FullName -eq (Join-Path $stage 'THIRD-PARTY-NOTICES.txt') } | Sort-Object FullName | ForEach-Object {
+    [ordered]@{path=$_.FullName.Substring($stage.Length+1).Replace('\','/');size=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}
+}
 $manifest=[ordered]@{
     version=$Version
     channel='Beta'
@@ -54,6 +62,7 @@ $manifest=[ordered]@{
     websiteArchive=[ordered]@{name=(Split-Path $siteArchive -Leaf);size=(Get-Item $siteArchive).Length;sha256=(Get-FileHash $siteArchive -Algorithm SHA256).Hash.ToLowerInvariant()}
     apiFiles=@($apiFiles)
     siteFiles=@($siteFiles)
+    thirdPartyFiles=@($thirdPartyFiles)
     nginxRoutesSha256=(Get-FileHash (Join-Path $stage 'nginx/astatradon-api-routes.conf') -Algorithm SHA256).Hash.ToLowerInvariant()
     nginxRoutes='nginx/astatradon-api-routes.conf'
     secretsIncluded=$false

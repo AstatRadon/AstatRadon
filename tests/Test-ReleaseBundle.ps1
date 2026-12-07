@@ -57,21 +57,23 @@ try {
     $serverManifest = Get-ZipEntryText $server 'release-manifest.json' | ConvertFrom-Json
     $websiteHash = (Get-FileHash -LiteralPath $WebsiteArchive -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($serverManifest.secretsIncluded -ne $false -or $serverManifest.desktopArchive.sha256 -ne $desktopHash -or $serverManifest.websiteArchive.sha256 -ne $websiteHash) { throw 'Server prep manifest does not describe the selected Desktop/Website archives or claims secrets are included.' }
+    if (@($serverManifest.thirdPartyFiles).Count -lt 2) { throw 'Server prep archive is missing the server dependency license inventory or files.' }
     $serverEntries = @($server.Entries)
     if ($serverEntries | Where-Object { [IO.Path]::GetExtension($_.FullName) -ieq '.pdb' }) { throw 'Server prep archive contains PDB symbols.' }
-    foreach ($component in @(@{ Prefix = 'api'; Files = @($serverManifest.apiFiles) }, @{ Prefix = 'site'; Files = @($serverManifest.siteFiles) })) {
+    foreach ($component in @(@{ Prefix = 'api'; Files = @($serverManifest.apiFiles) }, @{ Prefix = 'site'; Files = @($serverManifest.siteFiles) }, @{ Prefix = ''; Files = @($serverManifest.thirdPartyFiles) })) {
         foreach ($file in $component.Files) {
-            $entry = $server.GetEntry("$($component.Prefix)/$($file.path)")
-            if (!$entry -or $entry.Length -ne [long]$file.size) { throw "Server manifest file is missing or size differs: $($component.Prefix)/$($file.path)" }
-            $bytes = Get-ZipEntryBytes $server "$($component.Prefix)/$($file.path)"
+            $entryPath = if ($component.Prefix) { "$($component.Prefix)/$($file.path)" } else { $file.path }
+            $entry = $server.GetEntry($entryPath)
+            if (!$entry -or $entry.Length -ne [long]$file.size) { throw "Server manifest file is missing or size differs: $entryPath" }
+            $bytes = Get-ZipEntryBytes $server $entryPath
             $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
-            if ($hash -ne $file.sha256) { throw "Server manifest SHA-256 differs: $($component.Prefix)/$($file.path)" }
+            if ($hash -ne $file.sha256) { throw "Server manifest SHA-256 differs: $entryPath" }
         }
     }
 
     Write-Output "PASS Desktop: $($desktopEntries.Count) entries; $($licenseFiles.Count) included license/notice files; no PDB."
     Write-Output "PASS Website: 12 chunks, $downloadBytes bytes, SHA-256 $downloadHash; neutral public filename."
-    Write-Output "PASS Server prep: $($serverManifest.apiFiles.Count) API and $($serverManifest.siteFiles.Count) Website files match manifest; secretsIncluded=false; no PDB."
+    Write-Output "PASS Server prep: $($serverManifest.apiFiles.Count) API, $($serverManifest.siteFiles.Count) Website, and $($serverManifest.thirdPartyFiles.Count) third-party license/notice files match manifest; secretsIncluded=false; no PDB."
 } finally {
     $desktop.Dispose()
     $website.Dispose()

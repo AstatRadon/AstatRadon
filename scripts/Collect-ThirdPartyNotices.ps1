@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$AssetsFile,
-    [Parameter(Mandatory = $true)][string]$OutputDirectory
+    [Parameter(Mandatory = $true)][string]$OutputDirectory,
+    [ValidatePattern('^[A-Za-z0-9 .-]+$')][string]$Component = 'Desktop'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,9 +18,9 @@ $noticeDirectory = Join-Path $destination 'licenses/third-party'
 New-Item -ItemType Directory -Path $noticeDirectory -Force | Out-Null
 $entries = [Collections.Generic.List[object]]::new()
 $rows = [Collections.Generic.List[string]]::new()
-$rows.Add('AstatRadon - third-party software components')
+$rows.Add("AstatRadon - $Component third-party software components")
 $rows.Add('')
-$rows.Add('The following NuGet packages are part of the Desktop dependency graph. Preserve the listed licenses and notices when redistributing this package.')
+$rows.Add("The following NuGet packages are part of the $Component dependency graph. Preserve the listed licenses and notices when redistributing this package.")
 $rows.Add('')
 
 foreach ($library in $assets.libraries.PSObject.Properties) {
@@ -89,4 +90,4 @@ foreach ($library in $assets.libraries.PSObject.Properties) {
 if ($entries.Count -eq 0) { throw 'No NuGet dependencies were found for the Desktop package.' }
 $rows | Set-Content -LiteralPath (Join-Path $destination 'THIRD-PARTY-NOTICES.txt') -Encoding utf8
 $entries | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $destination 'licenses/third-party-notices.json') -Encoding utf8
-Write-Output "Collected notices for $($entries.Count) NuGet packages."
+Write-Output "Collected notices for $($entries.Count) $Component NuGet packages."
