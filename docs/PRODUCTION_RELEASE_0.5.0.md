@@ -6,6 +6,12 @@
 - Server preparation r5: `artifacts/AstatRadon-Server-Release-0.5.0-paired-20261207-r5-preparation.zip` (208,777,118 байт; SHA-256 `8680E93E00DB98AB16F67314CDFED1825986FE292B628AB76807CCACE0B998A2`). Manifest сверил 396 API, 72 Website и 9 сторонних notice/license файлов; `secretsIncluded=false`, PDB отсутствуют. Использует API r4; схема БД не менялась.
 - Release build: 0 warnings, 0 errors; Desktop Smoke, ServerChecks, Website regressions 24/24, JS syntax 23/23, and release-bundle verifier passed. Production was not changed. Website/API release-catalog reconciliation, VPS capacity, Desktop visual review, independent MFA key recovery, TPM-backed runtime checks, and owner release acceptance remain open.
 
+## Production recheck after r5 · 2026-12-07
+
+- Read-only SSH check confirmed API, Nginx, and PostgreSQL are active; public `/api/health` is `ready` with API build hash `2D8DBC7E0B3CA2FD71B6BFF57E4EBFEC7A5CF939623A2F4D1A57086AD4D0C6B5`.
+- The live API catalog and Website download manifest remain aligned on Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Root filesystem has 138,911,744 bytes available, 10,638,512 bytes less than the r3 Desktop archive, before staging or rollback overhead. The paired candidate was not deployed and production state was not modified.
+
 ## Production API SQL hardening deployment · 2026-12-07
 
 - Deployed the tested Linux API r4 to `/opt/astatradon/releases/api-20261207-sql-hardening-r1`; only `AstatRadon.Core.dll` and `AstatRadon.Server.dll` differ from the prior API release. The other release files were hard-linked from `/opt/astatradon/releases/api-20261206-support-priority-r1`; the prior release remains intact and `/opt/astatradon/current.rollback-sql-hardening-20261207` points to it.
