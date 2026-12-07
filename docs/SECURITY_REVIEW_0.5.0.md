@@ -1,5 +1,11 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-07 · SQL interpolation guard and dependency advisories
+
+- The SQL source guard now proves it catches interpolated strings passed directly to `NpgsqlCommand`/`CreateCommand`, assigned to `CommandText`, or first assigned to an `sql` variable, while allowing a constant SQL string. No interpolated SQL command text remains in the API source.
+- The API moderation and Rank leaderboard use static SQL statements with bound parameters. Full isolated Community API/PostgreSQL integration passed after the leaderboard refactor, including seasonal and per-direction rankings; ServerChecks passed after the guard fixture was added.
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` queried NuGet and found no vulnerable packages in all eight solution projects. This is current-source dependency evidence, not a penetration test or complete security audit.
+
 ## 2026-12-06 · Achievement catalog integrity guard
 
 - ServerChecks now verifies the runtime catalog contains at least 60 distinct achievement definitions and that each definition has a title, description, category, condition, icon, and supported rarity. The current runtime catalog contains 64.

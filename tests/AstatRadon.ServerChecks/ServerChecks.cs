@@ -24,13 +24,23 @@ internal static class ServerChecks
         Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
         var serverSource = Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory);
         var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
+        const string sqlInterpolationPattern = @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$|\b(?:var|string)\s+sql\s*=\s*\$";
+        var sqlInterpolationRegex = new System.Text.RegularExpressions.Regex(sqlInterpolationPattern, System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        var interpolatedSqlSamples = new[]
+        {
+            "new NpgsqlCommand($\"SELECT {value}\")",
+            "connection.CreateCommand($\"SELECT {value}\")",
+            "command.CommandText = $\"SELECT {value}\";",
+            "var sql = $\"SELECT {value}\";",
+            "string sql = $\"SELECT {value}\";"
+        };
+        if (interpolatedSqlSamples.Any(sample => !sqlInterpolationRegex.IsMatch(sample)) ||
+            sqlInterpolationRegex.IsMatch("const string sql = \"SELECT value\";"))
+            throw new InvalidOperationException("SQL interpolation source guard did not recognize its regression fixtures.");
         var interpolatedSql = sqlSourceFiles.FirstOrDefault(path =>
         {
             var source = File.ReadAllText(path);
-            return System.Text.RegularExpressions.Regex.IsMatch(
-                source,
-                @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$|\b(?:var|string)\s+sql\s*=\s*\$",
-                System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            return sqlInterpolationRegex.IsMatch(source);
         });
         if (interpolatedSql is not null)
             throw new InvalidOperationException($"Interpolated SQL command text is not allowed: {Path.GetFileName(interpolatedSql)}");
