@@ -45,6 +45,23 @@ internal static class ServerChecks
         if (interpolatedSql is not null)
             throw new InvalidOperationException($"Interpolated SQL command text is not allowed: {Path.GetFileName(interpolatedSql)}");
         Console.WriteLine("PASS API SQL command text uses static statements and bound parameters");
+        var safeReleaseUrls = new[]
+        {
+            "https://downloads.example.test/AstatRadon.zip",
+            "/download/release.json",
+            "/download/releases/AstatRadon-0.5.0.zip?source=official"
+        };
+        var unsafeReleaseUrls = new[]
+        {
+            "javascript:alert(1)", "http://downloads.example.test/file.zip", "//downloads.example.test/file.zip",
+            "https://trusted.example.test@evil.example.test/file.zip", "/download/../control/index.html",
+            "/download/%2e%2e/control/index.html", "/download/%252e%252e/control/index.html",
+            "/download/folder\\..\\control", "/download//control", "/download/./control", "/download/"
+        };
+        if (safeReleaseUrls.Any(url => !ReleaseDownloadUrlPolicy.IsSafe(url)) || unsafeReleaseUrls.Any(url => ReleaseDownloadUrlPolicy.IsSafe(url)) ||
+            ReleaseDownloadUrlPolicy.IsSafe(null) || ReleaseDownloadUrlPolicy.IsSafe(" /download/release.json"))
+            throw new InvalidOperationException("Release download URL validation accepted an unsafe value or rejected a supported URL.");
+        Console.WriteLine("PASS release download URLs reject escaped traversal, misleading authorities, and unsupported paths");
         var forwardedOptions = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions();
         LoopbackForwardedHeaders.Configure(forwardedOptions);
         if (forwardedOptions.ForwardedHeaders != (Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto) ||

@@ -422,6 +422,12 @@ The live Workspace login and logout flow was manually verified with the user-pro
 - All 24 Website regression scripts and JavaScript syntax validation passed. Published Website root: `/srv/astatradon/releases/site-20261207-intel-safe-ref-r1/root`; rollback link: `/srv/astatradon/current.rollback-intel-safe-references-r1`. A root-only backup of the preceding HTML and script passed its SHA-256 manifest before publication.
 - Live Intelligence Map HTML and script returned HTTP 200 with exact source SHA-256 matches; API health remains `ready` and security headers remain present. API, database, account data, Nginx configuration, release catalog, and Desktop packages were unchanged. Visual acceptance remains pending.
 
+## Server-side release URL validation · 2026-12-07
+
+- The API now delegates release URL validation to `ReleaseDownloadUrlPolicy`: external links require credential-free HTTPS; local links must remain under `/download/` and reject encoded paths, dot segments, empty path components, and backslashes. Added URL cases to `AstatRadon.ServerChecks` and unsafe-URL POST probes to the isolated Community API integration harness.
+- Full Release solution build passed with 0 warnings and 0 errors. ServerChecks passed the validator cases and all existing checks; `Test-CommunityApi.ps1` passed PowerShell parser validation.
+- The isolated PostgreSQL integration prerequisites (`.tools/services/local-pg.xml`, local `pg_ctl`, and `psql`) are absent from this checkout, so the Community API integration probes could not be run. The new API DLL is not yet deployed; live API release URLs are still guarded by the already-published Control Center sanitizer. Complete the isolated route run and deployment with a root-only assembly backup and rollback before marking this server fix released.
+
 ## Owner release editor candidate · 2026-12-07
 
 - Added Owner-only release metadata updates with atomic audit logging, duplicate-version conflict handling, and Control Center edit/cancel controls. The canonical Control Center HTML now synchronizes to API `wwwroot` during builds. The API Release build completed with 0 warnings/errors, all 24 Website regression scripts passed, ServerChecks and Desktop Smoke passed, and generated gzip/Brotli Control Center files match their source.

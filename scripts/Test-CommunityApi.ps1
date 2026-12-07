@@ -371,6 +371,13 @@ $probe$;
         if($ownerSettingsAfter.$field -cne $ownerSettings.$field){throw "Owner no-op settings probe changed $field."}
     }
     $releaseVersionA="0.5.0-test-$suffix-a";$releaseVersionB="0.5.0-test-$suffix-b";$releaseHash='a'*64
+    $unsafeReleaseUrls=@('/download/../control','/download/%2e%2e/control','/download/%252e%252e/control','/download/folder\..\control','/download//control','/download/./control','https://trusted.example.invalid@evil.example.invalid/file.zip')
+    for($i=0;$i -lt $unsafeReleaseUrls.Count;$i++){
+        $invalidReleaseBody=@{version="0.5.0-test-$suffix-unsafe-$i";channel='Beta';title='Unsafe URL fixture';notes='Must be rejected before persistence';downloadUrl=$unsafeReleaseUrls[$i];sha256=$releaseHash;sizeBytes=100;minOs='Windows test'}|ConvertTo-Json -Compress
+        $invalidRelease=Invoke-WebRequest ($base+'account/admin/releases') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $invalidReleaseBody -SkipHttpErrorCheck
+        Assert-Status $invalidRelease 400 "Release endpoint rejects unsafe download URL: $($unsafeReleaseUrls[$i])"
+    }
+    Write-Output 'PASS release creation rejects encoded and literal traversal, ambiguous paths, backslashes, and credential-masked HTTPS authorities'
     $releaseA=@{version=$releaseVersionA;channel='Beta';title='Release edit fixture A';notes='Integration test fixture';downloadUrl='/download/release.json';sha256=$releaseHash;sizeBytes=101;minOs='Windows test'}|ConvertTo-Json -Compress
     $createdReleaseA=Invoke-RestMethod ($base+'account/admin/releases') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $releaseA
     $releaseFixtureIds.Add([long]$createdReleaseA.id)

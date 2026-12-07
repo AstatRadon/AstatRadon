@@ -1625,3 +1625,8 @@
 - Validated third-party RDAP and threat-feed reference URLs with the browser URL parser before storing them as map destinations. HTTPS, a hostname, and absence of embedded credentials/control/whitespace are required; invalid records are skipped. Advanced the script cache key.
 - Added behavioral regression cases for invalid schemes, protocol-relative URLs, credential-based host masking, whitespace, and valid HTTPS. All 24 Website regression scripts and the JavaScript syntax check passed.
 - Published Website-only immutable root `site-20261207-intel-safe-ref-r1` with a SHA-256 verified prior-file backup and rollback target. Live map HTML/JS, API health, and security headers passed. GitHub commit: `11b04eb`.
+## Server-side release URL validation · 2026-12-07
+
+- Extracted release download URL validation into `ReleaseDownloadUrlPolicy` and reject encoded local paths, traversal segments, ambiguous empty segments, backslashes, and credential-masked/non-HTTPS authorities.
+- Added executable ServerChecks for allowed/rejected URL classes and unsafe URL POST probes to the isolated Community API integration harness. Release solution build passed with 0 warnings/errors; ServerChecks passed; integration script parsed successfully.
+- The current checkout does not contain `.tools/services/local-pg.xml`, `pg_ctl`, or `psql`, so the route integration probes could not be run and the API DLL was not yet deployed. The public website already enforces its client-side link guard. Server publication remains outstanding.
