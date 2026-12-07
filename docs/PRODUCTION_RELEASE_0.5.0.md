@@ -1,3 +1,10 @@
+## Production API SQL hardening deployment · 2026-12-07
+
+- Deployed the tested Linux API r4 to `/opt/astatradon/releases/api-20261207-sql-hardening-r1`; only `AstatRadon.Core.dll` and `AstatRadon.Server.dll` differ from the prior API release. The other release files were hard-linked from `/opt/astatradon/releases/api-20261206-support-priority-r1`; the prior release remains intact and `/opt/astatradon/current.rollback-sql-hardening-20261207` points to it.
+- After switching `/opt/astatradon/current`, systemd restarted successfully. `/api/health` returned `ready` with build hash `2D8DBC7E0B3CA2FD71B6BFF57E4EBFEC7A5CF939623A2F4D1A57086AD4D0C6B5`; `/`, `/workspace/`, `/api/releases`, and `/download/release.json` returned HTTP 200. API, Nginx, and PostgreSQL are active.
+- The public API catalog and Website release manifest still match on Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. No Website assets, public release metadata, database schema, or account data changed.
+- `/` has 139,259,904 bytes free, below the 149,549,406-byte Desktop candidate archive; full Website/Desktop package publication remains deferred. The live API correction is deployed with a retained rollback target. GUI acceptance and remaining production release gates remain open.
+
 ## Paired candidate preparation r4 · 2026-12-07
 
 - Extended SQL hardening to the authenticated Rank leaderboard: removed the interpolated source predicate and replaced it with a static query bound to validated period and direction values. The ServerChecks guard now also catches interpolated SQL first assigned to an `sql` variable.

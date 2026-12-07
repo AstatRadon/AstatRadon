@@ -1,3 +1,9 @@
+# Production API SQL hardening deployment · 2026-12-07
+
+- Published the tested Linux API r4 as `/opt/astatradon/releases/api-20261207-sql-hardening-r1`, retaining the prior release at `/opt/astatradon/current.rollback-sql-hardening-20261207`. Only API/Core assemblies changed; no database migration or Website asset update was required.
+- The live API health hash matches the r4 assembly, health is `ready`, and homepage, Workspace, API catalog, and download manifest return HTTP 200. Public API catalog and Website manifest remain aligned at the existing release digest.
+- Full Desktop/Website candidate publication remains deferred because the VPS free space is below the Desktop archive size. See the production release record for exact paths, hashes, and remaining gates.
+
 # API leaderboard SQL hardening · 2026-12-07
 
 - Removed the interpolated XP-source predicate from the authenticated Rank leaderboard; period and direction are now bound parameters in a static SQL statement. Expanded the SQL source guard to catch interpolation through an `sql` variable.
