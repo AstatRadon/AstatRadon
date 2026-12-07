@@ -243,6 +243,29 @@ internal static class CommunityEndpoints
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);if(!ValidRelease(request))return Results.BadRequest();await using var cmd=db.CreateCommand("INSERT INTO astatradon.releases(version,channel,title,notes,download_url,sha256,size_bytes,min_os,published_at,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,now(),$9) RETURNING id");cmd.Parameters.AddWithValue(request.Version!.Trim());cmd.Parameters.AddWithValue(request.Channel);cmd.Parameters.AddWithValue(request.Title!.Trim());cmd.Parameters.AddWithValue(request.Notes!.Trim());cmd.Parameters.AddWithValue(request.DownloadUrl!.Trim());cmd.Parameters.AddWithValue(request.Sha256!.ToUpperInvariant());cmd.Parameters.AddWithValue(request.SizeBytes);cmd.Parameters.AddWithValue(request.MinOs!.Trim());cmd.Parameters.AddWithValue(actor.Value.Id);var id=(long)(await cmd.ExecuteScalarAsync(ct))!;await Audit(db,actor.Value.Id,$"release:{id}","release.published",request.Version.Trim(),ct);return Results.Created($"/releases/{id}",new{id});
         });
+        app.MapPut("/account/admin/releases/{id:long}",async(HttpContext ctx,long id,ReleaseWriteRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);if(!ValidRelease(request))return Results.BadRequest();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+            try
+            {
+                await using var update=new NpgsqlCommand("UPDATE astatradon.releases SET version=$2,channel=$3,title=$4,notes=$5,download_url=$6,sha256=$7,size_bytes=$8,min_os=$9 WHERE id=$1 AND withdrawn_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.releases WHERE version=$2 AND id<>$1) RETURNING version",connection,transaction);
+                update.Parameters.AddWithValue(id);update.Parameters.AddWithValue(request.Version!.Trim());update.Parameters.AddWithValue(request.Channel);update.Parameters.AddWithValue(request.Title!.Trim());update.Parameters.AddWithValue(request.Notes!.Trim());update.Parameters.AddWithValue(request.DownloadUrl!.Trim());update.Parameters.AddWithValue(request.Sha256!.ToUpperInvariant());update.Parameters.AddWithValue(request.SizeBytes);update.Parameters.AddWithValue(request.MinOs!.Trim());
+                var version=(string?)await update.ExecuteScalarAsync(ct);
+                if(version is null)
+                {
+                    await transaction.RollbackAsync(ct);
+                    await using var conflict=db.CreateCommand("SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM astatradon.releases WHERE id=$2 AND withdrawn_at IS NULL) THEN 'missing' WHEN EXISTS(SELECT 1 FROM astatradon.releases WHERE version=$1 AND id<>$2) THEN 'conflict' ELSE 'missing' END");conflict.Parameters.AddWithValue(request.Version!.Trim());conflict.Parameters.AddWithValue(id);
+                    return (string)(await conflict.ExecuteScalarAsync(ct))! == "conflict" ? Results.Conflict(new{message="Эта версия уже используется другим релизом."}) : Results.NotFound();
+                }
+                await using var audit=new NpgsqlCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,$2,'release.updated',$3)",connection,transaction);
+                audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"release:{id}");audit.Parameters.AddWithValue($"Обновлена опубликованная версия {version} · {request.Title!.Trim()}");await audit.ExecuteNonQueryAsync(ct);await transaction.CommitAsync(ct);return Results.NoContent();
+            }
+            catch(PostgresException ex) when(ex.SqlState==PostgresErrorCodes.UniqueViolation)
+            {
+                await transaction.RollbackAsync(ct);return Results.Conflict(new{message="Эта версия уже используется другим релизом."});
+            }
+        });
         app.MapDelete("/account/admin/releases/{id:long}",async(HttpContext ctx,long id,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId),ownerAccountId))return Results.StatusCode(403);await using var cmd=db.CreateCommand("UPDATE astatradon.releases SET withdrawn_at=now() WHERE id=$1 AND withdrawn_at IS NULL RETURNING version");cmd.Parameters.AddWithValue(id);var version=(string?)await cmd.ExecuteScalarAsync(ct);if(version is null)return Results.NotFound();await Audit(db,actor.Value.Id,$"release:{id}","release.withdrawn",version,ct);return Results.NoContent();

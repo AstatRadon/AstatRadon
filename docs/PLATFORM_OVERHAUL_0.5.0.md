@@ -4,6 +4,12 @@
 - All candidate hashes, file counts, regression results, and remaining production/visual gates are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md` and `docs/ENGINEERING_CHANGELOG.md`.
 - Candidates are local only. Public release metadata remains unchanged because the VPS does not have enough free space for this package, and Desktop screen acceptance is still waiting for the user.
 
+# Owner release metadata editing · 2026-12-07
+
+- Added the audited Owner API update route and Control Center edit/cancel flow for existing releases. Duplicate versions conflict; missing or withdrawn releases return not found. Canonical Control Center HTML and JavaScript now sync into the API wwwroot during builds.
+- Build, ServerChecks, Desktop Smoke, all 24 Website regression scripts, compressed-asset verification, and cross-archive release bundle checks passed.
+- Remaining for this change: run Owner CRUD/duplicate-version assertions against an isolated PostgreSQL test cluster (the current checkout has no local test service/credentials), then publish the API and compatible Control Center assets together only after the release gates are satisfied. GUI verification remains paused until the user returns.
+
 # Production API SQL hardening deployment · 2026-12-07
 
 - Published the tested Linux API r4 as `/opt/astatradon/releases/api-20261207-sql-hardening-r1`, retaining the prior release at `/opt/astatradon/current.rollback-sql-hardening-20261207`. Only API/Core assemblies changed; no database migration or Website asset update was required.

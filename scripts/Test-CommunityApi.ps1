@@ -18,7 +18,7 @@ $env:Smtp__Username='';$env:Smtp__Password=''
 $env:Security__TotpEncryptionKey=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:RateLimit__RequestsPerMinute='1200'
 $env:AuthenticationRateLimit__RequestsPerMinute='60'
-$api=$null;$oversizedClient=$null;$oversizedRequest=$null;$oversizedHttpResponse=$null;$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString();$legacyAnalystId=[guid]::NewGuid().ToString()
+$api=$null;$oversizedClient=$null;$oversizedRequest=$null;$oversizedHttpResponse=$null;$releaseFixtureIds=[System.Collections.Generic.List[long]]::new();$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString();$legacyAnalystId=[guid]::NewGuid().ToString()
 $suffix=[guid]::NewGuid().ToString('N').Substring(0,10)
 $username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test'
 $dotnetDirectory=Split-Path (Get-Command dotnet.exe).Source
@@ -236,6 +236,7 @@ $probe$;
         @{method='Put';route='account/admin/roadmap/1';body='{"title":"Fixture","description":"Probe","category":"Test","status":"Planned","priority":"Normal"}'},
         @{method='Delete';route='account/admin/roadmap/1'},
         @{method='Post';route='account/admin/releases';body='{"version":"0.5.0","channel":"Beta","title":"Fixture","notes":"Probe","downloadUrl":"https://example.invalid/test.zip","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sizeBytes":1,"minOs":"Windows"}'},
+        @{method='Put';route='account/admin/releases/1';body='{"version":"0.5.0","channel":"Beta","title":"Fixture","notes":"Probe","downloadUrl":"https://example.invalid/test.zip","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sizeBytes":1,"minOs":"Windows"}'},
         @{method='Delete';route='account/admin/releases/1'},
         @{method='Post';route='account/admin/status/incidents';body='{"component":"API","status":"Operational","title":"Fixture","message":"Probe","startsAt":null,"endsAt":null}'},
         @{method='Put';route='account/admin/status/incidents/1/resolve';body='{"reason":"authorization probe"}'},
@@ -369,6 +370,25 @@ $probe$;
     foreach($field in @('supportEmail','officialGitHubUrl','officialWebsiteUrl','platformName')){
         if($ownerSettingsAfter.$field -cne $ownerSettings.$field){throw "Owner no-op settings probe changed $field."}
     }
+    $releaseVersionA="0.5.0-test-$suffix-a";$releaseVersionB="0.5.0-test-$suffix-b";$releaseHash='a'*64
+    $releaseA=@{version=$releaseVersionA;channel='Beta';title='Release edit fixture A';notes='Integration test fixture';downloadUrl='/download/release.json';sha256=$releaseHash;sizeBytes=101;minOs='Windows test'}|ConvertTo-Json -Compress
+    $createdReleaseA=Invoke-RestMethod ($base+'account/admin/releases') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $releaseA
+    $releaseFixtureIds.Add([long]$createdReleaseA.id)
+    $releaseB=@{version=$releaseVersionB;channel='Beta';title='Release edit fixture B';notes='Integration test fixture';downloadUrl='/download/release.json';sha256=$releaseHash;sizeBytes=102;minOs='Windows test'}|ConvertTo-Json -Compress
+    $createdReleaseB=Invoke-RestMethod ($base+'account/admin/releases') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $releaseB
+    $releaseFixtureIds.Add([long]$createdReleaseB.id)
+    $releaseUpdate=@{version=$releaseVersionA;channel='Stable';title='Release edit fixture A updated';notes='Updated metadata fixture';downloadUrl='/download/release.json';sha256=$releaseHash;sizeBytes=201;minOs='Windows test'}|ConvertTo-Json -Compress
+    $releaseUpdated=Invoke-WebRequest ($base+"account/admin/releases/$($createdReleaseA.id)") -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $releaseUpdate -SkipHttpErrorCheck
+    Assert-Status $releaseUpdated 204 'Configured Owner can update an existing release row'
+    $releaseRow=(Invoke-RestMethod ($base+'account/admin/releases') -SkipCertificateCheck -Headers $headers|Where-Object id -eq $createdReleaseA.id|Select-Object -First 1)
+    if($releaseRow.version -ne $releaseVersionA -or $releaseRow.channel -ne 'Stable' -or $releaseRow.title -ne 'Release edit fixture A updated' -or $releaseRow.sizeBytes -ne 201){throw 'Release update did not persist the requested metadata.'}
+    $duplicateReleaseUpdate=@{version=$releaseVersionB;channel='Beta';title='Duplicate release version';notes='Should be rejected';downloadUrl='/download/release.json';sha256=$releaseHash;sizeBytes=202;minOs='Windows test'}|ConvertTo-Json -Compress
+    $duplicateRelease=Invoke-WebRequest ($base+"account/admin/releases/$($createdReleaseA.id)") -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $duplicateReleaseUpdate -SkipHttpErrorCheck
+    Assert-Status $duplicateRelease 409 'Release update rejects a version already owned by another release'
+    $releaseAudit=Read-Sql "SELECT count(*) FROM astatradon.admin_audit WHERE target='release:$($createdReleaseA.id)' AND action='release.updated'"
+    if($releaseAudit -ne '1'){throw 'Successful release update did not create its audit entry.'}
+    Write-Output 'PASS Owner can update release metadata; duplicate versions conflict and successful changes are audited'
+    foreach($releaseId in $releaseFixtureIds){$withdrawn=Invoke-WebRequest ($base+"account/admin/releases/$releaseId") -Method Delete -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck;Assert-Status $withdrawn 204 'Release edit fixture can be withdrawn after verification'}
     Write-Output 'PASS configured Owner capabilities and owner-only operations; incident/settings probes leave persistent state unchanged'
     Stop-TestApi $api
     Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'"
@@ -1328,6 +1348,6 @@ finally {
     if($oversizedHttpResponse){$oversizedHttpResponse.Dispose()};if($oversizedRequest){$oversizedRequest.Dispose()};if($oversizedClient){$oversizedClient.Dispose()}
     Stop-TestApi $api
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
-    try {Invoke-Sql "DELETE FROM astatradon.professional_status_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR account_id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId'); DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR target IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId');"} catch {}
+    try {if($releaseFixtureIds.Count){$ids=$releaseFixtureIds -join ',';$targets=($releaseFixtureIds|ForEach-Object {"'release:$_'"}) -join ',';Invoke-Sql "DELETE FROM astatradon.admin_audit WHERE target IN ($targets); DELETE FROM astatradon.releases WHERE id IN ($ids)"};Invoke-Sql "DELETE FROM astatradon.professional_status_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR account_id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId'); DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR target IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId');"} catch {}
     Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute,Env:AuthenticationRateLimit__RequestsPerMinute,Env:Security__TotpEncryptionKey -ErrorAction SilentlyContinue
 }

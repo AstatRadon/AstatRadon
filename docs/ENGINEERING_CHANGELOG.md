@@ -1605,3 +1605,11 @@
 # 2026-12-07 · Production capacity recheck
 
 - Read-only VPS check: API, Nginx, and PostgreSQL are active; health is ready. Root has 135,700,480 bytes free, below the 149,063,046-byte Desktop package size before staging or rollback overhead. The fresh candidate was not deployed; production remains on the verified existing release pending storage capacity and visual acceptance.
+
+## Owner release metadata editor · 2026-12-07
+
+- Added an Owner-only `PUT /account/admin/releases/{id}` API operation with parameterized SQL, transactionally coupled `release.updated` audit records, 404 handling for missing/withdrawn rows, and 409 handling for duplicate versions. The existing unique version constraint remains the final concurrency guard.
+- Added edit/cancel controls to the Control Center release catalog. Withdrawn rows cannot be edited; form limits now match server validation. The Server project now copies the canonical Control Center HTML as well as JavaScript before build, preventing its API-served page from drifting from the website source.
+- Release solution build passed with 0 warnings/errors; all 24 Website regressions, ServerChecks, and Desktop Smoke passed. Control Center gzip/Brotli outputs were regenerated and hash-verified. The PostgreSQL integration harness could not run because this checkout has no `.tools/services` local test cluster or credentials file; no production API was used for this test.
+- Candidate Website `artifacts/candidates/AstatRadon-Website-0.5.0-owner-release-edit-20261207-r1-candidate.zip`: 148,848,333 bytes, SHA-256 `4F4C6B54FE6F39665A941FC38F80F75202E019314BC1FF32067FCE2CA8BDDF6C`. Paired server preparation `artifacts/AstatRadon-Server-Release-0.5.0-owner-release-edit-20261207-r1-preparation.zip`: 158,872,852 bytes, SHA-256 `E0CA6C21E0199B9E4F64A14179A82C87D2338D3872C40E23057C23C0D0495445`; bundle verification passed for all 68 API, 72 Website, 11 notice/license payload files and all 12 Desktop chunks.
+- These are local candidates only. Production remains unchanged pending isolated PostgreSQL integration, user-authorized visual review, and enough VPS disk headroom for a backed-up paired publication.

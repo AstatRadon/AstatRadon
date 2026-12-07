@@ -20,6 +20,7 @@
       <CommunityWorkspaceAsset Include="../../sites/astatradon/src/workspace/**/*" />
       <CommunityLocalizationAsset Include="../../sites/astatradon/src/localization/ru-RU.js" />
       <CommunityControlScript Include="../../sites/astatradon/src/control/control.js" />
+      <CommunityControlPage Include="../../sites/astatradon/src/control/index.html" />
     </ItemGroup>
     <Copy SourceFiles="@(CommunityWorkspaceAsset)"
           DestinationFiles="@(CommunityWorkspaceAsset->'$(MSBuildProjectDirectory)/wwwroot/workspace/%(RecursiveDir)%(Filename)%(Extension)')"
@@ -29,6 +30,9 @@
           SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(CommunityControlScript)"
           DestinationFiles="@(CommunityControlScript->'$(MSBuildProjectDirectory)/wwwroot/control/control.js')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(CommunityControlPage)"
+          DestinationFiles="@(CommunityControlPage->'$(MSBuildProjectDirectory)/wwwroot/control/index.html')"
           SkipUnchangedFiles="true" />
   </Target>
 </Project>
