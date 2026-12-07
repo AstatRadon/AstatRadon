@@ -9,6 +9,16 @@ const script = fs.readFileSync(path.join(root, 'releases/releases.js'), 'utf8');
 const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
 const controlScript = fs.readFileSync(path.join(root, 'control/control.js'), 'utf8');
 const serverEndpoints = fs.readFileSync(path.resolve(__dirname, '../../src/AstatRadon.Server/CommunityEndpoints.cs'), 'utf8');
+const safeReleaseUrlSource = controlScript.match(/^function safeReleaseDownloadUrl\(value\)\{.*\}$/m)?.[0];
+assert.ok(safeReleaseUrlSource, 'owner release links must pass through the URL sanitizer');
+const urlContext = { URL, location: { origin: 'https://astatradon.online' } };
+vm.runInNewContext(`${safeReleaseUrlSource}; globalThis.safeReleaseDownloadUrl=safeReleaseDownloadUrl;`, urlContext);
+for (const value of ['javascript:alert(1)', 'data:text/html,hi', 'http://example.com/file', '//evil.example/file', 'https://user:pass@example.com/file', '/download/%2e%2e/control/']) {
+  assert.equal(urlContext.safeReleaseDownloadUrl(value), null, `unsafe release URL must be rejected: ${value}`);
+}
+assert.equal(urlContext.safeReleaseDownloadUrl('/download/app.zip?x=1'), '/download/app.zip?x=1');
+assert.equal(urlContext.safeReleaseDownloadUrl('https://downloads.example/app.zip'), 'https://downloads.example/app.zip');
+assert.match(controlScript, /Ссылка недоступна/,'unsafe stored release URLs must render as disabled text instead of a link');
 assert.match(controlHtml, /<form id="release-form"[^>]*>[\s\S]*?<input name="id" type="hidden"[\s\S]*?<button id="release-submit"[^>]*>[\s\S]*?<button id="release-cancel" type="button"/, 'owner release editor must support selecting and cancelling edits');
 assert.match(controlScript, /api\(id\?`\/account\/admin\/releases\/\$\{encodeURIComponent\(id\)\}`:'\/account\/admin\/releases',{method:id\?'PUT':'POST'/, 'release editor must update the selected row and keep create behavior');
 assert.match(controlScript, /edit\.disabled=!!r\.withdrawnAt/, 'withdrawn releases must not offer active edit controls');
