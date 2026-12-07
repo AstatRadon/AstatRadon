@@ -1,3 +1,10 @@
+# Owner release editor · 2026-12-07
+
+- Active immutable site release: `/srv/astatradon/releases/site-20261207-owner-release-edit-r1/root`; active API release: `/opt/astatradon/releases/api-20261207-owner-release-edit-r1` (build hash `113C46ED3BF2D04777F744A966CB61B0303BB8584E03A8B3D58F5C5173B2C07E`).
+- Site rollback link `/srv/astatradon/current.rollback-owner-release-edit-20261207` points to `/srv/astatradon/releases/site-20261207-release-copy-clean-r1/root`; API rollback link `/opt/astatradon/current.rollback-owner-release-edit-20261207` points to `/opt/astatradon/releases/api-20261207-sql-hardening-r1`.
+- Root-only PostgreSQL backup and verified checksum manifest are in `/srv/astatradon/backups/owner-release-edit-20261207/`. The public release catalog and Desktop download manifest remained byte-identical across the switch. Post-switch homepage, Control Center, API health/catalog, and download-manifest checks passed; the compressed Control Center HTML response decompressed to the deployed source.
+- The deployment changed the six Control Center page/script files in the Nginx root and synchronized the API with the tested Owner release editor and compressed static assets. No desktop package, download chunk, database schema, Nginx configuration, or account record was changed.
+
 ## Mobile workspace navigation · 2026-12-05
 
 - Fixed the landing-page workspace demo at narrow widths: its seven navigation buttons now remain visible in a two-column grid. Added a version query to `style.css` so browsers do not keep applying the previously cached mobile rule.

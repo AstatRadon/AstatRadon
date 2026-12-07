@@ -2,20 +2,26 @@
 
 - Corrected the Control Center compression synchronizer to regenerate and verify both gzip and Brotli variants for `control/index.html` as well as `control/control.js`. Added decompression assertions so stale HTML variants fail Website regressions.
 - The targeted Website localization/asset test passed; the Release solution built with 0 warnings and 0 errors; ServerChecks and Desktop Smoke passed. GUI review remains deferred until the user returns.
-- Production has not yet been changed for this update. The existing public download manifest and Desktop package remain untouched.
+- Published the compatible API and Control Center delta; full 0.5.0 Desktop/download publication remains deferred. The public download manifest and package remain untouched.
+
+# Owner release editor production update · 2026-12-07
+
+- Published Owner-only release metadata editing and its Control Center edit/cancel flow. Active API build hash: `113C46ED3BF2D04777F744A966CB61B0303BB8584E03A8B3D58F5C5173B2C07E`. Active roots: `/opt/astatradon/releases/api-20261207-owner-release-edit-r1` and `/srv/astatradon/releases/site-20261207-owner-release-edit-r1/root`.
+- Kept rollback links to `/opt/astatradon/releases/api-20261207-sql-hardening-r1` and `/srv/astatradon/releases/site-20261207-release-copy-clean-r1/root`. A root-only PostgreSQL custom-format backup is at `/srv/astatradon/backups/owner-release-edit-20261207/astatradon_accounts.dump` (SHA-256 `afca2806dc3718d23f9e8961f11b7b2e27457d08231ed48ab1d9dceb06b5d7d8`); no schema migration ran.
+- Post-switch checks returned HTTP 200 for `/`, `/control/`, `/api/health`, `/api/releases`, and `/download/release.json`; health is `ready`. The Control Center is served with gzip and decompresses to the deployed HTML. API release catalog and public download manifest hashes matched their pre-deployment snapshots. Desktop download chunks were not changed.
+- One request returned HTTP 502 during the API service restart; health recovered immediately and all post-switch checks passed. Screen-based review remains deferred until the user returns.
 
 # Paired release candidates r3/r4/r5 · 2026-12-07
 
 - Rebuilt the portable Desktop package after centralizing the remaining Desktop brush colors and adding a regression guard; rebuilt the Website candidate with matching download chunks and prepared the paired server bundle against the current API r4.
 - All candidate hashes, file counts, regression results, and remaining production/visual gates are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md` and `docs/ENGINEERING_CHANGELOG.md`.
-- Candidates are local only. Public release metadata remains unchanged because the VPS does not have enough free space for this package, and Desktop screen acceptance is still waiting for the user.
+- The full paired Desktop release remains local because the VPS does not have enough free space for that package. Public release metadata remains unchanged, and Desktop screen acceptance is still waiting for the user; the separate Owner API/Control Center delta is recorded below.
 
 # Owner release metadata editing · 2026-12-07
 
 - Added the audited Owner API update route and Control Center edit/cancel flow for existing releases. Duplicate versions conflict; missing or withdrawn releases return not found. Canonical Control Center HTML and JavaScript now sync into the API wwwroot during builds.
-- Schema review caught and corrected the UUID foreign key requirement for `admin_audit.target`: release events now keep that target null and record the release ID in the reason, consistent with the existing audit model. The first server prep r1 was invalidated before publication; corrected server prep r2 passes archive verification.
-- Build, ServerChecks, Desktop Smoke, all 24 Website regression scripts, PowerShell test-harness syntax parsing, compressed-asset verification, and cross-archive release bundle checks passed. The Owner PostgreSQL integration case itself remains unrun because this checkout has no local isolated PostgreSQL service or credentials file.
-- Remaining for this change: run Owner CRUD/duplicate-version assertions against an isolated PostgreSQL test cluster (the current checkout has no local test service/credentials), then publish the API and compatible Control Center assets together only after the release gates are satisfied. GUI verification remains paused until the user returns.
+- Schema review caught and corrected the UUID foreign key requirement for `admin_audit.target`: release events keep that target null and record the release ID in the reason. The first server prep r1 was invalidated before publication; corrected prep r2 and current prep r3 passed archive verification.
+- The isolated PostgreSQL suite passed Owner update persistence, duplicate-version conflict/no-corruption, and audit-entry cases. Build, ServerChecks, Desktop Smoke, all 24 Website regressions, compressed-asset checks, and cross-archive verification passed. The compatible API and Control Center assets are deployed as documented above; GUI review remains open.
 
 # Production API SQL hardening deployment · 2026-12-07
 
