@@ -380,13 +380,15 @@ $probe$;
     $releaseUpdate=@{version=$releaseVersionA;channel='Stable';title='Release edit fixture A updated';notes='Updated metadata fixture';downloadUrl='/download/release.json';sha256=$releaseHash;sizeBytes=201;minOs='Windows test'}|ConvertTo-Json -Compress
     $releaseUpdated=Invoke-WebRequest ($base+"account/admin/releases/$($createdReleaseA.id)") -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $releaseUpdate -SkipHttpErrorCheck
     Assert-Status $releaseUpdated 204 'Configured Owner can update an existing release row'
-    $releaseRow=(Invoke-RestMethod ($base+'account/admin/releases') -SkipCertificateCheck -Headers $headers|Where-Object id -eq $createdReleaseA.id|Select-Object -First 1)
-    if($releaseRow.version -ne $releaseVersionA -or $releaseRow.channel -ne 'Stable' -or $releaseRow.title -ne 'Release edit fixture A updated' -or $releaseRow.sizeBytes -ne 201){throw 'Release update did not persist the requested metadata.'}
+    $releaseRows=Invoke-RestMethod ($base+'account/admin/releases') -SkipCertificateCheck -Headers $headers;$releaseRow=$null
+    foreach($candidateRelease in @($releaseRows)){if([string]::Equals([string]$candidateRelease.version,[string]$releaseVersionA,[StringComparison]::Ordinal)){$releaseRow=$candidateRelease;break}}
+    if($null -eq $releaseRow -or $releaseRow.version -ne $releaseVersionA -or $releaseRow.channel -ne 'Stable' -or $releaseRow.title -ne 'Release edit fixture A updated' -or $releaseRow.sizeBytes -ne 201){throw "Release update did not persist the requested metadata: $($releaseRow|ConvertTo-Json -Compress)."}
     $duplicateReleaseUpdate=@{version=$releaseVersionB;channel='Beta';title='Duplicate release version';notes='Should be rejected';downloadUrl='/download/release.json';sha256=$releaseHash;sizeBytes=202;minOs='Windows test'}|ConvertTo-Json -Compress
     $duplicateRelease=Invoke-WebRequest ($base+"account/admin/releases/$($createdReleaseA.id)") -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $duplicateReleaseUpdate -SkipHttpErrorCheck
     Assert-Status $duplicateRelease 409 'Release update rejects a version already owned by another release'
-    $releaseRowAfterConflict=(Invoke-RestMethod ($base+'account/admin/releases') -SkipCertificateCheck -Headers $headers|Where-Object id -eq $createdReleaseA.id|Select-Object -First 1)
-    if($releaseRowAfterConflict.version -ne $releaseVersionA -or $releaseRowAfterConflict.channel -ne 'Stable' -or $releaseRowAfterConflict.title -ne 'Release edit fixture A updated' -or $releaseRowAfterConflict.sizeBytes -ne 201){throw 'Rejected duplicate version update changed the existing release metadata.'}
+    $releaseRowsAfterConflict=Invoke-RestMethod ($base+'account/admin/releases') -SkipCertificateCheck -Headers $headers;$releaseRowAfterConflict=$null
+    foreach($candidateRelease in @($releaseRowsAfterConflict)){if([string]::Equals([string]$candidateRelease.version,[string]$releaseVersionA,[StringComparison]::Ordinal)){$releaseRowAfterConflict=$candidateRelease;break}}
+    if($null -eq $releaseRowAfterConflict -or $releaseRowAfterConflict.version -ne $releaseVersionA -or $releaseRowAfterConflict.channel -ne 'Stable' -or $releaseRowAfterConflict.title -ne 'Release edit fixture A updated' -or $releaseRowAfterConflict.sizeBytes -ne 201){throw 'Rejected duplicate version update changed the existing release metadata.'}
     $releaseAudit=Read-Sql "SELECT count(*) FROM astatradon.admin_audit WHERE action='release.updated' AND reason LIKE 'release:$($createdReleaseA.id)%'"
     if($releaseAudit -ne '1'){throw 'Successful release update did not create its audit entry.'}
     Write-Output 'PASS Owner can update release metadata; duplicate versions conflict and successful changes are audited'
@@ -515,7 +517,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Community route $($declaration.Groups[1].Value) $($declaration.Groups[2].Value) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $communityProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($communityDeclarations.Count -ne 68){throw "Community endpoint inventory changed to $($communityDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($communityDeclarations.Count -ne 69){throw "Community endpoint inventory changed to $($communityDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
     Write-Output "PASS all $($communityDeclarations.Count) Community endpoints have exactly one explicit auth, private-account, admin, or public classification"
     $programProbes=[System.Collections.Generic.List[object]]::new()
     foreach($probe in $communityProbes){$programProbes.Add($probe)}
