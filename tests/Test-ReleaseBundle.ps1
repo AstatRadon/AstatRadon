@@ -28,6 +28,9 @@ $server = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $ServerA
 try {
     $desktopEntries = @($desktop.Entries)
     if ($desktopEntries | Where-Object { [IO.Path]::GetExtension($_.FullName) -ieq '.pdb' }) { throw 'Desktop archive contains PDB symbols.' }
+    $desktopReadme = Get-ZipEntryText $desktop 'README-START.txt'
+    $developmentDisclosure = 'AI-generated|ChatGPT|OpenAI|Codex|Claude|Aider|recovery build|recovered version|recovered code|decompil|source reconstruction|reconstruction of (?:the )?(?:WinUI|Desktop) source|ожидают восстановления исходников|восстановления исходников WinUI|PDB\s*(?:и|and)\s*XBF|восстановленных сервисов|восстановленного[^\n]*кода'
+    if ($desktopReadme -match $developmentDisclosure) { throw 'Desktop release README exposes internal development or recovery history.' }
     $noticeEntry = $desktop.GetEntry('THIRD-PARTY-NOTICES.txt')
     $licenseFiles = @($desktopEntries | Where-Object { $_.FullName -like 'licenses/third-party/*' -and !$_.FullName.EndsWith('/') })
     if (!$noticeEntry -or $licenseFiles.Count -lt 1) { throw 'Desktop archive is missing third-party license notices.' }

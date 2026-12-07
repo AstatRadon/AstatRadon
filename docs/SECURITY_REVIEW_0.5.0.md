@@ -1,5 +1,10 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-07 · Packaged public-copy coverage
+
+- Extended the development/recovery disclosure regression to scan Startup sources in addition to the Website and Desktop sources.
+- The release-bundle verifier now checks the generated portable Desktop `README-START.txt` as well as source copy, preventing internal development/recovery history from entering the downloadable package. The 161-source text scan and Desktop/Website/server bundle verification passed.
+
 ## 2026-12-07 · SQL interpolation guard and dependency advisories
 
 - The SQL source guard now proves it catches interpolated strings passed directly to `NpgsqlCommand`/`CreateCommand`, assigned to `CommandText`, or first assigned to an `sql` variable, while allowing a constant SQL string. No interpolated SQL command text remains in the API source.

@@ -17,6 +17,7 @@ function collectTextFiles(relativeDirectory) {
 
 collectTextFiles('sites/astatradon/src');
 collectTextFiles('src/AstatRadon.Desktop');
+collectTextFiles('src/AstatRadon.Startup');
 
 const publicChangelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
 assert.ok(publicChangelog.startsWith('# AstatRadon 0.5.0 — Platform Overhaul'), 'public release notes must use the product release title');
