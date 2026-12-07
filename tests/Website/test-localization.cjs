@@ -121,7 +121,7 @@ for (const page of pages) {
 const resetHtml = fs.readFileSync(path.join(root, 'reset/index.html'), 'utf8');
 assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js\?v=20261206-public-copy-r1" defer><\/script>/,
   'reset page localization must wait until document.body exists');
-const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online']);
+const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online', 'custom_support', 'ManageSupport, ViewAuditLogs']);
 const staticLabels = new Set();
 for (const page of pages) {
   const html = fs.readFileSync(page, 'utf8')
@@ -134,6 +134,20 @@ for (const page of pages) {
 }
 const untranslated = [...staticLabels].filter((label) => window.astatText(label) === label && !staticUiWhitelist.has(label));
 assert.deepEqual(untranslated, [], `static user-facing English labels need Russian mappings: ${untranslated.join(' | ')}`);
+const staticAttributeLabels = new Set();
+for (const page of pages) {
+  const html = fs.readFileSync(page, 'utf8')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+  for (const match of html.matchAll(/\b(?:placeholder|title|aria-label|alt)="([^"]+)"/gi)) {
+    const label = match[1].replace(/&amp;/gi, '&').replace(/&(?:[a-z]+|#\d+);/gi, ' ').trim();
+    if (/[A-Za-z]/.test(label) && !/[А-Яа-яЁё]/.test(label) && label.length < 100) staticAttributeLabels.add(label);
+  }
+}
+const untranslatedAttributes = [...staticAttributeLabels]
+  .filter((label) => window.astatText(label) === label && !staticUiWhitelist.has(label));
+assert.deepEqual(untranslatedAttributes, [],
+  `static user-facing English placeholders and accessibility labels need Russian mappings: ${untranslatedAttributes.join(' | ')}`);
 const mixedTechnicalWhitelist = new Set([
   'РАНГ ASTAT', 'Академия ASTAT ↗', 'Проверка доступности серверного API и базы данных.',
   'Редактор общей программы обучения. Изменения сохраняются в PostgreSQL и доступны сайту и настольному приложению.',

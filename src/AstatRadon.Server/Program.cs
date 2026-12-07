@@ -602,6 +602,8 @@ if (args.Contains("--migrate"))
 app.UseForwardedHeaders();
 app.Use(async (ctx, next) =>
 {
+    if (ctx.Request.Path.StartsWithSegments("/account/admin", StringComparison.OrdinalIgnoreCase))
+        ctx.Response.Headers.CacheControl = "no-store";
     ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
     ctx.Response.Headers["X-Frame-Options"] = "DENY";
     ctx.Response.Headers["Referrer-Policy"] = "no-referrer";

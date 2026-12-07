@@ -610,10 +610,21 @@ $probe$;
     if(!$moderatorProfile.capabilities.canModerateCommunity -or !$moderatorProfile.capabilities.canManageUsers -or $moderatorProfile.capabilities.canManageRoles -or $moderatorProfile.capabilities.canViewAuditLogs){throw 'Moderator capabilities do not match server authorization.'}
     $moderatorAudit=Invoke-WebRequest ($base+'account/admin/audit') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
     Assert-Status $moderatorAudit 403 'Moderator cannot read administrative audit logs without ViewAuditLogs'
+    if([string]$moderatorAudit.Headers['Cache-Control'] -ne 'no-store'){throw 'Denied administrative responses must also disable caching.'}
+    $moderatorUsers=Invoke-WebRequest ($base+"account/admin/users?query=$username") -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $moderatorUsers 200 'Moderator user search follows the ManageUsers permission'
+    if([string]$moderatorUsers.Headers['Cache-Control'] -ne 'no-store'){throw 'Sensitive administrative user search responses must disable caching.'}
     $moderatorReset=Invoke-WebRequest ($base+'account/admin/reset') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName='missing_boundary_user';reason='permission boundary integration';password='authorization probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $moderatorReset 403 'Moderator cannot start an administrative password reset without ManageAccounts'
     $moderatorDelete=Invoke-WebRequest ($base+'account/admin/delete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName='missing_boundary_user';confirmation='missing_boundary_user';reason='permission boundary integration';password='authorization probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $moderatorDelete 403 'Moderator cannot anonymize an account without ManageAccounts'
+    $moderatorWarnBody=@{userName=$otherUsername;action='warn';reason='moderator member-scope integration'}|ConvertTo-Json -Compress
+    $moderatorWarn=Invoke-WebRequest ($base+'account/admin/moderation') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $moderatorWarnBody -SkipHttpErrorCheck
+    Assert-Status $moderatorWarn 204 'Moderator can warn a Member within the moderation scope'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Admin' WHERE id='$otherFixtureId'"
+    $moderatorPeerWarn=Invoke-WebRequest ($base+'account/admin/moderation') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $moderatorWarnBody -SkipHttpErrorCheck
+    Assert-Status $moderatorPeerWarn 403 'Moderator cannot warn an Admin above the moderation scope'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$otherFixtureId'"
     Invoke-Sql "UPDATE astatradon.accounts SET role='ContentManager' WHERE id='$fixtureId'"
     $publisherProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
     if(!$publisherProfile.capabilities.canPublishNews -or $publisherProfile.capabilities.canManageAcademy){throw 'ContentManager profile capabilities do not match its catalog permissions.'}

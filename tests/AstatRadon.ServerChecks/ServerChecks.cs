@@ -45,6 +45,39 @@ internal static class ServerChecks
         if (interpolatedSql is not null)
             throw new InvalidOperationException($"Interpolated SQL command text is not allowed: {Path.GetFileName(interpolatedSql)}");
         Console.WriteLine("PASS API SQL command text uses static statements and bound parameters");
+        var routePattern = new System.Text.RegularExpressions.Regex(
+            @"app\.Map(?:Get|Post|Put|Delete|Patch)\s*\(\s*\""(/account/admin[^\"" ]*)\""",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        var nextRoutePattern = new System.Text.RegularExpressions.Regex(
+            @"app\.Map(?:Get|Post|Put|Delete|Patch)\s*\(",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        var unguardedAdminRoutes = new List<string>();
+        foreach (var path in sqlSourceFiles)
+        {
+            var source = File.ReadAllText(path);
+            var routes = routePattern.Matches(source);
+            foreach (System.Text.RegularExpressions.Match route in routes)
+            {
+                var next = nextRoutePattern.Match(source, route.Index + route.Length);
+                var end = next.Success ? next.Index : source.Length;
+                var handler = source[route.Index..end];
+                var routePath = route.Groups[1].Value;
+                var delegatesAuthorization = routePath.StartsWith("/account/admin/news", StringComparison.Ordinal) &&
+                                             handler.Contains("SaveNews(", StringComparison.Ordinal);
+                var hasAuthenticatedActor = handler.Contains("Actor(", StringComparison.Ordinal) ||
+                                            handler.Contains("ReadAdminActor(", StringComparison.Ordinal) ||
+                                            handler.Contains("Authorization", StringComparison.Ordinal) || delegatesAuthorization;
+                var hasPermissionGate = handler.Contains("HasPermission(", StringComparison.Ordinal) ||
+                                        handler.Contains("RolePermissions.HasAsync(", StringComparison.Ordinal) ||
+                                        handler.Contains("IsOwner(", StringComparison.Ordinal) ||
+                                        handler.Contains("Role!=\"Owner\"", StringComparison.Ordinal) || delegatesAuthorization;
+                if (!hasAuthenticatedActor || !hasPermissionGate)
+                    unguardedAdminRoutes.Add($"{Path.GetFileName(path)}:{routePath}");
+            }
+        }
+        if (unguardedAdminRoutes.Count != 0)
+            throw new InvalidOperationException($"Administrative API routes need explicit authentication and permission checks: {string.Join(", ", unguardedAdminRoutes)}");
+        Console.WriteLine("PASS all account administration routes include authentication and an authorization gate");
         var safeReleaseUrls = new[]
         {
             "https://downloads.example.test/AstatRadon.zip",
