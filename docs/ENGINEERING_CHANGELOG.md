@@ -4,6 +4,12 @@
 - Deployed API DLL SHA-256 `C0F05C077E7708CBDA6C679465FDDD76D031B417BE1D4EC771B60FF3A6B3E68E` to `/opt/astatradon/releases/api-20261207-release-url-policy-r1`. Active symlink and rollback target were verified. A root-only backup passed its SHA-256 manifest.
 - API health returned `ready` with the deployed hash, Nginx syntax passed, and the homepage, Workspace, Control Center, API release catalog, and download manifest returned HTTP 200. Catalog and manifest bytes, Website files, account data, and database schema were unchanged. Full paired release and Desktop visual acceptance remain open.
 
+# 2026-12-07 · Rebuilt paired Website/API release candidate
+
+- Rebuilt the Website candidate from current Website sources and Desktop r3. The 12 download chunks match the Desktop archive size and SHA-256. Website ZIP: 148,862,041 bytes, SHA-256 `490B2E0BAC34C1819E90E65DED33FFA8D602B99AD346C171D92BC0E2084B7D39`.
+- Published the Server API for Linux x64 and prepared a new bundle: 158,907,227 bytes, SHA-256 `AFACF76AA63AF001F236B6471C44A3C0653FE0FBAC37540E0ED7E86255202A23`. Cross-bundle verification passed for all 70 API, 74 Website, and 11 notice/license files; the archive has no PDBs or packaged secrets.
+- Candidates remain local because the Desktop archive exceeds current VPS free space. No full package or Website candidate was published; the separate, tested API DLL hotfix remains active in production. Visual Desktop acceptance remains pending.
+
 # 2026-12-07 · Полная связка кандидата AstatRadon 0.5.0 r3
 
 - Portable Windows x64 Desktop: `artifacts/AstatRadon-0.5.0-overhaul-20261207-r3-win-x64.zip`, 149,550,256 байт, SHA-256 `DABBF0606AF5C440179EC113738E210B00545547E48CDD207996571ABF6C33B2`.
