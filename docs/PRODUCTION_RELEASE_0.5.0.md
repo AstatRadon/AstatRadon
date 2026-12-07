@@ -11,6 +11,8 @@
 - Read-only SSH check confirmed API, Nginx, and PostgreSQL are active; public `/api/health` is `ready` with API build hash `2D8DBC7E0B3CA2FD71B6BFF57E4EBFEC7A5CF939623A2F4D1A57086AD4D0C6B5`.
 - The live API catalog and Website download manifest remain aligned on Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
 - Root filesystem has 138,911,744 bytes available, 10,638,512 bytes less than the r3 Desktop archive, before staging or rollback overhead. The paired candidate was not deployed and production state was not modified.
+- Compared all 59 non-download Website files in the active root against the r4 Website candidate; paths and SHA-256 values match exactly. Only the download package parts/manifest differ, so no Website code deployment is needed for this Desktop-only token refactor.
+- Read-only inventory found two old temporary artifacts outside active or rollback release roots: `/tmp/astatradon-community-api` (120,033,280 allocated bytes; files dated 2026-11-29) and `/tmp/astatradon-portable-download` (104,747,008 allocated bytes; contains the 0.1.6 archive dated 2026-11-29). No process or open-file reference used either directory during the check. They were preserved because previous deletion approval did not name these paths; together they would free 224,780,288 bytes if the owner approves.
 
 ## Production API SQL hardening deployment · 2026-12-07
 
