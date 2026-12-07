@@ -33,6 +33,11 @@ try {
     if (!$noticeEntry -or $licenseFiles.Count -lt 1) { throw 'Desktop archive is missing third-party license notices.' }
     $licenseIndex = Get-ZipEntryText $desktop 'licenses/third-party-notices.json' | ConvertFrom-Json
     if ($licenseIndex.Count -lt 1) { throw 'Desktop license index contains no NuGet packages.' }
+    foreach ($package in $licenseIndex) {
+        foreach ($includedFile in $package.includedFiles) {
+            if (!$desktop.GetEntry([string]$includedFile)) { throw "Desktop license index refers to a missing file: $includedFile" }
+        }
+    }
 
     $release = Get-ZipEntryText $website 'download/release.json' | ConvertFrom-Json
     if ($release.name -ne 'AstatRadon-0.5.0-Beta-win-x64.zip') { throw "Unexpected public download name: $($release.name)" }
@@ -58,6 +63,13 @@ try {
     $websiteHash = (Get-FileHash -LiteralPath $WebsiteArchive -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($serverManifest.secretsIncluded -ne $false -or $serverManifest.desktopArchive.sha256 -ne $desktopHash -or $serverManifest.websiteArchive.sha256 -ne $websiteHash) { throw 'Server prep manifest does not describe the selected Desktop/Website archives or claims secrets are included.' }
     if (@($serverManifest.thirdPartyFiles).Count -lt 2) { throw 'Server prep archive is missing the server dependency license inventory or files.' }
+    $serverLicenseIndex = Get-ZipEntryText $server 'licenses/third-party-notices.json' | ConvertFrom-Json
+    if ($serverLicenseIndex.Count -lt 1) { throw 'Server license index contains no NuGet packages.' }
+    foreach ($package in $serverLicenseIndex) {
+        foreach ($includedFile in $package.includedFiles) {
+            if (!$server.GetEntry([string]$includedFile)) { throw "Server license index refers to a missing file: $includedFile" }
+        }
+    }
     $serverEntries = @($server.Entries)
     if ($serverEntries | Where-Object { [IO.Path]::GetExtension($_.FullName) -ieq '.pdb' }) { throw 'Server prep archive contains PDB symbols.' }
     foreach ($component in @(@{ Prefix = 'api'; Files = @($serverManifest.apiFiles) }, @{ Prefix = 'site'; Files = @($serverManifest.siteFiles) }, @{ Prefix = ''; Files = @($serverManifest.thirdPartyFiles) })) {
@@ -71,9 +83,9 @@ try {
         }
     }
 
-    Write-Output "PASS Desktop: $($desktopEntries.Count) entries; $($licenseFiles.Count) included license/notice files; no PDB."
+    Write-Output "PASS Desktop: $($desktopEntries.Count) entries; $($licenseIndex.Count) NuGet packages; $($licenseFiles.Count) included license/notice files; no PDB."
     Write-Output "PASS Website: 12 chunks, $downloadBytes bytes, SHA-256 $downloadHash; neutral public filename."
-    Write-Output "PASS Server prep: $($serverManifest.apiFiles.Count) API, $($serverManifest.siteFiles.Count) Website, and $($serverManifest.thirdPartyFiles.Count) third-party license/notice files match manifest; secretsIncluded=false; no PDB."
+    Write-Output "PASS Server prep: $($serverManifest.apiFiles.Count) API, $($serverManifest.siteFiles.Count) Website, and $($serverLicenseIndex.Count) NuGet packages with $($serverManifest.thirdPartyFiles.Count) license/notice files match manifest; secretsIncluded=false; no PDB."
 } finally {
     $desktop.Dispose()
     $website.Dispose()
