@@ -1,0 +1,43 @@
+# AstatRadon 0.5.0 — Complete Platform Overhaul
+
+## Objective
+
+Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Website, API, security, usability, documentation, and release preparation. Preserve user data and keep production changes within already authorized scope.
+
+## Working rules
+
+- Continue implementation beyond any single completed section; carry this checklist forward between work sessions.
+- For every software update, update the main Website and the GitHub working branch. Do not publish the full 0.5.0 release until all acceptance gates below are closed.
+- Keep Website, Desktop, and API release artifacts compatible; record test and package evidence in `docs/PLATFORM_OVERHAUL_0.5.0.md` and `docs/PRODUCTION_RELEASE_0.5.0.md`.
+- Keep screen-based review on the user's second 24-inch display. Do not use the screen when that display cannot be identified as the active review surface.
+- Do not include credentials, tokens, private keys, or recovery material in source, logs, or reports.
+
+## Completed technical milestones
+
+- Core Desktop redesign and navigation, local investigations, Academy/CTF flows, account/security features, notifications, and Workspace dashboards have implementation and regression records in the platform-overhaul log.
+- Website modules, localization, admin workflows, responsive behavior, release downloads, and content features have implementation and regression records in the platform-overhaul log.
+- API authentication/session controls, role permissions, support/community ownership boundaries, SQL parameterization, release URL validation, and no-store handling for authenticated/account responses have implementation and test records.
+- Paired Desktop, Website, and server candidates have been assembled and checksum-verified; full release publication remains gated.
+- The latest API and compatible Control Center delta are documented in the production release record. The full Desktop package and public release metadata remain unchanged pending acceptance.
+
+## Open acceptance gates
+
+- Complete authenticated role/permission and cross-account ownership review for API and UI workflows.
+- Review signed-in Desktop screens, keyboard navigation, window resizing, and multiple DPI scales on the specified second display.
+- Verify TPM-backed device trust on a TPM-equipped Windows machine.
+- Demonstrate independent recovery of the production MFA encryption key, including restore after loss of the original Windows profile.
+- Reconcile the production API release catalog with the Website download manifest and selected candidate hashes.
+- Resolve VPS capacity and rollback-space constraints before staging the full paired release.
+- Obtain final owner acceptance after the remaining visual, security, and runtime checks.
+
+## Next work
+
+1. Continue source-level security and authorization review; add focused regression coverage for each concrete gap found.
+2. Keep the Website and GitHub branch synchronized with every software change; record exact checks and remaining gates.
+3. Resume screen-based acceptance on the specified display when it is available, then close external hardware and production gates as infrastructure permits.
+
+## Current checkpoint
+
+- Working branch: `codex/astatradon-investigations-layout-20261204`.
+- Latest pushed source checkpoint: `9898b9a` (`Disable caching on authenticated responses`).
+- The full 0.5.0 release is not accepted or published; the open gates above remain outstanding.
