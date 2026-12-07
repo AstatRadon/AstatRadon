@@ -866,6 +866,11 @@ $probe$;
     $strictLoginChallenge=Invoke-RestMethod ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$strictDevice.deviceId;trustToken=$strictDevice.trustToken;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
     $strictCanonical=([guid]$strictLoginChallenge.challengeId).ToString('N')+':'+$strictLoginChallenge.challenge
     $strictLoginSignature=[Convert]::ToBase64String($strictKey.SignData([Text.Encoding]::UTF8.GetBytes($strictCanonical),[Security.Cryptography.HashAlgorithmName]::SHA256))
+    Invoke-Sql "UPDATE astatradon.trusted_devices SET bound_ip='192.0.2.1' WHERE id='$($strictDevice.deviceId)'"
+    $strictIpChangedAfterChallenge=Invoke-WebRequest ($base+'auth/device/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{challengeId=$strictLoginChallenge.challengeId;deviceId=$strictDevice.deviceId;trustToken=$strictDevice.trustToken;signature=$strictLoginSignature;totpCode=$mfaConfirm.recoveryCodes[2];sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $strictIpChangedAfterChallenge 401 'Strict IP mode rechecks the server-observed address when completing device login'
+    if(($strictIpChangedAfterChallenge.Content|ConvertFrom-Json).code -ne 'trusted_ip_changed'){throw 'Strict trusted-device login rejected a changed IP for an unexpected reason.'}
+    Invoke-Sql "UPDATE astatradon.trusted_devices SET bound_ip=last_ip WHERE id='$($strictDevice.deviceId)'"
     $strictTrustedLogin=Invoke-RestMethod ($base+'auth/device/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{challengeId=$strictLoginChallenge.challengeId;deviceId=$strictDevice.deviceId;trustToken=$strictDevice.trustToken;signature=$strictLoginSignature;totpCode=$mfaConfirm.recoveryCodes[2];sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
     $strictTrustedHeaders=@{Authorization='Bearer '+$strictTrustedLogin.accessToken}
     Assert-Status (Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $strictTrustedHeaders -SkipHttpErrorCheck) 200 'Trusted device session exists before explicit revocation'
