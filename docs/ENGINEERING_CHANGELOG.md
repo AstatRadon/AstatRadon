@@ -1,3 +1,8 @@
+# 2026-12-07 · Consolidated Desktop color tokens
+
+- Moved the remaining inline color literals in Desktop `MainWindow` brushes into named palette tokens, keeping every existing color value unchanged. The Smoke check now fails if a six-digit color literal is added directly to a brush again.
+- Release solution build succeeded with 0 warnings and 0 errors; Desktop Smoke and ServerChecks passed; `git diff --check` passed. This is a source-level Desktop cleanup; no public site assets or production release package were changed. Visual review remains deferred until screen use resumes.
+
 # 2026-12-07 · Полная связка кандидата AstatRadon 0.5.0 r1
 
 - Выполнена Release-сборка решения: 0 предупреждений, 0 ошибок. Website-регрессии: 24/24; Desktop Smoke: все проверки пройдены; ServerChecks: все проверки пройдены, включая RFC 6238, проверку Device Trust и закрытый отказ при недоступности БД.

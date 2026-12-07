@@ -72,6 +72,42 @@ public sealed class MainWindow : Window
         public const string TextSoft = "#9A9EAA";
         public const string TextBright = "#C1C5CF";
         public const string AccentViolet = "#A78BFA";
+
+        // Retained palette shades used by specialized cards and visualizations.
+        public const string BrandWordmark = "#FF4B16";
+        public const string NavigationSurface = "#17181F";
+        public const string NavigationText = "#E5E8F0";
+        public const string HeaderSurface = "#0E0F14";
+        public const string ContextSurface = "#101116";
+        public const string ContextHeading = "#E8EAF1";
+        public const string ContextMuted = "#9BA2B2";
+        public const string ContextQuiet = "#777F92";
+        public const string MutedLegacy = "#858C9E";
+        public const string BorderLegacy = "#333641";
+        public const string MapMarker = "#F5F5F7";
+        public const string MapLabelSurface = "#CC101116";
+        public const string MapStroke = "#414653";
+        public const string ForumCard = "#191B23";
+        public const string ForumBorder = "#343744";
+        public const string AccentCard = "#241812";
+        public const string ForumText = "#C7CBD6";
+        public const string ForumTitle = "#F2F4F8";
+        public const string ForumTag = "#FF8059";
+        public const string ForumSurface = "#111217";
+        public const string ForumAccent = "#FF7548";
+        public const string MessageText = "#D5D8E0";
+        public const string MessageHighlight = "#E2E5ED";
+        public const string NewsText = "#C3C7D2";
+        public const string LabelMuted = "#B7BDCC";
+        public const string ToolTitle = "#F5F7FA";
+        public const string ToolCard = "#15161C";
+        public const string ToolBorder = "#30313A";
+        public const string SummaryText = "#B4BAC8";
+        public const string AcademyText = "#D1D5DF";
+        public const string AlertSurface = "#1B1715";
+        public const string AlertText = "#D4D7DF";
+        public const string ButtonHover = "#252833";
+        public const string TagSurface = "#191A20";
     }
 
     private static string ProductUserAgent => $"AstatRadon/{typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "dev"}";
@@ -212,9 +248,9 @@ public sealed class MainWindow : Window
         };
         var rail = new StackPanel { Background = Brush(UiTokens.Rail), Padding = new Thickness(14, 20, 12, 12), Spacing = 7 };
         shellRail = rail;
-        rail.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 24, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush("#FF4B16"), Margin = new Thickness(6, 0, 0, 14) });
+        rail.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 24, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush(UiTokens.BrandWordmark), Margin = new Thickness(6, 0, 0, 14) });
         rail.Children.Add(new TextBlock { Text = "ИНТЕЛЛЕКТУАЛЬНАЯ ПЛАТФОРМА", FontSize = 10, Foreground = Brush(UiTokens.TextQuiet), Margin = new Thickness(7, 0, 0, 12) });
-        navigationToggle = new Button { Content = "☰", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Brush("#17181F"), Foreground = Brush(UiTokens.Text), Padding = new Thickness(12, 8, 10, 8), BorderBrush = Brush(UiTokens.CardBorder) };
+        navigationToggle = new Button { Content = "☰", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Brush(UiTokens.NavigationSurface), Foreground = Brush(UiTokens.Text), Padding = new Thickness(12, 8, 10, 8), BorderBrush = Brush(UiTokens.CardBorder) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(navigationToggle, "Свернуть боковую навигацию");
         navigationToggle.Click += async (_, _) =>
         {
@@ -229,7 +265,7 @@ public sealed class MainWindow : Window
             rail.Children.Add(groupLabel);
             foreach (var item in group.Items)
             {
-                var b = new Button { Content = NavigationLabel(item), HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brush("#17181F"), Foreground = Brush("#E5E8F0"), Padding = new Thickness(12, 9, 10, 9), BorderBrush = Brush(UiTokens.BorderSubtle) };
+                var b = new Button { Content = NavigationLabel(item), HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brush(UiTokens.NavigationSurface), Foreground = Brush(UiTokens.NavigationText), Padding = new Thickness(12, 9, 10, 9), BorderBrush = Brush(UiTokens.BorderSubtle) };
                 ToolTipService.SetToolTip(b, NavigationLabel(item));
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, NavigationLabel(item));
                 b.Click += (_, _) => { page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "Professional Statuses" => "Профессиональные статусы", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item }; RenderPage(); };
@@ -243,7 +279,7 @@ public sealed class MainWindow : Window
         var railScroll = new ScrollViewer { Content = rail, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Grid.SetRow(railScroll, 0); root.Children.Add(railScroll);
         var main = new Grid(); main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        var header = new Grid { Padding = new Thickness(24, 18, 24, 14), Background = Brush("#0E0F14") };
+        var header = new Grid { Padding = new Thickness(24, 18, 24, 14), Background = Brush(UiTokens.HeaderSurface) };
         shellHeader = header;
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(pageHeading);
@@ -279,17 +315,17 @@ public sealed class MainWindow : Window
         Grid.SetColumn(headerActions, 1); header.Children.Add(headerActions); Grid.SetRow(header, 0); main.Children.Add(header);
         var scroller = new ScrollViewer { Content = body, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(scroller, 1); main.Children.Add(scroller);
         Grid.SetColumn(main, 1); Grid.SetRow(main, 0); root.Children.Add(main);
-        var context = new StackPanel { Background = Brush("#101116"), Padding = new Thickness(14, 22, 12, 12), Spacing = 8 };
+        var context = new StackPanel { Background = Brush(UiTokens.ContextSurface), Padding = new Thickness(14, 22, 12, 12), Spacing = 8 };
         shellContext = context;
         context.Children.Add(new TextBlock { Text = "КОНТЕКСТ", FontSize = 11, Foreground = Brush(UiTokens.TextQuiet) });
-        context.Children.Add(new TextBlock { Text = "Платформа", FontSize = 18, Foreground = Brush("#E8EAF1") });
-        context.Children.Add(new TextBlock { Text = "API · astatradon.online", Foreground = Brush("#9BA2B2"), TextWrapping = TextWrapping.Wrap });
-        context.Children.Add(new TextBlock { Text = "Состояние соединения отображается в строке состояния.", Foreground = Brush("#777F92"), TextWrapping = TextWrapping.Wrap });
+        context.Children.Add(new TextBlock { Text = "Платформа", FontSize = 18, Foreground = Brush(UiTokens.ContextHeading) });
+        context.Children.Add(new TextBlock { Text = "API · astatradon.online", Foreground = Brush(UiTokens.ContextMuted), TextWrapping = TextWrapping.Wrap });
+        context.Children.Add(new TextBlock { Text = "Состояние соединения отображается в строке состояния.", Foreground = Brush(UiTokens.ContextQuiet), TextWrapping = TextWrapping.Wrap });
         context.Children.Add(new Border { Height = 1, Background = Brush(UiTokens.BorderSubtle), Margin = new Thickness(0, 8, 0, 8) });
         context.Children.Add(new TextBlock { Text = "СЕССИЯ", FontSize = 11, Foreground = Brush(UiTokens.TextQuiet) });
         context.Children.Add(contextSession);
         context.Children.Add(new TextBlock { Text = "АРСЕНАЛ", FontSize = 11, Foreground = Brush(UiTokens.TextQuiet), Margin = new Thickness(0, 12, 0, 0) });
-        context.Children.Add(new TextBlock { Text = "Локальные операции выполняются на устройстве.", Foreground = Brush("#9BA2B2"), TextWrapping = TextWrapping.Wrap });
+        context.Children.Add(new TextBlock { Text = "Локальные операции выполняются на устройстве.", Foreground = Brush(UiTokens.ContextMuted), TextWrapping = TextWrapping.Wrap });
         Grid.SetColumn(context, 2); Grid.SetRow(context, 0); root.Children.Add(context);
         Grid.SetColumn(status, 1); Grid.SetRow(status, 1); root.Children.Add(status);
         Grid.SetColumn(toast, 1); Grid.SetRow(toast, 0); root.Children.Add(toast);
@@ -394,7 +430,7 @@ public sealed class MainWindow : Window
             return;
         }
         body.Children.Add(new TextBlock { Text = NavigationLabel(page), FontSize = 30, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.TextPrimary), Margin = new Thickness(0, 0, 0, 6) });
-        body.Children.Add(new TextBlock { Text = "Интеллектуальная платформа AstatRadon • ваше рабочее пространство", Foreground = Brush("#858C9E"), Margin = new Thickness(0, 0, 0, 20) });
+        body.Children.Add(new TextBlock { Text = "Интеллектуальная платформа AstatRadon • ваше рабочее пространство", Foreground = Brush(UiTokens.MutedLegacy), Margin = new Thickness(0, 0, 0, 20) });
         switch (page)
         {
             case "Nexus": if (RequireAccount()) BuildNexus(); break;
@@ -730,7 +766,7 @@ public sealed class MainWindow : Window
                 cveCards.Children.Add(card);
             }
         }
-        var refreshCves = new Button { Content = "Загрузить CVE / KEV", Background = Brush(UiTokens.SurfaceRaised), Foreground = Brush(UiTokens.TextHigh), BorderBrush = Brush("#333641"), Padding = new Thickness(11, 7, 11, 7) };
+        var refreshCves = new Button { Content = "Загрузить CVE / KEV", Background = Brush(UiTokens.SurfaceRaised), Foreground = Brush(UiTokens.TextHigh), BorderBrush = Brush(UiTokens.BorderLegacy), Padding = new Thickness(11, 7, 11, 7) };
         async Task LoadCvesAsync()
         {
             cveStatus.Text = "Запрос NIST NVD и CISA KEV…";
@@ -836,7 +872,7 @@ public sealed class MainWindow : Window
         var countryConsent = new CheckBox { Content = "Согласен отправить этот IP в RDAP для определения страны регистрации", Foreground = Brush(UiTokens.WarningBright) };
         var countryStatus = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
         var countryDetail = new TextBlock { Foreground = Brush(UiTokens.TextBody), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 6) };
-        var mapCanvas = new Canvas { Background = Brush("#101116"), Width = 900, Height = 420 };
+        var mapCanvas = new Canvas { Background = Brush(UiTokens.ContextSurface), Width = 900, Height = 420 };
         var mapImage = new Image { Width = 900, Height = 420, Stretch = Microsoft.UI.Xaml.Media.Stretch.Fill, Opacity = 0.82 };
         mapCanvas.Children.Add(mapImage);
         var mapFrame = new Border { BorderBrush = Brush(UiTokens.BorderSubtle), BorderThickness = new Thickness(1), Child = mapCanvas, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 10) };
@@ -873,11 +909,11 @@ public sealed class MainWindow : Window
                     return;
                 }
                 var name = country.TryGetProperty("name", out var nameNode) ? nameNode.GetString() ?? code : code;
-                var marker = new Ellipse { Width = 15, Height = 15, Fill = Brush(UiTokens.AccentDeep), Stroke = Brush("#F5F5F7"), StrokeThickness = 2 };
+                var marker = new Ellipse { Width = 15, Height = 15, Fill = Brush(UiTokens.AccentDeep), Stroke = Brush(UiTokens.MapMarker), StrokeThickness = 2 };
                 Canvas.SetLeft(marker, Math.Clamp((longitude + 180) / 360 * mapCanvas.Width - 7.5, 0, mapCanvas.Width - 15));
                 Canvas.SetTop(marker, Math.Clamp((90 - latitude) / 180 * mapCanvas.Height - 7.5, 0, mapCanvas.Height - 15));
                 mapCanvas.Children.Add(marker);
-                var label = new Border { Background = Brush("#CC101116"), Padding = new Thickness(5, 2, 5, 2), Child = new TextBlock { Text = name, Foreground = Brush("#F5F5F7") } };
+                var label = new Border { Background = Brush(UiTokens.MapLabelSurface), Padding = new Thickness(5, 2, 5, 2), Child = new TextBlock { Text = name, Foreground = Brush(UiTokens.MapMarker) } };
                 Canvas.SetLeft(label, Math.Clamp((longitude + 180) / 360 * mapCanvas.Width + 9, 0, mapCanvas.Width - 140));
                 Canvas.SetTop(label, Math.Clamp((90 - latitude) / 180 * mapCanvas.Height - 12, 0, mapCanvas.Height - 24));
                 mapCanvas.Children.Add(label);
@@ -1065,7 +1101,7 @@ public sealed class MainWindow : Window
                 if (note.Kind == "Case") card.Children.Add(new TextBlock { Text = $"Кейс · {note.Status switch { "Active" => "В работе", "On Hold" => "Приостановлен", "Closed" => "Закрыт", _ => "Открыт" }} · приоритет {note.Priority switch { "Low" => "Низкий", "High" => "Высокий", "Critical" => "Критический", _ => "Обычный" }}", Foreground = Brush(note.Priority == "Critical" ? "#EF4444" : note.Priority == "High" ? UiTokens.Warning : UiTokens.MutedText), FontSize = 12 });
                 if (!string.IsNullOrWhiteSpace(note.Tags)) card.Children.Add(new TextBlock { Text = "Теги · " + note.Tags, Foreground = Brush(UiTokens.Info), FontSize = 12 });
                 card.Children.Add(new TextBlock { Text = note.Content, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextBody), MaxHeight = 110 });
-                card.Children.Add(new TextBlock { Text = $"Локально · обновлено {note.UpdatedAt.ToLocalTime():g} · SHA-256 можно посчитать в Arsenal", Foreground = Brush("#858C9E"), FontSize = 12 });
+                card.Children.Add(new TextBlock { Text = $"Локально · обновлено {note.UpdatedAt.ToLocalTime():g} · SHA-256 можно посчитать в Arsenal", Foreground = Brush(UiTokens.MutedLegacy), FontSize = 12 });
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 row.Children.Add(Button("Экспорт отчёта…", async () =>
                 {
@@ -1168,7 +1204,7 @@ public sealed class MainWindow : Window
                         Y1 = (index * rowGap + nodeHeight / 2) * scale,
                         X2 = indicatorX * scale,
                         Y2 = (indicatorIndex * rowGap + nodeHeight / 2) * scale,
-                        Stroke = Brush("#414653"), StrokeThickness = Math.Max(1, scale), Opacity = 0.75
+                        Stroke = Brush(UiTokens.MapStroke), StrokeThickness = Math.Max(1, scale), Opacity = 0.75
                     };
                     graphCanvas.Children.Add(edge);
                 }
@@ -1179,7 +1215,7 @@ public sealed class MainWindow : Window
                 var node = new Border
                 {
                     Width = nodeWidth * scale, Height = nodeHeight * scale, Padding = new Thickness(10 * scale, 6 * scale, 10 * scale, 6 * scale),
-                    Background = Brush("#191B23"), BorderBrush = Brush("#343744"), BorderThickness = new Thickness(1),
+                    Background = Brush(UiTokens.ForumCard), BorderBrush = Brush(UiTokens.ForumBorder), BorderThickness = new Thickness(1),
                     Child = new TextBlock { Text = note.Title, Foreground = Brush(UiTokens.TextPrimary), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontSize = 13 * scale }
                 };
                 Canvas.SetLeft(node, noteX * scale); Canvas.SetTop(node, (index * rowGap) * scale); graphCanvas.Children.Add(node);
@@ -1190,7 +1226,7 @@ public sealed class MainWindow : Window
                 var node = new Border
                 {
                     Width = nodeWidth * scale, Height = nodeHeight * scale, Padding = new Thickness(10 * scale, 6 * scale, 10 * scale, 6 * scale),
-                    Background = Brush("#241812"), BorderBrush = Brush(UiTokens.Accent), BorderThickness = new Thickness(1),
+                    Background = Brush(UiTokens.AccentCard), BorderBrush = Brush(UiTokens.Accent), BorderThickness = new Thickness(1),
                     Child = new TextBlock { Text = indicator, Foreground = Brush(UiTokens.AccentHover), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontSize = 13 * scale }
                 };
                 Canvas.SetLeft(node, indicatorX * scale); Canvas.SetTop(node, (index * rowGap) * scale); graphCanvas.Children.Add(node);
@@ -1240,7 +1276,7 @@ public sealed class MainWindow : Window
             var card = new StackPanel { Background = Brush(UiTokens.Surface), Padding = new Thickness(12), Spacing = 5, Margin = new Thickness(0, 3, 0, 3) };
             card.Children.Add(new TextBlock { Text = at.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz"), Foreground = Brush(UiTokens.AccentBright) });
             card.Children.Add(new TextBlock { Text = note.Title.Split(" · ", 3)[2], Foreground = Brush(UiTokens.TextPrimary), FontSize = 17 });
-            if (!string.IsNullOrWhiteSpace(note.Content)) card.Children.Add(new TextBlock { Text = note.Content, Foreground = Brush("#C7CBD6"), TextWrapping = TextWrapping.Wrap });
+            if (!string.IsNullOrWhiteSpace(note.Content)) card.Children.Add(new TextBlock { Text = note.Content, Foreground = Brush(UiTokens.ForumText), TextWrapping = TextWrapping.Wrap });
             body.Children.Add(card);
         }
         body.Children.Add(Button("К кейсам и заметкам", () => { page = "Investigations"; RenderPage(); }));
@@ -1268,7 +1304,7 @@ public sealed class MainWindow : Window
         {
             var card = new StackPanel { Background = Brush(UiTokens.Surface), Padding = new Thickness(12), Spacing = 6, Margin = new Thickness(0, 3, 0, 3) };
             card.Children.Add(new TextBlock { Text = entity.Title["Entity · ".Length..], Foreground = Brush(UiTokens.AccentBright), FontSize = 17, TextWrapping = TextWrapping.Wrap });
-            if (!string.IsNullOrWhiteSpace(entity.Content)) card.Children.Add(new TextBlock { Text = entity.Content, Foreground = Brush("#C7CBD6"), TextWrapping = TextWrapping.Wrap });
+            if (!string.IsNullOrWhiteSpace(entity.Content)) card.Children.Add(new TextBlock { Text = entity.Content, Foreground = Brush(UiTokens.ForumText), TextWrapping = TextWrapping.Wrap });
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             row.Children.Add(Button("Изменить", async () =>
             {
@@ -1967,10 +2003,10 @@ public sealed class MainWindow : Window
                 foreach(var topic in rows)
                 {
                     var card=new StackPanel{Spacing=5};var summary=new TextBlock{Text=$"{(topic.Pinned?"◆ ":"")}{CommunityDisplayText.ForumCategory(topic.Category)} · {topic.Replies} ответов · {topic.UpdatedAt.LocalDateTime:g}",Foreground=Brush(UiTokens.TextSoft),TextWrapping=TextWrapping.Wrap};
-                    card.Children.Add(new TextBlock{Text=topic.Title,FontSize=17,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Foreground=Brush("#F2F4F8"),TextWrapping=TextWrapping.Wrap});var author=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};author.Children.Add(Button(topic.Author,async()=>await ShowProfile(topic.Author)));author.Children.Add(new TextBlock{Text=$"#{topic.AstatId:D15}",Foreground=Brush(UiTokens.TextSoft),VerticalAlignment=VerticalAlignment.Center});card.Children.Add(author);card.Children.Add(summary);card.Children.Add(new TextBlock{Text=topic.Body,Foreground=Brush(UiTokens.TextBright),TextWrapping=TextWrapping.Wrap,MaxLines=4});if(topic.Tags is {Length:>0})card.Children.Add(new TextBlock{Text=string.Join("   ",topic.Tags.Select(x=>"#"+x)),Foreground=Brush("#FF8059"),TextWrapping=TextWrapping.Wrap});
+                    card.Children.Add(new TextBlock{Text=topic.Title,FontSize=17,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Foreground=Brush(UiTokens.ForumTitle),TextWrapping=TextWrapping.Wrap});var author=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};author.Children.Add(Button(topic.Author,async()=>await ShowProfile(topic.Author)));author.Children.Add(new TextBlock{Text=$"#{topic.AstatId:D15}",Foreground=Brush(UiTokens.TextSoft),VerticalAlignment=VerticalAlignment.Center});card.Children.Add(author);card.Children.Add(summary);card.Children.Add(new TextBlock{Text=topic.Body,Foreground=Brush(UiTokens.TextBright),TextWrapping=TextWrapping.Wrap,MaxLines=4});if(topic.Tags is {Length:>0})card.Children.Add(new TextBlock{Text=string.Join("   ",topic.Tags.Select(x=>"#"+x)),Foreground=Brush(UiTokens.ForumTag),TextWrapping=TextWrapping.Wrap});
                     var votes=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};votes.Children.Add(Button($"{(topic.MyVote==true?"✓ ":"")}Полезно · {topic.Helpful}",async()=>{try{await api.VoteForumTopicAsync(topic.Id,topic.MyVote==true?null:true);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));votes.Children.Add(Button($"{(topic.MyVote==false?"✓ ":"")}Не полезно · {topic.NotHelpful}",async()=>{try{await api.VoteForumTopicAsync(topic.Id,topic.MyVote==false?null:false);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));card.Children.Add(votes);
                     if(topic.Own&&!topic.Locked)card.Children.Add(Button("Изменить тему",async()=>{var title=await Prompt("Заголовок темы",topic.Title);if(title is null)return;var text=await Prompt("Текст темы · безопасный Markdown",topic.Body);if(text is null)return;var tags=await Prompt("Теги через запятую",string.Join(", ",topic.Tags??[]));if(tags is null)return;try{await api.UpdateForumTopicAsync(topic.Id,topic.Category,title,text,tags.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Take(8).ToArray());await LoadTopics();status.Text="Тема обновлена.";}catch(Exception ex){status.Text=Safe(ex.Message);}}));
-                    card.Children.Add(Button("Открыть тему",async()=>await OpenTopic(topic,card)));results.Children.Add(new Border{Child=card,Background=Brush("#111217"),BorderBrush=Brush(UiTokens.BorderSubtle),BorderThickness=new Thickness(1),Padding=new Thickness(14)});
+                    card.Children.Add(Button("Открыть тему",async()=>await OpenTopic(topic,card)));results.Children.Add(new Border{Child=card,Background=Brush(UiTokens.ForumSurface),BorderBrush=Brush(UiTokens.BorderSubtle),BorderThickness=new Thickness(1),Padding=new Thickness(14)});
                 }
                 if(rows.Count==0)Card("Темы не найдены","Создайте первую тему или измените фильтр.");
             }
@@ -1984,8 +2020,8 @@ public sealed class MainWindow : Window
         }
         async Task OpenTopic(ForumTopicDto topic,StackPanel card)
         {
-            card.Children.Add(new TextBlock{Text="Ответы · текст отображается безопасно, Markdown/HTML не исполняется",FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Foreground=Brush("#FF7548")});
-            IReadOnlyList<ForumPostDto> posts=[];try{posts=await api.GetForumPostsAsync(topic.Id);foreach(var post in posts){var postCard=new StackPanel{Spacing=4,Margin=new Thickness(0,3,0,8)};var header=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};header.Children.Add(Button(post.Author,async()=>await ShowProfile(post.Author)));header.Children.Add(new TextBlock{Text=$"#{post.AstatId:D15} · {post.CreatedAt.LocalDateTime:g}{(post.EditedAt is null?"":" · изменено")}",Foreground=Brush(UiTokens.TextSoft),VerticalAlignment=VerticalAlignment.Center});postCard.Children.Add(header);postCard.Children.Add(new TextBlock{Text=post.Body,TextWrapping=TextWrapping.Wrap,Foreground=Brush("#D5D8E0")});if(post.Own&&!topic.Locked)postCard.Children.Add(Button("Изменить ответ",async()=>{var text=await Prompt("Текст ответа · безопасный Markdown",post.Body);if(text is null)return;try{await api.UpdateForumReplyAsync(topic.Id,post.Id,text);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));card.Children.Add(postCard);}}catch{}
+            card.Children.Add(new TextBlock{Text="Ответы · текст отображается безопасно, Markdown/HTML не исполняется",FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,Foreground=Brush(UiTokens.ForumAccent)});
+            IReadOnlyList<ForumPostDto> posts=[];try{posts=await api.GetForumPostsAsync(topic.Id);foreach(var post in posts){var postCard=new StackPanel{Spacing=4,Margin=new Thickness(0,3,0,8)};var header=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};header.Children.Add(Button(post.Author,async()=>await ShowProfile(post.Author)));header.Children.Add(new TextBlock{Text=$"#{post.AstatId:D15} · {post.CreatedAt.LocalDateTime:g}{(post.EditedAt is null?"":" · изменено")}",Foreground=Brush(UiTokens.TextSoft),VerticalAlignment=VerticalAlignment.Center});postCard.Children.Add(header);postCard.Children.Add(new TextBlock{Text=post.Body,TextWrapping=TextWrapping.Wrap,Foreground=Brush(UiTokens.MessageText)});if(post.Own&&!topic.Locked)postCard.Children.Add(Button("Изменить ответ",async()=>{var text=await Prompt("Текст ответа · безопасный Markdown",post.Body);if(text is null)return;try{await api.UpdateForumReplyAsync(topic.Id,post.Id,text);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));card.Children.Add(postCard);}}catch{}
             card.Children.Add(Button(topic.Subscribed?"Отписаться":"Следить за темой",async()=>{try{await api.SubscribeForumTopicAsync(topic.Id,!topic.Subscribed);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
             if(!topic.Locked)card.Children.Add(Button("Ответить",async()=>{var text=await Prompt("Ответ","\n");if(string.IsNullOrWhiteSpace(text))return;try{await api.PostForumReplyAsync(topic.Id,text);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
             if(!topic.Locked&&posts.Count>0)card.Children.Add(Button("Цитировать последний ответ",async()=>{var quote=string.Join("\n",posts[^1].Body.Split('\n').Select(x=>"> "+x));var text=await Prompt("Ответ с цитатой",quote+"\n\n");if(string.IsNullOrWhiteSpace(text))return;try{await api.PostForumReplyAsync(topic.Id,text);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
@@ -2045,7 +2081,7 @@ public sealed class MainWindow : Window
             var user = new Button { Content = m.Author, Background = new SolidColorBrush(Colors.Transparent), Foreground = Brush(UiTokens.AccentBright), Padding = new Thickness(0) }; user.Click += async (_, _) => await ShowProfile(m.Author);
             head.Children.Add(user); head.Children.Add(new TextBlock { Text = $"#{m.AstatId:D15}  {RoleCatalog.RussianName(m.Role)}  {m.CreatedAt.ToLocalTime():g}" , Foreground = Brush(UiTokens.TextSubtle), VerticalAlignment = VerticalAlignment.Center });
             if (m.Pinned) head.Children.Add(new TextBlock { Text = "ЗАКРЕПЛЕНО", Foreground = Brush(UiTokens.AccentBright) });
-            card.Children.Add(head); card.Children.Add(new TextBlock { Text = m.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#E2E5ED") });
+            card.Children.Add(head); card.Children.Add(new TextBlock { Text = m.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MessageHighlight) });
             var reactions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
             foreach (var emoji in new[] { "👍", "❤️", "😂", "🎉", "👀", "🙏" })
             {
@@ -2107,7 +2143,7 @@ public sealed class MainWindow : Window
                     card.Children.Add(new TextBlock { Text = $"{(n.Pinned ? "◆ ЗАКРЕПЛЕНО   " : "")}{CommunityDisplayText.NewsCategory(n.Category).ToUpperInvariant()}  •  {n.CreatedAt.ToLocalTime():g}" , Foreground = Brush(UiTokens.AccentBright) });
                     card.Children.Add(new TextBlock { Text = n.Title, FontSize = 21, Foreground = Brush(UiTokens.TextPrimary) });
                     if (Uri.TryCreate(n.ImageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == "https") card.Children.Add(new Image { Source = new BitmapImage(imageUri), Width = 620, Height = 230, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left });
-                    card.Children.Add(new TextBlock { Text = n.Summary + "\n\n" + n.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#C3C7D2") });
+                    card.Children.Add(new TextBlock { Text = n.Summary + "\n\n" + n.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.NewsText) });
                     card.Children.Add(Button($"{n.Author}  •  #{n.AstatId:D15}", async () => await ShowProfile(n.Author)));
                     if (!n.Read) card.Children.Add(Button("Отметить прочитанным", async () => { await api.MarkNewsReadAsync(n.Id); page = "Dispatch"; RenderPage(); }));
                     if (vm.IsOwner) { card.Children.Add(Button("Редактировать", async () => await EditNews(n))); card.Children.Add(Button("Удалить", async () => { try { await api.DeleteNewsAsync(n.Id); page = "Dispatch"; RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); } })); }
@@ -2229,7 +2265,7 @@ public sealed class MainWindow : Window
         TextBox AddField(string label, string? initial, bool multiline = false)
         {
             var group = new StackPanel { Spacing = 4 };
-            group.Children.Add(new TextBlock { Text = label, Foreground = Brush("#B7BDCC") });
+            group.Children.Add(new TextBlock { Text = label, Foreground = Brush(UiTokens.LabelMuted) });
             var editor = new TextBox { Text = initial ?? "", AcceptsReturn = multiline, TextWrapping = TextWrapping.Wrap, MinHeight = multiline ? 72 : 38 };
             group.Children.Add(editor);
             fields.Children.Add(group);
@@ -2369,7 +2405,7 @@ public sealed class MainWindow : Window
     {
         var panel = new StackPanel { Spacing = 6, Margin = new Thickness(0, 6, 0, 8) }; panel.Children.Add(new TextBlock { Text = title, Foreground = Brush(UiTokens.TextMuted) });
         var tags = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        foreach (var value in (values ?? []).Take(12)) tags.Children.Add(new Border { Background = Brush("#191A20"), BorderBrush = Brush(color), BorderThickness = new Thickness(1), Padding = new Thickness(8, 4, 8, 4), Child = new TextBlock { Text = value, Foreground = Brush(color), FontSize = 12 } });
+        foreach (var value in (values ?? []).Take(12)) tags.Children.Add(new Border { Background = Brush(UiTokens.TagSurface), BorderBrush = Brush(color), BorderThickness = new Thickness(1), Padding = new Thickness(8, 4, 8, 4), Child = new TextBlock { Text = value, Foreground = Brush(color), FontSize = 12 } });
         if (tags.Children.Count == 0) tags.Children.Add(new TextBlock { Text = "Не указано", Foreground = Brush(UiTokens.TextQuiet) }); panel.Children.Add(tags); body.Children.Add(panel);
     }
 
@@ -2653,7 +2689,7 @@ public sealed class MainWindow : Window
                 var statusText = ToolAvailabilityDisplayText.Label(item.State);
                 var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 titleRow.Children.Add(new TextBlock { Text = IsNetworkOperation(item.Id) ? "◎" : "◇", Foreground = Brush(categoryColors.GetValueOrDefault(SelectedCategoryKey(), UiTokens.Accent)), FontSize = 16, VerticalAlignment = VerticalAlignment.Center });
-                titleRow.Children.Add(new TextBlock { Text = item.Label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush("#F5F7FA"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+                titleRow.Children.Add(new TextBlock { Text = item.Label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.ToolTitle), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
                 var detail = new TextBlock { Text = description, Foreground = Brush(UiTokens.TextMutedSecondary), TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 4, 0, 6) };
                 var state = new TextBlock { Text = $"{categoryNames.FirstOrDefault(x => x.Key == SelectedCategoryKey()).Label} · {modeLabel} · {statusText}", Foreground = Brush(item.State == "API Required" ? UiTokens.WarningBright : UiTokens.Success), FontSize = 11, TextWrapping = TextWrapping.Wrap };
                 var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
@@ -2661,7 +2697,7 @@ public sealed class MainWindow : Window
                 actions.Children.Add(Button(IsFavorite(item) ? "★ В избранном" : "☆ В избранное", async () => await ToggleFavoriteAsync(item)));
                 actions.Children.Add(Button("i · Справка", async () => await ShowToolHelpAsync(item)));
                 var content = new StackPanel { Spacing = 2 }; content.Children.Add(titleRow); content.Children.Add(detail); content.Children.Add(state); content.Children.Add(actions);
-                toolCards.Children.Add(new Border { Background = Brush("#15161C"), BorderBrush = Brush("#30313A"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Child = content });
+                toolCards.Children.Add(new Border { Background = Brush(UiTokens.ToolCard), BorderBrush = Brush(UiTokens.ToolBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Child = content });
             }
             if (items.Length == 0) toolCards.Children.Add(new TextBlock { Text = "Инструменты не найдены. Измените поиск или фильтр.", Foreground = Brush(UiTokens.TextMuted), Margin = new Thickness(4, 8, 4, 8) });
             if (tool.Items.Count > 0) tool.SelectedIndex = 0;
@@ -4350,7 +4386,7 @@ try {
                 var courseId = course.GetProperty("id").GetString() ?? item.Index.ToString();
                 card.Children.Add(new TextBlock { Text = $"{(completed.Contains(courseId) ? "ЗАВЕРШЕНО  ·  " : "")}{AcademyDisplayText.CourseLevel(level)}", Foreground = Brush(UiTokens.AccentBright) });
                 card.Children.Add(new TextBlock { Text = title, FontSize = 18, Foreground = Brush(UiTokens.TextPrimary) });
-                card.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#B4BAC8") });
+                card.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.SummaryText) });
                 card.Children.Add(Button(completed.Contains(courseId) ? "Повторить урок" : "Начать урок", async () => await OpenAcademyCourseAsync(course, courseId, completed, serverCompleted, local)));
                 body.Children.Add(card);
             }
@@ -4396,7 +4432,7 @@ try {
             var pair = section.EnumerateArray().ToArray(); if (pair.Length != 2) continue;
             var content = new StackPanel { Background = Brush(UiTokens.Surface), Padding = new Thickness(15), Spacing = 7, Margin = new Thickness(0, 4, 0, 6) };
             content.Children.Add(new TextBlock { Text = pair[0].GetString() ?? "Раздел", FontSize = 17, Foreground = Brush(UiTokens.AccentBright) });
-            foreach (var line in pair[1].EnumerateArray()) content.Children.Add(new TextBlock { Text = "• " + line.GetString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D1D5DF") });
+            foreach (var line in pair[1].EnumerateArray()) content.Children.Add(new TextBlock { Text = "• " + line.GetString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.AcademyText) });
             body.Children.Add(content);
         }
         Card("Проверка знаний", course.GetProperty("q").GetString() ?? "Выберите верный ответ.");
@@ -4532,9 +4568,9 @@ try {
                 var notifications=await api.GetSupportNotificationsAsync();
                 foreach(var notification in notifications)
                 {
-                    var alert=new StackPanel{Background=Brush("#1B1715"),Padding=new Thickness(12),Spacing=5,Margin=new Thickness(0,4,0,4)};
+                    var alert=new StackPanel{Background=Brush(UiTokens.AlertSurface),Padding=new Thickness(12),Spacing=5,Margin=new Thickness(0,4,0,4)};
                     alert.Children.Add(new TextBlock{Text=$"Уведомление · #{notification.TicketId} · {notification.Subject}",Foreground=Brush(UiTokens.AccentBright),TextWrapping=TextWrapping.Wrap});
-                    alert.Children.Add(new TextBlock{Text=$"{notification.Summary} · {notification.CreatedAt.ToLocalTime():g}",Foreground=Brush("#D4D7DF"),TextWrapping=TextWrapping.Wrap});
+                    alert.Children.Add(new TextBlock{Text=$"{notification.Summary} · {notification.CreatedAt.ToLocalTime():g}",Foreground=Brush(UiTokens.AlertText),TextWrapping=TextWrapping.Wrap});
                     var target=tickets.FirstOrDefault(ticket=>ticket.Id==notification.TicketId);
                     if(target is not null)alert.Children.Add(Button("Открыть обращение",async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);await OpenSupportTicketAsync(target);page="Support";RenderPage();}));
                     body.Children.Add(alert);
@@ -4806,7 +4842,7 @@ try {
             Content = text,
             Background = Brush(UiTokens.SurfaceRaised),
             Foreground = Brush(UiTokens.TextHigh),
-            BorderBrush = Brush("#333641"),
+            BorderBrush = Brush(UiTokens.BorderLegacy),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(7),
             MinHeight = 36,
@@ -4814,7 +4850,7 @@ try {
             UseSystemFocusVisuals = true
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, text);
-        b.PointerEntered += (_, _) => b.Background = Brush("#252833");
+        b.PointerEntered += (_, _) => b.Background = Brush(UiTokens.ButtonHover);
         b.PointerExited += (_, _) => b.Background = Brush(UiTokens.SurfaceRaised);
         b.Click += (_, _) => action();
         return b;

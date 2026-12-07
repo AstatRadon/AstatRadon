@@ -772,6 +772,9 @@ Check(mainWindowSource.Contains("Скачать и проверить пакет
 Check(mainWindowSource.Contains("public const string Surface = \"#111218\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("public const string Success = \"#32D583\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("public const string AccentBright = \"#FF7040\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string NavigationSurface = \"#17181F\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string MapLabelSurface = \"#CC101116\"", StringComparison.Ordinal) &&
+      !System.Text.RegularExpressions.Regex.IsMatch(mainWindowSource, "Brush\\(\"#[0-9A-Fa-f]{6}\"\\)", System.Text.RegularExpressions.RegexOptions.CultureInvariant) &&
       !mainWindowSource.Contains("Brush(\"#111218\")", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Brush(\"#32D583\")", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Brush(\"#FF7040\")", StringComparison.Ordinal),
