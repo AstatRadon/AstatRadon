@@ -602,8 +602,15 @@ $probe$;
     $oversizedJson=$null
     $oversizedLoginEmail=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{email=('a'*255);password='bounded-input-probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $oversizedLoginEmail 401 'Login rejects email values longer than the shared 254-character account limit'
+    if([string]$oversizedLoginEmail.Headers['Cache-Control'] -ne 'no-store'){throw 'Authentication responses must disable caching.'}
 
     $memberProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
+    $profileResponse=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers $headers
+    Assert-Status $profileResponse 200 'Authenticated profile route is available'
+    if([string]$profileResponse.Headers['Cache-Control'] -ne 'no-store'){throw 'Private account profile responses must disable caching.'}
+    $sessionsResponse=Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $headers
+    Assert-Status $sessionsResponse 200 'Authenticated account session list is available'
+    if([string]$sessionsResponse.Headers['Cache-Control'] -ne 'no-store'){throw 'Private session inventory responses must disable caching.'}
     if($memberProfile.capabilities.canModerateCommunity -or $memberProfile.capabilities.canManageRoles -or $memberProfile.capabilities.isOwner){throw 'Member profile exposed administrative capabilities.'}
     Invoke-Sql "UPDATE astatradon.accounts SET role='Moderator' WHERE id='$fixtureId'"
     $moderatorProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
