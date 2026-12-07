@@ -94,6 +94,8 @@ Never copy /etc/astatradon/api.env into the bundle or overwrite it during deploy
 Set-Content -LiteralPath (Join-Path $stage 'DEPLOYMENT-PREPARATION.txt') -Value $notes -Encoding utf8
 $zip=Join-Path $artifacts "AstatRadon-Server-Release-$Version$labelSuffix-preparation.zip"
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal -Force
+& (Join-Path $root 'tests/Test-ReleaseBundle.ps1') -DesktopArchive $desktopArchive -WebsiteArchive $siteArchive -ServerArchive $zip
+if(!$?){throw 'Cross-archive release bundle verification failed.'}
 Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Select-Object Algorithm,Hash,Path
 Write-Output "Prepared files: $stage"
 Write-Output 'Production was not contacted or modified.'
