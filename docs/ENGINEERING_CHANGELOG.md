@@ -1,3 +1,10 @@
+# 2026-12-07 · Полная связка кандидата AstatRadon 0.5.0 r3
+
+- Portable Windows x64 Desktop: `artifacts/AstatRadon-0.5.0-overhaul-20261207-r3-win-x64.zip`, 149,550,256 байт, SHA-256 `DABBF0606AF5C440179EC113738E210B00545547E48CDD207996571ABF6C33B2`.
+- Website-кандидат r4: `artifacts/candidates/AstatRadon-Website-0.5.0-overhaul-20261207-r4-candidate.zip`, 148,847,475 байт, SHA-256 `40F84D4A1BE4FBFC8AF1A86A84799023FB628F9A4BD8FD4FCA4CEB2017E8A94B`; все 12 частей реконструируют Desktop-пакет по точному размеру и SHA-256.
+- Server preparation r5: `artifacts/AstatRadon-Server-Release-0.5.0-paired-20261207-r5-preparation.zip`, 208,777,118 байт, SHA-256 `8680E93E00DB98AB16F67314CDFED1825986FE292B628AB76807CCACE0B998A2`. Проверены 396 API и 72 Website файла; `secretsIncluded=false`, PDB отсутствуют.
+- Release build завершился без предупреждений/ошибок; Desktop Smoke, ServerChecks и все 24 Website regressions прошли; проверен синтаксис 23 Website JS-файлов. Bundle verifier подтвердил 821 Desktop-запись, Website chunks и server-preparation manifest. Кандидаты локальные: production не менялся; экранная приёмка и ограничение свободного места VPS остаются открытыми.
+
 # 2026-12-07 · Consolidated Desktop color tokens
 
 - Moved the remaining inline color literals in Desktop `MainWindow` brushes into named palette tokens, keeping every existing color value unchanged. The Smoke check now fails if a six-digit color literal is added directly to a brush again.

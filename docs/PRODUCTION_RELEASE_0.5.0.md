@@ -1,3 +1,11 @@
+## Paired candidate preparation r5 · 2026-12-07
+
+- Перенёс оставшиеся встроенные цвета Desktop в именованные токены без изменения значений и добавил Smoke guard против прямых цветовых литералов в `MainWindow` brushes.
+- Portable Windows x64 Desktop: `artifacts/AstatRadon-0.5.0-overhaul-20261207-r3-win-x64.zip` (149,550,256 байт; SHA-256 `DABBF0606AF5C440179EC113738E210B00545547E48CDD207996571ABF6C33B2`). Smoke проверяет 821 запись пакета; PDB нет.
+- Paired Website r4: `artifacts/candidates/AstatRadon-Website-0.5.0-overhaul-20261207-r4-candidate.zip` (148,847,475 байт; SHA-256 `40F84D4A1BE4FBFC8AF1A86A84799023FB628F9A4BD8FD4FCA4CEB2017E8A94B`). Все 12 частей восстановлены в Desktop archive с совпадающими размером и SHA-256.
+- Server preparation r5: `artifacts/AstatRadon-Server-Release-0.5.0-paired-20261207-r5-preparation.zip` (208,777,118 байт; SHA-256 `8680E93E00DB98AB16F67314CDFED1825986FE292B628AB76807CCACE0B998A2`). Manifest сверил 396 API, 72 Website и 9 сторонних notice/license файлов; `secretsIncluded=false`, PDB отсутствуют. Использует API r4; схема БД не менялась.
+- Release build: 0 warnings, 0 errors; Desktop Smoke, ServerChecks, Website regressions 24/24, JS syntax 23/23, and release-bundle verifier passed. Production was not changed. Website/API release-catalog reconciliation, VPS capacity, Desktop visual review, independent MFA key recovery, TPM-backed runtime checks, and owner release acceptance remain open.
+
 ## Production API SQL hardening deployment · 2026-12-07
 
 - Deployed the tested Linux API r4 to `/opt/astatradon/releases/api-20261207-sql-hardening-r1`; only `AstatRadon.Core.dll` and `AstatRadon.Server.dll` differ from the prior API release. The other release files were hard-linked from `/opt/astatradon/releases/api-20261206-support-priority-r1`; the prior release remains intact and `/opt/astatradon/current.rollback-sql-hardening-20261207` points to it.

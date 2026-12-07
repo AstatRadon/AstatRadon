@@ -1,3 +1,9 @@
+# Paired release candidates r3/r4/r5 · 2026-12-07
+
+- Rebuilt the portable Desktop package after centralizing the remaining Desktop brush colors and adding a regression guard; rebuilt the Website candidate with matching download chunks and prepared the paired server bundle against the current API r4.
+- All candidate hashes, file counts, regression results, and remaining production/visual gates are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md` and `docs/ENGINEERING_CHANGELOG.md`.
+- Candidates are local only. Public release metadata remains unchanged because the VPS does not have enough free space for this package, and Desktop screen acceptance is still waiting for the user.
+
 # Production API SQL hardening deployment · 2026-12-07
 
 - Published the tested Linux API r4 as `/opt/astatradon/releases/api-20261207-sql-hardening-r1`, retaining the prior release at `/opt/astatradon/current.rollback-sql-hardening-20261207`. Only API/Core assemblies changed; no database migration or Website asset update was required.
