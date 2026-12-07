@@ -449,3 +449,10 @@ The live Workspace login and logout flow was manually verified with the user-pro
 - API build SHA-256: `F4C2D415397D6F212DEAF386A29404F07414CB6BF3A3EB14A2433D3BF10B4CD7`. Published Workspace HTML/CSS/JS hashes match the tested source. Public homepage, Workspace, API release catalogue, and download manifest return HTTP 200; health reports `ready`; unauthenticated `/api/community/blocks` returns HTTP 401. Nginx syntax is valid and API/Nginx/PostgreSQL are active.
 - One HTTP 502 occurred during the API restart; health recovered and all subsequent checks passed. Root filesystem has 4,063,121,408 bytes free. The Desktop package, public release manifest, and download chunks were not changed. No production account was used for testing.
 - GitHub branch `codex/astatradon-investigations-layout-20261204` contains implementation commit `7589574` and cache-busting/test updates `2102725`.
+
+## Nexus block paired candidates · 2026-12-07
+
+- Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-nexus-blocks-20261207-r1-candidate.zip` · 148,862,728 bytes · SHA-256 `3330534351449A49B4FD78D829C6C767679480D6DAD17B216452C0C92E82B31D`.
+- Linux x64 server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-nexus-blocks-20261207-r1-preparation.zip` · SHA-256 `5A5C0031486694CEBA72F076D7DE40FA2A2D47509F3710877F149AD22C5C1986`. Manifest verifies 70 API, 74 Website, and 11 third-party license/notice files; no secrets or PDBs.
+- `Test-ReleaseBundle.ps1` passed with Desktop r3 (149,550,256 bytes, SHA-256 `DABBF0606AF5C440179EC113738E210B00545547E48CDD207996571ABF6C33B2`), exact reconstruction of all 12 Website chunks, and complete server file size/hash verification. These candidates are not listed for public download.
+- Root filesystem free space after the live Website/API delta was 4,063,121,408 bytes; the paired preparation package fits. Public Desktop release metadata remains unchanged pending the remaining 0.5.0 acceptance gates.

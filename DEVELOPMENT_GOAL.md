@@ -18,6 +18,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Website modules, localization, admin workflows, responsive behavior, release downloads, and content features have implementation and regression records in the platform-overhaul log.
 - API authentication/session controls, role permissions, support/community ownership boundaries, SQL parameterization, release URL validation, and no-store handling for authenticated/account responses have implementation and test records.
 - Paired Desktop, Website, and server candidates have been assembled and checksum-verified; full release publication remains gated.
+- Current VPS capacity supports the refreshed paired preparation package (4,063,121,408 bytes free after the Website/API delta); recheck immediately before a full publication.
 - The latest API and compatible Control Center delta are documented in the production release record. The full Desktop package and public release metadata remain unchanged pending acceptance.
 
 ## Open acceptance gates
@@ -27,7 +28,6 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Verify TPM-backed device trust on a TPM-equipped Windows machine.
 - Demonstrate independent recovery of the production MFA encryption key, including restore after loss of the original Windows profile.
 - Reconcile the production API release catalog with the Website download manifest and selected candidate hashes.
-- Resolve VPS capacity and rollback-space constraints before staging the full paired release.
 - Obtain final owner acceptance after the remaining visual, security, and runtime checks.
 
 ## Next work
@@ -39,6 +39,6 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 ## Current checkpoint
 
 - Working branch: `codex/astatradon-investigations-layout-20261204`.
-- Latest pushed source checkpoint: `2102725` (`Cache-bust Nexus block controls`), following implementation commit `7589574`.
-- Latest implementation: authenticated Nexus account block/unblock, reciprocal channel/search filtering, Identity management, and additive production migration. Validated by 482 isolated API/PostgreSQL PASS assertions, all 25 Website checks, ServerChecks, and a zero-warning full Release solution build. External DNS/RDAP providers returned HTTP 504 during five integration probes. Website/API delta is live with verified rollback targets; Desktop release catalog/package remains unchanged.
+- Latest pushed source checkpoint before this candidate record: `740d74a` (`Record Nexus blocks production update`), following implementation commit `7589574` and cache-busting commit `2102725`.
+- Latest implementation: authenticated Nexus account block/unblock, reciprocal channel/search filtering, Identity management, and additive production migration. Validated by 482 isolated API/PostgreSQL PASS assertions, all 25 Website checks, ServerChecks, a zero-warning full Release solution build, and fresh paired candidate integrity checks. External DNS/RDAP providers returned HTTP 504 during five integration probes. Website/API delta is live with verified rollback targets; Desktop release catalog/package remains unchanged.
 - The full 0.5.0 release is not accepted or published; the open gates above remain outstanding.
