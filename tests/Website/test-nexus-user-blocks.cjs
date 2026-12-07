@@ -21,6 +21,8 @@ assert.equal((endpoints.match(/NOT EXISTS\(SELECT 1 FROM astatradon\.chat_user_b
   'Channel history should hide messages across either direction of a block');
 assert.match(endpoints, /chat_user_blocks b WHERE \(b\.blocker=\$5 AND b\.blocked=m\.author\) OR \(b\.blocker=m\.author AND b\.blocked=\$5\)/,
   'Nexus search should apply the same reciprocal block visibility rule');
+assert.match(endpoints, /CurrentReaderAsync[\s\S]*?chat_user_blocks b WHERE b\.blocker=\$3 AND b\.blocked=m\.author[\s\S]*?chat_user_blocks b WHERE b\.blocker=m\.author AND b\.blocked=\$3[\s\S]*?WriteAsync\(\$"event: message/,
+  'Nexus live events should revalidate the session and suppress IDs for either direction of a block');
 assert.match(website, /api\('\/community\/blocks'\)/, "Workspace should load the current user's block list");
 assert.match(website, /toggleUserBlock\(Number\(m\.astatId\),m\.author/, 'Nexus messages should expose a block/unblock control');
 assert.match(website, /method:'DELETE'/, 'Blocked accounts should be removable from Identity settings');

@@ -380,10 +380,13 @@ internal static class CommunityEndpoints
             ctx.Response.Headers.XContentTypeOptions = "nosniff";
             ctx.Response.Headers["X-Accel-Buffering"] = "no";
             using var subscription = events.Subscribe(channel);
-            async Task<bool> SessionCanStillReadAsync()
+            async Task<(Guid Id, bool CanRead)?> CurrentReaderAsync()
             {
                 var currentActor = await Actor(db, ctx, ct);
-                return currentActor is not null && await CanRead(db, channel, currentActor.Value.Id, EffectiveRole(currentActor.Value.Id, currentActor.Value.Role, ownerAccountId), ct);
+                if (currentActor is null) return null;
+                var canRead = await CanRead(db, channel, currentActor.Value.Id,
+                    EffectiveRole(currentActor.Value.Id, currentActor.Value.Role, ownerAccountId), ct);
+                return (currentActor.Value.Id, canRead);
             }
             await ctx.Response.WriteAsync("retry: 5000\n\n", ct);
             await ctx.Response.Body.FlushAsync(ct);
@@ -394,12 +397,27 @@ internal static class CommunityEndpoints
                 try
                 {
                     var messageId = await subscription.Reader.ReadAsync(wait.Token);
-                    if (!await SessionCanStillReadAsync()) break;
-                    await ctx.Response.WriteAsync($"event: message\ndata: {messageId}\n\n", ct);
+                    var reader = await CurrentReaderAsync();
+                    if (reader is null || !reader.Value.CanRead) break;
+                    await using var visible = db.CreateCommand("""
+                        SELECT NOT EXISTS(
+                            SELECT 1 FROM astatradon.chat_messages m
+                            WHERE m.id=$1 AND m.channel=$2 AND (
+                                EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE b.blocker=$3 AND b.blocked=m.author)
+                                OR EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE b.blocker=m.author AND b.blocked=$3)
+                            )
+                        )
+                        """);
+                    visible.Parameters.AddWithValue(messageId);
+                    visible.Parameters.AddWithValue(channel);
+                    visible.Parameters.AddWithValue(reader.Value.Id);
+                    if ((bool)(await visible.ExecuteScalarAsync(ct) ?? false))
+                        await ctx.Response.WriteAsync($"event: message\ndata: {messageId}\n\n", ct);
                 }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
-                    if (!await SessionCanStillReadAsync()) break;
+                    var reader = await CurrentReaderAsync();
+                    if (reader is null || !reader.Value.CanRead) break;
                     await ctx.Response.WriteAsync(": keepalive\n\n", ct);
                 }
                 await ctx.Response.Body.FlushAsync(ct);

@@ -1051,6 +1051,21 @@ $probe$;
     if(!(@($blockList)|Where-Object {$_.astatId -eq $otherAstatId -and $_.username -eq $otherUsername})){throw 'Nexus blocked-user list omitted the selected account.'}
     $blockState=Invoke-RestMethod ($base+"community/blocks/$otherAstatId") -SkipCertificateCheck -Headers $headers
     if(!$blockState.blocked){throw 'Nexus block status did not reflect the saved block.'}
+    $eventHandler=[Net.Http.HttpClientHandler]::new();$eventHandler.ServerCertificateCustomValidationCallback=[Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
+    $eventClient=[Net.Http.HttpClient]::new($eventHandler);$eventClient.Timeout=[Threading.Timeout]::InfiniteTimeSpan
+    $eventRequest=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,($base+'community/channels/general/events'))
+    $eventRequest.Headers.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$access)
+    $eventResponse=$eventClient.SendAsync($eventRequest,[Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+    if([int]$eventResponse.StatusCode -ne 200){throw "Nexus event stream returned HTTP $([int]$eventResponse.StatusCode)."}
+    $eventReader=[IO.StreamReader]::new($eventResponse.Content.ReadAsStream())
+    if($eventReader.ReadLine() -ne 'retry: 5000' -or $eventReader.ReadLine() -ne ''){throw 'Nexus event stream did not send its initial retry marker.'}
+    $blockedLiveText='Nexus blocked live-event fixture '+$suffix
+    $blockedLiveMessage=Invoke-RestMethod ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body=$blockedLiveText}|ConvertTo-Json -Compress)
+    if(!$blockedLiveMessage.id){throw 'Blocked live-event fixture returned no message id.'}
+    $blockedEventLine=$eventReader.ReadLineAsync()
+    if($blockedEventLine.Wait(2000)){throw "Blocked Nexus event stream leaked activity: $($blockedEventLine.Result)"}
+    $eventReader.Dispose();$eventResponse.Dispose();$eventRequest.Dispose();$eventClient.Dispose();$eventHandler.Dispose()
+    Write-Output 'PASS Nexus live event stream withholds message IDs from a blocked account'
     $blockedHistory=Invoke-RestMethod ($base+'community/channels/general/messages?roleFilter=all') -SkipCertificateCheck -Headers $headers
     if(@($blockedHistory|Where-Object {$_.id -eq $otherMessage.id}).Count){throw 'Blocked account messages remained visible to the blocker.'}
     $blockedSearch=Invoke-RestMethod ($base+'community/search?q='+[uri]::EscapeDataString($otherMessageText)) -SkipCertificateCheck -Headers $headers

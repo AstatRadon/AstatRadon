@@ -456,3 +456,10 @@ The live Workspace login and logout flow was manually verified with the user-pro
 - Linux x64 server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-nexus-blocks-20261207-r1-preparation.zip` · SHA-256 `5A5C0031486694CEBA72F076D7DE40FA2A2D47509F3710877F149AD22C5C1986`. Manifest verifies 70 API, 74 Website, and 11 third-party license/notice files; no secrets or PDBs.
 - `Test-ReleaseBundle.ps1` passed with Desktop r3 (149,550,256 bytes, SHA-256 `DABBF0606AF5C440179EC113738E210B00545547E48CDD207996571ABF6C33B2`), exact reconstruction of all 12 Website chunks, and complete server file size/hash verification. These candidates are not listed for public download.
 - Root filesystem free space after the live Website/API delta was 4,063,121,408 bytes; the paired preparation package fits. Public Desktop release metadata remains unchanged pending the remaining 0.5.0 acceptance gates.
+
+## Nexus live-event privacy candidate · 2026-12-07
+
+- The already-open Nexus event stream now checks the current authenticated reader and reciprocal block relation before emitting each message ID. A blocked event is withheld; message content remains retrieved only through the separately filtered channel-history API.
+- Validation: Release solution build 0 warnings/errors; ServerChecks passed; all 25 Website checks passed; the isolated Community API/PostgreSQL 18.6 harness completed with exit code 0 and 483 PASS assertions, including a live SSE blocked-event probe. Five public DNS/RDAP provider probes returned HTTP 504 and were marked degraded. Fixture accounts and block records were verified absent; the isolated cluster was stopped.
+- Candidate: `artifacts/AstatRadon-Server-Release-0.5.0-nexus-live-events-20261207-r1-preparation.zip` · 208,838,966 bytes · SHA-256 `0C134C8D18E06E325C7CC02D8253F23FEC88F7824C66B5F79E63725D62355B26`. Server manifest covers 398 API files, 74 Website files, and 11 license/notice files; no secrets or PDBs. API DLL SHA-256 `F7311918FCF17175B992A55EFB7ADC17706464A6F0FE40C3AEB3D885AD7115DE`.
+- This candidate has not been deployed yet. Public release metadata, Desktop package, and download chunks remain unchanged.
