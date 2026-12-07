@@ -22,6 +22,16 @@ internal static class ServerChecks
             TotpService.FindMatchingStep(vectorSecret, "00000x", DateTimeOffset.FromUnixTimeSeconds(59)) is not null)
             throw new InvalidOperationException("RFC 6238 TOTP verification failed");
         Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
+        var serverSource = Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory);
+        var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
+        var interpolatedSql = sqlSourceFiles.FirstOrDefault(path =>
+            System.Text.RegularExpressions.Regex.IsMatch(
+                File.ReadAllText(path),
+                @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant));
+        if (interpolatedSql is not null)
+            throw new InvalidOperationException($"Interpolated SQL command text is not allowed: {Path.GetFileName(interpolatedSql)}");
+        Console.WriteLine("PASS API SQL command text uses static statements and bound parameters");
         var forwardedOptions = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions();
         LoopbackForwardedHeaders.Configure(forwardedOptions);
         if (forwardedOptions.ForwardedHeaders != (Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto) ||

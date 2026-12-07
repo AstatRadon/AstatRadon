@@ -1,3 +1,10 @@
+## Paired candidate preparation r3 · 2026-12-07
+
+- Hardened the Owner moderation API by replacing the action-derived SQL column with two static parameterized statements for suspension and mute. ServerChecks now rejects interpolated SQL command text anywhere under `src/AstatRadon.Server`.
+- ServerChecks passed, the full Release solution build completed with 0 warnings and 0 errors, and `git diff --check` passed.
+- Desktop remains the unchanged r2 portable candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261207-r2-win-x64.zip` (149,549,406 bytes; SHA-256 `96054702F1F4E5FFECD4538A4E363DDBDCE536CECBC22214479BB2B0AB9B2B27`). Website candidate r3: `artifacts/candidates/AstatRadon-Website-0.5.0-overhaul-20261207-r3-candidate.zip` (148,846,194 bytes; SHA-256 `5B43FA44706CB861BC4E751A44498CEB726B2A5F62CA9130A2D1D360C1A0BDE1`). Server preparation r3: `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261207-r3-preparation.zip` (208,799,837 bytes; SHA-256 `E523BA754D8ADE52E7A165A9ACE227A6CA8A1C5593E4AF8B3550356F98492375`). It binds the Desktop and Website manifests, verifies 396 API and 72 Website files plus notices for 9 API dependencies, declares `secretsIncluded=false`, and contains no PDB files. API DLL SHA-256: `A9C94A355AD9CAFB6C66DDC97815B9D5580DC214CF187DC5896C094B4DFAC177`.
+- The bundle preparation verifier passed for Desktop, all 12 Website chunks, and each server payload hash. Production remains unchanged: publishing is still gated by storage capacity, live release-catalog reconciliation, and deferred visual/owner acceptance. No production service or user data was changed.
+
 ## Paired candidate preparation r43-current-20261206 · 2026-12-06
 
 - Built Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-r43-current-20261206-candidate.zip` (148,557,194 bytes; SHA-256 `E7FAF78D7CCE3342D2F3A81DFA28868038CD1E625352B474F171AFAAB90F9EAA`) from the maintained current Website source. Its release manifest names the support-priority-r1 Desktop archive and all 12 download chunks reconstruct that exact 149,063,069-byte archive (SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`).

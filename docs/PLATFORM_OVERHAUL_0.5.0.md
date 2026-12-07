@@ -1,3 +1,10 @@
+# API SQL command hardening and paired r3 candidate · 2026-12-07
+
+- Replaced the moderation action's interpolated SQL column with separate fixed SQL statements and bound parameters. Added a ServerChecks source guard against interpolated SQL command text across API source.
+- ServerChecks passed, the full Release solution build completed with 0 warnings and 0 errors, and `git diff --check` passed. Release bundle verification passed for Desktop, all 12 Website chunks, and 396 API + 72 Website server payload files with 9 API dependency notices; no secrets or PDBs were packaged.
+- Refreshed the paired Website and Linux server preparation artifacts; exact sizes, hashes, and the unchanged Desktop r2 hash are recorded at the top of `docs/PRODUCTION_RELEASE_0.5.0.md`.
+- No production changes were made. Public release metadata/catalog reconciliation, VPS capacity, Desktop visual review, independent MFA key recovery, TPM-backed runtime checks, and owner release acceptance remain open. Screen use remains paused at the user's request.
+
 # Portable Desktop candidate support-priority-r1 · 2026-12-06
 
 - Собран self-contained Windows x64 Desktop-кандидат 0.5.0: `artifacts/AstatRadon-0.5.0-support-priority-r1-win-x64.zip`, 149,063,069 байт, SHA-256 `8AE79A53F7D428A8F813E2FB7BB20AECCCD6AB382B3C88868BBE2140B17423AE`.

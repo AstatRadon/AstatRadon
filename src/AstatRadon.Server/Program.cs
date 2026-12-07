@@ -2068,13 +2068,21 @@ app.MapPost("/account/admin/moderation", async (HttpContext ctx, ModerationReque
             """, connection, transaction);
         Add(command, targetId); await command.ExecuteNonQueryAsync(ct);
     }
-    else if (action is "suspend" or "mute")
+    else if (action == "suspend")
     {
-        var column = action == "suspend" ? "suspended_until" : "muted_until";
-        await using var command = new NpgsqlCommand($"""
-            INSERT INTO astatradon.moderation_state(account,{column})
+        await using var command = new NpgsqlCommand("""
+            INSERT INTO astatradon.moderation_state(account,suspended_until)
             VALUES ($1,now()+($2 * interval '1 minute'))
-            ON CONFLICT(account) DO UPDATE SET {column}=EXCLUDED.{column}
+            ON CONFLICT(account) DO UPDATE SET suspended_until=EXCLUDED.suspended_until
+            """, connection, transaction);
+        Add(command, targetId, request.DurationMinutes!.Value); await command.ExecuteNonQueryAsync(ct);
+    }
+    else if (action == "mute")
+    {
+        await using var command = new NpgsqlCommand("""
+            INSERT INTO astatradon.moderation_state(account,muted_until)
+            VALUES ($1,now()+($2 * interval '1 minute'))
+            ON CONFLICT(account) DO UPDATE SET muted_until=EXCLUDED.muted_until
             """, connection, transaction);
         Add(command, targetId, request.DurationMinutes!.Value); await command.ExecuteNonQueryAsync(ct);
     }
