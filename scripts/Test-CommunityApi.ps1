@@ -1188,6 +1188,14 @@ $probe$;
     };Write-Output 'PASS seasonal and per-direction XP leaderboards'
     $badRankFilter=Invoke-WebRequest ($base+'rank/leaderboard?period=weekly&direction=admin') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
     Assert-Status $badRankFilter 400 'Invalid leaderboard filter rejected'
+    foreach($attack in @(
+        @{period="overall' OR TRUE --";direction='overall';name='SQL-like leaderboard period'},
+        @{period='overall';direction="community' OR TRUE --";name='SQL-like leaderboard direction'}
+    )){
+        $periodValue=[uri]::EscapeDataString($attack.period);$directionValue=[uri]::EscapeDataString($attack.direction)
+        $attackResponse=Invoke-WebRequest ($base+'rank/leaderboard?period='+$periodValue+'&direction='+$directionValue) -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+        Assert-Status $attackResponse 400 "$($attack.name) rejected"
+    }
     $publicProfile=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
     if($publicProfile.xp -ne 1800 -or $publicProfile.level -ne 10 -or $publicProfile.rank -ne 'Operator' -or @($publicProfile.achievements).Count -ne @($finalProgress.achievements).Count -or $publicProfile.PSObject.Properties.Name -contains 'email'){throw 'Public profile did not expose only the configured public progression.'};Write-Output 'PASS public profile nonlinear progression and email privacy'
     $tinyPng='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABHNCSVQICAgIfAhkiAAAAAtJREFUCJljYAACAAAFAAFiVTKIAAAAAElFTkSuQmCC'

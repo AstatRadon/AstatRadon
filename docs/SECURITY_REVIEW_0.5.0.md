@@ -1,5 +1,10 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-07 · Rank filter injection regression
+
+- Extended the isolated Community API/PostgreSQL suite with SQL-like `period` and `direction` inputs for `/rank/leaderboard`; both are rejected with HTTP 400. Existing overall, seasonal, and per-direction XP assertions passed in the same run.
+- The complete suite exited 0 against a fresh loopback-only PostgreSQL 16 clone. The test API exited and clone was stopped; production and the source test cluster were not used.
+
 ## 2026-12-07 · Packaged public-copy coverage
 
 - Extended the development/recovery disclosure regression to scan Startup sources in addition to the Website and Desktop sources.
