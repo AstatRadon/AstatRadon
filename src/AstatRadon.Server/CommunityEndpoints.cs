@@ -258,8 +258,8 @@ internal static class CommunityEndpoints
                     await using var conflict=db.CreateCommand("SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM astatradon.releases WHERE id=$2 AND withdrawn_at IS NULL) THEN 'missing' WHEN EXISTS(SELECT 1 FROM astatradon.releases WHERE version=$1 AND id<>$2) THEN 'conflict' ELSE 'missing' END");conflict.Parameters.AddWithValue(request.Version!.Trim());conflict.Parameters.AddWithValue(id);
                     return (string)(await conflict.ExecuteScalarAsync(ct))! == "conflict" ? Results.Conflict(new{message="Эта версия уже используется другим релизом."}) : Results.NotFound();
                 }
-                await using var audit=new NpgsqlCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,$2,'release.updated',$3)",connection,transaction);
-                audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"release:{id}");audit.Parameters.AddWithValue($"Обновлена опубликованная версия {version} · {request.Title!.Trim()}");await audit.ExecuteNonQueryAsync(ct);await transaction.CommitAsync(ct);return Results.NoContent();
+                await using var audit=new NpgsqlCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,'release.updated',$2)",connection,transaction);
+                audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"release:{id} · Обновлена опубликованная версия {version} · {request.Title!.Trim()}");await audit.ExecuteNonQueryAsync(ct);await transaction.CommitAsync(ct);return Results.NoContent();
             }
             catch(PostgresException ex) when(ex.SqlState==PostgresErrorCodes.UniqueViolation)
             {

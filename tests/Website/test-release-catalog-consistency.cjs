@@ -13,6 +13,7 @@ assert.match(controlHtml, /<form id="release-form"[^>]*>[\s\S]*?<input name="id"
 assert.match(controlScript, /api\(id\?`\/account\/admin\/releases\/\$\{encodeURIComponent\(id\)\}`:'\/account\/admin\/releases',{method:id\?'PUT':'POST'/, 'release editor must update the selected row and keep create behavior');
 assert.match(controlScript, /edit\.disabled=!!r\.withdrawnAt/, 'withdrawn releases must not offer active edit controls');
 assert.match(serverEndpoints, /MapPut\("\/account\/admin\/releases\/{id:long}"[\s\S]*?IsOwner\([\s\S]*?release\.updated[\s\S]*?Results\.Conflict/, 'release edits must be Owner-only, audited, and reject version conflicts');
+assert.match(serverEndpoints, /INSERT INTO astatradon\.admin_audit\(actor,target,action,reason\) VALUES\(\$1,NULL,'release\.updated',\$2\)[\s\S]*release:\{id\}/, 'release audit must store the release identifier in its reason while leaving the UUID target null');
 assert.match(html, /id="catalog-status"[^>]*role="status"[^>]*aria-live="polite"/, 'catalog comparison must be announced accessibly');
 const homepageClient = fs.readFileSync(path.join(root, 'site.js'), 'utf8');
 const homepageHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');

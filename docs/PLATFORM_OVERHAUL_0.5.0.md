@@ -7,7 +7,8 @@
 # Owner release metadata editing · 2026-12-07
 
 - Added the audited Owner API update route and Control Center edit/cancel flow for existing releases. Duplicate versions conflict; missing or withdrawn releases return not found. Canonical Control Center HTML and JavaScript now sync into the API wwwroot during builds.
-- Build, ServerChecks, Desktop Smoke, all 24 Website regression scripts, compressed-asset verification, and cross-archive release bundle checks passed.
+- Schema review caught and corrected the UUID foreign key requirement for `admin_audit.target`: release events now keep that target null and record the release ID in the reason, consistent with the existing audit model. The first server prep r1 was invalidated before publication; corrected server prep r2 passes archive verification.
+- Build, ServerChecks, Desktop Smoke, all 24 Website regression scripts, PowerShell test-harness syntax parsing, compressed-asset verification, and cross-archive release bundle checks passed. The Owner PostgreSQL integration case itself remains unrun because this checkout has no local isolated PostgreSQL service or credentials file.
 - Remaining for this change: run Owner CRUD/duplicate-version assertions against an isolated PostgreSQL test cluster (the current checkout has no local test service/credentials), then publish the API and compatible Control Center assets together only after the release gates are satisfied. GUI verification remains paused until the user returns.
 
 # Production API SQL hardening deployment · 2026-12-07
