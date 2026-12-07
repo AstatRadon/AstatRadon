@@ -1,3 +1,9 @@
+# API leaderboard SQL hardening · 2026-12-07
+
+- Removed the interpolated XP-source predicate from the authenticated Rank leaderboard; period and direction are now bound parameters in a static SQL statement. Expanded the SQL source guard to catch interpolation through an `sql` variable.
+- ServerChecks and Release build passed. Full Community API/PostgreSQL integration passed against an isolated copy of the PostgreSQL 16 test cluster, including all seasonal and per-direction leaderboard cases. The clone and test API were stopped; no production or original test database was used.
+- Linux x64 API was republished; server preparation r4 (208,800,710 bytes, SHA-256 `AEF8287DF1BE36D318F8571427CD2F518484DE070079A4EC29526B6828B13FA2`) binds it to unchanged Desktop r2 and Website r3 packages. Package verification passed. Exact DLL hash and remaining production/GUI acceptance gates are recorded at the top of `docs/PRODUCTION_RELEASE_0.5.0.md`; GUI access is paused at the user's request.
+
 # API SQL command hardening and paired r3 candidate · 2026-12-07
 
 - Replaced the moderation action's interpolated SQL column with separate fixed SQL statements and bound parameters. Added a ServerChecks source guard against interpolated SQL command text across API source.

@@ -832,17 +832,18 @@ internal static class CommunityEndpoints
             {
                 await using var cmd=db.CreateCommand("SELECT a.name,a.public_id,a.xp FROM astatradon.accounts a LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE a.confirmed AND a.deleted_at IS NULL AND COALESCE((p.visibility->>'achievements')::boolean,true) ORDER BY a.xp DESC,a.created_at ASC LIMIT 25");await using var rd=await cmd.ExecuteReaderAsync(ct);var place=0;while(await rd.ReadAsync(ct)){var xp=rd.GetInt64(2);var level=AstatRankProgression.LevelForXp(xp);rows.Add(new{place=++place,username=rd.GetString(0),astatId=rd.GetInt64(1),xp,level,rank=AstatRankProgression.RankForLevel(level)});}return Results.Ok(rows);
             }
-            var sourcePredicate=direction switch{"academy"=>"x.source='academy_course'","ctf"=>"left(x.source,4)='ctf_'","community"=>"x.source='forum_helpful'",_=>"TRUE"};
-            var sql=$"""
+            const string sql="""
                 SELECT a.name,a.public_id,COALESCE(SUM(x.amount),0)::bigint
                 FROM astatradon.accounts a
                 LEFT JOIN astatradon.profiles p ON p.account=a.id
-                JOIN astatradon.xp_events x ON x.account=a.id AND ({sourcePredicate})
-                    AND (@period='overall' OR x.created_at >= (date_trunc('quarter',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'))
+                JOIN astatradon.xp_events x ON x.account=a.id
+                    AND ($2='overall' OR ($2='academy' AND x.source='academy_course') OR
+                         ($2='ctf' AND left(x.source,4)='ctf_') OR ($2='community' AND x.source='forum_helpful'))
+                    AND ($1='overall' OR x.created_at >= (date_trunc('quarter',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'))
                 WHERE a.confirmed AND a.deleted_at IS NULL AND COALESCE((p.visibility->>'achievements')::boolean,true)
                 GROUP BY a.id,a.name,a.public_id,a.created_at ORDER BY SUM(x.amount) DESC,a.created_at ASC LIMIT 25
                 """;
-            await using(var cmd=db.CreateCommand(sql)){cmd.Parameters.AddWithValue("period",period);await using var rd=await cmd.ExecuteReaderAsync(ct);var place=0;while(await rd.ReadAsync(ct)){var xp=rd.GetInt64(2);var level=AstatRankProgression.LevelForXp(xp);rows.Add(new{place=++place,username=rd.GetString(0),astatId=rd.GetInt64(1),xp,level,rank=AstatRankProgression.RankForLevel(level)});}}
+            await using(var cmd=db.CreateCommand(sql)){cmd.Parameters.AddWithValue(period);cmd.Parameters.AddWithValue(direction);await using var rd=await cmd.ExecuteReaderAsync(ct);var place=0;while(await rd.ReadAsync(ct)){var xp=rd.GetInt64(2);var level=AstatRankProgression.LevelForXp(xp);rows.Add(new{place=++place,username=rd.GetString(0),astatId=rd.GetInt64(1),xp,level,rank=AstatRankProgression.RankForLevel(level)});}}
             return Results.Ok(rows);
         });
         app.MapPost("/academy/ctf/submit",async(HttpContext ctx,CtfSubmissionRequest request,CancellationToken ct)=>

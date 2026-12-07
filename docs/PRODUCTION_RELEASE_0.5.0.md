@@ -1,3 +1,11 @@
+## Paired candidate preparation r4 · 2026-12-07
+
+- Extended SQL hardening to the authenticated Rank leaderboard: removed the interpolated source predicate and replaced it with a static query bound to validated period and direction values. The ServerChecks guard now also catches interpolated SQL first assigned to an `sql` variable.
+- ServerChecks and the full Release solution build passed with 0 warnings and 0 errors. The complete Community API/PostgreSQL suite passed on a fresh isolated copy of the PostgreSQL 16 test cluster; its seasonal and per-direction XP leaderboard cases passed. The test API exited and the isolated clone was stopped; the source test cluster and production were not used or changed.
+- API Linux x64 build: `artifacts/api-overhaul-20261207-r4/AstatRadon.Server.dll` SHA-256 `2D8DBC7E0B3CA2FD71B6BFF57E4EBFEC7A5CF939623A2F4D1A57086AD4D0C6B5`.
+- Server preparation r4: `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261207-r4-preparation.zip` (208,800,710 bytes; SHA-256 `AEF8287DF1BE36D318F8571427CD2F518484DE070079A4EC29526B6828B13FA2`). It binds the unchanged Desktop r2 and Website r3 candidates to the rebuilt API; package verification passed for all 396 API and 72 Website files, 9 API NuGet dependencies and 11 notice/license files, with no secrets or PDBs.
+- Production remains unchanged; capacity, public release-catalog reconciliation, visual review, independent MFA key recovery, TPM-backed runtime checks, and owner release acceptance remain open.
+
 ## Paired candidate preparation r3 · 2026-12-07
 
 - Hardened the Owner moderation API by replacing the action-derived SQL column with two static parameterized statements for suspension and mute. ServerChecks now rejects interpolated SQL command text anywhere under `src/AstatRadon.Server`.

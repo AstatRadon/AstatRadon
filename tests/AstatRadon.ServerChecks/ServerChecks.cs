@@ -25,10 +25,13 @@ internal static class ServerChecks
         var serverSource = Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory);
         var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
         var interpolatedSql = sqlSourceFiles.FirstOrDefault(path =>
-            System.Text.RegularExpressions.Regex.IsMatch(
-                File.ReadAllText(path),
-                @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$",
-                System.Text.RegularExpressions.RegexOptions.CultureInvariant));
+        {
+            var source = File.ReadAllText(path);
+            return System.Text.RegularExpressions.Regex.IsMatch(
+                source,
+                @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$|\b(?:var|string)\s+sql\s*=\s*\$",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        });
         if (interpolatedSql is not null)
             throw new InvalidOperationException($"Interpolated SQL command text is not allowed: {Path.GetFileName(interpolatedSql)}");
         Console.WriteLine("PASS API SQL command text uses static statements and bound parameters");
