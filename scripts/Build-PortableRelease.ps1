@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[ValidatePattern('^[A-Za-z0-9-]+$')][string]$LauncherVersion='',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='')
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[AllowEmptyString()][ValidatePattern('^$|^[A-Za-z0-9-]+$')][string]$LauncherVersion='',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $startupRoot=Join-Path $root 'artifacts/startup'
@@ -30,6 +30,10 @@ Get-ChildItem -LiteralPath $launcher -File | Where-Object Extension -ne '.pdb' |
 # Portable clients do not need diagnostic symbols. Keep them in the source/build
 # directories for local debugging, but do not distribute them in either component.
 Get-ChildItem -LiteralPath $package -File -Recurse -Filter '*.pdb' | Remove-Item -Force
+& (Join-Path $PSScriptRoot 'Collect-ThirdPartyNotices.ps1') `
+    -AssetsFile (Join-Path $root 'src/AstatRadon.Desktop/obj/project.assets.json') `
+    -OutputDirectory $package
+if(!$?){throw 'Third-party license and notice collection failed.'}
 $manifest=foreach($part in 'desktop') {
     $base=Join-Path $package "artifacts/owner-profile/$part"
     foreach($file in Get-ChildItem -LiteralPath $base -File -Recurse) {
@@ -67,6 +71,8 @@ Windows 10 version 1809 or later, x64. The .NET runtime is included in this pack
 без подключённого поставщика явно обозначены в каталоге.
 
 Чтобы обновиться, распакуйте новый архив в отдельную папку и запустите AstatRadon.exe.
+
+Сведения о сторонних компонентах и включённые уведомления об их лицензиях находятся в THIRD-PARTY-NOTICES.txt и папке licenses.
 "@ | Set-Content -LiteralPath (Join-Path $package 'README-START.txt') -Encoding utf8
 $artifactsRoot=(Resolve-Path -LiteralPath (Join-Path $root 'artifacts')).Path
 $archive=if([string]::IsNullOrWhiteSpace($OutputArchive)){Join-Path $artifactsRoot "AstatRadon-$Version-win-x64.zip"}elseif([IO.Path]::IsPathRooted($OutputArchive)){[IO.Path]::GetFullPath($OutputArchive)}else{[IO.Path]::GetFullPath((Join-Path $root $OutputArchive))}

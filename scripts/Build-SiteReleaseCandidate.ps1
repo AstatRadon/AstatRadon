@@ -36,7 +36,7 @@ $hash=(Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInv
 $parts=[System.Collections.Generic.List[string]]::new()
 $input=[IO.File]::OpenRead($archivePath)
 try{$i=0;while($input.Position -lt $input.Length){$name="part-$i.bin";$parts.Add($name);$output=[IO.File]::Create((Join-Path $download $name));try{$buffer=New-Object byte[] 1048576;$remaining=[Math]::Min([long]$ChunkSize,$input.Length-$input.Position);while($remaining -gt 0){$read=$input.Read($buffer,0,[int][Math]::Min($buffer.Length,$remaining));if($read -le 0){throw 'Archive ended unexpectedly.'};$output.Write($buffer,0,$read);$remaining-=$read}}finally{$output.Dispose()};$i++}}finally{$input.Dispose()}
-$manifest=[ordered]@{version=$Version;channel='Beta';name=$file.Name;size=$file.Length;sha256=$hash;parts=$parts}|ConvertTo-Json -Depth 4
+$manifest=[ordered]@{version=$Version;channel='Beta';name="AstatRadon-$Version-Beta-win-x64.zip";size=$file.Length;sha256=$hash;parts=$parts}|ConvertTo-Json -Depth 4
 Set-Content -LiteralPath (Join-Path $download 'release.json') -Value $manifest -Encoding utf8
 $candidateArchive=Join-Path $candidateParent "AstatRadon-Website-$Version$candidateSuffix-candidate.zip"
 Compress-Archive -Path (Join-Path $candidateFull '*') -DestinationPath $candidateArchive -CompressionLevel Optimal -Force

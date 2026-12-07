@@ -346,3 +346,13 @@ The live Workspace login and logout flow was manually verified with the user-pro
 - Recomputed SHA-256 for every file inside the server-preparation archive against its embedded release manifest: all 468 API and Website files matched; no missing entries.
 - Recomputed every Desktop payload file in the portable ZIP against its internal startup manifest: all 543 entries matched; no PDB files.
 - Node.js syntax checks passed for all 23 Website JavaScript files. The 24 Website behavior/regression scripts also passed after the public changelog cleanup.
+
+## Candidate bundle r2 · 2026-12-07
+
+- Portable packaging now includes a generated `THIRD-PARTY-NOTICES.txt`, NuGet license metadata, and the declared license/notice files. The collector packages notices for all 37 Desktop NuGet dependencies; it fails closed if a dependency declares a license file that is missing. The portable README points to the notices. The package contains 40 license/notice files.
+- Fixed the portable release builder's optional launcher auto-selection argument so an empty launcher version passes validation and selects the newest complete launcher.
+- Portable Windows x64 archive: `artifacts/AstatRadon-0.5.0-overhaul-20261207-r2-win-x64.zip` · 149,549,406 bytes · SHA-256 `96054702F1F4E5FFECD4538A4E363DDBDCE536CECBC22214479BB2B0AB9B2B27`.
+- Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-overhaul-20261207-r2-candidate.zip` · 148,846,194 bytes · SHA-256 `130AAD26D344123C51F925941BFA7A71B0C417E18834EA0AD43DE63FD85D85E5`. Its public manifest uses `AstatRadon-0.5.0-Beta-win-x64.zip`; all 12 chunks reconstruct the Desktop archive with matching size and SHA-256.
+- Linux x64 server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261207-r2-preparation.zip` · 208,706,108 bytes · SHA-256 `BB0228C19F3D7C15E0ECBCE899C717C108D86C2D68E47CEE24E2E6E4D41B2A61`. Its manifest covers 396 API and 72 Website files, binds the Desktop and Website archives, sets `secretsIncluded=false`, and contains no PDB files.
+- Added `tests/Test-ReleaseBundle.ps1` to verify the Desktop notices, exact Website chunk reconstruction, and every server archive file size/hash against its release manifest. It passed for r2. Website regressions 24/24, Desktop Smoke, ServerChecks, the full Release build (0 warnings/errors), third-party notice fixtures, startup-manifest fixtures, and JavaScript syntax checks (23/23) passed.
+- These are local candidates only. Production remains unchanged; the previously recorded VPS free-space limit does not fit the new 149,549,406-byte Desktop package, and visual acceptance is still waiting for the user to return.
