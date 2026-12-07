@@ -416,6 +416,12 @@ The live Workspace login and logout flow was manually verified with the user-pro
 - All 24 Website regression scripts passed. The change is deployed at `/srv/astatradon/releases/site-20261207-control-release-url-r1/root`; rollback is `/srv/astatradon/current.rollback-control-release-url-r1` → the previous `site-20261207-owner-release-edit-r1/root`. A root-only snapshot of the prior JS, gzip, and Brotli variants passed SHA-256 verification before the atomic switch.
 - Live `/`, `/control/`, `/api/health`, `/api/releases`, and `/download/release.json` checks returned HTTP 200; API health remains `ready`, served Control Center JavaScript matches the candidate hash, and HSTS/CSP remain enabled. API binaries, PostgreSQL, account data, Nginx configuration, release catalog, and Desktop download assets did not change. Visual GUI acceptance is deferred while screen use is paused.
 
+## Intelligence map reference URL hardening · 2026-12-07
+
+- `11b04eb` changes the public map to parse reference URLs from RDAP/threat feeds and allow only HTTPS destinations with hostnames and no user credentials or control/whitespace characters. Unsafe references do not become clickable links or map records. The Intelligence Map now requests a cache-versioned script.
+- All 24 Website regression scripts and JavaScript syntax validation passed. Published Website root: `/srv/astatradon/releases/site-20261207-intel-safe-ref-r1/root`; rollback link: `/srv/astatradon/current.rollback-intel-safe-references-r1`. A root-only backup of the preceding HTML and script passed its SHA-256 manifest before publication.
+- Live Intelligence Map HTML and script returned HTTP 200 with exact source SHA-256 matches; API health remains `ready` and security headers remain present. API, database, account data, Nginx configuration, release catalog, and Desktop packages were unchanged. Visual acceptance remains pending.
+
 ## Owner release editor candidate · 2026-12-07
 
 - Added Owner-only release metadata updates with atomic audit logging, duplicate-version conflict handling, and Control Center edit/cancel controls. The canonical Control Center HTML now synchronizes to API `wwwroot` during builds. The API Release build completed with 0 warnings/errors, all 24 Website regression scripts passed, ServerChecks and Desktop Smoke passed, and generated gzip/Brotli Control Center files match their source.

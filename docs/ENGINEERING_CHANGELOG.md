@@ -1620,3 +1620,8 @@
 - The Owner release editor now validates stored download URLs before setting a link destination. Same-origin `/download/` paths and HTTPS URLs without embedded credentials are accepted. Invalid schemes, credentialed URLs, and path traversal render as disabled text.
 - Added executable regression checks for allowed and rejected URL classes. All 24 Website test scripts passed. Source and API-served copies plus gzip/Brotli variants are synchronized.
 - Published Website-only immutable root `site-20261207-control-release-url-r1` with a verified root-only backup and rollback target. Live route, API health/catalog, manifest, served JavaScript hash, Nginx syntax, and security headers passed. No API binary, database, account data, Nginx configuration, or release package changed. GitHub commit: `9b6219b`.
+## Intelligence map reference URL hardening · 2026-12-07
+
+- Validated third-party RDAP and threat-feed reference URLs with the browser URL parser before storing them as map destinations. HTTPS, a hostname, and absence of embedded credentials/control/whitespace are required; invalid records are skipped. Advanced the script cache key.
+- Added behavioral regression cases for invalid schemes, protocol-relative URLs, credential-based host masking, whitespace, and valid HTTPS. All 24 Website regression scripts and the JavaScript syntax check passed.
+- Published Website-only immutable root `site-20261207-intel-safe-ref-r1` with a SHA-256 verified prior-file backup and rollback target. Live map HTML/JS, API health, and security headers passed. GitHub commit: `11b04eb`.

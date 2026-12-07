@@ -1,3 +1,11 @@
+# Intelligence map reference URL hardening · 2026-12-07
+
+- Active immutable Website root: `/srv/astatradon/releases/site-20261207-intel-safe-ref-r1/root`; active API remains `/opt/astatradon/releases/api-20261207-owner-release-edit-r1` (`ready`, build hash `113C46ED3BF2D04777F744A966CB61B0303BB8584E03A8B3D58F5C5173B2C07E`). Rollback: `/srv/astatradon/current.rollback-intel-safe-references-r1` → `/srv/astatradon/releases/site-20261207-control-release-url-r1/root`.
+- The Intelligence Map now parses public RDAP/threat-feed reference URLs and accepts only HTTPS URLs with a hostname and no embedded credentials or control/whitespace characters. Invalid map references are omitted; the map script cache key was advanced.
+- Root-only snapshot `/srv/astatradon/backups/intel-safe-references-20261207-r1` captured the previous map HTML and script and passed SHA-256 verification. The immutable release was hard-link cloned and only those two files replaced; `nginx -t` passed before and after the atomic switch.
+- All 24 Website regression scripts and the map JavaScript syntax check passed. Live `/intelligence/` HTML and the cache-versioned script returned HTTP 200 with SHA-256 matching local source. API health remains `ready`; homepage security headers remain enabled. API binaries, PostgreSQL, account data, Nginx config, release catalog, and Desktop downloads were unchanged.
+- GUI review remains deferred while the user has asked not to use the screen. GitHub commit: `11b04eb`.
+
 # Control Center release URL hardening · 2026-12-07
 
 - Active immutable Website root: `/srv/astatradon/releases/site-20261207-control-release-url-r1/root`; active API remains `/opt/astatradon/releases/api-20261207-owner-release-edit-r1` (health reports `ready`, build hash `113C46ED3BF2D04777F744A966CB61B0303BB8584E03A8B3D58F5C5173B2C07E`). Rollback: `/srv/astatradon/current.rollback-control-release-url-r1` → `/srv/astatradon/releases/site-20261207-owner-release-edit-r1/root`.
