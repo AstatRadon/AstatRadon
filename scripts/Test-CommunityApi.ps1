@@ -611,6 +611,9 @@ $probe$;
     $sessionsResponse=Invoke-WebRequest ($base+'account/sessions') -SkipCertificateCheck -Headers $headers
     Assert-Status $sessionsResponse 200 'Authenticated account session list is available'
     if([string]$sessionsResponse.Headers['Cache-Control'] -ne 'no-store'){throw 'Private session inventory responses must disable caching.'}
+    $supportResponse=Invoke-WebRequest ($base+'support/tickets') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $supportResponse 200 'Authenticated support ticket list is available'
+    if([string]$supportResponse.Headers['Cache-Control'] -ne 'no-store'){throw 'Authenticated support responses must disable caching.'}
     if($memberProfile.capabilities.canModerateCommunity -or $memberProfile.capabilities.canManageRoles -or $memberProfile.capabilities.isOwner){throw 'Member profile exposed administrative capabilities.'}
     Invoke-Sql "UPDATE astatradon.accounts SET role='Moderator' WHERE id='$fixtureId'"
     $moderatorProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers

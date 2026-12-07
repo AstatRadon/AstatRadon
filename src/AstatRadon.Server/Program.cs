@@ -602,7 +602,10 @@ if (args.Contains("--migrate"))
 app.UseForwardedHeaders();
 app.Use(async (ctx, next) =>
 {
-    if (ctx.Request.Path.StartsWithSegments("/account", StringComparison.OrdinalIgnoreCase) ||
+    var hasBearerToken = ctx.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
+    var hasSessionCookie = ctx.Request.Cookies.ContainsKey("access_token") || ctx.Request.Cookies.ContainsKey("refresh_token");
+    if (hasBearerToken || hasSessionCookie ||
+        ctx.Request.Path.StartsWithSegments("/account", StringComparison.OrdinalIgnoreCase) ||
         ctx.Request.Path.StartsWithSegments("/auth", StringComparison.OrdinalIgnoreCase))
         ctx.Response.Headers.CacheControl = "no-store";
     ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
