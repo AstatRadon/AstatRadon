@@ -1,5 +1,10 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-07 · Production Owner route and Control Center checks
+
+- After the tested Owner release-edit API/UI delta was deployed, an unauthenticated PUT to `/api/account/admin/releases/1` returned HTTP 401. The deployed Control Center JavaScript hash matched the candidate, and the static page response retained HSTS, CSP, `nosniff`, frame denial, and `no-referrer` headers.
+- API health returned `ready` with build hash `113C46ED3BF2D04777F744A966CB61B0303BB8584E03A8B3D58F5C5173B2C07E`. The database schema and account data were not modified by the deployment. This verifies anonymous denial and response headers for this route/page, not every authenticated owner/role boundary or a full penetration test.
+
 ## 2026-12-07 · Rank filter injection regression
 
 - Extended the isolated Community API/PostgreSQL suite with SQL-like `period` and `direction` inputs for `/rank/leaderboard`; both are rejected with HTTP 400. Existing overall, seasonal, and per-direction XP assertions passed in the same run.
