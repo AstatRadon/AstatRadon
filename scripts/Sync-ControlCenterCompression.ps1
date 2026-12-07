@@ -8,14 +8,6 @@ $wwwRoot=if([string]::IsNullOrWhiteSpace($WwwRoot)){
     [IO.Path]::GetFullPath($WwwRoot)
 }
 $controlRoot=[IO.Path]::GetFullPath((Join-Path $wwwRoot 'control'))
-$controlScript=[IO.Path]::GetFullPath((Join-Path $controlRoot 'control.js'))
-if(!$controlScript.StartsWith($controlRoot+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){
-    throw 'Refusing to compress a Control Center asset outside its wwwroot.'
-}
-if(!(Test-Path -LiteralPath $controlScript -PathType Leaf)){
-    throw "Control Center script is missing: $controlScript"
-}
-
 function Set-CompressedVariant([string]$SourcePath,[string]$Extension,[bool]$UseBrotli){
     $targetPath="$SourcePath.$Extension"
     $temporaryPath="$targetPath.$PID.tmp"
@@ -57,5 +49,14 @@ function Set-CompressedVariant([string]$SourcePath,[string]$Extension,[bool]$Use
     }
 }
 
-Set-CompressedVariant -SourcePath $controlScript -Extension 'gz' -UseBrotli $false
-Set-CompressedVariant -SourcePath $controlScript -Extension 'br' -UseBrotli $true
+foreach($assetName in @('control.js','index.html')){
+    $assetPath=[IO.Path]::GetFullPath((Join-Path $controlRoot $assetName))
+    if(!$assetPath.StartsWith($controlRoot+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){
+        throw "Refusing to compress a Control Center asset outside its wwwroot: $assetPath"
+    }
+    if(!(Test-Path -LiteralPath $assetPath -PathType Leaf)){
+        throw "Control Center asset is missing: $assetPath"
+    }
+    Set-CompressedVariant -SourcePath $assetPath -Extension 'gz' -UseBrotli $false
+    Set-CompressedVariant -SourcePath $assetPath -Extension 'br' -UseBrotli $true
+}

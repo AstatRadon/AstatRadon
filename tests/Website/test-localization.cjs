@@ -196,6 +196,11 @@ assert.deepEqual(zlib.gunzipSync(fs.readFileSync(path.join(apiRoot, 'control/con
   'gzip Control Center script must match the current API static asset');
 assert.deepEqual(zlib.brotliDecompressSync(fs.readFileSync(path.join(apiRoot, 'control/control.js.br'))), apiControl,
   'Brotli Control Center script must match the current API static asset');
+const apiControlPage = fs.readFileSync(path.join(apiRoot, 'control/index.html'));
+assert.deepEqual(zlib.gunzipSync(fs.readFileSync(path.join(apiRoot, 'control/index.html.gz'))), apiControlPage,
+  'gzip Control Center page must match the current API static asset');
+assert.deepEqual(zlib.brotliDecompressSync(fs.readFileSync(path.join(apiRoot, 'control/index.html.br'))), apiControlPage,
+  'Brotli Control Center page must match the current API static asset');
 const serverPrep = fs.readFileSync(path.resolve(__dirname, '../../scripts/Prepare-ServerRelease.ps1'), 'utf8');
 assert.match(serverPrep, /sites\/astatradon\/src/, 'server release preparation uses canonical Website assets');
 assert.match(serverPrep, /foreach\(\$relativePath in @\('control\/control\.js','control\/index\.html','workspace\/workspace\.js','workspace\/index\.html','localization\/ru-RU\.js'\)\)/,

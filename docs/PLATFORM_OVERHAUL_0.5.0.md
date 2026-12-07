@@ -1,3 +1,9 @@
+# Control Center compressed HTML consistency · 2026-12-07
+
+- Corrected the Control Center compression synchronizer to regenerate and verify both gzip and Brotli variants for `control/index.html` as well as `control/control.js`. Added decompression assertions so stale HTML variants fail Website regressions.
+- The targeted Website localization/asset test passed; the Release solution built with 0 warnings and 0 errors; ServerChecks and Desktop Smoke passed. GUI review remains deferred until the user returns.
+- Production has not yet been changed for this update. The existing public download manifest and Desktop package remain untouched.
+
 # Paired release candidates r3/r4/r5 · 2026-12-07
 
 - Rebuilt the portable Desktop package after centralizing the remaining Desktop brush colors and adding a regression guard; rebuilt the Website candidate with matching download chunks and prepared the paired server bundle against the current API r4.

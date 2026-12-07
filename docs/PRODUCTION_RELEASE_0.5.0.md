@@ -1,3 +1,8 @@
+# Control Center compressed HTML consistency · 2026-12-07
+
+- The compression generator now synchronizes and verifies gzip/Brotli variants for both Control Center JavaScript and HTML. Website regression checks decompress both HTML variants and compare them byte-for-byte with the canonical API-served page.
+- Targeted Website regression, Release solution build (0 warnings/errors), ServerChecks, and Desktop Smoke passed. Production has not yet been modified; public download catalog and Desktop package are unchanged.
+
 ## Paired candidate preparation r5 · 2026-12-07
 
 - Перенёс оставшиеся встроенные цвета Desktop в именованные токены без изменения значений и добавил Smoke guard против прямых цветовых литералов в `MainWindow` brushes.
