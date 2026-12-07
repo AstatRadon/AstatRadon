@@ -389,6 +389,23 @@ internal static class ServerChecks
             throw new InvalidOperationException($"Nexus reaction mutation without a database returned {reactionUnavailable.StatusCode}");
         Console.WriteLine("PASS Nexus reaction mutation fails closed when the database is unavailable");
 
+        foreach (var route in new (HttpMethod Method, string Path)[]
+        {
+            (HttpMethod.Get, "/community/blocks"),
+            (HttpMethod.Get, "/community/blocks/1"),
+            (HttpMethod.Post, "/community/blocks/1"),
+            (HttpMethod.Delete, "/community/blocks/1")
+        })
+        {
+            using var request = new HttpRequestMessage(route.Method, route.Path);
+            if (route.Method == HttpMethod.Post)
+                request.Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+            using var unavailable = await http.SendAsync(request);
+            if (unavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"Nexus block route {route.Method} {route.Path} without a database returned {unavailable.StatusCode}");
+        }
+        Console.WriteLine("PASS Nexus block routes fail closed when the database is unavailable");
+
         using var reopenUnavailable = await http.PostAsync("/support/tickets/1/reopen",
             new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
         if (reopenUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)

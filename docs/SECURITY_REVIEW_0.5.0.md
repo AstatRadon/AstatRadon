@@ -208,3 +208,8 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 - Full Community API/PostgreSQL integration was not rerun because this checkout has no `.tools/services` local test cluster. Production database was not used.
 - Production API/site were not contacted for deployment. This configuration review does not replace a full CSRF/CORS penetration test.
 
+# 2026-12-07 · Nexus account blocking
+
+- Added account-scoped block records with foreign keys, a composite primary key, self-block constraint, and reverse lookup index. All management endpoints require an authenticated account and return 503 when database access is unavailable.
+- Channel history and search suppress content when either participant has blocked the other. The target public ASTAT ID is resolved server-side; user input is not interpolated into SQL. Duplicate blocks are idempotent and self-blocking returns 400.
+- Added regression checks for authentication, fail-closed behavior, reciprocal filtering, search, and unblock restoration. This focused review does not replace a broader authorization, privacy, or penetration review.

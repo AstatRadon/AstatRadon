@@ -15,3 +15,5 @@
   outline: 2px solid #ff7849;
   outline-offset: 3px;
 }
+
+.blocked-user-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.blocked-user-row:last-child{border-bottom:0}.blocked-user-row button{flex:0 0 auto}@media(max-width:520px){.blocked-user-row{align-items:flex-start;flex-direction:column}}

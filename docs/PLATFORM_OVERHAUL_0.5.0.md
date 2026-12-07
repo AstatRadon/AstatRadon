@@ -1210,3 +1210,11 @@ The 787-entry ZIP `artifacts/AstatRadon-0.5.0-win-x64.zip` has SHA-256 `2498C6A0
 - API health is `ready` with build hash `80C3C7CAA9CCAAB7AE1AF5A5B85C3EBD8534E0CA86DB8083B40307959ED61A4F`; live Support HTML/JS match source. Static root diff contains only those two assets; download manifest/catalog is unchanged.
 - An initial activation self-rolled back after the new static root was unreadable to Nginx because its parent was mode `0700`. Corrected only the new release parent to `0755`, confirmed Nginx-user read access, and completed the paired switch. No data loss; post-switch health checks passed.
 - Native Desktop visual acceptance remains pending while screen use is paused; the public Desktop package catalog was not changed.
+
+# Nexus account blocking · 2026-12-07
+
+- Added authenticated per-account block management backed by `astatradon.chat_user_blocks`; block creation is idempotent, self-blocking is rejected, and unblocking is explicit. Nexus channel history and search now suppress messages in both directions for a blocked pair.
+- Added Russian-language block management to Workspace Identity, plus message-level block/unblock actions. Canonical Website assets and API-served Workspace copies are synchronized.
+- Added regression coverage for anonymous access, fail-closed database outages, self/duplicate handling, block-list/state, reciprocal channel and search filtering, unblock restoration, and responsive identity controls.
+- Release API build: 0 warnings, 0 errors. ServerChecks passed, including HTTP 503 for all four block routes without a database. All 25 Website checks passed. The isolated Community API/PostgreSQL suite produced 482 PASS assertions; the new block flow passed end-to-end. Five external DNS/RDAP checks degraded on provider HTTP 504 and were not treated as successful data lookups. Test fixture accounts were verified removed.
+- This is a source candidate only. Production Website/API and public release metadata were not changed. Visual acceptance, production capacity, full release gates, and final owner acceptance remain open.

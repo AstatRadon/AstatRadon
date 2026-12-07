@@ -93,6 +93,20 @@ function Test-PublicIntelEndpoint([string]$Route,[hashtable]$Body,[scriptblock]$
     }
     throw "$Name returned unexpected HTTP $($response.StatusCode)."
 }
+function Test-PublicIntelGetEndpoint([string]$Route,[scriptblock]$Validate,[string]$Name) {
+    $response=Invoke-WebRequest ($base+$Route) -SkipCertificateCheck -SkipHttpErrorCheck
+    if([int]$response.StatusCode -eq 200){
+        $payload=$response.Content|ConvertFrom-Json
+        if(-not (& $Validate $payload)){throw "$Name returned HTTP 200 but its response contract was invalid."}
+        Write-Output "PASS $Name"
+        return
+    }
+    if([int]$response.StatusCode -in @(429,502,503,504)){
+        Write-Warning "DEGRADED ${Name}: external provider returned HTTP $($response.StatusCode); endpoint reported provider unavailability without fabricated data."
+        return
+    }
+    throw "$Name returned unexpected HTTP $($response.StatusCode)."
+}
 function ConvertFrom-Base32([string]$Text) {
     $alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';$buffer=0;$bits=0;$bytes=[System.Collections.Generic.List[byte]]::new()
     for($i=0;$i -lt $Text.Length;$i++){$character=[string]$Text[$i];$value=$alphabet.IndexOf($character);if($value -lt 0){throw 'Invalid Base32 secret.'};$buffer=($buffer -shl 5) -bor $value;$bits+=5;if($bits -ge 8){$bits-=8;$bytes.Add([byte](($buffer -shr $bits) -band 255))}}
@@ -440,6 +454,10 @@ $probe$;
         @{method='Get';route='community/channels'},
         @{method='Get';route='community/channels/general/messages'},
         @{method='Get';route='community/channels/general/events'},
+        @{method='Get';route='community/blocks'},
+        @{method='Get';route='community/blocks/1'},
+        @{method='Post';route='community/blocks/1'},
+        @{method='Delete';route='community/blocks/1'},
         @{method='Post';route='community/channels/general/messages';body='{"body":"Authorization probe"}'},
         @{method='Put';route='community/messages/1';body='{"body":"Authorization probe"}'},
         @{method='Delete';route='community/messages/1'},
@@ -524,7 +542,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Community route $($declaration.Groups[1].Value) $($declaration.Groups[2].Value) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $communityProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($communityDeclarations.Count -ne 69){throw "Community endpoint inventory changed to $($communityDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($communityDeclarations.Count -ne 73){throw "Community endpoint inventory changed to $($communityDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
     Write-Output "PASS all $($communityDeclarations.Count) Community endpoints have exactly one explicit auth, private-account, admin, or public classification"
     $programProbes=[System.Collections.Generic.List[object]]::new()
     foreach($probe in $communityProbes){$programProbes.Add($probe)}
@@ -1018,6 +1036,35 @@ $probe$;
     if(!(@($globalSearch)|Where-Object {$_.id -eq $created.id -and $_.channel -eq 'general'})){throw 'Nexus all-channel search did not return the message channel.'}
     Write-Output 'PASS Nexus authorized-channel and all-channel search with source channel'
 
+    $otherAstatId=[long](Read-Sql "SELECT public_id FROM astatradon.accounts WHERE id='$otherFixtureId'")
+    $selfAstatId=[long](Read-Sql "SELECT public_id FROM astatradon.accounts WHERE id='$fixtureId'")
+    $otherMessageText='Nexus block visibility fixture '+$suffix
+    $otherMessage=Invoke-RestMethod ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body=$otherMessageText}|ConvertTo-Json -Compress)
+    if(!$otherMessage.id){throw 'Other-account Nexus block fixture returned no message id.'}
+    $blockSelf=Invoke-WebRequest ($base+"community/blocks/$selfAstatId") -Method Post -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $blockSelf 400 'Nexus user cannot block self'
+    $block=Invoke-WebRequest ($base+"community/blocks/$otherAstatId") -Method Post -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $block 204 'Nexus account block'
+    $duplicateBlock=Invoke-WebRequest ($base+"community/blocks/$otherAstatId") -Method Post -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $duplicateBlock 204 'Nexus duplicate block is idempotent'
+    $blockList=Invoke-RestMethod ($base+'community/blocks') -SkipCertificateCheck -Headers $headers
+    if(!(@($blockList)|Where-Object {$_.astatId -eq $otherAstatId -and $_.username -eq $otherUsername})){throw 'Nexus blocked-user list omitted the selected account.'}
+    $blockState=Invoke-RestMethod ($base+"community/blocks/$otherAstatId") -SkipCertificateCheck -Headers $headers
+    if(!$blockState.blocked){throw 'Nexus block status did not reflect the saved block.'}
+    $blockedHistory=Invoke-RestMethod ($base+'community/channels/general/messages?roleFilter=all') -SkipCertificateCheck -Headers $headers
+    if(@($blockedHistory|Where-Object {$_.id -eq $otherMessage.id}).Count){throw 'Blocked account messages remained visible to the blocker.'}
+    $blockedSearch=Invoke-RestMethod ($base+'community/search?q='+[uri]::EscapeDataString($otherMessageText)) -SkipCertificateCheck -Headers $headers
+    if(@($blockedSearch|Where-Object {$_.id -eq $otherMessage.id}).Count){throw 'Blocked account messages remained visible in Nexus search.'}
+    $reciprocalHistory=Invoke-RestMethod ($base+'community/channels/general/messages?roleFilter=all') -SkipCertificateCheck -Headers $otherHeaders
+    if(@($reciprocalHistory|Where-Object {$_.id -eq $created.id}).Count){throw 'A block did not hide the blocker messages from the blocked account.'}
+    $unblock=Invoke-WebRequest ($base+"community/blocks/$otherAstatId") -Method Delete -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $unblock 204 'Nexus account unblock'
+    $unblockedHistory=Invoke-RestMethod ($base+'community/channels/general/messages?roleFilter=all') -SkipCertificateCheck -Headers $headers
+    if(!(@($unblockedHistory|Where-Object {$_.id -eq $otherMessage.id}).Count)){throw 'Unblocking did not restore the other account messages.'}
+    $unblockedState=Invoke-RestMethod ($base+"community/blocks/$otherAstatId") -SkipCertificateCheck -Headers $headers
+    if($unblockedState.blocked){throw 'Nexus unblock did not clear the block status.'}
+    Write-Output 'PASS Nexus account block/unblock, self/duplicate handling, reciprocal message visibility, and search filtering'
+
     $report=Invoke-WebRequest ($base+'community/messages/'+$created.id+'/reports') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{reason='integration fixture'}|ConvertTo-Json)
     Assert-Status $report 202 'Nexus report submission'
     $staff=Invoke-WebRequest ($base+'community/channels/staff/messages') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
@@ -1302,12 +1349,10 @@ $probe$;
     if(@($ownerProfile.achievements).Count -lt 15 -or @($ownerProfile.featuredAchievements).Count -ne 2 -or @($ownerProfile.customLinks).Count -ne 2 -or $ownerProfile.courseCount -ne 2 -or $ownerProfile.ctfCount -ne 5){throw 'Profile owner could not review earned achievements, selected badges, hidden links, or progress.'};Write-Output 'PASS profile owner can edit private fields while public visibility is disabled'
     $privateRank=Invoke-RestMethod ($base+'rank/leaderboard') -SkipCertificateCheck -Headers $headers
     if(@($privateRank).username -contains $username){throw 'Private Rank entry was not removed from the leaderboard.'};Write-Output 'PASS private Rank leaderboard visibility'
-    $dnsPost=Invoke-RestMethod ($base+'intel/dns') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com';types='A,AAAA,CNAME,MX,NS,TXT'}|ConvertTo-Json)
-    if(@($dnsPost.records).Count -ne 6 -or @($dnsPost.records.type) -cnotcontains 'TXT' -or @($dnsPost.records.type) -cnotcontains 'MX'){throw 'DNS POST did not return all allowlisted record types.'};Write-Output 'PASS bounded DNS POST and six record types'
+    Test-PublicIntelEndpoint 'intel/dns' @{domain='example.com';types='A,AAAA,CNAME,MX,NS,TXT'} {param($payload) @($payload.records).Count -eq 6 -and @($payload.records.type) -ccontains 'TXT' -and @($payload.records.type) -ccontains 'MX'} 'bounded DNS POST and six record types'
     $dnsInvalid=Invoke-WebRequest ($base+'intel/dns') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{domain='example.com';types='A,CAA'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $dnsInvalid 400 'DNS record type allowlist'
-    $dnsLegacy=Invoke-RestMethod ($base+'intel/dns?domain=example.com&types=A,AAAA,CNAME') -SkipCertificateCheck
-    if(@($dnsLegacy.records).Count -ne 3){throw 'Legacy DNS GET compatibility route failed.'};Write-Output 'PASS legacy DNS GET compatibility'
+    Test-PublicIntelGetEndpoint 'intel/dns?domain=example.com&types=A,AAAA,CNAME' {param($payload) @($payload.records).Count -eq 3} 'legacy DNS GET compatibility'
     Test-PublicIntelEndpoint 'intel/ripe/ip' @{address='8.8.8.8'} {param($payload) $payload.state -eq 'ready' -and $payload.queriedIp} 'RIPE IP POST route'
     Test-PublicIntelEndpoint 'intel/ripe/asn' @{asn='AS15169'} {param($payload) $payload.state -eq 'ready' -and $payload.resource -eq 'AS15169'} 'RIPE ASN POST route'
     Test-PublicIntelEndpoint 'intel/rdap/domain' @{domain='example.com'} {param($payload) $payload.state -eq 'ready' -and $payload.domain -and $payload.PSObject.Properties.Name -cnotcontains 'entities' -and $payload.PSObject.Properties.Name -cnotcontains 'vcardArray'} 'IANA-bootstrap RDAP POST with contact redaction'
@@ -1385,6 +1430,6 @@ finally {
     if($oversizedHttpResponse){$oversizedHttpResponse.Dispose()};if($oversizedRequest){$oversizedRequest.Dispose()};if($oversizedClient){$oversizedClient.Dispose()}
     Stop-TestApi $api
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
-    try {if($releaseFixtureIds.Count){$ids=$releaseFixtureIds -join ',';$reasonFilters=($releaseFixtureIds|ForEach-Object {"reason LIKE 'release:$_%'"}) -join ' OR ';Invoke-Sql "DELETE FROM astatradon.admin_audit WHERE action='release.updated' AND ($reasonFilters); DELETE FROM astatradon.releases WHERE id IN ($ids)"};Invoke-Sql "DELETE FROM astatradon.professional_status_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR account_id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId'); DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR target IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author='$fixtureId'; DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId');"} catch {}
+    try {if($releaseFixtureIds.Count){$ids=$releaseFixtureIds -join ',';$reasonFilters=($releaseFixtureIds|ForEach-Object {"reason LIKE 'release:$_%'"}) -join ' OR ';Invoke-Sql "DELETE FROM astatradon.admin_audit WHERE action='release.updated' AND ($reasonFilters); DELETE FROM astatradon.releases WHERE id IN ($ids)"};Invoke-Sql "DELETE FROM astatradon.professional_status_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR account_id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId'); DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR target IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId');"} catch {}
     Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute,Env:AuthenticationRateLimit__RequestsPerMinute,Env:Security__TotpEncryptionKey -ErrorAction SilentlyContinue
 }

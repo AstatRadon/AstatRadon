@@ -418,6 +418,12 @@ if (args.Contains("--migrate"))
             emoji text NOT NULL CHECK (emoji IN ('👍','❤️','😂','🎉','👀','🙏')),
             created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(message,account,emoji));
         CREATE INDEX IF NOT EXISTS chat_message_reactions_message ON astatradon.chat_message_reactions(message);
+        CREATE TABLE IF NOT EXISTS astatradon.chat_user_blocks (
+            blocker uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            blocked uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            PRIMARY KEY(blocker,blocked), CHECK(blocker<>blocked));
+        CREATE INDEX IF NOT EXISTS chat_user_blocks_blocked ON astatradon.chat_user_blocks(blocked,blocker);
         CREATE TABLE IF NOT EXISTS astatradon.chat_reports (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, message bigint NOT NULL REFERENCES astatradon.chat_messages(id) ON DELETE CASCADE,
             reporter uuid NOT NULL REFERENCES astatradon.accounts(id), reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),

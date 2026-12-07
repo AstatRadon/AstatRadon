@@ -39,5 +39,6 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 ## Current checkpoint
 
 - Working branch: `codex/astatradon-investigations-layout-20261204`.
-- Latest pushed source checkpoint: `9898b9a` (`Disable caching on authenticated responses`).
+- Latest pushed source checkpoint before current changes: `7d2d538` (`Persist 0.5.0 overhaul checklist`). Current Nexus account-blocking changes are validated locally and awaiting a scoped commit/push.
+- Latest implementation: authenticated Nexus account block/unblock, reciprocal channel/search filtering, Identity block management, 482 isolated API/PostgreSQL PASS assertions, 25 Website checks, ServerChecks, and a zero-warning full Release solution build. External DNS/RDAP providers returned HTTP 504 during five integration probes.
 - The full 0.5.0 release is not accepted or published; the open gates above remain outstanding.

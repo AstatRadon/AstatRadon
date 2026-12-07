@@ -297,6 +297,48 @@ internal static class CommunityEndpoints
             while (await rd.ReadAsync(ct)) rows.Add(new { slug=rd.GetString(0), title=rd.GetString(1), postMode=rd.GetString(2) });
             return Results.Ok(rows);
         });
+        app.MapGet("/community/blocks", async (HttpContext ctx, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
+            await using var cmd = db.CreateCommand("SELECT a.public_id,a.name,b.created_at FROM astatradon.chat_user_blocks b JOIN astatradon.accounts a ON a.id=b.blocked WHERE b.blocker=$1 AND a.confirmed AND a.deleted_at IS NULL ORDER BY b.created_at DESC");
+            cmd.Parameters.AddWithValue(actor.Value.Id);
+            await using var rd = await cmd.ExecuteReaderAsync(ct); var rows = new List<object>();
+            while (await rd.ReadAsync(ct)) rows.Add(new { astatId=rd.GetInt64(0), username=rd.GetString(1), createdAt=rd.GetDateTime(2) });
+            return Results.Ok(rows);
+        });
+        app.MapGet("/community/blocks/{astatId:long}", async (HttpContext ctx, long astatId, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
+            await using var cmd = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b JOIN astatradon.accounts a ON a.id=b.blocked WHERE b.blocker=$1 AND a.public_id=$2 AND a.confirmed AND a.deleted_at IS NULL)");
+            cmd.Parameters.AddWithValue(actor.Value.Id); cmd.Parameters.AddWithValue(astatId);
+            return Results.Ok(new { blocked=(bool)(await cmd.ExecuteScalarAsync(ct) ?? false) });
+        });
+        app.MapPost("/community/blocks/{astatId:long}", async (HttpContext ctx, long astatId, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
+            await using var cmd = db.CreateCommand("INSERT INTO astatradon.chat_user_blocks(blocker,blocked) SELECT $1,a.id FROM astatradon.accounts a WHERE a.public_id=$2 AND a.confirmed AND a.deleted_at IS NULL AND a.id<>$1 ON CONFLICT(blocker,blocked) DO NOTHING RETURNING blocked");
+            cmd.Parameters.AddWithValue(actor.Value.Id); cmd.Parameters.AddWithValue(astatId);
+            var result = await cmd.ExecuteScalarAsync(ct);
+            if (result is null)
+            {
+                await using var target = db.CreateCommand("SELECT id FROM astatradon.accounts WHERE public_id=$1 AND confirmed AND deleted_at IS NULL"); target.Parameters.AddWithValue(astatId);
+                var targetId = await target.ExecuteScalarAsync(ct);
+                if (targetId is null) return Results.NotFound();
+                if ((Guid)targetId == actor.Value.Id) return Results.BadRequest(new { message="Нельзя заблокировать собственный аккаунт." });
+            }
+            return Results.NoContent();
+        });
+        app.MapDelete("/community/blocks/{astatId:long}", async (HttpContext ctx, long astatId, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
+            await using var cmd = db.CreateCommand("DELETE FROM astatradon.chat_user_blocks b USING astatradon.accounts a WHERE b.blocker=$1 AND b.blocked=a.id AND a.public_id=$2 RETURNING b.blocked");
+            cmd.Parameters.AddWithValue(actor.Value.Id); cmd.Parameters.AddWithValue(astatId);
+            return await cmd.ExecuteScalarAsync(ct) is null ? Results.NotFound() : Results.NoContent();
+        });
         app.MapGet("/community/channels/{channel}/messages", async (HttpContext ctx, string channel, long? before, string? roleFilter, CancellationToken ct) =>
         {
             if (db is null) return Results.StatusCode(503);
@@ -312,6 +354,7 @@ internal static class CommunityEndpoints
                 FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author
                 LEFT JOIN astatradon.profiles p ON p.account=a.id
                 WHERE m.channel=$1 AND m.deleted_at IS NULL AND ($2::bigint IS NULL OR m.id<$2)
+                  AND NOT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE (b.blocker=$3 AND b.blocked=m.author) OR (b.blocker=m.author AND b.blocked=$3))
                   AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($4::text[]))
                 ORDER BY m.created_at DESC,m.id DESC LIMIT 100
                 """);
@@ -456,7 +499,7 @@ internal static class CommunityEndpoints
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(q.Trim().Length is <2 or >100)return Results.BadRequest();
             var authorRoles=roleFilter switch { null or "all"=>Array.Empty<string>(),"Owner"=>new[]{"Owner"},"Admin"=>new[]{"Admin"},"Moderator"=>new[]{"Moderator"},"AdminModerator"=>new[]{"Admin","Moderator"},"AdminGroup"=>new[]{"Owner","Admin","Moderator"},"Analyst"=>new[]{"Analyst"},"Member"=>new[]{"Member"},_=>null };
             if(authorRoles is null)return Results.BadRequest();
-            await using var cmd=db.CreateCommand("SELECT m.id,m.reply_to,m.body,m.created_at,m.edited_at,m.pinned,a.name,a.public_id,a.role,(m.author=$5) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END,m.channel,a.professional_status,COALESCE((SELECT json_agg(json_build_object('emoji',r.emoji,'count',r.reaction_count,'reacted',r.reacted))::text FROM (SELECT emoji,count(*) AS reaction_count,bool_or(account=$5) AS reacted FROM astatradon.chat_message_reactions WHERE message=m.id GROUP BY emoji) r),'[]') FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author JOIN astatradon.chat_channels c ON c.slug=m.channel LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE m.deleted_at IS NULL AND m.body ILIKE '%'||$1||'%' AND ($2::text IS NULL OR m.channel=$2) AND array_position($3::text[],c.access_role) IS NOT NULL AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($4::text[])) ORDER BY m.pinned DESC,m.created_at DESC LIMIT 50");
+            await using var cmd=db.CreateCommand("SELECT m.id,m.reply_to,m.body,m.created_at,m.edited_at,m.pinned,a.name,a.public_id,a.role,(m.author=$5) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END,m.channel,a.professional_status,COALESCE((SELECT json_agg(json_build_object('emoji',r.emoji,'count',r.reaction_count,'reacted',r.reacted))::text FROM (SELECT emoji,count(*) AS reaction_count,bool_or(account=$5) AS reacted FROM astatradon.chat_message_reactions WHERE message=m.id GROUP BY emoji) r),'[]') FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author JOIN astatradon.chat_channels c ON c.slug=m.channel LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE m.deleted_at IS NULL AND m.body ILIKE '%'||$1||'%' AND ($2::text IS NULL OR m.channel=$2) AND array_position($3::text[],c.access_role) IS NOT NULL AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($4::text[])) AND NOT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE (b.blocker=$5 AND b.blocked=m.author) OR (b.blocker=m.author AND b.blocked=$5)) ORDER BY m.pinned DESC,m.created_at DESC LIMIT 50");
             var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);
             var actorRank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
             cmd.Parameters.AddWithValue(q.Trim());cmd.Parameters.AddWithValue((object?)channel??DBNull.Value);cmd.Parameters.AddWithValue(Roles.Where(r=>ChannelRoleRank(r)<=actorRank).ToArray());cmd.Parameters.AddWithValue(authorRoles);cmd.Parameters.AddWithValue(actor.Value.Id);
