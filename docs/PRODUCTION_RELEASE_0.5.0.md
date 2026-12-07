@@ -410,6 +410,12 @@ The live Workspace login and logout flow was manually verified with the user-pro
 - Added `tests/Test-ReleaseBundle.ps1` to verify the Desktop and Server API notices, exact Website chunk reconstruction, and every server archive file size/hash against its release manifest. `Prepare-ServerRelease.ps1` now runs this verifier before accepting its output; it passed during the r2 build. Website regressions 24/24, Desktop Smoke, ServerChecks, the full Release build (0 warnings/errors), third-party notice fixtures, startup-manifest fixtures, and JavaScript syntax checks (23/23) passed.
 - These are local candidates only. Production remains unchanged; the previously recorded VPS free-space limit does not fit the new 149,549,406-byte Desktop package, and visual acceptance is still waiting for the user to return.
 
+## Control Center release URL hardening · 2026-12-07
+
+- `9b6219b` validates release download URLs before the Owner Control Center creates links. Only same-origin `/download/` paths and credential-free HTTPS URLs are accepted; unsafe stored values render as disabled text. Regression coverage rejects script/data schemes, HTTP, protocol-relative and credentialed URLs, and encoded path traversal.
+- All 24 Website regression scripts passed. The change is deployed at `/srv/astatradon/releases/site-20261207-control-release-url-r1/root`; rollback is `/srv/astatradon/current.rollback-control-release-url-r1` → the previous `site-20261207-owner-release-edit-r1/root`. A root-only snapshot of the prior JS, gzip, and Brotli variants passed SHA-256 verification before the atomic switch.
+- Live `/`, `/control/`, `/api/health`, `/api/releases`, and `/download/release.json` checks returned HTTP 200; API health remains `ready`, served Control Center JavaScript matches the candidate hash, and HSTS/CSP remain enabled. API binaries, PostgreSQL, account data, Nginx configuration, release catalog, and Desktop download assets did not change. Visual GUI acceptance is deferred while screen use is paused.
+
 ## Owner release editor candidate · 2026-12-07
 
 - Added Owner-only release metadata updates with atomic audit logging, duplicate-version conflict handling, and Control Center edit/cancel controls. The canonical Control Center HTML now synchronizes to API `wwwroot` during builds. The API Release build completed with 0 warnings/errors, all 24 Website regression scripts passed, ServerChecks and Desktop Smoke passed, and generated gzip/Brotli Control Center files match their source.

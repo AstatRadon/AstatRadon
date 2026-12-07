@@ -1,3 +1,11 @@
+# Control Center release URL hardening · 2026-12-07
+
+- Active immutable Website root: `/srv/astatradon/releases/site-20261207-control-release-url-r1/root`; active API remains `/opt/astatradon/releases/api-20261207-owner-release-edit-r1` (health reports `ready`, build hash `113C46ED3BF2D04777F744A966CB61B0303BB8584E03A8B3D58F5C5173B2C07E`). Rollback: `/srv/astatradon/current.rollback-control-release-url-r1` → `/srv/astatradon/releases/site-20261207-owner-release-edit-r1/root`.
+- The Control Center validates stored release download URLs before assigning `href`: same-origin `/download/` paths and credential-free HTTPS URLs are allowed; malformed, escaped traversal, non-HTTPS, and other schemes render as disabled text. Source/API-served JavaScript and gzip/Brotli files were synchronized and SHA-256 verified.
+- Before switching, root-only backup `/srv/astatradon/backups/control-release-url-20261207-r1` captured the three prior Control Center JS variants and passed its SHA-256 manifest. The new immutable root was hard-link cloned from the previous root; only `control/control.js` and its `.gz`/`.br` variants were replaced. `nginx -t` passed before and after the atomic switch.
+- All 24 Website regression scripts passed, including URL sanitizer cases for `javascript:`, `data:`, plain HTTP, protocol-relative URLs, credentialed HTTPS, encoded traversal, local downloads, and HTTPS downloads. Live `/`, `/control/`, `/api/health`, `/api/releases`, and `/download/release.json` returned HTTP 200; API health is `ready`; served JavaScript SHA-256 matches the candidate. HSTS, CSP, `nosniff`, frame denial, and referrer policy remain present.
+- API binaries, PostgreSQL, account data, Nginx configuration, public release catalog, and downloadable packages were unchanged. GUI acceptance remains pending until the user returns and allows screen use.
+
 # Owner release editor · 2026-12-07
 
 - Active immutable site release: `/srv/astatradon/releases/site-20261207-owner-release-edit-r1/root`; active API release: `/opt/astatradon/releases/api-20261207-owner-release-edit-r1` (build hash `113C46ED3BF2D04777F744A966CB61B0303BB8584E03A8B3D58F5C5173B2C07E`).
