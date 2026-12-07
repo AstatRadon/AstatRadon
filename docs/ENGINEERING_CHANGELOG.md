@@ -1,3 +1,9 @@
+# 2026-12-07 · Production API release URL validation
+
+- The complete Community API/PostgreSQL integration harness passed on a fresh isolated clone, including unsafe Owner release URL rejection and persistence checks. The test fixtures were cleaned and verified absent; only the cloned loopback database was started and stopped.
+- Deployed API DLL SHA-256 `C0F05C077E7708CBDA6C679465FDDD76D031B417BE1D4EC771B60FF3A6B3E68E` to `/opt/astatradon/releases/api-20261207-release-url-policy-r1`. Active symlink and rollback target were verified. A root-only backup passed its SHA-256 manifest.
+- API health returned `ready` with the deployed hash, Nginx syntax passed, and the homepage, Workspace, Control Center, API release catalog, and download manifest returned HTTP 200. Catalog and manifest bytes, Website files, account data, and database schema were unchanged. Full paired release and Desktop visual acceptance remain open.
+
 # 2026-12-07 · Полная связка кандидата AstatRadon 0.5.0 r3
 
 - Portable Windows x64 Desktop: `artifacts/AstatRadon-0.5.0-overhaul-20261207-r3-win-x64.zip`, 149,550,256 байт, SHA-256 `DABBF0606AF5C440179EC113738E210B00545547E48CDD207996571ABF6C33B2`.

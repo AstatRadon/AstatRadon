@@ -1,3 +1,10 @@
+# Server-side release URL validation · 2026-12-07
+
+- Active Website root remains `/srv/astatradon/releases/site-20261207-intel-safe-ref-r1/root`. Active API is `/opt/astatradon/releases/api-20261207-release-url-policy-r1`; `/opt/astatradon/current.rollback-release-url-policy-20261207` points to `/opt/astatradon/releases/api-20261207-owner-release-edit-r1`.
+- The API validates Owner-supplied download URLs before persistence. Integration coverage rejects literal/encoded traversal, ambiguous local paths, backslashes, and credential-masked HTTPS authorities. The complete isolated Community API/PostgreSQL harness passed; fixture cleanup was verified and the cloned test database stopped.
+- API DLL SHA-256: `C0F05C077E7708CBDA6C679465FDDD76D031B417BE1D4EC771B60FF3A6B3E68E`. A root-only backup at `/opt/astatradon/backups/release-url-policy-20261207-r1` passed SHA-256 verification before switching. The API service is active and reports `ready`; Nginx syntax is valid, and `/`, `/workspace/`, `/control/`, `/api/releases`, and `/download/release.json` returned HTTP 200 after the switch.
+- API release catalog and Website download manifest stayed byte-identical (SHA-256 `f44b30992bb471e4eadb4f09c80bd0f8c8affb96dbfc8fd7dcf3ea5a38d174a6` and `a14b51620b54c2a2c6cd8c250485292797433c803e576470c0b70bb059271cae`). No database migration or site asset change was made. Source commit `5ff986d` contains the API fix; documentation of the deployment follows in the next GitHub commit.
+
 # Intelligence map reference URL hardening · 2026-12-07
 
 - Active immutable Website root: `/srv/astatradon/releases/site-20261207-intel-safe-ref-r1/root`; active API remains `/opt/astatradon/releases/api-20261207-owner-release-edit-r1` (`ready`, build hash `113C46ED3BF2D04777F744A966CB61B0303BB8584E03A8B3D58F5C5173B2C07E`). Rollback: `/srv/astatradon/current.rollback-intel-safe-references-r1` → `/srv/astatradon/releases/site-20261207-control-release-url-r1/root`.
