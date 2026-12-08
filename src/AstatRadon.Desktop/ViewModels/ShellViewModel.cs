@@ -1393,8 +1393,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			catch (AccountApiException ex2) when (ex2.StatusCode == HttpStatusCode.Unauthorized)
 			{
 				account.Restore(null);
-				ProfileText = "Сессия недействительна. Войдите снова.";
-				Sessions.Clear();
+				ClearAuthenticatedUiState("Сессия недействительна. Войдите снова.");
 				throw;
 			}
 			finally
@@ -1606,9 +1605,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		catch (AccountApiException ex2) when (ex2.StatusCode == HttpStatusCode.Unauthorized)
 		{
 			account.Restore(null);
-			HasProfileAccount = false;
-			ProfileAvatar = null;
-			ProfileText = "Сессия недействительна. Войдите снова.";
+			ClearAuthenticatedUiState("Сессия недействительна. Войдите снова.");
 		}
 		catch (HttpRequestException)
 		{
@@ -2013,29 +2010,39 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			{
 				account.Restore(null);
 				await vault.SaveAsync(null);
-				CanManageRoles = false;
-				CanManageProfessionalStatuses = false;
-				CanManageSupport = false;
-				CanModerateCommunity = false;
-				CanManageUsers = false;
-				CanViewAuditLogs = false;
-				IsOwner = false;
-				HasProfileAccount = false;
-				ProfileAccountId = null;
-				AccountPlan = "";
-				UserName = "";
-				Email = "";
-				ProfileRoleName = "";
-				ProfileRoleBrush = RoleOption.CreateBrush("#94A3B8");
-				ProfileAvatar = null;
-				IsMuted = false;
-				ModerationWarnings.Clear();
-				AdminUsers.Clear();
-				Sessions.Clear();
-				SelectedSession = null;
-				ProfileText = "Вы вышли из аккаунта на этом устройстве.";
+				ClearAuthenticatedUiState("Вы вышли из аккаунта на этом устройстве.");
 			}
 		}, "Сессия отозвана на сервере.");
+	}
+	private void ClearAuthenticatedUiState(string profileMessage)
+	{
+		CanManageRoles = false;
+		CanManageProfessionalStatuses = false;
+		CanManageSupport = false;
+		CanModerateCommunity = false;
+		CanManageUsers = false;
+		CanViewAuditLogs = false;
+		IsOwner = false;
+		HasProfileAccount = false;
+		ProfileAccountId = null;
+		AccountPlan = "";
+		UserName = "";
+		Email = "";
+		ProfileRoleName = "";
+		ProfileRoleBrush = RoleOption.CreateBrush("#94A3B8");
+		ProfileAvatar = null;
+		IsMuted = false;
+		ModerationWarnings.Clear();
+		ModerationWarningText = "";
+		AdminUsers.Clear();
+		SelectedAdminUser = null;
+		AdminQuery = "";
+		AdminModerationReason = "";
+		Sessions.Clear();
+		SelectedSession = null;
+		NewUserName = "";
+		NewEmail = "";
+		ProfileText = profileMessage;
 	}
 	private Task GenerateAsync()
 	{

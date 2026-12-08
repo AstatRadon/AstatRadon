@@ -26,6 +26,25 @@ Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920)
       WindowSizePolicy.ResolvePixelSize(1440, 920, double.NaN, 0, 0) == (1440, 920),
     "Desktop startup window size respects logical DPI dimensions and active display work-area bounds");
 
+var desktopShellSource = File.ReadAllText(Path.GetFullPath(
+    "../../../../../src/AstatRadon.Desktop/ViewModels/ShellViewModel.cs", AppContext.BaseDirectory));
+var unauthorizedSessionHandlers = System.Text.RegularExpressions.Regex.Matches(desktopShellSource,
+    @"catch\s*\(AccountApiException ex2\)\s*when\s*\(ex2\.StatusCode\s*==\s*HttpStatusCode\.Unauthorized\)\s*\{\s*account\.Restore\(null\);\s*ClearAuthenticatedUiState\(");
+var clearAuthenticatedState = System.Text.RegularExpressions.Regex.Match(desktopShellSource,
+    @"private void ClearAuthenticatedUiState\(string profileMessage\)\s*\{(?<body>[\s\S]*?)\n\s*\}\s*private Task GenerateAsync");
+var clearStateBody = clearAuthenticatedState.Success ? clearAuthenticatedState.Groups["body"].Value : "";
+Check(unauthorizedSessionHandlers.Count >= 2 &&
+      clearStateBody.Contains("CanManageRoles = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("CanManageUsers = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("CanViewAuditLogs = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("IsOwner = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("HasProfileAccount = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("ProfileAccountId = null", StringComparison.Ordinal) &&
+      clearStateBody.Contains("AdminUsers.Clear()", StringComparison.Ordinal) &&
+      clearStateBody.Contains("ModerationWarnings.Clear()", StringComparison.Ordinal) &&
+      clearStateBody.Contains("Sessions.Clear()", StringComparison.Ordinal),
+    "Expired or revoked Desktop sessions clear cached identity, permissions, and administrative data");
+
 var renderGeneration = new RenderGeneration();
 var firstRenderGeneration = renderGeneration.Begin();
 var secondRenderGeneration = renderGeneration.Begin();
