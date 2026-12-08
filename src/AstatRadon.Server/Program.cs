@@ -1949,7 +1949,7 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
     string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id, role FROM astatradon.accounts
-        WHERE lower(name) = lower($1) AND confirmed
+        WHERE lower(name) = lower($1) AND confirmed AND deleted_at IS NULL
         FOR UPDATE
         """, connection, transaction))
     {

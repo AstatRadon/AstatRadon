@@ -1257,3 +1257,7 @@ The new Desktop invalid-session cleanup was packaged with a matching isolated We
 ### XP history labels, complete CTF mapping · 2026-12-08 r2
 
 The first Website localization candidate missed the beginner CTF source, so its live static update was superseded by a corrected r2. All five CTF event source labels are now covered and regression-tested. Website 26/26, Desktop Smoke, Release build (0 warnings/errors), and cross-bundle verification passed. Desktop, Website, and server preparation candidate hashes are recorded in docs/PRODUCTION_RELEASE_0.5.0.md. The two-file Academy update is live with an exact r1 rollback target; all six public smoke endpoints returned HTTP 200, and the public package catalogue/manifest were left unchanged. Full 0.5.0 acceptance gates remain open.
+
+### Role assignment excludes deleted accounts · 2026-12-08
+
+The API role assignment lookup now requires `deleted_at IS NULL`; this prevents assigning elevated roles to a soft-deleted account that might later be restored. ServerChecks verifies this guard and the pre-existing hierarchy and Owner protections. Full Release build passed with 0 warnings/errors. The Linux API candidate was prepared and cross-bundle verified; its tested DLL is live at `/opt/astatradon/releases/api-20261208-role-deleted-target-r1` with an exact prior-root rollback link and root-only DLL backup. Health recovered to `ready` after the restart; anonymous assignment returns HTTP 401. Release catalogue and public package metadata remain unchanged. The remaining platform acceptance gates stay open.

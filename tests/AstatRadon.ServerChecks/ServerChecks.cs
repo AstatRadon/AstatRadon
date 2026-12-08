@@ -78,6 +78,17 @@ internal static class ServerChecks
         if (unguardedAdminRoutes.Count != 0)
             throw new InvalidOperationException($"Administrative API routes need explicit authentication and permission checks: {string.Join(", ", unguardedAdminRoutes)}");
         Console.WriteLine("PASS all account administration routes include authentication and an authorization gate");
+        var roleAssignmentStart = serverSource is not null
+            ? File.ReadAllText(Path.Combine(serverSource, "Program.cs"))
+            : throw new InvalidOperationException("Server source directory was not found");
+        var roleAssignmentRoute = roleAssignmentStart.IndexOf("app.MapPost(\"/account/admin/roles\"", StringComparison.Ordinal);
+        var roleAssignmentNextRoute = roleAssignmentRoute < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", roleAssignmentRoute + 1, StringComparison.Ordinal);
+        var roleAssignmentHandler = roleAssignmentRoute < 0 ? string.Empty : roleAssignmentStart[roleAssignmentRoute..(roleAssignmentNextRoute < 0 ? roleAssignmentStart.Length : roleAssignmentNextRoute)];
+        if (!roleAssignmentHandler.Contains("AND deleted_at IS NULL", StringComparison.Ordinal) ||
+            !roleAssignmentHandler.Contains("requestedPriority >= actorPriority", StringComparison.Ordinal) ||
+            !roleAssignmentHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Role assignment must exclude deleted targets and preserve hierarchy and Owner protections.");
+        Console.WriteLine("PASS role assignment excludes deleted accounts and preserves hierarchy/Owner protections");
         var safeReleaseUrls = new[]
         {
             "https://downloads.example.test/AstatRadon.zip",
