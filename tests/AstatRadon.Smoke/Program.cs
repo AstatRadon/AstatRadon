@@ -45,6 +45,13 @@ Check(unauthorizedSessionHandlers.Count >= 2 &&
       clearStateBody.Contains("Sessions.Clear()", StringComparison.Ordinal),
     "Expired or revoked Desktop sessions clear cached identity, permissions, and administrative data");
 
+var progressionMainWindowSource = File.ReadAllText(Path.GetFullPath(
+    "../../../../../src/AstatRadon.Desktop/MainWindow.cs", AppContext.BaseDirectory));
+Check(progressionMainWindowSource.Contains("private static string ProgressionSourceDisplayText", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("История временно недоступна. Проверьте соединение", StringComparison.Ordinal) &&
+      !progressionMainWindowSource.Contains("Эта функция появится после обновления серверного API", StringComparison.Ordinal),
+    "Desktop progression history uses user-facing event names and a truthful retry message");
+
 var renderGeneration = new RenderGeneration();
 var firstRenderGeneration = renderGeneration.Begin();
 var secondRenderGeneration = renderGeneration.Begin();

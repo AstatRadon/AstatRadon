@@ -4512,8 +4512,8 @@ try {
             periodFilter.SelectionChanged += async (_, _) => await LoadLeaderboardAsync();
             directionFilter.SelectionChanged += async (_, _) => await LoadLeaderboardAsync();
             await LoadLeaderboardAsync();
-            try { var history = await api.GetProgressionHistoryAsync(); Card("История XP", history.Count == 0 ? "Подтверждённых начислений пока нет." : string.Join("\n", history.Select(x => $"+{x.Xp} XP · {(x.Source == "academy_course" ? "Курс Academy" : x.Source)} · {x.CreatedAt.ToLocalTime():g}"))); }
-            catch (Exception ex) { Card("История XP", "Эта функция появится после обновления серверного API. " + Safe(ex.Message)); }
+            try { var history = await api.GetProgressionHistoryAsync(); Card("История XP", history.Count == 0 ? "Подтверждённых начислений пока нет." : string.Join("\n", history.Select(x => $"+{x.Xp} XP · {ProgressionSourceDisplayText(x.Source)} · {x.CreatedAt.ToLocalTime():g}"))); }
+            catch (Exception ex) { Card("История XP", "История временно недоступна. Проверьте соединение и повторите загрузку. " + Safe(ex.Message)); }
             if (progress.AchievementProgress is { Count: > 0 } achievementProgress)
             {
                 var earnedCount = achievementProgress.Count(item => item.EarnedAt is not null);
@@ -4715,6 +4715,18 @@ try {
         "Admin Overview" => "Обзор панели управления",
         "Identity" => "Профиль",
         _ => title
+    };
+
+    private static string ProgressionSourceDisplayText(string? source) => source switch
+    {
+        "academy_course" => "Курс Академии",
+        "forum_helpful" => "Полезный ответ в Форуме",
+        "ctf_beginner" => "CTF · начальный уровень",
+        "ctf_easy" => "CTF · лёгкий уровень",
+        "ctf_medium" => "CTF · средний уровень",
+        "ctf_hard" => "CTF · сложный уровень",
+        "ctf_expert" => "CTF · экспертный уровень",
+        _ => "Подтверждённое событие платформы"
     };
 
     private static string LocalizeRank(string? rank) => rank switch
