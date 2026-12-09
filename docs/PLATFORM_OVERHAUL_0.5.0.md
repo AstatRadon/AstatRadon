@@ -1863,3 +1863,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Local Release solution build succeeded with 0 warnings and 0 errors. Desktop Smoke, ServerChecks, all 28 Website regressions, and all 8 Website-tool/Control Center checks passed. The first build attempt overlapped the smoke compilation and hit a temporary compiler file lock; the sequential retry passed.
 - Read-only production HTTPS checks returned 200 for `/`, `/control/`, `/api/health`, `/api/releases`, and `/download/release.json`. No production files, services, database, account data, or release metadata were changed.
 - Signed out of the remaining authorized test-account Desktop session after review and verified the app returned to Gateway; other open windows were at Gateway or guest mode. No account data was changed and no trusted device was enrolled.
+
+## Guest navigation and keyboard smoke · 2026-12-09
+
+- On the Russian Desktop candidate running on DISPLAY2, continued as guest and verified the Arsenal dashboard, Academy catalog (9 courses, server progress unavailable to guests), and Investigations screen. Investigations clearly states that cases and notes stay on the device and that new Evidence Vault copies are DPAPI-protected.
+- Opened the new-case form and cancelled it without saving. Opened the local relationships graph and confirmed its empty-state/source text says it uses only URLs and CVE IDs from local notes and sends no data to the network. No local case, note, training answer, account data, or network action was created.
+- Keyboard smoke: Tab visibly moved the focus ring from the search field to “Связи в заметках”; Enter opened the graph; selecting “Расследования” returned to the case list. The Windows accessibility snapshot continued to report the search field as focused after the visible ring moved, so semantic focus reporting still needs a dedicated screen-reader/accessibility pass.
+- No production Website, API, database, or VPS content changed. This does not close Member-role, alternate-DPI, screen-reader, TPM, independent MFA recovery, or final owner acceptance gates.
