@@ -423,10 +423,9 @@ public sealed class MainWindow : Window
             if (shellRoot.ColumnDefinitions.Count >= 3)
             {
                 shellRoot.ColumnDefinitions[0].Width = new GridLength(gatewayScreen ? 0 : navigationCollapsed ? 64 : 236);
-                shellRoot.ColumnDefinitions[2].Width = new GridLength(gatewayScreen ? 0 : 236);
             }
             if (shellRail is not null) shellRail.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
-            if (shellContext is not null) shellContext.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
+            ApplyResponsiveShellLayout(shellRoot.ActualWidth);
             if (shellHeader is not null) shellHeader.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
             status.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
             body.HorizontalAlignment = gatewayScreen ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
@@ -4809,7 +4808,8 @@ try {
     private void ApplyResponsiveShellLayout(double windowWidth)
     {
         if (shellContextColumn is null || shellContext is null) return;
-        var showContext = windowWidth >= ContextPaneBreakpoint;
+        var gatewayScreen = !vm.HasProfileAccount && !guestMode;
+        var showContext = !gatewayScreen && windowWidth >= ContextPaneBreakpoint;
         shellContextColumn.Width = new GridLength(showContext ? 236 : 0);
         shellContext.Visibility = showContext ? Visibility.Visible : Visibility.Collapsed;
     }

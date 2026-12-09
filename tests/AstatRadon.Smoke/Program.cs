@@ -539,9 +539,12 @@ Check(mainWindowSource.Contains("UseSystemFocusVisuals = true", StringComparison
     "Common Desktop buttons keep the native keyboard focus indicator and expose their Russian labels to assistive technology");
 Check(mainWindowSource.Contains("private const double ContextPaneBreakpoint = 1280", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ApplyResponsiveShellLayout(root.ActualWidth)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var gatewayScreen = !vm.HasProfileAccount && !guestMode;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var showContext = !gatewayScreen && windowWidth >= ContextPaneBreakpoint", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ApplyResponsiveShellLayout(shellRoot.ActualWidth)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("shellContextColumn.Width = new GridLength(showContext ? 236 : 0)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("shellContext.Visibility = showContext ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
-    "Desktop reclaims the context pane below 1280 effective pixels as the window is resized");
+    "Desktop reclaims the context pane below 1280 effective pixels during resize and page navigation, and keeps it hidden on Gateway");
 Check(mainWindowSource.Contains("AppWindow.Changed += (_, args)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("args.DidSizeChange", StringComparison.Ordinal) &&
       mainWindowSource.Contains("TimeSpan.FromMilliseconds(700)", StringComparison.Ordinal) &&
