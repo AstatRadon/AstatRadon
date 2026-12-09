@@ -671,6 +671,11 @@ Full release acceptance remains gated.
 - API Release build and ServerChecks passed. The full Community API/PostgreSQL integration harness passed against an isolated test-cluster copy on loopback; MFA enrollment, secret-key fail-closed behavior, login/recovery flows, replay protection, and Device Trust were exercised. The test API and PostgreSQL clone were stopped; production was not used.
 - Production API and Website were not changed. The shared-output build was blocked by the already-running Desktop process, which remains open; a separate-output full Release build passed with 0 warnings/errors and Desktop Smoke passed. The refreshed server preparation ZIP is 158,929,327 bytes, SHA-256 `6D67630BAF2FA8D2689DD6256929BB3822F90A3F877D5256D8D8A30B027FA2C1`, and its manifest verifier passed. Full publication remains gated by the outstanding acceptance checks.
 
+## MFA endpoint throttling candidate · 2026-12-09
+
+- Candidate source adds `/account/mfa/enroll`, `/account/mfa/confirm`, and `/account/mfa/disable` to the 10 requests/minute per source-IP-and-endpoint authentication limiter.
+- ServerChecks passed, including the new MFA route guard; API Release build passed with 0 warnings/errors. Production API was not deployed while the VPS has about 37 MiB available RAM and no swap. Rebuild and revalidate the paired release candidate before any future API publication.
+
 ## Nexus brand Website publication · 2026-12-09
 
 - The static Website-only update is live at `/srv/astatradon/releases/site-20261209-nexus-brand-r1/root`; active `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-nexus-brand-20261209r1` targets `/srv/astatradon/releases/site-20261209-workspace-mfa-r1/root`.

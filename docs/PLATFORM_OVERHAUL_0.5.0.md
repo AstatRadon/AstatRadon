@@ -1565,3 +1565,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - The public Website stopped loading because `nginx.service` had failed with `Result: oom-kill` at 10:05 UTC. The kernel log confirmed an nginx worker was selected by the global OOM killer. The API and PostgreSQL services remained active.
 - Read-only checks showed the Nginx configuration passed `nginx -t`; the host had about 40 MiB available RAM and no swap. Restarted only Nginx once; it is active with two processes using 5 MiB at the immediate post-start sample. API and PostgreSQL were not restarted or modified.
 - Verified from outside the VPS: `https://astatradon.online/`, `/health`, and `/control/` each returned HTTP 200. Local HTTPS returned 200. The low-memory condition remains a production capacity risk; monitor after the planned VPS memory upgrade. This recovery did not change static files, API, database, release catalog, or Nginx configuration.
+
+## MFA endpoint throttling hardening · 2026-12-09
+
+- Added MFA enrollment, confirmation, and disable endpoints to the stricter authentication rate-limit group (10 requests per minute per source IP and endpoint, alongside the existing global API limit). This narrows brute-force exposure for one client while preserving current successful flows.
+- Added a ServerChecks source regression guard for all three routes. `dotnet run --project tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj --configuration Release` passed; the API Release build passed with zero warnings and errors; `git diff --check` passed.
+- This is a source-side API change only. It has not been deployed: the production VPS remains critically short on RAM (about 37 MiB available, no swap), so API restart/deployment remains gated. The public Website does not require a static change for this backend-only change; production Website availability was separately restored and verified above.

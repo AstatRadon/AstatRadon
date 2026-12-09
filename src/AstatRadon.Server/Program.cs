@@ -111,7 +111,8 @@ using var throttle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
 var authenticationThrottlePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/auth/register", "/auth/confirm", "/auth/resend", "/auth/forgot", "/auth/login", "/auth/reset",
-    "/auth/device/challenge", "/auth/device/login"
+    "/auth/device/challenge", "/auth/device/login",
+    "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable"
 };
 using var authenticationThrottle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
     RateLimitPartition.GetFixedWindowLimiter(

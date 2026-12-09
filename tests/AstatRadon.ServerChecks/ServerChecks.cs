@@ -60,6 +60,15 @@ internal static class ServerChecks
         if (passwordInput < 0 || passwordCheck < passwordInput || secretGeneration < passwordCheck)
             throw new InvalidOperationException("MFA enrollment must verify the account password before generating or persisting a TOTP secret.");
         Console.WriteLine("PASS MFA enrollment re-authenticates the account password before creating a pending secret");
+        var authenticationThrottleStart = programSource.IndexOf("var authenticationThrottlePaths = new HashSet<string>", StringComparison.Ordinal);
+        var authenticationThrottleEnd = programSource.IndexOf("using var authenticationThrottle =", authenticationThrottleStart, StringComparison.Ordinal);
+        if (authenticationThrottleStart < 0 || authenticationThrottleEnd <= authenticationThrottleStart)
+            throw new InvalidOperationException("Authentication rate-limit route list was not found.");
+        var authenticationThrottleSource = programSource[authenticationThrottleStart..authenticationThrottleEnd];
+        foreach (var path in new[] { "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable" })
+            if (!authenticationThrottleSource.Contains($"\"{path}\"", StringComparison.Ordinal))
+                throw new InvalidOperationException($"MFA endpoint {path} must use the stricter authentication rate limit.");
+        Console.WriteLine("PASS MFA enrollment, confirmation, and disable endpoints use the stricter authentication rate limit");
         const string sqlInterpolationPattern = @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$|\b(?:var|string)\s+sql\s*=\s*\$";
         var sqlInterpolationRegex = new System.Text.RegularExpressions.Regex(sqlInterpolationPattern, System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         var interpolatedSqlSamples = new[]
