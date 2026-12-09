@@ -1544,3 +1544,8 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Synchronized canonical Workspace and Control Center HTML into the API static assets, including refreshed gzip/Brotli Control Center HTML variants.
 - Verification: all 28 Website regressions and 8 Website-tool regressions passed; Desktop Smoke and full Release solution build passed earlier in this work session; `git diff --check` passed.
 - No production deployment was made in this step. The latest host/API probe shows low memory and unhealthy API readiness; static publication awaits a fresh rollback-path and Nginx preflight.
+## Nexus brand Website candidate · 2026-12-09
+
+- Rebuilt the Website candidate from the active release baseline Desktop r10e (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`), preserving its public version/catalog binding.
+- Candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-nexus-brand-20261209r1-candidate.zip` · 148,866,082 bytes · SHA-256 `9A510776643A1E9C444DC15D6807051B2BB12D62B90FD58A24BC0F73CFF7E0C5`. All 12 chunks reconstruct the exact bound Desktop archive; gzip/Brotli Control Center HTML decompress to the candidate page.
+- This local static candidate is ready for publication review. Production has not been changed: current HTTPS health probe timed out, and the pinned SSH session reached the host but the offered key did not complete authentication. No VPS files or services were changed.
