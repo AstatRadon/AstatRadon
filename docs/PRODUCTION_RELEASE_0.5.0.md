@@ -829,3 +829,11 @@ Full release acceptance remains gated.
 - Paired Desktop archive remains `artifacts/AstatRadon-0.5.0-admin-nav-20261209r1-win-x64.zip` · 149,552,996 bytes · SHA-256 `50C5E6DF88D0C8BA7DD20A9223229F8F4362D77DBF85934B830EAB4C019B5AD6`. Website contains 12 chunks reconstructing that exact archive.
 - Refreshed server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-control-expiry-20261209r2-preparation.zip` · 158,880,798 bytes · SHA-256 `6E937B69D55FC8C2AC764E052038A89F9745CEEC3E2FF86D208C5902EC529870`; API DLL SHA-256 `C9E6090C35E84B2F58533A636CD7EE2967139D622B1DD4829058E493D7C715D3`. Bundle verifier passed: 821 Desktop entries, 69 API files, 74 Website files, complete Notices, no PDBs/secrets.
 - Local preparation only. Public Website, API, database, release catalog, and Desktop download were not changed. Remaining TPM, independent MFA key recovery, signed-in non-admin/accessibility/DPI review, memory capacity, and owner-acceptance gates remain open.
+
+## Device Trust MFA enrollment · 2026-12-09
+
+- Matching local Desktop, Website, and Server candidates were rebuilt and verified; no public package, catalog, API, or account data was changed.
+- Desktop: `artifacts/AstatRadon-0.5.0-device-mfa-20261209r2-win-x64.zip` · 149,553,644 bytes · SHA-256 `542090CC81F2BCD09EA56D759CB4E3534604015A8C40B1AEB635470B34FC4F1E`.
+- Website: `artifacts/candidates/AstatRadon-Website-0.5.0-device-mfa-20261209r2-candidate.zip` · 148,867,334 bytes · SHA-256 `9ED60457B82E3AD7F68DAD7D0461BD614E8B304BF3F363A4D8C127FF3C029220`.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-device-mfa-20261209r2-preparation.zip` · 158,942,871 bytes · SHA-256 `890D90E5E3343EC45B54462E409A154939D2D1FEF19BE0933FCF273C8651FF2E`; API DLL SHA-256 `F9526BFE4257E1A7BFEEE0A4AA524624E01D55C31FADA13885EC2F907ACEFFF3`.
+- `Test-ReleaseBundle.ps1` passed with 821 Desktop entries, 12 Website chunks reconstructing the exact Desktop ZIP, 70 API files, 74 Website files, complete license notices, and no secrets/PDBs. The candidates remain unpublished until all external acceptance gates close.

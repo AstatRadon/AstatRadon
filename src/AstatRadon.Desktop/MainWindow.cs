@@ -3933,10 +3933,10 @@ try {
         body.Children.Add(strict);
         body.Children.Add(Button("Запомнить это устройство",async()=>
         {
-            var password=await PromptPasswordAsync("Повторно введите пароль, чтобы доверять этому устройству");if(password is null)return;
+            var reauthentication=await PromptDeviceTrustEnrollmentAsync();if(reauthentication is null)return;
             try
             {
-                await account.EnrollTrustedDeviceAsync(deviceTrustVault,password,strict.IsChecked==true);
+                await account.EnrollTrustedDeviceAsync(deviceTrustVault,reauthentication.Value.Password,reauthentication.Value.TotpCode,strict.IsChecked==true);
                 await local.SetSettingAsync("deviceTrustEnabled","true");state.Text="Автоматический вход включён для этого устройства";state.Foreground=Brush(UiTokens.Success);
                 status.Text="Устройство зарегистрировано. При следующем запуске будут проверены подпись, токен, режим IP и псевдоним SID.";
                 page="Настройки";RenderPage();
@@ -3972,6 +3972,17 @@ try {
         var password=new PasswordBox{PlaceholderText="Пароль аккаунта",MinWidth=360};
         var result=await new ContentDialog{Title=title,Content=password,PrimaryButtonText="Продолжить",CloseButtonText="Отмена",DefaultButton=ContentDialogButton.Primary,XamlRoot=Content.XamlRoot}.ShowAsync();
         return result==ContentDialogResult.Primary&&!string.IsNullOrWhiteSpace(password.Password)?password.Password:null;
+    }
+
+    private async Task<(string Password,string? TotpCode)?> PromptDeviceTrustEnrollmentAsync()
+    {
+        var password=new PasswordBox{PlaceholderText="Пароль аккаунта",MinWidth=360};
+        var totp=new TextBox{PlaceholderText="Код приложения или резервный код (если MFA включена)",MinWidth=360,MaxLength=64};
+        var content=new StackPanel{Spacing=8};
+        content.Children.Add(new TextBlock{Text="Повторно подтвердите пароль. Если включена MFA, укажите свежий код или одноразовый резервный код.",TextWrapping=TextWrapping.Wrap,Foreground=Brush(UiTokens.MutedText)});
+        content.Children.Add(password);content.Children.Add(totp);
+        var result=await new ContentDialog{Title="Доверять этому устройству",Content=content,PrimaryButtonText="Продолжить",CloseButtonText="Отмена",DefaultButton=ContentDialogButton.Primary,XamlRoot=Content.XamlRoot}.ShowAsync();
+        return result==ContentDialogResult.Primary&&!string.IsNullOrWhiteSpace(password.Password)?(password.Password,string.IsNullOrWhiteSpace(totp.Text)?null:totp.Text.Trim()):null;
     }
 
     private async Task<string?> PromptTrustedDeviceSecondFactorAsync()

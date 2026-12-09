@@ -243,3 +243,8 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 - All 28 Website and 8 Website-tool checks passed. Static root r2 is active with a root-only six-file backup and rollback target to r1. No API/database change occurred; API health remains unstable under critically low VPS memory. This is focused client-session coverage, not an exhaustive authorization or penetration test; signed-in non-admin review remains open.
 - A later read-only public check returned HTTP 200 for Website, Control Center, API health/catalog, and the download manifest. The API did not require a manual restart; VPS memory remains low with no swap, so deployment risk and non-admin UI acceptance remain open.
 - Added a second-401 regression: even when refresh returns a valid rotated token pair, a protected request that remains unauthorized clears the renewed tokens, prior identity, and admin shell. All 28 Website and 8 Website-tool checks pass.
+
+## Device Trust MFA enrollment re-authentication · 2026-12-09
+
+- Device Trust enrollment now requires password re-authentication and, when MFA is enabled, a fresh TOTP factor or one unused recovery code. TOTP replay is rejected and factor consumption shares the device-creation transaction. MFA values are bounded to 64 characters and the enrollment path uses the stricter authentication rate limit.
+- ServerChecks asserts the required ordering and protections; Release build and Desktop Smoke passed. The isolated API/PostgreSQL integration harness is unavailable in this checkout (`.tools/services` is absent), so endpoint-level positive/negative MFA cases remain to be exercised on an isolated fixture database. No production API or account data changed.

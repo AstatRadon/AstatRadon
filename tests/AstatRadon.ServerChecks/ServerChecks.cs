@@ -120,7 +120,23 @@ internal static class ServerChecks
         foreach (var path in new[] { "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable" })
             if (!authenticationThrottleSource.Contains($"\"{path}\"", StringComparison.Ordinal))
                 throw new InvalidOperationException($"MFA endpoint {path} must use the stricter authentication rate limit.");
+        if (!authenticationThrottleSource.Contains("\"/account/device-trust/enroll\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Trusted-device enrollment must use the stricter authentication rate limit.");
         Console.WriteLine("PASS MFA enrollment, confirmation, and disable endpoints use the stricter authentication rate limit");
+        var trustEnrollStart = programSource.IndexOf("app.MapPost(\"/account/device-trust/enroll\"", StringComparison.Ordinal);
+        var trustEnrollEnd = programSource.IndexOf("app.MapGet(\"/account/device-trust\"", trustEnrollStart, StringComparison.Ordinal);
+        if (trustEnrollStart < 0 || trustEnrollEnd <= trustEnrollStart)
+            throw new InvalidOperationException("Trusted-device enrollment route was not found for the MFA guard.");
+        var trustEnrollSource = programSource[trustEnrollStart..trustEnrollEnd];
+        var trustPasswordCheck = trustEnrollSource.IndexOf("VerifyHashedPassword", StringComparison.Ordinal);
+        var trustMfaLookup = trustEnrollSource.IndexOf("account_mfa WHERE account=$1 AND enabled_at IS NOT NULL", StringComparison.Ordinal);
+        var trustMfaCheck = trustEnrollSource.IndexOf("TotpService.FindMatchingStep", StringComparison.Ordinal);
+        var trustRecoveryCheck = trustEnrollSource.IndexOf("DELETE FROM astatradon.mfa_recovery_codes", StringComparison.Ordinal);
+        var trustEnrollmentCreate = trustEnrollSource.IndexOf("INSERT INTO astatradon.trusted_devices", StringComparison.Ordinal);
+        if (trustPasswordCheck < 0 || trustMfaLookup < trustPasswordCheck || trustMfaCheck < trustMfaLookup || trustRecoveryCheck < trustMfaCheck || trustEnrollmentCreate < trustRecoveryCheck ||
+            !trustEnrollSource.Contains("request.TotpCode", StringComparison.Ordinal) || !trustEnrollSource.Contains("request.TotpCode?.Length>64", StringComparison.Ordinal) || !trustEnrollSource.Contains("last_totp_step<$1", StringComparison.Ordinal))
+            throw new InvalidOperationException("Trusted-device enrollment must verify password, enforce enabled MFA with replay protection or a one-use recovery code, then create the trusted device.");
+        Console.WriteLine("PASS trusted-device enrollment re-authenticates with MFA when enabled and consumes factors atomically before saving the device");
         var communitySource = File.ReadAllText(Path.Combine(serverSource, "CommunityEndpoints.cs"));
         var profileRouteStart = communitySource.IndexOf("app.MapPut(\"/account/profile\"", StringComparison.Ordinal);
         var profileRouteEnd = communitySource.IndexOf("app.MapGet(\"/profiles/{username}\"", profileRouteStart, StringComparison.Ordinal);

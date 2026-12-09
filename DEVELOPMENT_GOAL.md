@@ -233,3 +233,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Post-publication read-only check later found `/`, `/control/`, the versioned Control Center script, `/api/health`, `/api/releases`, and `/download/release.json` all returning 200. Beta 0.5.0 API catalog and Website manifest still agree at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. Nginx/API/PostgreSQL are active; VPS available RAM was about 30 MiB with no swap. No service restart or release change was made.
 
 - Refreshed the paired local 0.5.0 candidates after the Website fix: the Website archive contains 12 chunks reconstructing the exact Desktop archive; the server preparation verifies 69 API and 74 Website files with no secrets/PDBs. `Test-ReleaseBundle.ps1` passed. Candidate hashes and sizes are in `docs/PRODUCTION_RELEASE_0.5.0.md`; nothing was published to the public release catalog.
+
+### Device Trust MFA enrollment · 2026-12-09
+
+- Device Trust enrollment now requires a fresh TOTP or one-use recovery code when MFA is enabled. Replayed TOTP steps are rejected; factor consumption and device creation commit together; the input is bounded and enrollment is under the stricter auth limiter. Desktop prompts for the optional factor and the server conditionally requires it.
+- Release build: 0 warnings/errors. ServerChecks and Desktop Smoke passed. Public API health returned `ready`. Community API/PostgreSQL integration was not run because `.tools/services` is absent in this checkout; endpoint-level fixture coverage remains open.
+- Matching Desktop, Website, and Server candidates are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`. Bundle verification passed (821 Desktop entries, 12 exact Website chunks, 70 API files, 74 Website files, no secrets/PDBs). Public release remains gated.
+- Visual sign-in did not close the UI gate: the old review instance ended in guest mode, and the freshly launched candidate window did not expose an accessibility tree. Continue with a verifiable signed-in non-admin review, keyboard/DPI checks, and all outstanding TPM/recovery gates.

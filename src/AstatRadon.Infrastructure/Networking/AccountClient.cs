@@ -125,7 +125,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	}
 
 	[SupportedOSPlatform("windows")]
-	public async Task<Guid> EnrollTrustedDeviceAsync(DeviceTrustVault vault,string password,bool strictIp,CancellationToken ct=default)
+	public async Task<Guid> EnrollTrustedDeviceAsync(DeviceTrustVault vault,string password,string? totpCode,bool strictIp,CancellationToken ct=default)
 	{
 		ArgumentNullException.ThrowIfNull(vault);
 		var sid=await vault.CreateSidPseudonymAsync(ct);
@@ -137,7 +137,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		try
 		{
 			var proof=Convert.ToBase64String(key.SignData(nonce,HashAlgorithmName.SHA256));
-			var request=new{challengeId=challenge.ChallengeId,password,publicKeySpki=Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()),signature=proof,name=deviceName,operatingSystem=Environment.OSVersion.VersionString,appVersion="0.5.0",strictIp,sidPseudonym=sid,installationId=installId};
+			var request=new{challengeId=challenge.ChallengeId,password,totpCode,publicKeySpki=Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()),signature=proof,name=deviceName,operatingSystem=Environment.OSVersion.VersionString,appVersion="0.5.0",strictIp,sidPseudonym=sid,installationId=installId};
 			using var response=await AuthorizedAsync(HttpMethod.Post,"account/device-trust/enroll",JsonContent.Create(request),ct);
 			var result=await response.Content.ReadFromJsonAsync<DeviceTrustEnrollment>(ct)??throw new InvalidDataException("Пустой ответ регистрации устройства.");
 			try{await vault.SaveAsync(result.DeviceId,result.TrustToken,key,sid,strictIp,ct);}

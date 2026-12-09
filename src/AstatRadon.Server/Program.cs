@@ -116,6 +116,7 @@ var authenticationThrottlePaths = new HashSet<string>(StringComparer.OrdinalIgno
 {
     "/auth/register", "/auth/confirm", "/auth/resend", "/auth/forgot", "/auth/login", "/auth/reset",
     "/auth/device/challenge", "/auth/device/login",
+    "/account/device-trust/enroll",
     "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable"
 };
 using var authenticationThrottle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
@@ -1549,7 +1550,7 @@ app.MapPost("/account/device-trust/challenges/enroll",async(HttpContext ctx,Canc
 app.MapPost("/account/device-trust/enroll",async(HttpContext ctx,DeviceTrustEnrollRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
     var account=await SignedInAccountId(db,ctx,ct);if(account is null)return Results.Unauthorized();
-    if(string.IsNullOrWhiteSpace(request.Password)||request.Password.Length>256||request.ChallengeId==Guid.Empty||string.IsNullOrWhiteSpace(request.PublicKeySpki)||request.PublicKeySpki.Length>4096||string.IsNullOrWhiteSpace(request.Signature)||request.Signature.Length>1024||request.SidPseudonym is {Length: not 43}||!Guid.TryParseExact(request.InstallationId,"N",out _))return Results.BadRequest();
+    if(string.IsNullOrWhiteSpace(request.Password)||request.Password.Length>256||request.TotpCode?.Length>64||request.ChallengeId==Guid.Empty||string.IsNullOrWhiteSpace(request.PublicKeySpki)||request.PublicKeySpki.Length>4096||string.IsNullOrWhiteSpace(request.Signature)||request.Signature.Length>1024||request.SidPseudonym is {Length: not 43}||!Guid.TryParseExact(request.InstallationId,"N",out _))return Results.BadRequest();
     string email,passwordHash;
     await using(var find=db.CreateCommand("SELECT email,password_hash FROM astatradon.accounts WHERE id=$1 AND confirmed AND deleted_at IS NULL")){Add(find,account.Value);await using var reader=await find.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.Unauthorized();email=reader.GetString(0);passwordHash=reader.GetString(1);}
     if(hasher.VerifyHashedPassword(email,passwordHash,request.Password)==PasswordVerificationResult.Failed)return Results.Unauthorized();
@@ -1557,6 +1558,34 @@ app.MapPost("/account/device-trust/enroll",async(HttpContext ctx,DeviceTrustEnro
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var read=new NpgsqlCommand("SELECT challenge FROM astatradon.device_trust_challenges WHERE id=$1 AND account=$2 AND purpose='enroll' AND expires_at>now() AND consumed_at IS NULL FOR UPDATE",connection,transaction)){Add(read,request.ChallengeId,account.Value);var value=await read.ExecuteScalarAsync(ct);if(value is not byte[] bytes){await transaction.RollbackAsync(ct);return Results.Unauthorized();}challenge=bytes;}
     if(!DeviceTrustSignatureVerifier.VerifyP256(key,challenge,signature)){await transaction.RollbackAsync(ct);return Results.Unauthorized();}
+    byte[]? protectedTotp;
+    await using(var mfa=new NpgsqlCommand("SELECT secret FROM astatradon.account_mfa WHERE account=$1 AND enabled_at IS NOT NULL",connection,transaction)){Add(mfa,account.Value);protectedTotp=(byte[]?)await mfa.ExecuteScalarAsync(ct);}
+    if(protectedTotp is not null)
+    {
+        if(string.IsNullOrWhiteSpace(request.TotpCode)){await transaction.RollbackAsync(ct);return Results.Json(new{code="totp_required",message="Введите код двухфакторной аутентификации или резервный код."},statusCode:StatusCodes.Status401Unauthorized);}
+        byte[] secret;
+        try{secret=TotpService.Unprotect(protectedTotp,cfg["Security:TotpEncryptionKey"]);}
+        catch(Exception ex) when(ex is InvalidOperationException or CryptographicException){await transaction.RollbackAsync(ct);return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);}
+        try
+        {
+            var matchedStep=TotpService.FindMatchingStep(secret,request.TotpCode,DateTimeOffset.UtcNow);
+            if(matchedStep is long step)
+            {
+                await using var consume=new NpgsqlCommand("UPDATE astatradon.account_mfa SET last_totp_step=$1 WHERE account=$2 AND enabled_at IS NOT NULL AND (last_totp_step IS NULL OR last_totp_step<$1)",connection,transaction);
+                Add(consume,step,account.Value);
+                if(await consume.ExecuteNonQueryAsync(ct)!=1){await transaction.RollbackAsync(ct);return Results.Unauthorized();}
+            }
+            else
+            {
+                var recovery=NormalizeRecoveryCode(request.TotpCode);
+                if(recovery is null){await transaction.RollbackAsync(ct);return Results.Unauthorized();}
+                await using var consume=new NpgsqlCommand("DELETE FROM astatradon.mfa_recovery_codes WHERE account=$1 AND code_hash=$2",connection,transaction);
+                Add(consume,account.Value,Digest(recovery));
+                if(await consume.ExecuteNonQueryAsync(ct)!=1){await transaction.RollbackAsync(ct);return Results.Unauthorized();}
+            }
+        }
+        finally{CryptographicOperations.ZeroMemory(secret);}
+    }
     var deviceId=Guid.NewGuid();var trustToken=Token();var name=CleanDeviceLabel(request.Name,80);var os=CleanDeviceLabel(request.OperatingSystem,64);var version=CleanDeviceLabel(request.AppVersion,32);
     await using(var save=new NpgsqlCommand("INSERT INTO astatradon.trusted_devices(id,account,name,os,app_version,public_key,expires_at,last_ip,trust_token_hash,installation_id_hash,strict_ip,bound_ip,sid_pseudonym_hash) VALUES($1,$2,$3,$4,$5,$6,now()+interval '90 days',$7::inet,$8,$9,$10,$7::inet,$11)",connection,transaction)){Add(save,deviceId,account.Value,name,os,version,key,(object?)ctx.Connection.RemoteIpAddress??DBNull.Value,Digest(trustToken),Digest(request.InstallationId!),request.StrictIp,request.SidPseudonym is null?(object)DBNull.Value:Digest(request.SidPseudonym));await save.ExecuteNonQueryAsync(ct);}
     await using(var consume=new NpgsqlCommand("UPDATE astatradon.device_trust_challenges SET consumed_at=now() WHERE id=$1 AND consumed_at IS NULL",connection,transaction)){Add(consume,request.ChallengeId);await consume.ExecuteNonQueryAsync(ct);}
@@ -2646,7 +2675,7 @@ record Confirmation(string Token,string? Code);
 record MfaEnrollRequest(string? Password);
 record RoleDefinitionRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[]? Permissions,bool Assignable);
 record ProfessionalStatusRequest(string? Status, string? Reason);
-record DeviceTrustEnrollRequest(Guid ChallengeId,string? Password,string? PublicKeySpki,string? Signature,string? Name,string? OperatingSystem,string? AppVersion,bool StrictIp=false,string? SidPseudonym=null,string? InstallationId=null);
+record DeviceTrustEnrollRequest(Guid ChallengeId,string? Password,string? PublicKeySpki,string? Signature,string? Name,string? OperatingSystem,string? AppVersion,bool StrictIp=false,string? SidPseudonym=null,string? InstallationId=null,string? TotpCode=null);
 record DeviceTrustRevokeRequest(Guid DeviceId,string? Password);
 record DeviceTrustRevokeAllRequest(string? Password);
 record DeviceTrustChallengeRequest(Guid DeviceId,string? TrustToken,string? SidPseudonym,string? InstallationId);
