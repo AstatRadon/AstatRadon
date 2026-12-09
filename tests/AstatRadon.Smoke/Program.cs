@@ -9,6 +9,7 @@ using AstatRadon.Desktop.Services;
 using AstatRadon.Desktop;
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 
@@ -25,6 +26,17 @@ Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920)
       WindowSizePolicy.ResolvePixelSize(900, 600, 1.5, 1920, 1040) == (1350, 900) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, double.NaN, 0, 0) == (1440, 920),
     "Desktop startup window size respects logical DPI dimensions and active display work-area bounds");
+
+Check(ToolPackageStore.IsPublicAddress(IPAddress.Parse("8.8.8.8")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Loopback) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("10.0.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("172.20.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("192.168.1.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("169.254.1.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("100.64.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("fc00::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("fe80::1")),
+    "Imported tool URL host checks reject private, local, link-local, and carrier-grade NAT addresses");
 
 var desktopShellSource = File.ReadAllText(Path.GetFullPath(
     "../../../../../src/AstatRadon.Desktop/ViewModels/ShellViewModel.cs", AppContext.BaseDirectory));

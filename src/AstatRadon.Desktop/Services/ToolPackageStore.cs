@@ -250,18 +250,16 @@ public sealed class ToolPackageStore
 
 	private static async Task DownloadAsync(Uri uri, string destination, CancellationToken ct)
 	{
-		using HttpClientHandler handler = new HttpClientHandler
+		using SocketsHttpHandler handler = new SocketsHttpHandler
 		{
 			AllowAutoRedirect = false,
-			UseCookies = false
+			UseCookies = false,
+			UseProxy = false,
+			ConnectCallback = ConnectPublicHostAsync
 		};
-		using HttpClient client = new HttpClient(handler)
-		{
-			Timeout = TimeSpan.FromSeconds(30L)
-		};
+		using HttpClient client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30L) };
 		for (int redirects = 0; redirects <= 3; redirects++)
 		{
-			await EnsurePublicHostAsync(uri, ct);
 			using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, uri);
 			using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 			int statusCode = (int)response.StatusCode;
@@ -292,16 +290,17 @@ public sealed class ToolPackageStore
 		throw new InvalidDataException("Не удалось загрузить ZIP-архив.");
 	}
 
-	private static async Task EnsurePublicHostAsync(Uri uri, CancellationToken ct)
+	private static async ValueTask<Stream> ConnectPublicHostAsync(SocketsHttpConnectionContext context, CancellationToken ct)
 	{
-		if (uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrWhiteSpace(uri.Host))
+		string host = context.DnsEndPoint.Host;
+		if (string.IsNullOrWhiteSpace(host))
 		{
-			throw new InvalidDataException("Разрешены только публичные HTTPS-адреса.");
+			throw new InvalidDataException("Не удалось определить хост загрузки.");
 		}
 		IPAddress[] array;
 		try
 		{
-			array = await Dns.GetHostAddressesAsync(uri.DnsSafeHost, ct);
+			array = await Dns.GetHostAddressesAsync(host, ct);
 		}
 		catch (SocketException)
 		{
@@ -311,9 +310,32 @@ public sealed class ToolPackageStore
 		{
 			throw new InvalidDataException("URL должен вести на публичный интернет-хост.");
 		}
+		Exception? lastError = null;
+		foreach (IPAddress address in array)
+		{
+			var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+			try
+			{
+				await socket.ConnectAsync(new IPEndPoint(address, context.DnsEndPoint.Port), ct);
+				return new NetworkStream(socket, ownsSocket: true);
+			}
+			catch (Exception ex) when (ex is SocketException or OperationCanceledException)
+			{
+				socket.Dispose();
+				if (ex is OperationCanceledException)
+					throw;
+				lastError = ex;
+			}
+			catch
+			{
+				socket.Dispose();
+				throw;
+			}
+		}
+		throw new HttpRequestException("Не удалось подключиться к публичному хосту загрузки.", lastError);
 	}
 
-	private static bool IsPublicAddress(IPAddress address)
+	internal static bool IsPublicAddress(IPAddress address)
 	{
 		if (address.IsIPv4MappedToIPv6)
 		{
