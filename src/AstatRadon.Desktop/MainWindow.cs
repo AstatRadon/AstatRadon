@@ -173,7 +173,7 @@ public sealed class MainWindow : Window
     private Button? navigationToggle;
     private Button? loginNotificationButton;
     private int unreadLoginCount;
-    private bool securityNotificationsEnabled = true;
+    private bool securityNotificationsEnabled;
     private bool navigationCollapsed;
     private Canvas? constellationCanvas;
     private readonly List<(Ellipse Dot, double X, double Y, double Phase)> constellationNodes = [];
@@ -371,7 +371,7 @@ public sealed class MainWindow : Window
             AppWindow.Resize(new SizeInt32(pixelSize.Width, pixelSize.Height));
             await vm.InitializeAsync();
             windowSizeSettingsLoaded = true;
-            securityNotificationsEnabled = !string.Equals(await localStore.GetSettingAsync("notifications:login-history-auto-refresh"), "false", StringComparison.OrdinalIgnoreCase);
+            securityNotificationsEnabled = string.Equals(await localStore.GetSettingAsync("notifications:login-history-auto-refresh"), "true", StringComparison.OrdinalIgnoreCase);
             var motionSetting = await localStore.GetSettingAsync("ui:reduced-motion");
             reducedMotion = bool.TryParse(motionSetting, out var reduce) && reduce;
             navigationCollapsed = await localStore.GetSettingAsync("ui:navigation-collapsed") == "true";

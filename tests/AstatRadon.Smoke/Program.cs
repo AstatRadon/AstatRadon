@@ -887,6 +887,8 @@ Check(mainWindowSource.Contains("AddArsenalHistoryPreferenceAsync", StringCompar
       mainWindowSource.Contains("Локальная история Arsenal выключена, список недавних инструментов очищен.", StringComparison.Ordinal),
     "Privacy settings persist Arsenal history preference and clear recent tools when disabled");
 Check(mainWindowSource.Contains("notifications:login-history-auto-refresh", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private bool securityNotificationsEnabled;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("securityNotificationsEnabled = string.Equals(await localStore.GetSettingAsync(\"notifications:login-history-auto-refresh\"), \"true\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("vm.HasProfileAccount && securityNotificationsEnabled", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (!securityNotificationsEnabled) return;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("История входов остаётся доступна вручную", StringComparison.Ordinal),
