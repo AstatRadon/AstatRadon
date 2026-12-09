@@ -923,3 +923,10 @@ Full release acceptance remains gated.
 
 - Fresh candidate sign-in check: the authorized test account authenticated and displayed the Administrator role; signing out returned to Gateway. No profile data changed and no trusted device was enrolled. This does not satisfy the separate non-admin/member acceptance gate.
 
+## Повторная проверка кандидата и гостевых экранов · 2026-12-10
+
+- Release solution build completed with 0 warnings/errors; ServerChecks, Desktop Smoke, and all 36 Website/Control Center regressions passed. The corresponding previously pushed source commit `5029176b91886e5f7a41a8b2c8386b25731ce52c` has successful GitHub Actions run `48432760662`.
+- Read-only guest review confirmed the public package/channel mismatch (`0.5.0 Beta` is listed while the client is set to Stable); the client correctly disables download and automatic installation. Current System Status snapshot `2026-12-10 00:51` listed the public services as Operational; this does not supersede the separate VPS memory preflight.
+- Current guest screens showed GitHub metadata as unconfigured and the public Roadmap contained a likely placeholder item (`Tipes`, description `Asas`). These are recorded for owner review; no production metadata or roadmap content was changed.
+- No production release was deployed. The latest fingerprint-pinned VPS sample still has only 118 MiB available RAM and no swap, below the 352 MiB deployment guard. Member-role UI, TPM runtime, independent MFA key recovery, accessibility/DPI acceptance, and owner release acceptance remain open.
+
