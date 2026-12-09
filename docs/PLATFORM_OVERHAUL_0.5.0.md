@@ -1655,3 +1655,8 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Extended ServerChecks to require a Russian Desktop title for every server-defined achievement. It passed and reported 64 unique definitions with metadata and 64 translated titles.
 - Extended the Website localization test to derive all achievement titles from the server catalog and require a Russian Website label for each. The targeted test passed; all 28 Website regression checks passed afterward.
 - This adds a cross-component regression guard; no API, Website, or Desktop runtime behavior changed. Website deployment was not needed.
+## VPS capacity recheck and localization guard · 2026-12-09
+
+- Read-only SSH used the previously verified host fingerprint and the existing user-provided key. Website, API, PostgreSQL, and Nginx services were active. The server has 843 MiB RAM total, only 28 MiB available, and no swap; root filesystem has 2.9 GiB free. This confirms that API deployment/restart is still unsafe despite current public health checks returning HTTP 200. No production service, file, or database was changed.
+- Added regression checks requiring every server achievement title to exist in both the Desktop Russian label map and Website localization map. `AstatRadon.ServerChecks` passed and reported 64 unique achievements/64 Russian Desktop titles. All 28 Website checks passed, including all 64 Website title mappings.
+- The 0.5.0 candidate's Gateway was visibly confirmed on the identified 24-inch `DISPLAY2` and showed the expected required sign-in screen. Further sign-in interaction was interrupted by the user's Escape key; this remains a partial visual acceptance result.
