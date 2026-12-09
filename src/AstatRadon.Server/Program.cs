@@ -900,7 +900,7 @@ app.MapGet("/intel/cve",async(string? q,IntelResponseCache cache,IHttpClientFact
         using var response=await clients.CreateClient("NvdIntel").GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?"+parameter,HttpCompletionOption.ResponseHeadersRead,ct);
         if((int)response.StatusCode==429)return Results.StatusCode(429);if(!response.IsSuccessStatusCode)return Results.StatusCode(503);
         var body=await ReadBoundedResponseAsync(response.Content,2_000_000,ct);if(body is null)return Results.StatusCode(502);using var firstPage=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=48});
-        var totalResults=firstPage.RootElement.TryGetProperty("totalResults",out var total)?total.GetInt32():0;
+        var totalResults=firstPage.RootElement.TryGetProperty("totalResults",out var total)?total.GetInt32():firstPage.RootElement.TryGetProperty("vulnerabilities",out var initialVulnerabilities)?initialVulnerabilities.GetArrayLength():0;
         var latestPageStart=NvdResultWindow.StartIndex(totalResults,pageSize);
         JsonDocument page=firstPage;
         if(latestPageStart>0)

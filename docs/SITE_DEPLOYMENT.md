@@ -523,3 +523,11 @@ API можно остановить командой `systemctl disable --now as
 - API service restarted and is active. Health returned ready, build hash 1DE968C37D162DEB1B2AD82C09B63DF766B1D2DC4E6C1CB7D16A1F8968F43307. Live /intel/cve returned 12 records from 442,712 matches; the newest is 2026-12-08T23:18:31 and the oldest within the page is 2026-12-08T23:18:28, with newest-first ordering. Before the switch, the same route returned 1988–1990 records first.
 - HTTPS homepage returned 200. The public Website Releases manifest SHA-256 remains DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669. Static site root remains /srv/astatradon/releases/site-20261209-safe-map-dom-r1/root; no website files, Nginx config, release catalog, download package, Desktop files, database schema, or account data changed. The live Website's Intelligence Map uses this corrected API endpoint.
 - API source DLL: SHA-256 1DE968C37D162DEB1B2AD82C09B63DF766B1D2DC4E6C1CB7D16A1F8968F43307. API health and CVE route checks passed; ServerChecks passed; dotnet build src/AstatRadon.Server/AstatRadon.Server.csproj -c Release --no-restore passed with 0 warnings/errors. The candidate bundle verifier passed. No database migration or database operation was made.
+
+- DISPLAY2 Desktop UI verification: after using the page's explicit CVE/KEV refresh, the map displayed the same newest-first NVD page served by the updated production API. No IOC/IP lookups or account actions were performed.
+
+## NVD pagination fallback follow-up · 2026-12-09
+
+- API release r2 is active at /opt/astatradon/releases/api-0.5.0-cve-latest-20261209r2; rollback link /opt/astatradon/current.rollback-cve-latest-20261209r2 points to r1. Root-only state record is /opt/astatradon/backups/api-cve-latest-20261209r2/.
+- API DLL SHA-256 64A72C9BCEC710F747DE18F2D538420D0E0DF3333D032E40FC2301CD453AAD02; service health is ready. Live /intel/cve remains newest-first; the Website manifest SHA-256 remains DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669.
+- The API now uses returned array length if upstream omits totalResults. ServerChecks and the API Release build passed with 0 warnings/errors. Refreshed candidate bundle verification passed. Static Website files, account data, database schema, Nginx config, and public package catalog were unchanged.
