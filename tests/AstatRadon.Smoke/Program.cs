@@ -748,7 +748,9 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
       mainWindowSource.Contains("GetSettingAsync(\"arsenal:favorites\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetOverviewUpdateSummaryAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetPublicReleasesAsync()", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Доступно стабильное обновление", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Доступно обновление · {selectedChannel}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("updates:channel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new[] { \"Stable\", \"Beta\", \"Alpha\" }", StringComparison.Ordinal) &&
       mainWindowSource.Contains("notifications", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Открыть историю входов", StringComparison.Ordinal) &&
       mainWindowSource.Contains("status.Text = \"Сессия аккаунта подключена\"", StringComparison.Ordinal) &&
@@ -773,7 +775,7 @@ Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison
       mainWindowSource.Contains("Поиск по имени пользователя, адресу эл. почты", StringComparison.Ordinal) &&
       mainWindowSource.Contains("записано в журнал аудита", StringComparison.Ordinal) &&
       mainWindowSource.Contains("будут проверены подпись, токен, режим IP", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("последняя стабильная версия:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("последняя версия канала {selectedChannel}:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Точное имя пользователя AstatRadon", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Введите точное имя пользователя", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Имя пользователя: {profile.Username}", StringComparison.Ordinal) &&

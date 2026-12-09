@@ -547,3 +547,15 @@ Published immutable Website release `site-20261209-safe-dom-r1`. Rollback points
 - Corrected a narrow-window layout bug: page navigation no longer reopens the context pane below 1280 DIPs, and ASTAT Gateway remains free of that pane. Desktop Smoke passed with the added regression guard; Release solution build passed with 0 warnings/errors.
 - This Desktop-only source change does not alter website assets, API behavior, database schema/data, published release metadata, or production Website. The Website/server candidate refresh is complete; GitHub push is pending. Full 0.5.0 publication remains gated by the recorded hardware, independent recovery, signed-in ownership UI, and owner-acceptance checks.
 - Paired candidates are now refreshed and cross-verified: Desktop `artifacts/AstatRadon-0.5.0-responsive-shell-20261209r1-win-x64.zip` (149,549,889 bytes; SHA-256 `4BC974A46742CCA3FD34E6D841C4E366E50725857D6C7633F28436D4DDCCECBD`); Website `artifacts/candidates/responsive-shell-20261209r1/AstatRadon-Website-0.5.0-responsive-shell-20261209r1-candidate.zip` (148,862,328 bytes; SHA-256 `18DFFEEAA5910C1B74D14747175AE411C0A5AE94D82AEE678CFCD85CB609C3A5`); server preparation `artifacts/AstatRadon-Server-Release-0.5.0-responsive-shell-20261209r1-preparation.zip` (208,831,023 bytes; SHA-256 `4C11CB962FB49F963086358D0CE19865470602FE8F7948C82D3944C187AD1176`). Cross-bundle verification passed 821 Desktop entries, all 12 Website chunks reconstructing the exact Desktop archive, and 398 API plus 74 Website files; no secrets/PDBs. API content was reused unchanged from the verified prior preparation. No production publication.
+
+## Candidate update channels · 2026-12-09
+
+Desktop Settings now save the selected Stable, Beta, or Alpha channel locally. Release history and newest-version checks follow that selection; malformed saved values fall back to Stable. Automatic installation remains disabled until publisher signature verification is available.
+
+Validation: full Release solution build (0 warnings/errors), all Desktop Smoke checks, and `git diff --check` passed. Refreshed local candidate artifacts:
+
+- Desktop: `artifacts/AstatRadon-0.5.0-settings-channel-20261209r1-win-x64.zip` · 149,551,188 bytes · SHA-256 `EAF93301C7D24C6016EF82384D933861A631CA00423405C5563F915D7F3FE296`.
+- Paired Website: `artifacts/candidates/settings-channel-20261209r1/AstatRadon-Website-0.5.0-settings-channel-20261209r1-candidate.zip` · 148,863,912 bytes · SHA-256 `0C187757F997DDD3BF96EF2E33B2193036F1A015915839AA90ABE4724C6DA61C`.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-settings-channel-20261209r1-preparation.zip` · 208,832,866 bytes · SHA-256 `7DDDD3037B18E7F1A3F932AEEF30B47F287B609C0C84F245336EE91E041A6F56`.
+
+Bundle verification confirmed 821 Desktop entries, 12 Website chunks reconstructing the exact Desktop package, and 398 API plus 74 Website files. No secrets/PDBs were included. This candidate is not deployed; production metadata and downloads remain unchanged. Global acceptance gates remain open.

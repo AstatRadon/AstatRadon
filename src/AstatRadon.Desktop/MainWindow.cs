@@ -517,7 +517,10 @@ public sealed class MainWindow : Window
     private async Task BuildReleasesAsync()
     {
         var currentVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "неизвестна";
-        Card("ASTAT Releases", $"Текущая версия настольного приложения: {currentVersion}. Загрузка проверяет размер и SHA-256 по HTTPS-манифесту. Цифровая подпись пакета пока недоступна, поэтому автоматическая установка отключена.");
+        var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        var selectedChannel = await localStore.GetSettingAsync("updates:channel") ?? "Stable";
+        if (selectedChannel is not ("Stable" or "Beta" or "Alpha")) selectedChannel = "Stable";
+        Card("ASTAT Releases", $"Текущая версия настольного приложения: {currentVersion}. Канал: {selectedChannel}. Загрузка проверяет размер и SHA-256 по HTTPS-манифесту. Цифровая подпись пакета пока недоступна, поэтому автоматическая установка отключена.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
         {
@@ -545,19 +548,20 @@ public sealed class MainWindow : Window
                 AddReleaseDownloadControls(downloadRoot, websitePackage);
             }
 
-            string? latestStable = null; Version? latestVersion = null;
+            string? latestVersionLabel = null; Version? latestVersion = null;
             foreach (var release in releases)
             {
-                if (!release.TryGetProperty("channel", out var channelNode) || channelNode.GetString() != "Stable" || !release.TryGetProperty("version", out var versionNode) || versionNode.ValueKind != JsonValueKind.String) continue;
+                if (!release.TryGetProperty("channel", out var channelNode) || channelNode.GetString() != selectedChannel || !release.TryGetProperty("version", out var versionNode) || versionNode.ValueKind != JsonValueKind.String) continue;
                 var candidateName = versionNode.GetString(); var normalized = candidateName?.TrimStart('v', 'V');
-                if (Version.TryParse(normalized, out var candidateVersion) && (latestVersion is null || candidateVersion > latestVersion)) { latestVersion = candidateVersion; latestStable = candidateName; }
+                if (Version.TryParse(normalized, out var candidateVersion) && (latestVersion is null || candidateVersion > latestVersion)) { latestVersion = candidateVersion; latestVersionLabel = candidateName; }
             }
             var updateAvailable = Version.TryParse(currentVersion, out var current) && latestVersion is not null && latestVersion.CompareTo(current) > 0;
-            Card(updateAvailable ? "Доступно стабильное обновление" : "Проверка завершена", updateAvailable ? $"Опубликована версия {latestStable}. Скачайте её и сверьте SHA-256 перед заменой приложения." : latestStable is null ? "Стабильная версия ещё не опубликована." : $"Установленная версия {currentVersion}; последняя стабильная версия: {latestStable}.");
+            Card(updateAvailable ? $"Доступно обновление · {selectedChannel}" : "Проверка завершена", updateAvailable ? $"Опубликована версия {latestVersionLabel}. Скачайте её и сверьте SHA-256 перед заменой приложения." : latestVersionLabel is null ? $"В выбранном канале {selectedChannel} пока нет версий." : $"Установленная версия {currentVersion}; последняя версия канала {selectedChannel}: {latestVersionLabel}.");
             foreach (var release in releases)
             {
                 static string Read(JsonElement item, string key) => item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
                 var version = Read(release, "version"); var channel = Read(release, "channel"); var title = Read(release, "title"); var notes = Read(release, "notes"); var hash = Read(release, "sha256"); var minOs = Read(release, "minOs");
+                if (!string.Equals(channel, selectedChannel, StringComparison.Ordinal)) continue;
                 long expectedSize = -1;
                 var hasSize = release.TryGetProperty("sizeBytes", out var bytes) && bytes.TryGetInt64(out expectedSize) && expectedSize >= 0;
                 var size = hasSize ? $"{expectedSize / 1048576d:F1} MiB" : "размер недоступен";
@@ -3655,7 +3659,24 @@ try {
         await AddSettingsGroup("API-ключи", () => { AddThreatFeedCredentialSettings(); return Task.CompletedTask; });
         await AddSettingsGroup("Локальное хранилище", () => { Card("Локальное хранилище", "Локальные кейсы и заметки находятся в SQLite на устройстве и не синхронизируются автоматически."); return Task.CompletedTask; });
         await AddSettingsGroup("Резервное копирование", AddLocalBackupSettingsAsync);
-        await AddSettingsGroup("Обновления", () => { Card("Обновления", "Автоматическая установка обновлений отключена. Проверяйте опубликованный SHA-256 и подпись пакета в разделе Releases."); body.Children.Add(Button("Открыть выпуски", () => { page = "Releases"; RenderPage(); })); return Task.CompletedTask; });
+        await AddSettingsGroup("Обновления", async () =>
+        {
+            Card("Канал обновлений", "Выбор сохраняется на этом устройстве и влияет на список релизов и проверку новой версии. Для Alpha и Beta устанавливайте пакет только после собственной оценки риска.");
+            var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+            var channel = await localStore.GetSettingAsync("updates:channel") ?? "Stable";
+            if (channel is not ("Stable" or "Beta" or "Alpha")) channel = "Stable";
+            var selector = new ComboBox { Width = 220, SelectedIndex = channel switch { "Beta" => 1, "Alpha" => 2, _ => 0 } };
+            foreach (var item in new[] { "Stable", "Beta", "Alpha" }) selector.Items.Add(item);
+            selector.SelectionChanged += async (_, _) =>
+            {
+                if (selector.SelectedItem is not string selected || selected is not ("Stable" or "Beta" or "Alpha")) return;
+                try { await localStore.SetSettingAsync("updates:channel", selected); status.Text = $"Канал обновлений сохранён: {selected}. Откройте Releases, чтобы проверить этот канал."; }
+                catch (Exception ex) { status.Text = "Не удалось сохранить канал обновлений: " + Explain(ex); }
+            };
+            body.Children.Add(selector);
+            Card("Безопасная установка", "Автоматическая установка обновлений отключена. Проверяйте опубликованный SHA-256; цифровая подпись пакета пока не поддерживается.");
+            body.Children.Add(Button("Открыть выпуски", () => { page = "Releases"; RenderPage(); }));
+        });
         await AddSettingsGroup("О программе", () => { Card("AstatRadon Intelligence Platform", $"Версия приложения {typeof(MainWindow).Assembly.GetName().Version?.ToString() ?? "не указана"}\nПодключение к API настроено в приложении."); return Task.CompletedTask; });
         try
         {
