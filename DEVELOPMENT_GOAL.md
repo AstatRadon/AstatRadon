@@ -39,7 +39,8 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 ## Current checkpoint
 
-- 2026-12-09 DISPLAY2 responsive check: Desktop Gateway remained readable and unclipped at a snapped 960×1040 window width; the window was restored to full 1920×1040 afterward. Signed-in narrow-width UI and alternate DPI scales remain open.
+- 2026-12-09 DISPLAY2 responsive check: the separate source Release build (assembly version 1.0.0, not the packaged 0.5.0 candidate) kept its Gateway readable and unclipped at a snapped 960×1040 window width; the window was restored to full 1920×1040 afterward. Signed-in narrow-width UI and alternate DPI scales remain open.
+- 2026-12-09 live release recheck: homepage, API health, API release catalog, and Website manifest returned HTTP 200; health reports `ready`. Beta 0.5.0 API catalog and Website manifest match at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. The public package and metadata remain unchanged.
 
 - 2026-12-09 Website DOM safety follow-up: replaced admin search loading/error HTML strings with text-node DOM construction; removed the remaining `details.innerHTML` static reset in the investigation map; and built the public-tools hash/Base64 option lists with DOM nodes. Added `sites/astatradon/tools/test-safe-dom-rendering.cjs` to guard the dynamic content paths. Published as immutable Website release `site-20261209-safe-dom-r1`; rollback target and verified backup are recorded in `docs/SITE_DEPLOYMENT.md`. API, database, release catalog, and Desktop package were unchanged.
 
