@@ -1372,3 +1372,8 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Current API health reports `ready`, build hash `21C35F4E05922F4DC9450455FFD0095C0A9501490434C5B6A77CB32BE25FD51E`.
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive` checked all eight projects against NuGet.org and found no vulnerable packages.
 - Host reports no TPM present or ready; hardware-backed Device Trust acceptance cannot be performed on this machine. Current candidate remains staged, and production Beta metadata/downloads are unchanged.
+
+## Release catalog client regression · 2026-12-09
+
+- Desktop Smoke now exercises `AccountClient.GetPublicReleasesAsync()` through an isolated HTTP handler. It asserts the exact public `/releases` request and parses the version, channel, byte size, and SHA-256 fields that the 0.5.0 download gate relies on.
+- Desktop Smoke passed with this assertion. This verifies the current candidate's API client path independently of the earlier historical-binary UI observation; current-candidate interactive UI acceptance remains open.

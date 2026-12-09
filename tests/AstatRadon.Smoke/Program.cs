@@ -99,6 +99,32 @@ Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
 
+var catalogRequestMatched = false;
+var catalogHandler = new DelegateHttpMessageHandler((request, _) =>
+{
+    catalogRequestMatched = request.Method == HttpMethod.Get &&
+        request.RequestUri == new Uri("https://astatradon.online/releases");
+    return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+    {
+        RequestMessage = request,
+        Content = new StringContent(
+            "[{\"version\":\"0.5.0\",\"channel\":\"Beta\",\"sizeBytes\":149011451,\"sha256\":\"da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669\"}]",
+            Encoding.UTF8, "application/json")
+    });
+});
+using (var catalogHttp = new HttpClient(catalogHandler))
+{
+    var catalogClient = new AccountClient(catalogHttp);
+    catalogClient.Configure("https://astatradon.online");
+    var releases = await catalogClient.GetPublicReleasesAsync();
+    Check(catalogRequestMatched && releases.Count == 1 &&
+          releases[0].GetProperty("version").GetString() == "0.5.0" &&
+          releases[0].GetProperty("channel").GetString() == "Beta" &&
+          releases[0].GetProperty("sizeBytes").GetInt64() == 149011451 &&
+          releases[0].GetProperty("sha256").GetString() == "da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669",
+        "Desktop API client requests and parses the public release catalog");
+}
+
 var eventRequestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 var eventHandler = new DelegateHttpMessageHandler((_, _) =>
 {
