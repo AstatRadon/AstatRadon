@@ -7,6 +7,11 @@ const website = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/
 const apiServed = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/workspace.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/index.html'), 'utf8');
 const apiHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/index.html'), 'utf8');
+const confirmScript = fs.readFileSync(path.join(root, 'sites/astatradon/src/confirm.js'), 'utf8');
+const apiConfirmScript = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/confirm.js'), 'utf8');
+const resetScript = fs.readFileSync(path.join(root, 'sites/astatradon/src/reset/reset.js'), 'utf8');
+const apiResetScript = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/reset/reset.js'), 'utf8');
+const server = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/Program.cs'), 'utf8');
 if (html !== apiHtml || !/workspace\.js\?v=[\w-]+/.test(html)) throw new Error('Workspace must cache-bust the current script in both site and API clients');
 if (website !== apiServed) throw new Error('Workspace session handling must match the API-served client');
 if (!/accessToken=s\.accessToken;refreshToken=s\.refreshToken;\$\('#login input\[name=password\]'\)\.value='';/.test(website)) throw new Error('Workspace must clear the password field as soon as login succeeds');
@@ -19,6 +24,19 @@ if (!/if\(response\.status===401&&accessToken\)[\s\S]*?const renewed=await renew
 if (/catch\{accessToken=refreshToken=null;toast\('Сессия завершена/.test(website)) throw new Error('Workspace stream expiry must use the shared session cleanup path');
 if (!/async function renewSession\(\)\{if\(refreshInFlight\)return refreshInFlight;/.test(website)) throw new Error('Workspace must serialize concurrent refresh attempts');
 console.log('PASS Workspace clears protected session state on expiry/logout, serializes refresh, and matches API client');
+if (confirmScript !== apiConfirmScript || resetScript !== apiResetScript) throw new Error('Confirmation and reset scripts must match their API-served copies');
+for (const [name, script, route] of [['confirmation', confirmScript, '/auth/confirm'], ['password reset', resetScript, '/auth/reset']]) {
+  if (!/const token\s*=\s*location\.hash\.slice\(1\)\s*;\s*history\.replaceState\(null\s*,\s*['"]{2}\s*,\s*location\.pathname\)/.test(script))
+    throw new Error(`${name} must read a one-time token from the URL fragment and remove it from browser history before use`);
+  if (!new RegExp(`fetch\\(['"]${route}['"]`).test(script) || !/body:\s*JSON\.stringify\(\{\s*token/.test(script))
+    throw new Error(`${name} must send its one-time token in the request body, not the URL`);
+}
+const confirmationEmail = server.slice(server.indexOf('async Task<bool> SendConfirmation'), server.indexOf('async Task<bool> SendPasswordReset'));
+const resetEmail = server.slice(server.indexOf('async Task<bool> SendPasswordReset'));
+if (!confirmationEmail.includes('/confirm#"+token') || /\/confirm\?[^"\n]*token/.test(confirmationEmail) ||
+    !resetEmail.includes('/reset#"+token') || /\/reset\?[^"\n]*token/.test(resetEmail))
+  throw new Error('One-time confirmation and reset tokens must stay in URL fragments, outside server access logs');
+console.log('PASS confirmation and password-reset tokens stay out of request URLs and match API-served scripts');
 
 function functionSource(name, nextName) {
   const declaration = name === 'clearSession' ? `function ${name}(` : `async function ${name}(`;
