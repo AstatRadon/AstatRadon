@@ -1393,3 +1393,7 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 ## Public development-disclosure audit · 2026-12-09
 
 - Re-ran `node tests/Website/test-public-development-disclosure.cjs`. It passed across 161 public Website/Desktop text sources, including the public changelog, README, Website source assets, and Desktop user-facing text. No prohibited development-tool or source-recovery disclosures were found; internal provenance and recovery documentation were not included in the public scan.
+
+## Desktop idle resource sample · 2026-12-09
+
+- On the separate source Release build in guest Arsenal/Academy, a five-second idle sample measured 140.3 MiB working set, 80.2 MiB private memory, and 0.000 seconds of CPU delta. This is a single idle point, not a startup, active-tool, multi-session, or comparative performance benchmark; it supports no broader performance claim. The UI was not restarted and no user data was involved.

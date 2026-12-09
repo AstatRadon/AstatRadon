@@ -40,6 +40,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 ## Current checkpoint
 
 - 2026-12-09 public-disclosure audit: `node tests/Website/test-public-development-disclosure.cjs` passed across 161 Website/Desktop user-facing text sources; no development-tool or source-recovery disclosures were found. No website change was needed.
+- 2026-12-09 Desktop idle sample: source Release guest session used 140.3 MiB working set / 80.2 MiB private memory with 0.000 s CPU delta over five idle seconds. Treat as one snapshot only; startup and active-workload profiling remain unverified.
 - 2026-12-09 DISPLAY2 responsive/keyboard check: the separate source Release build (assembly version 1.0.0, not the packaged 0.5.0 candidate) kept Gateway and guest Arsenal readable at 960×1040; cards wrapped and the context pane was hidden. Tab/Enter reached guest mode; local Academy/CTF opened without running tools or submitting answers. The visible focus moved, but captured UI Automation focus stayed on email, so screen-reader synchronization, signed-in narrow-width UI, and alternate DPI scales remain open. Window restored to 1920×1040.
 - 2026-12-09 live release recheck: homepage, API health, API release catalog, and Website manifest returned HTTP 200; health reports `ready`. Beta 0.5.0 API catalog and Website manifest match at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. The public package and metadata remain unchanged.
 
