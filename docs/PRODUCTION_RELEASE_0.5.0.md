@@ -909,3 +909,8 @@ Full release acceptance remains gated.
 - Candidates are local and are not deployed. The Website package refreshed its Desktop download chunks but its static source did not change; the public Website/API catalog pair and Desktop download remain untouched. Hold publication pending current VPS capacity and the remaining acceptance gates. GitHub branch contains source commit `8de048e`.
 - Follow-up Website regressions passed: 28/28 canonical scripts and 8/8 Website-tool scripts. Full Release solution build and `AstatRadon.ServerChecks` also passed; no production files or services changed.
 - A separate read-only live check returned HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; health was `ready`, and the published Beta 0.5.0 API catalog and Website manifest agreed on size and SHA-256. No production service or data changed.
+
+## VPS resource recheck · 2026-12-09 20:03 UTC
+
+- Fingerprint-pinned read-only SSH found 863,320 KiB total RAM, 145,880 KiB available (~142 MiB), no swap, and 2,732,832 KiB free on `/`. API, PostgreSQL and Nginx were active; API restart counter was 50. Kernel journal recorded API OOM kills at 17:52 and 17:54 UTC. API cgroup used about 95 MiB at the sample. No production state changed.
+- The deployment preflight requires at least 352 MiB `MemAvailable`, so the 0.5.0 API candidate must not be deployed or restarted at this capacity. Recheck after the planned RAM increase.

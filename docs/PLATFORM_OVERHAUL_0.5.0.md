@@ -1823,3 +1823,8 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - После сборки парного кандидата повторно прошли все 28 canonical Website регрессий и все 8 Website-tool проверок. Текущий код прошёл `git diff --check`; относящиеся к восстановлению незакоммиченные файлы оставлены вне индекса.
 - Повторная проверка NuGet с транзитивными зависимостями обратилась к текущему источнику advisory; все 8 проектов решения сообщили, что известных уязвимых пакетов нет. Это проверка по текущему фиду NuGet, не общий аудит компонентов и runtime.
 - Read-only проверка публичного production сайта: `/`, `/control/`, `/health`, `/api/health`, `/api/releases` и `/download/release.json` ответили HTTP 200; API health = `ready`. Beta 0.5.0 manifest и API catalog совпали по размеру 149,011,451 байт и SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. Сервер и данные не изменялись.
+
+## VPS OOM и ресурсный gate · 2026-12-09
+
+- Закреплённым SSH fingerprint и пользовательским ключом выполнен read-only снимок в 20:03 UTC. VPS: 863,320 KiB RAM всего, 145,880 KiB доступно (~142 MiB), swap отсутствует, корневой раздел имеет 2,732,832 KiB свободно. API, PostgreSQL и Nginx активны; API `NRestarts=50`, текущий RSS около 99 MiB. Журнал ядра показывает OOM-остановки API в 17:52 и 17:54 UTC; OOM также завершал `fwupd`. В API cgroup было около 95 MiB, PostgreSQL — 48 MiB, Nginx — 7 MiB. Память VPS ещё не увеличена.
+- Локальный `deploy-api-release.sh` уже отказывает в переключении при доступной памяти ниже 352 MiB; наблюдаемые ~142 MiB ниже этого предела. Release/API restart остаётся заблокированным действующим preflight. Проверка не меняла VPS; не запускались остановки, перезапуски, конфигурационные или файловые изменения.
