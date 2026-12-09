@@ -59,8 +59,8 @@ async function showApp(data) {
   login.classList.add('hidden'); app.classList.remove('hidden');
   if (canAudit) loadAudit().catch((e) => notify(e.message, true));
   if (isOwner) loadSettings().catch((e) => notify(e.message, true));
-  if (capabilities.canPublishNews) loadNewsroom().catch((e) => notify(e.message, true));
-  if (capabilities.canManageSupport) loadSupport().catch((e) => notify(e.message, true));
+  if (capabilities.canPublishNews === true) loadNewsroom().catch((e) => notify(e.message, true));
+  if (capabilities.canManageSupport === true) loadSupport().catch((e) => notify(e.message, true));
   if (isOwner) { loadRoadmap().catch((e) => notify(e.message, true)); loadReleases().catch((e) => notify(e.message, true)); loadIncidents().catch((e) => notify(e.message, true)); }
 }
 

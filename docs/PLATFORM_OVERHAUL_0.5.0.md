@@ -1691,3 +1691,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Desktop Smoke directly exercises all seven admin navigation grants plus guest, missing-grant, unrelated-grant, and unknown-route cases. Full Release solution build passed with zero warnings/errors; Desktop Smoke passed 107 checks.
 - Refreshed local Desktop, Website, and server-preparation candidates. `Test-ReleaseBundle.ps1` passed with 821 Desktop entries, exact 12-part Website reconstruction, 69 API files, and 74 Website files; no secrets or PDBs. Exact archive hashes are recorded in `DEVELOPMENT_GOAL.md` and `PRODUCTION_RELEASE_0.5.0.md`.
 - No production deployment occurred. Website source did not change; live release catalog and Website package remain unchanged pending remaining acceptance gates.
+
+## Control Center capability fetch fail-closed · 2026-12-09
+
+- Fixed a client-side authorization consistency gap: Newsroom and Support panels were hidden unless the server returned literal boolean `true`, but their data loaders used truthy checks. The loaders now use the same strict capability checks, so malformed/string values cannot trigger requests for protected data.
+- Advanced the Control Center script cache key, synchronized canonical Website and API static copies, and regenerated gzip/Brotli mirrors. All 28 Website regression scripts and all 8 Website-tool checks passed; the targeted role-capability test asserts strict checks for both panel visibility and data loading.
+- Published static-only immutable root `/srv/astatradon/releases/site-20261209-capability-fetch-r1/root`; root-only six-file backup and rollback target `/srv/astatradon/releases/site-20261209-nexus-brand-r1/root` are preserved and hash-verified. `nginx -t` passed; live HTML/JavaScript matched the staged bytes, and homepage, health, API health, and download manifest returned HTTP 200. No API binary, database, account data, Nginx configuration, or Desktop release was changed.

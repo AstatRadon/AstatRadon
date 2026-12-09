@@ -553,3 +553,10 @@ API можно остановить командой `systemctl disable --now as
 - Published API release `/opt/astatradon/releases/api-0.5.0-cve-count-robustness-20261209r1`; rollback link `/opt/astatradon/current.rollback-cve-count-robustness-20261209r1` targets `/opt/astatradon/releases/api-0.5.0-cve-latest-20261209r2`. Root-only snapshot: `/opt/astatradon/backups/api-cve-count-robustness-20261209r1/`.
 - The release manifest validated every staged file and rejected PDBs/secrets. Linux apphost execute permission was restored after the first health probe reported 502; API service then became active and health returned `ready` with DLL SHA-256 `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`.
 - HTTPS homepage and `/intelligence/` returned 200; `/intel/cve` returned 12 newest-first records. Static Website root, release manifest/package, database, Nginx config, and account data were unchanged.
+
+## Control Center capability fetch fail-closed · 2026-12-09
+
+- Active immutable root: `/srv/astatradon/releases/site-20261209-capability-fetch-r1/root`; rollback link `/srv/astatradon/current.rollback-capability-fetch-20261209r1` points to `/srv/astatradon/releases/site-20261209-nexus-brand-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-20261209-capability-fetch-r1` contains the exact prior Control Center HTML, JavaScript, gzip, and Brotli files; all six hashes verified before switching. Updated all six static files in a hard-link clone; no API, database, account, Nginx, or release-package changes.
+- `nginx -t` passed. Live versioned HTML/JavaScript decoded byte-for-byte to the candidate. Homepage, `/health`, `/api/health`, and `/download/release.json` returned HTTP 200. The API was not restarted.
+- All 28 Website and 8 Website-tool regressions passed. Capability-gated Newsroom/Support loaders now require literal server boolean `true`, matching the protected-navigation visibility checks.
