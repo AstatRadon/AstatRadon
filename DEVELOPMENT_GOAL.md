@@ -18,7 +18,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Website modules, localization, admin workflows, responsive behavior, release downloads, and content features have implementation and regression records in the platform-overhaul log.
 - API authentication/session controls, role permissions, support/community ownership boundaries, SQL parameterization, release URL validation, and no-store handling for authenticated/account responses have implementation and test records.
 - Paired Desktop, Website, and server candidates have been assembled and checksum-verified; full release publication remains gated.
-- Current VPS capacity supports the refreshed paired preparation package (3,878,481,920 bytes free after the latest static Website update); recheck immediately before a full publication.
+- VPS capacity and memory vary; the latest 2026-12-09 static Website publication check found about 3.03 GiB free disk but only about 20 MiB available RAM and no swap. Recheck both immediately before a paired publication; do not restart/deploy the API while memory remains below its guard.
 - Latest work: persistent Stable/Beta/Alpha selection and Russian channel labels in Desktop; Alpha is exposed on the public Website Releases filter. The site change is live with a root-only backup and rollback target; the API catalog still matches the public Beta 0.5.0 manifest. Full Desktop publication remains gated.
 
 ## Open acceptance gates
@@ -38,6 +38,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 3. Resume screen-based acceptance on the specified display when it is available, then close external hardware and production gates as infrastructure permits.
 
 ## Current checkpoint
+
+- 2026-12-09 Nexus brand website update is live at `/srv/astatradon/releases/site-20261209-nexus-brand-r1/root`; rollback is `/srv/astatradon/current.rollback-nexus-brand-20261209r1`. The 18-asset static patch and unchanged r10e release manifest were hash-verified; Nginx syntax and public `/`, `/workspace/`, `/control/`, localization, and `/health` checks passed. No API/database/package change or service restart occurred. Production evidence is in `docs/PLATFORM_OVERHAUL_0.5.0.md`; commit `6df3aca` is pushed. Browser visual review was stopped by Escape and remains open.
+- External acceptance remains open: TPM-equipped hardware is unavailable here; independent MFA-key recovery outside this Windows profile has not been demonstrated; signed-in non-admin/accessibility/DPI visual review and final paired-release acceptance are incomplete. Keep full release publication gated.
 
 - 2026-12-09 Desktop imported-tool downloader security follow-up: closed a DNS rebinding gap by validating and connecting to the exact same resolved public IP in `SocketsHttpHandler.ConnectCallback`; also rejects reserved/documentation IP ranges. Desktop Smoke, Release solution build (0 warnings/errors), all 27 Website tests, all 8 Website-tool tests, ServerChecks, and paired release-bundle verification passed. Desktop/Website/server candidates are staged at the exact paths and hashes in `docs/PRODUCTION_RELEASE_0.5.0.md`. The open Desktop process was not closed; the isolated build checkout avoided its file lock. Production Website/API/catalog/package remain unchanged pending the remaining acceptance gates.
 
