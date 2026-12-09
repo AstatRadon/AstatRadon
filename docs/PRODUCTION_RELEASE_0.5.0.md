@@ -753,6 +753,11 @@ Full release acceptance remains gated.
 - Beta 0.5.0 catalog and manifest match exactly at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
 - No deployment or production mutation occurred; this status check does not satisfy the remaining acceptance gates.
 
+## Desktop authentication smoke check · 2026-12-09
+
+- The provided test account signed into the current Desktop candidate and loaded the authenticated dashboard with server-backed identity/Administrator role data. Account-menu sign-out returned to the login screen.
+- No settings or user data were modified. This does not satisfy non-admin UI/authz, hardware-backed Device Trust, MFA-key recovery, accessibility/DPI, or final-owner gates.
+
 ## Live service and dependency recheck · 2026-12-09
 
 - Public HTTPS checks now return HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, and `/api/releases`; this supersedes the earlier same-day 502 observation. No production service or data was changed during this check.

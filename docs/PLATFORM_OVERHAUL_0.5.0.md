@@ -1678,3 +1678,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Read-only HTTPS probes for `/`, `/control/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json` all returned HTTP 200; API health reports `ready`.
 - The current Beta 0.5.0 API catalog and Website manifest match: 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
 - No production files or data changed. This does not close the open runtime, hardware, recovery, accessibility, or final-owner acceptance gates.
+
+## Desktop test-account flow · 2026-12-09
+
+- The user-provided test account signed into the current Desktop candidate. Gateway transitioned to the authenticated dashboard and displayed server-backed identity and Administrator role data.
+- Signed out through the account menu and verified return to the login screen. No settings or user data were changed.
+- This confirms the Desktop sign-in/sign-out flow for an Administrator account. Non-admin role gating, signed-in keyboard/accessibility/DPI review, and final acceptance remain outstanding.

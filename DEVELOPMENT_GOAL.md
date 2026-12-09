@@ -200,3 +200,8 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Read-only HTTPS checks returned HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; API health reports `ready`.
 - The live Beta 0.5.0 API catalog and Website manifest agree on the 149,011,451-byte archive and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. No production files or data were changed.
 - The 0.5.0 overhaul remains active; TPM, independent MFA-key recovery, signed-in non-admin/accessibility/DPI acceptance, and the final paired-release gates remain open.
+
+## Desktop test-account flow · 2026-12-09
+
+- Signed into the current Desktop candidate with the user-provided test account. The Gateway reached the authenticated dashboard, loaded server-backed profile data, and showed the account role as Administrator. Opened the account menu, signed out, and verified the app returned to its login screen.
+- No settings or user data were changed. This validates the authenticated path for this account, but it does not count as non-admin authorization/UI acceptance; that gate remains open.
