@@ -38,7 +38,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 ## Current checkpoint
 
-- 2026-12-09 Website DOM safety follow-up: replaced admin search loading/error HTML strings with text-node DOM construction; removed the remaining `details.innerHTML` static reset in the investigation map; and built the public-tools hash/Base64 option lists with DOM nodes. Added `sites/astatradon/tools/test-safe-dom-rendering.cjs` to guard the dynamic content paths. This is Website source only; no production site, API, or release manifest was changed.
+- 2026-12-09 Website DOM safety follow-up: replaced admin search loading/error HTML strings with text-node DOM construction; removed the remaining `details.innerHTML` static reset in the investigation map; and built the public-tools hash/Base64 option lists with DOM nodes. Added `sites/astatradon/tools/test-safe-dom-rendering.cjs` to guard the dynamic content paths. Published as immutable Website release `site-20261209-safe-dom-r1`; rollback target and verified backup are recorded in `docs/SITE_DEPLOYMENT.md`. API, database, release catalog, and Desktop package were unchanged.
 
 - Working branch: `codex/astatradon-investigations-layout-20261204`.
 - Latest pushed implementation checkpoint before the current change: `b5b0795` (`Clear stale Desktop account state on session expiry`).
