@@ -871,3 +871,10 @@ Full release acceptance remains gated.
 
 - Current r5 guest window on the secondary display opened Overview and Arsenal via screenshot-relative navigation; both page titles, Russian copy, guest-only notices, embedded tool catalog, and public DNS description rendered. The current r5 map had been visually reviewed in this window earlier. No tools were executed and no account data changed.
 - Three AstatRadon windows were visible across the available monitors. The authenticated Admins profile and second Arsenal window belong to older candidate paths and do not count as current-build role acceptance. Full route, accessibility, DPI, and non-admin UI reviews remain outstanding.
+
+## Current r5 guest-route smoke · 2026-12-09
+
+- Navigated the current r5 candidate on the secondary display through Overview, Arsenal, Investigations, Intelligence Map, Nexus, Forum, News, Academy, Achievements, Profile, Plans, Support, Releases, GitHub, Roadmap, System Status, and Settings. Screens rendered in Russian. Account-backed pages consistently showed the sign-in gate in guest mode; local Academy and investigation views stayed available.
+- Intelligence Map loaded 42 public CVE entries with its source/data-sharing notice. Releases showed the Beta 0.5.0 package; the Stable channel correctly had no matching release and no download action. System Status displayed an operational snapshot timestamped 19:01 on 2026-12-09; this is the page's monitoring snapshot, not an independent VPS-capacity check.
+- The GitHub page displayed “official link is not configured on the server.” This is an observed production platform-metadata gap; no settings or account data were changed. No forms were submitted, and no tools/CTF tasks were executed.
+- This closes guest route navigation smoke only. Signed-in non-admin authorization/ownership, keyboard and screen-reader access, DPI/resize acceptance, TPM hardware validation, independent MFA recovery, current VPS capacity, and final release acceptance remain open.
