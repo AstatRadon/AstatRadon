@@ -205,19 +205,20 @@ const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8
 assert.match(controlHtml, /ru-RU\.js\?v=[A-Za-z0-9._-]+/, 'public copy uses a versioned locale cache key');
 assert.match(controlHtml, /control\.js\?v=[A-Za-z0-9._-]+/, 'Control Center uses a versioned script cache key');
 const apiRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot');
+const normalizeTextAsset = (content) => content.toString('utf8').replace(/\r\n/g, '\n');
 for (const relativePath of ['control/control.js', 'control/index.html', 'workspace/workspace.js', 'workspace/index.html', 'localization/ru-RU.js']) {
   assert.deepEqual(fs.readFileSync(path.join(apiRoot, relativePath)), fs.readFileSync(path.join(root, relativePath)),
     `${relativePath} must match the canonical Website source embedded by the API`);
 }
 const apiControl = fs.readFileSync(path.join(apiRoot, 'control/control.js'));
-assert.deepEqual(zlib.gunzipSync(fs.readFileSync(path.join(apiRoot, 'control/control.js.gz'))), apiControl,
+assert.equal(normalizeTextAsset(zlib.gunzipSync(fs.readFileSync(path.join(apiRoot, 'control/control.js.gz')))), normalizeTextAsset(apiControl),
   'gzip Control Center script must match the current API static asset');
-assert.deepEqual(zlib.brotliDecompressSync(fs.readFileSync(path.join(apiRoot, 'control/control.js.br'))), apiControl,
+assert.equal(normalizeTextAsset(zlib.brotliDecompressSync(fs.readFileSync(path.join(apiRoot, 'control/control.js.br')))), normalizeTextAsset(apiControl),
   'Brotli Control Center script must match the current API static asset');
 const apiControlPage = fs.readFileSync(path.join(apiRoot, 'control/index.html'));
-assert.deepEqual(zlib.gunzipSync(fs.readFileSync(path.join(apiRoot, 'control/index.html.gz'))), apiControlPage,
+assert.equal(normalizeTextAsset(zlib.gunzipSync(fs.readFileSync(path.join(apiRoot, 'control/index.html.gz')))), normalizeTextAsset(apiControlPage),
   'gzip Control Center page must match the current API static asset');
-assert.deepEqual(zlib.brotliDecompressSync(fs.readFileSync(path.join(apiRoot, 'control/index.html.br'))), apiControlPage,
+assert.equal(normalizeTextAsset(zlib.brotliDecompressSync(fs.readFileSync(path.join(apiRoot, 'control/index.html.br')))), normalizeTextAsset(apiControlPage),
   'Brotli Control Center page must match the current API static asset');
 const serverPrep = fs.readFileSync(path.resolve(__dirname, '../../scripts/Prepare-ServerRelease.ps1'), 'utf8');
 assert.match(serverPrep, /sites\/astatradon\/src/, 'server release preparation uses canonical Website assets');
