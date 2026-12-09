@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using AstatRadon.Desktop.ViewModels;
 using AstatRadon.Desktop.Services;
+using AstatRadon.Desktop.Localization;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
 using AstatRadon.Infrastructure.Networking;
@@ -119,12 +120,12 @@ public sealed class MainWindow : Window
     private static DateTimeOffset lastSourceVerification = DateTimeOffset.MinValue;
     private static readonly (string Heading, string[] Items)[] NavigationGroups =
     [
-        ("РАБОЧЕЕ ПРОСТРАНСТВО", ["Workspace", "Arsenal", "Investigations", "Intelligence Map"]),
-        ("СООБЩЕСТВО", ["Nexus", "Forum", "Dispatch"]),
-        ("РАЗВИТИЕ И РЕЙТИНГ", ["Academy", "Achievements"]),
-        ("АККАУНТ", ["Identity", "Plans", "Support"]),
-        ("СИСТЕМА", ["Releases", "GitHub", "Roadmap", "System Status", "Settings"]),
-        ("АДМИНИСТРИРОВАНИЕ", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Moderation", "Audit Logs", "Platform Admin"])
+        ("NavigationGroup.Workspace", ["Workspace", "Arsenal", "Investigations", "Intelligence Map"]),
+        ("NavigationGroup.Community", ["Nexus", "Forum", "Dispatch"]),
+        ("NavigationGroup.Development", ["Academy", "Achievements"]),
+        ("NavigationGroup.Account", ["Identity", "Plans", "Support"]),
+        ("NavigationGroup.System", ["Releases", "GitHub", "Roadmap", "System Status", "Settings"]),
+        ("NavigationGroup.Admin", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Moderation", "Audit Logs", "Platform Admin"])
     ];
     private static readonly (string Key, string Label)[] OverviewWidgets =
     [
@@ -252,7 +253,7 @@ public sealed class MainWindow : Window
         rail.Children.Add(new TextBlock { Text = "AstatRadon", FontSize = 24, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Brush(UiTokens.BrandWordmark), Margin = new Thickness(6, 0, 0, 14) });
         rail.Children.Add(new TextBlock { Text = "ИНТЕЛЛЕКТУАЛЬНАЯ ПЛАТФОРМА", FontSize = 10, Foreground = Brush(UiTokens.TextQuiet), Margin = new Thickness(7, 0, 0, 12) });
         navigationToggle = new Button { Content = "☰", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Brush(UiTokens.NavigationSurface), Foreground = Brush(UiTokens.Text), Padding = new Thickness(12, 8, 10, 8), BorderBrush = Brush(UiTokens.CardBorder) };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(navigationToggle, "Свернуть боковую навигацию");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(navigationToggle, DesktopText.Get("Shell.CollapseNavigation"));
         navigationToggle.Click += (_, _) => _ = Run(async () =>
         {
             navigationCollapsed = !navigationCollapsed;
@@ -262,7 +263,7 @@ public sealed class MainWindow : Window
         rail.Children.Add(navigationToggle);
         foreach (var group in NavigationGroups)
         {
-            var groupLabel = new TextBlock { Text = group.Heading, FontSize = 9, CharacterSpacing = 110, Foreground = Brush(UiTokens.MutedText), Margin = new Thickness(6, 10, 4, 1), Tag = group.Heading == "АДМИНИСТРИРОВАНИЕ" ? "AdminHeading" : null };
+            var groupLabel = new TextBlock { Text = DesktopText.Get(group.Heading), FontSize = 9, CharacterSpacing = 110, Foreground = Brush(UiTokens.MutedText), Margin = new Thickness(6, 10, 4, 1), Tag = group.Heading == "NavigationGroup.Admin" ? "AdminHeading" : null };
             rail.Children.Add(groupLabel);
             foreach (var item in group.Items)
             {
@@ -282,7 +283,7 @@ public sealed class MainWindow : Window
             }
         }
         rail.Children.Add(new Border { Height = 1, Background = Brush(UiTokens.BorderSubtle), Margin = new Thickness(4, 12, 4, 8) });
-        rail.Children.Add(new TextBlock { Text = "ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", FontSize = 10, Foreground = Brush(UiTokens.TextQuiet), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6) });
+        rail.Children.Add(new TextBlock { Text = DesktopText.Get("Shell.Tagline"), FontSize = 10, Foreground = Brush(UiTokens.TextQuiet), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6) });
         var railScroll = new ScrollViewer { Content = rail, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Grid.SetRow(railScroll, 0); root.Children.Add(railScroll);
         var main = new Grid(); main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -317,22 +318,22 @@ public sealed class MainWindow : Window
         accountMenu.Items.Add(signOutItem);
         accountIdentity.Click += (_, _) => accountMenu.ShowAt(accountIdentity);
         ToolTipService.SetToolTip(accountIdentity, "Профиль, безопасность и выход");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(accountIdentity, "Меню аккаунта");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(accountIdentity, DesktopText.Get("Shell.AccountMenu"));
         headerActions.Children.Add(accountIdentity);
         Grid.SetColumn(headerActions, 1); header.Children.Add(headerActions); Grid.SetRow(header, 0); main.Children.Add(header);
         var scroller = new ScrollViewer { Content = body, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(scroller, 1); main.Children.Add(scroller);
         Grid.SetColumn(main, 1); Grid.SetRow(main, 0); root.Children.Add(main);
         var context = new StackPanel { Background = Brush(UiTokens.ContextSurface), Padding = new Thickness(14, 22, 12, 12), Spacing = 8 };
         shellContext = context;
-        context.Children.Add(new TextBlock { Text = "КОНТЕКСТ", FontSize = 11, Foreground = Brush(UiTokens.TextQuiet) });
-        context.Children.Add(new TextBlock { Text = "Платформа", FontSize = 18, Foreground = Brush(UiTokens.ContextHeading) });
+        context.Children.Add(new TextBlock { Text = DesktopText.Get("Shell.Context"), FontSize = 11, Foreground = Brush(UiTokens.TextQuiet) });
+        context.Children.Add(new TextBlock { Text = DesktopText.Get("Shell.Platform"), FontSize = 18, Foreground = Brush(UiTokens.ContextHeading) });
         context.Children.Add(new TextBlock { Text = "API · astatradon.online", Foreground = Brush(UiTokens.ContextMuted), TextWrapping = TextWrapping.Wrap });
-        context.Children.Add(new TextBlock { Text = "Состояние соединения отображается в строке состояния.", Foreground = Brush(UiTokens.ContextQuiet), TextWrapping = TextWrapping.Wrap });
+        context.Children.Add(new TextBlock { Text = DesktopText.Get("Shell.ConnectionDescription"), Foreground = Brush(UiTokens.ContextQuiet), TextWrapping = TextWrapping.Wrap });
         context.Children.Add(new Border { Height = 1, Background = Brush(UiTokens.BorderSubtle), Margin = new Thickness(0, 8, 0, 8) });
-        context.Children.Add(new TextBlock { Text = "СЕССИЯ", FontSize = 11, Foreground = Brush(UiTokens.TextQuiet) });
+        context.Children.Add(new TextBlock { Text = DesktopText.Get("Shell.Session"), FontSize = 11, Foreground = Brush(UiTokens.TextQuiet) });
         context.Children.Add(contextSession);
-        context.Children.Add(new TextBlock { Text = "АРСЕНАЛ", FontSize = 11, Foreground = Brush(UiTokens.TextQuiet), Margin = new Thickness(0, 12, 0, 0) });
-        context.Children.Add(new TextBlock { Text = "Локальные операции выполняются на устройстве.", Foreground = Brush(UiTokens.ContextMuted), TextWrapping = TextWrapping.Wrap });
+        context.Children.Add(new TextBlock { Text = DesktopText.Get("Shell.Arsenal"), FontSize = 11, Foreground = Brush(UiTokens.TextQuiet), Margin = new Thickness(0, 12, 0, 0) });
+        context.Children.Add(new TextBlock { Text = DesktopText.Get("Shell.LocalOperations"), Foreground = Brush(UiTokens.ContextMuted), TextWrapping = TextWrapping.Wrap });
         Grid.SetColumn(context, 2); Grid.SetRow(context, 0); root.Children.Add(context);
         Grid.SetColumn(status, 1); Grid.SetRow(status, 1); root.Children.Add(status);
         Grid.SetColumn(toast, 1); Grid.SetRow(toast, 0); root.Children.Add(toast);
@@ -410,11 +411,11 @@ public sealed class MainWindow : Window
         App.RecordDiagnosticStage("page:render-start");
         var currentGeneration = renderGeneration.Begin();
         if (page != "Nexus") { nexusEventsCts?.Cancel(); nexusEventsCts?.Dispose(); nexusEventsCts = null; }
-        pageHeading.Text = "ASTATRADON  /  " + page.ToUpperInvariant();
-        accountIdentity.Content = "АККАУНТ  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? "не авторизован" : vm.UserName + (vm.IsOwner ? "  /  ВЛАДЕЛЕЦ" : "") + "  ▾");
+        pageHeading.Text = "ASTATRADON  /  " + NavigationLabel(page).ToUpperInvariant();
+        accountIdentity.Content = DesktopText.Get("Shell.Account") + "  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? DesktopText.Get("Shell.Unauthenticated") : vm.UserName + (vm.IsOwner ? "  /  " + DesktopText.Get("Shell.Owner") : "") + "  ▾");
         accountIdentity.IsEnabled = vm.HasProfileAccount;
         if (loginNotificationButton is not null) loginNotificationButton.Visibility = vm.HasProfileAccount ? Visibility.Visible : Visibility.Collapsed;
-        contextSession.Text = !vm.HasProfileAccount ? "Требуется вход" : vm.UserName + " • " + vm.ProfileRoleName;
+        contextSession.Text = !vm.HasProfileAccount ? DesktopText.Get("Shell.SignInRequired") : vm.UserName + " • " + vm.ProfileRoleName;
         UpdateAdminNavigationVisibility();
         App.RecordDiagnosticStage("page:admin-nav-updated");
         var gatewayScreen = !vm.HasProfileAccount && !guestMode;
@@ -2483,7 +2484,7 @@ public sealed class MainWindow : Window
 
     private async Task BuildArsenalAsync()
     {
-        Card("ASTAT Arsenal", "Локальные операции запускаются средствами существующего ToolEngine. Внешние источники без API интеграции явно помечены.");
+        Card("ASTAT Arsenal", "Локальные операции выполняются встроенным механизмом инструментов. Внешние источники без интеграции API явно помечены.");
         var category = new ComboBox { Width = 260, PlaceholderText = "Категория" };
         var tool = new ComboBox { Width = 360, PlaceholderText = "Инструмент" };
         var viewFilter = new ComboBox { Width = 150, PlaceholderText = "Показать" };
@@ -2493,7 +2494,7 @@ public sealed class MainWindow : Window
         {
             ("OSINT Intelligence", "OSINT · открытые источники"), ("Network Diagnostics", "Сетевая диагностика"),
             ("Domain Analysis", "Анализ доменов"), ("IP and ASN Analysis", "Анализ IP и ASN"),
-            ("Threat Intelligence", "Threat Intelligence"), ("Digital Forensics", "Цифровая криминалистика"),
+            ("Threat Intelligence", DesktopText.Get("Arsenal.ThreatIntelligence")), ("Digital Forensics", "Цифровая криминалистика"),
             ("Cryptography", "Криптография"), ("File Analysis", "Анализ файлов"),
             ("Text Analysis", "Анализ текста"), ("Log Analysis", "Анализ журналов"),
             ("Web Security", "Веб-безопасность"), ("Programming", "Программирование"),
@@ -3683,7 +3684,7 @@ try {
         await AddSettingsGroup("Общие", () => { Card("Общие настройки", "Текущая конфигурация сохраняется локально или на сервере в зависимости от функции. Поиск помогает найти доступные параметры."); return Task.CompletedTask; });
         await AddSettingsGroup("Внешний вид", async () => { Card("Доступность интерфейса", "Анимация фоновой сети работает только на экране Gateway. Режим сниженной нагрузки отключает её движение."); AddMotionPreference(); await AddWindowSizePreferenceAsync(); });
         await AddSettingsGroup("Производительность", () => { Card("Производительность", "На этой странице доступно снижение движения фоновой сети. Другие параметры производительности пока не предоставляются."); return Task.CompletedTask; });
-        await AddSettingsGroup("Язык", () => { Card("Язык интерфейса", "Русский используется как язык по умолчанию. Переключение языка пока недоступно."); return Task.CompletedTask; });
+        await AddSettingsGroup("Язык", () => { Card(DesktopText.Get("Settings.LanguageTitle"), DesktopText.Get("Settings.LanguageDescription")); Card(DesktopText.Get("Settings.LanguageDefault"), "ru-RU"); return Task.CompletedTask; });
         await AddSettingsGroup("Аккаунт", () => { Card("Аккаунт", $"Пользователь: {vm.UserName}\nРоль: {vm.ProfileRoleName}"); return Task.CompletedTask; });
         await AddSettingsGroup("Безопасность", AddLoginHistorySettingsAsync);
         await AddSettingsGroup("Доверенные устройства", AddDeviceTrustSettingsAsync);
@@ -4870,7 +4871,7 @@ try {
         navigationToggle.HorizontalContentAlignment = navigationCollapsed ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         navigationToggle.Padding = navigationCollapsed ? new Thickness(4, 8, 4, 8) : new Thickness(12, 8, 10, 8);
         ToolTipService.SetToolTip(navigationToggle, navigationCollapsed ? "Развернуть боковую навигацию" : "Свернуть боковую навигацию");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(navigationToggle, navigationCollapsed ? "Развернуть боковую навигацию" : "Свернуть боковую навигацию");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(navigationToggle, DesktopText.Get(navigationCollapsed ? "Shell.ExpandNavigation" : "Shell.CollapseNavigation"));
         foreach (var item in shellRail.Children)
         {
             if (item is TextBlock text) text.Visibility = navigationCollapsed ? Visibility.Collapsed : Visibility.Visible;
@@ -4923,30 +4924,38 @@ try {
 
     private static string NavigationLabel(string item) => item switch
     {
-        "Workspace" => "Обзор",
-        "Arsenal" => "Арсенал",
-        "Investigations" => "Расследования",
-        "Intelligence Map" => "Карта разведданных",
-        "Nexus" => "Nexus",
-        "Forum" => "Форум",
-        "Dispatch" => "Новости",
-        "Identity" => "Профиль",
-        "Academy" => "Академия",
-        "Achievements" => "Достижения",
-        "Releases" => "Обновления",
-        "Roadmap" => "Дорожная карта",
-        "System Status" => "Состояние системы",
-        "Plans" => "Тарифы",
-        "Support" => "Поддержка",
-        "GitHub" => "GitHub",
-        "Settings" => "Настройки",
-        "Moderation" => "Модерация",
-        "Admin Overview" => "Панель управления",
-        "Users" => "Пользователи",
-        "Roles & Permissions" => "Роли и разрешения",
-        "Professional Statuses" => "Профессиональные статусы",
-        "Audit Logs" => "Журнал аудита",
-        "Platform Admin" => "Управление платформой",
+        "Workspace" => DesktopText.Get("Navigation.Workspace"),
+        "Arsenal" => DesktopText.Get("Navigation.Arsenal"),
+        "Investigations" => DesktopText.Get("Navigation.Investigations"),
+        "Intelligence Map" => DesktopText.Get("Navigation.Intelligence Map"),
+        "Nexus" => DesktopText.Get("Navigation.Nexus"),
+        "Forum" => DesktopText.Get("Navigation.Forum"),
+        "Dispatch" => DesktopText.Get("Navigation.Dispatch"),
+        "Identity" => DesktopText.Get("Navigation.Identity"),
+        "Academy" => DesktopText.Get("Navigation.Academy"),
+        "Achievements" => DesktopText.Get("Navigation.Achievements"),
+        "Releases" => DesktopText.Get("Navigation.Releases"),
+        "Roadmap" => DesktopText.Get("Navigation.Roadmap"),
+        "System Status" => DesktopText.Get("Navigation.System Status"),
+        "Plans" => DesktopText.Get("Navigation.Plans"),
+        "Support" => DesktopText.Get("Navigation.Support"),
+        "GitHub" => DesktopText.Get("Navigation.GitHub"),
+        "Settings" => DesktopText.Get("Navigation.Settings"),
+        "Настройки" => DesktopText.Get("Navigation.Settings"),
+        "Moderation" => DesktopText.Get("Navigation.Moderation"),
+        "Модерация" => DesktopText.Get("Navigation.Moderation"),
+        "Admin Overview" => DesktopText.Get("Navigation.Admin Overview"),
+        "Панель управления" => DesktopText.Get("Navigation.Admin Overview"),
+        "Users" => DesktopText.Get("Navigation.Users"),
+        "Пользователи" => DesktopText.Get("Navigation.Users"),
+        "Roles & Permissions" => DesktopText.Get("Navigation.Roles & Permissions"),
+        "Роли и разрешения" => DesktopText.Get("Navigation.Roles & Permissions"),
+        "Professional Statuses" => DesktopText.Get("Navigation.Professional Statuses"),
+        "Профессиональные статусы" => DesktopText.Get("Navigation.Professional Statuses"),
+        "Audit Logs" => DesktopText.Get("Navigation.Audit Logs"),
+        "Журнал аудита" => DesktopText.Get("Navigation.Audit Logs"),
+        "Platform Admin" => DesktopText.Get("Navigation.Platform Admin"),
+        "Управление платформой" => DesktopText.Get("Navigation.Platform Admin"),
         _ => item
     };
     private Button Button(string text, Action action)

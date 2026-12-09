@@ -12,6 +12,7 @@ using System.Security.Cryptography;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 
 static void Check(bool passed, string test)
 {
@@ -383,6 +384,34 @@ var investigationArchiveSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "InvestigationArchiveStore.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var desktopTextResources = XDocument.Load(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Localization", "Strings.resx"));
+var desktopTextKeys = desktopTextResources.Root?.Elements("data")
+    .Select(element => (string?)element.Attribute("name"))
+    .Where(name => !string.IsNullOrWhiteSpace(name))
+    .ToHashSet(StringComparer.Ordinal) ?? [];
+var requiredDesktopTextKeys = new[]
+{
+    "Navigation.Workspace", "Navigation.Arsenal", "Navigation.Investigations", "Navigation.Intelligence Map",
+    "Navigation.Nexus", "Navigation.Forum", "Navigation.Dispatch", "Navigation.Identity", "Navigation.Academy",
+    "Navigation.Achievements", "Navigation.Releases", "Navigation.Roadmap", "Navigation.System Status",
+    "Navigation.Plans", "Navigation.Support", "Navigation.GitHub", "Navigation.Settings", "Navigation.Moderation",
+    "Navigation.Admin Overview", "Navigation.Users", "Navigation.Roles & Permissions", "Navigation.Professional Statuses",
+    "Navigation.Audit Logs", "Navigation.Platform Admin", "NavigationGroup.Workspace", "NavigationGroup.Community",
+    "NavigationGroup.Development", "NavigationGroup.Account", "NavigationGroup.System", "NavigationGroup.Admin",
+    "Shell.Tagline", "Shell.Context", "Shell.Platform", "Shell.ConnectionDescription", "Shell.Session", "Shell.Arsenal",
+    "Shell.LocalOperations", "Shell.Account", "Shell.Unauthenticated", "Shell.Owner", "Shell.SignInRequired",
+    "Shell.AccountMenu", "Shell.CollapseNavigation", "Shell.ExpandNavigation", "Settings.LanguageTitle",
+    "Settings.LanguageDescription", "Settings.LanguageDefault", "Arsenal.ThreatIntelligence"
+};
+Check(requiredDesktopTextKeys.All(desktopTextKeys.Contains) &&
+      desktopTextResources.Root!.Elements("data").All(element => !string.IsNullOrWhiteSpace(element.Element("value")?.Value)) &&
+      mainWindowSource.Contains("DesktopText.Get(group.Heading)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("DesktopText.Get(\"Navigation.Identity\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("DesktopText.Get(\"Arsenal.ThreatIntelligence\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("NavigationLabel(page).ToUpperInvariant()", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Переключение языка пока недоступно", StringComparison.Ordinal),
+    "Desktop shell navigation, page heading, and language guidance use complete centralized Russian resources");
 var responsiveWrapPanelSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "ResponsiveWrapPanel.cs"));
 var academyCourses = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
@@ -632,10 +661,10 @@ Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", String
       mainWindowSource.Contains("if (gatewayScreen && !reducedMotion)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("constellationTimer.Stop()", StringComparison.Ordinal),
     "Desktop reduced-motion preference persists and stops Gateway animation");
-Check(mainWindowSource.Contains("(\"СООБЩЕСТВО\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"АККАУНТ\", [\"Identity\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"СИСТЕМА\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\"])", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"АДМИНИСТРИРОВАНИЕ\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Moderation\", \"Audit Logs\", \"Platform Admin\"])", StringComparison.Ordinal),
+Check(mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.System\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Moderation\", \"Audit Logs\", \"Platform Admin\"])", StringComparison.Ordinal),
     "Desktop navigation groups profile/support under account and updates/GitHub under system while preserving community and gated administration");
 Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Text = \"Мой профиль\"", StringComparison.Ordinal) &&
@@ -644,7 +673,7 @@ Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("vm.LogoutCommand.ExecuteAsync(null)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("accountIdentity.IsEnabled = vm.HasProfileAccount", StringComparison.Ordinal),
     "Desktop account menu exposes profile, security, login history, and server-backed sign-out only when signed in");
-Check(mainWindowSource.Contains("\"Nexus\" => \"Nexus\"", StringComparison.Ordinal) &&
+Check(mainWindowSource.Contains("\"Nexus\" => DesktopText.Get(\"Navigation.Nexus\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("private static string NavigationLabel(string item)", StringComparison.Ordinal),
     "Desktop preserves Nexus as the branded name in localized navigation");
 var logoutUiStart = mainWindowSource.IndexOf("await vm.LogoutCommand.ExecuteAsync(null);", StringComparison.Ordinal);
@@ -854,12 +883,13 @@ Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison
       mainWindowSource.Contains("LocalizeRank(x.Rank)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("\"Recruit\" => \"Новобранец\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ASTAT · Обновления", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("\"Nexus\" => \"Nexus\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Nexus\" => DesktopText.Get(\"Navigation.Nexus\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("new(\"Nexus\", message.Author", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Имя пользователя и ASTAT ID изменить нельзя.", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Текущая версия настольного приложения:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Идентификатор CVE или ключевые слова", StringComparison.Ordinal) &&
       mainWindowSource.Contains("той же серверной части, что и сайт", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("встроенным механизмом инструментов", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сервер не вернул историю релизов.", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Поиск по имени пользователя, адресу эл. почты", StringComparison.Ordinal) &&
       mainWindowSource.Contains("записано в журнал аудита", StringComparison.Ordinal) &&
