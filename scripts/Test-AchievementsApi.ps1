@@ -1,7 +1,8 @@
-param([int]$Port=17044,[int]$PgPort=55432,[string]$ServicesPath='')
+param([int]$Port=17044,[int]$PgPort=55432,[string]$ServicesPath='',[string]$PgDataDirectory='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $services=if([string]::IsNullOrWhiteSpace($ServicesPath)){Join-Path $root '.tools/services'}else{[IO.Path]::GetFullPath($ServicesPath)}
+$pgData=if([string]::IsNullOrWhiteSpace($PgDataDirectory)){Join-Path $services 'devdata'}else{[IO.Path]::GetFullPath($PgDataDirectory)}
 $credential=Import-Clixml (Join-Path $services 'local-pg.xml')
 $password=$credential.GetNetworkCredential().Password
 $env:PGPASSWORD=$password
@@ -24,7 +25,7 @@ $api=$null;$apiLog=Join-Path $env:TEMP 'astatradon-achievements-api-test.log';$a
 function Invoke-Sql([string]$Sql){& $psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql|Out-Null;if($LASTEXITCODE -ne 0){throw 'Isolated PostgreSQL fixture operation failed.'}}
 try {
     if(!(Test-Path $serverDll)){throw 'Build the Release solution before running this integration check.'}
-    $pg=Join-Path $services 'pgsql/bin/pg_ctl.exe';& $pg -D (Join-Path $services 'devdata') status *> $null
+    $pg=Join-Path $services 'pgsql/bin/pg_ctl.exe';& $pg -D $pgData status *> $null
     if($LASTEXITCODE -ne 0){throw 'The isolated local PostgreSQL test service is not running.'}
     & dotnet $serverDll --migrate;if($LASTEXITCODE -ne 0){throw 'Local test database migration failed.'}
     $seed=@"
