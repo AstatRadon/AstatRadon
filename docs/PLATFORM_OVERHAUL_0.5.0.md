@@ -1273,3 +1273,8 @@ The API role assignment lookup now requires `deleted_at IS NULL`; this prevents 
 - Refreshed the local Linux API preparation archive paired with the current Desktop and Website candidates: `artifacts/AstatRadon-Server-Release-0.5.0-control-asset-parity-r1-preparation.zip` · 208,830,194 bytes · SHA-256 `DD560B54AC9DF1B9A2A4AB6B8EF044691B6A35A469AC91C7CCCB9DB7B0A5A0AE`.
 - `Test-ReleaseBundle.ps1` passed: 821 Desktop entries, 12 Website chunks reconstructing the exact 149,551,225-byte Desktop candidate, 398 API files, and 74 Website files; no PDBs or secrets. Independently decompressed all four API Control Center gzip/Brotli files and matched them byte-for-byte against canonical Website sources.
 - Local preparation only. No package was published; API, Website, database, and public catalog were not changed. Acceptance gates remain open.
+
+## Desktop screen acceptance continuation · 2026-12-09
+
+- Reviewed the current signed-in Desktop Arsenal on the specified second display at 1920×1080 after maximizing the window. Tool categories, search, instrument cards, and the context panel were visible without clipping. No administrator catalogs were opened under the active privileged session.
+- Keyboard focus was reported on Arsenal search, but Tab input did not move the observed focus in this review session; keyboard traversal remains unverified. Windows DPI-scale variation and TPM-backed hardware key verification still require the appropriate test environment. This visual check does not close the Desktop acceptance gate.
