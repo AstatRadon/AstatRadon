@@ -892,20 +892,33 @@ app.MapGet("/intel/cve",async(string? q,IntelResponseCache cache,IHttpClientFact
 {
     var query=(q??"").Trim();if(query.Length>120||query.Any(char.IsControl))return Results.BadRequest(new{message="CVE query must be at most 120 characters."});
     var key="nvd:"+(query.Length==0?"latest":query.ToUpperInvariant());if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
-    var parameter=query.Length==0?"resultsPerPage=12":Regex.IsMatch(query,"^CVE-\\d{4}-\\d{4,}$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)?"cveId="+Uri.EscapeDataString(query.ToUpperInvariant()):"keywordSearch="+Uri.EscapeDataString(query)+"&resultsPerPage=8";
+    var isCveId=Regex.IsMatch(query,"^CVE-\\d{4}-\\d{4,}$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    var pageSize=query.Length==0?12:isCveId?1:8;
+    var parameter=query.Length==0?$"resultsPerPage={pageSize}":isCveId?$"cveId={Uri.EscapeDataString(query.ToUpperInvariant())}&resultsPerPage={pageSize}":$"keywordSearch={Uri.EscapeDataString(query)}&resultsPerPage={pageSize}";
     try
     {
         using var response=await clients.CreateClient("NvdIntel").GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?"+parameter,HttpCompletionOption.ResponseHeadersRead,ct);
         if((int)response.StatusCode==429)return Results.StatusCode(429);if(!response.IsSuccessStatusCode)return Results.StatusCode(503);
-        var body=await ReadBoundedResponseAsync(response.Content,2_000_000,ct);if(body is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=48});
-        var results=new List<object>();if(json.RootElement.TryGetProperty("vulnerabilities",out var vulnerabilities))foreach(var item in vulnerabilities.EnumerateArray().Take(12))
+        var body=await ReadBoundedResponseAsync(response.Content,2_000_000,ct);if(body is null)return Results.StatusCode(502);using var firstPage=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=48});
+        var totalResults=firstPage.RootElement.TryGetProperty("totalResults",out var total)?total.GetInt32():0;
+        var latestPageStart=NvdResultWindow.StartIndex(totalResults,pageSize);
+        JsonDocument page=firstPage;
+        if(latestPageStart>0)
+        {
+            using var latestResponse=await clients.CreateClient("NvdIntel").GetAsync("https://services.nvd.nist.gov/rest/json/cves/2.0?"+parameter+"&startIndex="+latestPageStart,HttpCompletionOption.ResponseHeadersRead,ct);
+            if((int)latestResponse.StatusCode==429)return Results.StatusCode(429);if(!latestResponse.IsSuccessStatusCode)return Results.StatusCode(503);
+            var latestBody=await ReadBoundedResponseAsync(latestResponse.Content,2_000_000,ct);if(latestBody is null)return Results.StatusCode(502);
+            page=JsonDocument.Parse(latestBody,new JsonDocumentOptions{MaxDepth=48});
+        }
+        var results=new List<object>();if(page.RootElement.TryGetProperty("vulnerabilities",out var vulnerabilities))foreach(var item in vulnerabilities.EnumerateArray().Reverse().Take(pageSize))
         {
             if(!item.TryGetProperty("cve",out var cve))continue;var id=cve.TryGetProperty("id",out var idNode)?idNode.GetString():null;
             string? description=null;if(cve.TryGetProperty("descriptions",out var descriptions)&&descriptions.ValueKind==JsonValueKind.Array){var values=descriptions.EnumerateArray().ToArray();var selected=values.FirstOrDefault(x=>x.TryGetProperty("lang",out var lang)&&lang.GetString()=="en");if(selected.ValueKind!=JsonValueKind.Object)selected=values.FirstOrDefault(x=>x.ValueKind==JsonValueKind.Object);if(selected.ValueKind==JsonValueKind.Object&&selected.TryGetProperty("value",out var value))description=value.GetString();}
             string? severity=null;double? score=null;if(cve.TryGetProperty("metrics",out var metrics))foreach(var metricName in new[]{"cvssMetricV40","cvssMetricV31","cvssMetricV30","cvssMetricV2"})if(metrics.TryGetProperty(metricName,out var metricRows)&&metricRows.ValueKind==JsonValueKind.Array&&metricRows.GetArrayLength()>0&&metricRows[0].TryGetProperty("cvssData",out var cvss)){if(cvss.TryGetProperty("baseScore",out var scoreNode)&&scoreNode.TryGetDouble(out var scoreValue))score=scoreValue;if(cvss.TryGetProperty("baseSeverity",out var severityNode))severity=severityNode.GetString();break;}
             results.Add(new{id,published=cve.TryGetProperty("published",out var published)?published.GetString():null,description,score,severity,url=id is null?null:"https://nvd.nist.gov/vuln/detail/"+id});
         }
-        var payload=JsonSerializer.SerializeToElement(new{source="NIST NVD",query,totalResults=json.RootElement.TryGetProperty("totalResults",out var total)?total.GetInt32():results.Count,updatedAt=DateTimeOffset.UtcNow,results});cache.Set(key,payload,TimeSpan.FromMinutes(10));return Results.Ok(payload);
+        if(!ReferenceEquals(page,firstPage))page.Dispose();
+        var payload=JsonSerializer.SerializeToElement(new{source="NIST NVD",query,totalResults,updatedAt=DateTimeOffset.UtcNow,results});cache.Set(key,payload,TimeSpan.FromMinutes(10));return Results.Ok(payload);
     }
     catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
 });

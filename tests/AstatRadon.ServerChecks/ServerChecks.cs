@@ -22,6 +22,13 @@ internal static class ServerChecks
             TotpService.FindMatchingStep(vectorSecret, "00000x", DateTimeOffset.FromUnixTimeSeconds(59)) is not null)
             throw new InvalidOperationException("RFC 6238 TOTP verification failed");
         Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
+        foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
+            if (NvdResultWindow.StartIndex(total, size) != expected)
+                throw new InvalidOperationException($"NVD latest-result window mismatch for total={total}, pageSize={size}.");
+        if (!ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(-1, 12)) ||
+            !ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(10, 0)))
+            throw new InvalidOperationException("NVD latest-result window must reject invalid bounds.");
+        Console.WriteLine("PASS NVD CVE window selects the newest bounded results and validates pagination bounds");
         var serverSource = Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory);
         var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
         const string sqlInterpolationPattern = @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$|\b(?:var|string)\s+sql\s*=\s*\$";
@@ -491,6 +498,12 @@ internal static class ServerChecks
     private sealed class StaticResponseHandler(HttpResponseMessage response) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(response);
+    }
+
+    private static bool ThrowsArgumentOutOfRange(Action action)
+    {
+        try { action(); return false; }
+        catch (ArgumentOutOfRangeException) { return true; }
     }
 }
 
