@@ -559,3 +559,11 @@ Validation: full Release solution build (0 warnings/errors), all Desktop Smoke c
 - Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-settings-channel-20261209r1-preparation.zip` · 208,832,866 bytes · SHA-256 `7DDDD3037B18E7F1A3F932AEEF30B47F287B609C0C84F245336EE91E041A6F56`.
 
 Bundle verification confirmed 821 Desktop entries, 12 Website chunks reconstructing the exact Desktop package, and 398 API plus 74 Website files. No secrets/PDBs were included. This candidate is not deployed; production metadata and downloads remain unchanged. Global acceptance gates remain open.
+
+## Website Alpha-channel filter · 2026-12-09
+
+The public Releases page now exposes the API-supported Alpha channel in its filter while retaining Experimental for existing catalog entries. All 27 Website regressions passed, including Alpha filtering; live homepage, Releases, API health/catalog, and package manifest returned HTTP 200. The live Releases page matches the local source SHA-256 `5452e6dc4fb9aca90d59c497d78f667431e98bf01fdd05d3ea7e59423cde9dd2`.
+
+The site was published as immutable root `/srv/astatradon/releases/site-20261209-alpha-channel-r1/root`; root-only backup is `/srv/astatradon/backups/site-alpha-channel-20261209-r1`, and rollback link `/srv/astatradon/current.rollback-alpha-channel-20261209` points to the prior regex-worker release. Nginx syntax passed; Nginx, API, and PostgreSQL are active. No API binary, database, account record, release catalog, or Desktop download metadata changed.
+
+The paired local Website and server preparation bundles were refreshed and verified; the public catalog/download manifest remains unchanged. This does not close the remaining 0.5.0 owner, hardware, and acceptance gates.

@@ -9,6 +9,7 @@ const script = fs.readFileSync(path.join(root, 'releases/releases.js'), 'utf8');
 const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
 const controlScript = fs.readFileSync(path.join(root, 'control/control.js'), 'utf8');
 const serverEndpoints = fs.readFileSync(path.resolve(__dirname, '../../src/AstatRadon.Server/CommunityEndpoints.cs'), 'utf8');
+assert.match(html, /<option>Alpha<\/option>/, 'public release filter must expose the Alpha channel supported by the API');
 const safeReleaseUrlSource = controlScript.match(/^function safeReleaseDownloadUrl\(value\)\{.*\}$/m)?.[0];
 assert.ok(safeReleaseUrlSource, 'owner release links must pass through the URL sanitizer');
 const urlContext = { URL, location: { origin: 'https://astatradon.online' } };
@@ -48,13 +49,13 @@ class Element {
   addEventListener() {}
 }
 
-async function run(apiResult, manifestResult) {
+async function run(apiResult, manifestResult, channelValue = 'all') {
   const elements = {
     '#items': new Element(),
     '#channel': new Element('select'),
     '#catalog-status': new Element('p'),
   };
-  elements['#channel'].value = 'all';
+  elements['#channel'].value = channelValue;
   const fetch = async (url) => {
     const result = url === '/releases' ? apiResult : manifestResult;
     if (result instanceof Error) throw result;
@@ -82,6 +83,10 @@ async function run(apiResult, manifestResult) {
   assert.match(result.status.textContent, /согласованы/);
   assert.equal(result.status.className, 'catalogStatus checked');
   assert.equal(result.items.children[0].children[5].href, '/#download');
+
+  result = await run([...api, { ...api[0], version: '0.5.1', channel: 'Alpha' }], manifest, 'Alpha');
+  assert.equal(result.items.children.length, 1, 'selected Alpha filter must retain only Alpha releases');
+  assert.match(result.items.children[0].children[0].textContent, /^Alpha ·/);
 
   result = await run(api, { ...manifest, sha256: 'different' });
   assert.match(result.status.textContent, /Расхождение/);
