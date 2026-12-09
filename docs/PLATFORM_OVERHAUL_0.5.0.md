@@ -1514,3 +1514,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 ## Desktop second-display review · 2026-12-09
 
 - Confirmed on active DISPLAY2 at 1920×1080: the login view explains TOTP behavior, guest mode opens Arsenal, the sidebar and category grid remain visible, and the account menu is disabled while unauthenticated. No credentials, search terms, or account actions were submitted.
+
+## Workspace MFA static publication · 2026-12-09
+
+- Published only the Workspace login HTML and script in immutable root `/srv/astatradon/releases/site-20261209-workspace-mfa-r1/root`; active `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-workspace-mfa-20261209r1` points to `/srv/astatradon/releases/site-20261209-role-gate-r2/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-workspace-mfa-20261209r1` (mode 700) preserves both previous files and a verified SHA-256 manifest. Nginx syntax passed before and after the atomic symlink switch. The deployed Workspace HTML and JS hashes match the tested candidate; public `/`, `/workspace/`, and the versioned Workspace JS returned HTTP 200.
+- `/api/health` timed out during post-publish checks, while the API and PostgreSQL units reported active and PostgreSQL reported accepting connections. A read-only upstream probe also observed API restarts and very low available memory. No API binary, database, Nginx configuration, catalog, or Desktop download was changed, and no service was restarted. This requires a separate low-memory API recovery after the VPS capacity upgrade; static login loads, but authentication/server-backed features depend on the API recovering.
