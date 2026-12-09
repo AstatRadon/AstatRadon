@@ -155,6 +155,20 @@ assert.equal(expiredControl.elements['#login'].classList.hidden, false, 'expired
 assert.equal(expiredControl.elements['#login-form'].resetCalled, true, 'expired session must clear credentials from the form');
 assert.equal(expiredControl.elements['#identity'].textContent, '', 'expired session must clear the prior account identity');
 
+let retryRefreshCalls = 0;
+const unauthorizedRetryControl = controlSessionContext(async url => {
+  if (url === '/auth/refresh') {
+    retryRefreshCalls++;
+    return response(200, { accessToken: 'rotated-access', refreshToken: 'rotated-refresh' });
+  }
+  return response(401);
+});
+await assert.rejects(vm.runInNewContext("api('/account/admin/audit')", unauthorizedRetryControl), /Сессия завершена/);
+assert.equal(retryRefreshCalls, 1, 'a successful refresh followed by another 401 must end the session once');
+assert.equal(vm.runInNewContext('accessToken', unauthorizedRetryControl), null, 'second 401 must clear renewed tokens');
+assert.equal(unauthorizedRetryControl.elements['#app'].classList.hidden, true, 'second 401 must hide previously loaded admin views');
+assert.equal(unauthorizedRetryControl.elements['#identity'].textContent, '', 'second 401 must clear the stale account identity');
+
 let controlRefreshCalls = 0, controlProtectedCalls = 0;
 const concurrentControl = controlSessionContext(async (url, options = {}) => {
   if (url === '/auth/refresh') {
