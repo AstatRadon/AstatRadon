@@ -901,3 +901,9 @@ Full release acceptance remains gated.
 - Read-only SSH check: Nginx, API, and PostgreSQL are active; disk has 2.7 GB available, RAM has 162 MiB available, and swap is absent. API restart/deployment remains gated until the planned capacity increase is verified and stable.
 - The five approved `release-0.4.83-20261130{b,c,e,f,g}` staging directories are already absent. No server deletion or release change was made.
 - Website role-capability regression passed. No source or public Website assets changed in this recheck.
+
+# TOTP secret length validation candidate · 2026-12-09
+
+- The API now accepts only the 20-byte TOTP secret size produced by the service; authenticated ciphertext containing any other plaintext length is rejected and cleared. ServerChecks passed, and the complete Release solution build succeeded with 0 warnings and 0 errors.
+- Refreshed local paired candidates and verified all cross-archive manifests with `Test-ReleaseBundle.ps1`: Desktop r5 149,556,665 bytes (SHA-256 `FC78A2BD2BA9929DB822EEF307BFE9444D0E2C3DF6D3F69E1AFC9CD076EB6D49`); Website 148,869,404 bytes (SHA-256 `EF164A44B13D03F8ABDE7E514C48D57EB19C3464F3F2682663167B2B0336276D`); Server preparation 158,949,190 bytes (SHA-256 `968AA66C9995088FB7375CB12A24AD266E22C0EFBFA5B99B8B1473C65F3FA897`). The manifest verified 70 API files, 74 Website files and `secretsIncluded=false`.
+- Candidates are local and are not deployed. The Website package refreshed its Desktop download chunks but its static source did not change; the public Website/API catalog pair and Desktop download remain untouched. Hold publication pending current VPS capacity and the remaining acceptance gates. GitHub branch contains source commit `8de048e`.
