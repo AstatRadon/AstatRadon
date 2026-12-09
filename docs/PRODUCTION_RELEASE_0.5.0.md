@@ -510,3 +510,8 @@ The live Workspace login and logout flow was manually verified with the user-pro
 Admin search status/error rendering, the investigation-map empty detail panel, and the public tools' hash/Base64 option lists now build text nodes and DOM elements instead of parsing HTML strings. The source regression test checks these dynamic UI paths. All eight Website tests and 23 JavaScript syntax checks passed.
 
 Published immutable Website release `site-20261209-safe-dom-r1`. Rollback points to `site-20261208-xp-history-labels-r2`; the root-only backup and verification results are recorded in `docs/SITE_DEPLOYMENT.md`. Homepage, Control Center, map, tools, their updated scripts, and API health returned HTTP 200. No API, database, release catalog, or Desktop package changed. GitHub commit: `b613d0c`.
+
+## Production Control Center source parity · 2026-12-09
+
+- Read-only HTTPS checks returned 200 for `/control/` and its versioned `control.js` asset. The live script SHA-256 `F167DC0B6B5266A812DDDFE82B51A747715A33A4911ADD2CD88366B74134060E` matches the canonical Website source byte-for-byte, and the HTML references the expected `20261209-safe-dom-r1` cache key.
+- The current live Website therefore already contains the safe DOM update; no deployment was needed for the API mirror correction. Public 0.5.0 Beta metadata remains the existing package while the refreshed candidate is gated.

@@ -23,11 +23,11 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 ## Open acceptance gates
 
-- Complete authenticated role/permission and cross-account ownership review for API and UI workflows.
+- Backend role/permission and cross-account ownership checks now pass ServerChecks plus the full isolated Community API/PostgreSQL integration suite. Remaining: authenticated Desktop/Website UI ownership review under non-admin roles.
 - Review signed-in Desktop screens, keyboard navigation, window resizing, and multiple DPI scales on the specified second display.
 - Verify TPM-backed device trust on a TPM-equipped Windows machine.
 - Demonstrate independent recovery of the production MFA encryption key, including restore after loss of the original Windows profile.
-- Reconcile the production API release catalog with the Website download manifest and selected candidate hashes.
+- Production API catalog and Website manifest currently agree; refreshed candidate hashes are verified in the local paired bundle. Publish/reconcile the selected candidate only after remaining acceptance gates and owner approval.
 - Obtain final owner acceptance after the remaining visual, security, and runtime checks.
 
 ## Next work
@@ -72,3 +72,5 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Hardware gate evidence: Windows reports TpmPresent=False on this workstation, so TPM-backed device trust remains unverified pending access to a TPM-equipped test machine.
 
 - 2026-12-09 full Community API/PostgreSQL integration suite passed on the verified isolated TestLab loopback cluster. Post-run checks confirmed zero temporary fixture accounts/sessions/support tickets and no test API listener. Read-only live reconciliation: API ready; Website manifest and API 0.5.0 Beta catalog match on SHA-256 DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669 and size 149,011,451 bytes. Existing published package only; refreshed candidate remains unpublished. Signed-in UI ownership review and hardware/owner gates remain open.
+
+- 2026-12-09 production Control Center parity rechecked via HTTPS: /control/ and versioned script return 200; live JS hash F167DC0B6B5266A812DDDFE82B51A747715A33A4911ADD2CD88366B74134060E equals canonical source, and deployed HTML uses the safe-dom cache key. No deployment was needed. Backend ownership tests pass; signed-in non-admin UI review remains open.

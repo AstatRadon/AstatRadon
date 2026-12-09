@@ -1287,3 +1287,8 @@ The API role assignment lookup now requires `deleted_at IS NULL`; this prevents 
 - Post-run verification found zero `nexustest_`/`nexusother_`/`legacyanalyst_` fixture accounts, sessions, or support tickets; the test API listener stopped. The pre-existing isolated PostgreSQL service remained up on loopback.
 - Live production read-only reconciliation returned API `ready`; Website manifest and API catalog both report 0.5.0 Beta, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`, size 149,011,451 bytes. This is the existing published package; the refreshed full candidate remains unpublished pending acceptance.
 - Authentication/authorization coverage is now supported by current full integration evidence, but signed-in UI ownership review remains open. TPM-backed testing, independent MFA key recovery, DPI-scale UI checks, and owner acceptance also remain open.
+
+## Production Control Center source parity · 2026-12-09
+
+- Read-only HTTPS checks returned 200 for `/control/` and its versioned `control.js` asset. The live script SHA-256 `F167DC0B6B5266A812DDDFE82B51A747715A33A4911ADD2CD88366B74134060E` matches the canonical Website source byte-for-byte, and the HTML references the expected `20261209-safe-dom-r1` cache key.
+- The current live Website therefore already contains the safe DOM update; no deployment was needed for the API mirror correction. Public 0.5.0 Beta metadata remains the existing package while the refreshed candidate is gated.
