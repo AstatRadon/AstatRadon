@@ -803,3 +803,10 @@ Full release acceptance remains gated.
 
 - After the static Control Center update, a later check found public `/health`, `/api/health`, and `/api/releases` at HTTP 502; `/`, `/control/`, and `/download/release.json` remained HTTP 200. Read-only SSH found Nginx/API/PostgreSQL active, about 45 MiB available RAM, no swap, and a kernel OOM record for the API worker. The API is under systemd supervision, with the current process active.
 - No restart or API/database deployment was performed. Recheck after the planned VPS memory increase; retain the API deployment guard until capacity and public health are stable.
+
+## Control Center expired-session cleanup · 2026-12-09
+
+- Fixed the Control Center's stale privileged-content behavior after authentication expiry. Refresh requests are coalesced; invalid/missing replacement tokens fail closed; an unrecoverable 401 clears access/refresh tokens, credentials, account identity, and protected views. The admin shell remains hidden if its initial server capability request ends the session.
+- Added runtime coverage for expired refresh, hidden protected panels, cleared login form and account identity, plus concurrent 401 responses sharing one successful refresh. All 28 Website regression checks and 8 Website-tool checks passed; the API-served static copies and gzip/Brotli variants pass parity/decompression checks.
+- Published the static-only site root `/srv/astatradon/releases/site-20261209-control-expiry-r1/root`; rollback is `/srv/astatradon/current.rollback-control-expiry-20261209r1` and the root-only verified backup is `/srv/astatradon/backups/site-20261209-control-expiry-r1`. Public homepage, Control Center, and versioned assets returned HTTP 200 and match the candidate hashes. `nginx -t` passed.
+- At deployment time API health timed out/returned 502 and available RAM was 22 MiB with no swap. No API restart, API/database/account change, or release-catalog/package update was made. API deployment remains gated pending more memory and stable health.

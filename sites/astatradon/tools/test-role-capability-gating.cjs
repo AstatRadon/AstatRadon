@@ -19,6 +19,9 @@ assert.match(control, /document\.querySelector\('\[data-view="newsroom"\]'\)\.hi
 assert.match(control, /document\.querySelector\('\[data-view="support"\]'\)\.hidden\s*=\s*capabilities\.canManageSupport\s*!==\s*true/);
 assert.match(control, /if\s*\(capabilities\.canPublishNews\s*===\s*true\)\s*loadNewsroom\(\)/);
 assert.match(control, /if\s*\(capabilities\.canManageSupport\s*===\s*true\)\s*loadSupport\(\)/);
+assert.match(control, /capabilities\.canPublishNews\s*===\s*true/);
+assert.match(control, /capabilities\.canManageSupport\s*===\s*true/);
+assert.match(control, /if\s*\(!accessToken\)\s*return;/);
 const profileProjection = control.indexOf("capabilities = (await api('/account/profile')).capabilities || {};");
 const protectedViewFiltering = control.indexOf("document.querySelector('[data-view=\"roles\"]').hidden = !canManageRoles;");
 const appReveal = control.indexOf("login.classList.add('hidden'); app.classList.remove('hidden');");
@@ -31,6 +34,6 @@ assert.doesNotMatch(workspace, /\['Owner','Admin','Moderator'\]\.includes\(curre
 assert.match(control, /document\.querySelector\('#academy-progression-panel'\)\.hidden\s*=\s*!isOwner/);
 assert.match(controlHtml, /id="academy-progression-panel"/);
 assert.match(controlHtml, /право ManageAcademy перед сохранением/);
-assert.match(controlHtml, /control\.js\?v=20261209-role-gate-r2/);
+assert.match(controlHtml, /control\.js\?v=20261209-session-expiry-r1/);
 
 console.log('PASS Website admin controls follow server-computed news, Academy, and moderation capabilities');

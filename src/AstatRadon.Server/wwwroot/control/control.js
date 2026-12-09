@@ -1,5 +1,6 @@
 let accessToken = null;
 let refreshToken = null;
+let refreshInFlight = null;
 const $ = (selector) => document.querySelector(selector);
 const login = $('#login'), app = $('#app'), toast = $('#toast');
 if (location.protocol === 'file:') {
@@ -14,18 +15,44 @@ function notify(message, error = false) {
   window.setTimeout(() => toast.classList.remove('show'), 3200);
 }
 
+function clearControlSession(message = 'Сессия завершена. Войдите повторно.') {
+  accessToken = refreshToken = null;
+  login.classList.remove('hidden');
+  app.classList.add('hidden');
+  $('#login-form').reset();
+  $('#identity').textContent = '';
+  $('#login-error').textContent = message;
+}
+
+async function renewControlSession() {
+  if (refreshInFlight) return refreshInFlight;
+  const token = refreshToken;
+  if (!token) return false;
+  refreshInFlight = (async () => {
+    try {
+      const renewed = await fetch('/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }), cache: 'no-store' });
+      if (!renewed.ok) return false;
+      const session = await renewed.json();
+      if (refreshToken !== token || typeof session.accessToken !== 'string' || !session.accessToken ||
+          typeof session.refreshToken !== 'string' || !session.refreshToken) return false;
+      accessToken = session.accessToken;
+      refreshToken = session.refreshToken;
+      return true;
+    } catch { return false; }
+    finally { refreshInFlight = null; }
+  })();
+  return refreshInFlight;
+}
+
 async function api(path, options = {}, retry = true) {
   const headers = new Headers(options.headers || {});
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   if (options.body) headers.set('Content-Type', 'application/json');
   const response = await fetch(path, { ...options, headers, cache: 'no-store' });
-  if (response.status === 401 && retry && refreshToken) {
-    const renewed = await fetch('/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: refreshToken }), cache: 'no-store' });
-    if (renewed.ok) {
-      const session = await renewed.json(); accessToken = session.accessToken; refreshToken = session.refreshToken;
-      return api(path, options, false);
-    }
+  if (response.status === 401) {
+    if (retry && await renewControlSession()) return api(path, options, false);
+    clearControlSession();
   }
   if (!response.ok) {
     const messages = { 400: 'Проверьте введённые данные.', 401: 'Сессия завершена. Войдите повторно.', 403: 'Недостаточно прав.', 404: 'Запись не найдена.', 408: 'Сервер не получил ответ вовремя (HTTP 408). Повторите позже.', 500: 'На сервере произошла ошибка (HTTP 500). Попробуйте позже.', 502: 'Шлюз API временно недоступен (HTTP 502). Попробуйте позже.', 503: 'API временно недоступен (HTTP 503). Попробуйте позже.', 504: 'API не ответил вовремя (HTTP 504). Попробуйте позже.' };
@@ -38,6 +65,7 @@ async function showApp(data) {
   $('#identity').textContent = `${data.currentUser} · ${window.astatRole ? window.astatRole(data.currentRole) : data.currentRole}`;
   let capabilities = {};
   try { capabilities = (await api('/account/profile')).capabilities || {}; } catch { /* Backend controls every request; inaccessible panels remain hidden. */ }
+  if (!accessToken) return;
   const canModerate = capabilities.canModerateCommunity === true;
   const canManageRoles = capabilities.canManageRoles === true;
   const canManageStatuses = capabilities.canManageProfessionalStatuses === true;
@@ -383,5 +411,5 @@ $('#settings-form').addEventListener('submit',async event=>{
 });
 $('#logout').addEventListener('click', async () => {
   if (refreshToken) { try { await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: refreshToken }) }); } catch { /* Clear local session regardless. */ } }
-  accessToken = refreshToken = null; app.classList.add('hidden'); login.classList.remove('hidden'); $('#login-form').reset();
+  clearControlSession('Вы вышли из аккаунта.');
 });

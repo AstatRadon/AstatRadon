@@ -560,3 +560,10 @@ API можно остановить командой `systemctl disable --now as
 - Root-only snapshot `/srv/astatradon/backups/site-20261209-capability-fetch-r1` contains the exact prior Control Center HTML, JavaScript, gzip, and Brotli files; all six hashes verified before switching. Updated all six static files in a hard-link clone; no API, database, account, Nginx, or release-package changes.
 - `nginx -t` passed. Live versioned HTML/JavaScript decoded byte-for-byte to the candidate. Homepage, `/health`, `/api/health`, and `/download/release.json` returned HTTP 200. The API was not restarted.
 - All 28 Website and 8 Website-tool regressions passed. Capability-gated Newsroom/Support loaders now require literal server boolean `true`, matching the protected-navigation visibility checks.
+
+## Control Center expired-session cleanup · 2026-12-09
+
+- Published static-only immutable root `/srv/astatradon/releases/site-20261209-control-expiry-r1/root`; `/srv/astatradon/current.rollback-control-expiry-20261209r1` points to the exact previous root `/srv/astatradon/releases/site-20261209-capability-fetch-r1/root`.
+- Root-only six-file snapshot `/srv/astatradon/backups/site-20261209-control-expiry-r1` is mode 700 and its SHA-256 manifest passed. All six new HTML/JavaScript plain, gzip, and Brotli files match the staged local hashes. `nginx -t` passed before and after the atomic symlink switch; no service reload/restart was done.
+- Public `/` and `/control/` returned HTTP 200; versioned Control Center HTML and JavaScript hashes match the deployed candidates. Public `/health` timed out and `/api/health` and `/api/releases` returned HTTP 502 during the check. Read-only SSH showed Nginx/API/PostgreSQL active, 22 MiB available RAM, and no swap before the static switch; no API, database, account, or release-catalog change was made.
+- All 28 Website regressions and 8 Website-tool checks passed. The API remains gated from restart/deployment until memory capacity is corrected and health is stable.

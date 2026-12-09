@@ -7,6 +7,8 @@ const website = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/
 const apiServed = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/workspace.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/index.html'), 'utf8');
 const apiHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/index.html'), 'utf8');
+const control = fs.readFileSync(path.join(root, 'sites/astatradon/src/control/control.js'), 'utf8');
+const controlApi = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/control/control.js'), 'utf8');
 const confirmScript = fs.readFileSync(path.join(root, 'sites/astatradon/src/confirm.js'), 'utf8');
 const apiConfirmScript = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/confirm.js'), 'utf8');
 const resetScript = fs.readFileSync(path.join(root, 'sites/astatradon/src/reset/reset.js'), 'utf8');
@@ -108,4 +110,63 @@ function response(status, body = {}) {
   assert.deepEqual(JSON.parse(JSON.stringify(results)), [{ ok: true }, { ok: true }]);
   assert.equal(vm.runInNewContext('accessToken', parallel), 'new-access');
   console.log('PASS Workspace runtime expiry hides protected view and parallel 401s share one refresh');
+
+if (control !== controlApi) throw new Error('Control Center session handling must match the API-served client');
+if (!/function clearControlSession\(message[\s\S]*?accessToken\s*=\s*refreshToken\s*=\s*null;[\s\S]*?login\.classList\.remove\('hidden'\);[\s\S]*?app\.classList\.add\('hidden'\);[\s\S]*?\$\('#login-form'\)\.reset\(\)/.test(control))
+  throw new Error('Control Center expiry must clear tokens and hide previously loaded administrative content');
+if (!/if \(!accessToken\) return;/.test(control.slice(control.indexOf('async function showApp'), control.indexOf('function renderOverview'))))
+  throw new Error('Control Center must not reveal the admin shell after its profile request expires the session');
+
+function controlFunctionSource(name, nextName) {
+  const asyncStart = control.indexOf(`async function ${name}(`);
+  const start = asyncStart >= 0 ? asyncStart : control.indexOf(`function ${name}(`);
+  const end = control.indexOf(`\n${nextName}`, start);
+  if (start < 0 || end < 0) throw new Error(`Could not isolate Control Center ${name}.`);
+  return control.slice(start, end);
+}
+function controlSessionContext(fetchImpl) {
+  const elements = {
+    '#login': { classList: { add() { this.hidden = true; }, remove() { this.hidden = false; } } },
+    '#app': { classList: { add() { this.hidden = true; }, remove() { this.hidden = false; } } },
+    '#login-form': { reset() { this.resetCalled = true; } },
+    '#identity': { textContent: 'Admin · Owner' },
+    '#login-error': { textContent: '' }
+  };
+  const context = {
+    elements, fetch: fetchImpl, Headers,
+    window: { astatApiError: async response => `HTTP ${response.status}` },
+    $: selector => elements[selector]
+  };
+  const declarations = `let accessToken='old-access',refreshToken='old-refresh',refreshInFlight=null;const login=$('#login'),app=$('#app');`;
+  const source = [declarations,
+    controlFunctionSource('clearControlSession', 'async function renewControlSession'),
+    controlFunctionSource('renewControlSession', 'async function api'),
+    controlFunctionSource('api', 'async function showApp')].join('\n');
+  vm.runInNewContext(source, context);
+  return context;
+}
+const expiredControl = controlSessionContext(async url => response(url === '/auth/refresh' ? 401 : 401));
+await assert.rejects(vm.runInNewContext("api('/account/admin/audit')", expiredControl), /Сессия завершена/);
+assert.equal(vm.runInNewContext('accessToken', expiredControl), null);
+assert.equal(vm.runInNewContext('refreshToken', expiredControl), null);
+assert.equal(expiredControl.elements['#app'].classList.hidden, true, 'expired admin session must hide loaded panels');
+assert.equal(expiredControl.elements['#login'].classList.hidden, false, 'expired admin session must return to login');
+assert.equal(expiredControl.elements['#login-form'].resetCalled, true, 'expired session must clear credentials from the form');
+assert.equal(expiredControl.elements['#identity'].textContent, '', 'expired session must clear the prior account identity');
+
+let controlRefreshCalls = 0, controlProtectedCalls = 0;
+const concurrentControl = controlSessionContext(async (url, options = {}) => {
+  if (url === '/auth/refresh') {
+    controlRefreshCalls++;
+    await new Promise(resolve => setTimeout(resolve, 10));
+    return response(200, { accessToken: 'new-access', refreshToken: 'new-refresh' });
+  }
+  controlProtectedCalls++;
+  return options.headers.get('Authorization') === 'Bearer new-access' ? response(200, { ok: true }) : response(401);
+});
+const controlResults = await vm.runInNewContext("Promise.all([api('/account/admin/audit'),api('/account/admin/users')])", concurrentControl);
+assert.equal(controlRefreshCalls, 1, 'parallel Control Center 401 responses must share one token refresh');
+assert.equal(controlProtectedCalls, 4, 'both Control Center requests must retry once with the renewed session');
+assert.deepEqual(JSON.parse(JSON.stringify(controlResults)), [{ ok: true }, { ok: true }]);
+console.log('PASS Control Center expiry hides protected panels and parallel requests share one refresh');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1667,6 +1667,13 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Prepared `artifacts/AstatRadon-Server-Release-0.5.0-profile-image-budget-20261209r1-preparation.zip`: 158,902,407 bytes; SHA-256 `26CF11E1D915B660CB0D31D539CA813EE125BBE1B1E950C93CF5EE5ACFBB3C6D`. API DLL SHA-256 `C9E6090C35E84B2F58533A636CD7EE2967139D622B1DD4829058E493D7C715D3`. Cross-bundle verification confirmed 69 API files, 74 Website files, 821 Desktop entries, matching manifests, and no secret/PDB entries.
 - Not deployed: the last read-only VPS check found 28 MiB available RAM and no swap despite active services and healthy public endpoints. No Website assets changed in this API-only update.
 
+## Control Center expired-session cleanup · 2026-12-09
+
+- Protected pages previously remained visible after an API 401 if the stored refresh token had expired. Control Center now coalesces concurrent refreshes, validates replacement tokens, clears both tokens and login fields, removes the prior account identity, hides the admin shell, and returns to login after refresh failure or a second 401. The shell also cannot be revealed if loading the capability profile expired the session.
+- Added runtime regressions for expired sessions, protected-panel cleanup, form/identity clearing, and parallel requests sharing one refresh. Website/API-served source files and gzip/Brotli mirrors were synchronized.
+- All 28 Website regressions and 8 Website-tool checks passed. Static root `/srv/astatradon/releases/site-20261209-control-expiry-r1/root` is active with a root-only six-file backup and rollback to the prior capability-fetch root. Nginx syntax passed and live HTML/JavaScript hashes match the staged files.
+- During publication, `/health` timed out and `/api/health` plus `/api/releases` returned 502. Read-only SSH showed only 22 MiB available RAM and no swap; production API was not restarted or modified. Full 0.5.0 acceptance gates remain open.
+
 ## Profile image HTTP regression · 2026-12-09
 
 - The isolated HTTP integration suite now also uploads a PNG header declaring 2048×1025 pixels and verifies HTTP 400 before decoding.

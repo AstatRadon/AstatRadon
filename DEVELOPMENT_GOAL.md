@@ -217,3 +217,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 - Control Center Newsroom/Support data loaders now fail closed on missing/non-boolean capability grants, matching their navigation gates. All 28 Website and 8 Website-tool regression checks passed. Published static root `site-20261209-capability-fetch-r1` with a hash-verified root-only snapshot and rollback to `site-20261209-nexus-brand-r1`; live HTML/JS matched the candidate and homepage/health/API health/download manifest returned 200. API and database were not changed. GitHub synchronization is the current step.
 - Availability follow-up after the static site publication: public `/health`, `/api/health`, and `/api/releases` later returned HTTP 502 while `/`, `/control/`, and the download manifest returned 200. Read-only SSH confirmed ~45 MiB available RAM, zero swap, and kernel OOM evidence for the API worker; Nginx/API/PostgreSQL report active. No API restart/change was made; wait for the planned VPS memory increase before API deployment.
+
+### Control Center session expiry · 2026-12-09
+
+- Implemented and deployed fail-closed session expiration in the Control Center. Concurrent refreshes share one request; invalid renewals clear protected UI, session tokens, credential fields, and stale account identity. Initial capability loading cannot reveal the shell after expiry.
+- All 28 Website and 8 Website-tool checks passed, including runtime expiry and concurrent-refresh tests. Static assets were published with a hash-verified root-only snapshot and rollback. Homepage, Control Center, and cache-versioned assets return HTTP 200.
+- API availability remains an open production issue: `/health` timed out and `/api/health` plus `/api/releases` returned HTTP 502; the VPS reported 22 MiB available RAM and no swap. No API restart or data change was performed. Continue the 0.5.0 work while keeping API deployments gated.
