@@ -1,0 +1,66 @@
+name: Quality checks
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-release:
+    name: Windows release build and regression checks
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore solution
+        run: dotnet restore AstatRadon.sln
+
+      - name: Build Release
+        run: dotnet build AstatRadon.sln -c Release --no-restore
+
+      - name: Run server security checks
+        run: dotnet run --project tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj -c Release --no-build
+
+      - name: Run Desktop smoke checks
+        run: dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release --no-build
+
+      - name: Run Website and Control Center regressions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tests = @(
+            Get-ChildItem 'tests/Website/*.cjs'
+            Get-ChildItem 'sites/astatradon/tools/test-*.cjs'
+          )
+          if ($tests.Count -eq 0) {
+            throw 'No Website or Control Center regression scripts were found.'
+          }
+          foreach ($test in $tests) {
+            Write-Host "Running $($test.FullName)"
+            node $test.FullName
+            if ($LASTEXITCODE -ne 0) {
+              throw "Regression script failed: $($test.Name) (exit $LASTEXITCODE)"
+            }
+          }
