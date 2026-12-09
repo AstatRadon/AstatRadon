@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Diagnostics;
 using System.Text.Json;
 using AstatRadon.Core.Models;
@@ -457,6 +458,22 @@ internal static class ServerChecks
         if (slowDatabaseProbe || healthTimeout.Elapsed < TimeSpan.FromSeconds(2) || healthTimeout.Elapsed > TimeSpan.FromSeconds(4))
             throw new InvalidOperationException($"Database readiness timeout returned {slowDatabaseProbe} after {healthTimeout.Elapsed}");
         Console.WriteLine("PASS health database probes fail closed on PostgreSQL errors and time out within three seconds");
+
+        using var unavailableDatabasePortReservation = new TcpListener(System.Net.IPAddress.Loopback, 0);
+        unavailableDatabasePortReservation.Start();
+        var unavailableDatabasePort = ((System.Net.IPEndPoint)unavailableDatabasePortReservation.LocalEndpoint).Port;
+        unavailableDatabasePortReservation.Stop();
+        await using var unavailableDatabaseHost = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory))
+                .UseSetting("ConnectionStrings:Accounts", $"Host=127.0.0.1;Port={unavailableDatabasePort};Username=health-test;Password=health-test;Database=health-test;Timeout=2;Command Timeout=3;Pooling=false"));
+        using var unavailableDatabaseHttp = unavailableDatabaseHost.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        foreach (var route in new[] { "/health", "/api/health" })
+        {
+            using var unavailableDatabaseHealth = await unavailableDatabaseHttp.GetAsync(route);
+            if (unavailableDatabaseHealth.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"API failed to start gracefully when PostgreSQL was unavailable: {route} returned {unavailableDatabaseHealth.StatusCode}");
+        }
+        Console.WriteLine("PASS API starts in degraded mode and both health routes return 503 when PostgreSQL is unavailable");
 
         using var reactionUnavailable = await http.PostAsync("/community/messages/1/reactions",
             new StringContent("{\"emoji\":\"👍\"}", System.Text.Encoding.UTF8, "application/json"));

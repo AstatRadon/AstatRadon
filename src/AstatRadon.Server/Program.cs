@@ -89,20 +89,19 @@ var configuredOwnerId = Guid.TryParse(cfg["OwnerBootstrap:AccountId"], out var p
 Guid? ownerAccountId = null;
 if (db is not null)
 {
-    try
+    var databaseBootstrapReady = await DatabaseReadiness.IsReadyAsync(async ct =>
     {
         await using var ownerLookup = db.CreateCommand("SELECT id FROM astatradon.accounts WHERE role='Owner' AND confirmed AND deleted_at IS NULL LIMIT 1");
-        var currentOwner = await ownerLookup.ExecuteScalarAsync();
+        ownerLookup.CommandTimeout = 3;
+        var currentOwner = await ownerLookup.ExecuteScalarAsync(ct);
         if (currentOwner is Guid id) ownerAccountId = id;
-    }
-    catch (PostgresException ex) when (ex.SqlState == "42P01" || ex.SqlState == "3F000") { }
-    try
-    {
         await using var roleLookup = db.CreateCommand("SELECT role_key,priority FROM astatradon.platform_roles WHERE NOT is_system");
-        await using var roleReader = await roleLookup.ExecuteReaderAsync();
-        while (await roleReader.ReadAsync()) RoleHierarchy.SetCustomPriority(roleReader.GetString(0), roleReader.GetInt32(1));
-    }
-    catch (PostgresException ex) when (ex.SqlState == "42P01" || ex.SqlState == "3F000") { }
+        roleLookup.CommandTimeout = 3;
+        await using var roleReader = await roleLookup.ExecuteReaderAsync(ct);
+        while (await roleReader.ReadAsync(ct)) RoleHierarchy.SetCustomPriority(roleReader.GetString(0), roleReader.GetInt32(1));
+    }, CancellationToken.None);
+    if (!databaseBootstrapReady)
+        Console.Error.WriteLine("AstatRadon database bootstrap read failed or timed out; API is starting in database-degraded mode.");
 }
 ownerAccountId ??= configuredOwnerId;
 var hasher = new PasswordHasher<string>();
