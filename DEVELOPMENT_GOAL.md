@@ -39,6 +39,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 ## Current checkpoint
 
+- 2026-12-09 public-disclosure audit: `node tests/Website/test-public-development-disclosure.cjs` passed across 161 Website/Desktop user-facing text sources; no development-tool or source-recovery disclosures were found. No website change was needed.
 - 2026-12-09 DISPLAY2 responsive check: the separate source Release build (assembly version 1.0.0, not the packaged 0.5.0 candidate) kept its Gateway readable and unclipped at a snapped 960×1040 window width; the window was restored to full 1920×1040 afterward. Signed-in narrow-width UI and alternate DPI scales remain open.
 - 2026-12-09 live release recheck: homepage, API health, API release catalog, and Website manifest returned HTTP 200; health reports `ready`. Beta 0.5.0 API catalog and Website manifest match at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. The public package and metadata remain unchanged.
 

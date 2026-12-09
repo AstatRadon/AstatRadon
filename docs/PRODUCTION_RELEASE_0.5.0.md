@@ -604,3 +604,5 @@ Full release acceptance remains gated.
 2026-12-09 responsive Gateway check: on DISPLAY2, the separate source Release build (assembly version 1.0.0, not the packaged 0.5.0 candidate) remained readable without horizontal clipping at a snapped 960×1040 window width, then was restored to 1920×1040. This does not verify signed-in narrow-width layout or alternate DPI scales.
 
 2026-12-09 live recheck: homepage, API health, API release catalog, and Website manifest returned HTTP 200; API health was `ready`. The API Beta 0.5.0 entry and Website manifest match at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. No production package or metadata changed.
+
+2026-12-09 public-disclosure regression recheck: the public source audit passed across 161 Website/Desktop text sources; no development-tool or recovery-history disclosures were found. No static deployment was needed.

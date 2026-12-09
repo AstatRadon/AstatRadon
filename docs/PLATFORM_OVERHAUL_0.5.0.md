@@ -1388,3 +1388,7 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 ## Second-display responsive Gateway check · 2026-12-09
 
 - On DISPLAY2, snapped the separate source Release build (assembly version 1.0.0, not the packaged 0.5.0 candidate) to 960×1040 and confirmed the Gateway title, device-trust/API information, login fields, and guest action remained visible without horizontal clipping. Restored the window to 1920×1040 afterward. This is a narrow-width Gateway check only; signed-in narrow-width layout and alternate DPI scales remain unverified. The test account was signed out before this check; no account or release data changed.
+
+## Public development-disclosure audit · 2026-12-09
+
+- Re-ran `node tests/Website/test-public-development-disclosure.cjs`. It passed across 161 public Website/Desktop text sources, including the public changelog, README, Website source assets, and Desktop user-facing text. No prohibited development-tool or source-recovery disclosures were found; internal provenance and recovery documentation were not included in the public scan.
