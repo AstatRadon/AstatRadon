@@ -748,6 +748,9 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
       mainWindowSource.Contains("GetSettingAsync(\"arsenal:favorites\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetOverviewUpdateSummaryAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetPublicReleasesAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("release.TryGetProperty(\"channel\", out var channel) && string.Equals(channel.GetString(), websitePackage.Channel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (matchingApiRelease && selectedChannelMatches)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Скачивание включается только при совпадении канала, версии, размера и SHA-256", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Доступно обновление · {displayChannel}", StringComparison.Ordinal) &&
       mainWindowSource.Contains("updates:channel", StringComparison.Ordinal) &&
       mainWindowSource.Contains("new[] { \"Stable\", \"Beta\", \"Alpha\" }", StringComparison.Ordinal) &&

@@ -11,3 +11,7 @@ AstatRadon 0.5.0 Beta brings the desktop application and website together around
 
 A current portable Windows x64 package and its verified SHA-256 are listed on the AstatRadon download page. Unsigned packages require manual installation.
 - Choose Stable, Beta, or Alpha updates in Desktop Settings. Release history uses the selected channel, and channel names are shown in Russian.
+
+## 0.5.0 — Desktop release downloads
+
+- Match the selected update channel to the public package before enabling a download. Verify channel, version, size, and SHA-256 across the API catalog and Website manifest.

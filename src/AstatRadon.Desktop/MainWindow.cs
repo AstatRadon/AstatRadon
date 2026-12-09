@@ -542,10 +542,15 @@ public sealed class MainWindow : Window
             {
                 var matchingApiRelease = releases.Any(release =>
                     release.TryGetProperty("version", out var version) && string.Equals(version.GetString()?.TrimStart('v', 'V'), websitePackage.Version.TrimStart('v', 'V'), StringComparison.OrdinalIgnoreCase) &&
+                    release.TryGetProperty("channel", out var channel) && string.Equals(channel.GetString(), websitePackage.Channel, StringComparison.Ordinal) &&
                     release.TryGetProperty("sha256", out var hash) && string.Equals(hash.GetString(), websitePackage.Sha256, StringComparison.OrdinalIgnoreCase) &&
                     release.TryGetProperty("sizeBytes", out var size) && size.TryGetInt64(out var bytes) && bytes == websitePackage.Size);
-                Card("Загрузка пакета сайта", $"{websitePackage.Version} · {LocalizeReleaseChannel(websitePackage.Channel)} · {websitePackage.Size / 1048576d:F1} MiB\nSHA-256: {websitePackage.Sha256}\n{(matchingApiRelease ? "Каталог API и сайт совпадают." : "Каталоги API и сайт пока расходятся; перед ручной установкой сверьте опубликованную версию.")} Подпись издателя не проверяется; автоматической установки нет.");
-                AddReleaseDownloadControls(downloadRoot, websitePackage);
+                var selectedChannelMatches = string.Equals(websitePackage.Channel, selectedChannel, StringComparison.Ordinal);
+                Card("Текущий публичный пакет", $"{websitePackage.Version} · {LocalizeReleaseChannel(websitePackage.Channel)} · {websitePackage.Size / 1048576d:F1} MiB\nSHA-256: {websitePackage.Sha256}\n{(matchingApiRelease ? "Каталог API и сайт совпадают." : "Каталог API и манифест сайта расходятся.")} {(selectedChannelMatches ? "Канал соответствует выбору." : $"Выбран канал «{LocalizeReleaseChannel(selectedChannel)}»; пакет относится к другому каналу.")} Подпись издателя не проверяется; автоматической установки нет.");
+                if (matchingApiRelease && selectedChannelMatches)
+                    AddReleaseDownloadControls(downloadRoot, websitePackage);
+                else
+                    Card("Загрузка недоступна", "Скачивание включается только при совпадении канала, версии, размера и SHA-256 в каталоге API и манифесте сайта.");
             }
 
             string? latestVersionLabel = null; Version? latestVersion = null;

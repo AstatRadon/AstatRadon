@@ -1342,3 +1342,10 @@ The API role assignment lookup now requires `deleted_at IS NULL`; this prevents 
 ## Current release readiness recheck · 2026-12-09
 
 The API catalog and Website manifest agree on the existing Beta 0.5.0 release metadata (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). The VPS has 3,519,893,504 bytes available and all three services are active. Capacity is sufficient for staging now, subject to a fresh check before switching packages. The full release remains gated on authenticated UI/ownership acceptance, TPM hardware verification, independent MFA-key recovery, full security/UI acceptance, and final owner acceptance.
+
+## Channel-matched release downloads · 2026-12-09
+
+- Desktop now enables the public package download only when the API catalog and Website manifest agree on channel, version, byte size, and SHA-256, and the package channel matches the locally selected update channel. Otherwise the UI explains why download is unavailable. Regression assertions cover the comparison and download gate.
+- Full Release build passed with 0 warnings/errors; Desktop Smoke passed; `git diff --check` passed.
+- Local paired candidates: Desktop `artifacts/AstatRadon-0.5.0-channel-download-20261209r1-win-x64.zip` · 149,551,649 bytes · SHA-256 `41B95D3C57F98056E4F22EF9D9BCBA0DD8213907F4283D48D8B1DD92D567D50B`; Website `artifacts/candidates/channel-download-20261209r1/AstatRadon-Website-0.5.0-channel-download-20261209r1-candidate.zip` · SHA-256 `D8D416E834D04CC384ABC40C6368E7C780F26D785B608752B68DB25A586E531E`; server prep `artifacts/AstatRadon-Server-Release-0.5.0-channel-download-20261209r1-preparation.zip` · 208,834,597 bytes.
+- Bundle verifier passed: 821 Desktop entries, all 12 Website chunks reconstruct the exact Desktop archive, and 398 API plus 74 Website files; no secrets/PDBs. Candidate archives are local preparation only. Public release metadata/downloads are unchanged; global acceptance gates remain open.
