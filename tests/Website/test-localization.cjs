@@ -233,6 +233,15 @@ for (const course of courses) assert.notEqual(window.astatText(course.title), co
 for (const challenge of ctf) {
   assert.notEqual(window.astatText(challenge.title), challenge.title, `CTF title needs a Russian label: ${challenge.title}`);
 }
+const achievementCatalogSource = fs.readFileSync(path.resolve(__dirname, '../../src/AstatRadon.Server/AchievementProgression.cs'), 'utf8');
+const achievementTitles = new Set([
+  ...[...achievementCatalogSource.matchAll(/\bDef\(\s*"[^"]+"\s*,\s*"([^"]+)"/g)].map((match) => match[1]),
+  ...[...achievementCatalogSource.matchAll(/\bAddCourse\(list,\s*"[^"]+"\s*,\s*"([^"]+)"/g)].map((match) => match[1]),
+  ...[...achievementCatalogSource.matchAll(/\(\s*\d+\s*,\s*"([^"]+)"\s*,\s*"(?:Common|Uncommon|Rare|Epic|Legendary|Mythic|Unique)"\s*\)/g)].map((match) => match[1]),
+  ...[...achievementCatalogSource.matchAll(/new AchievementDefinition\(\s*"[^"]+"\s*,\s*"([^"]+)"/g)].map((match) => match[1])
+]);
+assert.ok(achievementTitles.size >= 60, 'server catalog should expose at least 60 achievement titles for localization validation');
+for (const title of achievementTitles) assert.notEqual(window.astatText(title), title, `achievement title needs a Russian Website label: ${title}`);
 const apiErrorChecks = [
   [400, { message: 'Provide a public DNS domain.' }, 'Укажите корректный публичный домен DNS.'],
   [400, { message: 'Укажите корректный публичный домен.' }, 'Укажите корректный публичный домен DNS.'],
@@ -244,7 +253,7 @@ Promise.all(apiErrorChecks.map(async ([status, payload, expected]) => {
   const response = { status, clone: () => ({ json: async () => payload }) };
   assert.equal(await window.astatApiError(response), expected, `HTTP ${status} API message must be safe and localized`);
 })).then(() => {
-  console.log(`PASS centralized Russian localization, safe API validation errors, option value preservation, and ${pages.length} page entry points`);
+  console.log(`PASS centralized Russian localization, ${achievementTitles.size} achievement titles, safe API errors, option value preservation, and ${pages.length} page entry points`);
 }).catch((error) => {
   console.error(error);
   process.exitCode = 1;

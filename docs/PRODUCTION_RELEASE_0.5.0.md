@@ -752,3 +752,8 @@ Full release acceptance remains gated.
 
 - Cross-checked the server achievement catalog against exact keys in the Russian localization dictionary: 64 extracted English title candidates were all present; none lacked a translation. The Website source dictionary and API-served dictionary have identical SHA-256 hashes, keeping public-profile and API presentation aligned.
 - ServerChecks independently enforces at least 60 unique achievement definitions and validates required metadata. No source change was needed for this audit.
+## Achievement catalog localization regression · 2026-12-09
+
+- Extended ServerChecks to require a Russian Desktop title for every server-defined achievement. It passed and reported 64 unique definitions with metadata and 64 translated titles.
+- Extended the Website localization test to derive all achievement titles from the server catalog and require a Russian Website label for each. The targeted test passed; all 28 Website regression checks passed afterward.
+- This adds a cross-component regression guard; no API, Website, or Desktop runtime behavior changed. Website deployment was not needed.

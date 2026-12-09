@@ -283,20 +283,25 @@ internal static class ServerChecks
             ?.GetValue(null) as System.Collections.IDictionary
             ?? throw new InvalidOperationException("Achievement catalog could not be inspected");
         var rarityValues = new HashSet<string>(["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Unique"], StringComparer.Ordinal);
+        var translatedAchievementTitles = 0;
         foreach (var item in achievementCatalog.Values)
         {
             if (item is null) throw new InvalidOperationException("Achievement catalog contains a null definition");
             var definitionType = item.GetType();
             string ReadText(string name) => definitionType.GetProperty(name)?.GetValue(item) as string ?? string.Empty;
+            var title = ReadText("Title");
             if (string.IsNullOrWhiteSpace(ReadText("Code")) || string.IsNullOrWhiteSpace(ReadText("Title")) ||
                 string.IsNullOrWhiteSpace(ReadText("Description")) || string.IsNullOrWhiteSpace(ReadText("Category")) ||
                 string.IsNullOrWhiteSpace(ReadText("Condition")) || string.IsNullOrWhiteSpace(ReadText("Icon")) ||
                 !rarityValues.Contains(ReadText("Rarity")))
                 throw new InvalidOperationException("Achievement catalog contains an incomplete or unsupported definition");
+            if (string.Equals(AchievementDisplayText.Title(title), title, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Achievement title '{title}' has no Russian Desktop translation");
+            translatedAchievementTitles++;
         }
         if (achievementCatalog.Count < 60)
             throw new InvalidOperationException($"Achievement catalog has {achievementCatalog.Count} definitions; at least 60 are required");
-        Console.WriteLine($"PASS achievement catalog has {achievementCatalog.Count} unique definitions with condition, category, icon, description, and supported rarity");
+        Console.WriteLine($"PASS achievement catalog has {achievementCatalog.Count} unique definitions with metadata and Russian titles ({translatedAchievementTitles} translated)");
         var builtInRolePermissions = new Dictionary<string, HashSet<PlatformPermission>>(StringComparer.Ordinal)
         {
             ["Owner"] = Enum.GetValues<PlatformPermission>().ToHashSet(),
