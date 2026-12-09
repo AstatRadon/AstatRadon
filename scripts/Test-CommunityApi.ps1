@@ -1345,6 +1345,11 @@ $probe$;
     $oversizedProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$oversizedData;bannerData=$null;visibility=@{avatar=$true}}|ConvertTo-Json -Depth 6
     $oversizedResult=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $oversizedProfile -SkipHttpErrorCheck
     Assert-Status $oversizedResult 400 'Oversized image dimensions rejected'
+    $pixelBudgetImage=[byte[]]::new(24);$pixelBudgetImage[0]=137;$pixelBudgetImage[1]=80;$pixelBudgetImage[2]=78;$pixelBudgetImage[3]=71;$pixelBudgetImage[4]=13;$pixelBudgetImage[5]=10;$pixelBudgetImage[6]=26;$pixelBudgetImage[7]=10;$pixelBudgetImage[11]=13;$pixelBudgetImage[12]=73;$pixelBudgetImage[13]=72;$pixelBudgetImage[14]=68;$pixelBudgetImage[15]=82;$pixelBudgetImage[18]=8;$pixelBudgetImage[19]=0;$pixelBudgetImage[22]=4;$pixelBudgetImage[23]=1
+    $pixelBudgetData='data:image/png;base64,'+[Convert]::ToBase64String($pixelBudgetImage)
+    $pixelBudgetProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$pixelBudgetData;bannerData=$null;visibility=@{avatar=$true}}|ConvertTo-Json -Depth 6
+    $pixelBudgetResult=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $pixelBudgetProfile -SkipHttpErrorCheck
+    Assert-Status $pixelBudgetResult 400 'Over-budget pixel count rejected before image decode'
     $hiddenImages=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$tinyPng;bannerData=$tinyPng;visibility=@{avatar=$false;banner=$false}}|ConvertTo-Json -Depth 6
     $savedHiddenImages=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $hiddenImages
     Assert-Status $savedHiddenImages 204 'Profile image privacy save'

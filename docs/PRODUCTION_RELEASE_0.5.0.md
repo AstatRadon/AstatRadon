@@ -742,6 +742,11 @@ Full release acceptance remains gated.
 - After the API change, the entire Release solution built with zero warnings/errors and the complete Desktop Smoke suite passed. The Website source was unchanged; all 28 Website and 8 Website-tool regression checks passed immediately before this API-only update.
 - Not deployed; current production health and memory restrictions remain in force. The paired public Website package and Desktop archive were unchanged.
 
+## Integration regression update · 2026-12-09
+
+- All 491 isolated Community API/PostgreSQL/Mailpit integration assertions passed, including HTTP rejection of an over-budget 2048×1025 PNG before decode.
+- No production service or data changed. Production deployment remains deferred because the VPS previously had only 28 MiB available RAM and no swap.
+
 ## Live service and dependency recheck · 2026-12-09
 
 - Public HTTPS checks now return HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, and `/api/releases`; this supersedes the earlier same-day 502 observation. No production service or data was changed during this check.

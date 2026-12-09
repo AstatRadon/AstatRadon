@@ -188,3 +188,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - `AstatRadon.ServerChecks` validates a real small PNG and verifies an over-budget 2048×1025 PNG header is rejected before decode. Full Release solution build passed with zero warnings/errors; ServerChecks passed; all 28 Website regressions passed; Linux x64 server publish and cross-bundle verification passed.
 - Prepared `artifacts/AstatRadon-Server-Release-0.5.0-profile-image-budget-20261209r1-preparation.zip`: 158,902,407 bytes; SHA-256 `26CF11E1D915B660CB0D31D539CA813EE125BBE1B1E950C93CF5EE5ACFBB3C6D`. API DLL SHA-256 `C9E6090C35E84B2F58533A636CD7EE2967139D622B1DD4829058E493D7C715D3`. Cross-bundle verification confirmed 69 API files, 74 Website files, 821 Desktop entries, matching manifests, and no secret/PDB entries.
 - Not deployed: the last read-only VPS check found 28 MiB available RAM and no swap despite active services and healthy public endpoints. No Website assets changed in this API-only update.
+
+## Profile image HTTP regression · 2026-12-09
+
+- Extended `scripts/Test-CommunityApi.ps1` with an HTTP-level authenticated profile upload using a 2048×1025 PNG header. The API returned HTTP 400 under the 2,097,152-pixel budget before image decoding.
+- The complete isolated Community API/PostgreSQL/Mailpit integration suite passed: 491 assertions, including valid PNG/JPEG/WebP uploads, malformed-image rejection, over-dimension and over-pixel-budget rejection, and authentication/session controls. The dedicated local PostgreSQL instance was stopped cleanly after the run.
+- The test changes and this evidence update do not change runtime binaries. Production remains untouched; VPS memory limits still block deployment. Website source did not change.
