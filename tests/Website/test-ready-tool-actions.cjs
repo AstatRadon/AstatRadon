@@ -80,5 +80,13 @@ const iocs = JSON.parse(JSON.stringify(helpers.extractLocalIocs(
 assert.deepEqual(iocs.map(({ type }) => type), ['domain', 'ip', 'hash', 'url']);
 assert.throws(() => helpers.extractLocalIocs('x'.repeat(1048577)), /1 МиБ/);
 assert.match(html, /workspace\.js\?v=[\w-]+/, 'Workspace script URL should be versioned for browser cache refresh');
+const dialogStart = workspace.indexOf('function toolDialog(');
+const dialogEnd = workspace.indexOf('function inspectJpegExif(', dialogStart);
+assert.ok(dialogStart >= 0 && dialogEnd > dialogStart, 'Tool dialog factory should be present');
+const dialog = workspace.slice(dialogStart, dialogEnd);
+assert.match(dialog, /input\.setAttribute\('aria-label',`Ввод для инструмента/, 'Tool input should have a programmatic accessible name');
+assert.match(dialog, /out\.setAttribute\('role','status'\)/, 'Tool results should be a status region');
+assert.match(dialog, /out\.setAttribute\('aria-live','polite'\)/, 'Tool progress and results should be announced politely');
+assert.match(workspace, /ui\.run\.onclick=async\(\)=>\{ui\.out\.textContent="Выполнение…"/, 'Tool execution should announce its running state');
 
 console.log(`PASS ${readyTools.length} canonical Ready entries, ${implementedTools.size} real actions, Website/API source parity`);

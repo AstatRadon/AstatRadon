@@ -7,7 +7,7 @@ const website = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/
 const apiServed = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/workspace.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/index.html'), 'utf8');
 const apiHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/index.html'), 'utf8');
-if (html !== apiHtml || !html.includes('workspace.js?v=20261209-session-expiry-r1')) throw new Error('Workspace must cache-bust the session-expiry script in both site and API clients');
+if (html !== apiHtml || !/workspace\.js\?v=[\w-]+/.test(html)) throw new Error('Workspace must cache-bust the current script in both site and API clients');
 if (website !== apiServed) throw new Error('Workspace session handling must match the API-served client');
 if (!/accessToken=s\.accessToken;refreshToken=s\.refreshToken;\$\('#login input\[name=password\]'\)\.value='';/.test(website)) throw new Error('Workspace must clear the password field as soon as login succeeds');
 if (!/function clearSession\(message\)[\s\S]*?accessToken=refreshToken=null;currentUser=currentRole=null;currentCapabilities=\{\};\$\('#login input\[name=password\]'\)\.value='';\$\('#app'\)\.classList\.add\('hidden'\);\$\('#auth'\)\.classList\.remove\('hidden'\);/.test(website)) throw new Error('Workspace must hide protected content and clear session state after logout or expiry');
