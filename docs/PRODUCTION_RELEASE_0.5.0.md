@@ -592,3 +592,6 @@ Full release acceptance remains gated.
 
 
 2026-12-09 Reproducible candidate refresh: regenerated paired Desktop/Website/Server artifacts from committed source a29001; embedded Desktop ProductVersion now matches that source commit. The candidate verifier passed with no secrets or PDBs. Artifacts remain staged; production catalog and downloads are unchanged.
+
+
+2026-12-09 Second-display smoke note: authenticated navigation succeeded on the user's 24-inch display and the test session was signed out afterward. The available app was a historical 1.0.0 build; its Releases page showed a catalog error despite the public endpoints returning HTTP 200. Current 0.5.0 visual acceptance remains open pending re-test on the release candidate.
