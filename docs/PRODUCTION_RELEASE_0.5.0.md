@@ -713,3 +713,9 @@ Full release acceptance remains gated.
 - ServerChecks, the API Release build (zero warnings/errors), Linux x64 publish, and paired candidate verification passed. The isolated PostgreSQL/Mailpit integration environment was not available locally, so SMTP failure was source-guarded but not exercised end to end.
 - Latest server prep: `artifacts/AstatRadon-Server-Release-0.5.0-auth-enumeration-20261209r3-preparation.zip` · 158,933,892 bytes · SHA-256 `D53C63FF747FCD718FAC90A12C12E2F335BBC231FBB59097636D68BB702A3466`; API DLL SHA-256 `604B5BDD50B0CBE5774CCA0A6F67708E22C3E3D41C54CD080C21A1D6A7ABFAAE`.
 - Not deployed; production RAM remains below the API restart guard. Website files and public release metadata are unchanged.
+
+## Production API availability check · 2026-12-09 11:26 UTC
+
+- HTTPS `/` and `/control/` returned 200; `/download/release.json` returned 200. `/releases`, `/health`, `/api/health`, and `/api/releases` returned 502.
+- A read-only SSH snapshot found about 68 MB available RAM, no swap, and a recent kernel OOM kill affecting a PostgreSQL worker. Systemd reported the API, Nginx, and PostgreSQL services active, but public API requests remained unavailable on a later check.
+- No service, database, or release was changed. Additional SSH sessions and restarts are deferred while memory remains critically low. The Website static root and download manifest remain available; the API-backed Releases view is degraded.

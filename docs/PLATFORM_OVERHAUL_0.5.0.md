@@ -1612,3 +1612,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Added ServerChecks source regression guards for both generic mail-failure responses. ServerChecks passed; API Release build passed with zero warnings/errors; Linux x64 Release publish and cross-bundle verification passed. The isolated Community/PostgreSQL test service is unavailable in this checkout (`.tools/services` absent), so the mail-failure branch was not rerun end to end.
 - Latest superseding server bundle: `artifacts/AstatRadon-Server-Release-0.5.0-auth-enumeration-20261209r3-preparation.zip` · 158,933,892 bytes · SHA-256 `D53C63FF747FCD718FAC90A12C12E2F335BBC231FBB59097636D68BB702A3466`; API DLL SHA-256 `604B5BDD50B0CBE5774CCA0A6F67708E22C3E3D41C54CD080C21A1D6A7ABFAAE`. Desktop DNS-pinned r1 and Website DNS-pinned r2 compatibility checks passed.
 - Not deployed. This is API-only; no static Website or release metadata change was needed, and production API restart remains gated on VPS memory recovery.
+
+## Production API availability check · 2026-12-09 11:26 UTC
+
+- Read-only HTTPS checks found `/` and `/control/` returning 200 and the static `/download/release.json` returning 200. `/releases`, `/health`, `/api/health`, and `/api/releases` returned 502.
+- A read-only VPS snapshot showed approximately 68 MB available RAM and no swap. The kernel journal recorded an OOM event that killed a PostgreSQL worker; `systemctl is-active` reported the API, Nginx, and PostgreSQL services as active, but public API routes remained unavailable on a follow-up check.
+- No SSH command changed service state. To avoid worsening memory pressure, no additional SSH session, service restart, API deployment, or database operation was made. Recheck after the planned VPS memory upgrade or when an independent safe recovery path is available. The static Website and direct release manifest remain served.
