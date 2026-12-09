@@ -20,7 +20,7 @@ assert.match(source, /showToolHelp\(name,tool,purpose,effectiveStatus\)/, 'Each 
 assert.match(source, /const implementedWorkspaceTools=new Set\(/, 'Only tools with a real web implementation should be launchable');
 assert.match(source, /effectiveStatus=status==='Ready'&&!hasWorkspaceToolAction\(tool\)\?'Coming Soon':status/, 'Catalog entries without a real web handler should not advertise launch availability');
 const availableBlock = source.match(/const implementedWorkspaceTools=new Set\(\[([^\]]+)\]\)/)?.[1];
-const guidanceBlock = source.match(/const toolGuidance=\{([\s\S]*?)\};\nfunction showToolHelp/)?.[1];
+const guidanceBlock = source.match(/const toolGuidance=\{([\s\S]*?)\};\r?\nfunction showToolHelp/)?.[1];
 assert.ok(availableBlock && guidanceBlock, 'Availability and detailed help registries should be readable');
 const availableNames = [...availableBlock.matchAll(/'([^']+)'/g)].map(([, name]) => name);
 const guidanceNames = [...guidanceBlock.matchAll(/'([^']+)':\{input:/g)].map(([, name]) => name);
