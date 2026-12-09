@@ -3,20 +3,17 @@ namespace AstatRadon.Server;
 /// <summary>Calculates the last bounded window for NVD's default ascending publication order.</summary>
 public static class NvdResultWindow
 {
-    /// <summary>Reads NVD's optional result count without trusting an upstream field's JSON type.</summary>
-    public static int ReadTotalResults(System.Text.Json.JsonElement response)
+    /// <summary>Reads the required NVD result count without trusting an upstream field's JSON type.</summary>
+    public static bool TryReadTotalResults(System.Text.Json.JsonElement response, out int totalResults)
     {
         if (response.ValueKind == System.Text.Json.JsonValueKind.Object &&
             response.TryGetProperty("totalResults", out var total) &&
             total.ValueKind == System.Text.Json.JsonValueKind.Number &&
-            total.TryGetInt32(out var count) && count >= 0)
-            return count;
+            total.TryGetInt32(out totalResults) && totalResults >= 0)
+            return true;
 
-        return response.ValueKind == System.Text.Json.JsonValueKind.Object &&
-               response.TryGetProperty("vulnerabilities", out var vulnerabilities) &&
-               vulnerabilities.ValueKind == System.Text.Json.JsonValueKind.Array
-            ? vulnerabilities.GetArrayLength()
-            : 0;
+        totalResults = 0;
+        return false;
     }
 
     public static int StartIndex(int totalResults, int pageSize)

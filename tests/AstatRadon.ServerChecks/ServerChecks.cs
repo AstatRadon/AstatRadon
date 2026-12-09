@@ -28,18 +28,19 @@ internal static class ServerChecks
         if (!ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(-1, 12)) ||
             !ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(10, 0)))
             throw new InvalidOperationException("NVD latest-result window must reject invalid bounds.");
-        foreach (var (json, expected) in new[]
+        foreach (var (json, hasExpected, expected) in new[]
         {
-            ("{\"totalResults\":42,\"vulnerabilities\":[]}", 42),
-            ("{\"vulnerabilities\":[{},{}]}", 2),
-            ("{\"totalResults\":\"invalid\",\"vulnerabilities\":[{}]}", 1),
-            ("{\"totalResults\":-1,\"vulnerabilities\":[{},{}]}", 2),
-            ("{\"totalResults\":2147483648,\"vulnerabilities\":[]}", 0),
-            ("null", 0)
+            ("{\"totalResults\":42,\"vulnerabilities\":[]}", true, 42),
+            ("{\"totalResults\":0,\"vulnerabilities\":[]}", true, 0),
+            ("{\"vulnerabilities\":[{},{}]}", false, 0),
+            ("{\"totalResults\":\"invalid\",\"vulnerabilities\":[{}]}", false, 0),
+            ("{\"totalResults\":-1,\"vulnerabilities\":[{},{}]}", false, 0),
+            ("{\"totalResults\":2147483648,\"vulnerabilities\":[]}", false, 0),
+            ("null", false, 0)
         })
         {
             using var document = JsonDocument.Parse(json);
-            if (NvdResultWindow.ReadTotalResults(document.RootElement) != expected)
+            if (NvdResultWindow.TryReadTotalResults(document.RootElement, out var actual) != hasExpected || actual != expected)
                 throw new InvalidOperationException($"NVD result count parsing mismatch for {json}.");
         }
         Console.WriteLine("PASS NVD CVE window selects the newest bounded results and validates pagination bounds");
@@ -412,9 +413,24 @@ internal static class ServerChecks
         })
             await AssertPublicApiFailure(status, expectedMessage);
 
-        await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(
-            builder => builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory)).UseSetting("ConnectionStrings:Accounts", ""));
+        var nvdHandler = new NvdResponseHandler(
+            "{\"vulnerabilities\":[{}]}",
+            "{\"totalResults\":0,\"vulnerabilities\":[]}");
+        await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory))
+                .UseSetting("ConnectionStrings:Accounts", "")
+                .ConfigureTestServices(services => services.AddHttpClient("NvdIntel")
+                    .ConfigurePrimaryHttpMessageHandler(() => nvdHandler));
+        });
         using var http = host.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        using (var malformedNvd = await http.GetAsync("/intel/cve"))
+            if (malformedNvd.StatusCode != HttpStatusCode.BadGateway)
+                throw new InvalidOperationException($"NVD response without required totalResults returned {malformedNvd.StatusCode}");
+        using (var validEmptyNvd = await http.GetAsync("/intel/cve"))
+            if (validEmptyNvd.StatusCode != HttpStatusCode.OK)
+                throw new InvalidOperationException($"NVD response with zero totalResults returned {validEmptyNvd.StatusCode}");
+        Console.WriteLine("PASS NVD endpoint rejects unpageable upstream responses and accepts a valid empty result page");
         using var health = await http.GetAsync("/health");
         if (health.StatusCode != HttpStatusCode.ServiceUnavailable)
             throw new InvalidOperationException($"Health returned {health.StatusCode}");
@@ -518,6 +534,21 @@ internal static class ServerChecks
     {
         try { action(); return false; }
         catch (ArgumentOutOfRangeException) { return true; }
+    }
+}
+
+internal sealed class NvdResponseHandler(params string[] responses) : HttpMessageHandler
+{
+    private int _index;
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var index = Interlocked.Increment(ref _index) - 1;
+        var body = responses[Math.Min(index, responses.Length - 1)];
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json")
+        });
     }
 }
 
