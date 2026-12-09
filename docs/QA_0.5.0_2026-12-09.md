@@ -6,6 +6,8 @@
 - `tests/AstatRadon.ServerChecks` — passed.
 - `tests/AstatRadon.Smoke` — passed.
 - 36 Website and Control Center Node.js regression scripts — passed.
+- GitHub Actions Windows run `48400970768` — passed Release build (0 warnings and 0 errors), ServerChecks, Desktop smoke checks, and all 36 Website/Control Center regression scripts.
+- The Windows run exposed two line-ending assumptions in regression checks. Both were corrected while preserving source-parity and compressed-asset content checks; the complete Windows run then passed.
 
 The checks cover authentication and MFA, Device Trust, authorization boundaries, release downloads, localization, keyboard focus, responsive layout, safe DOM rendering, local investigations, support, Nexus, Academy/CTF and bounded resource use.
 
