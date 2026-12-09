@@ -544,7 +544,7 @@ public sealed class MainWindow : Window
                     release.TryGetProperty("version", out var version) && string.Equals(version.GetString()?.TrimStart('v', 'V'), websitePackage.Version.TrimStart('v', 'V'), StringComparison.OrdinalIgnoreCase) &&
                     release.TryGetProperty("sha256", out var hash) && string.Equals(hash.GetString(), websitePackage.Sha256, StringComparison.OrdinalIgnoreCase) &&
                     release.TryGetProperty("sizeBytes", out var size) && size.TryGetInt64(out var bytes) && bytes == websitePackage.Size);
-                Card("Загрузка пакета сайта", $"{websitePackage.Version} · {websitePackage.Channel} · {websitePackage.Size / 1048576d:F1} MiB\nSHA-256: {websitePackage.Sha256}\n{(matchingApiRelease ? "Каталог API и сайт совпадают." : "Каталоги API и сайта пока расходятся; перед ручной установкой сверьте опубликованную версию.")} Подпись издателя не проверяется; автоматической установки нет.");
+                Card("Загрузка пакета сайта", $"{websitePackage.Version} · {LocalizeReleaseChannel(websitePackage.Channel)} · {websitePackage.Size / 1048576d:F1} MiB\nSHA-256: {websitePackage.Sha256}\n{(matchingApiRelease ? "Каталог API и сайт совпадают." : "Каталоги API и сайт пока расходятся; перед ручной установкой сверьте опубликованную версию.")} Подпись издателя не проверяется; автоматической установки нет.");
                 AddReleaseDownloadControls(downloadRoot, websitePackage);
             }
 
@@ -556,7 +556,8 @@ public sealed class MainWindow : Window
                 if (Version.TryParse(normalized, out var candidateVersion) && (latestVersion is null || candidateVersion > latestVersion)) { latestVersion = candidateVersion; latestVersionLabel = candidateName; }
             }
             var updateAvailable = Version.TryParse(currentVersion, out var current) && latestVersion is not null && latestVersion.CompareTo(current) > 0;
-            Card(updateAvailable ? $"Доступно обновление · {selectedChannel}" : "Проверка завершена", updateAvailable ? $"Опубликована версия {latestVersionLabel}. Скачайте её и сверьте SHA-256 перед заменой приложения." : latestVersionLabel is null ? $"В выбранном канале {selectedChannel} пока нет версий." : $"Установленная версия {currentVersion}; последняя версия канала {selectedChannel}: {latestVersionLabel}.");
+            var displayChannel = LocalizeReleaseChannel(selectedChannel);
+            Card(updateAvailable ? $"Доступно обновление · {displayChannel}" : "Проверка завершена", updateAvailable ? $"Опубликована версия {latestVersionLabel}. Канал: {displayChannel}. Скачайте её и сверьте SHA-256 перед заменой приложения." : latestVersionLabel is null ? $"В выбранном канале «{displayChannel}» пока нет версий." : $"Установленная версия {currentVersion}; последняя версия канала «{displayChannel}»: {latestVersionLabel}.");
             foreach (var release in releases)
             {
                 static string Read(JsonElement item, string key) => item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
@@ -567,7 +568,7 @@ public sealed class MainWindow : Window
                 var size = hasSize ? $"{expectedSize / 1048576d:F1} MiB" : "размер недоступен";
                 var date = "дата не указана";
                 if (release.TryGetProperty("publishedAt", out var published) && published.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(published.GetString(), out var parsed)) date = parsed.ToLocalTime().ToString("g");
-                Card($"{channel} · {version} · {title}", $"{notes}\nWindows · {minOs} · {size}\nОпубликовано: {date}\nSHA-256: {hash}");
+                Card($"{LocalizeReleaseChannel(channel)} · {version} · {title}", $"{notes}\nWindows · {minOs} · {size}\nОпубликовано: {date}\nSHA-256: {hash}");
                 if (release.TryGetProperty("downloadUrl", out var download) && download.ValueKind == JsonValueKind.String && Uri.TryCreate(download.GetString(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
                 {
                     var releaseUri = uri;
@@ -3661,16 +3662,17 @@ try {
         await AddSettingsGroup("Резервное копирование", AddLocalBackupSettingsAsync);
         await AddSettingsGroup("Обновления", async () =>
         {
-            Card("Канал обновлений", "Выбор сохраняется на этом устройстве и влияет на список релизов и проверку новой версии. Для Alpha и Beta устанавливайте пакет только после собственной оценки риска.");
+            Card("Канал обновлений", "Выбор сохраняется на этом устройстве и влияет на список релизов и проверку новой версии. Альфа- и бета-версии устанавливайте только после собственной оценки риска.");
             var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
             var channel = await localStore.GetSettingAsync("updates:channel") ?? "Stable";
             if (channel is not ("Stable" or "Beta" or "Alpha")) channel = "Stable";
-            var selector = new ComboBox { Width = 220, SelectedIndex = channel switch { "Beta" => 1, "Alpha" => 2, _ => 0 } };
-            foreach (var item in new[] { "Stable", "Beta", "Alpha" }) selector.Items.Add(item);
+            var selector = new ComboBox { Width = 220 };
+            foreach (var item in new[] { "Stable", "Beta", "Alpha" }) selector.Items.Add(new ComboBoxItem { Content = LocalizeReleaseChannel(item), Tag = item });
+            selector.SelectedIndex = channel switch { "Beta" => 1, "Alpha" => 2, _ => 0 };
             selector.SelectionChanged += async (_, _) =>
             {
-                if (selector.SelectedItem is not string selected || selected is not ("Stable" or "Beta" or "Alpha")) return;
-                try { await localStore.SetSettingAsync("updates:channel", selected); status.Text = $"Канал обновлений сохранён: {selected}. Откройте Releases, чтобы проверить этот канал."; }
+                if (selector.SelectedItem is not ComboBoxItem { Tag: string selected } || selected is not ("Stable" or "Beta" or "Alpha")) return;
+                try { await localStore.SetSettingAsync("updates:channel", selected); status.Text = $"Канал обновлений сохранён: {LocalizeReleaseChannel(selected)}. Откройте раздел «Обновления», чтобы проверить этот канал."; }
                 catch (Exception ex) { status.Text = "Не удалось сохранить канал обновлений: " + Explain(ex); }
             };
             body.Children.Add(selector);
@@ -4745,6 +4747,15 @@ try {
             Child = content
         });
     }
+    private static string LocalizeReleaseChannel(string channel) => channel switch
+    {
+        "Stable" => "Стабильный",
+        "Beta" => "Бета",
+        "Alpha" => "Альфа",
+        "Experimental" => "Экспериментальный",
+        _ => channel
+    };
+
     private static string LocalizeCardTitle(string title) => title switch
     {
         "ASTAT Releases" => "ASTAT · Обновления",

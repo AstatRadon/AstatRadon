@@ -567,3 +567,13 @@ The public Releases page now exposes the API-supported Alpha channel in its filt
 The site was published as immutable root `/srv/astatradon/releases/site-20261209-alpha-channel-r1/root`; root-only backup is `/srv/astatradon/backups/site-alpha-channel-20261209-r1`, and rollback link `/srv/astatradon/current.rollback-alpha-channel-20261209` points to the prior regex-worker release. Nginx syntax passed; Nginx, API, and PostgreSQL are active. No API binary, database, account record, release catalog, or Desktop download metadata changed.
 
 The paired local Website and server preparation bundles were refreshed and verified; the public catalog/download manifest remains unchanged. This does not close the remaining 0.5.0 owner, hardware, and acceptance gates.
+
+## Localized update channels · 2026-12-09
+
+Desktop update channel labels now display in Russian while preserving Stable/Beta/Alpha API keys for storage and filtering. The selector restores its selection only after options are populated. Full Release build passed (0 warnings/errors) and Desktop Smoke passed. Fresh Desktop, paired Website, and server preparation candidates were built and bundle-verified; no production package metadata was changed.
+
+- Desktop SHA-256 `2AD8C4631AFCF9198C5D43E0FB7D76AEFDABE8F207E991B650E9B0B3D3FDD6B1` (149,551,485 bytes).
+- Website SHA-256 `1F4AA7998A0AB4236C621AD502833568C6F4824FA76A0EB5EBBB9606DBEC0E12` (148,864,001 bytes).
+- Server preparation SHA-256 `F3B71EB4352399BEB5598B63AAEABFE5C55F094A1D835EA063C63B55351217F3` (208,833,656 bytes).
+
+Full release acceptance remains gated.
