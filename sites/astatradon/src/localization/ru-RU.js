@@ -39,7 +39,7 @@
     'Forum': 'Форум',
     'Nexus': 'Nexus',
     'ASTAT Nexus': 'ASTAT Nexus',
-    'ASTAT NEXUS / MODERATION': 'ASTAT NEXUS / MODERATION',
+    'ASTAT NEXUS / MODERATION': 'ASTAT NEXUS / МОДЕРАЦИЯ',
     'Dispatch': 'Новости',
     'Academy': 'Академия',
     'ASTAT Academy': 'Академия ASTAT',
