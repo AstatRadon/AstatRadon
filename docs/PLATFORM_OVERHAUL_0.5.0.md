@@ -1843,3 +1843,8 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Read-only HTTPS requests returned HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; API health reported `ready`.
 - The published Beta `0.5.0` API catalog and Website manifest agree on the existing package: 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. The home response includes CSP, HSTS, and `nosniff` headers.
 - This confirms public availability and metadata consistency at the time checked. It does not confirm VPS memory headroom or authorize a restart/deployment; no production files, services, database, or release metadata were changed.
+
+## CI action pinning · 2026-12-09
+
+- Pinned `actions/checkout` v4.2.2, `actions/setup-dotnet` v4.3.1, and `actions/setup-node` v4.4.0 to the corresponding commit SHAs obtained from each official action repository. Disabled checkout credential persistence because later workflow steps do not need GitHub write access.
+- The Windows quality workflow still has read-only `contents` permission and no production deployment step. No public Website assets, API files, or release metadata changed.
