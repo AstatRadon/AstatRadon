@@ -747,6 +747,12 @@ Full release acceptance remains gated.
 - All 491 isolated Community API/PostgreSQL/Mailpit integration assertions passed, including HTTP rejection of an over-budget 2048×1025 PNG before decode.
 - No production service or data changed. Production deployment remains deferred because the VPS previously had only 28 MiB available RAM and no swap.
 
+## Live catalog consistency · 2026-12-09
+
+- Read-only HTTPS checks returned HTTP 200 for the public home page, Control Center, health endpoints, release catalog, and Website release manifest. API health reports `ready`.
+- Beta 0.5.0 catalog and manifest match exactly at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- No deployment or production mutation occurred; this status check does not satisfy the remaining acceptance gates.
+
 ## Live service and dependency recheck · 2026-12-09
 
 - Public HTTPS checks now return HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, and `/api/releases`; this supersedes the earlier same-day 502 observation. No production service or data was changed during this check.

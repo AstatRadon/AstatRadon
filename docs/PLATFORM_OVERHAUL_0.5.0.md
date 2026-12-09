@@ -1672,3 +1672,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - The isolated HTTP integration suite now also uploads a PNG header declaring 2048×1025 pixels and verifies HTTP 400 before decoding.
 - All 491 Community API integration assertions passed on the isolated PostgreSQL/Mailpit environment. The dedicated PostgreSQL process was stopped cleanly after the run.
 - This adds a test only. Production remains untouched, and deployment remains deferred until the VPS has safe memory headroom.
+
+## Public release consistency recheck · 2026-12-09
+
+- Read-only HTTPS probes for `/`, `/control/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json` all returned HTTP 200; API health reports `ready`.
+- The current Beta 0.5.0 API catalog and Website manifest match: 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- No production files or data changed. This does not close the open runtime, hardware, recovery, accessibility, or final-owner acceptance gates.

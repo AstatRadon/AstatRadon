@@ -194,3 +194,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Extended `scripts/Test-CommunityApi.ps1` with an HTTP-level authenticated profile upload using a 2048×1025 PNG header. The API returned HTTP 400 under the 2,097,152-pixel budget before image decoding.
 - The complete isolated Community API/PostgreSQL/Mailpit integration suite passed: 491 assertions, including valid PNG/JPEG/WebP uploads, malformed-image rejection, over-dimension and over-pixel-budget rejection, and authentication/session controls. The dedicated local PostgreSQL instance was stopped cleanly after the run.
 - The test changes and this evidence update do not change runtime binaries. Production remains untouched; VPS memory limits still block deployment. Website source did not change.
+
+## Public release consistency recheck · 2026-12-09
+
+- Read-only HTTPS checks returned HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; API health reports `ready`.
+- The live Beta 0.5.0 API catalog and Website manifest agree on the 149,011,451-byte archive and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. No production files or data were changed.
+- The 0.5.0 overhaul remains active; TPM, independent MFA-key recovery, signed-in non-admin/accessibility/DPI acceptance, and the final paired-release gates remain open.
