@@ -69,6 +69,27 @@ internal static class ServerChecks
             if (!authenticationThrottleSource.Contains($"\"{path}\"", StringComparison.Ordinal))
                 throw new InvalidOperationException($"MFA endpoint {path} must use the stricter authentication rate limit.");
         Console.WriteLine("PASS MFA enrollment, confirmation, and disable endpoints use the stricter authentication rate limit");
+        var communitySource = File.ReadAllText(Path.Combine(serverSource, "CommunityEndpoints.cs"));
+        var profileRouteStart = communitySource.IndexOf("app.MapPut(\"/account/profile\"", StringComparison.Ordinal);
+        var profileRouteEnd = communitySource.IndexOf("app.MapGet(\"/profiles/{username}\"", profileRouteStart, StringComparison.Ordinal);
+        if (profileRouteStart < 0 || profileRouteEnd <= profileRouteStart)
+            throw new InvalidOperationException("Profile update route was not found for the image decode concurrency guard.");
+        var profileRouteSource = communitySource[profileRouteStart..profileRouteEnd];
+        if (!profileRouteSource.Contains("ProfileImageValidationGate.Wait(0)", StringComparison.Ordinal) ||
+            !profileRouteSource.Contains("ProfileImageValidationGate.Release()", StringComparison.Ordinal) ||
+            !profileRouteSource.Contains("Results.StatusCode(429)", StringComparison.Ordinal) ||
+            !profileRouteSource.Contains("RetryAfter=\"1\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Profile image validation must reject concurrent decodes with a retry hint and release its gate.");
+        var communityType = typeof(Program).Assembly.GetType("AstatRadon.Server.CommunityEndpoints", throwOnError: true)!;
+        var imageGate = (SemaphoreSlim?)communityType.GetField("ProfileImageValidationGate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null)
+            ?? throw new InvalidOperationException("Profile image validation concurrency gate was not initialized.");
+        if (!imageGate.Wait(0)) throw new InvalidOperationException("Profile image validation gate should start available.");
+        try
+        {
+            if (imageGate.Wait(0)) throw new InvalidOperationException("Profile image validation gate allowed a concurrent decode.");
+        }
+        finally { imageGate.Release(); }
+        Console.WriteLine("PASS profile image decoding is limited to one concurrent request with a retry hint");
         const string sqlInterpolationPattern = @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$|\b(?:var|string)\s+sql\s*=\s*\$";
         var sqlInterpolationRegex = new System.Text.RegularExpressions.Regex(sqlInterpolationPattern, System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         var interpolatedSqlSamples = new[]

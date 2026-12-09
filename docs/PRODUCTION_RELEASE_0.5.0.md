@@ -692,3 +692,10 @@ Full release acceptance remains gated.
 - Patch archive SHA-256: `8274b5ef1acf1afdf866443583c74cdbcf3f8a1d809c466706b1fad5fc64d48a`; 18 changed files, 74 total Website files. The unchanged public r10e package manifest still binds Desktop 149,011,451 bytes / SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
 - Nginx syntax passed before/after the atomic symlink switch. Public `/`, `/workspace/`, `/control/`, versioned Russian localization, and `/health` returned HTTP 200; health reported `ready`. No API, PostgreSQL, Nginx configuration, package/catalog, or Desktop download was changed, and no service was restarted/reloaded. Latest host snapshot was about 20 MiB available RAM, no swap, and 3.03 GiB free disk; recheck before further production operations.
 - Browser visual review was interrupted by the user's physical Escape key; HTTP/hash acceptance passed, but visual acceptance remains open. See `docs/PLATFORM_OVERHAUL_0.5.0.md` for the detailed static file and served-hash checks.
+
+## Profile image decode memory guard · 2026-12-09
+
+- Candidate source limits concurrent profile image decoding to one request process-wide and returns HTTP 429 with `Retry-After: 1` when another image-bearing update is being decoded. Text-only profile updates remain unaffected.
+- ServerChecks, all 28 Website checks, all 8 Website-tool checks, Linux x64 API Release publish, and `git diff --check` passed.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-profile-image-gate-20261209r1-preparation.zip` · 158,932,795 bytes · SHA-256 `A4BFE6B45E7917C8991509C7847A1C3017D13577EC1B3008F19FDC9DD976C759`; API DLL SHA-256 `4F704A26D1EDF0AB95BCDAAC9AA953ADD8A040A3197F99D1A593AE5ED6C35E50`. Cross-bundle verification passed against Desktop DNS-pinned r1 and Website DNS-pinned r2.
+- Not deployed. VPS RAM was last observed critically low (about 26 MiB available, no swap); recheck after the planned memory upgrade before considering an API restart. No static Website change was needed for this API-only update.

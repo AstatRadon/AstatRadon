@@ -1588,3 +1588,11 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 
 - Confirmed email and password-reset links place one-time tokens after `#`, which browsers do not send in HTTP requests or access-log URLs. Both browser scripts read the fragment, remove it from visible history before use, then POST the token in JSON; their API-served copies match the Website sources.
 - Added these invariants to `test-auth-credential-clearing.cjs`; the targeted test passed. Source/config inspection found no API CORS middleware or CORS response-header configuration, keeping these account flows same-origin.
+
+## Profile image decode memory guard · 2026-12-09
+
+- The profile endpoint accepts PNG/JPEG/WebP avatar and banner uploads up to 8,388,608 decoded pixels. Under the API's general per-IP request limit, concurrent Skia decodes could multiply temporary memory use on the low-memory VPS.
+- Added a process-wide, non-queueing semaphore around image validation. Only one request at a time can decode profile images; additional image-bearing profile updates receive HTTP 429 with `Retry-After: 1`. Text-only profile updates keep their existing behavior, and the gate is released in `finally` on both valid and invalid input.
+- Added ServerChecks coverage for the single-slot gate, release path, and retry response. API Linux x64 Release publish completed; ServerChecks passed; all 28 Website checks and 8 Website-tool checks passed; `git diff --check` passed.
+- Prepared bundle `artifacts/AstatRadon-Server-Release-0.5.0-profile-image-gate-20261209r1-preparation.zip` · 158,932,795 bytes · SHA-256 `A4BFE6B45E7917C8991509C7847A1C3017D13577EC1B3008F19FDC9DD976C759`; API DLL SHA-256 `4F704A26D1EDF0AB95BCDAAC9AA953ADD8A040A3197F99D1A593AE5ED6C35E50`. Cross-bundle verification passed with the existing DNS-pinned Desktop r1 and Website r2 candidates (821 Desktop entries, 12 Website chunks, 70 API files, 74 Website files; no secrets/PDBs).
+- Backend-only source change. No static Website, public catalog/download, Desktop archive, production API, PostgreSQL, or VPS service was changed. Do not deploy/restart the API until VPS memory has been upgraded and rechecked; previous production snapshot had only about 26 MiB available and no swap.

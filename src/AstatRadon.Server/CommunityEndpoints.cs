@@ -11,6 +11,7 @@ namespace AstatRadon.Server;
 
 internal static class CommunityEndpoints
 {
+    private static readonly SemaphoreSlim ProfileImageValidationGate = new(1, 1);
     private static readonly string[] NewsCategories = ["Platform Update", "Security Advisory", "Announcement", "New Tools", "Maintenance", "Research"];
     private static readonly string[] Roles = ["Owner", "Admin", "Moderator", "Analyst", "Member", "Guest"];
     private static readonly string[] AllowedMessageReactions = ["👍", "❤️", "😂", "🎉", "👀", "🙏"];
@@ -526,7 +527,16 @@ internal static class CommunityEndpoints
         app.MapPut("/account/profile",async(HttpContext ctx,ProfileUpdateRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-            if(!ValidProfile(request))return Results.BadRequest(new{message="Некорректные поля профиля."});
+            var containsImages=request.AvatarData is not null||request.BannerData is not null;
+            if(containsImages&&!ProfileImageValidationGate.Wait(0))
+            {
+                ctx.Response.Headers.RetryAfter="1";
+                return Results.StatusCode(429);
+            }
+            bool validProfile;
+            try { validProfile=ValidProfile(request); }
+            finally { if(containsImages)ProfileImageValidationGate.Release(); }
+            if(!validProfile)return Results.BadRequest(new{message="Некорректные поля профиля."});
             await using var cmd=db.CreateCommand("""
                 INSERT INTO astatradon.profiles AS current_profile(account,display_name,about,specialization,skills,languages,operating_systems,interests,github_url,experience,avatar_data,banner_data,visibility,featured_achievements,custom_links,updated_at)
                 VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13::jsonb,COALESCE($14::jsonb,'[]'::jsonb),COALESCE($15::jsonb,'[]'::jsonb),now())
