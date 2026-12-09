@@ -223,3 +223,11 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Implemented and deployed fail-closed session expiration in the Control Center. Concurrent refreshes share one request; invalid renewals clear protected UI, session tokens, credential fields, and stale account identity. Initial capability loading cannot reveal the shell after expiry.
 - All 28 Website and 8 Website-tool checks passed, including runtime expiry and concurrent-refresh tests. Static assets were published with a hash-verified root-only snapshot and rollback. Homepage, Control Center, and cache-versioned assets return HTTP 200.
 - API availability remains an open production issue: `/health` timed out and `/api/health` plus `/api/releases` returned HTTP 502; the VPS reported 22 MiB available RAM and no swap. No API restart or data change was performed. Continue the 0.5.0 work while keeping API deployments gated.
+
+### Support attachment session path · 2026-12-09
+
+- Closed a direct-fetch bypass that left the Control Center UI visible when a Support attachment request received 401. Binary downloads now use the shared authenticated response handler, which refreshes once and clears protected state if the renewed request remains unauthorized.
+- All 28 Website and 8 Website-tool checks passed, including the attachment refresh-and-retry runtime test. Published `site-20261209-control-expiry-r2` with an exact six-file snapshot and rollback to r1; live HTML/JavaScript hashes match the staged assets.
+- API availability remains an open issue; no API restart or data change was made while the VPS has low memory and no swap. Full 0.5.0 TPM, external MFA-key recovery, signed-in role/UI acceptance, and owner-approval gates are still open.
+
+- Post-publication read-only check later found `/`, `/control/`, the versioned Control Center script, `/api/health`, `/api/releases`, and `/download/release.json` all returning 200. Beta 0.5.0 API catalog and Website manifest still agree at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. Nginx/API/PostgreSQL are active; VPS available RAM was about 30 MiB with no swap. No service restart or release change was made.

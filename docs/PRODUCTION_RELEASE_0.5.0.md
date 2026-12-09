@@ -810,3 +810,15 @@ Full release acceptance remains gated.
 - Added runtime coverage for expired refresh, hidden protected panels, cleared login form and account identity, plus concurrent 401 responses sharing one successful refresh. All 28 Website regression checks and 8 Website-tool checks passed; the API-served static copies and gzip/Brotli variants pass parity/decompression checks.
 - Published the static-only site root `/srv/astatradon/releases/site-20261209-control-expiry-r1/root`; rollback is `/srv/astatradon/current.rollback-control-expiry-20261209r1` and the root-only verified backup is `/srv/astatradon/backups/site-20261209-control-expiry-r1`. Public homepage, Control Center, and versioned assets returned HTTP 200 and match the candidate hashes. `nginx -t` passed.
 - At deployment time API health timed out/returned 502 and available RAM was 22 MiB with no swap. No API restart, API/database/account change, or release-catalog/package update was made. API deployment remains gated pending more memory and stable health.
+
+## Control Center support attachment session handling · 2026-12-09
+
+- Binary Support attachment fetches now share the Control Center's authenticated response handler, including token refresh, concurrent-refresh coalescing, and clearing protected content after unrecoverable 401. Added runtime regression for a stale attachment request successfully retrying with the rotated session.
+- All 28 Website and 8 Website-tool checks passed. Published static immutable root `/srv/astatradon/releases/site-20261209-control-expiry-r2/root`; root-only verified backup `/srv/astatradon/backups/site-20261209-control-expiry-r2`; rollback `/srv/astatradon/current.rollback-control-expiry-20261209r2` → r1. Nginx syntax passed; live HTML/JS SHA-256 matched the candidate.
+- No API service restart, API binary, database, account, public catalog, package, or Desktop change. API health was already intermittently 502 amid low RAM/no swap; broader release acceptance remains gated.
+
+## Post-publication health and manifest recheck · 2026-12-09
+
+- Read-only HTTPS checks later returned HTTP 200 for `/`, `/control/`, the versioned Control Center script, `/api/health`, `/api/releases`, and `/download/release.json`. Live HTML/JavaScript hashes match the deployed r2 root.
+- API catalog and public manifest still agree: Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. No package or metadata changed.
+- Nginx/API/PostgreSQL are active; available VPS RAM is about 30 MiB with no swap. API returned healthy HTTP responses without a manual restart, but API deployments remain gated until capacity is improved.

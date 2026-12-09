@@ -1674,6 +1674,19 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - All 28 Website regressions and 8 Website-tool checks passed. Static root `/srv/astatradon/releases/site-20261209-control-expiry-r1/root` is active with a root-only six-file backup and rollback to the prior capability-fetch root. Nginx syntax passed and live HTML/JavaScript hashes match the staged files.
 - During publication, `/health` timed out and `/api/health` plus `/api/releases` returned 502. Read-only SSH showed only 22 MiB available RAM and no swap; production API was not restarted or modified. Full 0.5.0 acceptance gates remain open.
 
+## Control Center attachment authorization path · 2026-12-09
+
+- Follow-up source review found that Support attachment downloads bypassed the newly hardened Control Center `api()` path and therefore did not refresh or clear an expired session. Added a shared authenticated `apiResponse()` handler that preserves non-JSON bodies while using the same fail-closed 401 behavior. Attachment bytes remain streamed as blobs; no server or endpoint behavior changed.
+- Added runtime coverage proving a binary request with a stale access token refreshes once and retries with the new token. All 28 Website and 8 Website-tool checks pass; canonical Website/API copies and compressed representations are consistent.
+- Deployed static root `/srv/astatradon/releases/site-20261209-control-expiry-r2/root` with a verified root-only backup and rollback target at r1. Live HTML/JavaScript hashes match candidate and Nginx syntax passed.
+- Public API availability remains intermittent/502 with critically low VPS memory and no swap. No service restart or API/database/account/release change was made. TPM, independent MFA key recovery, signed-in non-admin/accessibility/DPI acceptance, and final owner approval remain open.
+
+## Post-publication production recheck · 2026-12-09
+
+- Subsequent read-only HTTPS checks returned 200 for the homepage, Control Center, versioned Control Center JavaScript, API health, API release catalog, and public release manifest. The Control Center HTML and JavaScript still match the r2 candidate hashes.
+- The API release catalog and Website manifest still agree on Beta 0.5.0: 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. No release data was changed.
+- Nginx/API/PostgreSQL report active, but the VPS has about 30 MiB available RAM and no swap. Health recovered without manual service action; API deployment/restart remains gated until memory is increased and stable.
+
 ## Profile image HTTP regression · 2026-12-09
 
 - The isolated HTTP integration suite now also uploads a PNG header declaring 2048×1025 pixels and verifies HTTP 400 before decoding.

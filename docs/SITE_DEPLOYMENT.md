@@ -567,3 +567,16 @@ API можно остановить командой `systemctl disable --now as
 - Root-only six-file snapshot `/srv/astatradon/backups/site-20261209-control-expiry-r1` is mode 700 and its SHA-256 manifest passed. All six new HTML/JavaScript plain, gzip, and Brotli files match the staged local hashes. `nginx -t` passed before and after the atomic symlink switch; no service reload/restart was done.
 - Public `/` and `/control/` returned HTTP 200; versioned Control Center HTML and JavaScript hashes match the deployed candidates. Public `/health` timed out and `/api/health` and `/api/releases` returned HTTP 502 during the check. Read-only SSH showed Nginx/API/PostgreSQL active, 22 MiB available RAM, and no swap before the static switch; no API, database, account, or release-catalog change was made.
 - All 28 Website regressions and 8 Website-tool checks passed. The API remains gated from restart/deployment until memory capacity is corrected and health is stable.
+
+## Control Center attachment session handling · 2026-12-09
+
+- The Support attachment download had used a direct `fetch`, bypassing the shared 401 refresh and session cleanup logic. Added `apiResponse()` so authenticated JSON and binary responses share authorization, refresh coalescing, status handling, and fail-closed logout; attachment downloads now use it.
+- All 28 Website regressions and 8 Website-tool checks passed, including a runtime regression that exercises a 401 attachment request, one refresh, and one successful retry. Website/API-served source and compressed mirrors match and decompress to their canonical bytes.
+- Published immutable static root `/srv/astatradon/releases/site-20261209-control-expiry-r2/root`; rollback `/srv/astatradon/current.rollback-control-expiry-20261209r2` targets r1. The root-only six-file backup is `/srv/astatradon/backups/site-20261209-control-expiry-r2` with verified SHA-256 manifest. `nginx -t` passed before and after the atomic switch.
+- Candidate/live SHA-256: HTML `c2fd1e27a429cbf86cda7606156b6dbd99070811c32e512b67dddcc43b59a95c`; JavaScript `e5abe0ee8efe7e855c7d2891eacc58063532ba1e0a9fc13b59e5f93b0b8f92ee`; gzip/Brotli copies also matched the staged hashes. API memory/health restrictions remain unchanged; no API, database, account, or release-catalog changes were made.
+
+## Post-switch public health and catalog check · 2026-12-09
+
+- A later read-only HTTPS check returned HTTP 200 for `/`, `/control/`, the cache-versioned Control Center script, `/api/health`, `/api/releases`, and `/download/release.json`. Live Control Center HTML/JavaScript SHA-256 still match r2.
+- API catalog and Website manifest both report Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669` (case-normalized). No release metadata or package changed.
+- Read-only SSH shows Nginx/API/PostgreSQL active, 30 MiB available RAM, and no swap. The API recovered without a manual restart; retain the memory guard for any API deployment.

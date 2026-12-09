@@ -140,7 +140,8 @@ function controlSessionContext(fetchImpl) {
   const declarations = `let accessToken='old-access',refreshToken='old-refresh',refreshInFlight=null;const login=$('#login'),app=$('#app');`;
   const source = [declarations,
     controlFunctionSource('clearControlSession', 'async function renewControlSession'),
-    controlFunctionSource('renewControlSession', 'async function api'),
+    controlFunctionSource('renewControlSession', 'async function apiResponse'),
+    controlFunctionSource('apiResponse', 'async function api'),
     controlFunctionSource('api', 'async function showApp')].join('\n');
   vm.runInNewContext(source, context);
   return context;
@@ -169,4 +170,21 @@ assert.equal(controlRefreshCalls, 1, 'parallel Control Center 401 responses must
 assert.equal(controlProtectedCalls, 4, 'both Control Center requests must retry once with the renewed session');
 assert.deepEqual(JSON.parse(JSON.stringify(controlResults)), [{ ok: true }, { ok: true }]);
 console.log('PASS Control Center expiry hides protected panels and parallel requests share one refresh');
+
+let attachmentRefreshCalls = 0, attachmentRequests = 0;
+const controlAttachment = controlSessionContext(async (url, options = {}) => {
+  if (url === '/auth/refresh') {
+    attachmentRefreshCalls++;
+    return response(200, { accessToken: 'new-access', refreshToken: 'new-refresh' });
+  }
+  attachmentRequests++;
+  return options.headers.get('Authorization') === 'Bearer new-access' ? response(200) : response(401);
+});
+const attachmentResponse = await vm.runInNewContext("apiResponse('/support/tickets/1/attachments/2')", controlAttachment);
+assert.equal(attachmentResponse.status, 200);
+assert.equal(attachmentRefreshCalls, 1, 'attachment downloads must renew an expired Control Center session');
+assert.equal(attachmentRequests, 2, 'attachment request must retry once with the renewed access token');
+assert.ok(control.includes('apiResponse(`/support/tickets/${ticket.id}/attachments/${m.attachmentId}`)'),
+  'support attachment downloads must use the shared authenticated response handler');
+console.log('PASS Control Center attachment downloads use shared expiry and refresh handling');
 })().catch(error => { console.error(error); process.exitCode = 1; });

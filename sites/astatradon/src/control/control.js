@@ -45,19 +45,24 @@ async function renewControlSession() {
   return refreshInFlight;
 }
 
-async function api(path, options = {}, retry = true) {
+async function apiResponse(path, options = {}, retry = true) {
   const headers = new Headers(options.headers || {});
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   if (options.body) headers.set('Content-Type', 'application/json');
   const response = await fetch(path, { ...options, headers, cache: 'no-store' });
   if (response.status === 401) {
-    if (retry && await renewControlSession()) return api(path, options, false);
+    if (retry && await renewControlSession()) return apiResponse(path, options, false);
     clearControlSession();
   }
   if (!response.ok) {
     const messages = { 400: 'Проверьте введённые данные.', 401: 'Сессия завершена. Войдите повторно.', 403: 'Недостаточно прав.', 404: 'Запись не найдена.', 408: 'Сервер не получил ответ вовремя (HTTP 408). Повторите позже.', 500: 'На сервере произошла ошибка (HTTP 500). Попробуйте позже.', 502: 'Шлюз API временно недоступен (HTTP 502). Попробуйте позже.', 503: 'API временно недоступен (HTTP 503). Попробуйте позже.', 504: 'API не ответил вовремя (HTTP 504). Попробуйте позже.' };
     throw new Error(messages[response.status] || `Ошибка запроса (${response.status})`);
   }
+  return response;
+}
+
+async function api(path, options = {}) {
+  const response = await apiResponse(path, options);
   return response.status === 204 ? null : response.json();
 }
 
@@ -170,7 +175,7 @@ async function loadSupport() {
     const priority=document.createElement('select');for(const v of ['Low','Normal','High','Urgent']){const o=element('option','',displaySupportLabel(v));o.value=v;o.selected=ticket.priority===v;priority.add(o)}
     const assignee=document.createElement('select'),keep=element('option','','Ответственный без изменений');keep.value='__keep';assignee.add(keep);const clear=element('option','','Снять ответственного');clear.value='__clear';assignee.add(clear);for(const user of assignees){const option=element('option','',`${user.username} · #${String(user.astatId).padStart(15,'0')} · ${user.role}`);option.value=user.id;assignee.add(option)}if(ticket.assigneeId&&!assignees.some(x=>x.id===ticket.assigneeId)){const current=element('option','',`${ticket.assignee||'Текущий сотрудник'} · текущее назначение`);current.value=ticket.assigneeId;assignee.add(current)}assignee.value=ticket.assigneeId||'__keep';
     const save=element('button','button secondary','Сохранить'); save.onclick=async()=>{const value=assignee.value,body={status:status.value,priority:priority.value,clearAssignee:value==='__clear'};if(value!=='__keep'&&value!=='__clear')body.assignee=value||null;try{await api(`/account/admin/support/tickets/${ticket.id}`,{method:'PUT',body:JSON.stringify(body)});notify('Тикет обновлён; назначение записано в аудит.');await loadSupport();await loadAudit()}catch(e){notify(e.message,true)}};
-    const open=element('button','button quiet','Переписка'); const thread=element('div','settings-form');thread.hidden=true;const renderMessages=async()=>{const messages=await api(`/support/tickets/${ticket.id}/messages`);thread.replaceChildren();for(const m of messages){const line=element('p');line.textContent=`${m.sender} · #${String(m.senderAstatId).padStart(15,'0')} · ${new Date(m.createdAt).toLocaleString('ru-RU')}\n${m.body}`;thread.append(line);if(m.attachmentId){const download=element('button','button secondary',`Скачать вложение: ${m.attachmentName||'файл'}`);download.onclick=async()=>{try{const response=await fetch(`/support/tickets/${ticket.id}/attachments/${m.attachmentId}`,{headers:{Authorization:`Bearer ${accessToken}`},cache:'no-store'});if(!response.ok)throw new Error(response.status===403?'Недостаточно прав.':'Не удалось скачать вложение.');const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(m.attachmentName||'attachment').replace(/[\\/:*?"<>|]/g,'_');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(err){notify(err.message,true)}};thread.append(download)}}};open.onclick=async()=>{thread.hidden=!thread.hidden;if(!thread.hidden){try{await renderMessages();const form=document.createElement('form');form.className='search';const input=document.createElement('input');input.placeholder='Ответ пользователю';input.maxLength=8000;input.required=true;const send=element('button','button primary','Отправить');form.append(input,send);form.onsubmit=async e=>{e.preventDefault();try{await api(`/support/tickets/${ticket.id}/messages`,{method:'POST',body:JSON.stringify({body:input.value})});notify('Ответ отправлен.');await renderMessages();thread.append(form)}catch(err){notify(err.message,true)}};thread.append(form)}catch(e){notify(e.message,true)}}};
+    const open=element('button','button quiet','Переписка'); const thread=element('div','settings-form');thread.hidden=true;const renderMessages=async()=>{const messages=await api(`/support/tickets/${ticket.id}/messages`);thread.replaceChildren();for(const m of messages){const line=element('p');line.textContent=`${m.sender} · #${String(m.senderAstatId).padStart(15,'0')} · ${new Date(m.createdAt).toLocaleString('ru-RU')}\n${m.body}`;thread.append(line);if(m.attachmentId){const download=element('button','button secondary',`Скачать вложение: ${m.attachmentName||'файл'}`);download.onclick=async()=>{try{const response=await apiResponse(`/support/tickets/${ticket.id}/attachments/${m.attachmentId}`);const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(m.attachmentName||'attachment').replace(/[\\/:*?"<>|]/g,'_');document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(err){notify(err.message,true)}};thread.append(download)}}};open.onclick=async()=>{thread.hidden=!thread.hidden;if(!thread.hidden){try{await renderMessages();const form=document.createElement('form');form.className='search';const input=document.createElement('input');input.placeholder='Ответ пользователю';input.maxLength=8000;input.required=true;const send=element('button','button primary','Отправить');form.append(input,send);form.onsubmit=async e=>{e.preventDefault();try{await api(`/support/tickets/${ticket.id}/messages`,{method:'POST',body:JSON.stringify({body:input.value})});notify('Ответ отправлен.');await renderMessages();thread.append(form)}catch(err){notify(err.message,true)}};thread.append(form)}catch(e){notify(e.message,true)}}};
     info.append(title,meta);if(ticket.assignee)info.append(element('small','',`Ответственный: ${ticket.assignee}`));card.append(info,status,priority,assignee,save,open,thread);root.append(card);
   }
 }
