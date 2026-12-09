@@ -1,5 +1,10 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-09 · NuGet vulnerability feed recheck
+
+- Queried the configured NuGet vulnerability source during the current candidate review with transitive dependencies enabled. All eight solution projects reported no known vulnerable packages.
+- This result is limited to NuGet advisories visible from `https://api.nuget.org/v3/index.json` at check time; it does not cover non-NuGet tools, runtime images, or undisclosed vulnerabilities.
+
 ## 2026-12-09 · TOTP plaintext length validation
 
 - TOTP protection previously authenticated arbitrary plaintext lengths even though `CreateSecret()` emits exactly 20 bytes and RFC 6238 provisioning uses that fixed secret length. A malformed but AEAD-valid database value could therefore pass decryption with an unsupported secret size.
