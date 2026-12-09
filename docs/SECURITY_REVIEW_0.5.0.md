@@ -1,5 +1,11 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-09 · TOTP plaintext length validation
+
+- TOTP protection previously authenticated arbitrary plaintext lengths even though `CreateSecret()` emits exactly 20 bytes and RFC 6238 provisioning uses that fixed secret length. A malformed but AEAD-valid database value could therefore pass decryption with an unsupported secret size.
+- `Protect` now rejects non-20-byte secrets and `Unprotect` rejects an authenticated plaintext of any other size, clearing the buffer before throwing. ServerChecks exercises both a rejected short input and a valid AES-GCM envelope containing a 19-byte plaintext; the complete ServerChecks program passed.
+- This is narrow input-shape hardening, not a penetration test. The MFA encryption key remains a deployment secret with independent recovery unverified. No production service or data changed.
+
 ## 2026-12-07 · Production Owner route and Control Center checks
 
 - After the tested Owner release-edit API/UI delta was deployed, an unauthenticated PUT to `/api/account/admin/releases/1` returned HTTP 401. The deployed Control Center JavaScript hash matched the candidate, and the static page response retained HSTS, CSP, `nosniff`, frame denial, and `no-referrer` headers.

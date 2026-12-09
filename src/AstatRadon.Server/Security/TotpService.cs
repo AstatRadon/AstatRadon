@@ -35,6 +35,7 @@ public static class TotpService
 
     public static byte[] Protect(ReadOnlySpan<byte> secret, string? configuredKey)
     {
+        if (secret.Length != SecretSize) throw new ArgumentException($"TOTP secrets must contain exactly {SecretSize} bytes.", nameof(secret));
         var key = ReadKey(configuredKey);
         var nonce = RandomNumberGenerator.GetBytes(12);
         byte[]? cipher = null;
@@ -68,6 +69,7 @@ public static class TotpService
         {
             using var aes = new AesGcm(key, TagSize);
             aes.Decrypt(protectedSecret[..12], protectedSecret[(12 + TagSize)..], protectedSecret[12..(12 + TagSize)], plain);
+            if (plain.Length != SecretSize) throw new CryptographicException("Invalid TOTP secret size.");
             return plain;
         }
         catch

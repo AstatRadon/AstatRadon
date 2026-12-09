@@ -1648,3 +1648,8 @@
 - Validation: Release solution build (0 warnings/errors), ServerChecks (including all four routes returning 503 without a database), all 25 Website checks, and 482 PASS assertions in the isolated Community API/PostgreSQL run. Block self/duplicate handling, reciprocal filtering, search, and unblock restoration passed. Five external DNS/RDAP checks were marked degraded on provider HTTP 504; no fabricated result was counted. Test fixtures were removed and the loopback test database stopped.
 - Published Website/API roots `site-20261207-nexus-blocks-r1` and `api-20261207-nexus-blocks-r1`; rollback roots and a verified PostgreSQL dump are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`. API is healthy at build `F4C2D415397D6F212DEAF386A29404F07414CB6BF3A3EB14A2433D3BF10B4CD7`. Public release metadata and Desktop package are unchanged. GitHub commits: `7589574`, `2102725`.
 - Refreshed Website and Linux API preparation candidates against Desktop r3. Cross-archive verification passed for all 821 Desktop entries, 12 exact Website chunks, and 70 API/74 Website/11 notice manifest entries. The local candidate hashes and 4,063,121,408-byte current VPS free-space reading are recorded in the release log; the public Desktop package remains unchanged.
+
+# TOTP secret length validation · 2026-12-09
+
+- Require the RFC 6238 20-byte secret size at both AES-GCM protection boundaries. Authenticated but malformed ciphertext with a shorter plaintext now fails closed and clears the decrypted bytes.
+- Added direct regressions for invalid input and a valid tag over a non-standard plaintext length. `AstatRadon.ServerChecks` passed; production was unchanged and a static Website refresh was unnecessary because no Website assets changed.

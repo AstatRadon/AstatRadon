@@ -478,6 +478,12 @@ internal static class ServerChecks
         catch (InvalidOperationException error) when (error.Message.Contains("not configured", StringComparison.Ordinal)) { }
         Console.WriteLine("PASS TOTP secret protection fails closed without server key");
         var encryptionKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        try
+        {
+            _ = TotpService.Protect(vectorSecret.AsSpan(1), encryptionKey);
+            throw new InvalidOperationException("TOTP secret protection accepted a non-standard secret size");
+        }
+        catch (ArgumentException) { }
         var encryptedSecret = TotpService.Protect(vectorSecret, encryptionKey);
         var decryptedSecret = TotpService.Unprotect(encryptedSecret, encryptionKey);
         try
@@ -493,6 +499,35 @@ internal static class ServerChecks
             throw new InvalidOperationException("TOTP secret decryption accepted a different key");
         }
         catch (System.Security.Cryptography.CryptographicException) { }
+        var shortSecret = new byte[19];
+        var shortNonce = System.Security.Cryptography.RandomNumberGenerator.GetBytes(12);
+        var shortTag = new byte[16];
+        var shortCipher = new byte[shortSecret.Length];
+        var rawKey = Convert.FromBase64String(encryptionKey);
+        try
+        {
+            using (var aes = new System.Security.Cryptography.AesGcm(rawKey, 16))
+                aes.Encrypt(shortNonce, shortSecret, shortCipher, shortTag);
+            var malformedSecret = new byte[shortNonce.Length + shortTag.Length + shortCipher.Length];
+            shortNonce.CopyTo(malformedSecret, 0);
+            shortTag.CopyTo(malformedSecret, shortNonce.Length);
+            shortCipher.CopyTo(malformedSecret, shortNonce.Length + shortTag.Length);
+            try
+            {
+                _ = TotpService.Unprotect(malformedSecret, encryptionKey);
+                throw new InvalidOperationException("TOTP secret decryption accepted a non-standard secret size");
+            }
+            catch (System.Security.Cryptography.CryptographicException) { }
+            finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(malformedSecret); }
+        }
+        finally
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortSecret);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortNonce);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortTag);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortCipher);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(rawKey);
+        }
         try
         {
             _ = TotpService.Protect(vectorSecret, Convert.ToBase64String(new byte[31]));
