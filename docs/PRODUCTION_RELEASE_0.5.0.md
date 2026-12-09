@@ -741,3 +741,10 @@ Full release acceptance remains gated.
 - Refreshed framework-dependent server preparation `artifacts/AstatRadon-Server-Release-0.5.0-db-pool-20261209r4-preparation.zip`: 158,901,236 bytes; SHA-256 `9DB45E9C63D8910ECA26E5AB88D890DE56A125C8B1D3BE117ADCE0E44B2A9CE8`. API DLL SHA-256 `86E61F6420A6DC362CEA9C9D9133066E728665A71ECE40FDC282613016E39265`. The bundle verifier confirmed 69 API files, 74 Website files, 821 Desktop entries, all hashes, and no secret/PDB entries.
 - After the API change, the entire Release solution built with zero warnings/errors and the complete Desktop Smoke suite passed. The Website source was unchanged; all 28 Website and 8 Website-tool regression checks passed immediately before this API-only update.
 - Not deployed; current production health and memory restrictions remain in force. The paired public Website package and Desktop archive were unchanged.
+
+## Live service and dependency recheck · 2026-12-09
+
+- Public HTTPS checks now return HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, and `/api/releases`; this supersedes the earlier same-day 502 observation. No production service or data was changed during this check.
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed against NuGet.org and reported no vulnerable packages in any of the eight projects. This is a point-in-time advisory check; continue checking before release.
+- The current `db-pool-20261209r4` candidate additionally caps the public intelligence response cache at 16 MiB total and 2 MiB per entry. Bundle manifest and hash verification passed. Static Website content was unchanged, so there is no Website publication associated with this API-only update.
+- GitHub branch `codex/astatradon-investigations-layout-20261204` now contains commit `629bba1` (`Reduce bounded intelligence response cache`). Unrelated pre-existing recovery and working-tree files remain untouched.

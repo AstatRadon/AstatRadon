@@ -1639,3 +1639,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Built and verified paired server-preparation candidate `artifacts/AstatRadon-Server-Release-0.5.0-db-pool-20261209r4-preparation.zip` (158,901,236 bytes; SHA-256 `9DB45E9C63D8910ECA26E5AB88D890DE56A125C8B1D3BE117ADCE0E44B2A9CE8`; API DLL SHA-256 `86E61F6420A6DC362CEA9C9D9133066E728665A71ECE40FDC282613016E39265`). Bundle verification passed for all 69 API and 74 Website files and 821 Desktop archive entries, with no secrets or PDBs.
 - Following the API update, the complete Release solution built with zero warnings or errors and the full Desktop Smoke suite passed. Website source did not change; its 28 and 8 regression checks had passed immediately before this API-only change.
 - This is a candidate-side resource safeguard, not a diagnosis or fix of the current production outage. No production service or database was changed. VPS memory recovery and live API health checks are still required before deployment.
+
+## Live service and dependency recheck · 2026-12-09
+
+- Public HTTPS checks now return HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, and `/api/releases`; this supersedes the earlier same-day 502 observation. No production service or data was changed during this check.
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed against NuGet.org and reported no vulnerable packages in any of the eight projects. This is a point-in-time advisory check; continue checking before release.
+- The current `db-pool-20261209r4` candidate additionally caps the public intelligence response cache at 16 MiB total and 2 MiB per entry. Bundle manifest and hash verification passed. Static Website content was unchanged, so there is no Website publication associated with this API-only update.
+- GitHub branch `codex/astatradon-investigations-layout-20261204` now contains commit `629bba1` (`Reduce bounded intelligence response cache`). Unrelated pre-existing recovery and working-tree files remain untouched.
