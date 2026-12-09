@@ -443,6 +443,7 @@ internal static class ServerChecks
         {
             builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory))
                 .UseSetting("ConnectionStrings:Accounts", "")
+                .UseSetting("AuthenticationRateLimit:RequestsPerMinute", "2")
                 .ConfigureTestServices(services => services.AddHttpClient("NvdIntel")
                     .ConfigurePrimaryHttpMessageHandler(() => nvdHandler));
         });
@@ -458,6 +459,19 @@ internal static class ServerChecks
         if (health.StatusCode != HttpStatusCode.ServiceUnavailable)
             throw new InvalidOperationException($"Health returned {health.StatusCode}");
         Console.WriteLine("PASS health returns 503 without database");
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var allowedMfaAttempt = await http.PostAsync("/account/mfa/confirm",
+                new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+            if (allowedMfaAttempt.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"MFA attempt {attempt + 1} was unexpectedly throttled or routed: {allowedMfaAttempt.StatusCode}");
+        }
+        using (var throttledMfaAttempt = await http.PostAsync("/account/mfa/confirm",
+                   new StringContent("{}", System.Text.Encoding.UTF8, "application/json")))
+            if (throttledMfaAttempt.StatusCode != HttpStatusCode.TooManyRequests)
+                throw new InvalidOperationException($"MFA endpoint did not enforce the configured authentication rate limit: {throttledMfaAttempt.StatusCode}");
+        Console.WriteLine("PASS MFA confirmation is rate-limited by the live API middleware");
 
         var failedDatabaseProbe = await DatabaseReadiness.IsReadyAsync(_ => throw new Npgsql.NpgsqlException("Simulated unavailable PostgreSQL"), CancellationToken.None);
         if (failedDatabaseProbe) throw new InvalidOperationException("Database readiness accepted a failed PostgreSQL probe");

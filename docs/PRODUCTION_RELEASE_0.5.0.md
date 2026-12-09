@@ -674,7 +674,7 @@ Full release acceptance remains gated.
 ## MFA endpoint throttling candidate · 2026-12-09
 
 - Candidate source adds `/account/mfa/enroll`, `/account/mfa/confirm`, and `/account/mfa/disable` to the 10 requests/minute per source-IP-and-endpoint authentication limiter.
-- ServerChecks passed, including the new MFA route guard; API Release build passed with 0 warnings/errors. Production API was not deployed while the VPS has about 37 MiB available RAM and no swap. Rebuild and revalidate the paired release candidate before any future API publication.
+- ServerChecks passed, including the MFA route guard and a test-host request verifying actual HTTP 429 enforcement after the configured threshold; API Release build passed with 0 warnings/errors. Production API was not deployed while the VPS has about 37 MiB available RAM and no swap. Rebuild and revalidate the paired release candidate before any future API publication.
 - Paired server preparation is now ready: `artifacts/AstatRadon-Server-Release-0.5.0-mfa-throttle-20261209r1-preparation.zip` · 158,932,070 bytes · SHA-256 `810F7362D095CC6DFD83394C166BCDCF93FE985674538B56E232BCC314AED051`; API DLL SHA-256 `3B3F6227A2B74A621A9AE389846AE1429464EC5D97DACB18A699E00E9F1CAE29`. Bundle verification passed against Desktop dns-pinned r1 and Website dns-pinned r2.
 
 ## Nexus brand Website publication · 2026-12-09
