@@ -699,3 +699,10 @@ Full release acceptance remains gated.
 - ServerChecks, all 28 Website checks, all 8 Website-tool checks, Linux x64 API Release publish, and `git diff --check` passed.
 - Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-profile-image-gate-20261209r1-preparation.zip` · 158,932,795 bytes · SHA-256 `A4BFE6B45E7917C8991509C7847A1C3017D13577EC1B3008F19FDC9DD976C759`; API DLL SHA-256 `4F704A26D1EDF0AB95BCDAAC9AA953ADD8A040A3197F99D1A593AE5ED6C35E50`. Cross-bundle verification passed against Desktop DNS-pinned r1 and Website DNS-pinned r2.
 - Not deployed. VPS RAM was last observed critically low (about 26 MiB available, no swap); recheck after the planned memory upgrade before considering an API restart. No static Website change was needed for this API-only update.
+
+## Login timing enumeration guard · 2026-12-09
+
+- Unknown or ineligible account logins now run the same password-hash verification work against a random dummy hash before returning the existing generic HTTP 401. This reduces email-account enumeration by response timing.
+- ServerChecks and the API Release build passed with zero warnings/errors. The isolated Community/PostgreSQL integration service was unavailable in this checkout and was not rerun.
+- Superseding server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-auth-timing-20261209r1-preparation.zip` · 158,933,228 bytes · SHA-256 `136ED9C813CEB8030E7208B0126A939CF39BC533D2D5BE8FC8B9A277E040AE7B`; API DLL SHA-256 `170AE60C8899BFFB4BD24FB9EA15AFD576FA46A86E9B404E04A8C41E8B6589A4`. Candidate integrity check passed against Desktop DNS-pinned r1 and Website DNS-pinned r2.
+- Not deployed; production API restart remains gated on a safe VPS memory level. No static Website or release-catalog change was needed.

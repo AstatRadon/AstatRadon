@@ -105,6 +105,7 @@ if (db is not null)
 }
 ownerAccountId ??= configuredOwnerId;
 var hasher = new PasswordHasher<string>();
+var dummyLoginHash = hasher.HashPassword("invalid-login", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 string NormalizeRateLimitPath(string? path) => (path ?? "").TrimEnd('/').ToLowerInvariant();
 using var throttle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
     RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "local",
@@ -1298,7 +1299,12 @@ app.MapPost("/auth/login", async (HttpContext ctx,LoginRequest r,CancellationTok
         """,connection,transaction);
     Add(cmd,r.Email.Trim());
     await using var reader=await cmd.ExecuteReaderAsync(ct);
-    if (!await reader.ReadAsync(ct) || hasher.VerifyHashedPassword(reader.GetString(1),reader.GetString(2),r.Password)==PasswordVerificationResult.Failed)
+    if (!await reader.ReadAsync(ct))
+    {
+        hasher.VerifyHashedPassword("invalid-login",dummyLoginHash,r.Password);
+        return Results.Unauthorized();
+    }
+    if(hasher.VerifyHashedPassword(reader.GetString(1),reader.GetString(2),r.Password)==PasswordVerificationResult.Failed)
         return Results.Unauthorized();
     var id=reader.GetGuid(0);
     var protectedTotp=reader.IsDBNull(3)?null:(byte[])reader[3];

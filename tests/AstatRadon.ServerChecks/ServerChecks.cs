@@ -60,6 +60,22 @@ internal static class ServerChecks
         if (passwordInput < 0 || passwordCheck < passwordInput || secretGeneration < passwordCheck)
             throw new InvalidOperationException("MFA enrollment must verify the account password before generating or persisting a TOTP secret.");
         Console.WriteLine("PASS MFA enrollment re-authenticates the account password before creating a pending secret");
+        var loginStart = programSource.IndexOf("app.MapPost(\"/auth/login\"", StringComparison.Ordinal);
+        if (loginStart < 0)
+            throw new InvalidOperationException("Login route was not found for the account-enumeration timing guard.");
+        var loginEnd = programSource.IndexOf("app.MapPost(\"/auth/refresh\"", loginStart, StringComparison.Ordinal);
+        if (loginEnd <= loginStart)
+            throw new InvalidOperationException("Login route was not found for the account-enumeration timing guard.");
+        var loginSource = programSource[loginStart..loginEnd];
+        var missingAccountBranch = loginSource.IndexOf("if (!await reader.ReadAsync(ct))", StringComparison.Ordinal);
+        var dummyPasswordVerification = loginSource.IndexOf("hasher.VerifyHashedPassword(\"invalid-login\",dummyLoginHash,r.Password)", StringComparison.Ordinal);
+        var missingAccountUnauthorized = missingAccountBranch < 0 ? -1 : loginSource.IndexOf("return Results.Unauthorized()", missingAccountBranch, StringComparison.Ordinal);
+        var realPasswordVerification = loginSource.IndexOf("hasher.VerifyHashedPassword(reader.GetString(1),reader.GetString(2),r.Password)", StringComparison.Ordinal);
+        if (!programSource.Contains("var dummyLoginHash = hasher.HashPassword(\"invalid-login\"", StringComparison.Ordinal) ||
+            missingAccountBranch < 0 || dummyPasswordVerification < missingAccountBranch || missingAccountUnauthorized < dummyPasswordVerification ||
+            realPasswordVerification < 0)
+            throw new InvalidOperationException("Unknown or inaccessible accounts must perform password-hash verification before the generic login rejection.");
+        Console.WriteLine("PASS login performs a password-hash check for unknown or inaccessible accounts");
         var authenticationThrottleStart = programSource.IndexOf("var authenticationThrottlePaths = new HashSet<string>", StringComparison.Ordinal);
         var authenticationThrottleEnd = programSource.IndexOf("using var authenticationThrottle =", authenticationThrottleStart, StringComparison.Ordinal);
         if (authenticationThrottleStart < 0 || authenticationThrottleEnd <= authenticationThrottleStart)
