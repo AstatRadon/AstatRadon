@@ -1,5 +1,14 @@
 # Control Center compressed HTML consistency · 2026-12-07
 
+## Control Center capability-gate timing · 2026-12-09
+
+- The signed-in shell was revealed before `/account/profile` returned its server-computed capabilities. Privileged navigation was hidden later in the same async function, leaving a short exposure window after login.
+- The shell now remains hidden until the profile capability projection is applied. Newsroom, Academy, and Support visibility checks require literal `true`, so absent or malformed capability values fail closed. API authorization remains the enforcement boundary.
+- Added ordering and strict-capability assertions to `test-role-capability-gating.cjs`. All 27 Website tests and 8 Website-tool tests passed (35/35); JavaScript syntax checks, canonical Website/API static-copy and compressed-asset parity, and `git diff --check` passed.
+- Production preflight on 2026-12-09 confirmed `/control/`, the current script, and API health return HTTP 200; API/Nginx/PostgreSQL are active; active site root is `/srv/astatradon/releases/site-20261209-safe-map-dom-r1/root`; available disk is 3,253,022,720 bytes. Static publication evidence and rollback record will follow deployment. Full 0.5.0 acceptance gates remain open.
+
+# Control Center compressed HTML consistency · 2026-12-07
+
 - Corrected the Control Center compression synchronizer to regenerate and verify both gzip and Brotli variants for `control/index.html` as well as `control/control.js`. Added decompression assertions so stale HTML variants fail Website regressions.
 - The targeted Website localization/asset test passed; the Release solution built with 0 warnings and 0 errors; ServerChecks and Desktop Smoke passed. GUI review remains deferred until the user returns.
 - Published the compatible API and Control Center delta; full 0.5.0 Desktop/download publication remains deferred. The public download manifest and package remain untouched.

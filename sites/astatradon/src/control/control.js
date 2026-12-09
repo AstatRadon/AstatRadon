@@ -35,7 +35,6 @@ async function api(path, options = {}, retry = true) {
 }
 
 async function showApp(data) {
-  login.classList.add('hidden'); app.classList.remove('hidden');
   $('#identity').textContent = `${data.currentUser} · ${window.astatRole ? window.astatRole(data.currentRole) : data.currentRole}`;
   let capabilities = {};
   try { capabilities = (await api('/account/profile')).capabilities || {}; } catch { /* Backend controls every request; inaccessible panels remain hidden. */ }
@@ -48,14 +47,16 @@ async function showApp(data) {
   document.querySelector('[data-view="professional-statuses"]').hidden = !canManageStatuses;
   document.querySelector('[data-view="audit"]').hidden = !canAudit;
   document.querySelector('[data-view="settings"]').hidden = !isOwner;
-  document.querySelector('[data-view="newsroom"]').hidden = !capabilities.canPublishNews;
+  document.querySelector('[data-view="newsroom"]').hidden = capabilities.canPublishNews !== true;
   document.querySelector('[data-view="academy"]').hidden = capabilities.canManageAcademy !== true;
   document.querySelector('#academy-progression-panel').hidden = !isOwner;
   document.querySelector('[data-view="community"]').hidden = !canModerate;
   document.querySelector('[data-view="moderation"]').hidden = !canModerate;
-  document.querySelector('[data-view="support"]').hidden = !capabilities.canManageSupport;
+  document.querySelector('[data-view="support"]').hidden = capabilities.canManageSupport !== true;
   for (const view of ['achievements','releases','roadmap','incidents']) document.querySelector(`[data-view="${view}"]`).hidden = !isOwner;
   renderOverview(data);
+  // Keep the protected console hidden until the server capability projection has been applied.
+  login.classList.add('hidden'); app.classList.remove('hidden');
   if (canAudit) loadAudit().catch((e) => notify(e.message, true));
   if (isOwner) loadSettings().catch((e) => notify(e.message, true));
   if (capabilities.canPublishNews) loadNewsroom().catch((e) => notify(e.message, true));
