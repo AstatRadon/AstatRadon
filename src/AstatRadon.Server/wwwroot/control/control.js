@@ -237,9 +237,9 @@ $('#refresh-overview').addEventListener('click', async () => {
 
 $('#search-form').addEventListener('submit', async (event) => {
   event.preventDefault(); const query = $('#search-query').value.trim();
-  const container = $('#user-results'); container.innerHTML = '<div class="empty">Идёт поиск…</div>';
+  const container = $('#user-results'); container.replaceChildren(element('div', 'empty', 'Идёт поиск…'));
   try { renderUsers(await api(`/account/admin/users?query=${encodeURIComponent(query)}`)); }
-  catch (error) { container.innerHTML = ''; container.append(element('div', 'empty', error.message)); }
+  catch (error) { container.replaceChildren(element('div', 'empty', error.message)); }
 });
 
 function element(tag, className, text) {

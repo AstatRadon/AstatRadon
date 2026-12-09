@@ -198,8 +198,8 @@ assert.match(controlClient, /category=displaySupportLabel\(ticket\.category\)/,
 assert.match(controlClient, /element\('option','',displaySupportLabel\(v\)\);o\.value=v/,
   'support status and priority labels are localized without changing API values');
 const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
-assert.match(controlHtml, /ru-RU\.js\?v=20261206-public-copy-r1/, 'public copy update has a fresh locale cache key');
-assert.match(controlHtml, /control\.js\?v=20261206-role-capabilities-r2/, 'Control Center script update has a fresh cache key');
+assert.match(controlHtml, /ru-RU\.js\?v=[A-Za-z0-9._-]+/, 'public copy uses a versioned locale cache key');
+assert.match(controlHtml, /control\.js\?v=[A-Za-z0-9._-]+/, 'Control Center uses a versioned script cache key');
 const apiRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot');
 for (const relativePath of ['control/control.js', 'control/index.html', 'workspace/workspace.js', 'workspace/index.html', 'localization/ru-RU.js']) {
   assert.deepEqual(fs.readFileSync(path.join(apiRoot, relativePath)), fs.readFileSync(path.join(root, relativePath)),

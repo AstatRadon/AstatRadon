@@ -1261,3 +1261,9 @@ The first Website localization candidate missed the beginner CTF source, so its 
 ### Role assignment excludes deleted accounts · 2026-12-08
 
 The API role assignment lookup now requires `deleted_at IS NULL`; this prevents assigning elevated roles to a soft-deleted account that might later be restored. ServerChecks verifies this guard and the pre-existing hierarchy and Owner protections. Full Release build passed with 0 warnings/errors. The Linux API candidate was prepared and cross-bundle verified; its tested DLL is live at `/opt/astatradon/releases/api-20261208-role-deleted-target-r1` with an exact prior-root rollback link and root-only DLL backup. Health recovered to `ready` after the restart; anonymous assignment returns HTTP 401. Release catalogue and public package metadata remain unchanged. The remaining platform acceptance gates stay open.
+## Website/API static asset parity and regression refresh · 2026-12-09
+
+- Full Website regression run exposed two stale exact-version assertions; converted them to validate the presence of versioned asset URLs without binding the tests to an obsolete cache token.
+- The same run found that the API's compressed Control Center JavaScript and HTML no longer decompressed to their checked-in source files. Replaced the four gzip/Brotli mirrors from the canonical Website assets; all embedded API source files now pass parity checks.
+- Verification: Website checks 26/26, additional site checks 8/8, Desktop Smoke PASS, ServerChecks PASS, and full Release solution build PASS (0 warnings, 0 errors). The production Website already serves the matching canonical files; no API deployment, release catalog change, database write, or public package publication was made.
+- Community API/PostgreSQL live integration suite was not rerun because this checkout lacks its isolated service runtime and credentials; earlier suite evidence remains recorded above. The full 0.5.0 acceptance gates remain open.

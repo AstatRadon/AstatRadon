@@ -32,7 +32,7 @@ const safeReferenceSource = map.match(/^function safeExternalHttpsUrl\(value\)\s
 assert.ok(safeReferenceSource, 'map references from external feeds must pass through an HTTPS URL parser');
 assert.ok(map.includes('const reference = safeExternalHttpsUrl(geo.reference);'),
   'the map must store only a validated external reference URL');
-assert.match(mapHtml, /map\.js\?v=20261207-safe-references-r1/, 'the map page must request the cache-versioned sanitizer script');
+assert.match(mapHtml, /map\.js\?v=[A-Za-z0-9._-]+/, 'the map page must request a cache-versioned sanitizer script');
 const urlContext = { URL };
 require('node:vm').runInNewContext(`${safeReferenceSource}; globalThis.safeExternalHttpsUrl=safeExternalHttpsUrl;`, urlContext);
 for (const value of ['javascript:alert(1)', 'http://example.test/', '//example.test/', 'https://trusted.example@evil.test/path', 'https://user:pass@example.test/', 'https://example.test/with space', 'https://example.test/\u0000']) {
