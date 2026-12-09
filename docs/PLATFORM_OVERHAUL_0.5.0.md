@@ -1618,3 +1618,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Read-only HTTPS checks found `/` and `/control/` returning 200 and the static `/download/release.json` returning 200. `/releases`, `/health`, `/api/health`, and `/api/releases` returned 502.
 - A read-only VPS snapshot showed approximately 68 MB available RAM and no swap. The kernel journal recorded an OOM event that killed a PostgreSQL worker; `systemctl is-active` reported the API, Nginx, and PostgreSQL services as active, but public API routes remained unavailable on a follow-up check.
 - No SSH command changed service state. To avoid worsening memory pressure, no additional SSH session, service restart, API deployment, or database operation was made. Recheck after the planned VPS memory upgrade or when an independent safe recovery path is available. The static Website and direct release manifest remain served.
+
+## Community API integration recheck · 2026-12-09
+
+- The complete Community API integration harness passed against an isolated PostgreSQL 18.6 UTF-8 cluster bound to loopback and local-only Mailpit. It covered current auth and MFA privacy changes plus authorization, Device Trust, community, support, progression, profile media, and public intelligence routes.
+- One external RIPEstat request received HTTP 504; the endpoint correctly surfaced unavailability without fabricated results. No test assertion failed.
+- Both test PostgreSQL instances and Mailpit were stopped after the run. The temporary databases were isolated from production. SMTP transport failure remains covered by source-level regression checks, not a forced SMTP outage integration test.
+- This does not resolve the public API outage (502), low-memory production recovery gate, TPM-backed trust gate, or remaining visual/accessibility and owner acceptance checks.

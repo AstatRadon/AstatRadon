@@ -719,3 +719,10 @@ Full release acceptance remains gated.
 - HTTPS `/` and `/control/` returned 200; `/download/release.json` returned 200. `/releases`, `/health`, `/api/health`, and `/api/releases` returned 502.
 - A read-only SSH snapshot found about 68 MB available RAM, no swap, and a recent kernel OOM kill affecting a PostgreSQL worker. Systemd reported the API, Nginx, and PostgreSQL services active, but public API requests remained unavailable on a later check.
 - No service, database, or release was changed. Additional SSH sessions and restarts are deferred while memory remains critically low. The Website static root and download manifest remain available; the API-backed Releases view is degraded.
+
+## Community API integration recheck · 2026-12-09 11:49 UTC
+
+- Ran the complete `scripts/Test-CommunityApi.ps1` against a newly initialized, isolated PostgreSQL 18.6 UTF-8 test cluster bound to `127.0.0.1`, with local-only Mailpit. The full authentication, MFA and recovery, Device Trust, authorization, community, support, academy, profile-image, and intelligence-route scenarios completed without test failures.
+- RIPEstat returned HTTP 504 during one external-provider check; the API correctly reported provider unavailability and did not fabricate data. This was an upstream degradation, not a local test failure.
+- The first disposable cluster used Windows-1251 and was rejected by the UTF-8 application; it was left intact. The successful retry used a separate UTF-8 cluster. Both isolated PostgreSQL clusters and the Mailpit process were stopped after testing; no production service, database, account, or release was touched.
+- This closes the end-to-end integration gap for the auth/privacy changes documented above. SMTP failure itself remains source-guarded rather than simulated end-to-end. Production API recovery, deployment, and visual review remain open gates.
