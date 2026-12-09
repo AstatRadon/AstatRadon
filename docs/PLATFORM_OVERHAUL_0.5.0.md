@@ -1884,3 +1884,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - `dotnet build AstatRadon.sln -c Release --no-restore` завершился успешно: 0 предупреждений, 0 ошибок (46,94 с). Desktop Smoke и ServerChecks прошли; все 28 скриптов `tests/Website/test-*.cjs` прошли.
 - На дисплее 2 проверено гостевое окно русского кандидата r5. После Tab UI Automation продолжил сообщать фокус на корневой панели окна, а не на конкретном элементе; поэтому это наблюдение не позволяет надёжно оценить семантический keyboard focus. Визуальный индикатор и объявления экранного диктора этим прогоном не подтверждались; нужен независимый Narrator/UIA pass.
 - Production сайт, API, БД и VPS не изменялись. Полная приемка 0.5.0 всё ещё требует Member-сессии, независимой проверки MFA recovery, проверки TPM на подходящем устройстве, альтернативного DPI/экранного диктора, свежего VPS capacity check после увеличения памяти и финальной приемки владельцем.
+
+## VPS и публичная доступность · 2026-12-10
+
+- Read-only SSH с ранее подтверждёнными ключом и host fingerprint: VPS на `astatradon.online` по-прежнему сообщает 843 MiB RAM, 128 MiB available, swap отсутствует; root-раздел имеет 2.6 GiB свободно. API active, `NRestarts=50`, текущая память процесса около 144 MiB. Журнал ядра содержит OOM-записи за последние 12 часов. Ожидаемые дополнительные 5 ГБ ещё не видны со стороны системы.
+- Проверены HTTPS GET: `/`, `/control/`, `/api/health`, `/api/releases`, `/download/release.json` — все HTTP 200. Это подтверждает доступность сейчас, но не снимает ограничение по памяти; API deployment/restart остаётся запрещённым локальным preflight.
+- Ветка GitHub получила коммит `b0bcb60` с результатами Release-прогона; запуск GitHub Actions `48426102230` наблюдался в статусе `in_progress`. Веб-сайт и production API не менялись.
