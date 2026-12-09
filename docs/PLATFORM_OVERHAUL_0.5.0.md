@@ -1529,3 +1529,11 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - This is a local candidate only. Do not deploy/restart the production API while VPS memory remains below the deployment guard; recheck after the planned RAM expansion.
 - API startup's owner and custom-role reads now share the same bounded probe. When PostgreSQL refuses the connection or times out, the process logs a concise degraded-mode notice, continues listening, and both health routes return 503. A ServerChecks integration case starts the real API host against a reserved-then-closed local PostgreSQL port and confirms this behavior.
 - The updated Release build and complete ServerChecks executable passed with 0 warnings and 0 errors.
+
+## Current production health and dependency audit · 2026-12-09
+
+- Fresh public HTTPS checks: the main page returned HTTP 200 (10,357 bytes); `/health` and `/api/health` each returned HTTP 502.
+- Host-key-pinned, read-only VPS status: approximately 59 MiB RAM available, no swap, 3.03 GiB disk available; `astatradon-api` was `activating`, while PostgreSQL and Nginx were `active`. This supersedes older same-date capacity notes for current deployment decisions. No service or production file was changed.
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` checked all eight projects against NuGet.org and found no vulnerable packages.
+- Do not deploy or restart the API while it is activating and memory remains this low. After the planned VPS RAM expansion, recheck host state, current release targets, and rollback snapshot; validate this candidate against an isolated database/server before considering any production switch.
+- Prepared local pair `artifacts/AstatRadon-Server-Release-0.5.0-health-bounded-20261209r1-preparation.zip` (158,931,615 bytes; SHA-256 `4DF1B0D9991AB7B423728F216AB6FF6E41EA52F733EDA6C5A4AD72FCB3383091`) from the bounded-startup API build. The release-bundle verifier confirmed 821 Desktop entries, all 12 Website chunks reconstruct the exact 149,552,717-byte Desktop archive, 70 API files, 74 Website files, complete third-party notices, `secretsIncluded=false`, and no PDB files. The API DLL SHA-256 is `231F7C63795180CDFBEB7E13368858A4605592EDC05C1E44FFE378CBA256E15A`. Candidate remains local and unpublished.
