@@ -1687,6 +1687,12 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - The API release catalog and Website manifest still agree on Beta 0.5.0: 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. No release data was changed.
 - Nginx/API/PostgreSQL report active, but the VPS has about 30 MiB available RAM and no swap. Health recovered without manual service action; API deployment/restart remains gated until memory is increased and stable.
 
+## Paired release candidates refreshed · Control Center support attachment · 2026-12-09
+
+- Rebuilt the Website candidate from current source, then rebuilt the server preparation using the matching API publish and Website candidate. `Test-ReleaseBundle.ps1` passed with 821 Desktop entries, the 12 Website chunks reconstructing the exact 149,552,996-byte Desktop archive, 69 API files, and 74 Website files; no secrets or PDBs.
+- Website candidate SHA-256 `5359B9750B06C06FE6B2A475055AA5FC4163D7790E3FB662E8B77FE04D24978B` (148,866,778 bytes); paired Desktop SHA-256 `50C5E6DF88D0C8BA7DD20A9223229F8F4362D77DBF85934B830EAB4C019B5AD6` (149,552,996 bytes); server preparation SHA-256 `6E937B69D55FC8C2AC764E052038A89F9745CEEC3E2FF86D208C5902EC529870` (158,880,798 bytes). Exact filenames and API DLL hash are in `docs/PRODUCTION_RELEASE_0.5.0.md`.
+- These are local preparation artifacts, not a production release. Public download metadata, API binaries, database/account data, and Desktop package remain unchanged. Global 0.5.0 acceptance gates stay open.
+
 ## Profile image HTTP regression · 2026-12-09
 
 - The isolated HTTP integration suite now also uploads a PNG header declaring 2048×1025 pixels and verifies HTTP 400 before decoding.

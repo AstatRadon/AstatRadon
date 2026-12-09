@@ -822,3 +822,10 @@ Full release acceptance remains gated.
 - Read-only HTTPS checks later returned HTTP 200 for `/`, `/control/`, the versioned Control Center script, `/api/health`, `/api/releases`, and `/download/release.json`. Live HTML/JavaScript hashes match the deployed r2 root.
 - API catalog and public manifest still agree: Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. No package or metadata changed.
 - Nginx/API/PostgreSQL are active; available VPS RAM is about 30 MiB with no swap. API returned healthy HTTP responses without a manual restart, but API deployments remain gated until capacity is improved.
+
+## Paired candidate refresh · Control Center support session path · 2026-12-09
+
+- Refreshed local Website candidate from the current source, including Control Center session cleanup and shared binary attachment refresh handling. Website candidate: `artifacts/candidates/control-expiry-20261209r2/AstatRadon-Website-0.5.0-control-expiry-20261209r2-candidate.zip` · 148,866,778 bytes · SHA-256 `5359B9750B06C06FE6B2A475055AA5FC4163D7790E3FB662E8B77FE04D24978B`.
+- Paired Desktop archive remains `artifacts/AstatRadon-0.5.0-admin-nav-20261209r1-win-x64.zip` · 149,552,996 bytes · SHA-256 `50C5E6DF88D0C8BA7DD20A9223229F8F4362D77DBF85934B830EAB4C019B5AD6`. Website contains 12 chunks reconstructing that exact archive.
+- Refreshed server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-control-expiry-20261209r2-preparation.zip` · 158,880,798 bytes · SHA-256 `6E937B69D55FC8C2AC764E052038A89F9745CEEC3E2FF86D208C5902EC529870`; API DLL SHA-256 `C9E6090C35E84B2F58533A636CD7EE2967139D622B1DD4829058E493D7C715D3`. Bundle verifier passed: 821 Desktop entries, 69 API files, 74 Website files, complete Notices, no PDBs/secrets.
+- Local preparation only. Public Website, API, database, release catalog, and Desktop download were not changed. Remaining TPM, independent MFA key recovery, signed-in non-admin/accessibility/DPI review, memory capacity, and owner-acceptance gates remain open.
