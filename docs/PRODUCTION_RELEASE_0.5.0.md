@@ -598,3 +598,5 @@ Full release acceptance remains gated.
 
 
 2026-12-09 gate recheck: public routes all returned HTTP 200, API and download manifest remain in sync on the existing Beta 0.5.0 package, and the 8-project NuGet vulnerability audit found none. The Windows host has no TPM, so hardware Device Trust acceptance remains open. Production release metadata remains unchanged.
+
+2026-12-09 signed-in UI follow-up: the current packaged 0.5.0 candidate successfully signed in the test account on DISPLAY2. Its Releases view matched the API catalog with the Website manifest, and Stable selection correctly withheld the Beta download. On a separate source build, Settings and read-only admin pages loaded; update channel was restored to Stable, and the test account was signed out. Login audit events remain in server history. Full non-admin/accessibility/DPI review, TPM testing, independent MFA key recovery, and owner release acceptance remain open; no production package/catalog change was made.
