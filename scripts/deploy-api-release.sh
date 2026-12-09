@@ -55,7 +55,11 @@ PY
 python3 - "$incoming" "$manifest" "$dll_sha" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1]) / 'api'
-manifest = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding='utf-8-sig'))
+embedded_manifest = pathlib.Path(sys.argv[1]) / 'api-manifest.json'
+external_manifest = pathlib.Path(sys.argv[2])
+if embedded_manifest.read_bytes() != external_manifest.read_bytes():
+    raise SystemExit('External manifest differs from the checksum-pinned archive manifest')
+manifest = json.loads(embedded_manifest.read_text(encoding='utf-8-sig'))
 expected = {entry['path']: entry for entry in manifest['files']}
 actual = {p.relative_to(root).as_posix(): p for p in root.rglob('*') if p.is_file()}
 if set(actual) != set(expected): raise SystemExit('API release inventory differs from manifest')
