@@ -1267,3 +1267,9 @@ The API role assignment lookup now requires `deleted_at IS NULL`; this prevents 
 - The same run found that the API's compressed Control Center JavaScript and HTML no longer decompressed to their checked-in source files. Replaced the four gzip/Brotli mirrors from the canonical Website assets; all embedded API source files now pass parity checks.
 - Verification: Website checks 26/26, additional site checks 8/8, Desktop Smoke PASS, ServerChecks PASS, and full Release solution build PASS (0 warnings, 0 errors). The production Website already serves the matching canonical files; no API deployment, release catalog change, database write, or public package publication was made.
 - Community API/PostgreSQL live integration suite was not rerun because this checkout lacks its isolated service runtime and credentials; earlier suite evidence remains recorded above. The full 0.5.0 acceptance gates remain open.
+
+## Paired candidate refresh · compressed API asset parity · 2026-12-09
+
+- Refreshed the local Linux API preparation archive paired with the current Desktop and Website candidates: `artifacts/AstatRadon-Server-Release-0.5.0-control-asset-parity-r1-preparation.zip` · 208,830,194 bytes · SHA-256 `DD560B54AC9DF1B9A2A4AB6B8EF044691B6A35A469AC91C7CCCB9DB7B0A5A0AE`.
+- `Test-ReleaseBundle.ps1` passed: 821 Desktop entries, 12 Website chunks reconstructing the exact 149,551,225-byte Desktop candidate, 398 API files, and 74 Website files; no PDBs or secrets. Independently decompressed all four API Control Center gzip/Brotli files and matched them byte-for-byte against canonical Website sources.
+- Local preparation only. No package was published; API, Website, database, and public catalog were not changed. Acceptance gates remain open.
