@@ -238,6 +238,9 @@ using (var releaseHttp = new HttpClient(releaseHandler))
 
 using (var intelCache = new IntelResponseCache(sizeLimitBytes: 2048, maxEntryBytes: 1024))
 {
+    Check(IntelResponseCache.DefaultSizeLimitBytes == 16L * 1024 * 1024 &&
+        IntelResponseCache.DefaultMaxEntryBytes == 2L * 1024 * 1024,
+        "Default intelligence cache remains small for constrained server hosts");
     using var document = JsonDocument.Parse("{\"status\":\"ready\"}");
     var response = document.RootElement.Clone();
     intelCache.Set("small", response, TimeSpan.FromMinutes(1));

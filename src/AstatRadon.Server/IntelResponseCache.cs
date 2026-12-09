@@ -7,8 +7,8 @@ namespace AstatRadon.Server;
 /// <summary>Isolated, size-bounded cache for public intelligence lookup responses.</summary>
 public sealed class IntelResponseCache : IDisposable
 {
-    public const long DefaultSizeLimitBytes = 64L * 1024 * 1024;
-    public const long DefaultMaxEntryBytes = 4L * 1024 * 1024;
+    public const long DefaultSizeLimitBytes = 16L * 1024 * 1024;
+    public const long DefaultMaxEntryBytes = 2L * 1024 * 1024;
 
     private readonly MemoryCache _cache;
     private readonly long _maxEntryBytes;
