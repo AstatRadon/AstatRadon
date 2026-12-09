@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Net;
 using System.Net.Sockets;
-using System.Threading.RateLimiting;
 using System.Text.Json;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -109,9 +108,8 @@ ownerAccountId ??= configuredOwnerId;
 var hasher = new PasswordHasher<string>();
 var dummyLoginHash = hasher.HashPassword("invalid-login", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 string NormalizeRateLimitPath(string? path) => (path ?? "").TrimEnd('/').ToLowerInvariant();
-using var throttle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
-    RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "local",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimit:RequestsPerMinute", 30), Window = TimeSpan.FromMinutes(1) }));
+var throttle = new BoundedWindowRateLimiter();
+var requestsPerMinute = builder.Configuration.GetValue("RateLimit:RequestsPerMinute", 30);
 var authenticationThrottlePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/auth/register", "/auth/confirm", "/auth/resend", "/auth/forgot", "/auth/login", "/auth/reset",
@@ -119,16 +117,8 @@ var authenticationThrottlePaths = new HashSet<string>(StringComparer.OrdinalIgno
     "/account/device-trust/enroll",
     "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable"
 };
-using var authenticationThrottle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
-    RateLimitPartition.GetFixedWindowLimiter(
-        $"{ctx.Connection.RemoteIpAddress?.ToString() ?? "local"}:{NormalizeRateLimitPath(ctx.Request.Path.Value)}",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = builder.Configuration.GetValue("AuthenticationRateLimit:RequestsPerMinute", 10),
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-            AutoReplenishment = true
-        }));
+var authenticationThrottle = new BoundedWindowRateLimiter();
+var authenticationRequestsPerMinute = builder.Configuration.GetValue("AuthenticationRateLimit:RequestsPerMinute", 10);
 if (args.Contains("--migrate"))
 {
     if (db is null) throw new InvalidOperationException("Configure ConnectionStrings__Accounts.");
@@ -638,16 +628,16 @@ app.Use(async (ctx, next) =>
     }
     if (authenticationThrottlePaths.Contains(NormalizeRateLimitPath(ctx.Request.Path.Value)))
     {
-        using var authenticationLease = authenticationThrottle.AttemptAcquire(ctx);
-        if (!authenticationLease.IsAcquired)
+        var authenticationIdentity = $"{ctx.Connection.RemoteIpAddress?.ToString() ?? "local"}:{NormalizeRateLimitPath(ctx.Request.Path.Value)}";
+        if (!authenticationThrottle.TryAcquire(authenticationIdentity, authenticationRequestsPerMinute, TimeSpan.FromMinutes(1)))
         {
             ctx.Response.Headers.RetryAfter = "60";
             ctx.Response.StatusCode = 429;
             return;
         }
     }
-    using var lease = throttle.AttemptAcquire(ctx);
-    if (!lease.IsAcquired) {ctx.Response.StatusCode = 429; return;}
+    if (!throttle.TryAcquire(ctx.Connection.RemoteIpAddress?.ToString() ?? "local", requestsPerMinute, TimeSpan.FromMinutes(1)))
+    {ctx.Response.StatusCode = 429; return;}
     try { await next(); }
     catch (NpgsqlException) {ctx.Response.StatusCode = 503;}
 });
@@ -819,8 +809,8 @@ app.MapPost("/intel/registration-country", async (HttpContext context, JsonEleme
         return Results.BadRequest(new { state = "invalid", message = "Укажите публичный глобально маршрутизируемый IPv4 или IPv6 адрес. Домены и специальные диапазоны не принимаются." });
     if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
     value = address.ToString();
-    using var lease = await throttle.AcquireAsync(context, 1, ct);
-    if (!lease.IsAcquired) return Results.Json(new { state = "rate_limited", message = "Лимит запросов к реестру исчерпан; повторите позже." }, statusCode: 429);
+    if (!throttle.TryAcquire(context.Connection.RemoteIpAddress?.ToString() ?? "local", requestsPerMinute, TimeSpan.FromMinutes(1)))
+        return Results.Json(new { state = "rate_limited", message = "Лимит запросов к реестру исчерпан; повторите позже." }, statusCode: 429);
     var cacheKey = "rdap-country:" + Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)));
     if (cache.TryGetValue<JsonElement>(cacheKey, out var saved)) return Results.Ok(saved);
     var family = address.AddressFamily == AddressFamily.InterNetwork ? "ipv4" : "ipv6";

@@ -25,7 +25,39 @@ internal static class ServerChecks
             TotpService.FindMatchingStep(vectorSecret, "00000x", DateTimeOffset.FromUnixTimeSeconds(59)) is not null)
             throw new InvalidOperationException("RFC 6238 TOTP verification failed");
         Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
-        foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
+        var boundedLimiter = new BoundedWindowRateLimiter(bucketCount: 64);
+        if (boundedLimiter.BucketCount != 64 ||
+            !boundedLimiter.TryAcquire("same-client", 2, TimeSpan.FromSeconds(30)) ||
+            !boundedLimiter.TryAcquire("same-client", 2, TimeSpan.FromSeconds(30)) ||
+            boundedLimiter.TryAcquire("same-client", 2, TimeSpan.FromSeconds(30)))
+            throw new InvalidOperationException("Bounded rate limiter did not enforce its per-window permit limit.");
+        for (var index = 0; index < 100_000; index++)
+            boundedLimiter.TryAcquire($"untrusted-{index}", int.MaxValue, TimeSpan.FromMinutes(1));
+        if (boundedLimiter.BucketCount != 64)
+            throw new InvalidOperationException("Rate-limit memory grew with attacker-controlled identities.");
+        Console.WriteLine("PASS rate limiter enforces fixed-window limits with bounded storage for 100,000 distinct identities");
+        var collisionLimiter = new BoundedWindowRateLimiter(bucketCount: 1);
+        if (!collisionLimiter.TryAcquire("client-one", 1, TimeSpan.FromMinutes(1)) ||
+            collisionLimiter.TryAcquire("client-two", 1, TimeSpan.FromMinutes(1)))
+            throw new InvalidOperationException("A bounded bucket collision unexpectedly bypassed the rate limit.");
+        Console.WriteLine("PASS bounded rate-limit bucket collisions fail closed");
+        var concurrentLimiter = new BoundedWindowRateLimiter(bucketCount: 1);
+        var concurrentAccepted = 0;
+        Parallel.For(0, 1_000, _ =>
+        {
+            if (concurrentLimiter.TryAcquire("parallel-client", 100, TimeSpan.FromMinutes(1)))
+                Interlocked.Increment(ref concurrentAccepted);
+        });
+        if (concurrentAccepted != 100)
+            throw new InvalidOperationException($"Concurrent rate limit accepted {concurrentAccepted} requests instead of 100.");
+        Console.WriteLine("PASS concurrent callers cannot exceed a bounded bucket's permit limit");        var expiringLimiter = new BoundedWindowRateLimiter(bucketCount: 2);
+        if (!expiringLimiter.TryAcquire("expiry", 1, TimeSpan.FromMilliseconds(30)) ||
+            expiringLimiter.TryAcquire("expiry", 1, TimeSpan.FromMilliseconds(30)))
+            throw new InvalidOperationException("Rate limiter did not close the active window.");
+        await Task.Delay(50);
+        if (!expiringLimiter.TryAcquire("expiry", 1, TimeSpan.FromMilliseconds(30)))
+            throw new InvalidOperationException("Rate limiter did not reset after the configured window.");
+        Console.WriteLine("PASS rate limiter resets after its fixed time window");        foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
             if (NvdResultWindow.StartIndex(total, size) != expected)
                 throw new InvalidOperationException($"NVD latest-result window mismatch for total={total}, pageSize={size}.");
         if (!ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(-1, 12)) ||
@@ -113,7 +145,7 @@ internal static class ServerChecks
             throw new InvalidOperationException("Registration must use its generic accepted response when confirmation email delivery fails.");
         Console.WriteLine("PASS registration preserves a generic response when email delivery fails");
         var authenticationThrottleStart = programSource.IndexOf("var authenticationThrottlePaths = new HashSet<string>", StringComparison.Ordinal);
-        var authenticationThrottleEnd = programSource.IndexOf("using var authenticationThrottle =", authenticationThrottleStart, StringComparison.Ordinal);
+        var authenticationThrottleEnd = programSource.IndexOf("var authenticationThrottle =", authenticationThrottleStart, StringComparison.Ordinal);
         if (authenticationThrottleStart < 0 || authenticationThrottleEnd <= authenticationThrottleStart)
             throw new InvalidOperationException("Authentication rate-limit route list was not found.");
         var authenticationThrottleSource = programSource[authenticationThrottleStart..authenticationThrottleEnd];
@@ -123,6 +155,9 @@ internal static class ServerChecks
         if (!authenticationThrottleSource.Contains("\"/account/device-trust/enroll\"", StringComparison.Ordinal))
             throw new InvalidOperationException("Trusted-device enrollment must use the stricter authentication rate limit.");
         Console.WriteLine("PASS MFA enrollment, confirmation, and disable endpoints use the stricter authentication rate limit");
+        if (!programSource.Contains("new BoundedWindowRateLimiter()", StringComparison.Ordinal) || programSource.Contains("PartitionedRateLimiter.Create", StringComparison.Ordinal))
+            throw new InvalidOperationException("API rate limiting must use bounded, fixed-memory storage.");
+        Console.WriteLine("PASS API rate limiter uses fixed-memory bounded buckets");
         var trustEnrollStart = programSource.IndexOf("app.MapPost(\"/account/device-trust/enroll\"", StringComparison.Ordinal);
         var trustEnrollEnd = programSource.IndexOf("app.MapGet(\"/account/device-trust\"", trustEnrollStart, StringComparison.Ordinal);
         if (trustEnrollStart < 0 || trustEnrollEnd <= trustEnrollStart)

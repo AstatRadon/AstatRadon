@@ -859,3 +859,11 @@ Full release acceptance remains gated.
 
 - На локальном Desktop r5 дополнительно просмотрена «Карта разведданных»: интерфейс и предупреждения об отправке данных отображаются по-русски, в гостевом режиме видны 30 публичных записей CISA/NVD. Описания CVE показаны на языке исходного внешнего каталога; они не являются строками интерфейса.
 - В этом запуске CUA не смогла выполнить клики по навигации: для окна на дополнительном дисплее не разрешилась геометрия координат. Tab не позволил подтвердить перемещение фокуса. Это ограничение средства управления; полный визуальный/клавиатурный обход всех страниц остаётся незавершённым.
+
+## Fixed-memory API rate-limit candidate · 2026-12-09
+
+- API request throttling now uses bounded fixed-memory buckets, replacing the unbounded client-IP/path partition cache. Authentication limits, normalized route variants, global request limits, and RDAP's additional consumption remain covered. This candidate is prepared locally; no public Website, API service, database, or VPS files were changed.
+- API publish directory: `artifacts/server-api-candidate-0.5.0-rate-limit-20261209r1`; `AstatRadon.Server.dll` SHA-256 `F32776B0FFB734455D457AF85A1EF0AA19D8D5AB95E5A30C5B2C8FE36F2B1910`.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-rate-limit-20261209r1-preparation.zip` · 158,946,417 bytes · SHA-256 `5977E17630E3DB0FCF6AD5D4FF238F03C6AE51A0FE408D1622354838AE59D041`.
+- Reused verified paired Desktop r5 `artifacts/AstatRadon-0.5.0-ru-localization-20261209r5-win-x64.zip` (149,556,665 bytes; SHA-256 `FC78A2BD2BA9929DB822EEF307BFE9444D0E2C3DF6D3F69E1AFC9CD076EB6D49`) and Website r5 `artifacts/candidates/AstatRadon-Website-0.5.0-ru-localization-20261209r5-candidate.zip` (SHA-256 `62576FFB8128B53F9109DDB548D9E038AE3392A13AC29B6C29FDF982688AA5A7E`). Bundle verification passed: 821 Desktop entries, 12 exact Website chunks, 70 API files, 74 Website files, notices complete, no secrets/PDBs.
+- Full Release build passed with 0 warnings/errors; Desktop Smoke, ServerChecks (including high-cardinality, collision, window-reset, and concurrency cases), all 28 Website tests, and all 8 Website-tool checks passed. Production API publishing remains gated by the documented memory shortage and OOM history; verify capacity and health before any restart.
