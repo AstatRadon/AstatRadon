@@ -76,6 +76,16 @@ internal static class ServerChecks
             realPasswordVerification < 0)
             throw new InvalidOperationException("Unknown or inaccessible accounts must perform password-hash verification before the generic login rejection.");
         Console.WriteLine("PASS login performs a password-hash check for unknown or inaccessible accounts");
+        var resendStart = programSource.IndexOf("app.MapPost(\"/auth/resend\"", StringComparison.Ordinal);
+        if (resendStart < 0) throw new InvalidOperationException("Confirmation resend route was not found for the email-enumeration response guard.");
+        var resendEnd = programSource.IndexOf("app.MapPost(\"/auth/forgot\"", resendStart, StringComparison.Ordinal);
+        if (resendEnd <= resendStart) throw new InvalidOperationException("Confirmation resend route boundary was not found.");
+        var resendSource = programSource[resendStart..resendEnd];
+        var mailFailureBranch = resendSource.IndexOf("!await SendConfirmation(address,token,code,ct)", StringComparison.Ordinal);
+        var genericMailFailureResponse = mailFailureBranch < 0 ? -1 : resendSource.IndexOf("return Results.Accepted()", mailFailureBranch, StringComparison.Ordinal);
+        if (mailFailureBranch < 0 || genericMailFailureResponse < mailFailureBranch)
+            throw new InvalidOperationException("Confirmation resend must keep its generic accepted response when an eligible address cannot be mailed.");
+        Console.WriteLine("PASS confirmation resend preserves a generic response when email delivery fails");
         var authenticationThrottleStart = programSource.IndexOf("var authenticationThrottlePaths = new HashSet<string>", StringComparison.Ordinal);
         var authenticationThrottleEnd = programSource.IndexOf("using var authenticationThrottle =", authenticationThrottleStart, StringComparison.Ordinal);
         if (authenticationThrottleStart < 0 || authenticationThrottleEnd <= authenticationThrottleStart)

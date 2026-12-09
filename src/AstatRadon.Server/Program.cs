@@ -1244,7 +1244,7 @@ app.MapPost("/auth/resend", async (EmailRequest r,CancellationToken ct) => {
         """,conn,tx);
     Add(cmd,Digest(token),Digest(token+code),r.Email.Trim());
     if (await cmd.ExecuteScalarAsync(ct) is string address && !await SendConfirmation(address,token,code,ct))
-        return Results.StatusCode(503);
+        return Results.Accepted();
     await tx.CommitAsync(ct);
     return Results.Accepted();
 });

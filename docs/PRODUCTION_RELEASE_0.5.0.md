@@ -706,3 +706,10 @@ Full release acceptance remains gated.
 - ServerChecks and the API Release build passed with zero warnings/errors. The isolated Community/PostgreSQL integration service was unavailable in this checkout and was not rerun.
 - Superseding server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-auth-timing-20261209r1-preparation.zip` · 158,933,228 bytes · SHA-256 `136ED9C813CEB8030E7208B0126A939CF39BC533D2D5BE8FC8B9A277E040AE7B`; API DLL SHA-256 `170AE60C8899BFFB4BD24FB9EA15AFD576FA46A86E9B404E04A8C41E8B6589A4`. Candidate integrity check passed against Desktop DNS-pinned r1 and Website DNS-pinned r2.
 - Not deployed; production API restart remains gated on a safe VPS memory level. No static Website or release-catalog change was needed.
+
+## Confirmation resend privacy on mail failure · 2026-12-09
+
+- Eligible-address SMTP failures now return the same generic HTTP 202 used for unknown/ineligible addresses. A failed delivery leaves the existing confirmation data unchanged because the transaction is not committed.
+- ServerChecks, the API Release build (zero warnings/errors), Linux x64 publish, and paired candidate verification passed. The isolated PostgreSQL/Mailpit integration environment was not available locally, so the SMTP-failure behavior is source-guarded but was not exercised end to end.
+- Latest server prep: `artifacts/AstatRadon-Server-Release-0.5.0-auth-enumeration-20261209r2-preparation.zip` · 158,933,555 bytes · SHA-256 `A6516E856E87BD0FB4C26496E8384192EDFF2CD4BA749F5F7B762CA05754121E`; API DLL SHA-256 `D38236435B9F1203216B8F7CF305C958733F0E080DE1A60BA3462CEB25FBA598`.
+- Not deployed; production RAM remains below the API restart guard. Website files and public release metadata are unchanged.
