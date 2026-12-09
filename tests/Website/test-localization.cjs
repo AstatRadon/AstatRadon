@@ -157,7 +157,8 @@ const mixedTechnicalWhitelist = new Set([
   'Форматировщик JSON · локально', 'Анализатор URL · локально', 'Генератор UUID · локально',
   'Поиск DNS · Cloudflare DoH', 'Сведения об IP-адресе · RIPEstat',
   'Поиск сведений о домене · публичный реестр RDAP', 'Поиск уязвимостей · NIST NVD',
-  'На сайт AstatRadon', 'Аватар PNG/JPEG/WebP', 'Баннер PNG/JPEG/WebP'
+  'На сайт AstatRadon', 'Аватар PNG/JPEG/WebP', 'Баннер PNG/JPEG/WebP',
+  'Код TOTP или восстановления'
 ]);
 const mixedLabels = new Set();
 for (const page of pages) {

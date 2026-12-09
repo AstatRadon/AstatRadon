@@ -10,7 +10,11 @@ const apiHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/w
 if (html !== apiHtml || !/workspace\.js\?v=[\w-]+/.test(html)) throw new Error('Workspace must cache-bust the current script in both site and API clients');
 if (website !== apiServed) throw new Error('Workspace session handling must match the API-served client');
 if (!/accessToken=s\.accessToken;refreshToken=s\.refreshToken;\$\('#login input\[name=password\]'\)\.value='';/.test(website)) throw new Error('Workspace must clear the password field as soon as login succeeds');
-if (!/function clearSession\(message\)[\s\S]*?accessToken=refreshToken=null;currentUser=currentRole=null;currentCapabilities=\{\};\$\('#login input\[name=password\]'\)\.value='';\$\('#app'\)\.classList\.add\('hidden'\);\$\('#auth'\)\.classList\.remove\('hidden'\);/.test(website)) throw new Error('Workspace must hide protected content and clear session state after logout or expiry');
+if (!/\$\('#login input\[name=totpCode\]'\)\.value='';/.test(website)) throw new Error('Workspace must clear the one-time code after login and session cleanup');
+if (!/function clearSession\(message\)[\s\S]*?accessToken=refreshToken=null;currentUser=currentRole=null;currentCapabilities=\{\};\$\('#login input\[name=password\]'\)\.value='';\$\('#login input\[name=totpCode\]'\)\.value='';\$\('#app'\)\.classList\.add\('hidden'\);\$\('#auth'\)\.classList\.remove\('hidden'\);/.test(website)) throw new Error('Workspace must hide protected content and clear session state after logout or expiry');
+if (!/name="totpCode" type="text" inputmode="numeric" autocomplete="one-time-code"/.test(html)) throw new Error('Workspace login must offer a one-time authenticator or recovery code');
+if (!/body:JSON\.stringify\(\{email:f\.get\('email'\),password:f\.get\('password'\),totpCode:totpCode\|\|null\}\)/.test(website)) throw new Error('Workspace login must send the optional MFA code to the shared API');
+if (!/detail\.code==='totp_required'[\s\S]*?\$\('#login input\[name=totpCode\]'\)\.focus\(\)/.test(website)) throw new Error('Workspace must guide MFA users to enter a code when the API requests one');
 if (!/if\(response\.status===401&&accessToken\)[\s\S]*?const renewed=await renewSession\(\);if\(renewed\)response=await request\(\);if\(response\.status===401\)clearSession\(/.test(website)) throw new Error('Workspace must clear the signed-in view when refresh fails or the retried request remains unauthorized');
 if (/catch\{accessToken=refreshToken=null;toast\('Сессия завершена/.test(website)) throw new Error('Workspace stream expiry must use the shared session cleanup path');
 if (!/async function renewSession\(\)\{if\(refreshInFlight\)return refreshInFlight;/.test(website)) throw new Error('Workspace must serialize concurrent refresh attempts');
@@ -27,6 +31,7 @@ function functionSource(name, nextName) {
 function sessionContext(fetchImpl) {
   const elements = {
     '#login input[name=password]': { value: 'old-password' },
+    '#login input[name=totpCode]': { value: '123456' },
     '#app': { classList: { add() { this.hidden = true; }, remove() { this.hidden = false; } } },
     '#auth': { classList: { add() { this.hidden = true; }, remove() { this.hidden = false; } } },
     '#auth-msg': { textContent: '' }
@@ -66,6 +71,7 @@ function response(status, body = {}) {
   assert.equal(expired.elements['#app'].classList.hidden, true, 'protected app must be hidden');
   assert.equal(expired.elements['#auth'].classList.hidden, false, 'login view must be shown');
   assert.equal(expired.elements['#login input[name=password]'].value, '', 'password input must be cleared');
+  assert.equal(expired.elements['#login input[name=totpCode]'].value, '', 'one-time code input must be cleared');
 
   let refreshCalls = 0;
   let protectedCalls = 0;
