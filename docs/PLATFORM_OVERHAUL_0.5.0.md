@@ -1387,7 +1387,8 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 
 ## Second-display responsive Gateway check · 2026-12-09
 
-- On DISPLAY2, snapped the separate source Release build (assembly version 1.0.0, not the packaged 0.5.0 candidate) to 960×1040 and confirmed the Gateway title, device-trust/API information, login fields, and guest action remained visible without horizontal clipping. Restored the window to 1920×1040 afterward. This is a narrow-width Gateway check only; signed-in narrow-width layout and alternate DPI scales remain unverified. The test account was signed out before this check; no account or release data changed.
+- On DISPLAY2, snapped the separate source Release build (assembly version 1.0.0, not the packaged 0.5.0 candidate) to 960×1040. The Gateway remained readable, and Tab/Enter opened guest mode without credentials. In guest Arsenal, category cards wrapped to the narrower content width and the context pane disappeared without horizontal clipping; the local Academy/CTF catalog opened and described the tasks as offline. No tool was run and no CTF answer was submitted. Restored the window to 1920×1040 afterward. Signed-in narrow-width layout and alternate DPI scales remain unverified.
+- Keyboard focus outlines visibly moved through password, show-password, sign-in, confirmation-resend, and guest controls, but the captured UI Automation `focused_element` stayed on the email field throughout. This capture mismatch means screen-reader focus synchronization still needs independent validation; it is not counted as an accessibility pass. No account or release data changed.
 
 ## Public development-disclosure audit · 2026-12-09
 
