@@ -19,10 +19,3 @@ A current portable Windows x64 package and its verified SHA-256 are listed on th
 ## 0.5.0 — Account security
 
 - Strengthened rate limits for multi-factor authentication setup and management to reduce repeated verification attempts.
-
-## 0.5.0 — Candidate review · 2026-12-09
-
-- Completed a guest-mode route smoke on the current Windows candidate across Overview, Arsenal, Investigations, Intelligence Map, community, learning, account, and system pages. Local pages remained available; synchronized account pages showed the sign-in gate.
-- Confirmed the map loaded 42 public CVE records with data-sharing notices, Stable withheld the Beta-only package, and System Status rendered its latest operational snapshot.
-- Visually checked Gateway's Russian sign-in page and its Device Trust/MFA explanation; no credentials were entered or submitted.
-- Recorded a missing official GitHub URL in production platform metadata for owner follow-up. No production settings, account data, public release package, or API service changed.
