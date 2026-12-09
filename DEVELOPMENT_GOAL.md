@@ -9,7 +9,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Continue implementation beyond any single completed section; carry this checklist forward between work sessions.
 - For every software update, update the main Website and the GitHub working branch. Do not publish the full 0.5.0 release until all acceptance gates below are closed.
 - Keep Website, Desktop, and API release artifacts compatible; record test and package evidence in `docs/PLATFORM_OVERHAUL_0.5.0.md` and `docs/PRODUCTION_RELEASE_0.5.0.md`.
-- Keep screen-based review on the user's second 24-inch display. Do not use the screen when that display cannot be identified as the active review surface.
+- Use all available displays for testing when the user requests it; otherwise keep screen-based review on the designated second 24-inch display. Record the display and resolution for visual checks.
 - Do not include credentials, tokens, private keys, or recovery material in source, logs, or reports.
 
 ## Completed technical milestones
