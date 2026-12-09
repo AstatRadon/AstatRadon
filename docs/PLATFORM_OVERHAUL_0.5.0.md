@@ -1858,7 +1858,7 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 
 ## Cross-display and full regression pass · 2026-12-09
 
-- Windows enumerated DISPLAY1 and DISPLAY2 at 1920×1080 each, with DISPLAY2 to the right of DISPLAY1. The Desktop Gateway was visually reviewed on the secondary display and the earlier primary-display pass remains recorded above. The running candidate instances were left intact.
+- Windows enumerated DISPLAY1 and DISPLAY2 at 1920×1080 each, both at 96 DPI (100% scale), with DISPLAY2 to the right. Four Desktop windows were checked: one on DISPLAY1 and three on DISPLAY2; the Gateway was visually reviewed across the displays. `Get-Tpm` reports no TPM present, so hardware-key runtime validation remains unavailable on this PC and the supported DPAPI fallback is the applicable path. The candidate instances were left intact.
 - Read-only responsive review of the public Arsenal page at browser viewports 1920×1080, 1366×768, 768×1024, and 390×844 found no horizontal overflow (document widths 1905, 1351, 753, and 375 px respectively). This is a viewport spot check of that page, not a full accessibility acceptance.
 - Local Release solution build succeeded with 0 warnings and 0 errors. Desktop Smoke, ServerChecks, all 28 Website regressions, and all 8 Website-tool/Control Center checks passed. The first build attempt overlapped the smoke compilation and hit a temporary compiler file lock; the sequential retry passed.
 - Read-only production HTTPS checks returned 200 for `/`, `/control/`, `/api/health`, `/api/releases`, and `/download/release.json`. No production files, services, database, account data, or release metadata were changed.
