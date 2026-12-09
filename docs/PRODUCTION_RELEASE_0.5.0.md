@@ -589,3 +589,6 @@ Full release acceptance remains gated.
 
 
 2026-12-09 Cross-suite acceptance checkpoint: Release solution build, Desktop Smoke, 27 Website checks, ServerChecks, isolated PostgreSQL/API integration (488 PASS; exit 0), and Mailpit registration/email/password recovery flow passed. No public release metadata changed. Remaining release gates are documented in docs/PLATFORM_OVERHAUL_0.5.0.md.
+
+
+2026-12-09 Reproducible candidate refresh: regenerated paired Desktop/Website/Server artifacts from committed source a29001; embedded Desktop ProductVersion now matches that source commit. The candidate verifier passed with no secrets or PDBs. Artifacts remain staged; production catalog and downloads are unchanged.
