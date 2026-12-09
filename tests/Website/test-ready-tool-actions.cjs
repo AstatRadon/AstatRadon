@@ -79,6 +79,6 @@ const iocs = JSON.parse(JSON.stringify(helpers.extractLocalIocs(
 )));
 assert.deepEqual(iocs.map(({ type }) => type), ['domain', 'ip', 'hash', 'url']);
 assert.throws(() => helpers.extractLocalIocs('x'.repeat(1048577)), /1 МиБ/);
-assert.match(html, /workspace\.js\?v=20261207-nexus-blocks-r1/, 'Workspace script URL should be versioned for browser cache refresh');
+assert.match(html, /workspace\.js\?v=[\w-]+/, 'Workspace script URL should be versioned for browser cache refresh');
 
 console.log(`PASS ${readyTools.length} canonical Ready entries, ${implementedTools.size} real actions, Website/API source parity`);

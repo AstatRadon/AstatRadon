@@ -21,7 +21,7 @@ const clients = [
 for (const relativePath of clients) {
   const source = fs.readFileSync(path.join(root, relativePath), 'utf8');
   if (relativePath.endsWith('/workspace/workspace.js')) {
-    if (!source.includes('window.astatApiError(r)')) {
+    if (!/window\.astatApiError\((?:r|response)\)/.test(source)) {
       throw new Error(`${relativePath} must use the centralized safe API error localizer.`);
     }
     continue;

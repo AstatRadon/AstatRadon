@@ -515,3 +515,10 @@ Published immutable Website release `site-20261209-safe-dom-r1`. Rollback points
 
 - Read-only HTTPS checks returned 200 for `/control/` and its versioned `control.js` asset. The live script SHA-256 `F167DC0B6B5266A812DDDFE82B51A747715A33A4911ADD2CD88366B74134060E` matches the canonical Website source byte-for-byte, and the HTML references the expected `20261209-safe-dom-r1` cache key.
 - The current live Website therefore already contains the safe DOM update; no deployment was needed for the API mirror correction. Public 0.5.0 Beta metadata remains the existing package while the refreshed candidate is gated.
+
+## Workspace session expiry hotfix · 2026-12-09
+
+- Workspace now clears the authenticated view and credential state when token refresh fails or the retried request remains unauthorized. Event-stream expiry shares the logout cleanup path. Parallel 401s coalesce into one refresh request. Website/API-served scripts match exactly.
+- Runtime regressions passed for expired refresh cleanup and concurrent refresh; all 34 Website/tool regression scripts passed, JavaScript syntax and `git diff --check` passed.
+- Published `/srv/astatradon/releases/site-20261209-session-expiry-r1/root`; rollback symlink `/srv/astatradon/current.rollback-session-expiry-20261209` targets `/srv/astatradon/releases/site-20261209-safe-dom-r1/root`. Root-only snapshot `/srv/astatradon/backups/site-session-expiry-20261209T033707Z` includes both old files and a verified SHA-256 manifest. Nginx syntax and API/Nginx/PostgreSQL active checks passed. Public `/`, `/workspace/`, cache-versioned Workspace JS, `/api/health`, `/api/releases`, and `/download/release.json` returned HTTP 200; API health is `ready`; served JS SHA-256 is `80B2608758961050C89A364B373BDB815B3EE242FD245E70E80FB0C164927AA3`, matching source. Release catalog and manifest still agree at SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`, 149,011,451 bytes. No API/database/account/catalog/Desktop changes.
+- Full 0.5.0 package publication remains gated by remaining hardware, independent recovery, UI and owner acceptance items.

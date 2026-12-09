@@ -1,12 +1,87 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../..');
 const website = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/workspace.js'), 'utf8');
 const apiServed = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/workspace.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/index.html'), 'utf8');
 const apiHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/index.html'), 'utf8');
-if (html !== apiHtml || !html.includes('workspace.js?v=20261207-nexus-blocks-r1')) throw new Error('Workspace must cache-bust the credential-clearing script in both site and API clients');
-if (website !== apiServed) throw new Error('Workspace credential-clearing behavior must match the API-served client');
+if (html !== apiHtml || !html.includes('workspace.js?v=20261209-session-expiry-r1')) throw new Error('Workspace must cache-bust the session-expiry script in both site and API clients');
+if (website !== apiServed) throw new Error('Workspace session handling must match the API-served client');
 if (!/accessToken=s\.accessToken;refreshToken=s\.refreshToken;\$\('#login input\[name=password\]'\)\.value='';/.test(website)) throw new Error('Workspace must clear the password field as soon as login succeeds');
-if (!/accessToken=refreshToken=null;currentUser=currentRole=null;currentCapabilities=\{\};\$\('#login input\[name=password\]'\)\.value='';/.test(website)) throw new Error('Workspace logout must clear the password field before showing the login form');
-console.log('PASS Workspace clears password input on successful login and logout, with API-client parity');
+if (!/function clearSession\(message\)[\s\S]*?accessToken=refreshToken=null;currentUser=currentRole=null;currentCapabilities=\{\};\$\('#login input\[name=password\]'\)\.value='';\$\('#app'\)\.classList\.add\('hidden'\);\$\('#auth'\)\.classList\.remove\('hidden'\);/.test(website)) throw new Error('Workspace must hide protected content and clear session state after logout or expiry');
+if (!/if\(response\.status===401&&accessToken\)[\s\S]*?const renewed=await renewSession\(\);if\(renewed\)response=await request\(\);if\(response\.status===401\)clearSession\(/.test(website)) throw new Error('Workspace must clear the signed-in view when refresh fails or the retried request remains unauthorized');
+if (/catch\{accessToken=refreshToken=null;toast\('Сессия завершена/.test(website)) throw new Error('Workspace stream expiry must use the shared session cleanup path');
+if (!/async function renewSession\(\)\{if\(refreshInFlight\)return refreshInFlight;/.test(website)) throw new Error('Workspace must serialize concurrent refresh attempts');
+console.log('PASS Workspace clears protected session state on expiry/logout, serializes refresh, and matches API client');
+
+function functionSource(name, nextName) {
+  const declaration = name === 'clearSession' ? `function ${name}(` : `async function ${name}(`;
+  const start = website.indexOf(declaration);
+  const end = website.indexOf(`\n${nextName}`, start);
+  if (start < 0 || end < 0) throw new Error(`Could not isolate ${name} for behavior checks.`);
+  return website.slice(start, end);
+}
+
+function sessionContext(fetchImpl) {
+  const elements = {
+    '#login input[name=password]': { value: 'old-password' },
+    '#app': { classList: { add() { this.hidden = true; }, remove() { this.hidden = false; } } },
+    '#auth': { classList: { add() { this.hidden = true; }, remove() { this.hidden = false; } } },
+    '#auth-msg': { textContent: '' }
+  };
+  const context = {
+    elements,
+    safe: (element, value) => { element.textContent = value; },
+    fetch: fetchImpl,
+    Headers,
+    window: { astatApiError: async response => `HTTP ${response.status}` },
+    clearInterval,
+    clearTimeout,
+    setInterval,
+    setTimeout
+  };
+  context.$ = selector => elements[selector];
+  const declarations = `let accessToken='old-access',refreshToken='old-refresh',currentUser='user',currentRole='Member',currentCapabilities={},chatStreamController=null,chatStreamGeneration=0,messageReloadTimer=null,chatFallbackTimer=null,refreshInFlight=null;`;
+  const source = [declarations, functionSource('clearSession', 'async function renewSession'), functionSource('renewSession', 'async function api'), functionSource('api', 'function toast')].join('\n');
+  vm.runInNewContext(source, context);
+  return context;
+}
+
+function response(status, body = {}) {
+  return { status, ok: status >= 200 && status < 300, json: async () => body };
+}
+
+(async () => {
+  let expiredRefreshCalls = 0;
+  const expired = sessionContext(async url => {
+    if (url === '/auth/refresh') { expiredRefreshCalls++; return response(401); }
+    return response(401);
+  });
+  await assert.rejects(vm.runInNewContext("api('/private')", expired), /HTTP 401/);
+  assert.equal(expiredRefreshCalls, 1, 'expired refresh must be attempted once');
+  assert.equal(vm.runInNewContext('accessToken', expired), null, 'expired access token must be cleared');
+  assert.equal(vm.runInNewContext('refreshToken', expired), null, 'expired refresh token must be cleared');
+  assert.equal(expired.elements['#app'].classList.hidden, true, 'protected app must be hidden');
+  assert.equal(expired.elements['#auth'].classList.hidden, false, 'login view must be shown');
+  assert.equal(expired.elements['#login input[name=password]'].value, '', 'password input must be cleared');
+
+  let refreshCalls = 0;
+  let protectedCalls = 0;
+  const parallel = sessionContext(async url => {
+    if (url === '/auth/refresh') {
+      refreshCalls++;
+      await new Promise(resolve => setTimeout(resolve, 10));
+      return response(200, { accessToken: 'new-access', refreshToken: 'new-refresh' });
+    }
+    protectedCalls++;
+    return protectedCalls <= 2 ? response(401) : response(200, { ok: true });
+  });
+  const results = await vm.runInNewContext("Promise.all([api('/private/a'),api('/private/b')])", parallel);
+  assert.equal(refreshCalls, 1, 'parallel 401 responses must share one token refresh');
+  assert.equal(protectedCalls, 4, 'both protected requests must retry once');
+  assert.deepEqual(JSON.parse(JSON.stringify(results)), [{ ok: true }, { ok: true }]);
+  assert.equal(vm.runInNewContext('accessToken', parallel), 'new-access');
+  console.log('PASS Workspace runtime expiry hides protected view and parallel 401s share one refresh');
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -473,3 +473,10 @@ API можно остановить командой `systemctl disable --now as
 - All eight Website regression scripts and syntax checks for 23 JavaScript files passed. The main page, map, tool option lists, and Control Center sign-in page were visually/structurally reviewed in browser. No authentication data was entered.
 - The first static probe after switch returned 404 because the new release parent directories inherited private mode. Before closing the deployment, directory traversal permissions were set to 755 and every public route was rechecked successfully.
 - GitHub implementation commit: `b613d0c`.
+
+## Workspace session expiry hotfix · 2026-12-09
+
+- Published immutable site root `/srv/astatradon/releases/site-20261209-session-expiry-r1/root`. Active `/srv/astatradon/current` resolves there; rollback link `/srv/astatradon/current.rollback-session-expiry-20261209` resolves to `/srv/astatradon/releases/site-20261209-safe-dom-r1/root`.
+- Root-only pre-switch snapshot: `/srv/astatradon/backups/site-session-expiry-20261209T033707Z`; `SHA256SUMS` verifies the previous Workspace HTML and JavaScript. Only those two files changed; the new release was hard-link cloned and replacement files were atomically installed.
+- Candidate and live SHA-256: Workspace HTML `A598637F2A411D789899EC5F86ECCE64370456FBF381AA22D56836DA2CAF72EF`; Workspace JS `80B2608758961050C89A364B373BDB815B3EE242FD245E70E80FB0C164927AA3`. Website and API source parity is byte-identical. Nginx configuration test passed; API, Nginx, and PostgreSQL are active. Homepage, Workspace, cache-versioned script, API health/catalog and download manifest returned HTTP 200. Health is `ready`; public release catalog and manifest remain matched and unchanged. No API binary, database, account data, Nginx configuration, catalog, or package changed.
+- All 34 Website/tool regression scripts and JavaScript syntax check passed. The added runtime test verifies failed-refresh cleanup and single-flight refresh for concurrent 401 responses.
