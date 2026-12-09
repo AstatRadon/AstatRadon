@@ -1474,7 +1474,14 @@ public sealed class MainWindow : Window
                 else if (modes.SelectedIndex == 2) await vm.ForgotCommand.ExecuteAsync(null);
                 else await vm.LoginAsync(enteredPassword);
                 App.RecordDiagnosticStage(vm.HasProfileAccount ? "auth:desktop-success" : "auth:desktop-rejected");
-                if (vm.HasProfileAccount) { page = "Обзор"; RenderPage(); } else status.Text = vm.Status;
+                if (vm.HasProfileAccount)
+                {
+                    guestMode = false;
+                    status.Text = "Сессия аккаунта подключена";
+                    page = "Обзор";
+                    RenderPage();
+                }
+                else status.Text = vm.Status;
             }
             catch (Exception ex) { status.Text = Safe(ex.Message); }
         }); body.Children.Add(action);
@@ -1697,14 +1704,13 @@ public sealed class MainWindow : Window
 
         if (visibleWidgets.Contains("rank") || visibleWidgets.Contains("achievements")) try
         {
+            App.RecordDiagnosticStage("overview:progress-request-start");
             var progress = await api.GetProgressionAsync();
+            App.RecordDiagnosticStage("overview:progress-request-complete");
             if (!IsCurrentOverviewRender(generation)) return;
             if (visibleWidgets.Contains("rank"))
             {
-                var total = Math.Max(1, progress.Xp + progress.XpToNextLevel);
                 Card("ASTAT Rank", $"{LocalizeRank(progress.Rank)} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
-                var progressBar = new ProgressBar { Minimum = 0, Maximum = total, Value = progress.Xp, Height = 8, Margin = new Thickness(0, -10, 0, 12), Foreground = Brush(UiTokens.Accent) };
-                body.Children.Add(progressBar);
             }
             var recentAwards = progress.Achievements.Take(3).ToArray();
             if (visibleWidgets.Contains("achievements")) Card("Последние достижения", recentAwards.Length == 0 ? "Подтверждённых достижений пока нет." : string.Join("\n", recentAwards.Select(x => x.Title)));
@@ -1712,8 +1718,14 @@ public sealed class MainWindow : Window
         catch (Exception ex)
         {
             if (!IsCurrentOverviewRender(generation)) return;
+            var failureCode = ex is AccountApiException apiError
+                ? "http-" + (int)apiError.StatusCode
+                : ex.GetType().Name + "-" + ex.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture);
+            App.RecordDiagnosticStage("overview:progress-failed-" + failureCode);
             if (visibleWidgets.Contains("rank") || visibleWidgets.Contains("achievements"))
-                Card("Прогресс аккаунта", "Данные временно недоступны: " + Explain(ex));
+                Card("Прогресс аккаунта", ex is AccountApiException
+                    ? "Сервер временно не предоставил данные прогресса. Обновите обзор позднее."
+                    : "Не удалось обработать данные прогресса. Повторите загрузку обзора.");
         }
 
         if (visibleWidgets.Contains("news")) try

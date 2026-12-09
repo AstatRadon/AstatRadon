@@ -748,6 +748,9 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
       mainWindowSource.Contains("Доступно стабильное обновление", StringComparison.Ordinal) &&
       mainWindowSource.Contains("notifications", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Открыть историю входов", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("status.Text = \"Сессия аккаунта подключена\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("overview:progress-failed-", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("new ProgressBar { Minimum = 0, Maximum = total", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (visibleWidgets.Contains(\"rank\") || visibleWidgets.Contains(\"achievements\"))", StringComparison.Ordinal) &&
       mainWindowSource.Contains("visibleWidgets.Contains(\"news\")", StringComparison.Ordinal),
     "Workspace dashboard shows an accessible skeleton while loading, then uses server/local data and configurable widgets");
