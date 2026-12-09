@@ -1280,3 +1280,10 @@ The API role assignment lookup now requires `deleted_at IS NULL`; this prevents 
 - Keyboard focus was reported on Arsenal search, but Tab input did not move the observed focus in this review session; keyboard traversal remains unverified. Windows DPI-scale variation and TPM-backed hardware key verification still require the appropriate test environment. This visual check does not close the Desktop acceptance gate.
 
 - Hardware prerequisite check: Windows Get-Tpm reports TpmPresent=False on this workstation. The current device therefore cannot satisfy the TPM-backed key test; this requires a separate TPM-equipped Windows machine.
+
+## Isolated API integration and live release reconciliation · 2026-12-09
+
+- Recovered the isolated `AstatRadon-TestLab` loopback PostgreSQL service after verifying its process data directory; ran the full current `scripts/Test-CommunityApi.ps1` suite against this clone, never production. The suite exited successfully through auth/device-trust, refresh/replay revocation, per-account session boundaries, support, forum/community, role administration, release APIs, and validation paths.
+- Post-run verification found zero `nexustest_`/`nexusother_`/`legacyanalyst_` fixture accounts, sessions, or support tickets; the test API listener stopped. The pre-existing isolated PostgreSQL service remained up on loopback.
+- Live production read-only reconciliation returned API `ready`; Website manifest and API catalog both report 0.5.0 Beta, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`, size 149,011,451 bytes. This is the existing published package; the refreshed full candidate remains unpublished pending acceptance.
+- Authentication/authorization coverage is now supported by current full integration evidence, but signed-in UI ownership review remains open. TPM-backed testing, independent MFA key recovery, DPI-scale UI checks, and owner acceptance also remain open.
