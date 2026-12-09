@@ -1564,7 +1564,7 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 
 - The public Website stopped loading because `nginx.service` had failed with `Result: oom-kill` at 10:05 UTC. The kernel log confirmed an nginx worker was selected by the global OOM killer. The API and PostgreSQL services remained active.
 - Read-only checks showed the Nginx configuration passed `nginx -t`; the host had about 40 MiB available RAM and no swap. Restarted only Nginx once; it is active with two processes using 5 MiB at the immediate post-start sample. API and PostgreSQL were not restarted or modified.
-- Verified from outside the VPS: `https://astatradon.online/`, `/health`, and `/control/` each returned HTTP 200. Local HTTPS returned 200. The low-memory condition remains a production capacity risk; monitor after the planned VPS memory upgrade. This recovery did not change static files, API, database, release catalog, or Nginx configuration.
+- Verified from outside the VPS: `https://astatradon.online/`, `/health`, `/api/health`, `/api/releases`, `/download/release.json`, and `/control/` returned HTTP 200; API health reports `ready`. The live Beta 0.5.0 API catalog and Website manifest agree at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. Local HTTPS returned 200. The low-memory condition remains a production capacity risk; monitor after the planned VPS memory upgrade. This recovery did not change static files, API, database, release catalog, or Nginx configuration.
 
 ## MFA endpoint throttling hardening · 2026-12-09
 
