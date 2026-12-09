@@ -1510,3 +1510,7 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - All 27 Website regression scripts passed, including credential/session clearing, API error display and localization. All 23 JavaScript files in the static Website candidate passed `node --check`; candidate Workspace HTML/script hashes match source (`190ECD3DFC757E74010CF5D27655512BFC03621413703DBA543E0052E4C42B5B`, `9CA9C0AB3CDBE67F3341D3C2226CE43FBB8653A0DE89216AE6148083289AE97D`). Candidate ZIP `artifacts/candidates/AstatRadon-Website-0.5.0-workspace-mfa-20261209r1-candidate.zip`: 148,866,130 bytes, SHA-256 `A48A1C70E020BEA8EDA9319C6BD05848C77291BB1A6E8DF1049AE7CCB8CA4794`. Its existing release manifest still binds the previously verified 149,552,717-byte Desktop archive; download chunks and public release metadata are unchanged.
 - Added a runtime form regression for the MFA challenge and successful login cleanup. All 28 canonical Website regressions and 8 Website-tool regressions pass.
 - Production was not changed. The read-only SSH probe stalled before returning host state, so a fresh server recovery snapshot and atomic rollback target could not be verified. Publish only after connectivity and that recovery preflight are restored.
+
+## Desktop second-display review · 2026-12-09
+
+- Confirmed on active DISPLAY2 at 1920×1080: the login view explains TOTP behavior, guest mode opens Arsenal, the sidebar and category grid remain visible, and the account menu is disabled while unauthenticated. No credentials, search terms, or account actions were submitted.
