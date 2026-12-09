@@ -577,3 +577,9 @@ Desktop update channel labels now display in Russian while preserving Stable/Bet
 - Server preparation SHA-256 `F3B71EB4352399BEB5598B63AAEABFE5C55F094A1D835EA063C63B55351217F3` (208,833,656 bytes).
 
 Full release acceptance remains gated.
+
+## Production release preflight · 2026-12-09
+
+- Read-only HTTPS comparison confirms the current Website download manifest and API catalog agree on version `0.5.0`, channel `Beta`, size `149011451`, and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669` (one matching API entry among two). This is metadata agreement; no package chunks were re-downloaded in this check.
+- Read-only, host-key-pinned VPS check confirms `/` has `3,519,893,504` bytes available and Nginx, API, and PostgreSQL are active. Capacity is no longer an outstanding publication blocker, but must be checked again immediately before staging.
+- The full candidate remains unpublished until authenticated UI/ownership review, TPM hardware validation, independent MFA key recovery, full security/UI acceptance, and owner release acceptance are complete.

@@ -19,7 +19,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - API authentication/session controls, role permissions, support/community ownership boundaries, SQL parameterization, release URL validation, and no-store handling for authenticated/account responses have implementation and test records.
 - Paired Desktop, Website, and server candidates have been assembled and checksum-verified; full release publication remains gated.
 - Current VPS capacity supports the refreshed paired preparation package (3,878,481,920 bytes free after the latest static Website update); recheck immediately before a full publication.
-- The latest API and compatible Control Center delta are documented in the production release record. The full Desktop package and public release metadata remain unchanged pending acceptance.
+- Latest work: persistent Stable/Beta/Alpha selection and Russian channel labels in Desktop; Alpha is exposed on the public Website Releases filter. The site change is live with a root-only backup and rollback target; the API catalog still matches the public Beta 0.5.0 manifest. Full Desktop publication remains gated.
 
 ## Open acceptance gates
 
@@ -28,6 +28,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Verify TPM-backed device trust on a TPM-equipped Windows machine.
 - Demonstrate independent recovery of the production MFA encryption key, including restore after loss of the original Windows profile.
 - Production API catalog and Website manifest currently agree; refreshed candidate hashes are verified in the local paired bundle. Publish/reconcile the selected candidate only after remaining acceptance gates and owner approval.
+- VPS capacity is currently sufficient for full candidate staging (3,519,893,504 bytes free on 2026-12-09); recheck immediately before any package switch.
 - Obtain final owner acceptance after the remaining visual, security, and runtime checks.
 
 ## Next work
