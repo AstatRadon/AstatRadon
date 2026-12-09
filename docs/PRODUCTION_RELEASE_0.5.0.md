@@ -606,3 +606,9 @@ Full release acceptance remains gated.
 2026-12-09 live recheck: homepage, API health, API release catalog, and Website manifest returned HTTP 200; API health was `ready`. The API Beta 0.5.0 entry and Website manifest match at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. No production package or metadata changed.
 
 2026-12-09 public-disclosure regression recheck: the public source audit passed across 161 Website/Desktop text sources; no development-tool or recovery-history disclosures were found. No static deployment was needed.
+
+## Safer Intelligence Map rendering · 2026-12-09
+
+- Replaced the map section's static HTML string with explicit DOM construction and `textContent`; dynamic map records and RDAP details already used text nodes. The safe-DOM regression now guards the map initializer as well as the existing Control Center, tools, and error paths. Bumped the map script cache key to `20261209-safe-dom-r2`.
+- `node --check` passed for the map script. All 27 `tests/Website/test-*.cjs` checks and all 8 `sites/astatradon/tools/test-*.cjs` checks passed; `git diff --check` passed.
+- This is a static Website change only. It does not alter API behavior, accounts, databases, release downloads, or the Desktop package. Continue using the existing immutable-root deployment and preserve a rollback snapshot.

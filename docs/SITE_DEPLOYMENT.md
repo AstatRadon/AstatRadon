@@ -503,3 +503,8 @@ API можно остановить командой `systemctl disable --now as
 - Public homepage, Releases, API health/catalog, and download manifest all returned HTTP 200; the live Releases HTML contains the Alpha option. No API binary, database, accounts, catalog, or Desktop download metadata changed.
 - Refreshed local paired Website candidate `artifacts/candidates/alpha-channel-20261209r1/AstatRadon-Website-0.5.0-alpha-channel-20261209r1-candidate.zip` · 148,863,918 bytes · SHA-256 `2BE3A3CB0EE0B933DDB80FB8104781DB6145D44AE9C6BD8A31FFFC5FA178EBBC`, carrying Desktop archive SHA-256 `EAF93301C7D24C6016EF82384D933861A631CA00423405C5563F915D7F3FE296`. Server preparation `artifacts/AstatRadon-Server-Release-0.5.0-alpha-channel-20261209r1-preparation.zip` · 208,833,278 bytes · SHA-256 `FC58D6F4BF4D7AFA1349821087E4B60A71EA34EC9076BC7B1E902CE71C4D62E4`. Bundle verification passed 821 Desktop entries, 12 Website chunks reconstructing the exact Desktop archive, and 398 API plus 74 Website files; no secrets/PDBs.
 - Production Beta catalog and download manifest remain untouched. Remaining global acceptance gates are still open.
+
+## Intelligence map safe-DOM update · 2026-12-09
+
+- Replaced the static Intelligence Map HTML string with DOM node construction; public records remain rendered as text and the cache key is `20261209-safe-dom-r2`.
+- Local verification: all 27 Website suite checks and 8 Website-tool checks passed; map JavaScript syntax and `git diff --check` passed. Production publication evidence will be added after immutable-root deployment and live hash/route checks.

@@ -57,7 +57,28 @@ const geoRecords = new Map();
 let geoScale = 1;
 const geoSection = document.createElement('section');
 geoSection.className = 'threatFeed geoThreatMap';
-geoSection.innerHTML = '<div class="feedHead"><div><p class="eyebrow">PUBLIC GEO OBSERVATIONS</p><h2>Intelligence World Map</h2><p class="muted">Markers show the reported location of network infrastructure only; they never represent a threat actor\'s physical location.</p></div><div class="geoControls"><button type="button" id="geoZoomOut" aria-label="Уменьшить масштаб карты">−</button><button type="button" id="geoZoomReset">Сбросить масштаб</button><button type="button" id="geoZoomIn" aria-label="Увеличить масштаб карты">＋</button></div></div><div class="geoViewport" id="geoViewport"><img class="geoWorld" id="geoWorld" src="world-map.svg" alt="Карта мира с границами стран из набора Natural Earth"><div class="geoMarkers" id="geoMarkers" aria-label="Географические наблюдения"></div><p class="geoEmpty" id="geoEmpty" role="status">Ленты CVE/IOC не дают координат. Для IP отдельно запросите страну регистрации через RDAP с явным согласием.</p></div><p class="geoDetail muted" id="geoDetail" aria-live="polite">CVE/IOC остаются без геометок; RDAP может показать только страну регистрации публичного IP после отдельного согласия.</p><p class="geoAttribution">Картографическая основа: Natural Earth, Admin-0 Countries, 1:110m, версия 5.1.1 · Public domain.</p>';
+const geoFeedHead = document.createElement('div'); geoFeedHead.className = 'feedHead';
+const geoIntroduction = document.createElement('div');
+const geoEyebrow = document.createElement('p'); geoEyebrow.className = 'eyebrow'; geoEyebrow.textContent = 'PUBLIC GEO OBSERVATIONS';
+const geoTitle = document.createElement('h2'); geoTitle.textContent = 'Intelligence World Map';
+const geoSummary = document.createElement('p'); geoSummary.className = 'muted'; geoSummary.textContent = 'Markers show the reported location of network infrastructure only; they never represent a threat actor\'s physical location.';
+geoIntroduction.append(geoEyebrow, geoTitle, geoSummary);
+const geoControls = document.createElement('div'); geoControls.className = 'geoControls';
+for (const [id, label, ariaLabel] of [['geoZoomOut', '−', 'Уменьшить масштаб карты'], ['geoZoomReset', 'Сбросить масштаб', ''], ['geoZoomIn', '＋', 'Увеличить масштаб карты']]) {
+  const button = document.createElement('button'); button.type = 'button'; button.id = id; button.textContent = label;
+  if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
+  geoControls.append(button);
+}
+geoFeedHead.append(geoIntroduction, geoControls);
+const geoViewportElement = document.createElement('div'); geoViewportElement.className = 'geoViewport'; geoViewportElement.id = 'geoViewport';
+const geoWorldImage = document.createElement('img'); geoWorldImage.className = 'geoWorld'; geoWorldImage.id = 'geoWorld'; geoWorldImage.src = 'world-map.svg'; geoWorldImage.alt = 'Карта мира с границами стран из набора Natural Earth';
+const geoMarkerLayer = document.createElement('div'); geoMarkerLayer.className = 'geoMarkers'; geoMarkerLayer.id = 'geoMarkers'; geoMarkerLayer.setAttribute('aria-label', 'Географические наблюдения');
+const geoEmptyStatus = document.createElement('p'); geoEmptyStatus.className = 'geoEmpty'; geoEmptyStatus.id = 'geoEmpty'; geoEmptyStatus.setAttribute('role', 'status'); geoEmptyStatus.textContent = 'Ленты CVE/IOC не дают координат. Для IP отдельно запросите страну регистрации через RDAP с явным согласием.';
+geoViewportElement.append(geoWorldImage, geoMarkerLayer, geoEmptyStatus);
+const geoDetailPanel = document.createElement('p'); geoDetailPanel.className = 'geoDetail muted'; geoDetailPanel.id = 'geoDetail'; geoDetailPanel.setAttribute('aria-live', 'polite');
+geoDetailPanel.textContent = 'CVE/IOC остаются без геометок; RDAP может показать только страну регистрации публичного IP после отдельного согласия.';
+const geoAttribution = document.createElement('p'); geoAttribution.className = 'geoAttribution'; geoAttribution.textContent = 'Картографическая основа: Natural Earth, Admin-0 Countries, 1:110m, версия 5.1.1 · Public domain.';
+geoSection.append(geoFeedHead, geoViewportElement, geoDetailPanel, geoAttribution);
 document.querySelector('.toolbar').before(geoSection);
 const geoLookupForm = document.createElement('form');
 geoLookupForm.className = 'geoLookupForm';
@@ -71,7 +92,7 @@ const geoLookupButton = document.createElement('button'); geoLookupButton.type =
 const geoLookupStatus = document.createElement('p'); geoLookupStatus.className = 'geoLookupStatus'; geoLookupStatus.setAttribute('role', 'status');
 const geoDisclosure = document.createElement('p'); geoDisclosure.className = 'muted disclosure'; geoDisclosure.textContent = 'Запрос выполняется только после установки флажка. На карту ставится точка Natural Earth внутри страны, указанной в записи RDAP. Это страна регистрации сетевого диапазона; она может не совпадать с физическим расположением узла и никогда не указывает местоположение оператора угроз.';
 geoLookupForm.append(geoAddressLabel, geoConsentLabel, geoLookupButton);
-geoSection.querySelector('.feedHead').after(geoLookupForm, geoDisclosure, geoLookupStatus);
+geoFeedHead.after(geoLookupForm, geoDisclosure, geoLookupStatus);
 const geoViewport = geoSection.querySelector('#geoViewport');
 const geoWorld = geoSection.querySelector('#geoWorld');
 const geoMarkers = geoSection.querySelector('#geoMarkers');

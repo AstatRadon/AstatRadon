@@ -1397,3 +1397,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 ## Desktop idle resource sample · 2026-12-09
 
 - On the separate source Release build in guest Arsenal/Academy, a five-second idle sample measured 140.3 MiB working set, 80.2 MiB private memory, and 0.000 seconds of CPU delta. This is a single idle point, not a startup, active-tool, multi-session, or comparative performance benchmark; it supports no broader performance claim. The UI was not restarted and no user data was involved.
+
+## Safer Intelligence Map rendering · 2026-12-09
+
+- Replaced the map section's static HTML string with explicit DOM construction and `textContent`; dynamic map records and RDAP details already used text nodes. The safe-DOM regression now guards the map initializer as well as the existing Control Center, tools, and error paths. Bumped the map script cache key to `20261209-safe-dom-r2`.
+- `node --check` passed for the map script. All 27 `tests/Website/test-*.cjs` checks and all 8 `sites/astatradon/tools/test-*.cjs` checks passed; `git diff --check` passed.
+- This is a static Website change only. It does not alter API behavior, accounts, databases, release downloads, or the Desktop package. Continue using the existing immutable-root deployment and preserve a rollback snapshot.
