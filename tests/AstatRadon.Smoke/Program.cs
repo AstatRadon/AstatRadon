@@ -47,6 +47,17 @@ Check(unauthorizedSessionHandlers.Count >= 2 &&
 
 var progressionMainWindowSource = File.ReadAllText(Path.GetFullPath(
     "../../../../../src/AstatRadon.Desktop/MainWindow.cs", AppContext.BaseDirectory));
+var diagnosticAppSource = File.ReadAllText(Path.GetFullPath(
+    "../../../../../src/AstatRadon.Desktop/App.xaml.cs", AppContext.BaseDirectory));
+Check(diagnosticAppSource.Contains("RecordDiagnosticStage(string stage)", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("stage.Length > 80", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("diagnostics.log", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("c is >= 'a' and <= 'z'", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("or ':' or '-' or '_'", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("page:render-start", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("page:content-built", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("auth:desktop-success", StringComparison.Ordinal),
+    "Desktop crash breadcrumbs use bounded, allow-listed markers without user data");
 Check(progressionMainWindowSource.Contains("private static string ProgressionSourceDisplayText", StringComparison.Ordinal) &&
       progressionMainWindowSource.Contains("История временно недоступна. Проверьте соединение", StringComparison.Ordinal) &&
       !progressionMainWindowSource.Contains("Эта функция появится после обновления серверного API", StringComparison.Ordinal),
@@ -717,7 +728,7 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
       mainWindowSource.Contains("BuildOverviewSkeleton", StringComparison.Ordinal) &&
       mainWindowSource.Contains("overviewLoadingPlaceholder", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Загружаем обзор…", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("SetLiveSetting(skeleton", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetName(loadingText, \"Загрузка обзора\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("body.Children.Remove(overviewLoadingPlaceholder)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetProgressionAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetNewsAsync", StringComparison.Ordinal) &&
@@ -773,8 +784,10 @@ Check(mainWindowSource.Contains("private void ShowToast(string message, bool isE
       mainWindowSource.Contains("ShowToast(message, isError: true)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetLiveSetting(toastText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("status.Text = message", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Desktop UI operation failed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("b.Click += (_, _) => _ = Run(() =>", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("private static async Task Run(Func<Task> action) { try { await action(); } catch { } }", StringComparison.Ordinal),
-    "Async button failures appear in the status line and accessible dismissing toast");
+    "Sync and async button failures are logged safely and appear in the status line and accessible toast");
 var guardedAsyncRoutes = new[]
 {
     "BuildForumAsync", "BuildDispatchAsync", "BuildIdentityAsync", "BuildArsenalPageAsync",

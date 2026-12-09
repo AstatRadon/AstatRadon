@@ -23,6 +23,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Ellipse = Microsoft.UI.Xaml.Shapes.Ellipse;
 using Line = Microsoft.UI.Xaml.Shapes.Line;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Windows.Graphics;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage.Pickers;
@@ -252,12 +253,12 @@ public sealed class MainWindow : Window
         rail.Children.Add(new TextBlock { Text = "ИНТЕЛЛЕКТУАЛЬНАЯ ПЛАТФОРМА", FontSize = 10, Foreground = Brush(UiTokens.TextQuiet), Margin = new Thickness(7, 0, 0, 12) });
         navigationToggle = new Button { Content = "☰", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Brush(UiTokens.NavigationSurface), Foreground = Brush(UiTokens.Text), Padding = new Thickness(12, 8, 10, 8), BorderBrush = Brush(UiTokens.CardBorder) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(navigationToggle, "Свернуть боковую навигацию");
-        navigationToggle.Click += async (_, _) =>
+        navigationToggle.Click += (_, _) => _ = Run(async () =>
         {
             navigationCollapsed = !navigationCollapsed;
             ApplyNavigationLayout();
             await App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>().SetSettingAsync("ui:navigation-collapsed", navigationCollapsed ? "true" : "false");
-        };
+        });
         rail.Children.Add(navigationToggle);
         foreach (var group in NavigationGroups)
         {
@@ -268,7 +269,13 @@ public sealed class MainWindow : Window
                 var b = new Button { Content = NavigationLabel(item), HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brush(UiTokens.NavigationSurface), Foreground = Brush(UiTokens.NavigationText), Padding = new Thickness(12, 9, 10, 9), BorderBrush = Brush(UiTokens.BorderSubtle) };
                 ToolTipService.SetToolTip(b, NavigationLabel(item));
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, NavigationLabel(item));
-                b.Click += (_, _) => { page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "Professional Statuses" => "Профессиональные статусы", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item }; RenderPage(); };
+                b.Click += (_, _) => _ = Run(() =>
+                {
+                    App.RecordDiagnosticStage("navigation:click");
+                    page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "Professional Statuses" => "Профессиональные статусы", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item };
+                    RenderPage();
+                    return Task.CompletedTask;
+                });
                 if (IsAdminNavigationItem(item)) b.Visibility = Visibility.Collapsed;
                 b.Tag = item;
                 rail.Children.Add(b);
@@ -294,15 +301,15 @@ public sealed class MainWindow : Window
         var securityItem = new MenuFlyoutItem { Text = "Безопасность аккаунта" };
         securityItem.Click += (_, _) => { page = "Настройки"; RenderPage(); };
         var loginHistoryItem = new MenuFlyoutItem { Text = "История входов" };
-        loginHistoryItem.Click += async (_, _) => await ShowLoginHistoryAsync();
+        loginHistoryItem.Click += (_, _) => _ = Run(ShowLoginHistoryAsync);
         var signOutItem = new MenuFlyoutItem { Text = "Выйти из аккаунта" };
-        signOutItem.Click += async (_, _) =>
+        signOutItem.Click += (_, _) => _ = Run(async () =>
         {
             await vm.LogoutCommand.ExecuteAsync(null);
             guestMode = false;
             page = "Обзор";
             RenderPage();
-        };
+        });
         accountMenu.Items.Add(myProfileItem);
         accountMenu.Items.Add(securityItem);
         accountMenu.Items.Add(loginHistoryItem);
@@ -332,11 +339,12 @@ public sealed class MainWindow : Window
         Content = root; RenderPage();
         toastTimer = DispatcherQueue.CreateTimer(); toastTimer.Interval = TimeSpan.FromSeconds(6);
         toastTimer.Tick += (_, _) => { toast.Visibility = Visibility.Collapsed; toastTimer.Stop(); };
-        refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += async (_, _) => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); if (vm.HasProfileAccount && securityNotificationsEnabled) await RefreshLoginNotificationsAsync(); }; refreshTimer.Start();
+        refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += (_, _) => _ = Run(async () => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); if (vm.HasProfileAccount && securityNotificationsEnabled) await RefreshLoginNotificationsAsync(); }); refreshTimer.Start();
     }
 
     public async Task InitializeWorkspaceAsync()
     {
+        App.RecordDiagnosticStage("workspace:init-start");
         try
         {
             var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
@@ -388,7 +396,9 @@ public sealed class MainWindow : Window
                 await localStore.SetSettingAsync("api", vm.ApiUrl);
             }
             account.Configure(vm.ApiUrl);
+            App.RecordDiagnosticStage("workspace:restore-start");
             await vm.RestoreAccountAsync(PromptTrustedDeviceSecondFactorAsync);
+            App.RecordDiagnosticStage("workspace:restore-complete");
             status.Text = vm.HasProfileAccount ? "Сессия приложения загружена" : "Войдите в аккаунт ASTAT Gateway";
         }
         catch (Exception ex) { status.Text = "Локальная инициализация: " + Safe(ex.Message); }
@@ -397,6 +407,7 @@ public sealed class MainWindow : Window
 
     private void RenderPage()
     {
+        App.RecordDiagnosticStage("page:render-start");
         var currentGeneration = renderGeneration.Begin();
         if (page != "Nexus") { nexusEventsCts?.Cancel(); nexusEventsCts?.Dispose(); nexusEventsCts = null; }
         pageHeading.Text = "ASTATRADON  /  " + page.ToUpperInvariant();
@@ -405,6 +416,7 @@ public sealed class MainWindow : Window
         if (loginNotificationButton is not null) loginNotificationButton.Visibility = vm.HasProfileAccount ? Visibility.Visible : Visibility.Collapsed;
         contextSession.Text = !vm.HasProfileAccount ? "Требуется вход" : vm.UserName + " • " + vm.ProfileRoleName;
         UpdateAdminNavigationVisibility();
+        App.RecordDiagnosticStage("page:admin-nav-updated");
         var gatewayScreen = !vm.HasProfileAccount && !guestMode;
         if (shellRoot is not null)
         {
@@ -422,15 +434,19 @@ public sealed class MainWindow : Window
             if (constellationCanvas is not null) constellationCanvas.Visibility = gatewayScreen ? Visibility.Visible : Visibility.Collapsed;
             UpdateConstellationAnimation(gatewayScreen);
         }
+        App.RecordDiagnosticStage("page:shell-layout-updated");
         body.Children.Clear();
+        App.RecordDiagnosticStage("page:body-cleared");
         overviewLoadingPlaceholder = null;
         if (gatewayScreen)
         {
             BuildGateway();
+            App.RecordDiagnosticStage("page:gateway-built");
             return;
         }
         body.Children.Add(new TextBlock { Text = NavigationLabel(page), FontSize = 30, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.TextPrimary), Margin = new Thickness(0, 0, 0, 6) });
         body.Children.Add(new TextBlock { Text = "Интеллектуальная платформа AstatRadon • ваше рабочее пространство", Foreground = Brush(UiTokens.MutedLegacy), Margin = new Thickness(0, 0, 0, 20) });
+        App.RecordDiagnosticStage("page:heading-built");
         switch (page)
         {
             case "Nexus": if (RequireAccount()) BuildNexus(); break;
@@ -454,8 +470,10 @@ public sealed class MainWindow : Window
             case "Roadmap": _ = Run(BuildRoadmapAsync); break;
             case "System Status": _ = Run(BuildSystemStatusAsync); break;
             case "Обзор":
+                App.RecordDiagnosticStage("overview:skeleton-start");
                 overviewLoadingPlaceholder = BuildOverviewSkeleton();
                 body.Children.Add(overviewLoadingPlaceholder);
+                App.RecordDiagnosticStage("overview:skeleton-built");
                 _ = Run(() => BuildOverviewAsync(currentGeneration));
                 break;
             case "Plans": BuildPlans(); break;
@@ -463,6 +481,7 @@ public sealed class MainWindow : Window
             case "GitHub": _ = Run(BuildGitHubAsync); break;
             default: _ = Run(() => BuildOverviewAsync(currentGeneration)); break;
         }
+        App.RecordDiagnosticStage("page:content-built");
     }
 
     private bool IsCurrentOverviewRender(int generation) =>
@@ -470,28 +489,22 @@ public sealed class MainWindow : Window
 
     private Border BuildOverviewSkeleton()
     {
-        var cards = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 12) };
-        for (var index = 0; index < 3; index++) cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (var index = 0; index < 3; index++)
+        var loadingText = new TextBlock
         {
-            var lines = new StackPanel { Spacing = 11 };
-            lines.Children.Add(new Border { Background = Brush(UiTokens.BorderSubtle), Height = 8, Width = 62, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(4) });
-            lines.Children.Add(new Border { Background = Brush(UiTokens.BorderSubtle), Height = 20, Width = 104, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(5), Margin = new Thickness(0, 3, 0, 1) });
-            lines.Children.Add(new Border { Background = Brush(UiTokens.BorderSubtle), Height = 9, HorizontalAlignment = HorizontalAlignment.Stretch, CornerRadius = new CornerRadius(4) });
-            var card = new Border { Background = Brush(UiTokens.Card), BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16), Child = lines, MinHeight = 104 };
-            Grid.SetColumn(card, index);
-            cards.Children.Add(card);
-        }
-        var state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        state.Children.Add(new ProgressRing { IsActive = true, Width = 16, Height = 16, Foreground = Brush(UiTokens.Accent) });
-        state.Children.Add(new TextBlock { Text = "Загружаем обзор…", Foreground = Brush(UiTokens.MutedText), VerticalAlignment = VerticalAlignment.Center });
-        var content = new StackPanel { Spacing = 8 };
-        content.Children.Add(state);
-        content.Children.Add(cards);
-        var skeleton = new Border { Child = content };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(skeleton, "Загрузка обзора");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(skeleton, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        return skeleton;
+            Text = "Загружаем обзор…",
+            Foreground = Brush(UiTokens.MutedText),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(16)
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(loadingText, "Загрузка обзора");
+        return new Border
+        {
+            Background = Brush(UiTokens.Card),
+            BorderBrush = Brush(UiTokens.CardBorder),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Child = loadingText
+        };
     }
 
     private bool RequireAccount()
@@ -794,7 +807,7 @@ public sealed class MainWindow : Window
         cveControls.Children.Add(cveQuery); cveControls.Children.Add(refreshCves); cveControls.Children.Add(sourceFilter); cveControls.Children.Add(severityFilter);
         body.Children.Add(new TextBlock { Text = "Публичные CVE", FontSize = 21, Foreground = Brush(UiTokens.TextPrimary), Margin = new Thickness(0, 14, 0, 5) });
         body.Children.Add(cveControls); body.Children.Add(cveStatus); body.Children.Add(cveCards);
-        refreshCves.Click += async (_, _) => await LoadCvesAsync();
+        refreshCves.Click += (_, _) => _ = Run(LoadCvesAsync);
         sourceFilter.SelectionChanged += (_, _) => RenderCveCards();
         severityFilter.SelectionChanged += (_, _) => RenderCveCards();
         _ = LoadCvesAsync();
@@ -1128,7 +1141,7 @@ public sealed class MainWindow : Window
             }
             if (list.Children.Count == 0) list.Children.Add(new TextBlock { Text = "Пока нет локальных кейсов и заметок.", Foreground = Brush(UiTokens.TextSubtle) });
         }
-        search.TextChanged += async (_, _) => await Refresh();
+        search.TextChanged += (_, _) => _ = Run(Refresh);
         await Refresh();
 
         async Task EditLocalNoteAsync(string prefix, Note? existing)
@@ -1451,6 +1464,7 @@ public sealed class MainWindow : Window
         var terms = new CheckBox { Content = "Принимаю условия использования и политику конфиденциальности", Foreground = Brush(UiTokens.TextBody) }; body.Children.Add(terms);
         var action = Button("Войти", async () =>
         {
+            App.RecordDiagnosticStage("auth:desktop-submit");
             vm.Email = email.Text.Trim(); vm.UserName = username.Text.Trim();
             try
             {
@@ -1459,6 +1473,7 @@ public sealed class MainWindow : Window
                 if (modes.SelectedIndex == 1) await vm.RegisterAsync(enteredPassword, confirm.Password, terms.IsChecked == true);
                 else if (modes.SelectedIndex == 2) await vm.ForgotCommand.ExecuteAsync(null);
                 else await vm.LoginAsync(enteredPassword);
+                App.RecordDiagnosticStage(vm.HasProfileAccount ? "auth:desktop-success" : "auth:desktop-rejected");
                 if (vm.HasProfileAccount) { page = "Обзор"; RenderPage(); } else status.Text = vm.Status;
             }
             catch (Exception ex) { status.Text = Safe(ex.Message); }
@@ -1571,8 +1586,8 @@ public sealed class MainWindow : Window
     private void AddMotionPreference()
     {
         var checkbox = new CheckBox { Content = "Снизить нагрузку · отключить движение фоновой сети", IsChecked = reducedMotion, Foreground = Brush(UiTokens.TextSecondary), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 18) };
-        checkbox.Checked += async (_, _) => await SetReducedMotionAsync(true);
-        checkbox.Unchecked += async (_, _) => await SetReducedMotionAsync(false);
+        checkbox.Checked += (_, _) => _ = Run(() => SetReducedMotionAsync(true));
+        checkbox.Unchecked += (_, _) => _ = Run(() => SetReducedMotionAsync(false));
         body.Children.Add(checkbox);
     }
 
@@ -1597,8 +1612,8 @@ public sealed class MainWindow : Window
                 : "Запоминание размера окна выключено.";
         }
 
-        checkbox.Checked += async (_, _) => await Persist(true);
-        checkbox.Unchecked += async (_, _) => await Persist(false);
+        checkbox.Checked += (_, _) => _ = Run(() => Persist(true));
+        checkbox.Unchecked += (_, _) => _ = Run(() => Persist(false));
         body.Children.Add(checkbox);
     }
 
@@ -1611,8 +1626,10 @@ public sealed class MainWindow : Window
 
     private async Task BuildOverviewAsync(int generation)
     {
+        App.RecordDiagnosticStage("overview:load-start");
         var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         var visibleWidgets = await LoadOverviewWidgetsAsync(store);
+        App.RecordDiagnosticStage("overview:widgets-loaded");
         if (!IsCurrentOverviewRender(generation)) return;
         if (overviewLoadingPlaceholder is not null)
         {
@@ -1730,6 +1747,7 @@ public sealed class MainWindow : Window
             Card("Обновления", updateSummary);
         }
         if (visibleWidgets.Contains("api-status")) Card("Состояние API", status.Text);
+        App.RecordDiagnosticStage("overview:load-complete");
     }
 
     private async Task<string> GetOverviewUpdateSummaryAsync()
@@ -1936,7 +1954,7 @@ public sealed class MainWindow : Window
         var channelBox = new ComboBox { Width = 190, PlaceholderText = "Канал" };
         var roleBox = new ComboBox { Width = 180, PlaceholderText = "Фильтр ролей" };
         foreach (var r in new[] { ("Все", "all"), ("Владелец", "Owner"), ("Администратор", "Admin"), ("Модератор", "Moderator"), ("Администратор и модератор", "AdminModerator"), ("Администрация", "AdminGroup"), ("Аналитик", "Analyst"), ("Участник", "Member") }) roleBox.Items.Add(new ComboBoxItem { Content = r.Item1, Tag = r.Item2 });
-        roleBox.SelectedIndex = 0; roleBox.SelectionChanged += async (_, _) => { roleFilter = (roleBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); await LoadMessages(false); };
+        roleBox.SelectedIndex = 0; roleBox.SelectionChanged += (_, _) => _ = Run(async () => { roleFilter = (roleBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); await LoadMessages(false); });
         var search = new TextBox { Width = 240, PlaceholderText = "Поиск в Nexus" };
         var find = Button("Поиск", async () => await SearchMessages(search.Text));
         var reload = Button("Обновить", async () => { nexusSearchActive = false; nexusSearchQuery = ""; await LoadMessages(false); });
@@ -1957,7 +1975,7 @@ public sealed class MainWindow : Window
             var channels = await api.GetChannelsAsync(); box.Items.Clear();
             foreach (var c in channels) box.Items.Add(new ComboBoxItem { Content = c.Title, Tag = c.Slug });
             var index = channels.ToList().FindIndex(c => c.Slug == channel); box.SelectedIndex = Math.Max(0, index);
-            box.SelectionChanged += async (_, _) => { channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); StartNexusEventStream(); };
+            box.SelectionChanged += (_, _) => _ = Run(async () => { channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); StartNexusEventStream(); });
             await LoadMessages(false);
             StartNexusEventStream();
             if (!string.IsNullOrWhiteSpace(pendingNexusSearch))
@@ -2033,7 +2051,7 @@ public sealed class MainWindow : Window
                 card.Children.Add(Button("Удалить тему",async()=>{var reason=await Prompt("Причина удаления","Нарушение правил сообщества");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ModerateForumTopicAsync(topic.Id,topic.Pinned,topic.Locked,true,reason);await LoadTopics();}catch(Exception ex){status.Text=Safe(ex.Message);}}));
             }
         }
-        query.TextChanged+=async(_,_)=>await LoadTopics();category.SelectionChanged+=async(_,_)=>await LoadTopics();await LoadTopics();
+        query.TextChanged+=(_,_)=>_ = Run(LoadTopics);category.SelectionChanged+=(_,_)=>_ = Run(LoadTopics);await LoadTopics();
     }
 
     private async Task LoadMessages(bool older, bool preserveHistory = false)
@@ -2078,7 +2096,7 @@ public sealed class MainWindow : Window
             var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             if (m.Avatar is { Length: < 2_000_000 } avatar && avatar.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(avatar, UriKind.Absolute, out var avatarUri))
                 head.Children.Add(new Image { Source = new BitmapImage(avatarUri), Width = 30, Height = 30, Stretch = Stretch.UniformToFill });
-            var user = new Button { Content = m.Author, Background = new SolidColorBrush(Colors.Transparent), Foreground = Brush(UiTokens.AccentBright), Padding = new Thickness(0) }; user.Click += async (_, _) => await ShowProfile(m.Author);
+            var user = new Button { Content = m.Author, Background = new SolidColorBrush(Colors.Transparent), Foreground = Brush(UiTokens.AccentBright), Padding = new Thickness(0) }; user.Click += (_, _) => _ = Run(() => ShowProfile(m.Author));
             head.Children.Add(user); head.Children.Add(new TextBlock { Text = $"#{m.AstatId:D15}  {RoleCatalog.RussianName(m.Role)}  {m.CreatedAt.ToLocalTime():g}" , Foreground = Brush(UiTokens.TextSubtle), VerticalAlignment = VerticalAlignment.Center });
             if (m.Pinned) head.Children.Add(new TextBlock { Text = "ЗАКРЕПЛЕНО", Foreground = Brush(UiTokens.AccentBright) });
             card.Children.Add(head); card.Children.Add(new TextBlock { Text = m.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MessageHighlight) });
@@ -3685,8 +3703,8 @@ try {
             }
         }
 
-        preference.Checked += async (_, _) => await PersistPreferenceAsync(true);
-        preference.Unchecked += async (_, _) => await PersistPreferenceAsync(false);
+        preference.Checked += (_, _) => _ = Run(() => PersistPreferenceAsync(true));
+        preference.Unchecked += (_, _) => _ = Run(() => PersistPreferenceAsync(false));
         body.Children.Add(preference);
     }
 
@@ -3744,8 +3762,8 @@ try {
             }
         }
 
-        preference.Checked += async (_, _) => await PersistPreferenceAsync(true);
-        preference.Unchecked += async (_, _) => await PersistPreferenceAsync(false);
+        preference.Checked += (_, _) => _ = Run(() => PersistPreferenceAsync(true));
+        preference.Unchecked += (_, _) => _ = Run(() => PersistPreferenceAsync(false));
         body.Children.Add(preference);
     }
 
@@ -4509,8 +4527,8 @@ try {
                 }
                 catch (Exception ex) { leaderboardText.Text = "Рейтинг временно недоступен. " + Safe(ex.Message); }
             }
-            periodFilter.SelectionChanged += async (_, _) => await LoadLeaderboardAsync();
-            directionFilter.SelectionChanged += async (_, _) => await LoadLeaderboardAsync();
+            periodFilter.SelectionChanged += (_, _) => _ = Run(LoadLeaderboardAsync);
+            directionFilter.SelectionChanged += (_, _) => _ = Run(LoadLeaderboardAsync);
             await LoadLeaderboardAsync();
             try { var history = await api.GetProgressionHistoryAsync(); Card("История XP", history.Count == 0 ? "Подтверждённых начислений пока нет." : string.Join("\n", history.Select(x => $"+{x.Xp} XP · {ProgressionSourceDisplayText(x.Source)} · {x.CreatedAt.ToLocalTime():g}"))); }
             catch (Exception ex) { Card("История XP", "История временно недоступна. Проверьте соединение и повторите загрузку. " + Safe(ex.Message)); }
@@ -4864,7 +4882,7 @@ try {
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, text);
         b.PointerEntered += (_, _) => b.Background = Brush(UiTokens.ButtonHover);
         b.PointerExited += (_, _) => b.Background = Brush(UiTokens.SurfaceRaised);
-        b.Click += (_, _) => action();
+        b.Click += (_, _) => _ = Run(() => { action(); return Task.CompletedTask; });
         return b;
     }
     private Button Button(string text, Func<Task> action) { var b = Button(text, () => { _ = Run(action); }); return b; }
@@ -4881,6 +4899,9 @@ try {
         try { await action(); }
         catch (Exception ex)
         {
+            App.RecordDiagnosticStage("ui:action-failed");
+            try { App.Services.GetService<ILogger<MainWindow>>()?.LogError(ex, "Desktop UI operation failed"); }
+            catch { }
             var message = "Операция не выполнена: " + Explain(ex);
             status.Text = message;
             ShowToast(message, isError: true);

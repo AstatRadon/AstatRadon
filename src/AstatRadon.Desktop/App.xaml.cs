@@ -13,6 +13,7 @@ namespace AstatRadon.Desktop;
 public sealed partial class App : Microsoft.UI.Xaml.Application
 {
     private Window? window;
+    private static readonly object DiagnosticGate = new();
     public static IServiceProvider Services { get; private set; } = null!;
     public static string DataDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon");
@@ -46,10 +47,45 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
             try { Services.GetRequiredService<ILogger<App>>().LogCritical(e.Exception, "Unhandled UI failure"); }
             catch { }
         };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteCrashDiagnostic(e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) => WriteCrashDiagnostic(e.Exception);
+    }
+
+    public static void RecordDiagnosticStage(string stage)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(stage) || stage.Length > 80 || stage.Any(c =>
+                    !(c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or ':' or '-' or '_')))
+                return;
+            lock (DiagnosticGate)
+            {
+                var path = Path.Combine(DataDirectory, "diagnostics.log");
+                Directory.CreateDirectory(DataDirectory);
+                if (File.Exists(path) && new FileInfo(path).Length > 128_000)
+                    File.Move(path, path + ".1", overwrite: true);
+                File.AppendAllText(path, $"{DateTimeOffset.UtcNow:O} {stage}{Environment.NewLine}");
+            }
+        }
+        catch { }
+    }
+
+    private static void WriteCrashDiagnostic(Exception? exception)
+    {
+        try
+        {
+            Directory.CreateDirectory(DataDirectory);
+            var stack = exception?.StackTrace;
+            if (stack?.Length > 12000) stack = stack[..12000] + " [truncated]";
+            File.AppendAllText(Path.Combine(DataDirectory, "crashes.log"),
+                $"{DateTimeOffset.UtcNow:O} Exception={exception?.GetType().FullName ?? "unknown"}{Environment.NewLine}{stack}{Environment.NewLine}");
+        }
+        catch { }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        RecordDiagnosticStage("desktop:launched");
         window = Services.GetRequiredService<MainWindow>();
         window.Activate();
         _ = ((MainWindow)window).InitializeWorkspaceAsync();
