@@ -854,3 +854,8 @@ Full release acceptance remains gated.
 - Matching Website package: `artifacts/candidates/AstatRadon-Website-0.5.0-ru-localization-20261209r5-candidate.zip` · SHA-256 `62576FFB8128B53F9109DDB548D9E038AE3392A13AC29B6C29FDF982688AA5A7E`.
 - Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-ru-localization-20261209r5-preparation.zip` · SHA-256 `A110F64E51E6F209F737F87168410AF3E2C2F79F64934AC80A05DD060E55D36A`.
 - Visual spot check confirmed the Russian Gateway, guest Arsenal, and Overview on the secondary display. The app stayed in guest mode; no account or user data changed. Other-page visual review, accessibility/DPI acceptance, and authenticated role acceptance remain open. No public Website/package/API/DB/VPS update occurred; the release is still gated by host memory capacity and remaining owner acceptance requirements.
+
+## Продолжение визуальной проверки · 2026-12-09
+
+- На локальном Desktop r5 дополнительно просмотрена «Карта разведданных»: интерфейс и предупреждения об отправке данных отображаются по-русски, в гостевом режиме видны 30 публичных записей CISA/NVD. Описания CVE показаны на языке исходного внешнего каталога; они не являются строками интерфейса.
+- В этом запуске CUA не смогла выполнить клики по навигации: для окна на дополнительном дисплее не разрешилась геометрия координат. Tab не позволил подтвердить перемещение фокуса. Это ограничение средства управления; полный визуальный/клавиатурный обход всех страниц остаётся незавершённым.
