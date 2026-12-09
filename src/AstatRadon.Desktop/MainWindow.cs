@@ -1904,12 +1904,12 @@ public sealed class MainWindow : Window
             try
             {
                 foreach (var message in await api.SearchMessagesAsync(term))
-                    hits.Add(new("Нексус", message.Author + " · #" + message.AstatId.ToString("D15"), message.Body, async () =>
+                    hits.Add(new("Nexus", message.Author + " · #" + message.AstatId.ToString("D15"), message.Body, async () =>
                     {
                         channel = message.Channel ?? "general"; pendingNexusSearch = term; page = "Nexus"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
                     }));
             }
-            catch { failures.Add("Нексус"); }
+            catch { failures.Add("Nexus"); }
             try
             {
                 foreach (var news in (await api.GetNewsAsync()).Where(n => (n.Title + " " + n.Summary + " " + n.Body).Contains(term, StringComparison.OrdinalIgnoreCase)))
@@ -4892,7 +4892,7 @@ try {
         "Arsenal" => "Арсенал",
         "Investigations" => "Расследования",
         "Intelligence Map" => "Карта разведданных",
-        "Nexus" => "Нексус",
+        "Nexus" => "Nexus",
         "Forum" => "Форум",
         "Dispatch" => "Новости",
         "Identity" => "Профиль",

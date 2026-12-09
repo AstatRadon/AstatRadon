@@ -53,7 +53,9 @@ for (const [rank, russian] of Object.entries({ Ghost: 'Призрак', Elite: '
   assert.equal(window.astatText(rank), russian, `legacy rank ${rank} should remain localized for older APIs`);
 assert.equal(window.astatText('Normal'), 'Обычный');
 assert.equal(window.astatText('Dispatch'), 'Новости');
-assert.equal(window.astatText('Nexus'), 'Нексус');
+assert.equal(window.astatText('Nexus'), 'Nexus');
+assert.equal(window.astatText('ASTAT Nexus'), 'ASTAT Nexus');
+assert.equal(window.astatText('◉　Nexus'), '◉　Nexus');
 assert.equal(window.astatText('⌘　Arsenal'), '⌘　Арсенал');
 assert.equal(window.astatText('ASTATRADON / PLATFORM'), 'ASTATRADON / ПЛАТФОРМА');
 assert.equal(window.astatLocale, 'ru-RU');
@@ -119,7 +121,7 @@ for (const page of pages) {
 const resetHtml = fs.readFileSync(path.join(root, 'src/reset/index.html'), 'utf8');
 assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js(?:\?[^\"]*)?" defer><\/script>/,
   'reset page localization must wait until document.body exists');
-const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online']);
+const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'Nexus', 'ASTAT Nexus', '◉　Nexus', 'ASTAT NEXUS / MODERATION', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online']);
 const staticLabels = new Set();
 for (const page of pages) {
   const html = fs.readFileSync(page, 'utf8')

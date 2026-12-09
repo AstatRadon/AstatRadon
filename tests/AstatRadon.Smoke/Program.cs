@@ -618,6 +618,9 @@ Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("vm.LogoutCommand.ExecuteAsync(null)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("accountIdentity.IsEnabled = vm.HasProfileAccount", StringComparison.Ordinal),
     "Desktop account menu exposes profile, security, login history, and server-backed sign-out only when signed in");
+Check(mainWindowSource.Contains("\"Nexus\" => \"Nexus\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private static string NavigationLabel(string item)", StringComparison.Ordinal),
+    "Desktop preserves Nexus as the branded name in localized navigation");
 var logoutUiStart = mainWindowSource.IndexOf("await vm.LogoutCommand.ExecuteAsync(null);", StringComparison.Ordinal);
 var guestModeReset = mainWindowSource.IndexOf("guestMode = false;", logoutUiStart, StringComparison.Ordinal);
 var logoutOverview = mainWindowSource.IndexOf("page = \"Обзор\";", logoutUiStart, StringComparison.Ordinal);
@@ -819,8 +822,8 @@ Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison
       mainWindowSource.Contains("LocalizeRank(x.Rank)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("\"Recruit\" => \"Новобранец\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ASTAT · Обновления", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("\"Nexus\" => \"Нексус\"", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("new(\"Нексус\", message.Author", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Nexus\" => \"Nexus\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new(\"Nexus\", message.Author", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Имя пользователя и ASTAT ID изменить нельзя.", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Текущая версия настольного приложения:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Идентификатор CVE или ключевые слова", StringComparison.Ordinal) &&

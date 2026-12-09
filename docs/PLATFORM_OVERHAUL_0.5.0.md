@@ -1537,3 +1537,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive` checked all eight projects against NuGet.org and found no vulnerable packages.
 - Do not deploy or restart the API while it is activating and memory remains this low. After the planned VPS RAM expansion, recheck host state, current release targets, and rollback snapshot; validate this candidate against an isolated database/server before considering any production switch.
 - Prepared local pair `artifacts/AstatRadon-Server-Release-0.5.0-health-bounded-20261209r1-preparation.zip` (158,931,615 bytes; SHA-256 `4DF1B0D9991AB7B423728F216AB6FF6E41EA52F733EDA6C5A4AD72FCB3383091`) from the bounded-startup API build. The release-bundle verifier confirmed 821 Desktop entries, all 12 Website chunks reconstruct the exact 149,552,717-byte Desktop archive, 70 API files, 74 Website files, complete third-party notices, `secretsIncluded=false`, and no PDB files. The API DLL SHA-256 is `231F7C63795180CDFBEB7E13368858A4605592EDC05C1E44FFE378CBA256E15A`. Candidate remains local and unpublished.
+
+## Nexus brand preservation · 2026-12-09
+
+- Kept “Nexus” as a product/brand name in the shared Russian localization and Desktop navigation/search labels. Added regression assertions in Desktop Smoke and both Website localization suites.
+- Synchronized canonical Workspace and Control Center HTML into the API static assets, including refreshed gzip/Brotli Control Center HTML variants.
+- Verification: all 28 Website regressions and 8 Website-tool regressions passed; Desktop Smoke and full Release solution build passed earlier in this work session; `git diff --check` passed.
+- No production deployment was made in this step. The latest host/API probe shows low memory and unhealthy API readiness; static publication awaits a fresh rollback-path and Nginx preflight.
