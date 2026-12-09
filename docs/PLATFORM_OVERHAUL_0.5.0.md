@@ -1837,3 +1837,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive` checked all eight projects against NuGet.org and reported no known vulnerable packages.
 - The isolated Community API/PostgreSQL test fixture is not present in this checkout, so that suite was not rerun in this pass; its latest successful run remains documented above. No production service, database, release artifact, or Website asset was changed.
 - Remaining release gates are unchanged: authenticated non-admin UI/ownership review, full keyboard/screen-reader and alternate-DPI acceptance, TPM-equipped runtime validation, independent MFA key recovery, a fresh VPS capacity check after the planned memory increase, and final owner acceptance.
+
+## Live Website and API recheck · 2026-12-09
+
+- Read-only HTTPS requests returned HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; API health reported `ready`.
+- The published Beta `0.5.0` API catalog and Website manifest agree on the existing package: 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. The home response includes CSP, HSTS, and `nosniff` headers.
+- This confirms public availability and metadata consistency at the time checked. It does not confirm VPS memory headroom or authorize a restart/deployment; no production files, services, database, or release metadata were changed.
