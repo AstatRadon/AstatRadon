@@ -68,3 +68,5 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Refreshed local paired release preparation after fixing API compressed asset drift: artifact DD560B54AC9DF1B9A2A4AB6B8EF044691B6A35A469AC91C7CCCB9DB7B0A5A0AE, 208,830,194 bytes. Cross-bundle verification passed (821 Desktop entries, 12 Website chunks, 398 API files, 74 Website files) and all four compressed API Control Center mirrors match canonical website sources after decompression. No release was published; acceptance gates remain open.
 
 - Desktop screen review continuation: inspected the signed-in Arsenal on the specified second display at 1920x1080 after maximizing; categories, search, cards, and context panel were visible without clipping. No admin catalogs opened. Tab input did not move focus in this session, so keyboard traversal remains unverified; DPI-scale variation and TPM-backed device verification still need the right environment.
+
+- Hardware gate evidence: Windows reports TpmPresent=False on this workstation, so TPM-backed device trust remains unverified pending access to a TPM-equipped test machine.
