@@ -38,6 +38,8 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 ## Current checkpoint
 
+- 2026-12-09 Website DOM safety follow-up: replaced admin search loading/error HTML strings with text-node DOM construction; removed the remaining `details.innerHTML` static reset in the investigation map; and built the public-tools hash/Base64 option lists with DOM nodes. Added `sites/astatradon/tools/test-safe-dom-rendering.cjs` to guard the dynamic content paths. This is Website source only; no production site, API, or release manifest was changed.
+
 - Working branch: `codex/astatradon-investigations-layout-20261204`.
 - Latest pushed implementation checkpoint before the current change: `b5b0795` (`Clear stale Desktop account state on session expiry`).
 - Latest implementation: authenticated Nexus account block/unblock, reciprocal channel/search filtering, Identity management, and additive production migration. Validated by 482 isolated API/PostgreSQL PASS assertions, all 25 Website checks, ServerChecks, a zero-warning full Release solution build, and fresh paired candidate integrity checks. External DNS/RDAP providers returned HTTP 504 during five integration probes. Website/API delta is live with verified rollback targets; Desktop release catalog/package remains unchanged.

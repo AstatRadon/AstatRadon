@@ -23,6 +23,6 @@ assert.doesNotMatch(workspace, /\['Owner','Admin','Moderator'\]\.includes\(curre
 assert.match(control, /document\.querySelector\('#academy-progression-panel'\)\.hidden\s*=\s*!isOwner/);
 assert.match(controlHtml, /id="academy-progression-panel"/);
 assert.match(controlHtml, /право ManageAcademy перед сохранением/);
-assert.match(controlHtml, /control\.js\?v=20261206-role-capabilities-r2/);
+assert.match(controlHtml, /control\.js\?v=20261209-safe-dom-r1/);
 
 console.log('PASS Website admin controls follow server-computed news, Academy, and moderation capabilities');
