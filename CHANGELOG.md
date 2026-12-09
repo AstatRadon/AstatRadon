@@ -15,3 +15,9 @@ A current portable Windows x64 package and its verified SHA-256 are listed on th
 ## 0.5.0 — Desktop release downloads
 
 - Match the selected update channel to the public package before enabling a download. Verify channel, version, size, and SHA-256 across the API catalog and Website manifest.
+
+## 0.5.0 — Security and release candidate updates · 2026-12-09
+
+- MFA enrollment, confirmation, and disable endpoints now use the stricter authentication request limit. ServerChecks verifies the configured routes and exercises an actual HTTP 429 response in the test host.
+- Prepared a verified paired server candidate against the current Desktop dns-pinned r1 and Website dns-pinned r2 artifacts. The server preparation ZIP SHA-256 is `810F7362D095CC6DFD83394C166BCDCF93FE985674538B56E232BCC314AED051`.
+- This candidate has not been deployed to the production API. Production publishing remains gated by VPS memory recovery and the outstanding 0.5.0 acceptance checks.
