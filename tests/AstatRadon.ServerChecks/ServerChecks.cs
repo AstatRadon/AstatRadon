@@ -28,6 +28,20 @@ internal static class ServerChecks
         if (!ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(-1, 12)) ||
             !ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(10, 0)))
             throw new InvalidOperationException("NVD latest-result window must reject invalid bounds.");
+        foreach (var (json, expected) in new[]
+        {
+            ("{\"totalResults\":42,\"vulnerabilities\":[]}", 42),
+            ("{\"vulnerabilities\":[{},{}]}", 2),
+            ("{\"totalResults\":\"invalid\",\"vulnerabilities\":[{}]}", 1),
+            ("{\"totalResults\":-1,\"vulnerabilities\":[{},{}]}", 2),
+            ("{\"totalResults\":2147483648,\"vulnerabilities\":[]}", 0),
+            ("null", 0)
+        })
+        {
+            using var document = JsonDocument.Parse(json);
+            if (NvdResultWindow.ReadTotalResults(document.RootElement) != expected)
+                throw new InvalidOperationException($"NVD result count parsing mismatch for {json}.");
+        }
         Console.WriteLine("PASS NVD CVE window selects the newest bounded results and validates pagination bounds");
         var serverSource = Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory);
         var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
