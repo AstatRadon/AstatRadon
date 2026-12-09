@@ -1,3 +1,10 @@
+# Control Center role gate timing · 2026-12-09
+
+- Published immutable Website root `/srv/astatradon/releases/site-20261209-role-gate-r1/root`; active `/srv/astatradon/current` resolves there. Rollback link `/srv/astatradon/current.rollback-role-gate-20261209` targets the previous `/srv/astatradon/releases/site-20261209-safe-map-dom-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-role-gate-20261209r1` contains the exact previous Control Center HTML, JavaScript, gzip, and Brotli files; all four hashes verified. Candidate/live SHA-256: HTML `FA815DA2E05E30C677AB4A01B22BF074726DDFD0086B1456B8BC6D09DD138932`; JavaScript `49826363A36ABB053897A5B2DC30E6425CB6B1FBEE5200A968CF4281EB1901FD`; gzip `727AEE4A32E77A5FD52C77BBCEDE596CCB2CF74F03BD6FE736AED668D9197B84`; Brotli `44EADB579B06D058549916329EE5EB5964B7666F2FAD7790260BD4F124770DBB`.
+- The atomic static root switch completed and Nginx syntax passed. The deployment script's trailing summary encountered a CRLF parse error after the switch; independent read-only follow-up verified the active root, rollback target, all four live file hashes, root-only backup manifest, and HTTP 200 for `/control/`, its versioned JavaScript, API health, API catalog, and download manifest. API health is `ready`; Nginx/API/PostgreSQL are active.
+- Website release manifest SHA-256 remains `A14B51620B54C2A2C6CD8C250485292797433C803E576470C0B70BB059271CAE`; API release-catalog SHA-256 remains `F44B30992BB471E4EADB4F09C80BD0F8C8AFFB96DBFC8FD7DCF3EA5A38D174A6`. Desktop package and download metadata were not changed. All 27 Website and 8 Website-tool checks passed before publication. Source commit `cbc9c12` was pushed to the working branch.
+
 # Server-side release URL validation · 2026-12-07
 
 - Active Website root remains `/srv/astatradon/releases/site-20261207-intel-safe-ref-r1/root`. Active API is `/opt/astatradon/releases/api-20261207-release-url-policy-r1`; `/opt/astatradon/current.rollback-release-url-policy-20261207` points to `/opt/astatradon/releases/api-20261207-owner-release-edit-r1`.

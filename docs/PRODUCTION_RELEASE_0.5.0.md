@@ -1,3 +1,10 @@
+# Control Center role-gate static update · 2026-12-09
+
+- The Website Control Center shell now remains hidden until server-computed capabilities have been applied. Missing/non-boolean Newsroom, Academy, and Support grants fail closed. No API binary, database/account data, release catalog, or Desktop package changed.
+- Published Website root `/srv/astatradon/releases/site-20261209-role-gate-r1/root`; rollback target `/srv/astatradon/current.rollback-role-gate-20261209` points to `site-20261209-safe-map-dom-r1/root`. Root-only pre-switch snapshot `/srv/astatradon/backups/site-role-gate-20261209r1` has a passing four-file SHA-256 manifest. Live HTML `FA815DA2E05E30C677AB4A01B22BF074726DDFD0086B1456B8BC6D09DD138932`; JavaScript `49826363A36ABB053897A5B2DC30E6425CB6B1FBEE5200A968CF4281EB1901FD`; gzip `727AEE4A32E77A5FD52C77BBCEDE596CCB2CF74F03BD6FE736AED668D9197B84`; Brotli `44EADB579B06D058549916329EE5EB5964B7666F2FAD7790260BD4F124770DBB`.
+- `/control/`, versioned Control Center script, `/api/health`, `/api/releases`, and `/download/release.json` returned HTTP 200; API health is `ready`, Nginx/API/PostgreSQL are active, and catalog/manifest hashes remain `F44B30992BB471E4EADB4F09C80BD0F8C8AFFB96DBFC8FD7DCF3EA5A38D174A6` and `A14B51620B54C2A2C6CD8C250485292797433C803E576470C0B70BB059271CAE`. All 35 Website and Website-tool regressions passed. Implementation commit `cbc9c12` is on the working branch.
+- Full paired 0.5.0 Desktop release is still unpublished. Signed-in cross-role UI review, TPM hardware verification, independent MFA key recovery, and owner release acceptance remain open.
+
 # Owner release editor production update · 2026-12-07
 
 - Published the tested Linux API and compatible Control Center UI as a small delta, without changing the public Desktop package or release manifest. API build hash: `113C46ED3BF2D04777F744A966CB61B0303BB8584E03A8B3D58F5C5173B2C07E`.
