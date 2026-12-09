@@ -1625,3 +1625,8 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - One external RIPEstat request received HTTP 504; the endpoint correctly surfaced unavailability without fabricated results. No test assertion failed.
 - Both test PostgreSQL instances and Mailpit were stopped after the run. The temporary databases were isolated from production. SMTP transport failure remains covered by source-level regression checks, not a forced SMTP outage integration test.
 - This does not resolve the public API outage (502), low-memory production recovery gate, TPM-backed trust gate, or remaining visual/accessibility and owner acceptance checks.
+
+## Source regression sweep · 2026-12-09
+
+- All 28 canonical Website tests and all 8 Website-tool tests passed. The full Desktop Smoke suite passed, and ServerChecks passed on a sequential rerun after an overlapping build briefly locked a shared output file.
+- These checks cover source-level regressions but do not replace the open hardware TPM, independent production MFA-key recovery, signed-in accessibility/DPI review, or final owner acceptance gates. No Website deployment or production release was made.

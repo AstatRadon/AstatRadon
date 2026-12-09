@@ -726,3 +726,8 @@ Full release acceptance remains gated.
 - RIPEstat returned HTTP 504 during one external-provider check; the API correctly reported provider unavailability and did not fabricate data. This was an upstream degradation, not a local test failure.
 - The first disposable cluster used Windows-1251 and was rejected by the UTF-8 application; it was left intact. The successful retry used a separate UTF-8 cluster. Both isolated PostgreSQL clusters and the Mailpit process were stopped after testing; no production service, database, account, or release was touched.
 - This closes the end-to-end integration gap for the auth/privacy changes documented above. SMTP failure itself remains source-guarded rather than simulated end-to-end. Production API recovery, deployment, and visual review remain open gates.
+
+## Release regression sweep · 2026-12-09
+
+- All 28 Website regressions, all 8 Website-tool regressions, the complete Desktop Smoke suite, and ServerChecks passed. ServerChecks was rerun sequentially after a temporary shared-build-file lock from overlapping .NET builds; the successful rerun exited cleanly.
+- Source and integration verification is current for this branch. Production API recovery, hardware TPM validation, independent MFA key recovery, full signed-in visual/accessibility review, and owner acceptance remain open. No public Website or release artifact changed in this regression-only update.
