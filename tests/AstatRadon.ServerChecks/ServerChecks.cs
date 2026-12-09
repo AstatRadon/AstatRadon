@@ -51,6 +51,11 @@ internal static class ServerChecks
         var nextRoutePattern = new System.Text.RegularExpressions.Regex(
             @"app\.Map(?:Get|Post|Put|Delete|Patch)\s*\(",
             System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        const string routeBoundaryFixture = "app.MapGet(\"/account/admin/test\", () => { return Results.Ok(); });\nstatic string TrailingHelper() => ctx.Request.Headers.Authorization.ToString();";
+        var fixtureRoute = routePattern.Match(routeBoundaryFixture);
+        if (!fixtureRoute.Success || ExtractRouteHandler(routeBoundaryFixture, fixtureRoute, nextRoutePattern)
+                .Contains("Authorization", StringComparison.Ordinal))
+            throw new InvalidOperationException("Administrative route source inspection must stop at the route handler boundary.");
         var unguardedAdminRoutes = new List<string>();
         foreach (var path in sqlSourceFiles)
         {
@@ -58,19 +63,19 @@ internal static class ServerChecks
             var routes = routePattern.Matches(source);
             foreach (System.Text.RegularExpressions.Match route in routes)
             {
-                var next = nextRoutePattern.Match(source, route.Index + route.Length);
-                var end = next.Success ? next.Index : source.Length;
-                var handler = source[route.Index..end];
+                var handler = ExtractRouteHandler(source, route, nextRoutePattern);
                 var routePath = route.Groups[1].Value;
                 var delegatesAuthorization = routePath.StartsWith("/account/admin/news", StringComparison.Ordinal) &&
                                              handler.Contains("SaveNews(", StringComparison.Ordinal);
                 var hasAuthenticatedActor = handler.Contains("Actor(", StringComparison.Ordinal) ||
                                             handler.Contains("ReadAdminActor(", StringComparison.Ordinal) ||
-                                            handler.Contains("Authorization", StringComparison.Ordinal) || delegatesAuthorization;
+                                            handler.Contains("ReadLockedActor(", StringComparison.Ordinal) ||
+                                            handler.Contains("Request.Headers.Authorization", StringComparison.Ordinal) || delegatesAuthorization;
                 var hasPermissionGate = handler.Contains("HasPermission(", StringComparison.Ordinal) ||
                                         handler.Contains("RolePermissions.HasAsync(", StringComparison.Ordinal) ||
                                         handler.Contains("IsOwner(", StringComparison.Ordinal) ||
-                                        handler.Contains("Role!=\"Owner\"", StringComparison.Ordinal) || delegatesAuthorization;
+                                        (handler.Contains("actor.Value.Role!=\"Owner\"", StringComparison.Ordinal) &&
+                                         handler.Contains("ownerAccountId != actor.Value.Id", StringComparison.Ordinal)) || delegatesAuthorization;
                 if (!hasAuthenticatedActor || !hasPermissionGate)
                     unguardedAdminRoutes.Add($"{Path.GetFileName(path)}:{routePath}");
             }
@@ -448,6 +453,19 @@ internal static class ServerChecks
             return;
         }
         throw new InvalidOperationException($"Expected {expected}");
+    }
+
+    private static string ExtractRouteHandler(string source, System.Text.RegularExpressions.Match route,
+        System.Text.RegularExpressions.Regex nextRoutePattern)
+    {
+        var next = nextRoutePattern.Match(source, route.Index + route.Length);
+        var handlerEnd = next.Success ? next.Index : source.Length;
+        if (!next.Success)
+        {
+            var closing = source.IndexOf("});", route.Index, StringComparison.Ordinal);
+            if (closing >= 0) handlerEnd = closing + 3;
+        }
+        return source[route.Index..handlerEnd];
     }
 
     private static async Task AssertPublicApiFailure(HttpStatusCode status, string expectedMessage)

@@ -626,3 +626,9 @@ Full release acceptance remains gated.
 - Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-safe-map-dom-20261209r1-candidate.zip` · 148,864,601 bytes · SHA-256 `591E1C6F0FFCD1902C3EA955947C4423BE1FFACD0C14B77A0F67F33935F436BC`; its 12 download chunks reconstruct that exact Desktop archive.
 - Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-safe-map-dom-20261209r1-preparation.zip` · 208,836,603 bytes · SHA-256 `586AD8740289A1DB9FFB9FA95E217CACDDAA015E7067A44346ECD3D19FE56EC6`. Cross-bundle verifier passed: 821 Desktop entries, 398 API files, 74 Website files; third-party license inventories complete; no secrets or PDBs.
 - Candidates remain local staging. The existing public Beta package/catalog and Desktop production download were not changed; 0.5.0 publication remains gated by the open hardware, independent recovery, non-admin/accessibility, and final-owner acceptance checks.
+
+## Admin-route authorization audit regression · 2026-12-09
+
+- Source-level review found the ServerChecks route scanner treated any later `Authorization` string in Program.cs as proof that the final admin endpoint had authentication. Tightened route-boundary extraction, added an explicit trailing-helper fixture, and now recognize only in-handler actor/token retrieval plus a concrete permission/owner check. The platform-settings path now correctly counts `ReadLockedActor` and its configured-Owner identity check.
+- `dotnet run --project tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj --configuration Release` passed all checks, including the complete admin-route inventory, role hierarchy/Owner protections, TOTP/Device Trust policy, and fail-closed endpoint checks. `git diff --check` passed.
+- The audit did not find an API authorization bypass. This changes only regression coverage; no Website, API runtime, database, or production service was changed.
