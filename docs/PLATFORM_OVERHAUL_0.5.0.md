@@ -1784,3 +1784,11 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - On the current r5 guest window, opened Overview and then Arsenal on the secondary display using screenshot-relative coordinates. Both routes rendered in Russian; guest mode remained active and no tools, forms, account data, or external submissions were changed. Arsenal showed the embedded catalog and the public DNS tool description.
 - Inspected all three visible AstatRadon windows across the available monitors. Two other windows belong to older candidates (including the authenticated Admins profile); their screenshots are observations only, not current-build acceptance evidence. The earlier element-index click was unsuccessful; a fresh screenshot-relative click succeeded.
 - This closes the visual spot check for r5 Overview, Arsenal, and Intelligence Map on the current window. Full route coverage, keyboard/screen-reader review, DPI/resize matrix, and non-admin authenticated review remain open.
+
+## Read-only release and VPS recheck · 2026-12-09
+
+- The targeted Website Control Center capability-gating regression passed. The current server-served client requires literal `true` grants for Newsroom, Academy, and Support visibility; no code change was required.
+- HTTPS returned HTTP 200 for the homepage, Control Center, API health, API release catalog, and download manifest. API health reported `ready`. The Beta 0.5.0 catalog and manifest agree on 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Read-only SSH inspection confirmed Nginx, API, and PostgreSQL active, 2.7 GB disk available, 162 MiB available RAM, and no swap. The API deployment/restart gate remains open until additional capacity is present and stable.
+- The five previously approved `release-0.4.83-20261130{b,c,e,f,g}` staging paths are already absent, so no deletion was performed. No other production files or data were changed.
+- The attempted additional r5 route sweep on DISPLAY2 confirmed Overview, Arsenal, Investigations, and Forum, then timed out before verifying later pages. The pre-existing successful guest-route sweep remains recorded separately; this attempt does not close keyboard/screen-reader, DPI/resize, or authenticated non-admin acceptance.

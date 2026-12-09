@@ -894,3 +894,10 @@ Full release acceptance remains gated.
 - Full acceptance remains open for non-admin signed-in UI, keyboard/screen-reader traversal, alternate DPI, hardware TPM, independent MFA-key recovery, VPS capacity, and owner release approval.
 - Compact-window visual spot check: restored the current r5 Desktop to approximately 1420×753 on DISPLAY2. The Arsenal result field and its action buttons fit without horizontal clipping, and the long catalog can be scrolled vertically; the window was returned to maximized Overview. This does not cover alternate DPI or full accessibility acceptance.
 - Read-only live recheck: homepage, API health, API release catalog, and download manifest all returned HTTP 200. No production service or data changed.
+
+## Read-only release and VPS recheck · 2026-12-09
+
+- Homepage, Control Center, API health, API release catalog, and download manifest returned HTTP 200; API health reported `ready`. Published Beta 0.5.0 catalog and manifest match at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Read-only SSH check: Nginx, API, and PostgreSQL are active; disk has 2.7 GB available, RAM has 162 MiB available, and swap is absent. API restart/deployment remains gated until the planned capacity increase is verified and stable.
+- The five approved `release-0.4.83-20261130{b,c,e,f,g}` staging directories are already absent. No server deletion or release change was made.
+- Website role-capability regression passed. No source or public Website assets changed in this recheck.

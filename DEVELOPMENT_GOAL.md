@@ -263,3 +263,11 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - The execution control is below the result/source area and requires scrolling to reach; it was visible at the bottom of the page after scrolling. Wider accessibility, keyboard traversal, alternate DPI, authenticated non-admin UI, TPM hardware, independent MFA recovery, and owner release acceptance remain open.
 - Compact-window spot check on DISPLAY2: restored the r5 Desktop to approximately 1420×753 and inspected the scrolled Arsenal result section. Text fields and result actions fit the available width without horizontal overflow; the long tool catalog remains vertically scrollable. Returned the window to maximized Overview. This is a window-size spot check only; alternate DPI and full responsive/accessibility acceptance remain open.
 - Read-only live service recheck after the UI smoke: homepage, `/api/health`, `/api/releases`, and `/download/release.json` each returned HTTP 200. No production service, configuration, or data was changed.
+
+## Read-only release and VPS recheck · 2026-12-09
+
+- The targeted Website Control Center capability-gating regression passed. Newsroom, Academy, and Support visibility require literal server grants; no Website source change was needed.
+- Public homepage, Control Center, API health, API release catalog, and download manifest all returned HTTP 200; API health reported `ready`. Beta 0.5.0 catalog and manifest agree on 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Read-only VPS inspection found Nginx, API, and PostgreSQL active, 2.7 GB disk available, 162 MiB available RAM, and no swap. Do not restart or deploy the API until added capacity is verified and stable.
+- The five previously approved `release-0.4.83-20261130{b,c,e,f,g}` staging directories are already absent. No deletion was needed and no other server files were changed.
+- The current r5 review on DISPLAY2 rechecked Overview, Arsenal, Investigations, and Forum. A later multi-route automation call timed out; prior full guest-route smoke evidence remains in the checkpoint above, but this attempt adds no route acceptance. Keyboard/screen-reader, full DPI/resize, signed-in non-admin, TPM, independent MFA-key recovery, and owner release acceptance remain open.
