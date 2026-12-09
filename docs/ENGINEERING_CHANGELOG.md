@@ -1653,3 +1653,9 @@
 
 - Require the RFC 6238 20-byte secret size at both AES-GCM protection boundaries. Authenticated but malformed ciphertext with a shorter plaintext now fails closed and clears the decrypted bytes.
 - Added direct regressions for invalid input and a valid tag over a non-standard plaintext length. `AstatRadon.ServerChecks` passed; production was unchanged and a static Website refresh was unnecessary because no Website assets changed.
+
+## Device Trust revoke cleanup · 2026-12-09
+
+- Fixed local credential cleanup on Device Trust revocation: revoking the current device or all devices now removes any persisted Remember Me refresh session before turning the trust setting off.
+- Desktop Smoke and Release build passed (0 warnings/errors). Refreshed local paired Desktop, Website, and server-preparation archives; bundle checks verified manifests, 12 exact download chunks, complete notices, and no secrets/PDBs. Candidate hashes and the production publish gate are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`.
+- Fresh candidate reached the blank Gateway sign-in screen on the secondary display with API connectivity confirmed. No credentials were submitted. Production Website/API were not modified because VPS capacity is still below the API deployment guard.

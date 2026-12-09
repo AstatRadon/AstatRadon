@@ -914,3 +914,9 @@ Full release acceptance remains gated.
 
 - Fingerprint-pinned read-only SSH found 863,320 KiB total RAM, 145,880 KiB available (~142 MiB), no swap, and 2,732,832 KiB free on `/`. API, PostgreSQL and Nginx were active; API restart counter was 50. Kernel journal recorded API OOM kills at 17:52 and 17:54 UTC. API cgroup used about 95 MiB at the sample. No production state changed.
 - The deployment preflight requires at least 352 MiB `MemAvailable`, so the 0.5.0 API candidate must not be deployed or restarted at this capacity. Recheck after the planned RAM increase.
+
+## Device Trust revoke cleanup · 2026-12-09
+
+- Device Trust revoke paths now clear a separately persisted refresh session before disabling local trust. Regression check was added and Desktop Smoke passed; Release solution build completed with 0 warnings and errors.
+- Local candidate hashes: Desktop 149,556,689 bytes, SHA-256 `57EF3211B02FD6B6DF39A2263503635C6C67941E149727A1FD49C9AD93BD2448`; Website 148,869,329 bytes, SHA-256 `9CE76A4BF1B9EEFAB5FA693DE82D95BBF66FD6531818CE03F972B76296D1854B`; server preparation 158,924,936 bytes, SHA-256 `7FFBE04D21330DDAA7B206296D91E9651E9DEFF40FCCF795FC2AAA3B5209CEE1`. The bundle verifier confirmed 821 Desktop entries, exact 12-part download reconstruction, 70 API files, 74 Website files, full notices, and no secrets/PDBs.
+- The Website candidate embeds the refreshed Desktop archive. Public Website/API publication was held because the latest VPS RAM sample was below the deployment guard; publishing only the website package would make its download manifest disagree with the API release catalog. No production service or data changed.

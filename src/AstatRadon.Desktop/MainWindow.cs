@@ -3955,6 +3955,7 @@ try {
     {
         Card("ASTAT Device Trust", "По умолчанию отключено. При включении вход использует подпись устройства P-256 и одноразовый серверный токен. Windows пытается создать непереносимый ключ через TPM; если системный провайдер недоступен, ключ и токен защищаются DPAPI CurrentUser. SID передаётся только как псевдоним. В строгом режиме IP сравнивается с адресом, который видит сервер.");
         var local=App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+        var sessionVault=App.Services.GetRequiredService<SessionVault>();
         bool enabled=await local.GetSettingAsync("deviceTrustEnabled")=="true";
         var state=new TextBlock{Text=enabled?"Автоматический вход включён":"Автоматический вход отключён",Foreground=Brush(enabled?UiTokens.Success:UiTokens.MutedText),Margin=new Thickness(0,4,0,8)};
         body.Children.Add(state);
@@ -3987,14 +3988,14 @@ try {
                 if(!item.Revoked)body.Children.Add(Button("Отозвать устройство",async()=>
                 {
                     var password=await PromptPasswordAsync("Введите пароль для отзыва доверия");if(password is null)return;
-                    try{await account.RevokeTrustedDeviceAsync(item.DeviceId,password);if((await deviceTrustVault.LoadAsync())?.DeviceId==item.DeviceId){deviceTrustVault.Delete();await local.SetSettingAsync("deviceTrustEnabled","false");}page="Настройки";RenderPage();status.Text="Доверие устройства отозвано.";}
+                    try{await account.RevokeTrustedDeviceAsync(item.DeviceId,password);if((await deviceTrustVault.LoadAsync())?.DeviceId==item.DeviceId){deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync("deviceTrustEnabled","false");}page="Настройки";RenderPage();status.Text="Доверие устройства отозвано.";}
                     catch(Exception ex){status.Text="Отзыв не выполнен: "+Explain(ex);}
                 }));
             }
             if(devices.Any(x=>!x.Revoked))body.Children.Add(Button("Отозвать все доверенные устройства",async()=>
             {
                 var password=await PromptPasswordAsync("Введите пароль, чтобы отозвать доверие всех устройств");if(password is null)return;
-                try{await account.RevokeAllTrustedDevicesAsync(password);deviceTrustVault.Delete();await local.SetSettingAsync("deviceTrustEnabled","false");page="Настройки";RenderPage();status.Text="Доверие всех устройств отозвано.";}
+                try{await account.RevokeAllTrustedDevicesAsync(password);deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync("deviceTrustEnabled","false");page="Настройки";RenderPage();status.Text="Доверие всех устройств отозвано.";}
                 catch(Exception ex){status.Text="Массовый отзыв не выполнен: "+Explain(ex);}
             }));
         }

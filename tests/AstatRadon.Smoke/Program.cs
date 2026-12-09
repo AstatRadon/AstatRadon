@@ -635,6 +635,10 @@ Check(mainWindowSource.Contains("ui:navigation-collapsed", StringComparison.Ordi
       mainWindowSource.Contains("NavigationGlyph", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (shellRail is not null) shellRail.Visibility", StringComparison.Ordinal),
     "Desktop navigation scrolls, collapses persistently, exposes accessible names, and retains role-gated items");
+Check(mainWindowSource.Contains("await sessionVault.SaveAsync(null)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await account.RevokeTrustedDeviceAsync(item.DeviceId,password);if((await deviceTrustVault.LoadAsync())?.DeviceId==item.DeviceId){deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync(\"deviceTrustEnabled\",\"false\");}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await account.RevokeAllTrustedDevicesAsync(password);deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync(\"deviceTrustEnabled\",\"false\");", StringComparison.Ordinal),
+    "Revoking Device Trust also clears any persisted refresh session before password sign-in is required");
 Check(mainWindowSource.Contains("UseSystemFocusVisuals = true", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(b, text)", StringComparison.Ordinal),
     "Common Desktop buttons keep the native keyboard focus indicator and expose their Russian labels to assistive technology");
