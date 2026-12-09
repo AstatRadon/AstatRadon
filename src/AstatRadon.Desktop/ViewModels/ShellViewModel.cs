@@ -175,6 +175,12 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		private set => SetProperty(ref canModerateCommunity, value);
 	}
 	private bool canManageUsers;
+	private AccountCapabilities? serverCapabilities;
+	public AccountCapabilities? ServerCapabilities
+	{
+		get => serverCapabilities;
+		private set => SetProperty(ref serverCapabilities, value);
+	}
 	public bool CanManageUsers
 	{
 		get => canManageUsers;
@@ -1950,6 +1956,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	{
 		ProfileResponse p = await account.ProfileAsync();
 		var capabilities = p.Capabilities;
+		ServerCapabilities = capabilities;
 		IsOwner = capabilities?.IsOwner == true;
 		CanModerateCommunity = capabilities?.CanModerateCommunity == true;
 		CanManageUsers = capabilities?.CanManageUsers == true;
@@ -2016,6 +2023,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	}
 	private void ClearAuthenticatedUiState(string profileMessage)
 	{
+		ServerCapabilities = null;
 		CanManageRoles = false;
 		CanManageProfessionalStatuses = false;
 		CanManageSupport = false;

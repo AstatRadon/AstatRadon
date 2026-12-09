@@ -4851,24 +4851,15 @@ try {
         shellContext.Visibility = showContext ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static bool IsAdminNavigationItem(string item) => item is "Admin Overview" or "Users" or "Roles & Permissions" or "Professional Statuses" or "Moderation" or "Audit Logs" or "Platform Admin";
+    private static bool IsAdminNavigationItem(string item) => AdminNavigationPolicy.IsAdministrativeItem(item);
 
     private void UpdateAdminNavigationVisibility()
     {
         if (shellRail is null) return;
         foreach (var button in shellRail.Children.OfType<Button>().Where(button => button.Tag is string tag && IsAdminNavigationItem(tag)))
         {
-            var allowed = vm.HasProfileAccount && ((button.Tag as string) switch
-            {
-                "Admin Overview" => vm.CanModerateCommunity,
-                "Users" => vm.CanManageUsers,
-                "Roles & Permissions" => vm.CanManageRoles,
-                "Professional Statuses" => vm.CanManageProfessionalStatuses,
-                "Moderation" => vm.CanModerateCommunity,
-                "Audit Logs" => vm.CanViewAuditLogs,
-                "Platform Admin" => vm.IsOwner,
-                _ => false
-            });
+            var allowed = button.Tag is string item &&
+                AdminNavigationPolicy.CanAccess(item, vm.HasProfileAccount, vm.ServerCapabilities);
             button.Visibility = allowed ? Visibility.Visible : Visibility.Collapsed;
         }
         var hasVisibleAdminPage = shellRail.Children.OfType<Button>().Any(button => button.Tag is string tag && IsAdminNavigationItem(tag) && button.Visibility == Visibility.Visible);

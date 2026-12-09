@@ -205,3 +205,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 - Signed into the current Desktop candidate with the user-provided test account. The Gateway reached the authenticated dashboard, loaded server-backed profile data, and showed the account role as Administrator. Opened the account menu, signed out, and verified the app returned to its login screen.
 - No settings or user data were changed. This validates the authenticated path for this account, but it does not count as non-admin authorization/UI acceptance; that gate remains open.
+
+## Desktop admin-navigation policy · 2026-12-09
+
+- Centralized Desktop administrative navigation visibility around server-computed `AccountCapabilities`; each admin page maps to its specific grant, no profile/capabilities fail closed, and logout clears the capability snapshot.
+- Added direct policy regression coverage for all seven admin pages, guest/missing-capability states, unrelated grants, and unknown routes. Full Release solution build passed with 0 warnings/errors; Desktop Smoke passed 107 checks.
+- Refreshed and cross-verified local candidates: Desktop `artifacts/AstatRadon-0.5.0-admin-nav-20261209r1-win-x64.zip` (149,552,996 bytes; SHA-256 `50C5E6DF88D0C8BA7DD20A9223229F8F4362D77DBF85934B830EAB4C019B5AD6`); Website `artifacts/candidates/admin-nav-20261209r1/AstatRadon-Website-0.5.0-admin-nav-20261209r1-candidate.zip` (148,866,299 bytes; SHA-256 `0E74C98C393129DA79BCED9D31BE112F6EFBA5A9A090855B237A365416BF157A`); server preparation `artifacts/AstatRadon-Server-Release-0.5.0-admin-nav-20261209r1-preparation.zip` (158,878,097 bytes; SHA-256 `9728ADF6E7890E62379FAE3A83FA00B294A329AD2474C63362A7BD1FE8EC95D0`). Cross-bundle verification passed (821 Desktop entries, 12 exact Website chunks, 69 API files, 74 Website files; no secrets/PDBs).
+- This candidate is not deployed. The Website source did not change; its candidate package only carries the matching Desktop archive. Non-admin visual acceptance and the existing hardware/recovery/final-owner gates remain open.

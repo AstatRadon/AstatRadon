@@ -1684,3 +1684,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - The user-provided test account signed into the current Desktop candidate. Gateway transitioned to the authenticated dashboard and displayed server-backed identity and Administrator role data.
 - Signed out through the account menu and verified return to the login screen. No settings or user data were changed.
 - This confirms the Desktop sign-in/sign-out flow for an Administrator account. Non-admin role gating, signed-in keyboard/accessibility/DPI review, and final acceptance remain outstanding.
+
+## Desktop admin-navigation policy · 2026-12-09
+
+- Centralized the Desktop admin navigation rules on the server-computed `AccountCapabilities` model. Each admin route uses its specific capability; absent profile/capabilities and unknown routes are denied. Logout clears the capability snapshot.
+- Desktop Smoke directly exercises all seven admin navigation grants plus guest, missing-grant, unrelated-grant, and unknown-route cases. Full Release solution build passed with zero warnings/errors; Desktop Smoke passed 107 checks.
+- Refreshed local Desktop, Website, and server-preparation candidates. `Test-ReleaseBundle.ps1` passed with 821 Desktop entries, exact 12-part Website reconstruction, 69 API files, and 74 Website files; no secrets or PDBs. Exact archive hashes are recorded in `DEVELOPMENT_GOAL.md` and `PRODUCTION_RELEASE_0.5.0.md`.
+- No production deployment occurred. Website source did not change; live release catalog and Website package remain unchanged pending remaining acceptance gates.

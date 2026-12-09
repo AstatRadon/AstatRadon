@@ -27,6 +27,28 @@ Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920)
       WindowSizePolicy.ResolvePixelSize(1440, 920, double.NaN, 0, 0) == (1440, 920),
     "Desktop startup window size respects logical DPI dimensions and active display work-area bounds");
 
+var noAdminCapabilities = new AccountCapabilities(false, false, false, false, false, false, false, false, false);
+var moderatorCapabilities = noAdminCapabilities with { CanModerateCommunity = true };
+var usersCapabilities = noAdminCapabilities with { CanManageUsers = true };
+var rolesCapabilities = noAdminCapabilities with { CanManageRoles = true };
+var auditCapabilities = noAdminCapabilities with { CanViewAuditLogs = true };
+var statusesCapabilities = noAdminCapabilities with { CanManageProfessionalStatuses = true };
+var ownerCapabilities = noAdminCapabilities with { IsOwner = true };
+Check(AdminNavigationPolicy.CanAccess("Admin Overview", true, moderatorCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Moderation", true, moderatorCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Users", true, usersCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Roles & Permissions", true, rolesCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Professional Statuses", true, statusesCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Audit Logs", true, auditCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Platform Admin", true, ownerCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Users", false, usersCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Users", true, null) &&
+      !AdminNavigationPolicy.CanAccess("Users", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Unknown", true, ownerCapabilities) &&
+      AdminNavigationPolicy.IsAdministrativeItem("Audit Logs") &&
+      !AdminNavigationPolicy.IsAdministrativeItem("Arsenal"),
+    "Desktop admin navigation maps each page to its exact server capability and fails closed for guests, missing grants, and unknown routes");
+
 Check(ToolPackageStore.IsPublicAddress(IPAddress.Parse("8.8.8.8")) &&
       ToolPackageStore.IsPublicAddress(IPAddress.Parse("2606:4700:4700::1111")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Loopback) &&
@@ -62,7 +84,8 @@ Check(unauthorizedSessionHandlers.Count >= 2 &&
       clearStateBody.Contains("ProfileAccountId = null", StringComparison.Ordinal) &&
       clearStateBody.Contains("AdminUsers.Clear()", StringComparison.Ordinal) &&
       clearStateBody.Contains("ModerationWarnings.Clear()", StringComparison.Ordinal) &&
-      clearStateBody.Contains("Sessions.Clear()", StringComparison.Ordinal),
+      clearStateBody.Contains("Sessions.Clear()", StringComparison.Ordinal) &&
+      clearStateBody.Contains("ServerCapabilities = null", StringComparison.Ordinal),
     "Expired or revoked Desktop sessions clear cached identity, permissions, and administrative data");
 
 var progressionMainWindowSource = File.ReadAllText(Path.GetFullPath(

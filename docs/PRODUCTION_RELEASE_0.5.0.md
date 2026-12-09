@@ -758,6 +758,15 @@ Full release acceptance remains gated.
 - The provided test account signed into the current Desktop candidate and loaded the authenticated dashboard with server-backed identity/Administrator role data. Account-menu sign-out returned to the login screen.
 - No settings or user data were modified. This does not satisfy non-admin UI/authz, hardware-backed Device Trust, MFA-key recovery, accessibility/DPI, or final-owner gates.
 
+## Desktop admin-navigation policy · 2026-12-09
+
+- Desktop administrative navigation now delegates to a fail-closed policy that maps each route to its server-computed capability. Logout clears the capability snapshot. Direct policy coverage includes all seven admin routes, guests, absent grants, unrelated grants, and unknown route names.
+- Full Release solution build passed with 0 warnings/errors; Desktop Smoke passed 107 checks.
+- Desktop candidate: `artifacts/AstatRadon-0.5.0-admin-nav-20261209r1-win-x64.zip` · 149,552,996 bytes · SHA-256 `50C5E6DF88D0C8BA7DD20A9223229F8F4362D77DBF85934B830EAB4C019B5AD6`.
+- Matching Website candidate: `artifacts/candidates/admin-nav-20261209r1/AstatRadon-Website-0.5.0-admin-nav-20261209r1-candidate.zip` · 148,866,299 bytes · SHA-256 `0E74C98C393129DA79BCED9D31BE112F6EFBA5A9A090855B237A365416BF157A`.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-admin-nav-20261209r1-preparation.zip` · 158,878,097 bytes · SHA-256 `9728ADF6E7890E62379FAE3A83FA00B294A329AD2474C63362A7BD1FE8EC95D0`. API DLL SHA-256 remains `C9E6090C35E84B2F58533A636CD7EE2967139D622B1DD4829058E493D7C715D3`.
+- Cross-bundle verification passed: 821 Desktop entries, 12 Website chunks reconstructing the exact Desktop archive, 69 API files, 74 Website files; no secrets/PDBs. Local candidates only; Website source, public catalog/package, API, database, and production services were not changed.
+
 ## Live service and dependency recheck · 2026-12-09
 
 - Public HTTPS checks now return HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, and `/api/releases`; this supersedes the earlier same-day 502 observation. No production service or data was changed during this check.
