@@ -443,7 +443,7 @@ internal static class ServerChecks
         {
             builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory))
                 .UseSetting("ConnectionStrings:Accounts", "")
-                .UseSetting("AuthenticationRateLimit:RequestsPerMinute", "2")
+                .UseSetting("AuthenticationRateLimit:RequestsPerMinute", "3")
                 .ConfigureTestServices(services => services.AddHttpClient("NvdIntel")
                     .ConfigurePrimaryHttpMessageHandler(() => nvdHandler));
         });
@@ -460,7 +460,7 @@ internal static class ServerChecks
             throw new InvalidOperationException($"Health returned {health.StatusCode}");
         Console.WriteLine("PASS health returns 503 without database");
 
-        foreach (var mfaPath in new[] { "/account/mfa/confirm", "/ACCOUNT/MFA/CONFIRM/" })
+        foreach (var mfaPath in new[] { "/account/mfa/confirm", "/ACCOUNT/MFA/CONFIRM/", "/account/mfa/%63onfirm" })
         {
             using var allowedMfaAttempt = await http.PostAsync(mfaPath,
                 new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
@@ -471,7 +471,7 @@ internal static class ServerChecks
                    new StringContent("{}", System.Text.Encoding.UTF8, "application/json")))
             if (throttledMfaAttempt.StatusCode != HttpStatusCode.TooManyRequests)
                 throw new InvalidOperationException($"MFA endpoint did not enforce the configured limit across route variants: {throttledMfaAttempt.StatusCode}");
-        Console.WriteLine("PASS MFA endpoint rate limit is enforced across mixed-case and trailing-slash route variants");
+        Console.WriteLine("PASS MFA endpoint rate limit is enforced across encoded, mixed-case, and trailing-slash route variants");
 
         var failedDatabaseProbe = await DatabaseReadiness.IsReadyAsync(_ => throw new Npgsql.NpgsqlException("Simulated unavailable PostgreSQL"), CancellationToken.None);
         if (failedDatabaseProbe) throw new InvalidOperationException("Database readiness accepted a failed PostgreSQL probe");

@@ -679,7 +679,7 @@ Full release acceptance remains gated.
 
 ## MFA endpoint throttling candidate r2 · 2026-12-09
 
-- Normalized case and trailing slashes before authentication route matching and limiter partitioning. Regression coverage confirms route variants share the same 10/minute source-IP and endpoint bucket.
+- Normalized case and trailing slashes before authentication route matching and limiter partitioning. Regression coverage confirms percent-encoded, mixed-case, and trailing-slash route variants share the same source-IP and endpoint bucket.
 - Server prep `artifacts/AstatRadon-Server-Release-0.5.0-mfa-throttle-20261209r2-preparation.zip` · 158,932,278 bytes · SHA-256 `BC381DDFB7F483C1F9EC58212D28AC37FEA65210086899CB1253EB0D8C5D4ACA`; API DLL SHA-256 `9A9E659000F45B0C01B148F1ABC1CF2AA8B9E99B1A6758FEF79AB9448E2B507A`. Cross-bundle verification passed against Desktop dns-pinned r1 and Website dns-pinned r2. Not deployed; production API restart remains gated by VPS memory.
 
 ## Nexus brand Website publication · 2026-12-09

@@ -19,6 +19,6 @@ A current portable Windows x64 package and its verified SHA-256 are listed on th
 ## 0.5.0 — Security and release candidate updates · 2026-12-09
 
 - MFA enrollment, confirmation, and disable endpoints now use the stricter authentication request limit. ServerChecks verifies the configured routes and exercises an actual HTTP 429 response in the test host.
-- Authentication rate-limit paths are normalized so mixed-case and trailing-slash variants share the same source-IP bucket.
+- Authentication rate-limit paths are normalized so percent-encoded, mixed-case, and trailing-slash variants share the same source-IP bucket.
 - Prepared a verified paired server candidate against the current Desktop dns-pinned r1 and Website dns-pinned r2 artifacts. The latest server preparation ZIP SHA-256 is `BC381DDFB7F483C1F9EC58212D28AC37FEA65210086899CB1253EB0D8C5D4ACA`.
 - This candidate has not been deployed to the production API. Production publishing remains gated by VPS memory recovery and the outstanding 0.5.0 acceptance checks.
