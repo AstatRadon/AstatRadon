@@ -531,3 +531,9 @@ API можно остановить командой `systemctl disable --now as
 - API release r2 is active at /opt/astatradon/releases/api-0.5.0-cve-latest-20261209r2; rollback link /opt/astatradon/current.rollback-cve-latest-20261209r2 points to r1. Root-only state record is /opt/astatradon/backups/api-cve-latest-20261209r2/.
 - API DLL SHA-256 64A72C9BCEC710F747DE18F2D538420D0E0DF3333D032E40FC2301CD453AAD02; service health is ready. Live /intel/cve remains newest-first; the Website manifest SHA-256 remains DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669.
 - The API now uses returned array length if upstream omits totalResults. ServerChecks and the API Release build passed with 0 warnings/errors. Refreshed candidate bundle verification passed. Static Website files, account data, database schema, Nginx config, and public package catalog were unchanged.
+
+## NVD count validation · 2026-12-09
+
+- Published API release `/opt/astatradon/releases/api-0.5.0-cve-count-robustness-20261209r1`; rollback link `/opt/astatradon/current.rollback-cve-count-robustness-20261209r1` targets `/opt/astatradon/releases/api-0.5.0-cve-latest-20261209r2`. Root-only snapshot: `/opt/astatradon/backups/api-cve-count-robustness-20261209r1/`.
+- The release manifest validated every staged file and rejected PDBs/secrets. Linux apphost execute permission was restored after the first health probe reported 502; API service then became active and health returned `ready` with DLL SHA-256 `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`.
+- HTTPS homepage and `/intelligence/` returned 200; `/intel/cve` returned 12 newest-first records. Static Website root, release manifest/package, database, Nginx config, and account data were unchanged.
