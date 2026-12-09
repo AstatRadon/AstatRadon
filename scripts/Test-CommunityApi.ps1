@@ -861,8 +861,22 @@ $probe$;
     $installationId=[guid]::NewGuid().ToString('N')
     $badSignature=Invoke-WebRequest ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId=$trustChallenge.challengeId;password=$fixturePassword;publicKeySpki=$spki;signature=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(64));name='Forged';operatingSystem='Windows test';appVersion='0.5.0';installationId=$installationId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $badSignature 401 'Invalid device proof rejected'
-    $enrolled=Invoke-RestMethod ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId=$trustChallenge.challengeId;password=$fixturePassword;publicKeySpki=$spki;signature=$signature;name='Integration device';operatingSystem='Windows test';appVersion='0.5.0';strictIp=$false;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
-    if(!$enrolled.deviceId){throw 'Signed trusted device enrollment returned no device ID.'};Write-Output 'PASS password re-authenticated P-256 device enrollment'
+    $enrollBody=@{challengeId=$trustChallenge.challengeId;password=$fixturePassword;publicKeySpki=$spki;signature=$signature;name='Integration device';operatingSystem='Windows test';appVersion='0.5.0';strictIp=$false;sidPseudonym=$sidPseudonym;installationId=$installationId}
+    $missingEnrollFactor=Invoke-WebRequest ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body ($enrollBody|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $missingEnrollFactor 401 'MFA-protected trusted-device enrollment requires a fresh second factor'
+    if(($missingEnrollFactor.Content|ConvertFrom-Json).code -ne 'totp_required'){throw 'Trusted-device enrollment did not identify its missing MFA factor.'}
+    $invalidEnrollFactor=Invoke-WebRequest ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (($enrollBody+@{totpCode='00000000'})|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $invalidEnrollFactor 401 'Invalid MFA proof rejects trusted-device enrollment'
+    $replayedEnrollFactor=Invoke-WebRequest ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (($enrollBody+@{totpCode=$freshCode})|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $replayedEnrollFactor 401 'Previously consumed TOTP step cannot enroll a trusted device'
+    $mfaBeforeTrustEnrollment=Invoke-RestMethod ($base+'account/mfa/status') -SkipCertificateCheck -Headers $headers
+    if($mfaBeforeTrustEnrollment.recoveryCodesRemaining -ne 9){throw 'Rejected trusted-device enrollment attempts consumed an MFA recovery code.'}
+    $enrollBody.totpCode=$mfaConfirm.recoveryCodes[1]
+    $enrolled=Invoke-RestMethod ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body ($enrollBody|ConvertTo-Json -Compress)
+    if(!$enrolled.deviceId){throw 'Signed trusted-device enrollment returned no device ID.'}
+    $mfaAfterTrustEnrollment=Invoke-RestMethod ($base+'account/mfa/status') -SkipCertificateCheck -Headers $headers
+    if($mfaAfterTrustEnrollment.recoveryCodesRemaining -ne 8){throw 'Successful trusted-device enrollment did not consume exactly one recovery code.'}
+    Write-Output 'PASS trusted-device enrollment requires password plus fresh MFA; rejected proofs preserve factors and success consumes one recovery code'
     $trustedDevices=Invoke-RestMethod ($base+'account/device-trust') -SkipCertificateCheck -Headers $headers
     if(@($trustedDevices|Where-Object {$_.deviceId -eq $enrolled.deviceId -and $_.name -eq 'Integration device' -and !$_.strictIp -and !$_.revoked}).Count -ne 1){throw 'Trusted device is missing or leaked private material.'};Write-Output 'PASS trusted device inventory excludes key material'
     $changedSid=Invoke-WebRequest ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$enrolled.deviceId;trustToken=$enrolled.trustToken;sidPseudonym='A'.PadRight(43,'A');installationId=$installationId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
@@ -873,7 +887,7 @@ $probe$;
     $loginNonceText=$loginChallenge.challenge.Replace('-','+').Replace('_','/');switch($loginNonceText.Length%4){2{$loginNonceText+='=='}3{$loginNonceText+='='}}
     $loginNonce=[Convert]::FromBase64String($loginNonceText);$canonical=([guid]$loginChallenge.challengeId).ToString('N')+':'+$loginChallenge.challenge
     $loginSignature=[Convert]::ToBase64String($keyPair.SignData([Text.Encoding]::UTF8.GetBytes($canonical),[Security.Cryptography.HashAlgorithmName]::SHA256))
-    $autoTotp=$mfaConfirm.recoveryCodes[1]
+    $autoTotp=$mfaConfirm.recoveryCodes[7]
     $missingDeviceFactor=Invoke-WebRequest ($base+'auth/device/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{challengeId=$loginChallenge.challengeId;deviceId=$enrolled.deviceId;trustToken=$enrolled.trustToken;signature=$loginSignature;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $missingDeviceFactor 401 'Trusted login requires fresh MFA proof'
     if(($missingDeviceFactor.Content|ConvertFrom-Json).code -ne 'totp_required'){throw 'Trusted login did not report the fresh MFA requirement.'}
@@ -910,7 +924,7 @@ $probe$;
     $strictNonceText=$strictChallenge.challenge.Replace('-','+').Replace('_','/');switch($strictNonceText.Length%4){2{$strictNonceText+='=='}3{$strictNonceText+='='}}
     $strictKey=New-Object Security.Cryptography.ECDsaCng; $strictKey.KeySize=256
     $strictProof=[Convert]::ToBase64String($strictKey.SignData([Convert]::FromBase64String($strictNonceText),[Security.Cryptography.HashAlgorithmName]::SHA256))
-    $strictDevice=Invoke-RestMethod ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId=$strictChallenge.challengeId;password=$fixturePassword;publicKeySpki=[Convert]::ToBase64String($strictKey.ExportSubjectPublicKeyInfo());signature=$strictProof;name='Strict IP test';operatingSystem='Windows test';appVersion='0.5.0';strictIp=$true;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
+    $strictDevice=Invoke-RestMethod ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId=$strictChallenge.challengeId;password=$fixturePassword;totpCode=$mfaConfirm.recoveryCodes[6];publicKeySpki=[Convert]::ToBase64String($strictKey.ExportSubjectPublicKeyInfo());signature=$strictProof;name='Strict IP test';operatingSystem='Windows test';appVersion='0.5.0';strictIp=$true;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
     Invoke-Sql "UPDATE astatradon.trusted_devices SET bound_ip='192.0.2.1' WHERE id='$($strictDevice.deviceId)'"
     $strictIpDenied=Invoke-WebRequest ($base+'auth/device/challenge') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body (@{deviceId=$strictDevice.deviceId;trustToken=$strictDevice.trustToken;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $strictIpDenied 401 'Strict IP mode rejects a changed server-observed address'
