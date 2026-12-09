@@ -28,15 +28,23 @@ Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920)
     "Desktop startup window size respects logical DPI dimensions and active display work-area bounds");
 
 Check(ToolPackageStore.IsPublicAddress(IPAddress.Parse("8.8.8.8")) &&
+      ToolPackageStore.IsPublicAddress(IPAddress.Parse("2606:4700:4700::1111")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Loopback) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("10.0.0.1")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("172.20.0.1")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("192.168.1.1")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("169.254.1.1")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("100.64.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("192.0.2.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("198.51.100.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("203.0.113.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("240.0.0.1")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("fc00::1")) &&
-      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("fe80::1")),
-    "Imported tool URL host checks reject private, local, link-local, and carrier-grade NAT addresses");
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("fe80::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("2001:db8::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("2002:7f00:1::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("3fff::1")),
+    "Imported tool URL host checks allow public IPv4/IPv6 and reject local, reserved, and documentation ranges");
 
 var desktopShellSource = File.ReadAllText(Path.GetFullPath(
     "../../../../../src/AstatRadon.Desktop/ViewModels/ShellViewModel.cs", AppContext.BaseDirectory));

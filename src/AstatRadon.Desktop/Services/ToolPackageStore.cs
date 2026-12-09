@@ -341,58 +341,41 @@ public sealed class ToolPackageStore
 		{
 			address = address.MapToIPv4();
 		}
-		if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) || address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6Multicast)
-		{
-			return false;
-		}
 		byte[] addressBytes = address.GetAddressBytes();
 		if (address.AddressFamily == AddressFamily.InterNetworkV6)
 		{
-			return (addressBytes[0] & 0xFE) != 252;
+			return IsInPrefix(addressBytes, [0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], 3) &&
+				!IsInPrefix(addressBytes, [0x20, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], 23) &&
+				!IsInPrefix(addressBytes, [0x20, 0x01, 0x0D, 0xB8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], 32) &&
+				!IsInPrefix(addressBytes, [0x20, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], 16) &&
+				!IsInPrefix(addressBytes, [0x3F, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], 20);
 		}
-		int num;
-		if (addressBytes[0] != 0 && addressBytes[0] != 10 && addressBytes[0] != 127 && addressBytes[0] < 224 && (addressBytes[0] != 169 || addressBytes[1] != 254))
+		if (address.AddressFamily != AddressFamily.InterNetwork)
+			return false;
+		ReadOnlySpan<byte> nonPublic = [
+			0, 0, 0, 0, 8, 10, 0, 0, 0, 8, 100, 64, 0, 0, 10, 127, 0, 0, 0, 8,
+			169, 254, 0, 0, 16, 172, 16, 0, 0, 12, 192, 0, 0, 0, 24, 192, 0, 2, 0, 24,
+			192, 88, 99, 0, 24, 192, 168, 0, 0, 16, 198, 18, 0, 0, 15, 198, 51, 100, 0, 24,
+			203, 0, 113, 0, 24, 224, 0, 0, 0, 4, 240, 0, 0, 0, 4
+		];
+		for (int i = 0; i < nonPublic.Length; i += 5)
 		{
-			if (addressBytes[0] == 172)
-			{
-				byte b = addressBytes[1];
-				if (b >= 16 && b <= 31)
-				{
-					goto IL_00ee;
-				}
-			}
-			if (addressBytes[0] != 192 || addressBytes[1] != 168)
-			{
-				if (addressBytes[0] == 100)
-				{
-					byte b = addressBytes[1];
-					num = ((b >= 64 && b <= 127) ? 1 : 0);
-				}
-				else
-				{
-					num = 0;
-				}
-				goto IL_00ef;
-			}
+			if (IsInPrefix(addressBytes, nonPublic.Slice(i, 4), nonPublic[i + 4]))
+				return false;
 		}
-		goto IL_00ee;
-		IL_00ee:
-		num = 1;
-		goto IL_00ef;
-		IL_00ef:
-		bool flag = (byte)num != 0;
-		if (!flag)
-		{
-			bool flag2 = addressBytes[0] == 198;
-			if (flag2)
-			{
-				byte b = addressBytes[1];
-				bool flag3 = (uint)(b - 18) <= 1u;
-				flag2 = flag3;
-			}
-			flag = flag2;
-		}
-		return !flag;
+		return true;
+	}
+
+	private static bool IsInPrefix(ReadOnlySpan<byte> address, ReadOnlySpan<byte> network, int prefixLength)
+	{
+		int fullBytes = prefixLength / 8;
+		if (!address[..fullBytes].SequenceEqual(network[..fullBytes]))
+			return false;
+		int remainingBits = prefixLength % 8;
+		if (remainingBits == 0)
+			return true;
+		int mask = 0xFF << (8 - remainingBits);
+		return (address[fullBytes] & mask) == (network[fullBytes] & mask);
 	}
 
 	private static async Task CopyLimitedAsync(Stream input, string destination, CancellationToken ct)

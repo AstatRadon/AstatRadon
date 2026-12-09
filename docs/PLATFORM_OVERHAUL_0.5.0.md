@@ -1481,6 +1481,6 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 ## Imported-tool download DNS rebinding · 2026-12-09
 
 - Closed a DNS time-of-check/time-of-use gap in imported HTTPS ZIP downloads. The connection callback now validates the resolved public IP and opens the socket to that exact IP, preventing a second DNS lookup from selecting a private address. Redirects/proxies remain disabled and TLS validation remains standard.
-- Desktop Smoke passed, including public, private, loopback, link-local, CGNAT, and IPv6 ULA address cases. `git diff --check` passed.
+- Desktop Smoke passed, including public IPv4/IPv6, private, loopback, link-local, CGNAT, reserved, documentation, IPv6 ULA, and 6to4 cases. `git diff --check` passed.
 - Full solution build and portable candidate refresh were blocked because the currently running `AstatRadon.Desktop` process (PID 9516) locks shared Release output DLLs. The app was not closed. No static Website source delta was needed for this Desktop-only fix; production Website, API, catalog, and package were not changed.
 - Rebuild the portable package and refresh its paired Website candidate after the running Desktop app closes; keep the candidate unpublished until all acceptance gates pass.
