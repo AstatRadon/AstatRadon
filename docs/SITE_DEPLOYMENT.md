@@ -508,3 +508,10 @@ API можно остановить командой `systemctl disable --now as
 
 - Replaced the static Intelligence Map HTML string with DOM node construction; public records remain rendered as text and the cache key is `20261209-safe-dom-r2`.
 - Local verification: all 27 Website suite checks and 8 Website-tool checks passed; map JavaScript syntax and `git diff --check` passed. Production publication evidence will be added after immutable-root deployment and live hash/route checks.
+
+## Intelligence map safe-DOM update · 2026-12-09
+
+- Active immutable root: `/srv/astatradon/releases/site-20261209-safe-map-dom-r1/root`; `/srv/astatradon/current.rollback-safe-map-dom-20261209` points to the exact previous root `/srv/astatradon/releases/site-20261209-alpha-channel-r1/root`.
+- Root-only pre-switch snapshot: `/srv/astatradon/backups/site-safe-map-dom-20261209r1`; its SHA-256 manifest verified the previous `intelligence/index.html` and `intelligence/map.js`. Only these two files were replaced in the hard-link clone. No API binary, PostgreSQL/account data, release catalogue, download package, Desktop build, or Nginx configuration was changed.
+- `nginx -t` passed before and after the atomic switch; Nginx/API/PostgreSQL are active. HTTPS homepage, `/intelligence/`, cache-busted `map.js?v=20261209-safe-dom-r2`, API health, API catalogue, and Website release manifest returned HTTP 200. API health is `ready`; the live JavaScript SHA-256 is `15ED988BC761B999C525FD59281E0D7460EF9BBBED9CCE1276EC7B14F74CB995`, matching the staged file. API Beta 0.5.0 and Website manifest remain at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- All 27 Website-suite checks and all 8 Website-tool checks passed; map JavaScript syntax and `git diff --check` passed. GitHub implementation checkpoint: `14f091c`.
