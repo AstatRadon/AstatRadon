@@ -1305,3 +1305,9 @@ The API role assignment lookup now requires `deleted_at IS NULL`; this prevents 
 - Named Workspace tool inputs/selectors and made their shared result area announce execution and output to assistive technology through a polite atomic status region.
 - All 34 Website/tool regressions, JavaScript syntax, and diff checks passed; Website/API-served Workspace sources match exactly. Published static site `site-20261209-tool-a11y-r1`, with pre-switch snapshot and rollback target recorded in `docs/SITE_DEPLOYMENT.md`.
 - Live routes returned HTTP 200 and API health remained `ready`. No API, database, account, release metadata, or Desktop package changes. Accessibility improvement does not close remaining hardware, independent recovery, authenticated UI, or owner-acceptance gates.
+
+## Paired candidate refresh · Workspace accessibility · 2026-12-09
+
+- Rebuilt the Website candidate from the current site and the previously verified Desktop archive. Website archive: `artifacts/AstatRadon-Website-0.5.0-tool-a11y-20261209r1-candidate.zip` · 148,863,986 bytes · SHA-256 `8AAD737A49465AA321FED22483CAAE3853CE5E9A8B00BDF6D6043EC89DE76C09`.
+- Refreshed server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-tool-a11y-20261209r1-preparation.zip` · 208,831,698 bytes · SHA-256 `59DA038643A3208312F4BAB4C9D0D8576C25E46CCFED5EF348EF4F83EF12D8F1`.
+- Bundle verifier passed: Desktop 821 entries, Website 12 chunks reconstructing the exact 149,551,225-byte Desktop candidate, and server prep 398 API plus 74 Website files; no secrets or PDBs. The API source was unchanged and reused from the previous verified preparation. This is local staging only; production release metadata and downloads remain unchanged.
