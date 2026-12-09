@@ -699,6 +699,12 @@ Check(mainWindowSource.Contains("private async Task ShowProfile(string username)
       mainWindowSource.Contains("profile.FeaturedAchievements.Contains", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetProfileAsync(username)", StringComparison.Ordinal),
     "Desktop opens compact profile cards with authorized public details and a full-profile action");
+Check(mainWindowSource.Contains("BuildIdentitySkeleton", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Загружаем профиль…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetName(loadingText, \"Загрузка профиля\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("IsCurrentIdentityRender(generation)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("body.Children.Remove(loading)", StringComparison.Ordinal),
+    "Identity shows an accessible loading state and ignores stale profile responses after navigation");
 Check(mainWindowSource.Contains("featuredControls", StringComparison.Ordinal) &&
       mainWindowSource.Contains("featuredAchievements", StringComparison.Ordinal) &&
       communityClientSource.Contains("FeaturedAchievements", StringComparison.Ordinal) &&
@@ -889,6 +895,8 @@ var guardedAsyncRoutes = new[]
 };
 Check(guardedAsyncRoutes.All(builder => builder == "BuildOverviewAsync"
         ? mainWindowSource.Contains("_ = Run(() => BuildOverviewAsync(currentGeneration));", StringComparison.Ordinal)
+        : builder == "BuildIdentityAsync"
+            ? mainWindowSource.Contains("_ = Run(() => BuildIdentityAsync(currentGeneration));", StringComparison.Ordinal)
         : mainWindowSource.Contains($"_ = Run({builder});", StringComparison.Ordinal)),
     "Async page builders route through the guarded UI error handler");
 Check(mainWindowSource.Contains("private bool IsCurrentOverviewRender(int generation)", StringComparison.Ordinal) &&

@@ -451,7 +451,7 @@ public sealed class MainWindow : Window
             case "Nexus": if (RequireAccount()) BuildNexus(); break;
             case "Forum": if (RequireAccount()) _ = Run(BuildForumAsync); break;
             case "Dispatch": if (RequireAccount()) _ = Run(BuildDispatchAsync); break;
-            case "Identity": if (RequireAccount()) _ = Run(BuildIdentityAsync); break;
+            case "Identity": if (RequireAccount()) _ = Run(() => BuildIdentityAsync(currentGeneration)); break;
             case "Arsenal": _ = Run(BuildArsenalPageAsync); break;
             case "Настройки": if (RequireAccount()) _ = Run(BuildSettingsAsync); break;
             case "Модерация": if (RequireAccount()) _ = Run(BuildModerationAsync); break;
@@ -485,6 +485,9 @@ public sealed class MainWindow : Window
 
     private bool IsCurrentOverviewRender(int generation) =>
         renderGeneration.IsCurrent(generation) && page == "Обзор";
+
+    private bool IsCurrentIdentityRender(int generation) =>
+        renderGeneration.IsCurrent(generation) && page == "Identity";
 
     private Border BuildOverviewSkeleton()
     {
@@ -2206,14 +2209,19 @@ public sealed class MainWindow : Window
         try { if (item is null) await api.CreateNewsAsync(req); else await api.UpdateNewsAsync(item.Id, req); RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); }
     }
 
-    private async Task BuildIdentityAsync()
+    private async Task BuildIdentityAsync(int generation)
     {
         var username = requestedProfile ?? (string.IsNullOrWhiteSpace(vm.UserName) ? await Prompt("Имя пользователя профиля") : vm.UserName);
         requestedProfile = null;
+        if (!IsCurrentIdentityRender(generation)) return;
         if (string.IsNullOrWhiteSpace(username)) { Card("Identity", "Для просмотра профиля укажите имя пользователя."); return; }
+        var loading = BuildIdentitySkeleton();
+        body.Children.Add(loading);
         try
         {
             var p = await api.GetProfileAsync(username);
+            if (!IsCurrentIdentityRender(generation)) return;
+            body.Children.Remove(loading);
             if (p.BannerData is { Length: < 1_500_000 } banner && banner.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(banner, UriKind.Absolute, out var bannerUri)) body.Children.Add(new Image { Source = new BitmapImage(bannerUri), Height = 150, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Stretch });
             Card(p.DisplayName ?? p.Username, $"@{p.Username}    •    {RoleCatalog.RussianName(p.Role)}    •    зарегистрирован {p.CreatedAt:yyyy-MM-dd}");
             if (p.AvatarData is { Length: < 2_000_000 } avatar && avatar.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(avatar, UriKind.Absolute, out var avatarUri)) body.Children.Add(new Image { Source = new BitmapImage(avatarUri), Width = 128, Height = 128, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left });
@@ -2258,7 +2266,32 @@ public sealed class MainWindow : Window
             }
             if (p.Level is null && (p.Achievements is null || p.Achievements.Length == 0)) Card("Уровень и достижения", "Поля скрыты владельцем профиля или пока не подтверждены сервером.");
         }
-        catch (Exception ex) { Card("Профиль не найден", Safe(ex.Message)); }
+        catch (Exception ex)
+        {
+            if (!IsCurrentIdentityRender(generation)) return;
+            body.Children.Remove(loading);
+            Card("Профиль не найден", Safe(ex.Message));
+        }
+    }
+
+    private Border BuildIdentitySkeleton()
+    {
+        var loadingText = new TextBlock
+        {
+            Text = "Загружаем профиль…",
+            Foreground = Brush(UiTokens.MutedText),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(16)
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(loadingText, "Загрузка профиля");
+        return new Border
+        {
+            Background = Brush(UiTokens.Card),
+            BorderBrush = Brush(UiTokens.CardBorder),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Child = loadingText
+        };
     }
     private async Task ShowProfile(string username)
     {

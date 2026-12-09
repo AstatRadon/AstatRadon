@@ -837,3 +837,11 @@ Full release acceptance remains gated.
 - Website: `artifacts/candidates/AstatRadon-Website-0.5.0-device-mfa-20261209r2-candidate.zip` · 148,867,334 bytes · SHA-256 `9ED60457B82E3AD7F68DAD7D0461BD614E8B304BF3F363A4D8C127FF3C029220`.
 - Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-device-mfa-20261209r2-preparation.zip` · 158,942,871 bytes · SHA-256 `890D90E5E3343EC45B54462E409A154939D2D1FEF19BE0933FCF273C8651FF2E`; API DLL SHA-256 `F9526BFE4257E1A7BFEEE0A4AA524624E01D55C31FADA13885EC2F907ACEFFF3`.
 - `Test-ReleaseBundle.ps1` passed with 821 Desktop entries, 12 Website chunks reconstructing the exact Desktop ZIP, 70 API files, 74 Website files, complete license notices, and no secrets/PDBs. The candidates remain unpublished until all external acceptance gates close.
+
+## Candidate refresh · profile loading feedback · 2026-12-09
+
+- Desktop shows an accessible loading card while Identity profile data is fetched and ignores results that return after navigation. Release build (0 warnings/errors), Desktop Smoke, ServerChecks, 27 canonical Website regressions, 8 Website-tool checks, and bundle verifier passed.
+- Desktop: `artifacts/AstatRadon-0.5.0-profile-loading-20261209r3-win-x64.zip` · 149,553,956 bytes · SHA-256 `5041730E4CE3EA61A35FDBC8A24790B0BDC17BC5F0736BBC58D64DB1165AB5D3`.
+- Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-profile-loading-20261209r3-candidate.zip` · SHA-256 `669284EFBA0C901D1490882BEA60EF45EFCB12BCB36B8F954BD119BB8FCB64B9`; its 12 chunks reconstruct the exact Desktop archive.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-profile-loading-20261209r3-preparation.zip` · SHA-256 `60144E1D987017DC7BE6CDC242E40A0AAEBBBF3A3C643D67E315FAF2AFBBCFEA`. Verifier passed for 70 API files, 74 Website files, complete notices, and no secrets/PDBs.
+- Local candidates only. Public Website/catalog, API, database, and VPS remain unchanged. The new loading state has not been visually confirmed in an authenticated candidate session; TPM, independent MFA-key recovery, non-admin/accessibility/DPI review, VPS capacity, and owner acceptance remain open.
