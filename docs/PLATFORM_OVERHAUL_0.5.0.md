@@ -1365,3 +1365,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 
 - Identified `DISPLAY2` at 1920×1080 and confirmed the tested window was positioned there. Gateway → Profile → Releases navigation worked; the user-provided test account signed in and the app returned to its signed-out Gateway state afterward. No profile, role, moderation, or release data was changed.
 - The available window was the historical `AstatRadon-Overhaul-FinalCheck` binary showing version `1.0.0`, not the current `0.5.0` candidate. Its Releases page showed the Beta package but also reported “release catalog unavailable”, while independent public HTTP checks of `/releases` and `/api/releases` returned HTTP 200 with the two current records. This is an open follow-up for the current candidate; this old-build observation is not counted as current UI acceptance.
+
+## Release and security gate recheck · 2026-12-09
+
+- Public homepage, Releases, API health, API release catalog, and download manifest all returned HTTP 200. Releases page contains the Alpha channel option. The API catalog deserializes as two `System.Text.Json` release objects; the current Beta 0.5.0 entry exactly matches the Website manifest version, channel, size (149,011,451 bytes), and SHA-256 (`DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`).
+- Current API health reports `ready`, build hash `21C35F4E05922F4DC9450455FFD0095C0A9501490434C5B6A77CB32BE25FD51E`.
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` checked all eight projects against NuGet.org and found no vulnerable packages.
+- Host reports no TPM present or ready; hardware-backed Device Trust acceptance cannot be performed on this machine. Current candidate remains staged, and production Beta metadata/downloads are unchanged.

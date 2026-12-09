@@ -595,3 +595,6 @@ Full release acceptance remains gated.
 
 
 2026-12-09 Second-display smoke note: authenticated navigation succeeded on the user's 24-inch display and the test session was signed out afterward. The available app was a historical 1.0.0 build; its Releases page showed a catalog error despite the public endpoints returning HTTP 200. Current 0.5.0 visual acceptance remains open pending re-test on the release candidate.
+
+
+2026-12-09 gate recheck: public routes all returned HTTP 200, API and download manifest remain in sync on the existing Beta 0.5.0 package, and the 8-project NuGet vulnerability audit found none. The Windows host has no TPM, so hardware Device Trust acceptance remains open. Production release metadata remains unchanged.
