@@ -1,5 +1,9 @@
 # Control Center role-gate static update r2 · 2026-12-09
 
+## Packaging format scope · 2026-12-09
+
+- The repository supports a portable Windows x64 ZIP through `scripts/Build-PortableRelease.ps1`. No MSI/MSIX, WiX, Inno Setup, or other installer project/build target is present, so an installer is not currently a supported deliverable. The portable archive is the prepared package format; do not imply that it installs or auto-updates itself.
+
 - Final active site root: `/srv/astatradon/releases/site-20261209-role-gate-r2/root`; rollback link `/srv/astatradon/current.rollback-role-gate-20261209r2` targets the prior known-good `site-20261209-safe-map-dom-r1/root`. r2 replaced the first role-gate root after review detected stale precompressed HTML variants.
 - Root-only snapshot `/srv/astatradon/backups/site-role-gate-20261209r2` protects the previous six Control Center files and passed SHA-256 checks; mode 700. Live HTML `FA815DA2E05E30C677AB4A01B22BF074726DDFD0086B1456B8BC6D09DD138932`; HTML gzip `DD3729269F47202F5270EE775AE690021548A661B8666611D38E59B907E398A0`; HTML Brotli `A4B361AC91E4900C169DE23F5C65F0A0418B705327797CB5B7248F923477CBC1`; JS `49826363A36ABB053897A5B2DC30E6425CB6B1FBEE5200A968CF4281EB1901FD`; JS gzip `727AEE4A32E77A5FD52C77BBCEDE596CCB2CF74F03BD6FE736AED668D9197B84`; JS Brotli `44EADB579B06D058549916329EE5EB5964B7666F2FAD7790260BD4F124770DBB`.
 - Negotiated gzip `/control/` decoded byte-for-byte to candidate HTML; live versioned JS matches candidate. Routes `/control/`, `/api/health`, `/api/releases`, `/download/release.json` returned HTTP 200; API is ready and Nginx/API/PostgreSQL are active. Website manifest and API catalog hashes remain `A14B51620B54C2A2C6CD8C250485292797433C803E576470C0B70BB059271CAE` and `F44B30992BB471E4EADB4F09C80BD0F8C8AFFB96DBFC8FD7DCF3EA5A38D174A6`. All 35 Website/tool checks pass; implementation and deployment evidence commits are pushed.
