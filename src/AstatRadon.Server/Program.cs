@@ -965,19 +965,25 @@ app.MapGet("/intel/kev",async(string? q,IntelResponseCache cache,IHttpClientFact
 });using var assemblyStream = File.OpenRead(typeof(Program).Assembly.Location);
 var buildHash = Convert.ToHexString(SHA256.HashData(assemblyStream));
 assemblyStream.Close();
-app.MapGet("/health", async () =>
+async Task<bool> IsDatabaseReadyAsync(CancellationToken requestToken)
 {
-    if (db is null) return Results.StatusCode(503);
-    await using var command = db.CreateCommand("SELECT count(*) FROM astatradon.accounts WHERE false");
-    await command.ExecuteScalarAsync();
+    if (db is null) return false;
+    return await DatabaseReadiness.IsReadyAsync(async ct =>
+    {
+        await using var command = db.CreateCommand("SELECT count(*) FROM astatradon.accounts WHERE false");
+        command.CommandTimeout = 3;
+        await command.ExecuteScalarAsync(ct);
+    }, requestToken);
+}
+app.MapGet("/health", async (CancellationToken ct) =>
+{
+    if (!await IsDatabaseReadyAsync(ct)) return Results.StatusCode(503);
     return Results.Ok(new { status = "ready", buildHash });
 });
-app.MapGet("/api/health", async () =>
+app.MapGet("/api/health", async (CancellationToken ct) =>
 {
-    if (db is null) return Results.StatusCode(503);
-    await using var command=db.CreateCommand("SELECT 1");
-    await command.ExecuteScalarAsync();
-    return Results.Ok(new { status="ready" });
+    if (!await IsDatabaseReadyAsync(ct)) return Results.StatusCode(503);
+    return Results.Ok(new { status = "ready" });
 });
 var smtpHealthLock = new SemaphoreSlim(1, 1);
 var smtpHealthUpdatedAt = DateTimeOffset.MinValue;

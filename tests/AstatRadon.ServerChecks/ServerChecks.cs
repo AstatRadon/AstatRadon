@@ -1,4 +1,5 @@
 using System.Net;
+using System.Diagnostics;
 using System.Text.Json;
 using AstatRadon.Core.Models;
 using AstatRadon.Infrastructure.Networking;
@@ -447,6 +448,15 @@ internal static class ServerChecks
         if (health.StatusCode != HttpStatusCode.ServiceUnavailable)
             throw new InvalidOperationException($"Health returned {health.StatusCode}");
         Console.WriteLine("PASS health returns 503 without database");
+
+        var failedDatabaseProbe = await DatabaseReadiness.IsReadyAsync(_ => throw new Npgsql.NpgsqlException("Simulated unavailable PostgreSQL"), CancellationToken.None);
+        if (failedDatabaseProbe) throw new InvalidOperationException("Database readiness accepted a failed PostgreSQL probe");
+        var healthTimeout = Stopwatch.StartNew();
+        var slowDatabaseProbe = await DatabaseReadiness.IsReadyAsync(ct => Task.Delay(Timeout.InfiniteTimeSpan, ct), CancellationToken.None);
+        healthTimeout.Stop();
+        if (slowDatabaseProbe || healthTimeout.Elapsed < TimeSpan.FromSeconds(2) || healthTimeout.Elapsed > TimeSpan.FromSeconds(4))
+            throw new InvalidOperationException($"Database readiness timeout returned {slowDatabaseProbe} after {healthTimeout.Elapsed}");
+        Console.WriteLine("PASS health database probes fail closed on PostgreSQL errors and time out within three seconds");
 
         using var reactionUnavailable = await http.PostAsync("/community/messages/1/reactions",
             new StringContent("{\"emoji\":\"👍\"}", System.Text.Encoding.UTF8, "application/json"));
