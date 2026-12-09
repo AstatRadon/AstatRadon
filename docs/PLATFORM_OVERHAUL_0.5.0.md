@@ -1277,7 +1277,7 @@ The API role assignment lookup now requires `deleted_at IS NULL`; this prevents 
 ## Desktop screen acceptance continuation · 2026-12-09
 
 - Reviewed the current signed-in Desktop Arsenal on the specified second display at 1920×1080 after maximizing the window. Tool categories, search, instrument cards, and the context panel were visible without clipping. No administrator catalogs were opened under the active privileged session.
-- Keyboard focus was reported on Arsenal search, but Tab input did not move the observed focus in this review session; keyboard traversal remains unverified. Windows DPI-scale variation and TPM-backed hardware key verification still require the appropriate test environment. This visual check does not close the Desktop acceptance gate.
+- At 1920×1080, visible keyboard focus advanced from Arsenal search to the first tool action and then its adjacent favorite button with Tab. The screenshot showed the moving focus ring, while the UI Automation tree continued reporting the old search field; assistive-technology focus synchronization and full traversal remain unverified. Windows DPI-scale variation and TPM-backed hardware key verification still require the appropriate environment. This visual check does not close the Desktop acceptance gate.
 
 - Hardware prerequisite check: Windows Get-Tpm reports TpmPresent=False on this workstation. The current device therefore cannot satisfy the TPM-backed key test; this requires a separate TPM-equipped Windows machine.
 
