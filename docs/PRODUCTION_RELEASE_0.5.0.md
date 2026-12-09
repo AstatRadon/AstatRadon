@@ -586,3 +586,6 @@ Full release acceptance remains gated.
 
 
 2026-12-09 Desktop channel-matched download checkpoint: full Release build, Desktop Smoke, and paired-bundle verification passed. Desktop download is available only when selected channel and API/Website channel-version-size-SHA metadata agree. New candidates are local staging; production metadata and downloads remain unchanged. See docs/PLATFORM_OVERHAUL_0.5.0.md.
+
+
+2026-12-09 Cross-suite acceptance checkpoint: Release solution build, Desktop Smoke, 27 Website checks, ServerChecks, isolated PostgreSQL/API integration (488 PASS; exit 0), and Mailpit registration/email/password recovery flow passed. No public release metadata changed. Remaining release gates are documented in docs/PLATFORM_OVERHAUL_0.5.0.md.

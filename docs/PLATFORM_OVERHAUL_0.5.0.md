@@ -1349,3 +1349,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Full Release build passed with 0 warnings/errors; Desktop Smoke passed; `git diff --check` passed.
 - Local paired candidates: Desktop `artifacts/AstatRadon-0.5.0-channel-download-20261209r1-win-x64.zip` · 149,551,649 bytes · SHA-256 `41B95D3C57F98056E4F22EF9D9BCBA0DD8213907F4283D48D8B1DD92D567D50B`; Website `artifacts/candidates/channel-download-20261209r1/AstatRadon-Website-0.5.0-channel-download-20261209r1-candidate.zip` · SHA-256 `D8D416E834D04CC384ABC40C6368E7C780F26D785B608752B68DB25A586E531E`; server prep `artifacts/AstatRadon-Server-Release-0.5.0-channel-download-20261209r1-preparation.zip` · 208,834,597 bytes.
 - Bundle verifier passed: 821 Desktop entries, all 12 Website chunks reconstruct the exact Desktop archive, and 398 API plus 74 Website files; no secrets/PDBs. Candidate archives are local preparation only. Public release metadata/downloads are unchanged; global acceptance gates remain open.
+
+## Cross-suite acceptance checkpoint · 2026-12-09
+
+- Full Release solution build: passed with 0 warnings and 0 errors. Desktop Smoke suite: passed. Website suite: all 27 checks passed. ServerChecks security suite: passed.
+- Isolated PostgreSQL/API integration completed with exit code 0 and 488 PASS assertions. Coverage included additive migration/data preservation, release URL validation, authorization and role hierarchy, MFA/recovery, session rotation/revocation, Device Trust enrollment and login, and authentication rate limiting. Test fixtures were removed by the harness.
+- Local email integration completed the register, email confirmation, login/logout, refresh, forgot-password, and reset-password flows against Mailpit; no production mail service or database was used.
+- Remaining acceptance gates are still open: broader authenticated visual/role review on the requested second display, TPM hardware runtime, independent production MFA-key recovery, full UI/localization audit, and final owner acceptance. No public release package was changed.
