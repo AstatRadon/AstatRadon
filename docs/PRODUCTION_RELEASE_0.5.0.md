@@ -731,3 +731,11 @@ Full release acceptance remains gated.
 
 - All 28 Website regressions, all 8 Website-tool regressions, the complete Desktop Smoke suite, and ServerChecks passed. ServerChecks was rerun sequentially after a temporary shared-build-file lock from overlapping .NET builds; the successful rerun exited cleanly.
 - Source and integration verification is current for this branch. Production API recovery, hardware TPM validation, independent MFA key recovery, full signed-in visual/accessibility review, and owner acceptance remain open. No public Website or release artifact changed in this regression-only update.
+
+## PostgreSQL pool memory bound · 2026-12-09
+
+- The API now defaults to at most 16 pooled PostgreSQL connections, keeps no minimum warm connections, prunes connections idle for 60 seconds every 15 seconds, and accepts an optional `Database:MaxPoolSize` setting clamped to 1–64. This reduces the number and idle lifetime of database workers the low-memory VPS can accumulate; it does not by itself repair the current public 502 outage.
+- ServerChecks verifies defaults, clamping, and preservation of connection credentials and application name. API Release build passed with zero warnings/errors; the complete isolated Community API/PostgreSQL/Mailpit suite passed, including the authenticated API and rate-limit cases.
+- The rate-limit integration check now submits a concurrent burst so a minute-boundary crossing cannot let sequential attempts pass across adjacent fixed windows.
+- Refreshed framework-dependent server preparation `artifacts/AstatRadon-Server-Release-0.5.0-db-pool-20261209r2-preparation.zip`: 158,901,015 bytes; SHA-256 `36E3D6C00288E6486D8F1751579E9B8C6CEF226A70B8F8FC585E46D82888BE64`. API DLL SHA-256 `25C61455F0778CDD92A7E3A6B08A8E5F5440E198242FE627EB828DC87DA3F61A`. The bundle verifier confirmed 69 API files, 74 Website files, 821 Desktop entries, all hashes, and no secret/PDB entries.
+- Not deployed; current production health and memory restrictions remain in force. The paired public Website package and Desktop archive were unchanged.

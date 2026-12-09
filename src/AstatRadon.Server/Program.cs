@@ -38,7 +38,9 @@ builder.Services.AddHttpClient("PublicDns",client=>{client.Timeout=TimeSpan.From
 builder.Services.AddHttpClient("RipeStat",client=>{client.Timeout=TimeSpan.FromSeconds(10);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);client.DefaultRequestHeaders.Accept.ParseAdd("application/json");}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
 var app = builder.Build();
 var connection = cfg.GetConnectionString("Accounts");
-await using var db = string.IsNullOrWhiteSpace(connection) ? null : NpgsqlDataSource.Create(connection);
+await using var db = string.IsNullOrWhiteSpace(connection)
+    ? null
+    : NpgsqlDataSource.Create(DatabaseConnectionPolicy.Configure(connection, cfg["Database:MaxPoolSize"]));
 static async Task<byte[]?> ReadBoundedResponseAsync(HttpContent content, int maxBytes, CancellationToken ct)
 {
     if (content.Headers.ContentLength is long length && length > maxBytes) return null;

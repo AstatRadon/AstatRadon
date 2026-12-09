@@ -1437,14 +1437,32 @@ $probe$;
     if(!$resetLogin.accessToken){throw 'Password reset did not permit a fresh password login.'}
     Write-Output 'PASS successful password reset revokes sessions and trusted devices and allows fresh login'
 
-    $authThrottleReached=$false;$authThrottleResponse=$null
-    $invalidLoginBody=@{email='rate-limit-probe@invalid.example';password='deliberately-invalid-password'}|ConvertTo-Json -Compress
-    for($attempt=0;$attempt -lt 100;$attempt++){
-        $authProbe=Invoke-WebRequest ($base+'auth/login') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body $invalidLoginBody -SkipHttpErrorCheck
-        if([int]$authProbe.StatusCode -eq 429){$authThrottleReached=$true;$authThrottleResponse=$authProbe;break}
+    $authThrottleHandler=[System.Net.Http.HttpClientHandler]::new()
+    $authThrottleHandler.ServerCertificateCustomValidationCallback=[System.Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
+    $authThrottleClient=[System.Net.Http.HttpClient]::new($authThrottleHandler)
+    $authThrottleClient.Timeout=[TimeSpan]::FromSeconds(30)
+    $authThrottleRequests=[System.Collections.Generic.List[System.Net.Http.HttpRequestMessage]]::new()
+    $authThrottleTasks=[System.Collections.Generic.List[System.Threading.Tasks.Task[System.Net.Http.HttpResponseMessage]]]::new()
+    $authThrottleResponses=@()
+    try {
+        $invalidLoginBody=@{email='rate-limit-probe@invalid.example';password='deliberately-invalid-password'}|ConvertTo-Json -Compress
+        for($attempt=0;$attempt -lt 128;$attempt++){
+            $authProbe=[System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post,($base+'auth/login'))
+            $authProbe.Content=[System.Net.Http.StringContent]::new($invalidLoginBody,[Text.Encoding]::UTF8,'application/json')
+            $authThrottleRequests.Add($authProbe)
+            $authThrottleTasks.Add($authThrottleClient.SendAsync($authProbe))
+        }
+        $authThrottleResponses=[System.Threading.Tasks.Task]::WhenAll($authThrottleTasks.ToArray()).GetAwaiter().GetResult()
+        $authThrottleResponse=@($authThrottleResponses|Where-Object StatusCode -eq ([System.Net.HttpStatusCode]::TooManyRequests)|Select-Object -First 1)
+        if(!$authThrottleResponse.Count){throw 'Authentication endpoint did not enforce its per-IP request limit.'}
+        $retryAfter=@($authThrottleResponse[0].Headers.GetValues('Retry-After'))[0]
+        if([string]$retryAfter -ne '60'){throw 'Authentication rate limit did not return Retry-After: 60.'}
     }
-    if(!$authThrottleReached){throw 'Authentication endpoint did not enforce its per-IP request limit.'}
-    if([string]$authThrottleResponse.Headers['Retry-After'] -ne '60'){throw 'Authentication rate limit did not return Retry-After: 60.'}
+    finally {
+        foreach($response in $authThrottleResponses){$response.Dispose()}
+        foreach($request in $authThrottleRequests){$request.Dispose()}
+        $authThrottleClient.Dispose()
+    }
     Write-Output 'PASS authentication endpoint per-IP rate limit and Retry-After header'
 }
 finally {

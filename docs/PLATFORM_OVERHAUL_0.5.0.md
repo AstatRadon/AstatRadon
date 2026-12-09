@@ -1630,3 +1630,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 
 - All 28 canonical Website tests and all 8 Website-tool tests passed. The full Desktop Smoke suite passed, and ServerChecks passed on a sequential rerun after an overlapping build briefly locked a shared output file.
 - These checks cover source-level regressions but do not replace the open hardware TPM, independent production MFA-key recovery, signed-in accessibility/DPI review, or final owner acceptance gates. No Website deployment or production release was made.
+
+## PostgreSQL pool memory bound · 2026-12-09
+
+- Replaced Npgsql's default pool capacity of 100 with an explicit default cap of 16, zero minimum connections, 60-second idle lifetime, and 15-second pruning interval. `Database:MaxPoolSize` can raise or lower the cap within 1–64; the rest of the configured connection string is retained. The bound is process-local, so each API instance has its own cap.
+- ServerChecks, the API Release build, and the complete isolated Community API/PostgreSQL integration suite passed. The integration harness's auth throttling check now sends a concurrent burst to remain reliable across fixed-window boundaries.
+- Built and verified paired server-preparation candidate `artifacts/AstatRadon-Server-Release-0.5.0-db-pool-20261209r2-preparation.zip` (158,901,015 bytes; SHA-256 `36E3D6C00288E6486D8F1751579E9B8C6CEF226A70B8F8FC585E46D82888BE64`; API DLL SHA-256 `25C61455F0778CDD92A7E3A6B08A8E5F5440E198242FE627EB828DC87DA3F61A`). Bundle verification passed for all 69 API and 74 Website files and 821 Desktop archive entries, with no secrets or PDBs.
+- This is a candidate-side resource safeguard, not a diagnosis or fix of the current production outage. No production service or database was changed. VPS memory recovery and live API health checks are still required before deployment.

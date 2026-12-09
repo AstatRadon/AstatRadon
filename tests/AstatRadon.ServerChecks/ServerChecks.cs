@@ -46,6 +46,21 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"NVD result count parsing mismatch for {json}.");
         }
         Console.WriteLine("PASS NVD CVE window selects the newest bounded results and validates pagination bounds");
+        var databaseDefaults = new Npgsql.NpgsqlConnectionStringBuilder(DatabaseConnectionPolicy.Configure(
+            "Host=127.0.0.1;Port=55432;Database=astat_test;Username=test;Password=secret;Application Name=AstatRadon.Tests",
+            null));
+        if (databaseDefaults.MinPoolSize != 0 || databaseDefaults.MaxPoolSize != DatabaseConnectionPolicy.DefaultMaxPoolSize ||
+            databaseDefaults.ConnectionIdleLifetime != DatabaseConnectionPolicy.IdleConnectionLifetimeSeconds ||
+            databaseDefaults.ConnectionPruningInterval != DatabaseConnectionPolicy.ConnectionPruningIntervalSeconds ||
+            databaseDefaults.ApplicationName != "AstatRadon.Tests" || databaseDefaults.Password != "secret")
+            throw new InvalidOperationException("PostgreSQL connection policy must preserve supplied credentials while bounding idle and concurrent pooled connections.");
+        var raisedDatabaseLimit = new Npgsql.NpgsqlConnectionStringBuilder(DatabaseConnectionPolicy.Configure(
+            "Host=127.0.0.1;Database=astat_test;Username=test;Password=secret", "120"));
+        var minimumDatabaseLimit = new Npgsql.NpgsqlConnectionStringBuilder(DatabaseConnectionPolicy.Configure(
+            "Host=127.0.0.1;Database=astat_test;Username=test;Password=secret", "0"));
+        if (raisedDatabaseLimit.MaxPoolSize != DatabaseConnectionPolicy.MaximumConfiguredPoolSize || minimumDatabaseLimit.MaxPoolSize != 1)
+            throw new InvalidOperationException("PostgreSQL pool size configuration must remain within safe bounds.");
+        Console.WriteLine("PASS PostgreSQL pool defaults bound concurrent connections, prune idle connections, and clamp configured limits");
         var serverSource = Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory);
         var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
         var programSource = File.ReadAllText(Path.Combine(serverSource, "Program.cs"));
