@@ -1577,3 +1577,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 
 - Ran `dotnet list AstatRadon.sln package --vulnerable --include-transitive` against `https://api.nuget.org/v3/index.json`. All eight solution projects reported no vulnerable packages in the current advisory data.
 - The repository contains no npm `package.json` or package lockfile; Website JavaScript has no separate npm dependency tree. This verifies the NuGet dependency inventory at this point in time and does not replace future update checks or OS/runtime patching.
+
+## MFA rate-limit path normalization · 2026-12-09
+
+- Regression review found ASP.NET route matching accepts case and trailing-slash variants while the limiter partition used the raw path string. That allowed equivalent route spellings to consume separate per-IP limits or skip the authentication limiter.
+- Normalize rate-limited paths to lowercase and remove trailing slashes before both auth-path selection and partition-key generation. ServerChecks now sends canonical and mixed-case/trailing-slash requests through one test host; the first two reach the protected endpoint, and the next receives HTTP 429. ServerChecks passed; API Release build passed with zero warnings/errors.
+- Rebuilt and verified the paired candidate: `artifacts/AstatRadon-Server-Release-0.5.0-mfa-throttle-20261209r2-preparation.zip` · 158,932,278 bytes · SHA-256 `BC381DDFB7F483C1F9EC58212D28AC37FEA65210086899CB1253EB0D8C5D4ACA`; API DLL SHA-256 `9A9E659000F45B0C01B148F1ABC1CF2AA8B9E99B1A6758FEF79AB9448E2B507A`. Cross-bundle verifier passed. Production API was not deployed while memory remains critically low; static Website source was unchanged.

@@ -105,6 +105,7 @@ if (db is not null)
 }
 ownerAccountId ??= configuredOwnerId;
 var hasher = new PasswordHasher<string>();
+string NormalizeRateLimitPath(string? path) => (path ?? "").TrimEnd('/').ToLowerInvariant();
 using var throttle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
     RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "local",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimit:RequestsPerMinute", 30), Window = TimeSpan.FromMinutes(1) }));
@@ -116,7 +117,7 @@ var authenticationThrottlePaths = new HashSet<string>(StringComparer.OrdinalIgno
 };
 using var authenticationThrottle = PartitionedRateLimiter.Create<HttpContext,string>(ctx =>
     RateLimitPartition.GetFixedWindowLimiter(
-        $"{ctx.Connection.RemoteIpAddress?.ToString() ?? "local"}:{ctx.Request.Path.Value ?? ""}",
+        $"{ctx.Connection.RemoteIpAddress?.ToString() ?? "local"}:{NormalizeRateLimitPath(ctx.Request.Path.Value)}",
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = builder.Configuration.GetValue("AuthenticationRateLimit:RequestsPerMinute", 10),
@@ -631,7 +632,7 @@ app.Use(async (ctx, next) =>
         await ctx.Response.WriteAsJsonAsync(new { code = "payload_too_large", message = "Request body exceeds the 3 MiB limit." }, ctx.RequestAborted);
         return;
     }
-    if (authenticationThrottlePaths.Contains(ctx.Request.Path.Value ?? ""))
+    if (authenticationThrottlePaths.Contains(NormalizeRateLimitPath(ctx.Request.Path.Value)))
     {
         using var authenticationLease = authenticationThrottle.AttemptAcquire(ctx);
         if (!authenticationLease.IsAcquired)

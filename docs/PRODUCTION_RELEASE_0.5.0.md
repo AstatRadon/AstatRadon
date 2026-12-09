@@ -677,6 +677,11 @@ Full release acceptance remains gated.
 - ServerChecks passed, including the MFA route guard and a test-host request verifying actual HTTP 429 enforcement after the configured threshold; API Release build passed with 0 warnings/errors. Production API was not deployed while the VPS has about 37 MiB available RAM and no swap. Rebuild and revalidate the paired release candidate before any future API publication.
 - Paired server preparation is now ready: `artifacts/AstatRadon-Server-Release-0.5.0-mfa-throttle-20261209r1-preparation.zip` · 158,932,070 bytes · SHA-256 `810F7362D095CC6DFD83394C166BCDCF93FE985674538B56E232BCC314AED051`; API DLL SHA-256 `3B3F6227A2B74A621A9AE389846AE1429464EC5D97DACB18A699E00E9F1CAE29`. Bundle verification passed against Desktop dns-pinned r1 and Website dns-pinned r2.
 
+## MFA endpoint throttling candidate r2 · 2026-12-09
+
+- Normalized case and trailing slashes before authentication route matching and limiter partitioning. Regression coverage confirms route variants share the same 10/minute source-IP and endpoint bucket.
+- Server prep `artifacts/AstatRadon-Server-Release-0.5.0-mfa-throttle-20261209r2-preparation.zip` · 158,932,278 bytes · SHA-256 `BC381DDFB7F483C1F9EC58212D28AC37FEA65210086899CB1253EB0D8C5D4ACA`; API DLL SHA-256 `9A9E659000F45B0C01B148F1ABC1CF2AA8B9E99B1A6758FEF79AB9448E2B507A`. Cross-bundle verification passed against Desktop dns-pinned r1 and Website dns-pinned r2. Not deployed; production API restart remains gated by VPS memory.
+
 ## Nexus brand Website publication · 2026-12-09
 
 - The static Website-only update is live at `/srv/astatradon/releases/site-20261209-nexus-brand-r1/root`; active `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-nexus-brand-20261209r1` targets `/srv/astatradon/releases/site-20261209-workspace-mfa-r1/root`.
