@@ -748,3 +748,7 @@ Full release acceptance remains gated.
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed against NuGet.org and reported no vulnerable packages in any of the eight projects. This is a point-in-time advisory check; continue checking before release.
 - The current `db-pool-20261209r4` candidate additionally caps the public intelligence response cache at 16 MiB total and 2 MiB per entry. Bundle manifest and hash verification passed. Static Website content was unchanged, so there is no Website publication associated with this API-only update.
 - GitHub branch `codex/astatradon-investigations-layout-20261204` now contains commit `629bba1` (`Reduce bounded intelligence response cache`). Unrelated pre-existing recovery and working-tree files remain untouched.
+## Achievement localization coverage · 2026-12-09
+
+- Cross-checked the server achievement catalog against exact keys in the Russian localization dictionary: 64 extracted English title candidates were all present; none lacked a translation. The Website source dictionary and API-served dictionary have identical SHA-256 hashes, keeping public-profile and API presentation aligned.
+- ServerChecks independently enforces at least 60 unique achievement definitions and validates required metadata. No source change was needed for this audit.

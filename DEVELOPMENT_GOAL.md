@@ -168,3 +168,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Fresh NuGet vulnerability scan reported no vulnerable packages in all eight solution projects.
 - GitHub branch contains `629bba1` for the cache cap and `3f7b6ba` for evidence. Static Website source did not change in this API-only update, so no unrelated Website publication was made.
 - Continue: second-display signed-in visual/accessibility/DPI acceptance (only if the intended 24-inch display can be positively identified), TPM-backed Device Trust on suitable hardware, independent MFA key recovery outside this Windows profile, production resource recheck after the scheduled VPS RAM change, then final owner acceptance.
+## Achievement localization coverage · 2026-12-09
+
+- Cross-checked the server achievement catalog against exact keys in the Russian localization dictionary: 64 extracted English title candidates were all present; none lacked a translation. The Website source dictionary and API-served dictionary have identical SHA-256 hashes, keeping public-profile and API presentation aligned.
+- ServerChecks independently enforces at least 60 unique achievement definitions and validates required metadata. No source change was needed for this audit.
