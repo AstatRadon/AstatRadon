@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
 
 internal static class ServerChecks
 {
@@ -140,7 +141,25 @@ internal static class ServerChecks
             if (imageGate.Wait(0)) throw new InvalidOperationException("Profile image validation gate allowed a concurrent decode.");
         }
         finally { imageGate.Release(); }
-        Console.WriteLine("PASS profile image decoding is limited to one concurrent request with a retry hint");
+        var imageValidator = communityType.GetMethod("ValidImageData", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            ?? throw new InvalidOperationException("Profile image validator was not found.");
+        using (var bitmap = new SKBitmap(32, 32))
+        using (var image = SKImage.FromBitmap(bitmap))
+        using (var encoded = image.Encode(SKEncodedImageFormat.Png, 100))
+        {
+            var validImageDataUri = "data:image/png;base64," + Convert.ToBase64String(encoded.ToArray());
+            var oversizedHeader = new byte[24];
+            Convert.FromHexString("89504E470D0A1A0A").CopyTo(oversizedHeader, 0);
+            new byte[] { 0, 0, 0, 13 }.CopyTo(oversizedHeader, 8);
+            "IHDR"u8.CopyTo(oversizedHeader.AsSpan(12));
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(oversizedHeader.AsSpan(16, 4), 2048);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(oversizedHeader.AsSpan(20, 4), 1025);
+            var oversizedImageDataUri = "data:image/png;base64," + Convert.ToBase64String(oversizedHeader);
+            if (imageValidator.Invoke(null, [validImageDataUri, 512_000]) is not true ||
+                imageValidator.Invoke(null, [oversizedImageDataUri, 512_000]) is not false)
+                throw new InvalidOperationException("Profile image validator must accept valid content and reject over-budget pixel dimensions before decoding.");
+        }
+        Console.WriteLine("PASS profile image validation enforces a 2-megapixel decode budget, rejects oversized dimensions early, and serializes decodes");
         const string sqlInterpolationPattern = @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$|\b(?:var|string)\s+sql\s*=\s*\$";
         var sqlInterpolationRegex = new System.Text.RegularExpressions.Regex(sqlInterpolationPattern, System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         var interpolatedSqlSamples = new[]

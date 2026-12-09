@@ -12,6 +12,7 @@ namespace AstatRadon.Server;
 internal static class CommunityEndpoints
 {
     private static readonly SemaphoreSlim ProfileImageValidationGate = new(1, 1);
+    private const long MaximumProfileImagePixels = 2_097_152;
     private static readonly string[] NewsCategories = ["Platform Update", "Security Advisory", "Announcement", "New Tools", "Maintenance", "Research"];
     private static readonly string[] Roles = ["Owner", "Admin", "Moderator", "Analyst", "Member", "Guest"];
     private static readonly string[] AllowedMessageReactions = ["👍", "❤️", "😂", "🎉", "👀", "🙏"];
@@ -1091,7 +1092,7 @@ internal static class CommunityEndpoints
         if(header=="data:image/png;base64"&&TryPngDimensions(data,out var pngWidth,out var pngHeight))dimensions=(pngWidth,pngHeight);
         else if(header=="data:image/jpeg;base64"&&TryJpegDimensions(data,out var jpegWidth,out var jpegHeight))dimensions=(jpegWidth,jpegHeight);
         else if(header=="data:image/webp;base64"&&TryWebpDimensions(data,out var webpWidth,out var webpHeight))dimensions=(webpWidth,webpHeight);
-        if(dimensions is not { Width: >0 and <=4096, Height: >0 and <=4096 } imageSize||(long)imageSize.Width*imageSize.Height>8_388_608)return false;
+        if(dimensions is not { Width: >0 and <=4096, Height: >0 and <=4096 } imageSize||(long)imageSize.Width*imageSize.Height>MaximumProfileImagePixels)return false;
         try
         {
             using var bitmap=SKBitmap.Decode(data.ToArray());
