@@ -46,6 +46,18 @@ internal static class ServerChecks
         Console.WriteLine("PASS NVD CVE window selects the newest bounded results and validates pagination bounds");
         var serverSource = Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory);
         var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
+        var programSource = File.ReadAllText(Path.Combine(serverSource, "Program.cs"));
+        var mfaEnrollStart = programSource.IndexOf("app.MapPost(\"/account/mfa/enroll\"", StringComparison.Ordinal);
+        var mfaEnrollEnd = programSource.IndexOf("app.MapPost(\"/account/mfa/confirm\"", mfaEnrollStart, StringComparison.Ordinal);
+        if (mfaEnrollStart < 0 || mfaEnrollEnd <= mfaEnrollStart)
+            throw new InvalidOperationException("MFA enrollment route was not found for the re-authentication guard.");
+        var mfaEnrollSource = programSource[mfaEnrollStart..mfaEnrollEnd];
+        var passwordInput = mfaEnrollSource.IndexOf("request.Password", StringComparison.Ordinal);
+        var passwordCheck = mfaEnrollSource.IndexOf("VerifyHashedPassword", StringComparison.Ordinal);
+        var secretGeneration = mfaEnrollSource.IndexOf("TotpService.CreateSecret()", StringComparison.Ordinal);
+        if (passwordInput < 0 || passwordCheck < passwordInput || secretGeneration < passwordCheck)
+            throw new InvalidOperationException("MFA enrollment must verify the account password before generating or persisting a TOTP secret.");
+        Console.WriteLine("PASS MFA enrollment re-authenticates the account password before creating a pending secret");
         const string sqlInterpolationPattern = @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$|\b(?:var|string)\s+sql\s*=\s*\$";
         var sqlInterpolationRegex = new System.Text.RegularExpressions.Regex(sqlInterpolationPattern, System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         var interpolatedSqlSamples = new[]

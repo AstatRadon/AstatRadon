@@ -420,7 +420,7 @@ $probe$;
     $api=Start-TestApi
     $accountRoutes=@(
         @{method='Get';route='account/mfa/status'},
-        @{method='Post';route='account/mfa/enroll'},
+        @{method='Post';route='account/mfa/enroll';body='{"password":"authorization probe"}'},
         @{method='Post';route='account/mfa/confirm';body='{"code":"000000"}'},
         @{method='Post';route='account/mfa/disable';body='{"password":"authorization probe","code":"000000"}'},
         @{method='Get';route='account/sessions'},
@@ -780,7 +780,13 @@ $probe$;
 
     $mfaStatus=Invoke-RestMethod ($base+'account/mfa/status') -SkipCertificateCheck -Headers $headers
     if($mfaStatus.enabled){throw 'MFA fixture unexpectedly began enabled.'}
-    $mfaSetup=Invoke-RestMethod ($base+'account/mfa/enroll') -Method Post -SkipCertificateCheck -Headers $headers
+    $missingMfaEnrollPassword=Invoke-WebRequest ($base+'account/mfa/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body '{}' -SkipHttpErrorCheck
+    Assert-Status $missingMfaEnrollPassword 400 'MFA enrollment requires password re-authentication'
+    $wrongMfaEnrollPassword=Invoke-WebRequest ($base+'account/mfa/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{password='incorrect re-authentication'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $wrongMfaEnrollPassword 401 'MFA enrollment rejects an incorrect re-authentication password'
+    $pendingBeforeMfaEnroll=Read-Sql "SELECT count(*) FROM astatradon.account_mfa WHERE account='$fixtureId' AND enabled_at IS NULL AND pending_secret IS NOT NULL"
+    if($pendingBeforeMfaEnroll -ne '0'){throw 'Rejected MFA enrollment attempts created a pending secret.'}
+    $mfaSetup=Invoke-RestMethod ($base+'account/mfa/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{password=$fixturePassword}|ConvertTo-Json -Compress)
     if(!$mfaSetup.otpauthUri.StartsWith('otpauth://')){throw 'TOTP enrollment returned no provisioning URI.'}
     $invalidConfirm=Invoke-WebRequest ($base+'account/mfa/confirm') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{code='bad'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $invalidConfirm 400 'MFA enrollment rejects malformed proof'
@@ -795,7 +801,7 @@ $probe$;
     Remove-Item Env:Security__TotpEncryptionKey -ErrorAction Stop
     try {
         $api=Start-TestApi
-        $missingKeyEnrollment=Invoke-WebRequest ($base+'account/mfa/enroll') -Method Post -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+        $missingKeyEnrollment=Invoke-WebRequest ($base+'account/mfa/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{password=$fixturePassword}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
         Assert-Status $missingKeyEnrollment 503 'MFA enrollment fails closed without encryption key'
         if(($missingKeyEnrollment.Content|ConvertFrom-Json).message -ne 'Серверная защита MFA не настроена.'){throw 'Missing-key enrollment returned an unexpected response.'}
         $missingKeyStep=[int64][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()/30)+1

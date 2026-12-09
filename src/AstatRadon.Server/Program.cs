@@ -1381,9 +1381,18 @@ app.MapGet("/account/mfa/status",async(HttpContext ctx,CancellationToken ct)=>{
     if(!await reader.ReadAsync(ct))return Results.Ok(new{enabled=false,recoveryCodesRemaining=0});
     return Results.Ok(new{enabled=reader.GetBoolean(0),recoveryCodesRemaining=reader.GetInt64(1)});
 });
-app.MapPost("/account/mfa/enroll",async(HttpContext ctx,CancellationToken ct)=>{
+app.MapPost("/account/mfa/enroll",async(HttpContext ctx,MfaEnrollRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
     var account=await SignedInAccountId(db,ctx,ct);if(account is null)return Results.Unauthorized();
+    if(string.IsNullOrWhiteSpace(request.Password))return Results.BadRequest(new{message="Для настройки двухфакторной аутентификации повторно введите пароль."});
+    await using(var verify=db.CreateCommand("SELECT email,password_hash FROM astatradon.accounts WHERE id=$1 AND confirmed AND deleted_at IS NULL"))
+    {
+        Add(verify,account.Value);
+        await using var reader=await verify.ExecuteReaderAsync(ct);
+        if(!await reader.ReadAsync(ct))return Results.Unauthorized();
+        var email=reader.GetString(0);var passwordHash=reader.GetString(1);
+        if(hasher.VerifyHashedPassword(email,passwordHash,request.Password)==PasswordVerificationResult.Failed)return Results.Unauthorized();
+    }
     var secret=TotpService.CreateSecret();byte[] protectedSecret;
     try{protectedSecret=TotpService.Protect(secret,cfg["Security:TotpEncryptionKey"]);}
     catch(InvalidOperationException){CryptographicOperations.ZeroMemory(secret);return Results.Json(new{message="Серверная защита MFA не настроена."},statusCode:503);}
@@ -2619,6 +2628,7 @@ async Task<bool> SendPasswordReset(string address,string token,string code,Cance
     } catch (Exception ex) when (ex is not OperationCanceledException) { return false; }
 }
 record Confirmation(string Token,string? Code);
+record MfaEnrollRequest(string? Password);
 record RoleDefinitionRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[]? Permissions,bool Assignable);
 record ProfessionalStatusRequest(string? Status, string? Reason);
 record DeviceTrustEnrollRequest(Guid ChallengeId,string? Password,string? PublicKeySpki,string? Signature,string? Name,string? OperatingSystem,string? AppVersion,bool StrictIp=false,string? SidPseudonym=null,string? InstallationId=null);

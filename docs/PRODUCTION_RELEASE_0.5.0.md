@@ -664,3 +664,9 @@ Full release acceptance remains gated.
 - Paired Website: `artifacts/candidates/dns-pinned-20261209r2/AstatRadon-Website-0.5.0-dns-pinned-20261209r2-candidate.zip` · 148,865,759 bytes · SHA-256 `C2EA8CA770575AD5C2EC6E839AC00C2735538DA92268522035D77DFBB49DB4E7`.
 - Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-dns-pinned-20261209r2-preparation.zip` · 158,905,512 bytes · SHA-256 `AE76D8998F7552C8C4E6A745D9B24634640012559968F032109CDFA1FB8B6B58`.
 - Production Website, API, release catalog, and public package remain unchanged. Candidate publication is still gated by second-display package review, non-admin UI ownership, TPM hardware, independent MFA key recovery, accessibility/DPI checks, and final owner acceptance.
+
+## MFA enrollment step-up authentication · 2026-12-09
+
+- The API now requires the current account password before it creates a pending MFA authenticator secret. Missing and incorrect passwords are rejected before any enrollment state is written.
+- API Release build and ServerChecks passed. The full Community API/PostgreSQL integration harness passed against an isolated test-cluster copy on loopback; MFA enrollment, secret-key fail-closed behavior, login/recovery flows, replay protection, and Device Trust were exercised. The test API and PostgreSQL clone were stopped; production was not used.
+- Production API and Website were not changed. The shared-output build was blocked by the already-running Desktop process, which remains open; a separate-output full Release build passed with 0 warnings/errors and Desktop Smoke passed. The refreshed server preparation ZIP is 158,929,327 bytes, SHA-256 `6D67630BAF2FA8D2689DD6256929BB3822F90A3F877D5256D8D8A30B027FA2C1`, and its manifest verifier passed. Full publication remains gated by the outstanding acceptance checks.
