@@ -1200,7 +1200,7 @@ app.MapPost("/auth/register", async (RegisterRequest r, CancellationToken ct) =>
         """,conn,tx);
     Add(insert,id,r.UserName,r.Email.Trim(),hasher.HashPassword(r.Email,r.Password),Digest(token),Digest(token+code));
     if (await insert.ExecuteNonQueryAsync(ct) == 0) return Results.Accepted();
-    if (!await SendConfirmation(r.Email.Trim(),token,code,ct)) return Results.StatusCode(503);
+    if (!await SendConfirmation(r.Email.Trim(),token,code,ct)) return Results.Accepted();
     await tx.CommitAsync(ct);
     return Results.Accepted();
 });

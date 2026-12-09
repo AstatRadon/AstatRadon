@@ -86,6 +86,16 @@ internal static class ServerChecks
         if (mailFailureBranch < 0 || genericMailFailureResponse < mailFailureBranch)
             throw new InvalidOperationException("Confirmation resend must keep its generic accepted response when an eligible address cannot be mailed.");
         Console.WriteLine("PASS confirmation resend preserves a generic response when email delivery fails");
+        var registerStart = programSource.IndexOf("app.MapPost(\"/auth/register\"", StringComparison.Ordinal);
+        if (registerStart < 0) throw new InvalidOperationException("Registration route was not found for the email-enumeration response guard.");
+        var registerEnd = programSource.IndexOf("app.MapGet(\"/confirm\"", registerStart, StringComparison.Ordinal);
+        if (registerEnd <= registerStart) throw new InvalidOperationException("Registration route boundary was not found.");
+        var registerSource = programSource[registerStart..registerEnd];
+        var registrationMailFailure = registerSource.IndexOf("if (!await SendConfirmation(r.Email.Trim(),token,code,ct))", StringComparison.Ordinal);
+        var genericRegistrationMailResponse = registrationMailFailure < 0 ? -1 : registerSource.IndexOf("return Results.Accepted()", registrationMailFailure, StringComparison.Ordinal);
+        if (registrationMailFailure < 0 || genericRegistrationMailResponse < registrationMailFailure)
+            throw new InvalidOperationException("Registration must use its generic accepted response when confirmation email delivery fails.");
+        Console.WriteLine("PASS registration preserves a generic response when email delivery fails");
         var authenticationThrottleStart = programSource.IndexOf("var authenticationThrottlePaths = new HashSet<string>", StringComparison.Ordinal);
         var authenticationThrottleEnd = programSource.IndexOf("using var authenticationThrottle =", authenticationThrottleStart, StringComparison.Ordinal);
         if (authenticationThrottleStart < 0 || authenticationThrottleEnd <= authenticationThrottleStart)

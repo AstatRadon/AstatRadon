@@ -134,6 +134,8 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 - 2026-12-09 confirmation-resend privacy: SMTP failure for an eligible account now returns the same generic 202 as unknown/ineligible addresses; failed delivery rolls back the pending token update. ServerChecks, API Release build, Linux publish, and candidate integrity checks passed. End-to-end SMTP failure test infrastructure was unavailable; production and static Website remain unchanged.
 
+- 2026-12-09 registration mail-failure privacy: first-registration confirmation failures now also return the same generic 202 as duplicate-email outcomes while rolling back the uncommitted account. ServerChecks guards registration and resend response behavior; Release build and the superseding paired server candidate passed. Production API was not restarted due to low VPS memory.
+
 - 2026-12-09 Desktop release-channel localization: Stable/Beta/Alpha now display in Russian while internal channel keys remain unchanged. Selection is restored after options are populated. Full Release build and all Desktop Smoke assertions passed; refreshed local paired candidates and verified bundle contents. Production package metadata remains unchanged.
 
 - 2026-12-09 Desktop release downloads now require selected-channel equality and API plus Website agreement on channel, version, size, and SHA-256; regression checks pass. Full Release build passed (0 warnings/errors), Desktop Smoke passed, and the paired Website/server bundles verified (821 Desktop entries, 12 reconstructed Website chunks, 398 API + 74 Website files; no secrets/PDBs). New candidates remain local staging; public metadata unchanged. See docs/PLATFORM_OVERHAUL_0.5.0.md.
