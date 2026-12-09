@@ -464,3 +464,12 @@ API можно остановить командой `systemctl disable --now as
 - Интеграционный тест на loopback PostgreSQL/Mailpit прошёл 451 assertions; все 24 Website regression scripts, Release build (0 warnings/errors), ServerChecks и Desktop Smoke прошли. Тестовые сервисы остановлены, четыре тестовых порта закрыты.
 - Root-only recovery snapshots `/srv/astatradon/backups/support-priority-20261206-r1` и `/opt/astatradon/backups/support-priority-20261206-r1` с проверенными SHA-256. БД dump: 274,131 bytes, SHA-256 `66BBB7DA1482593D977907C3F6676FEC30E9CDC515C8FFF7908B1127A6058736`; `pg_restore -l` passed. Новых migration markers нет, текущие `ctf-five-tiers-v1` и `rank-xp-100-v1` сохранены.
 - Первый переключатель статического root был автоматически отменён health-check’ом из-за mode `0700` на новом release-parent. После точечного исправления на `0755` Website/API переключены; потери данных и неуспешные health-checks после активации не осталось. Desktop download manifest/catalog не изменялись.
+
+## Safer Website DOM rendering · 2026-12-09
+
+- Published immutable site root: `/srv/astatradon/releases/site-20261209-safe-dom-r1/root`. Active `/srv/astatradon/current` resolves there; rollback link `/srv/astatradon/current.rollback-safe-dom-20261209` resolves to `/srv/astatradon/releases/site-20261208-xp-history-labels-r2/root`.
+- Root-only pre-switch snapshot: `/srv/astatradon/backups/site-safe-dom-20261209T025144Z`; its `SHA256SUMS` manifest verified all ten replaced control/map/tools HTML and JavaScript files, including compressed Control Center variants.
+- Nginx config test passed before and after the atomic switch. After publication, `/`, `/control/`, `/intelligence/`, `/tools/`, all three cache-versioned scripts, and `/api/health` returned HTTP 200. Nginx and API services are active. Remote SHA-256 values matched the staged candidate; API binaries, PostgreSQL, account data, Nginx configuration, release catalog, and Desktop packages were unchanged.
+- All eight Website regression scripts and syntax checks for 23 JavaScript files passed. The main page, map, tool option lists, and Control Center sign-in page were visually/structurally reviewed in browser. No authentication data was entered.
+- The first static probe after switch returned 404 because the new release parent directories inherited private mode. Before closing the deployment, directory traversal permissions were set to 755 and every public route was rechecked successfully.
+- GitHub implementation commit: `b613d0c`.

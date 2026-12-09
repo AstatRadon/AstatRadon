@@ -211,6 +211,7 @@
 
 - Added Russian website labels for all twelve server-provided progression ranks, including legacy rank keys for accounts with older data.
 - Localization tests pass. Website candidate SHA-256: `8854488BAB8BC8DC4D8E9A2FEE6DA0CBB315B485A3E03FD5E819320BB7687482`; production was not changed.
+
 ## 2026-12-09 · Safer Website DOM rendering · 0.5.0 overhaul
 
 - Admin search loading and error messages, investigation-map reset content, and public-tool select options are now built as DOM text nodes rather than HTML strings.
