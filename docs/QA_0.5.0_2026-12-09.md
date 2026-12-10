@@ -171,3 +171,10 @@ This QA run made no production content, API, database or release-catalog changes
 - The public `/workspace/` sign-in form loaded. Keyboard focus visibly reached the password field and the return-to-site link; no credentials were submitted from the browser form.
 - The owner-provided Desktop test login succeeded and displayed `Admins · Administrator`. I signed out immediately, cleared the login fields, and did not open privileged panels or change account content. This account does not validate Member access; a distinct Member test account remains necessary.
 - Website and Control Center regressions completed across 38 scripts with 41 passing assertions and no failing scripts. The isolated TestLab PostgreSQL/API ports were closed afterward; production site content, API configuration, and release metadata were unchanged.
+
+## Member-role Desktop acceptance · 2026-12-10
+
+- Used a disposable Member fixture in the isolated local TestLab PostgreSQL/API on loopback only. The packaged Desktop client was temporarily pointed to `https://localhost:17046`; no test credentials were sent to production.
+- Desktop sign-in reached the Overview and showed `Участник` / `member_ui_qa_run154`. The normal member sidebar contained no administration section; the account menu exposed only profile, account security, sign-in history, and sign out. Signed out successfully (API returned 204).
+- Restored the Desktop API address to `https://astatradon.online/`. Soft-deleted the temporary fixture, revoked its remaining local session, stopped the local API and PostgreSQL, and confirmed ports 17046/55436 were closed.
+- This closes the missing Member UI role check. It does not close the separate Narrator/DPI checks or the production memory gate; no production files, services, accounts, or release metadata were changed.
