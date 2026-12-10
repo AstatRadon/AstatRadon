@@ -453,3 +453,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Desktop Smoke прошёл с новыми регрессиями для русских сообщений и очистки старого результата. Release-сборка Desktop успешна без предупреждений и ошибок. Новый пакет был открыт в гостевом режиме Windows: форматирование JSON прошло, а невалидный повторный запуск очистил предыдущий вывод и показал ожидаемую русскую подсказку.
 - Созданы парные локальные кандидаты: Desktop `artifacts/AstatRadon-0.5.0-tool-errors-20261210r1.zip` (149 558 367 байт; SHA-256 `d630a5e27308abb1971111701cce09ff685724b7dbd0ef2f4d9c592bbc58e0e5`), Website `artifacts/candidates/AstatRadon-Website-0.5.0-tool-errors-20261210r1-candidate.zip` (SHA-256 `21AEFAACDBCC72DE9EF5FAEB4D395E2909935D775EECFA2EAC9D54BAF1167637`), server preparation `artifacts/AstatRadon-Server-Release-0.5.0-tool-errors-20261210r1-preparation.zip` (SHA-256 `BBE6C33AE0113748DE773654DE732D17BC8FB677B971BE83555C37644D9BE683`). Проверка комплекта прошла: 821 запись Desktop, 398 API-файлов, 74 Website-файла; манифесты совпадают, секретов и PDB нет.
 - Это только локальная парная подготовка. Исходники Website и поведение API не менялись; production-сайт/API, каталог релизов, база и данные аккаунтов не изменялись.
+
+## 2026-12-10 · Arsenal responsive layout
+
+- Исправлено переполнение Arsenal на узком окне: карточки используют адаптивные колонки, текст переносится, кнопки не выходят за границы. Website CSS и копия API идентичны; cache key обновлён.
+- Проверки: 40 Website/Control Center regression scripts, Release build, ServerChecks, Desktop Smoke, публичный read-only preflight и `git diff --check` прошли. Визуально проверены 1920×1080 и 501 px, горизонтальной прокрутки нет. Сейчас доступен только один физический монитор.
+- Подготовлен Website ZIP-кандидат SHA-256 `748822F45075298B5709CC233158DCAF2494404100FE77309DD23C470F940A54`. Production публикация ожидает свежую fingerprint-проверку SSH; API не перезапускается.

@@ -1094,6 +1094,14 @@ Read-only preflight прошёл 19 проверок: все 13 Website-марш
 
 Локальный парный комплект подготовлен и проверен `tests/Test-ReleaseBundle.ps1`. Архив server preparation: `AstatRadon-Server-Release-0.5.0-device-challenge-throttle-20261210r1-preparation.zip`, SHA-256 `657BF3AA4ECC50E200CCDB6D86C90A099E4422650EAD7EE8DFBC8F88A29F60EA`; проверка подтвердила соответствие манифесту Desktop, API и Website, отсутствие секретов и PDB. Архив не развёрнут. GitHub Actions Quality checks run 160 прошёл все задания.
 
+## Arsenal card wrapping · 2026-12-10
+
+- Fixed a responsive layout defect where dense Arsenal tool categories could overflow their cards and create page-level horizontal scrolling. Category columns now use a readable 400 px target while collapsing to one column when the viewport is narrow; long tool labels wrap and action buttons move to their own row when needed. Website source and API-served copies are byte-identical, with a refreshed CSS cache key.
+- Added `tests/Website/test-workspace-arsenal-responsive.cjs` to guard the CSS parity, grid sizing, wrapping, button bounds, and cache key. The 40 Website/Control Center regression scripts, Release build (0 warnings/errors), ServerChecks, Desktop Smoke, public-site read-only preflight, and `git diff --check` passed.
+- Visual checks at 1920×1080 and 501 px showed three columns and one column respectively, with no horizontal scrollbar and long labels/actions remaining inside cards. Only one physical monitor was detected in this session, so both viewports were checked on that display.
+- Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-arsenal-wrap-20261210r1-candidate.zip`, SHA-256 `748822F45075298B5709CC233158DCAF2494404100FE77309DD23C470F940A54`. The paired Desktop candidate is `artifacts/AstatRadon-0.5.0-tool-errors-20261210r1.zip`.
+- Static publication is pending a fresh fingerprint-pinned SSH check and will not restart the API or modify account/database/release metadata. The 0.5.0 release remains gated by the existing capacity and acceptance requirements.
+
 ## Проверка ёмкости VPS · 2026-12-10 21:52 UTC
 
 Read-only SSH с ранее подтверждённым fingerprint показал 178,464 kB доступной RAM (~174 MiB), swap отсутствует, свободно 2,724,151,296 байт на `/`; API, Nginx и PostgreSQL активны, `NRestarts=0`. Порог 352 MiB для выкладки/перезапуска API не достигнут. На production ничего не менялось.

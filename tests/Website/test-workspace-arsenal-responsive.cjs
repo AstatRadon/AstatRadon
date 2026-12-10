@@ -1,0 +1,25 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '../..');
+const sourceCss = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/workspace.css'), 'utf8');
+const servedCss = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/workspace.css'), 'utf8');
+const sourceHtml = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/index.html'), 'utf8');
+const servedHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/index.html'), 'utf8');
+
+assert.equal(sourceCss, servedCss, 'Community website source and API-served stylesheet must stay in sync');
+for (const [label, css] of [['Website', sourceCss], ['API-served Website', servedCss]]) {
+  assert.match(css, /\.categories\{[^}]*grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,400px\),1fr\)\)/,
+    `${label} should retain readable Arsenal cards on wide displays`);
+  assert.match(css, /\.tool\{[^}]*flex-wrap:wrap/,
+    `${label} should wrap Arsenal actions instead of creating horizontal overflow`);
+  assert.match(css, /\.tool>div\{flex:1 1 100%;min-width:0/,
+    `${label} should give long tool labels a full-width row`);
+  assert.match(css, /\.tool>button\{[^}]*max-width:100%;white-space:normal/,
+    `${label} should keep actions within each Arsenal card`);
+}
+assert.match(sourceHtml, /workspace\.css\?v=20261210-arsenal-wrap-r1/);
+assert.match(servedHtml, /workspace\.css\?v=20261210-arsenal-wrap-r1/);
+
+console.log('PASS Community Arsenal cards and action buttons remain readable without horizontal overflow');
