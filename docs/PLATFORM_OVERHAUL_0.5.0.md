@@ -2222,3 +2222,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 Desktop Arsenal now clears output before each tool run. JSON and XML parse errors and other tool failures use concise Russian guidance instead of raw exception type/message. Smoke and a fresh packaged Windows guest-mode check verified successful JSON formatting, friendly invalid-input feedback, and clearing the previous result. Release build passed with zero warnings/errors.
 
 Paired local candidate hashes and the release-bundle verification are recorded in `docs/ENGINEERING_CHANGELOG.md`. No production services/data were changed. This does not close the overall 0.5.0 acceptance gates.
+
+## Arsenal responsive layout and static publication · 2026-12-11
+
+- Corrected Arsenal card wrapping and then fixed a shell-level minimum-width issue discovered by testing the live authenticated UI at 501 px. The mobile grid now shrinks below min-content width; live width testing reports 486 px document/client width, one card column, and every button within its card. At 1280 px, two columns render. The Website and API-served copies stay identical and use cache key `20261210-arsenal-wrap-r2`.
+- GitHub commits `31f0999`, `0e0fbe3`, `209fb95`, and this final log record were pushed to the development branch. Quality runs 168 and 169 both passed Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions.
+- Published static-only root `site-20261210-arsenal-wrap-r2/root`; rollback retains r1 and root-only Workspace backup hashes verify. Nginx syntax, 19 public-site preflight checks, API health and catalog/Website manifest agreement passed. API restart count remains 0; no API/package/catalog/database/account data changed.
+- The 0.5.0 release remains unaccepted. TPM-backed runtime checks, independent MFA key recovery, authenticated Member-role UI/accessibility review, the 352 MiB VPS API deployment gate, and final owner acceptance remain open. No second physical monitor was available in this session; the browser layouts were explicitly tested at 1280 px and 501 px.
