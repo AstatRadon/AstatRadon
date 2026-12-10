@@ -164,3 +164,10 @@ This QA run made no production content, API, database or release-catalog changes
 - Latest credential-free `scripts/Test-PublicSiteRelease.ps1` passed: all 13 public pages returned HTTP 200; `/health` and `/api/health` were `ready`; `/api/releases` and `/download/release.json` returned HTTP 200.
 - The published Beta 0.5.0 API catalog and Website manifest still agree at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - GitHub Actions Quality checks run 152 passed. The preflight was read-only; no account or release data changed.
+
+## Browser and release recheck · 2026-12-10
+
+- Public preflight passed again: all 13 Website routes returned HTTP 200; `/health` and `/api/health` were `ready`; the API Release Catalog and Website manifest agreed on the 149,011,451-byte Beta package and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- The public `/workspace/` sign-in form loaded. Keyboard focus visibly reached the password field and the return-to-site link; no credentials were submitted from the browser form.
+- The owner-provided Desktop test login succeeded and displayed `Admins · Administrator`. I signed out immediately, cleared the login fields, and did not open privileged panels or change account content. This account does not validate Member access; a distinct Member test account remains necessary.
+- Website and Control Center regressions completed across 38 scripts with 41 passing assertions and no failing scripts. The isolated TestLab PostgreSQL/API ports were closed afterward; production site content, API configuration, and release metadata were unchanged.
