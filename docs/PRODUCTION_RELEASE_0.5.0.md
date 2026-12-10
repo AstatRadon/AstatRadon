@@ -1,5 +1,11 @@
 # Control Center role-gate static update r2 · 2026-12-09
 
+## Paired 0.5.0 candidate r2 · trusted-device recovery · 2026-12-10
+
+- Desktop now clears the in-memory session and stale local trust data if saving a rotated trusted-device token fails after server login, then best-effort revokes that login's refresh token. A Windows integration regression forces this exact storage failure.
+- Desktop archive: `artifacts/AstatRadon-0.5.0-win-x64-overhaul-r2-trust-failure.zip` (149,558,044 bytes; SHA-256 `A9E165145455461E0145995B426324CA9EAA150DD6F0049F1E354B3594A2EBD8`). Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-20261210-trustfail-r1-candidate.zip` (148,870,147 bytes; SHA-256 `AFD2DBD0745661499AC13294261FF0079EBDE1A72FEBA614F2D0EDC96BE17450`). Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-20261210-trustfail-r1-preparation.zip` (158,958,412 bytes; SHA-256 `49975403302735A59F905F4B6139C214FEE6A5BCD14D3775DE9144A48B2E8778`). The API binary is unchanged from the previously verified preparation; the package rebinds the updated Website and Desktop manifests.
+- Release bundle verification passed: 821 Desktop entries without PDBs, 12 Website chunks with the exact Desktop hash, 70 API files, 74 Website files, 9 API packages and 11 license/notice files; `secretsIncluded=false`. `dotnet build AstatRadon.sln -c Release --no-restore`, ServerChecks, Smoke, and all Website `.cjs` checks passed. Current API/Website release catalog and the earlier production OOM remain separate rollout gates; no production files or release manifests were changed.
+
 ## Paired 0.5.0 candidate r1 · 2026-12-10
 
 - Built from the current `codex/astatradon-investigations-layout-20261204` source after the public-status snapshot optimization. Desktop archive: `artifacts/AstatRadon-0.5.0-win-x64-overhaul-r1.zip` (149,557,786 bytes; SHA-256 `8B00016B47CA144A968B66F2A645BD61D719B8135EFCAEA9A5FF922A2F3E22D8`). Website candidate: `artifacts/AstatRadon-Website-0.5.0-overhaul-20261210-r1-candidate.zip` (SHA-256 `0C22B139E1E4FA2DE4B2AA53102A57FED7D31351BC1BE6A46F656C268AF3AE79`). Server preparation archive: `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261210-r1-preparation.zip` (SHA-256 `79BCF74A6098686574F7FA673F5CB2471134AA0412B6D1D572F33388E59880B9`).

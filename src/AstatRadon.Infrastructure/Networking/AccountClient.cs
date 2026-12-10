@@ -163,8 +163,27 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		{
 			var signature=Convert.ToBase64String(key.SignData(Encoding.UTF8.GetBytes(canonical),HashAlgorithmName.SHA256));
 			var result=await PostPublicAsync<DeviceTrustLoginResponse>("auth/device/login",new{challengeId=challenge.ChallengeId,deviceId=credential.DeviceId,trustToken=credential.TrustToken,signature,totpCode,sidPseudonym=currentSid,installationId=installId},ct);
-			var session=new SessionResponse(result.AccessToken,result.RefreshToken,result.ExpiresAt);Session=session;
-			await vault.SaveAsync(credential.DeviceId,result.TrustToken,key,currentSid,credential.StrictIp,ct);
+			var session=new SessionResponse(result.AccessToken,result.RefreshToken,result.ExpiresAt);
+			try
+			{
+				await vault.SaveAsync(credential.DeviceId,result.TrustToken,key,currentSid,credential.StrictIp,ct);
+			}
+			catch
+			{
+				// The server has already rotated the trust token. If persistence fails,
+				// the old local credential is unusable, so close the issued session too.
+				Session=null;
+				try{vault.Delete();}catch{}
+				vault.DeleteTemporaryKey(key);
+				try
+				{
+					using var revoke=await client.PostAsJsonAsync(CreateRequestUri("auth/logout"),new TokenRequest(session.RefreshToken),CancellationToken.None);
+					await CheckAsync(revoke,CancellationToken.None);
+				}
+				catch{}
+				throw;
+			}
+			Session=session;
 			return session;
 		}
 		finally{CryptographicOperations.ZeroMemory(nonce);}

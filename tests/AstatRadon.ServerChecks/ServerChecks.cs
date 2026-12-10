@@ -609,6 +609,29 @@ internal static class ServerChecks
             throw new InvalidOperationException("Failed server logout retained local session credentials");
         Console.WriteLine("PASS failed server logout clears local credentials while surfacing API unavailability");
 
+        if (OperatingSystem.IsWindows())
+        {
+            var trustRoot = Path.Combine(Path.GetTempPath(), "AstatRadon-Trust-Rotation-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(trustRoot);
+            var trustVault = new DeviceTrustVault(trustRoot);
+            using (var trustKey = trustVault.CreateKeyPair())
+                await trustVault.SaveAsync(Guid.NewGuid(), "old-trust-token", trustKey, null, false);
+            var trustHandler = new TrustRotationFailureHandler(trustRoot);
+            using var trustHttp = new HttpClient(trustHandler);
+            var trustClient = new AccountClient(trustHttp);
+            trustClient.Configure("https://localhost/");
+            try
+            {
+                await trustClient.LoginTrustedDeviceAsync(trustVault);
+                throw new InvalidOperationException("A failed rotated trust-token write was treated as successful login");
+            }
+            catch (IOException) { }
+            if (trustClient.Session is not null || !trustHandler.LogoutAttempted)
+                throw new InvalidOperationException("Failed trust-token persistence retained a session or did not attempt server revocation");
+            File.Delete(trustRoot);
+            Console.WriteLine("PASS trusted-device token persistence failure clears session and revokes issued refresh token");
+        }
+
         foreach (var (status, expectedMessage) in new[]
         {
             (HttpStatusCode.BadGateway, "Шлюз не получил корректный ответ от API"),
@@ -785,6 +808,35 @@ internal static class ServerChecks
     private sealed class StaticResponseHandler(HttpResponseMessage response) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(response);
+    }
+
+    private sealed class TrustRotationFailureHandler(string vaultRoot) : HttpMessageHandler
+    {
+        public bool LogoutAttempted { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri?.AbsolutePath;
+            if (path == "/auth/device/challenge")
+                return Task.FromResult(Json("{\"challengeId\":\"11111111-1111-1111-1111-111111111111\",\"challenge\":\"AQID\",\"expiresInSeconds\":120}"));
+            if (path == "/auth/device/login")
+            {
+                Directory.Delete(vaultRoot, recursive: true);
+                File.WriteAllText(vaultRoot, "force credential storage failure");
+                return Task.FromResult(Json("{\"accessToken\":\"one-time-access\",\"refreshToken\":\"0123456789012345678901234567890123456789012\",\"expiresAt\":\"2030-01-01T00:00:00Z\",\"trustToken\":\"rotated-trust-token\",\"deviceId\":\"11111111-1111-1111-1111-111111111111\"}"));
+            }
+            if (path == "/auth/logout")
+            {
+                LogoutAttempted = true;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+
+        private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json")
+        };
     }
 
     private sealed class StatusCheckHandler : HttpMessageHandler

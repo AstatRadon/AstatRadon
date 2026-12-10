@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Trusted-device recovery
+
+- If a trusted-device login succeeds on the server but the rotated local credential cannot be saved, clear local trust material and the in-memory session, then best-effort revoke the newly issued refresh token.
+- Add a Windows integration regression that forces credential-storage failure after server token rotation and verifies session cleanup and the logout request.
+
 AstatRadon 0.5.0 Beta brings the desktop application and website together around one account and shared platform services.
 
 - Sign in with an AstatRadon account, confirm an email address, recover access, and use optional two-factor authentication.
