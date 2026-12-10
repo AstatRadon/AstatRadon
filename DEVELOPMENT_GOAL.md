@@ -371,3 +371,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Новое read-only чтение kernel/systemd journal: в 06:42 UTC `unattended-upgr` запустил global OOM killer; ядро завершило `AstatRadon.Server` с RSS около 95 MiB и shared memory около 34 MiB. В журнале systemd для той 12-часовой сессии указан peak 174.1 MiB.
 - Unit ограничен `MemoryMax=314572800` байт (300 MiB), `Restart=on-failure`, эффективный `OOMPolicy=stop`; swap отсутствует. API ниже unit memory cap, но был выбран глобальным OOM на 843 MiB хосте. После OOM systemd автоматически перезапустил API; новый процесс завершился чисто в 06:42:46 UTC. Журнал не доказывает, что эту отдельную остановку вызвал `OOMPolicy`.
 - В 06:43:01 systemd выполнил re-exec после запроса от `apt-daily-upgrade.service`; рядом перезапустились несколько системных служб. Это связывает остановку по времени с обновлением, но точный инициатор остановки API в 06:42:46 не записан. Текущий 502 вызван недоступностью API; исходный OOM произошёл из-за нехватки общей памяти хоста, а не подтверждённого превышения лимита API. Unit, хост или API нами не менялись; запуск остаётся закрыт до увеличения и повторной проверки памяти.
+
+## Progress update · 2026-12-10
+
+- Latest GitHub Actions Quality checks (run 126, commit `80baea792d29210ee9234b4954e82f73a107db68`) passed.
+- Fresh public status-page review at 17:24 UTC confirmed the website and release manifest are available, while API-backed service status remains unavailable/unknown. VPS memory remains below the 352 MiB guard, so API recovery and production release remain gated.
+- Open acceptance gates: signed-in Member review and assistive-technology/alternate-DPI checks, TPM runtime on suitable hardware, independent MFA recovery, VPS capacity recovery, and owner release acceptance.
