@@ -415,3 +415,8 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - GitHub Actions Quality checks run 141 для коммита `4536fddb9eb144ea37655628a237b31b5bdbb451` завершился успешно: Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions.
 - Локальная read-only проверка `Get-Tpm` сообщает `TpmPresent=False`, `TpmReady=False`. На этом компьютере нельзя выполнить требуемое подтверждение TPM/Hardware-backed key runtime; для этого нужен совместимый тестовый компьютер или корректно настроенная виртуальная TPM.
 - Публичные маршруты и сайт проверены на обоих дисплеях, но Member UI ожидает отдельную обычную тестовую роль: имеющийся тестовый аккаунт — Admin. Narrator, независимое восстановление MFA, порог памяти VPS и итоговая приёмка релиза остаются открытыми.
+
+## Клавиатурный проход по веб-форме · 2026-12-10 19:57 CET
+
+- На DISPLAY1 проверен Tab-порядок формы `/workspace/`: электронная почта → пароль → код TOTP/восстановления → кнопка «Войти». На каждом шаге видимая рамка и Windows UI Automation `HasKeyboardFocus` совпадали; имена полей и кнопки доступны в UIA-дереве.
+- Инструментальный снимок `sky` всё время ошибочно сообщал адресную строку Chrome как focused element, хотя системная UIA и экран подтверждали реальный фокус страницы. Форма оставлена пустой, запрос входа не отправлялся. Narrator speech остаётся не проверенным.
