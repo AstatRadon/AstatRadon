@@ -1,3 +1,19 @@
+# System Status chart accessibility r2 · 2026-12-10
+
+- Final static root `/srv/astatradon/releases/site-20261210-health-history-a11y-r2/root` is active. Rollback `/srv/astatradon/current.rollback-health-history-a11y-20261210r2` targets r1; r1's own rollback link still preserves the previous outage-banner root.
+- After the first browser check showed that a polite live region could announce the full 30-day history, r2 moved announcements into one concise status message and marked the detailed list `aria-live="off"`. Screen-reader users can still navigate each labeled day without receiving the entire history as a live update.
+- Root-only snapshot `/srv/astatradon/backups/site-health-history-a11y-20261210r2` preserves the prior HTML, JavaScript, and root pointer; its SHA-256 manifest passed before the switch. Live HTML SHA-256 `00EBBB2775DF4B3CFEC0126BA08DA097091852A8645318B487E5884DAE57EDD5`; JavaScript `917AA043C40BFF0B9C695942A34EA43F87BEF42543EBF75CBFE6F89500EB21B8`.
+- All 13 website routes, `/health`, `/api/health`, `/api/releases`, `/download/release.json`, and public health history returned HTTP 200 after publication. The 0.5.0 Beta API catalog and Website manifest stayed byte-identical. Nginx syntax passed; API restart count stayed at 0.
+
+# System Status chart accessibility r1 · 2026-12-10
+
+- Superseded by r2 after the accessibility-tree review identified that the detailed 30-day list should not be announced as one large live update. The r1 root and snapshot remain available as rollback history.
+
+- Published the static-only update at `/srv/astatradon/releases/site-20261210-health-history-a11y-r1/root`. Active `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-health-history-a11y-20261210r1` targets `/srv/astatradon/releases/site-20261210-api-outage-banner-r2/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-health-history-a11y-20261210r1` preserves the old status HTML and JavaScript plus the prior root pointer. Its SHA-256 manifest passed before the switch. New status HTML SHA-256 `AE01AB9F33838631CE2C13CF7515DC74CC19BC4718B4CA17841BBFE1F4B7C22D`; JavaScript `AF6AA18D5A09E7DE42E1E03CF3534CF7226B9EEE1C76377503C02418C86503C5`.
+- Nginx syntax passed before and after the atomic symlink switch. The API, Nginx, and PostgreSQL remained active; the API restart counter stayed at 0. Public route smoke returned HTTP 200 for all 13 website routes, `/health`, `/api/health`, `/api/releases`, `/download/release.json`, and status history. The 0.5.0 Beta API catalog and Website manifest remain aligned at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- Visual and accessibility-tree review on both displays confirmed healthy status cards and accessible date/state/count labels for all daily samples. No API/package/manifest or database change was made.
+
 # Control Center role gate timing r2 · 2026-12-09
 
 - Superseded the first role-gate root after post-publish review found stale precompressed `control/index.html.gz` and `.br` files. Published immutable root `/srv/astatradon/releases/site-20261209-role-gate-r2/root`; active `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-role-gate-20261209r2` targets the known-good prior `/srv/astatradon/releases/site-20261209-safe-map-dom-r1/root`.

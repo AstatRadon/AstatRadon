@@ -1036,3 +1036,18 @@ Full release acceptance remains gated.
 
 - Push-triggered Quality checks 116 and 117 both passed on commit `8d20624ed694f205d8e35806ef504fd297f39f3e`; both synchronized branches completed the Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
 - These runs verify the source and documentation snapshot but do not close the outstanding device, independent recovery, non-admin/accessibility UI, production capacity, or final owner acceptance gates.
+
+## System Status accessibility and capacity recheck · 2026-12-10
+
+- The System Status history now exposes the per-day component states through list and list-item semantics, including the sample date, state, and count. Added a versioned cache key and a regression check.
+- All 40 Website and Control Center checks passed. GitHub Actions for the preceding Desktop trust-token fix passed build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. Public browser accessibility-tree review on both displays confirmed the daily labels are available.
+- Published static-only root `/srv/astatradon/releases/site-20261210-health-history-a11y-r1/root`; previous root remains at `/srv/astatradon/current.rollback-health-history-a11y-20261210r1` and root-only snapshot at `/srv/astatradon/backups/site-health-history-a11y-20261210r1`. The site/API catalog and download manifest stayed unchanged.
+- Live checks: all 13 website routes, `/health`, `/api/health`, `/api/releases`, `/download/release.json`, `/status/health`, and `/status/health/history?days=1` returned HTTP 200. Current public health reports all seven components Operational.
+- VPS is serving the API again (`active`, `NRestarts=0`) but read-only capacity remains about 202 MiB available RAM with no swap, below the 352 MiB API deployment/restart guard. No API restart or release was performed. Static publication did not restart or reload services.
+
+## System Status live-region refinement · 2026-12-10
+
+- A browser-tree check showed that announcing each day as part of the 30-day history's polite live region would be excessively verbose. The final implementation announces one concise completion message and leaves labeled daily rows in a non-live list for user-directed navigation.
+- Published final static root `/srv/astatradon/releases/site-20261210-health-history-a11y-r2/root`. Rollback `/srv/astatradon/current.rollback-health-history-a11y-20261210r2` targets r1; root-only snapshot `/srv/astatradon/backups/site-health-history-a11y-20261210r2` preserves the previous status files and root pointer.
+- The targeted accessibility regression and all 40 Website/Control Center checks passed. The published status page and versioned script, health, history, all 13 website routes, release catalog, and manifest return HTTP 200. Catalog and release metadata remain unchanged.
+- Browser review on the 24-inch display confirmed the concise `aria-live` summary and labeled daily history. Nginx, API, and PostgreSQL are active; API restart count is 0. Available VPS RAM remains below the API deployment guard; only static files were switched.
