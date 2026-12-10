@@ -95,3 +95,10 @@ This QA run made no production content, API, database or release-catalog changes
 ## CI runtime update · 2026-12-10
 
 - Replaced the three Node 20 GitHub Actions pins with SHA-pinned Node 24 releases and disabled setup-node automatic package caching. Awaiting CI confirmation that the deprecation warning is gone and the full release checks remain green.
+
+## Paired package refresh and release preflight · 2026-12-10
+
+- Rebuilt the Windows x64 Desktop archive with the latest Gateway launcher: 149,557,465 bytes; SHA-256 `B5D9E5F83B7AD4615461E0210C31C6FA81EB44BFB1151237C2AC045F7BE7E25D`. Startup `--inspect` passed.
+- Created a matching Website Beta candidate and server preparation bundle. `tests/Test-ReleaseBundle.ps1` passed for all three: 12 chunks reconstruct the Desktop ZIP; 70 API files, 74 Website files, and 8 server NuGet packages match the manifest; no PDB or included secret.
+- Website archive SHA-256 `3A6542A88769E61CC659369D30735718DEE902C4365361709210F3F2B498021E`; server prep archive SHA-256 `688522660DFCE643B90CE92DADA40CFDD73B79E100FD772C6B5C44352A0264F3`.
+- Rechecked PR #57 at `b22cd77`: all three Windows checks succeeded with zero annotations. Production remains unchanged because available VPS memory is about 101 MiB, below the 352 MiB release gate; all three services are active and swap is absent.
