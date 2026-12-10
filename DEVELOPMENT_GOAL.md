@@ -377,3 +377,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Latest GitHub Actions Quality checks (run 126, commit `80baea792d29210ee9234b4954e82f73a107db68`) passed.
 - Fresh public status-page review at 17:24 UTC confirmed the website and release manifest are available, while API-backed service status remains unavailable/unknown. VPS memory remains below the 352 MiB guard, so API recovery and production release remain gated.
 - Open acceptance gates: signed-in Member review and assistive-technology/alternate-DPI checks, TPM runtime on suitable hardware, independent MFA recovery, VPS capacity recovery, and owner release acceptance.
+
+## Desktop QA and VPS recheck · 2026-12-10
+
+- Tested the isolated Desktop QA build across the available displays, including a maximized 1920×1040 view. Gateway Login, Registration, and Recovery modes showed the expected fields and controls. No account credentials were entered and no form was submitted.
+- Keyboard focus was independently checked with Windows UI Automation: the focused control matched the visible selection when moving from the mode selector to the email field. The `sky` accessibility snapshot reported a stale focus target in this check; Narrator speech and full assistive-technology acceptance remain unverified.
+- Read-only VPS recheck at 18:58 UTC: API, Nginx, and PostgreSQL active; API restart count 0; 181 MiB available RAM, no swap, and 2.6 GiB free disk. Public `/health`, `/api/health`, and `/status/` returned HTTP 200. No API restart/deploy was performed because available memory remains below the 352 MiB guard.

@@ -1051,3 +1051,9 @@ Full release acceptance remains gated.
 - Published final static root `/srv/astatradon/releases/site-20261210-health-history-a11y-r2/root`. Rollback `/srv/astatradon/current.rollback-health-history-a11y-20261210r2` targets r1; root-only snapshot `/srv/astatradon/backups/site-health-history-a11y-20261210r2` preserves the previous status files and root pointer.
 - The targeted accessibility regression and all 40 Website/Control Center checks passed. The published status page and versioned script, health, history, all 13 website routes, release catalog, and manifest return HTTP 200. Catalog and release metadata remain unchanged.
 - Browser review on the 24-inch display confirmed the concise `aria-live` summary and labeled daily history. Nginx, API, and PostgreSQL are active; API restart count is 0. Available VPS RAM remains below the API deployment guard; only static files were switched.
+
+## Desktop QA and VPS recheck · 2026-12-10
+
+- Tested the isolated Desktop QA build across the available displays, including a maximized 1920×1040 view. Gateway Login, Registration, and Recovery modes showed the expected fields and controls. No account credentials were entered and no form was submitted.
+- Keyboard focus was independently checked with Windows UI Automation: the focused control matched the visible selection when moving from the mode selector to the email field. The `sky` accessibility snapshot reported a stale focus target in this check; Narrator speech and full assistive-technology acceptance remain unverified.
+- Read-only VPS recheck at 18:58 UTC: API, Nginx, and PostgreSQL active; API restart count 0; 181 MiB available RAM, no swap, and 2.6 GiB free disk. Public `/health`, `/api/health`, and `/status/` returned HTTP 200. No API restart/deploy was performed because available memory remains below the 352 MiB guard.
