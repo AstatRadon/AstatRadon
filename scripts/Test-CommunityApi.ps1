@@ -1386,6 +1386,11 @@ $probe$;
     $unsafeLinks=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{customLinks=$true};customLinks=@('javascript:alert(1)')}|ConvertTo-Json -Depth 6
     $unsafeLinksResult=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $unsafeLinks -SkipHttpErrorCheck
     Assert-Status $unsafeLinksResult 400 'Unsafe profile link rejection'
+    $unknownVisibility=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{customLinks=$true;internalFlag=$true}}|ConvertTo-Json -Depth 6
+    $unknownVisibilityResult=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $unknownVisibility -SkipHttpErrorCheck
+    Assert-Status $unknownVisibilityResult 400 'Unknown profile visibility key rejection'
+    $profileAfterUnknownVisibility=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
+    if(@($profileAfterUnknownVisibility.customLinks).Count -ne 2 -or @($profileAfterUnknownVisibility.featuredAchievements).Count -ne 2){throw 'Rejected visibility setting changed the saved profile.'};Write-Output 'PASS unknown profile visibility key is rejected without changing saved profile data'
     $privateProfile=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{achievements=$false}}|ConvertTo-Json -Depth 6
     $savedPrivacy=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $privateProfile
     Assert-Status $savedPrivacy 204 'Profile achievements privacy save'

@@ -2248,3 +2248,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Выполнена проверка `dotnet list AstatRadon.sln package --vulnerable --include-transitive` с источником advisory `https://api.nuget.org/v3/index.json`.
 - Во всех восьми проектах решения (`Core`, `Application`, `Infrastructure`, `Desktop`, `Server`, `ServerChecks`, `Smoke`, `Startup`) уязвимых прямых и транзитивных пакетов не обнаружено. Это снимок advisory на момент проверки, не гарантия отсутствия будущих уязвимостей.
 - Рабочие файлы пользователя в recovery/ не менялись; проверка приложения и production не выполняла.
+
+## Profile visibility validation · 2026-12-11
+
+- API profile updates now accept only the 13 documented visibility keys and reject unrecognized keys or oversized maps before persistence. This prevents arbitrary fields being stored and echoed through public profile responses.
+- Regression checks cover null/default maps, supported keys, unknown keys, and maps beyond the allowlist. The isolated Community API/PostgreSQL integration suite passed, including HTTP 400 for an unknown visibility key and confirmation that saved links and featured achievements stayed unchanged. The temporary test database and API were stopped after the run.
+- Release build, ServerChecks, Desktop Smoke, all Website/Control Center regression scripts, PowerShell parsing, and `git diff --check` passed. No production service or public site files were changed; the live site already contains the latest Website update. API release remains behind the VPS memory gate.

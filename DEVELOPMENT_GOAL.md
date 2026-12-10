@@ -484,3 +484,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Выполнена проверка `dotnet list AstatRadon.sln package --vulnerable --include-transitive` с источником advisory `https://api.nuget.org/v3/index.json`.
 - Во всех восьми проектах решения (`Core`, `Application`, `Infrastructure`, `Desktop`, `Server`, `ServerChecks`, `Smoke`, `Startup`) уязвимых прямых и транзитивных пакетов не обнаружено. Это снимок advisory на момент проверки, не гарантия отсутствия будущих уязвимостей.
 - Рабочие файлы пользователя в recovery/ не менялись; проверка приложения и production не выполняла.
+
+## API profile visibility hardening · 2026-12-11
+
+- Added a bounded allowlist for the public profile visibility map; unknown fields are rejected before database persistence.
+- Release build and all local ServerChecks, Desktop Smoke, Website regression scripts, PowerShell parsing, and isolated Community API integration checks passed. The integration case confirmed HTTP 400 for an unknown key while preserving existing featured badges and public links. Temporary test API/PostgreSQL services were stopped.
+- No production API or static site deployment was performed. Static Website content was unchanged, and the VPS API restart remains gated by available memory.

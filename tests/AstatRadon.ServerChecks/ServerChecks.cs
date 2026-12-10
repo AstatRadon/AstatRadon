@@ -185,6 +185,14 @@ internal static class ServerChecks
             !profileRouteSource.Contains("RetryAfter=\"1\"", StringComparison.Ordinal))
             throw new InvalidOperationException("Profile image validation must reject concurrent decodes with a retry hint and release its gate.");
         var communityType = typeof(Program).Assembly.GetType("AstatRadon.Server.CommunityEndpoints", throwOnError: true)!;
+        var visibilityValidator = communityType.GetMethod("ValidProfileVisibility", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            ?? throw new InvalidOperationException("Profile visibility validator was not found.");
+        if (visibilityValidator.Invoke(null, [null]) is not true ||
+            visibilityValidator.Invoke(null, [new Dictionary<string, bool> { ["about"] = true, ["activity"] = false }]) is not true ||
+            visibilityValidator.Invoke(null, [new Dictionary<string, bool> { ["about"] = true, ["internalFlag"] = true }]) is not false ||
+            visibilityValidator.Invoke(null, [Enumerable.Range(0, 14).ToDictionary(index => $"unknown{index}", _ => true)]) is not false)
+            throw new InvalidOperationException("Profile visibility must accept supported settings and reject unknown or oversized dictionaries.");
+        Console.WriteLine("PASS profile visibility accepts only the bounded allowlist of public fields");
         var imageGate = (SemaphoreSlim?)communityType.GetField("ProfileImageValidationGate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null)
             ?? throw new InvalidOperationException("Profile image validation concurrency gate was not initialized.");
         if (!imageGate.Wait(0)) throw new InvalidOperationException("Profile image validation gate should start available.");

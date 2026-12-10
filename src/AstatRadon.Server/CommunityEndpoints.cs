@@ -12,6 +12,11 @@ namespace AstatRadon.Server;
 internal static class CommunityEndpoints
 {
     private static readonly SemaphoreSlim ProfileImageValidationGate = new(1, 1);
+    private static readonly HashSet<string> ProfileVisibilityKeys = new(StringComparer.Ordinal)
+    {
+        "about", "specialization", "skills", "languages", "operatingSystems", "interests", "github",
+        "experience", "avatar", "banner", "customLinks", "achievements", "activity"
+    };
     private const long MaximumProfileImagePixels = 2_097_152;
     private static readonly string[] NewsCategories = ["Platform Update", "Security Advisory", "Announcement", "New Tools", "Maintenance", "Research"];
     private static readonly string[] Roles = ["Owner", "Admin", "Moderator", "Analyst", "Member", "Guest"];
@@ -1083,11 +1088,13 @@ internal static class CommunityEndpoints
     }
     private static bool SafeGitHub(string? value)=>string.IsNullOrWhiteSpace(value)||(Uri.TryCreate(value,UriKind.Absolute,out var u)&&u.Scheme=="https"&&u.Host.Equals("github.com",StringComparison.OrdinalIgnoreCase)&&string.IsNullOrEmpty(u.UserInfo)&&string.IsNullOrEmpty(u.Query)&&string.IsNullOrEmpty(u.Fragment)&&u.AbsolutePath.Split('/',StringSplitOptions.RemoveEmptyEntries).Length>=2);
     private static bool SafePublicLink(string? value)=>string.IsNullOrWhiteSpace(value)||(value.Length<=300&&Uri.TryCreate(value,UriKind.Absolute,out var u)&&u.Scheme==Uri.UriSchemeHttps&&!string.IsNullOrWhiteSpace(u.Host)&&string.IsNullOrEmpty(u.UserInfo));
-    private static bool ValidProfile(ProfileUpdateRequest p)=>OptionalLength(p.DisplayName,60)&&OptionalLength(p.About,500)&&OptionalLength(p.Specialization,100)&&OptionalLength(p.Experience,80)&&OptionalLength(p.GitHubUrl,300)&&SafeGitHub(p.GitHubUrl)&&
+    private static bool ValidProfile(ProfileUpdateRequest p)=>ValidProfileVisibility(p.Visibility)&&OptionalLength(p.DisplayName,60)&&OptionalLength(p.About,500)&&OptionalLength(p.Specialization,100)&&OptionalLength(p.Experience,80)&&OptionalLength(p.GitHubUrl,300)&&SafeGitHub(p.GitHubUrl)&&
         (p.CustomLinks is null||(p.CustomLinks.Length<=5&&p.CustomLinks.Distinct(StringComparer.OrdinalIgnoreCase).Count()==p.CustomLinks.Length&&p.CustomLinks.All(SafePublicLink)))&&
         (p.FeaturedAchievements is null||(p.FeaturedAchievements.Length<=3&&p.FeaturedAchievements.Distinct(StringComparer.Ordinal).Count()==p.FeaturedAchievements.Length&&p.FeaturedAchievements.All(code=>code is not null&&AchievementProgression.Catalog.ContainsKey(code))))&&
         (p.Skills??[]).Length<=30&&(p.Languages??[]).Length<=30&&(p.OperatingSystems??[]).Length<=20&&(p.Interests??[]).Length<=30&&(p.Skills??[]).Concat(p.Languages??[]).Concat(p.OperatingSystems??[]).Concat(p.Interests??[]).All(s=>s is not null&&s.Length<=60&&!s.Any(char.IsControl))&&
         ValidImageData(p.AvatarData,512_000)&&ValidImageData(p.BannerData,1_400_000);
+    private static bool ValidProfileVisibility(Dictionary<string,bool>? visibility)=>visibility is null||
+        (visibility.Count<=ProfileVisibilityKeys.Count&&visibility.Keys.All(ProfileVisibilityKeys.Contains));
     private static bool ValidImageData(string? value,int max)
     {
         if (value is null) return true;
