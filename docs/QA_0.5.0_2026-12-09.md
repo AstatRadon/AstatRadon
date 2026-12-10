@@ -35,3 +35,11 @@ This QA run made no production content, API, database or release-catalog changes
 - Checked the Dashboard at 1920×1080 and again with the window snapped to approximately half-width. Cards reflowed and text remained visible; the context column is hidden at the narrower width. This is a useful responsive-width spot check, not a measured DPI pass on the physical 24-inch display.
 - Signed out through the account menu and confirmed the Gateway returned to its signed-out state. No profile, settings, or content was modified; sign-in and sign-out naturally updated the session state.
 - Windows Display Settings confirmed two extended displays. Display 2 is 1920×1080 at 100% scaling in landscape orientation. Moved the candidate to display 2 and verified the Gateway at full-screen size; the earlier dashboard review was on display 1, plus a half-width responsive check. A complete DPI matrix and Narrator acceptance remain open. The test account is Administrator; a separate Member account is still needed for Member-role acceptance.
+
+## Automated verification follow-up · 2026-12-10
+
+- `dotnet build AstatRadon.sln -c Release --no-restore` — passed; 0 warnings and 0 errors.
+- `tests/AstatRadon.ServerChecks` — passed, including authentication/MFA, Device Trust, authorization, bounded resource use, and degraded-database behavior.
+- `tests/AstatRadon.Smoke` — passed, including startup sizing across display work areas, local backup merge, release downloads, localization, and security-sensitive client behavior.
+- All 28 `tests/Website/*.cjs` regression scripts — passed.
+- This run used local test harnesses and did not update production API, database, or release assets.
