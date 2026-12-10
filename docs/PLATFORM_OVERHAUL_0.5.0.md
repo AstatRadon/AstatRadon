@@ -1948,3 +1948,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - `Test-ReleaseBundle.ps1` подтвердил 821 Desktop-запись, 37 NuGet-пакетов, точное восстановление 12 Website частей и совпадение Desktop размера/SHA-256; server prep содержит 70 API и 74 Website файла, манифест совпал, `secretsIncluded=false`, PDB отсутствуют.
 - Это локальные кандидаты. VPS остаётся ниже publication preflight; production сайт/API/БД не изменялись.
 - GitHub Actions Quality run `48442571162` для исходного коммита `e92947ac311a0faf41d25bc9bc33fd29bc2e454d` завершился успешно: Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions.
+
+## Live website smoke and docs CI · 2026-12-10
+
+- Public GET smoke: `/`, `/tools/`, `/intelligence/`, `/forum/`, `/academy/`, `/profile/`, `/achievements/`, `/workspace/`, `/roadmap/`, `/releases/`, `/status/`, `/support/`, and `/control/` all returned HTTP 200. `/api/health` and `/api/releases` also returned HTTP 200; health reports `ready` with build hash `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`.
+- Browser accessibility snapshot on the public homepage confirmed 0.5.0 Beta download metadata, all primary routes, and the notice that catalog/package are aligned.
+- GitHub Actions Quality run `48443045643` for docs commit `9da9955e962d36de60d94e12d889fd6ff5271307` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- No production code, content, API, or database was changed in this check. Website remains live and aligned with its published 0.5.0 Beta package. Further paired publication is still held by the VPS memory preflight.

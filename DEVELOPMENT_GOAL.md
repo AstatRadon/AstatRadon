@@ -278,3 +278,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - 2026-12-09 CI supply-chain hardening: pinned checkout v4.2.2, setup-dotnet v4.3.1, and setup-node v4.4.0 to their official repository commit SHAs; checkout no longer persists its token in the worktree. No Website assets or production components changed.
 
 - 2026-12-09 Device Trust cleanup: current-device and global trust revocation now also clear the separately persisted Remember Me session. Added Desktop Smoke regression; Smoke passed; Release solution build passed with 0 warnings/errors; GitHub Actions run 48411470845 passed all nine steps. Refreshed paired Desktop/Website/server-preparation candidates and verified manifests/chunks; exact hashes and remaining VPS publication gate are in `docs/PLATFORM_OVERHAUL_0.5.0.md`. Fresh candidate visually reached Gateway on the secondary display and confirmed API connectivity. Authorized test-account login succeeded (Administrator role); sign-out returned to Gateway. No profile data changed or trusted device enrolled. Production site/API unchanged because memory preflight remains below threshold.
+
+## Live website smoke and docs CI · 2026-12-10
+
+- Public GET smoke: `/`, `/tools/`, `/intelligence/`, `/forum/`, `/academy/`, `/profile/`, `/achievements/`, `/workspace/`, `/roadmap/`, `/releases/`, `/status/`, `/support/`, and `/control/` all returned HTTP 200. `/api/health` and `/api/releases` also returned HTTP 200; health reports `ready` with build hash `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`.
+- Browser accessibility snapshot on the public homepage confirmed 0.5.0 Beta download metadata, all primary routes, and the notice that catalog/package are aligned.
+- GitHub Actions Quality run `48443045643` for docs commit `9da9955e962d36de60d94e12d889fd6ff5271307` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- No production code, content, API, or database was changed in this check. Website remains live and aligned with its published 0.5.0 Beta package. Further paired publication is still held by the VPS memory preflight.

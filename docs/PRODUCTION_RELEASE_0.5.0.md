@@ -955,3 +955,10 @@ Full release acceptance remains gated.
 - Paired local candidates: Desktop 149,556,895 bytes (`27D3BC9455766443EA9543CA3E748B2D90CA08320744DC358E0244627239B8B4`); Website 148,869,491 bytes (`861C68255979DF4007991B1908409E1095BDD203C89A03F1C80BF3CA93605C15`); server prep 158,927,240 bytes (`5AB733C3D5AA3A92EB03C93F7C88B47DC648D75EBB30A54F4498CA783ADD1B5C`). Bundle verifier passed: exact 12-part Website reconstruction, 70 API + 74 Website files, no secrets/PDB.
 - Local staging only; production Website/API/database remain untouched while VPS memory is below deployment preflight.
 - GitHub Actions Quality run `48442571162` for source commit `e92947ac311a0faf41d25bc9bc33fd29bc2e454d` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+
+## Live website smoke and docs CI · 2026-12-10
+
+- Public GET smoke: `/`, `/tools/`, `/intelligence/`, `/forum/`, `/academy/`, `/profile/`, `/achievements/`, `/workspace/`, `/roadmap/`, `/releases/`, `/status/`, `/support/`, and `/control/` all returned HTTP 200. `/api/health` and `/api/releases` also returned HTTP 200; health reports `ready` with build hash `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`.
+- Browser accessibility snapshot on the public homepage confirmed 0.5.0 Beta download metadata, all primary routes, and the notice that catalog/package are aligned.
+- GitHub Actions Quality run `48443045643` for docs commit `9da9955e962d36de60d94e12d889fd6ff5271307` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- No production code, content, API, or database was changed in this check. Website remains live and aligned with its published 0.5.0 Beta package. Further paired publication is still held by the VPS memory preflight.
