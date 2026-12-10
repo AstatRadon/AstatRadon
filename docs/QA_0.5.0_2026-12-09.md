@@ -178,3 +178,10 @@ This QA run made no production content, API, database or release-catalog changes
 - Desktop sign-in reached the Overview and showed `Участник` / `member_ui_qa_run154`. The normal member sidebar contained no administration section; the account menu exposed only profile, account security, sign-in history, and sign out. Signed out successfully (API returned 204).
 - Restored the Desktop API address to `https://astatradon.online/`. Soft-deleted the temporary fixture, revoked its remaining local session, stopped the local API and PostgreSQL, and confirmed ports 17046/55436 were closed.
 - This closes the missing Member UI role check. It does not close the separate Narrator/DPI checks or the production memory gate; no production files, services, accounts, or release metadata were changed.
+
+## Secondary display and 125% scaling pass · 2026-12-10
+
+- Windows Display Settings confirmed Extended mode with both displays at 1920×1080. The test client (`guest-offline-qa-20261210-r2`) was moved to display 2; only display 2 was temporarily changed from its original 100% to 125%, then restored to 100% and verified in Settings.
+- At 125%, the signed-out Gateway remained vertically scrollable and its visible controls could be reached by keyboard with a visible focus outline. Continued as guest and confirmed the Arsenal navigation, catalog, search, tool cards, and local-only guest status rendered. No tool was executed and no account data was entered. The content remained horizontally within the app window; vertical scrolling was available.
+- Narrator was enabled in Windows settings and its process was running. Spoken announcements were not acoustically verified because no speech viewer/audio capture was available. UI Automation focus metadata has previously remained stale while the visible focus outline moved; this pass does not resolve that discrepancy.
+- The 125% check was on display 2 only. Display 1 remained at 100%. Both test-client sessions remain signed out; this pass used no production login and changed no production data or release state.
