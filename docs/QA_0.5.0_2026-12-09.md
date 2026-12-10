@@ -41,5 +41,5 @@ This QA run made no production content, API, database or release-catalog changes
 - `dotnet build AstatRadon.sln -c Release --no-restore` — passed; 0 warnings and 0 errors.
 - `tests/AstatRadon.ServerChecks` — passed, including authentication/MFA, Device Trust, authorization, bounded resource use, and degraded-database behavior.
 - `tests/AstatRadon.Smoke` — passed, including startup sizing across display work areas, local backup merge, release downloads, localization, and security-sensitive client behavior.
-- All 28 `tests/Website/*.cjs` regression scripts — passed.
+- All 28 `tests/Website/*.cjs` and 8 `sites/astatradon/tools/test-*.cjs` regression scripts — passed (36 total).
 - This run used local test harnesses and did not update production API, database, or release assets.
