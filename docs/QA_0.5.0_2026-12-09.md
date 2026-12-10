@@ -108,3 +108,14 @@ This QA run made no production content, API, database or release-catalog changes
 - Repeated the credential-free public release preflight: all 17 routes and health/catalog endpoints returned HTTP 200; API health was `ready`, and the published Beta 0.5.0 catalog exactly matched the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
 - A separate fingerprint-pinned, read-only VPS sample found API, Nginx, and PostgreSQL active, API restart count 0, and 149,950,464 bytes in the API cgroup. The host reports 193,359,872 bytes available RAM (~184 MiB), no swap, and 2,725,924,864 bytes free on `/`. Memory remains below the 352 MiB deployment/restart guard; no production files, services, data, or release metadata were changed.
 - Read-only visual pass of the published `/tools/` page at 1920×1080 confirmed the header, navigation, analysis form, and controls render without visible clipping. The tool was not executed, so no generated value was exposed; the browser was returned to its original Workspace sign-in page.
+
+## Full regression and live-tool follow-up · 2026-12-10
+
+- Rebuilt `AstatRadon.sln` in Release with `--no-restore`: passed with 0 warnings and 0 errors.
+- `AstatRadon.ServerChecks` and `AstatRadon.Smoke` both passed. The checks include authentication/MFA and authorization failures, degraded database behavior, desktop tool validation, downloads, localization, and startup window bounds.
+- All 38 website and Arsenal tool regression scripts passed.
+- `Test-StartupManifest.ps1` and `Test-ThirdPartyNotices.ps1` passed. `Test-ReleaseBundle.ps1` passed for the paired Gateway status Node 24 candidate: Desktop 821 entries / 37 NuGet packages / 40 license and notice files / no PDB; Website 12 chunks reconstruct the 149,557,465-byte archive with SHA-256 `b5d9e5f83b7ad4615461e0210c31c6fa81eb44bfb1151237c2ac045f7be7e25`; server preparation has 70 API and 74 Website files, matching manifest, `secretsIncluded=false`, no PDB.
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` reported no packages with published advisories from the configured NuGet source.
+- The read-only public-site preflight passed all 17 routes, required health states, and matching published API/Website manifests (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). This remains the currently published package; it is distinct from the local candidate.
+- Manually exercised the public Arsenal JSON formatter in Chrome at 1920×1080: valid JSON produced a result, invalid JSON showed a parser error, and Clear reset the input and result. The sample contained no personal or production data.
+- No application source, production site/API, account, database, or release metadata was changed during this verification.
