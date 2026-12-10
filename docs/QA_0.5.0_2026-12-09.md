@@ -66,3 +66,10 @@ This QA run made no production content, API, database or release-catalog changes
 - Added `scripts/Test-PublicSiteRelease.ps1`, a credential-free, read-only gate for 13 public pages, the two health routes, release catalog and Website manifest. It requires HTTP 200, `ready` health, HSTS/CSP/`nosniff` on the homepage, Control Center and health routes, and an exact version/channel/size/SHA-256/12-chunk manifest match.
 - The script passed against `https://astatradon.online/`: all 17 routes returned HTTP 200, both health routes were `ready`, and the published Beta 0.5.0 catalog and manifest matched at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - This check created no account or release data and changed no production files/services. It verifies reachability and public metadata, not authenticated user flows or the unreleased local candidate.
+
+## Latest repeat verification · 2026-12-10
+
+- GitHub Actions Quality run `48475754839` passed on source commit `4bc92575e5daf7b541719e854a247aaa52821ede`.
+- Repeated the Release solution build (0 warnings/errors), Desktop Smoke, ServerChecks, all 28 Website regressions, and all 8 Website-tool regressions; every check passed.
+- Startup-manifest and third-party notice checks passed. The paired visual-category release bundle passed again: 821 Desktop entries, 37 NuGet packages, 40 notice/license files, no PDB; all 12 Website chunks reconstruct the 149,556,936-byte Desktop archive with SHA-256 `58E6E50F2EE3DB67A768FD57E6B44FAFA2847DCA33D1EBD45CB7A7BCE3E0D925`; the server preparation manifest matches 70 API and 74 Website files and declares `secretsIncluded=false`.
+- The read-only public-site release preflight passed all 17 routes, required security headers, API health, and the published package manifest. The local candidate remains distinct from production; no website/API publication or account/data change was made.
