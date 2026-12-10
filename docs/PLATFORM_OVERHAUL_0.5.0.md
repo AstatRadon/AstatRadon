@@ -2216,3 +2216,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - The live Workspace JavaScript SHA-256 is `3A75881AE88756553D2A831E82DEA7B15BAF6192696906DD61F1E630F506D8C2` (79,732 bytes), matching the published candidate; live HTML references the new cache key. Nginx syntax passed and the atomic static-root switch completed. Public routes and release endpoints still return HTTP 200; API health remains ready and release catalog/manifest are unchanged.
 - On the published site, the authorized test account successfully opened Arsenal and JSON Formatter. Copy returned the exact formatted result, export downloaded the text, and opt-in save created a local investigation note. A failed rerun disabled the previous result actions. Sign-out revoked the server session. The saved note is local to the browser profile and was not sent to the server.
 - GitHub Actions Quality run 163 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. API, PostgreSQL, account data, Nginx configuration, and release metadata were not changed; API restart count remained zero. API deployment is still gated because VPS available memory is below 352 MiB.
+
+## Arsenal tool errors and package pairing · 2026-12-10
+
+Desktop Arsenal now clears output before each tool run. JSON and XML parse errors and other tool failures use concise Russian guidance instead of raw exception type/message. Smoke and a fresh packaged Windows guest-mode check verified successful JSON formatting, friendly invalid-input feedback, and clearing the previous result. Release build passed with zero warnings/errors.
+
+Paired local candidate hashes and the release-bundle verification are recorded in `docs/ENGINEERING_CHANGELOG.md`. No production services/data were changed. This does not close the overall 0.5.0 acceptance gates.

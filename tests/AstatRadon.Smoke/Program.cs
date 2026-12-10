@@ -166,6 +166,16 @@ var malformedJsonRejected = false;
 try { ToolEngine.Execute("json.pretty", "{\"ok\":"); }
 catch (System.Text.Json.JsonException) { malformedJsonRejected = true; }
 Check(malformedJsonRejected, "JSON formatter rejects incomplete JSON");
+var invalidJsonMessage = ToolExecutionErrorDisplayText.Describe(new System.Text.Json.JsonException("The input does not contain any JSON tokens. LineNumber: 0."));
+var invalidXmlMessage = ToolExecutionErrorDisplayText.Describe(new System.Xml.XmlException("Unexpected end of file at line 1, position 2."));
+var unexpectedToolErrorMessage = ToolExecutionErrorDisplayText.Describe(new InvalidOperationException("private implementation detail"));
+Check(invalidJsonMessage.Contains("Некорректный JSON", StringComparison.Ordinal) &&
+      invalidXmlMessage.Contains("Некорректный XML", StringComparison.Ordinal) &&
+      unexpectedToolErrorMessage.Contains("Не удалось выполнить операцию", StringComparison.Ordinal) &&
+      !invalidJsonMessage.Contains("JsonException", StringComparison.Ordinal) &&
+      !invalidJsonMessage.Contains("LineNumber", StringComparison.Ordinal) &&
+      !unexpectedToolErrorMessage.Contains("private implementation detail", StringComparison.Ordinal),
+    "Arsenal tool failures use concise Russian guidance without exposing raw parser or implementation errors");
 
 var formattedXml = ToolEngine.Execute("xml.pretty", "<root><item id=\"1\">ok</item></root>");
 Check(formattedXml.Contains('\n') && XDocument.Parse(formattedXml).Root?.Element("item")?.Value == "ok",
@@ -908,6 +918,10 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       mainWindowSource.Contains("actions.Children.Add(secondaryActions)", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("BuildComingSoon", StringComparison.Ordinal),
     "Arsenal per-tool launch/favorites/help, 15 categories, local investigation capture, exports, graph, and shared rounded buttons are wired");
+Check(mainWindowSource.Contains("output.Text = \"\";", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ToolExecutionErrorDisplayText.Describe(ex)", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Ошибка: \" + ex.GetType().Name", StringComparison.Ordinal),
+    "Arsenal clears stale results before reruns and presents failures through the safe localized error mapper");
 Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("BuildOverviewSkeleton", StringComparison.Ordinal) &&
       mainWindowSource.Contains("overviewLoadingPlaceholder", StringComparison.Ordinal) &&

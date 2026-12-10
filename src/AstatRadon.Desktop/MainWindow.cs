@@ -2857,6 +2857,7 @@ public sealed class MainWindow : Window
             if (entry.Item2 is "case.manager" or "research.notes" or "evidence.vault") { page = "Investigations"; RenderPage(); status.Text = entry.Item2 == "evidence.vault" ? "Локальный Evidence Vault: добавьте доказательство, чтобы сохранить копию и контрольную сумму." : "Открыты локальные кейсы и исследовательские заметки."; return; }
             activeRun = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             var runToken = activeRun.Token;
+            output.Text = "";
             runIndicator.Visibility = Visibility.Visible;
             cancelRun.Visibility = Visibility.Visible;
             status.Text = "Выполняется… Максимальное время — 2 минуты.";
@@ -2958,7 +2959,8 @@ public sealed class MainWindow : Window
             catch (OperationCanceledException) { status.Text = "Операция отменена или превысила лимит времени. Незавершённый результат не сохранён."; }
             catch (Exception ex)
             {
-                status.Text = "Ошибка: " + ex.GetType().Name + " · " + Safe(ex.Message);
+                output.Text = "";
+                status.Text = "Не выполнено: " + ToolExecutionErrorDisplayText.Describe(ex);
             }
             finally
             {
