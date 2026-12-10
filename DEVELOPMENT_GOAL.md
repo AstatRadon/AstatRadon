@@ -490,3 +490,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Added a bounded allowlist for the public profile visibility map; unknown fields are rejected before database persistence.
 - Release build and all local ServerChecks, Desktop Smoke, Website regression scripts, PowerShell parsing, and isolated Community API integration checks passed. The integration case confirmed HTTP 400 for an unknown key while preserving existing featured badges and public links. Temporary test API/PostgreSQL services were stopped.
 - No production API or static site deployment was performed. Static Website content was unchanged, and the VPS API restart remains gated by available memory.
+
+## Проверка тестового входа и двух дисплеев · 2026-12-11
+
+- Вход на основной сайт тестовой записью прошёл; интерфейс показывает роль Admin. Административные операции не выполнялись. Выход подтвердил отзыв серверной сессии; пароль очищен из формы.
+- На узком окне Chrome около 500 px в Nexus наблюдалась горизонтальная прокрутка всей страницы; в полноэкранном режиме 1920 px она исчезла. Эмулятор viewport не применил заданную ширину, поэтому первопричина пока не подтверждена и исправление не сделано.
+- На втором дисплее Desktop проверены гостевой Arsenal, локальный JSON-форматтер и отсутствие авторизованной сессии. Дополнительный CSS сайт не требовал; production API по-прежнему защищён порогом памяти VPS.

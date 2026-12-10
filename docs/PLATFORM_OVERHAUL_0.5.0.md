@@ -2254,3 +2254,10 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - API profile updates now accept only the 13 documented visibility keys and reject unrecognized keys or oversized maps before persistence. This prevents arbitrary fields being stored and echoed through public profile responses.
 - Regression checks cover null/default maps, supported keys, unknown keys, and maps beyond the allowlist. The isolated Community API/PostgreSQL integration suite passed, including HTTP 400 for an unknown visibility key and confirmation that saved links and featured achievements stayed unchanged. The temporary test database and API were stopped after the run.
 - Release build, ServerChecks, Desktop Smoke, all Website/Control Center regression scripts, PowerShell parsing, and `git diff --check` passed. No production service or public site files were changed; the live site already contains the latest Website update. API release remains behind the VPS memory gate.
+
+## Вход и проверка двух экранов · 2026-12-11
+
+- Успешно выполнен вход на основной сайт через выданную тестовую запись. По интерфейсу её роль — Admin, поэтому проверка ограничена чтением, без административных изменений. Повторный выход завершился сообщением сервера об отзыве сессии; форма Gateway осталась без пароля.
+- В узком окне Chrome около 500 px на Nexus заметна горизонтальная полоса прокрутки страницы; после раскрытия окна на 1920 px она исчезает. Браузерный viewport-инструмент не смог зафиксировать этот размер программно, поэтому причина не установлена и это не засчитано как автоматизированный responsive pass. Необходимо повторить с доступным DevTools/эмулятором и исправить, если переполнение воспроизводится.
+- На втором дисплее Desktop оставался в гостевом режиме, показывал локальное форматирование JSON и статус «Требуется вход». Входные данные на сервер не отправлялись. Визуальная проверка двух дисплеев завершена.
+- На этой итерации файлы сайта не менялись, поэтому его отдельная статическая публикация не требовалась; последний сайт уже опубликован как Arsenal wrap r2. API source change пока не выкладывается из-за порога свободной памяти VPS.
