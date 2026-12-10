@@ -145,3 +145,9 @@ This QA run made no production content, API, database or release-catalog changes
 - Rechecked the packaged Gateway on DISPLAY2 (1920×1080 at 100%; window capture 1426×752). Visible focus traversed the sign-in flow in order: email → password → show password → sign in → resend confirmation → continue as guest → reduced-motion setting. Reverse traversal returned through the same controls.
 - The check used only Tab and Shift+Tab. No credentials were typed, no button activated, and no request was submitted. The app remained on the signed-out Gateway.
 - The visual focus outline moved correctly, but the UI Automation `focused_element` field remained stuck on Email throughout. Treat this as a test tooling/accessibility-tree discrepancy; screen-reader focus announcements still need a separate Narrator check.
+
+## Isolated API rerun · 2026-12-10
+
+- Re-ran `scripts/Test-CommunityApi.ps1` against the dedicated TestLab PostgreSQL 16 cluster on loopback using ports 55435/17045. All 494 assertions passed; no failure or degraded-provider lines were reported.
+- Queried the test database after cleanup: zero accounts remained with the suite's temporary `nexustest_`, `nexusother_`, or `legacyanalyst_` prefixes. PostgreSQL was stopped after verification, and test ports 55435/17045 were no longer listening.
+- Production API/site and user accounts were not used or changed.
