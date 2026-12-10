@@ -409,3 +409,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Подтверждена конфигурация Windows: DISPLAY1 и DISPLAY2 — по 1920×1080. Тестовый Desktop Gateway переведён на DISPLAY2; Chrome с публичной страницей `/workspace/` оставлен на DISPLAY1. На обоих экранах формы и основной контент помещаются в окне.
 - В тестовом Gateway клавиша Tab после клика в поле электронной почты перевела видимую рамку фокуса на поле пароля. Системный UI Automation для PID 8664 независимо подтвердил `Электронная почта: HasKeyboardFocus=False`, `Пароль: HasKeyboardFocus=True`. Snapshot инструмента `sky` ошибочно оставил в отчёте старое поле email; это расхождение средства захвата, а не фактического системного фокуса. Речь Narrator по-прежнему не проверена.
 - GitHub Actions Quality checks run 140 для коммита `8893085f958641998d02b6294d0ccb7768154ca0` завершился успешно: Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions.
+
+## Проверка TPM и CI · 2026-12-10 19:55 CET
+
+- GitHub Actions Quality checks run 141 для коммита `4536fddb9eb144ea37655628a237b31b5bdbb451` завершился успешно: Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions.
+- Локальная read-only проверка `Get-Tpm` сообщает `TpmPresent=False`, `TpmReady=False`. На этом компьютере нельзя выполнить требуемое подтверждение TPM/Hardware-backed key runtime; для этого нужен совместимый тестовый компьютер или корректно настроенная виртуальная TPM.
+- Публичные маршруты и сайт проверены на обоих дисплеях, но Member UI ожидает отдельную обычную тестовую роль: имеющийся тестовый аккаунт — Admin. Narrator, независимое восстановление MFA, порог памяти VPS и итоговая приёмка релиза остаются открытыми.
