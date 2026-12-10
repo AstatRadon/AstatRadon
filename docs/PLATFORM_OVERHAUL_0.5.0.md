@@ -2190,3 +2190,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Release solution build passed with 0 warnings/errors; `AstatRadon.ServerChecks`, `AstatRadon.Smoke`, PowerShell parsing, and the full isolated Community API/PostgreSQL suite passed. The integration test observed HTTP 429 after the configured authentication budget.
 - Post-run checks found zero generated fixture accounts, custom roles, or fixture Dispatch/news rows. Test API port 17052 and cloned PostgreSQL port 55442 were closed after testing. No production service, database, Website, or release metadata changed.
 - The current published Website/package remain unchanged; the API source update is on the GitHub development branch. Production API deployment remains gated by the 352 MiB memory threshold.
+
+## Server candidate packaging and CI · 2026-12-10
+
+- Prepared `artifacts/AstatRadon-Server-Release-0.5.0-device-challenge-throttle-20261210r1-preparation.zip` from the updated Linux x64 API and the already paired Desktop/Website candidates. SHA-256: `657BF3AA4ECC50E200CCDB6D86C90A099E4422650EAD7EE8DFBC8F88A29F60EA`.
+- The paired Desktop archive SHA-256 is `A9E165145455461E0145995B426324CA9EAA150DD6F0049F1E354B3594A2EBD8`; Website archive SHA-256 is `AFD2DBD0745661499AC13294261FF0079EBDE1A72FEBA614F2D0EDC96BE17450`. `Test-ReleaseBundle.ps1` passed: 821 Desktop entries, 398 API files, 74 Website files, and 9 NuGet packages with 11 license/notice files; no secrets or PDBs.
+- GitHub Actions Quality checks run 160 for commit `edeeda5e992c7bbab14f50bf0c466e51b4d36a70` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. The targeted release-catalog browser regression passed.
+- This is a local preparation archive only. No VPS files/services or public Website/API release metadata changed; production API deployment remains gated by VPS memory capacity.
