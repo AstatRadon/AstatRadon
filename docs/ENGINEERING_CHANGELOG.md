@@ -1665,3 +1665,9 @@
 - Fixed local credential cleanup on Device Trust revocation: revoking the current device or all devices now removes any persisted Remember Me refresh session before turning the trust setting off.
 - Desktop Smoke and Release build passed (0 warnings/errors). Refreshed local paired Desktop, Website, and server-preparation archives; bundle checks verified manifests, 12 exact download chunks, complete notices, and no secrets/PDBs. Candidate hashes and the production publish gate are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`.
 - Fresh candidate showed the Gateway and confirmed API connectivity on the secondary display. The authorized test-account sign-in succeeded with an Administrator role, then sign-out returned to Gateway; no profile data changed and no trusted device was enrolled. Production Website/API were not modified because VPS capacity is still below the API deployment guard.
+
+# 2026-12-10 · Workspace result actions
+
+- Added copy, text-download, and explicit local-investigation save actions to web Arsenal tool dialogs. Actions enable only for a successful current result; a new run clears prior actions. Notes above the local 4,000-character limit are refused without truncation.
+- Website and API-served Workspace bundles remain byte-identical; Workspace cache key refreshed. New regression guards the actions and stale-result handling.
+- Verification: all 39 Website and Control Center scripts passed; Node syntax check and whitespace check passed. Candidate Website archive was built from the current paired Desktop package. Publication/live verification is recorded in the release log.

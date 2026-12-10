@@ -1097,3 +1097,7 @@ Read-only preflight прошёл 19 проверок: все 13 Website-марш
 ## Проверка ёмкости VPS · 2026-12-10 21:52 UTC
 
 Read-only SSH с ранее подтверждённым fingerprint показал 178,464 kB доступной RAM (~174 MiB), swap отсутствует, свободно 2,724,151,296 байт на `/`; API, Nginx и PostgreSQL активны, `NRestarts=0`. Порог 352 MiB для выкладки/перезапуска API не достигнут. На production ничего не менялось.
+
+## Workspace result actions · 2026-12-10
+
+Implemented explicit copy/export and opt-in local saving for tool results in the Website/API Workspace. Added a 4,000-character note limit check and protection against using stale results after a failed rerun. Website and API client assets are byte-identical; 39 Website/Control Center regression scripts passed. Paired candidate ZIP: `artifacts/AstatRadon-Website-0.5.0-tool-result-actions-r1-candidate.zip`, SHA-256 `88484D6809FBB955C4DB46B48A69649B575D8CBD3BA529957C65D5F1F2980FA3`. Static-only publication and live check will be recorded after deployment; API, release metadata and user records were not changed during implementation.

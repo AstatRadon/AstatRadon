@@ -87,6 +87,6 @@ const dialog = workspace.slice(dialogStart, dialogEnd);
 assert.match(dialog, /input\.setAttribute\('aria-label',`Ввод для инструмента/, 'Tool input should have a programmatic accessible name');
 assert.match(dialog, /out\.setAttribute\('role','status'\)/, 'Tool results should be a status region');
 assert.match(dialog, /out\.setAttribute\('aria-live','polite'\)/, 'Tool progress and results should be announced politely');
-assert.match(workspace, /ui\.run\.onclick=async\(\)=>\{ui\.out\.textContent="Выполнение…"/, 'Tool execution should announce its running state');
+assert.match(workspace, /ui\.run\.onclick=async\(\)=>\{clearToolResultActions\(ui\);ui\.out\.textContent="Выполнение…"/, 'Tool execution should announce its running state and clear stale result actions');
 
 console.log(`PASS ${readyTools.length} canonical Ready entries, ${implementedTools.size} real actions, Website/API source parity`);

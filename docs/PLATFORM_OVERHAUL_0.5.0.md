@@ -2202,3 +2202,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 
 - Fingerprint-pinned read-only SSH observed `MemAvailable=178464 kB` (~174 MiB), no swap, 2,724,151,296 bytes free on `/`, API/Nginx/PostgreSQL active, and API restart count 0. No production service or data changed.
 - Available memory remains below the 352 MiB API deployment/restart guard. The verified API candidate remains local and unpublished.
+
+## Workspace tool result workflow · 2026-12-10
+
+- Added explicit copy, text export, and local investigation-note actions to the shared Workspace tool result dialog. Saving requires a deliberate click, uses the existing local-only investigation store, rejects results over its 4,000-character note limit instead of truncating them, and disables prior-result actions before each new run.
+- Website and API-served Workspace scripts are kept byte-identical; the Workspace script URL received a new cache version.
+- The full Website and Control Center regression set passed: 39 scripts, including new result-action/stale-result coverage, existing tool availability, local investigations, and Evidence Vault encryption tests. Node syntax and `git diff --check` passed.
+- Built a paired static site candidate from the current 0.5.0 Desktop archive. Candidate ZIP SHA-256: `88484D6809FBB955C4DB46B48A69649B575D8CBD3BA529957C65D5F1F2980FA3`. The login page was visually and accessibly reviewed in the local preview. Publication is recorded separately after the static-only deployment and live verification.
