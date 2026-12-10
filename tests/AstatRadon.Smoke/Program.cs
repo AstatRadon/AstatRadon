@@ -400,6 +400,8 @@ var portableReleaseSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "scripts", "Build-PortableRelease.ps1"));
 var startupBuildSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "scripts", "Build-Startup.ps1"));
+var desktopProjectSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "AstatRadon.Desktop.csproj"));
 var handoffSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "LoginHandoff.cs"));
 var shellSource = await File.ReadAllTextAsync(Path.Combine(
@@ -619,6 +621,9 @@ Check(portableReleaseSource.Contains("[string]$LauncherVersion=''", StringCompar
       portableReleaseSource.Contains("AstatRadon.runtimeconfig.json", StringComparison.Ordinal) &&
       portableReleaseSource.Contains("No complete startup launcher release was found", StringComparison.Ordinal),
     "Portable release packaging auto-selects the newest complete launcher and rejects missing or incomplete launcher inputs before publishing");
+Check(desktopProjectSource.Contains("<Version>0.5.0</Version>", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("-p:Version=$Version", StringComparison.Ordinal),
+    "Unstamped Desktop QA builds identify as 0.5.0 while release packaging supplies the selected release version");
 Check(launcherGatewaySource.Contains("LoginHandoff.WriteAsync", StringComparison.Ordinal) &&
       shellSource.Contains("LoginHandoff.TakeAsync", StringComparison.Ordinal) &&
       handoffSource.Contains("ProtectedData.Protect", StringComparison.Ordinal) &&

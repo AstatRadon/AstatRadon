@@ -1675,3 +1675,9 @@
 ## 2026-12-10 · Workspace result actions published
 
 Static Workspace result actions are live. The active root, rollback target, verified backup, live asset hash, browser acceptance, session revocation, and API capacity gate are recorded in the platform and release logs. GitHub Quality run 163 passed all configured checks. No API restart or release-catalog change occurred.
+
+## Two-display desktop QA · 2026-12-10
+
+- Used both available 1920×1080 displays for QA: Desktop Gateway on DISPLAY2 and Chrome on DISPLAY1. Test-account login returned Administrator; sign-out cleared the session. Desktop System Health showed all seven components available. Public website and health routes remained responsive.
+- Found that a direct, unstamped Desktop QA build displayed the .NET default version `1.0.0` even though the shipped 0.5.0 package was correctly stamped `0.5.0.0`. Set the Desktop project default version to `0.5.0` and added a smoke regression while preserving the explicit version override used by release packaging.
+- Verification: Desktop Release build succeeded with 0 warnings/errors and emitted assembly version `0.5.0.0`; full Desktop Smoke passed, including the new version regression. No production service or data changed. The live public site already reports `0.5.0 Beta`, so this local metadata correction requires no website content change.
