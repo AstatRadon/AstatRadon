@@ -60,3 +60,9 @@ This QA run made no production content, API, database or release-catalog changes
 - GitHub Actions `Quality checks` run 61 (`48472917407`) passed on current PR head `d120f38`.
 - Live-screen follow-up: the published homepage loaded in Chrome at `https://astatradon.online/`, advertised Windows x64 0.5.0 Beta, and reported that the API catalog and download package agree. The latest candidate Gateway exposed the official API endpoint and accessible login controls; no credentials were entered.
 - GitHub Actions `Quality checks` run 63 (`48473639750`) passed on commit `80bbe1d`.
+
+## Live public-site preflight · 2026-12-10
+
+- Added `scripts/Test-PublicSiteRelease.ps1`, a credential-free, read-only gate for 13 public pages, the two health routes, release catalog and Website manifest. It requires HTTP 200, `ready` health, HSTS/CSP/`nosniff` on the homepage, Control Center and health routes, and an exact version/channel/size/SHA-256/12-chunk manifest match.
+- The script passed against `https://astatradon.online/`: all 17 routes returned HTTP 200, both health routes were `ready`, and the published Beta 0.5.0 catalog and manifest matched at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- This check created no account or release data and changed no production files/services. It verifies reachability and public metadata, not authenticated user flows or the unreleased local candidate.

@@ -298,3 +298,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - `scripts/Test-CommunityApi.ps1` completed successfully against the existing loopback TestLab PostgreSQL cluster. It validated explicit authorization classification for all 67 API method/path routes and all 73 Community endpoints, plus all 43 administrative routes, 20 private account routes, delegated roles, MFA/TOTP/recovery-code replay, Device Trust, session revocation, and cross-account ownership.
 - Nexus, Forum, Dispatch, Support, Academy/CTF, Rank/achievements, profile privacy/media, DNS/RDAP, password reset, and authentication throttling checks passed. Post-run checks found no generated test accounts or Dispatch posts; temporary API port 17052 was closed and the pre-existing PostgreSQL service remained running.
 - API authorization matrix is verified. Broader Desktop/Website/migration/update/tool-flow audit remains open; TPM hardware execution, independent production MFA-key recovery, alternate DPI/screen-reader acceptance, VPS memory preflight, and owner release acceptance remain open.
+
+## Read-only public release gate · 2026-12-10
+
+- Added `scripts/Test-PublicSiteRelease.ps1` for the repeatable credential-free live preflight. It passed all 17 public route checks; the homepage, Control Center and health endpoints supplied HSTS, CSP and `nosniff`; `/health` and `/api/health` were `ready`.
+- The live API Beta 0.5.0 catalog exactly matched the Website manifest: 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. No production state changed.
+- Full-release gates remain open: non-admin UI acceptance, Narrator and full DPI review, TPM hardware, independent MFA key recovery, VPS capacity, and owner release acceptance. Do not publish the unreleased candidate until those gates close.
