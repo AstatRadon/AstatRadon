@@ -464,4 +464,4 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 - Уже после публикации первого варианта browser viewport 501 px показал, что оболочка сохраняет ширину 557 px из-за min-content grid track. Исправление карточек само по себе этого не ловило.
 - Заменил mobile track на `minmax(0,1fr)`, ограничил sidebar/navigation, обновил cache key и regression assertion. Website и API-served CSS идентичны; кандидат r2 SHA-256 `000529802C56BD8398B30F77039D4514B3B92EAAB1B1C486FEB27C9AF990E231`.
-- Сейчас на production активен r1 с проверенной точкой отката. r2 ожидает CI и повторную live проверку ширины 501 px; API и данные не менялись.
+- r2 опубликован после зелёного CI run 168. Live проверка: при 1280 px видны две колонки, при 501 px — одна; ширина документа 486 px совпадает с client viewport, горизонтального overflow нет, кнопки внутри карточек. Предыдущий r1 сохранён для отката, резервная копия и манифест проверены, тестовая сессия завершена. 19 публичных preflight-проверок прошли, Nginx и API здоровы, API restart count 0; каталог и пользовательские данные не менялись.

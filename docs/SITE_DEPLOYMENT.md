@@ -9,7 +9,10 @@
 
 - Published the first static-only Arsenal layout update to `/srv/astatradon/releases/site-20261210-arsenal-wrap-r1/root`; previous root `/srv/astatradon/releases/site-20261210-workspace-results-r1/root` is preserved by `/srv/astatradon/current.rollback-arsenal-wrap-20261210r1`. Root-only snapshot `/srv/astatradon/backups/site-arsenal-wrap-20261210r1` contains the exact prior Workspace HTML/CSS and a verified SHA-256 manifest.
 - Nginx syntax passed before/after the atomic switch. Public preflight passed all 13 Website routes plus health/release endpoints; API stayed `ready`, the Beta catalog and Website manifest still match, and API restart count is 0.
-- Post-publish 501 px browser viewport testing exposed shell-level horizontal overflow (557 px intrinsic grid track). This is corrected in the r2 source and candidate; CI and live narrow viewport verification are pending before the r2 switch.
+- Post-publish 501 px browser viewport testing exposed shell-level horizontal overflow (557 px intrinsic grid track). r2 corrects it with a shrinkable grid track and constrained sidebar/navigation. GitHub Actions Quality run 168 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- Published `/srv/astatradon/releases/site-20261210-arsenal-wrap-r2/root`; rollback `/srv/astatradon/current.rollback-arsenal-wrap-20261210r2` targets r1. Snapshot `/srv/astatradon/backups/site-arsenal-wrap-20261210r2` preserves the old Workspace HTML/CSS and its previous-root pointer; all recorded hashes verified.
+- Live browser viewport checks: at 1280 px Arsenal displays two columns; at 501 px it displays one column, `document.scrollWidth` equals the 486 px client width, and all buttons stay inside their cards. Authenticated test session was revoked after the check.
+- All 13 public routes and API health/catalog/download manifest returned HTTP 200; API health remains `ready`, release catalog and Website manifest are unchanged. Nginx syntax passed and API restart count remains 0. Temporary deployment files were removed from `/tmp`.
 
 # System Status chart accessibility r1 · 2026-12-10
 
