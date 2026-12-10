@@ -27,3 +27,6 @@ header{border-color:var(--line);background:color-mix(in srgb,var(--bg) 88%,trans
   html{scroll-behavior:auto!important}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+/* Temporary platform availability notice */
+.platformOutage{max-width:1400px;margin:1rem auto 0;padding:1rem 1.25rem;border:1px solid #ff5b27;background:#21130f;color:#f1eef0;display:flex;flex-wrap:wrap;gap:.45rem 1rem;align-items:center}.platformOutage[hidden]{display:none}.platformOutage strong{color:#ff794b}.platformOutage a{color:#ff794b}

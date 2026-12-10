@@ -982,3 +982,8 @@ Full release acceptance remains gated.
 - Fingerprint-pinned read-only VPS diagnostics found Nginx and PostgreSQL active, `astatradon-api.service` inactive, and no listener at `127.0.0.1:7043`. The system journal identifies an OOM kill at 06:42 UTC; systemd's `OOMPolicy=stop` then stopped the service group after a brief automatic start.
 - The host reported 863320 kB total RAM, about 226 MiB available at first check (later 253 MiB), no swap, and about 2.83 GiB available on `/`. These readings are below the 352 MiB restart/deployment threshold. The expected memory expansion is not visible in host totals.
 - No manual service restart or production change was performed. API recovery remains pending a fresh passing memory preflight; static Website files and the existing release catalog were not changed.
+# Homepage API outage notice · 2026-12-10
+
+- Published a static-only homepage notice at `/srv/astatradon/releases/site-20261210-api-outage-banner-r1/root`; previous active root `/srv/astatradon/releases/site-20261209-control-expiry-r2/root` is preserved at `/srv/astatradon/current.rollback-api-outage-banner-20261210r1`.
+- Root-only snapshot `/srv/astatradon/backups/site-api-outage-banner-20261210r1` (mode 700) contains the prior homepage HTML, JS, CSS, root pointer, and SHA-256 manifests. Candidate website bundle: `artifacts/candidates/AstatRadon-Website-0.5.0-api-outage-banner-20261210r1-candidate.zip`, SHA-256 `3BE029D41F7016BF451279C862004FCFC5B53524DCB8D8FB8971E8658473FAF1`.
+- All 37 Website/tool checks pass. Production `/`, versioned JS/CSS, and `/status/` returned HTTP 200. `/api/health` remains HTTP 502; API service was not restarted. Browser visual/accessibility inspection confirmed the notice is visible while health is unavailable.

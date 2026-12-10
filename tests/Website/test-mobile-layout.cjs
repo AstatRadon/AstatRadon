@@ -14,6 +14,6 @@ assert.ok(toolsCss.includes('.options{grid-template-columns:minmax(0,1fr);min-wi
 assert.ok(mapCss.includes('.geoViewport{position:relative;overflow:auto;min-height:240px;aspect-ratio:1200/560;'));
 assert.ok(mapCss.includes('@media(max-width:650px){.iocFeed .feedControls select,.iocFeed .feedControls input{box-sizing:border-box;width:100%;min-width:0;max-width:100%;flex:1 1 100%}.geoViewport{min-height:0}}'));
 assert.ok(landingCss.includes('@media(max-width:630px){.appMock{grid-template-columns:1fr}.appMock aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));'), 'Landing-page workspace demo navigation must remain available on narrow screens');
-assert.ok(landingHtml.includes('href="style.css?v=mobile-workspace-nav-r1"'), 'The mobile navigation stylesheet must bypass stale browser caches');
+assert.match(landingHtml, /href="style\.css\?v=mobile-workspace-nav-r1(?:&rev=[^"]+)?"/, 'The mobile navigation stylesheet must bypass stale browser caches while allowing release cache-busting');
 
 console.log('PASS mobile Arsenal controls and Intelligence map stay within narrow layouts');
