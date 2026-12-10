@@ -1671,3 +1671,7 @@
 - Added copy, text-download, and explicit local-investigation save actions to web Arsenal tool dialogs. Actions enable only for a successful current result; a new run clears prior actions. Notes above the local 4,000-character limit are refused without truncation.
 - Website and API-served Workspace bundles remain byte-identical; Workspace cache key refreshed. New regression guards the actions and stale-result handling.
 - Verification: all 39 Website and Control Center scripts passed; Node syntax check and whitespace check passed. Candidate Website archive was built from the current paired Desktop package. Publication/live verification is recorded in the release log.
+
+## 2026-12-10 · Workspace result actions published
+
+Static Workspace result actions are live. The active root, rollback target, verified backup, live asset hash, browser acceptance, session revocation, and API capacity gate are recorded in the platform and release logs. GitHub Quality run 163 passed all configured checks. No API restart or release-catalog change occurred.
