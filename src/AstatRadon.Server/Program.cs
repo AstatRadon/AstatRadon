@@ -1159,11 +1159,31 @@ async Task StorePublicHealthAsync((string Name, string Status, string Message)[]
     catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
     catch { /* Status reporting must remain available if history storage is unavailable. */ }
 }
+var publicHealthLock = new SemaphoreSlim(1, 1);
+var publicHealthUpdatedAt = DateTimeOffset.MinValue;
+(string Name, string Status, string Message)[]? publicHealthSnapshot = null;
+async Task<((string Name, string Status, string Message)[] Components, DateTimeOffset CheckedAt)> GetPublicHealthSnapshotAsync(CancellationToken ct)
+{
+    if (publicHealthSnapshot is not null && DateTimeOffset.UtcNow - publicHealthUpdatedAt < TimeSpan.FromSeconds(30))
+        return (publicHealthSnapshot, publicHealthUpdatedAt);
+    await publicHealthLock.WaitAsync(ct);
+    try
+    {
+        if (publicHealthSnapshot is not null && DateTimeOffset.UtcNow - publicHealthUpdatedAt < TimeSpan.FromSeconds(30))
+            return (publicHealthSnapshot, publicHealthUpdatedAt);
+        var components = await CollectPublicHealthAsync(ct);
+        var checkedAt = DateTimeOffset.UtcNow;
+        await StorePublicHealthAsync(components, ct);
+        publicHealthSnapshot = components;
+        publicHealthUpdatedAt = checkedAt;
+        return (components, checkedAt);
+    }
+    finally { publicHealthLock.Release(); }
+}
 app.MapGet("/status/health", async (CancellationToken ct) =>
 {
-    var components = await CollectPublicHealthAsync(ct);
-    await StorePublicHealthAsync(components, ct);
-    return Results.Ok(new { checkedAt = DateTimeOffset.UtcNow, components = components.Select(x => new { name = x.Name, status = x.Status, message = x.Message }) });
+    var snapshot = await GetPublicHealthSnapshotAsync(ct);
+    return Results.Ok(new { checkedAt = snapshot.CheckedAt, components = snapshot.Components.Select(x => new { name = x.Name, status = x.Status, message = x.Message }) });
 });
 app.MapGet("/status/health/history", async (int? days, CancellationToken ct) =>
 {

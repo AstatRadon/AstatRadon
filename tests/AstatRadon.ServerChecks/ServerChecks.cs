@@ -621,13 +621,17 @@ internal static class ServerChecks
         var nvdHandler = new NvdResponseHandler(
             "{\"vulnerabilities\":[{}]}",
             "{\"totalResults\":0,\"vulnerabilities\":[]}");
+        var statusCheckHandler = new StatusCheckHandler();
         await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory))
                 .UseSetting("ConnectionStrings:Accounts", "")
+                .UseSetting("PublicOrigin", "https://status-check.test")
                 .UseSetting("AuthenticationRateLimit:RequestsPerMinute", "3")
                 .ConfigureTestServices(services => services.AddHttpClient("NvdIntel")
-                    .ConfigurePrimaryHttpMessageHandler(() => nvdHandler));
+                    .ConfigurePrimaryHttpMessageHandler(() => nvdHandler)
+                    .Services.AddHttpClient("PublicStatusCheck")
+                    .ConfigurePrimaryHttpMessageHandler(() => statusCheckHandler));
         });
         using var http = host.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         using (var malformedNvd = await http.GetAsync("/intel/cve"))
@@ -641,6 +645,15 @@ internal static class ServerChecks
         if (health.StatusCode != HttpStatusCode.ServiceUnavailable)
             throw new InvalidOperationException($"Health returned {health.StatusCode}");
         Console.WriteLine("PASS health returns 503 without database");
+        using var publicStatusFirst = await http.GetAsync("/status/health");
+        using var publicStatusSecond = await http.GetAsync("/status/health");
+        using var firstStatusJson = await System.Text.Json.JsonDocument.ParseAsync(await publicStatusFirst.Content.ReadAsStreamAsync());
+        using var secondStatusJson = await System.Text.Json.JsonDocument.ParseAsync(await publicStatusSecond.Content.ReadAsStreamAsync());
+        if (publicStatusFirst.StatusCode != HttpStatusCode.OK || publicStatusSecond.StatusCode != HttpStatusCode.OK ||
+            statusCheckHandler.RequestCount != 2 ||
+            firstStatusJson.RootElement.GetProperty("checkedAt").GetDateTimeOffset() != secondStatusJson.RootElement.GetProperty("checkedAt").GetDateTimeOffset())
+            throw new InvalidOperationException("Public status did not reuse its cached snapshot and external checks.");
+        Console.WriteLine("PASS public status coalesces external and database health work for 30 seconds");
 
         foreach (var mfaPath in new[] { "/account/mfa/confirm", "/ACCOUNT/MFA/CONFIRM/", "/account/mfa/%63onfirm" })
         {
@@ -772,6 +785,21 @@ internal static class ServerChecks
     private sealed class StaticResponseHandler(HttpResponseMessage response) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(response);
+    }
+
+    private sealed class StatusCheckHandler : HttpMessageHandler
+    {
+        private int requestCount;
+        public int RequestCount => Volatile.Read(ref requestCount);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref requestCount);
+            var body = request.RequestUri?.AbsolutePath == "/download/release.json"
+                ? "{\"version\":\"test\",\"parts\":[{}]}"
+                : "ok";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
     }
 
     private static bool ThrowsArgumentOutOfRange(Action action)

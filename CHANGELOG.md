@@ -13,6 +13,12 @@ AstatRadon 0.5.0 Beta brings the desktop application and website together around
 A current portable Windows x64 package and its verified SHA-256 are listed on the AstatRadon download page. Unsigned packages require manual installation.
 - Choose Stable, Beta, or Alpha updates in Desktop Settings. Release history uses the selected channel, and channel names are shown in Russian.
 
+## 0.5.0 — Public status load reduction
+
+- Cache the public health snapshot for 30 seconds so repeated status-page visits share database and external-service checks and do not write duplicate history samples on every request.
+- Keep the check timestamp tied to the cached snapshot so the status page shows when those checks actually ran.
+- Add an isolated server check proving repeat requests reuse the same snapshot and upstream calls.
+
 ## 0.5.0 — Desktop release downloads
 
 - Match the selected update channel to the public package before enabling a download. Verify channel, version, size, and SHA-256 across the API catalog and Website manifest.
