@@ -102,3 +102,8 @@ This QA run made no production content, API, database or release-catalog changes
 - Created a matching Website Beta candidate and server preparation bundle. `tests/Test-ReleaseBundle.ps1` passed for all three: 12 chunks reconstruct the Desktop ZIP; 70 API files, 74 Website files, and 8 server NuGet packages match the manifest; no PDB or included secret.
 - Website archive SHA-256 `3A6542A88769E61CC659369D30735718DEE902C4365361709210F3F2B498021E`; server prep archive SHA-256 `688522660DFCE643B90CE92DADA40CFDD73B79E100FD772C6B5C44352A0264F3`.
 - Rechecked PR #57 at `b22cd77`: all three Windows checks succeeded with zero annotations. Production remains unchanged because available VPS memory is about 101 MiB, below the 352 MiB release gate; all three services are active and swap is absent.
+
+## Live preflight refresh · 2026-12-10 20:05 CET
+
+- Repeated the credential-free public release preflight: all 17 routes and health/catalog endpoints returned HTTP 200; API health was `ready`, and the published Beta 0.5.0 catalog exactly matched the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- A separate fingerprint-pinned, read-only VPS sample found API, Nginx, and PostgreSQL active, API restart count 0, and 149,950,464 bytes in the API cgroup. The host reports 193,359,872 bytes available RAM (~184 MiB), no swap, and 2,725,924,864 bytes free on `/`. Memory remains below the 352 MiB deployment/restart guard; no production files, services, data, or release metadata were changed.
