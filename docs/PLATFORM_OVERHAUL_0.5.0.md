@@ -2036,3 +2036,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Built the matching 0.5.0 Beta Website candidate with 12 download chunks. `tests/Test-ReleaseBundle.ps1` passed: the manifest reconstructs the exact Desktop archive; the prep bundle includes 70 API files, 74 Website files, 8 server NuGet packages, no PDB, and `secretsIncluded=false`. Website ZIP SHA-256 `3A6542A88769E61CC659369D30735718DEE902C4365361709210F3F2B498021E`; server prep ZIP SHA-256 `688522660DFCE643B90CE92DADA40CFDD73B79E100FD772C6B5C44352A0264F3`.
 - These are local release candidates. The production website/API were not switched. Latest read-only VPS check: `MemAvailable=106217472` bytes (~101 MiB), no swap; API, Nginx, and PostgreSQL are active; API restart count 50. The 352 MiB release threshold remains unmet.
 - GitHub Actions for source `b22cd77db63e2664e84ee3034ef5bb8b36689a0b` completed successfully in all three checks with zero annotations; the Node 20 runtime warning no longer appears.
+
+## Current-head local verification · 2026-12-10
+
+- All three Windows CI checks for PR #57 head `6ab4433a85437d74ea839474ddd6a8513166d362` completed successfully with zero annotations.
+- Repeated the full workflow locally: ServerChecks and Desktop Smoke passed, followed by all 36 Website and Control Center regression scripts. This includes authorization, MFA, HTML-sink, public-disclosure, keyboard focus, reduced-motion, and ready-tool-action checks.
+- The refreshed portable Gateway's UI Automation tree exposed all authentication controls and the accessible `Статус ASTAT Gateway` status bar. Its unauthenticated form remained centered on both active 1920×1080 displays. No credential was entered and no request was made.
+- Narrator live-region output, non-admin UI review, full resize and alternate-DPI review, TPM-backed execution, and independent production MFA-key recovery remain unverified. The website/API candidate is not deployed; production state was unchanged.

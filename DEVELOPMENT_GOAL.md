@@ -304,3 +304,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Added `scripts/Test-PublicSiteRelease.ps1` for the repeatable credential-free live preflight. It passed all 17 public route checks; the homepage, Control Center and health endpoints supplied HSTS, CSP and `nosniff`; `/health` and `/api/health` were `ready`.
 - The live API Beta 0.5.0 catalog exactly matched the Website manifest: 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. No production state changed.
 - Full-release gates remain open: non-admin UI acceptance, Narrator and full DPI review, TPM hardware, independent MFA key recovery, VPS capacity, and owner release acceptance. Do not publish the unreleased candidate until those gates close.
+
+## Local regression and Gateway accessibility checkpoint · 2026-12-10
+
+- Re-ran the complete Windows workflow locally on the current checkout: `AstatRadon.ServerChecks` passed, `AstatRadon.Smoke` passed, and all 36 Website/Control Center regression scripts passed.
+- GitHub Actions for current PR #57 head `6ab4433a85437d74ea839474ddd6a8513166d362` completed all three Windows jobs successfully with zero annotations.
+- Checked the newly packaged `--gateway-only` window using UI Automation. Email, password, TOTP/recovery fields, login/register/recovery actions, and the accessible `Статус ASTAT Gateway` status bar are present. The no-credential UI was visually checked on both active 1920×1080 monitors; its layout stayed centered. The temporary test window was closed.
+- Live-region announcement through Narrator is still unverified. Full-size and alternate-DPI acceptance, ordinary non-admin UI acceptance, TPM hardware, independent MFA recovery, production memory gate, and owner release acceptance remain open. No account credentials or server requests were used in this latest Gateway check; production state was not changed.
