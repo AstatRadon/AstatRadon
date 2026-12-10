@@ -1938,3 +1938,12 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Production-данные и сервисы не менялись. Проверка Member UI, screen-reader focus, альтернативных DPI и release acceptance остаётся открытой.
 - Сформирована локальная согласованная пара r2: Desktop `149,556,869` байт (`9FA94204D165079E83D5786655834B3DDFBBD77F318864A7D39A42E3EFCE963F`), Website `148,869,502` байт (`4E9C3A66FF91CCB339791ADD68A3A8A4D0F1C2975BBC47361362C1A1B615EB64`) и server prep `158,926,849` байт (`86DDEF710E69D941E17567DA34848C68223241A6296AAD41C812E7C530304C11`). `Test-ReleaseBundle.ps1` подтвердил совпадение Desktop ↔ Website ↔ server manifest: 821 Desktop-запись, 12 частей, 70 API + 74 Website файлов, `secretsIncluded=false`, PDB нет.
 - Это локальные кандидаты; production не обновлялся. Повторный VPS read-only снимок: `MemAvailable=114356 kB` (~112 MiB), swap 0; API/Nginx/PostgreSQL active, число рестартов API — 50. Порог 352 MiB не достигнут.
+
+## Gateway-доступность и парные кандидаты · 2026-12-10
+
+- Gateway получил явные UI Automation имена для режима, email, обоих вариантов поля пароля и имени пользователя/повтора пароля. Имя основной кнопки теперь синхронизируется с выбранным режимом; обновления строки состояния помечены polite live region.
+- Release solution build: 0 warnings, 0 errors. Desktop Smoke, ServerChecks и все 28 `tests/Website/*.cjs` прошли.
+- В новой сборке на DISPLAY2 UI Automation подтвердил имена полей в login/registration, обновлённое имя кнопки «Зарегистрироваться» и имя «Отправить письмо» в recovery. При одном переходе Tab видимый фокус перешёл на пароль, тогда как дерево ещё сообщало email; реальный screen-reader/focus acceptance остаётся открытым. Ни вход, ни регистрацию, ни восстановление не отправляли.
+- Новые согласованные локальные кандидаты r1: Desktop 149,556,895 байт, SHA-256 `27D3BC9455766443EA9543CA3E748B2D90CA08320744DC358E0244627239B8B4`; Website 148,869,491 байт, SHA-256 `861C68255979DF4007991B1908409E1095BDD203C89A03F1C80BF3CA93605C15`; server preparation 158,927,240 байт, SHA-256 `5AB733C3D5AA3A92EB03C93F7C88B47DC648D75EBB30A54F4498CA783ADD1B5C`.
+- `Test-ReleaseBundle.ps1` подтвердил 821 Desktop-запись, 37 NuGet-пакетов, точное восстановление 12 Website частей и совпадение Desktop размера/SHA-256; server prep содержит 70 API и 74 Website файла, манифест совпал, `secretsIncluded=false`, PDB отсутствуют.
+- Это локальные кандидаты. VPS остаётся ниже publication preflight; production сайт/API/БД не изменялись.

@@ -205,6 +205,7 @@ public sealed class MainWindow : Window
             IsHitTestVisible = false, Child = toastText
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toast, "Уведомление");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         Title = "AstatRadon";
         windowSizeSaveTimer = DispatcherQueue.CreateTimer();
         windowSizeSaveTimer.Interval = TimeSpan.FromMilliseconds(700);
@@ -1452,12 +1453,20 @@ public sealed class MainWindow : Window
             catch(Exception ex){status.Text="API адрес не изменён: "+Safe(ex.Message);}
         }));
         var modes = new ComboBox { Width = 260, SelectedIndex = 0 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(modes, "Режим ASTAT Gateway");
         foreach (var mode in new[] { "Вход", "Регистрация", "Восстановление" }) modes.Items.Add(mode);
         body.Children.Add(modes);
-        var username = new TextBox { PlaceholderText = "Имя пользователя" }; body.Children.Add(username);
-        var email = new TextBox { PlaceholderText = "Электронная почта", Text = vm.Email }; body.Children.Add(email);
-        var password = new PasswordBox { PlaceholderText = "Пароль" }; body.Children.Add(password);
+        var username = new TextBox { PlaceholderText = "Имя пользователя" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(username, "Имя пользователя");
+        body.Children.Add(username);
+        var email = new TextBox { PlaceholderText = "Электронная почта", Text = vm.Email };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(email, "Электронная почта");
+        body.Children.Add(email);
+        var password = new PasswordBox { PlaceholderText = "Пароль" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(password, "Пароль");
+        body.Children.Add(password);
         var visiblePassword = new TextBox { PlaceholderText = "Пароль", Visibility = Visibility.Collapsed };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(visiblePassword, "Пароль");
         body.Children.Add(visiblePassword);
         var showPassword = new CheckBox { Content = "Показать пароль", Foreground = Brush(UiTokens.TextBody) };
         body.Children.Add(showPassword);
@@ -1479,7 +1488,9 @@ public sealed class MainWindow : Window
         visiblePassword.TextChanged += (_, _) => { if (showPassword.IsChecked == true) UpdatePasswordStrength(visiblePassword.Text); };
         showPassword.Checked += (_, _) => { visiblePassword.Text = password.Password; visiblePassword.Visibility = Visibility.Visible; password.Visibility = Visibility.Collapsed; UpdatePasswordStrength(visiblePassword.Text); };
         showPassword.Unchecked += (_, _) => { password.Password = visiblePassword.Text; password.Visibility = Visibility.Visible; visiblePassword.Visibility = Visibility.Collapsed; UpdatePasswordStrength(password.Password); };
-        var confirm = new PasswordBox { PlaceholderText = "Повторите пароль" }; body.Children.Add(confirm);
+        var confirm = new PasswordBox { PlaceholderText = "Повторите пароль" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(confirm, "Повторите пароль");
+        body.Children.Add(confirm);
         var terms = new CheckBox { Content = "Принимаю условия использования и политику конфиденциальности", Foreground = Brush(UiTokens.TextBody) }; body.Children.Add(terms);
         var action = Button("Войти", async () =>
         {
@@ -1528,7 +1539,9 @@ public sealed class MainWindow : Window
             passwordStrength.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
             confirm.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
             terms.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
-            action.Content = reset ? "Отправить письмо" : register ? "Зарегистрироваться" : "Войти";
+            var actionText = reset ? "Отправить письмо" : register ? "Зарегистрироваться" : "Войти";
+            action.Content = actionText;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(action, actionText);
         };
         username.Visibility = Visibility.Collapsed; confirm.Visibility = Visibility.Collapsed; terms.Visibility = Visibility.Collapsed;
     }

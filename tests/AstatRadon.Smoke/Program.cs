@@ -646,6 +646,15 @@ Check(mainWindowSource.Contains("await sessionVault.SaveAsync(null)", StringComp
 Check(mainWindowSource.Contains("UseSystemFocusVisuals = true", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(b, text)", StringComparison.Ordinal),
     "Common Desktop buttons keep the native keyboard focus indicator and expose their Russian labels to assistive technology");
+Check(mainWindowSource.Contains("AutomationProperties.SetName(modes, \"Режим ASTAT Gateway\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(username, \"Имя пользователя\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(email, \"Электронная почта\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(password, \"Пароль\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(visiblePassword, \"Пароль\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(confirm, \"Повторите пароль\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(action, actionText)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite)", StringComparison.Ordinal),
+    "Gateway inputs have explicit spoken labels, the action label tracks its mode, and application status is politely announced");
 Check(mainWindowSource.Contains("private const double ContextPaneBreakpoint = 1280", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ApplyResponsiveShellLayout(root.ActualWidth)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var gatewayScreen = !vm.HasProfileAccount && !guestMode;", StringComparison.Ordinal) &&

@@ -947,3 +947,10 @@ Full release acceptance remains gated.
 - Сформированы свежие локальные парные кандидаты r2: Desktop `149,556,869` байт, SHA-256 `9FA94204D165079E83D5786655834B3DDFBBD77F318864A7D39A42E3EFCE963F`; Website `148,869,502` байт, SHA-256 `4E9C3A66FF91CCB339791ADD68A3A8A4D0F1C2975BBC47361362C1A1B615EB64`; server preparation `158,926,849` байт, SHA-256 `86DDEF710E69D941E17567DA34848C68223241A6296AAD41C812E7C530304C11`.
 - `Test-ReleaseBundle.ps1` подтвердил 821 Desktop-запись, 37 NuGet-пакетов, все 12 Website частей и точное совпадение Desktop размера/SHA-256; server prep содержит 70 API и 74 Website файлов, манифест совпал, `secretsIncluded=false`, PDB отсутствуют.
 - Пакеты — локальные подготовительные кандидаты. VPS повторно измерен read-only: `MemAvailable=114356 kB`, swap отсутствует, поэтому production публикацию и перезапуск API не выполняли.
+
+## Gateway accessibility candidate · 2026-12-10
+
+- Added explicit UI Automation names for Gateway mode, email, password (masked and visible), username, and confirmation password. The primary action accessible name now follows Login/Registration/Recovery; application status is a polite live region.
+- Release build passed with 0 warnings/errors; Desktop Smoke, ServerChecks and 28/28 Website scripts passed. Visual/UI Automation review confirmed the Russian names and the updated Registration and Recovery button names. One Tab transition showed a visual focus/UI Automation focus mismatch; native screen-reader acceptance remains open. No account flow was submitted.
+- Paired local candidates: Desktop 149,556,895 bytes (`27D3BC9455766443EA9543CA3E748B2D90CA08320744DC358E0244627239B8B4`); Website 148,869,491 bytes (`861C68255979DF4007991B1908409E1095BDD203C89A03F1C80BF3CA93605C15`); server prep 158,927,240 bytes (`5AB733C3D5AA3A92EB03C93F7C88B47DC648D75EBB30A54F4498CA783ADD1B5C`). Bundle verifier passed: exact 12-part Website reconstruction, 70 API + 74 Website files, no secrets/PDB.
+- Local staging only; production Website/API/database remain untouched while VPS memory is below deployment preflight.
