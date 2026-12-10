@@ -28,3 +28,10 @@ This QA run made no production content, API, database or release-catalog changes
 - On the local 0.5.0 portable Desktop candidate, Tab moved the visible focus outline through the navigation buttons, including Arsenal, Investigations, and Nexus. The controls retain Russian accessible names in the accessibility tree.
 - The captured application window did not include the full right edge of the display, so this pass does not establish a layout defect or full-screen monitor acceptance. Narrator/audio announcement and a complete multi-monitor DPI pass remain open.
 - No account was signed in and no profile, preference, server, or production data was changed.
+
+## Manual login and display-width follow-up · 2026-12-10
+
+- On the current 0.5.0 portable Desktop candidate, signed into the designated test account through the displayed official `https://astatradon.online` Gateway. The server accepted the login and loaded the Overview as `Admins · Administrator`; the session banner confirmed the server-backed account connection.
+- Checked the Dashboard at 1920×1080 and again with the window snapped to approximately half-width. Cards reflowed and text remained visible; the context column is hidden at the narrower width. This is a useful responsive-width spot check, not a measured DPI pass on the physical 24-inch display.
+- Signed out through the account menu and confirmed the Gateway returned to its signed-out state. No profile, settings, or content was modified; sign-in and sign-out naturally updated the session state.
+- `Win+Shift+Right` did not visibly move the app to a different display, so multi-monitor placement and Narrator acceptance remain open. The test account is Administrator; a separate Member account is still needed for Member-role acceptance.
