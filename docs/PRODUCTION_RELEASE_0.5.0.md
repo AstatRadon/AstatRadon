@@ -975,3 +975,10 @@ Full release acceptance remains gated.
 - The current source passed the full `scripts/Test-CommunityApi.ps1` integration run against the existing TestLab PostgreSQL cluster bound to loopback. The run covered the 67 API route classifications, 73 Community endpoints, 43 administrative routes, 20 private account routes, role hierarchy, MFA/Device Trust, session replay and revocation, and ownership boundaries across community, support, profile, and progression data.
 - The migration-preservation probe retained its seeded CTF row during migration and removed it afterward. Post-run checks found no generated test accounts or Dispatch posts; the temporary API listener closed and the existing PostgreSQL process remained unchanged.
 - This verifies isolated API behavior only. Production remains unchanged; paired publication still requires the resource preflight and remaining release acceptance gates.
+
+## Live API outage · 2026-12-10
+
+- At 15:09 UTC, the public Website root, Control Center, and release manifest returned HTTP 200. `/health`, `/api/health`, `/api/releases`, and `/releases` returned HTTP 502.
+- Fingerprint-pinned read-only VPS diagnostics found Nginx and PostgreSQL active, `astatradon-api.service` inactive, and no listener at `127.0.0.1:7043`. The system journal identifies an OOM kill at 06:42 UTC; systemd's `OOMPolicy=stop` then stopped the service group after a brief automatic start.
+- The host reported 863320 kB total RAM, about 226 MiB available at first check (later 253 MiB), no swap, and about 2.83 GiB available on `/`. These readings are below the 352 MiB restart/deployment threshold. The expected memory expansion is not visible in host totals.
+- No manual service restart or production change was performed. API recovery remains pending a fresh passing memory preflight; static Website files and the existing release catalog were not changed.

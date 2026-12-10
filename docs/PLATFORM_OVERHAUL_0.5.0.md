@@ -2043,3 +2043,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Repeated the full workflow locally: ServerChecks and Desktop Smoke passed, followed by all 36 Website and Control Center regression scripts. This includes authorization, MFA, HTML-sink, public-disclosure, keyboard focus, reduced-motion, and ready-tool-action checks.
 - The refreshed portable Gateway's UI Automation tree exposed all authentication controls and the accessible `Статус ASTAT Gateway` status bar. Its unauthenticated form remained centered on both active 1920×1080 displays. No credential was entered and no request was made.
 - Narrator live-region output, non-admin UI review, full resize and alternate-DPI review, TPM-backed execution, and independent production MFA-key recovery remain unverified. The website/API candidate is not deployed; production state was unchanged.
+
+## Production API outage diagnosis · 2026-12-10
+
+- Live checks: `/`, `/control/`, and `/download/release.json` returned HTTP 200. `/health`, `/api/health`, `/api/releases`, and `/releases` returned HTTP 502. The rendered homepage consequently disabled the release download and showed dynamic news/roadmap as unavailable.
+- Fingerprint-pinned read-only SSH found Nginx and PostgreSQL active, API inactive, and localhost port 7043 refusing connections. `astatradon-api.service` has restart count 51. Its journal records a kernel OOM kill at 06:42 UTC followed by a startup and a systemd stop under `OOMPolicy=stop`; no manual restart was issued.
+- Host snapshot at 15:09 UTC: `MemTotal=863320 kB`, `MemAvailable=237010944` bytes (~226 MiB), swap 0, `/` available 3037741056 bytes (~2.83 GiB). A later read showed 258856 kB available (~253 MiB). This is still below the 352 MiB restart/deployment gate, and the planned RAM increase is not reflected in total host RAM.
+- No production files, database, or release metadata were modified by us during diagnosis; the OOM and systemd service stop were automatic. The API remains unrecovered pending sufficient memory; do not restart under the current capacity gate.

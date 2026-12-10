@@ -311,3 +311,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - GitHub Actions for current PR #57 head `6ab4433a85437d74ea839474ddd6a8513166d362` completed all three Windows jobs successfully with zero annotations.
 - Checked the newly packaged `--gateway-only` window using UI Automation. Email, password, TOTP/recovery fields, login/register/recovery actions, and the accessible `Статус ASTAT Gateway` status bar are present. The no-credential UI was visually checked on both active 1920×1080 monitors; its layout stayed centered. The temporary test window was closed.
 - Live-region announcement through Narrator is still unverified. Full-size and alternate-DPI acceptance, ordinary non-admin UI acceptance, TPM hardware, independent MFA recovery, production memory gate, and owner release acceptance remain open. No account credentials or server requests were used in this latest Gateway check; production state was not changed.
+
+## Production API outage diagnosis · 2026-12-10
+
+- Fresh visual and HTTP checks: `/`, `/control/`, and `/download/release.json` return HTTP 200; `/health`, `/api/health`, `/api/releases`, and `/releases` return HTTP 502. The homepage disables the release download and labels dynamic news/roadmap unavailable.
+- Fingerprint-pinned read-only VPS inspection found Nginx and PostgreSQL active, `astatradon-api.service` inactive, and a failed localhost health connection. The unit restart count is 51. Journal evidence shows the kernel OOM-killed the API at 06:42 UTC; systemd started it again but stopped the cgroup under `OOMPolicy=stop`, leaving the unit inactive.
+- At 15:09 UTC the VPS had 863320 kB total RAM, 237010944 bytes MemAvailable, no swap, and about 3.04 GB free on `/`. A later snapshot was 258856 kB MemAvailable. Both remain below the 352 MiB deployment/restart gate; 5 GB of added RAM is not reflected in the host snapshot.
+- No production files, services, database, or release metadata were changed by us during diagnosis; the OOM/systemd actions were automatic. Do not start/restart API until capacity is above the existing guard and stable; recovery and current public route status remain open.
