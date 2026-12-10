@@ -2229,3 +2229,10 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - GitHub commits `31f0999`, `0e0fbe3`, `209fb95`, and `6641989` are on the development branch. Quality runs 168–170 passed Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions.
 - Published static-only root `site-20261210-arsenal-wrap-r2/root`; rollback retains r1 and root-only Workspace backup hashes verify. Nginx syntax, 19 public-site preflight checks, API health and catalog/Website manifest agreement passed. API restart count remains 0; no API/package/catalog/database/account data changed.
 - The 0.5.0 release remains unaccepted. TPM-backed runtime checks, independent MFA key recovery, authenticated Member-role UI/accessibility review, the 352 MiB VPS API deployment gate, and final owner acceptance remain open. No second physical monitor was available in this session; the browser layouts were explicitly tested at 1280 px and 501 px.
+
+## Проверка двух дисплеев и CI · 2026-12-11
+
+- Windows перечисляет два дисплея: DISPLAY1 и DISPLAY2, оба 1920×1080. Скриншот тестового окна AstatRadon Desktop захвачен на DISPLAY2 (рабочий прямоугольник экрана начинается с X=1920); отдельно проверено окно на DISPLAY1. Предыдущая запись «второго физического монитора нет» была снимком иной сессии и больше не описывает текущую конфигурацию.
+- На DISPLAY2 видны Arsenal, карточки локальных инструментов и корректная строка состояния «Требуется вход»; локальный анализёр остаётся доступен без авторизованной серверной сессии. На DISPLAY1 присутствовали Gateway и форма авторизации; никаких данных входа не вводилось и запрос не отправлялся. Неразрешённые проверки Narrator и не-admin аккаунта остаются открытыми.
+- GitHub Actions Quality checks run 171 для `f269143b28fe19956755049d1cafb5ba7d97c759` завершился успешно: Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions.
+- Этот этап изменил только документацию. Сайт уже содержит актуальную сборку Arsenal wrap r2; никаких дополнительных production-файлов, сервисов, базы данных, аккаунтов или release manifest не меняли.
