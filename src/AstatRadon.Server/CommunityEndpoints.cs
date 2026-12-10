@@ -538,6 +538,13 @@ internal static class CommunityEndpoints
             try { validProfile=ValidProfile(request); }
             finally { if(containsImages)ProfileImageValidationGate.Release(); }
             if(!validProfile)return Results.BadRequest(new{message="Некорректные поля профиля."});
+            if(request.FeaturedAchievements is { Length: > 0 } featuredAchievements)
+            {
+                await using var earned=db.CreateCommand("SELECT count(DISTINCT code)::int FROM astatradon.achievements WHERE account=$1 AND code=ANY($2)");
+                earned.Parameters.AddWithValue(actor.Value.Id);earned.Parameters.AddWithValue(featuredAchievements);
+                if((int)(await earned.ExecuteScalarAsync(ct)??0)!=featuredAchievements.Length)
+                    return Results.BadRequest(new{message="Можно показывать только полученные достижения."});
+            }
             await using var cmd=db.CreateCommand("""
                 INSERT INTO astatradon.profiles AS current_profile(account,display_name,about,specialization,skills,languages,operating_systems,interests,github_url,experience,avatar_data,banner_data,visibility,featured_achievements,custom_links,updated_at)
                 VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13::jsonb,COALESCE($14::jsonb,'[]'::jsonb),COALESCE($15::jsonb,'[]'::jsonb),now())
@@ -1078,7 +1085,7 @@ internal static class CommunityEndpoints
     private static bool SafePublicLink(string? value)=>string.IsNullOrWhiteSpace(value)||(value.Length<=300&&Uri.TryCreate(value,UriKind.Absolute,out var u)&&u.Scheme==Uri.UriSchemeHttps&&!string.IsNullOrWhiteSpace(u.Host)&&string.IsNullOrEmpty(u.UserInfo));
     private static bool ValidProfile(ProfileUpdateRequest p)=>OptionalLength(p.DisplayName,60)&&OptionalLength(p.About,500)&&OptionalLength(p.Specialization,100)&&OptionalLength(p.Experience,80)&&OptionalLength(p.GitHubUrl,300)&&SafeGitHub(p.GitHubUrl)&&
         (p.CustomLinks is null||(p.CustomLinks.Length<=5&&p.CustomLinks.Distinct(StringComparer.OrdinalIgnoreCase).Count()==p.CustomLinks.Length&&p.CustomLinks.All(SafePublicLink)))&&
-        (p.FeaturedAchievements is null||(p.FeaturedAchievements.Length<=3&&p.FeaturedAchievements.Distinct(StringComparer.Ordinal).Count()==p.FeaturedAchievements.Length&&p.FeaturedAchievements.All(code=>AchievementProgression.Catalog.ContainsKey(code))))&&
+        (p.FeaturedAchievements is null||(p.FeaturedAchievements.Length<=3&&p.FeaturedAchievements.Distinct(StringComparer.Ordinal).Count()==p.FeaturedAchievements.Length&&p.FeaturedAchievements.All(code=>code is not null&&AchievementProgression.Catalog.ContainsKey(code))))&&
         (p.Skills??[]).Length<=30&&(p.Languages??[]).Length<=30&&(p.OperatingSystems??[]).Length<=20&&(p.Interests??[]).Length<=30&&(p.Skills??[]).Concat(p.Languages??[]).Concat(p.OperatingSystems??[]).Concat(p.Interests??[]).All(s=>s is not null&&s.Length<=60&&!s.Any(char.IsControl))&&
         ValidImageData(p.AvatarData,512_000)&&ValidImageData(p.BannerData,1_400_000);
     private static bool ValidImageData(string? value,int max)

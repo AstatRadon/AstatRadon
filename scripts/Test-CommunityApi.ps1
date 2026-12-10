@@ -1375,6 +1375,14 @@ $probe$;
     Assert-Status $savedFeatured 204 'Featured achievement profile save'
     $featuredPublic=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
     if(@($featuredPublic.featuredAchievements).Count -ne 2 -or @($featuredPublic.featuredAchievements) -cnotcontains 'investigator' -or @($featuredPublic.featuredAchievements) -cnotcontains 'first_trace'){throw 'Profile did not expose the selected earned achievements.'};if(@($featuredPublic.customLinks).Count -ne 2 -or @($featuredPublic.customLinks) -cnotcontains 'https://example.org/research'){throw 'Public profile did not expose the enabled HTTPS links.'};if($featuredPublic.courseCount -ne 2 -or $featuredPublic.ctfCount -ne 5 -or @($featuredPublic.completedCourses).Count -ne 2 -or @($featuredPublic.ctfCompletions).Count -ne 5){throw 'Public profile did not expose enabled Academy and five-tier CTF progress.'};Write-Output 'PASS selected badges, enabled HTTPS links, and public learning statistics are returned'
+    $unearnedFeatured=@{featuredAchievements=@('xp_100000')}|ConvertTo-Json -Depth 4
+    $unearnedFeaturedResult=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $unearnedFeatured -SkipHttpErrorCheck
+    Assert-Status $unearnedFeaturedResult 400 'Unearned achievement cannot be featured'
+    $nullFeatured=@{featuredAchievements=@($null)}|ConvertTo-Json -Depth 4
+    $nullFeaturedResult=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $nullFeatured -SkipHttpErrorCheck
+    Assert-Status $nullFeaturedResult 400 'Null achievement code is rejected'
+    $featuredAfterRejectedWrite=Invoke-RestMethod ($base+'profiles/'+$username) -SkipCertificateCheck
+    if(@($featuredAfterRejectedWrite.featuredAchievements).Count -ne 2 -or @($featuredAfterRejectedWrite.featuredAchievements) -cnotcontains 'investigator' -or @($featuredAfterRejectedWrite.featuredAchievements) -cnotcontains 'first_trace'){throw 'Rejected unearned achievement update changed the existing profile selections.'};Write-Output 'PASS unearned achievement rejected without changing saved profile selections'
     $unsafeLinks=@{displayName=$null;about=$null;specialization=$null;skills=@();languages=@();operatingSystems=@();interests=@();githubUrl=$null;experience=$null;avatarData=$null;bannerData=$null;visibility=@{customLinks=$true};customLinks=@('javascript:alert(1)')}|ConvertTo-Json -Depth 6
     $unsafeLinksResult=Invoke-WebRequest ($base+'account/profile') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $unsafeLinks -SkipHttpErrorCheck
     Assert-Status $unsafeLinksResult 400 'Unsafe profile link rejection'

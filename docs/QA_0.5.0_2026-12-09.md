@@ -185,3 +185,9 @@ This QA run made no production content, API, database or release-catalog changes
 - At 125%, the signed-out Gateway remained vertically scrollable and its visible controls could be reached by keyboard with a visible focus outline. Continued as guest and confirmed the Arsenal navigation, catalog, search, tool cards, and local-only guest status rendered. No tool was executed and no account data was entered. The content remained horizontally within the app window; vertical scrolling was available.
 - Narrator was enabled in Windows settings and its process was running. Spoken announcements were not acoustically verified because no speech viewer/audio capture was available. UI Automation focus metadata has previously remained stale while the visible focus outline moved; this pass does not resolve that discrepancy.
 - The 125% check was on display 2 only. Display 1 remained at 100%. The test client used for this pass remained in guest mode; no production login was used and no production data or release state changed.
+
+## Featured achievement ownership regression · 2026-12-10
+
+- Built the full Release solution successfully with 0 warnings and 0 errors; `AstatRadon.ServerChecks` and `AstatRadon.Smoke` both exited successfully.
+- Ran the full Community API integration suite against a cloned isolated PostgreSQL 16 cluster bound to `127.0.0.1:55442`, with the API on `127.0.0.1:17052` and Mailpit on loopback. A valid earned-badge selection succeeded; an unearned catalog code and a null code each returned HTTP 400. The previously saved badge selection remained unchanged after both rejected writes.
+- Post-run fixture counts for temporary accounts, Dispatch announcements, and custom roles were `0:0:0`. PostgreSQL, API, and Mailpit test listeners were confirmed closed. Production Website, API, accounts, and release metadata were not changed.

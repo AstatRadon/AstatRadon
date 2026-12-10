@@ -1654,6 +1654,12 @@
 - Require the RFC 6238 20-byte secret size at both AES-GCM protection boundaries. Authenticated but malformed ciphertext with a shorter plaintext now fails closed and clears the decrypted bytes.
 - Added direct regressions for invalid input and a valid tag over a non-standard plaintext length. `AstatRadon.ServerChecks` passed; production was unchanged and a static Website refresh was unnecessary because no Website assets changed.
 
+## Featured achievement ownership validation · 2026-12-10
+
+- The profile update endpoint now checks each requested featured achievement against the authenticated account's server-earned records. A client cannot claim an unearned badge by sending a valid catalog code; null codes receive HTTP 400 instead of throwing. Rejected updates leave saved profile data intact.
+- Release solution build passed with 0 warnings/errors. `AstatRadon.ServerChecks`, `AstatRadon.Smoke`, and the full isolated Community API/PostgreSQL suite passed. Regression probes verified unearned and null codes are rejected and pre-existing featured badges remain unchanged; generated fixtures were absent after cleanup, and test API, PostgreSQL, and Mailpit listeners were stopped.
+- This change modifies the shared API only; Website source and production services were not changed. Production deployment remains gated by the VPS memory threshold.
+
 ## Device Trust revoke cleanup · 2026-12-09
 
 - Fixed local credential cleanup on Device Trust revocation: revoking the current device or all devices now removes any persisted Remember Me refresh session before turning the trust setting off.

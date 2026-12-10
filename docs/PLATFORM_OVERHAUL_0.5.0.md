@@ -2172,3 +2172,8 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Locally ran `AstatRadon.ServerChecks` and `AstatRadon.Smoke` with Release configuration; both passed. The checks cover security/authentication, permission gates, rate limits, offline/degraded behavior, Device Trust, safe downloads, startup, data preservation, and accessible labels.
 - GitHub Actions run 148 completed successfully for commit `4c4dd0077081905a632067cd208b96d0caf60547`: Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
 - The tests used local/in-process or isolated data and did not change production records, release metadata, or services. Hardware and final acceptance gates remain open.
+# 2026-12-10 · Profile achievement ownership
+
+- Server-side profile updates now require every featured achievement code to belong to the authenticated account's earned-achievement records. Catalog-only, unearned codes and null entries are rejected before persistence.
+- Verified with a Release build (0 warnings/errors), `AstatRadon.ServerChecks`, `AstatRadon.Smoke`, and the complete isolated PostgreSQL/API integration suite. The new integration probes verified HTTP 400 for unearned/null values and preservation of the prior badge selection; fixture counts returned to zero and all test listeners were stopped.
+- No Website asset needed a source change because the shared profile UI already selects earned achievements. No production service or data changed; VPS memory remains below the documented release guard.

@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Server-verified featured achievements
+
+- The profile API now allows users to feature only achievements already earned by their own account. Unknown, null, and unearned achievement codes are rejected without overwriting existing profile selections.
+
 ## 0.5.0 — Trusted-device recovery
 
 - If a trusted-device login succeeds on the server but the rotated local credential cannot be saved, clear local trust material and the in-memory session, then best-effort revoke the newly issued refresh token.
