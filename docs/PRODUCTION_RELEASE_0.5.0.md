@@ -930,3 +930,11 @@ Full release acceptance remains gated.
 - Current guest screens showed GitHub metadata as unconfigured and the public Roadmap contained a likely placeholder item (`Tipes`, description `Asas`). These are recorded for owner review; no production metadata or roadmap content was changed.
 - No production release was deployed. The latest fingerprint-pinned VPS sample still has only 118 MiB available RAM and no swap, below the 352 MiB deployment guard. Member-role UI, TPM runtime, independent MFA key recovery, accessibility/DPI acceptance, and owner release acceptance remain open.
 
+## Дополнительный интеграционный и UI прогон · 2026-12-10
+
+- `scripts/Test-CommunityApi.ps1` завершился с кодом 0 против отдельной TestLab PostgreSQL-копии на loopback `127.0.0.1:55432`; тестовый API слушал только `127.0.0.1:17051` и остановлен после прогона. После очистки в тестовой БД: 0 аккаунтов, 0 сессий, 0 новостей и 0 тем. PostgreSQL оставлен работающим, как до запуска; production не использовался.
+- `tests/Test-ReleaseBundle.ps1` прошёл на паре r5/TOTP: Desktop 821 запись и 37 NuGet-пакетов; Website 12 частей, совпадающий Desktop SHA-256; server prep 70 API и 74 Website файла, совпадение манифеста, `secretsIncluded=false`, без PDB. `Test-StartupManifest.ps1` и `Test-ThirdPartyNotices.ps1` также прошли.
+- Клавиатурный Tab передвинул видимую рамку фокуса в боковой навигации, Enter открыл Settings. UI Automation сообщает содержащую панель, а не выбранную кнопку; screen-reader фокус и альтернативные DPI остаются открытыми.
+- Read-only `/api/platform/settings` показал пустое поле `officialGitHubUrl`; публичный сайт уже содержит ссылку на репозиторий. Production-настройки и roadmap-запись не менялись. Код сайта и его ресурсы в этом проходе не изменялись, поэтому сайт не перепубликовывался.
+- GitHub Actions API вернул 0 запусков для docs-only commit `c9df1a4`; ранее проверенный исходный commit `5029176` сохраняет успешный Quality run `48432760662`.
+
