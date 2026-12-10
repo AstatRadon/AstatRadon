@@ -158,3 +158,9 @@ This QA run made no production content, API, database or release-catalog changes
 - Available RAM remains below the documented 352 MiB deployment/restart guard. The expected memory increase is not reflected in the host yet, so the 0.5.0 production candidate remains unpublished and no service was restarted.
 - GitHub Actions Quality checks run 151 passed for commit `5828a844820a433765e215701020bca04963d0b3`.
 - No production files, services, database records, accounts, or release metadata were changed.
+
+## Public release preflight · 2026-12-10
+
+- Latest credential-free `scripts/Test-PublicSiteRelease.ps1` passed: all 13 public pages returned HTTP 200; `/health` and `/api/health` were `ready`; `/api/releases` and `/download/release.json` returned HTTP 200.
+- The published Beta 0.5.0 API catalog and Website manifest still agree at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- GitHub Actions Quality checks run 152 passed. The preflight was read-only; no account or release data changed.
