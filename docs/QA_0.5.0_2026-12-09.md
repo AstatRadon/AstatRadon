@@ -51,3 +51,10 @@ This QA run made no production content, API, database or release-catalog changes
 - Re-ran `tests/Test-ReleaseBundle.ps1` for the latest paired visual-category candidate: Desktop has 821 entries, 37 NuGet packages, and no PDB; the 12 Website chunks reconstruct the Desktop archive exactly (149,556,936 bytes, SHA-256 `58E6E50F2EE3DB67A768FD57E6B44FAFA2847DCA33D1EBD45CB7A7BCE3E0D925`); server prep has 70 API and 74 Website files, matches its manifest, and declares `secretsIncluded=false`.
 - Compared the candidate archive to the published Beta r10e archive: 57 file entries changed, were added, or were removed across 776 old and 818 candidate files. The archive hash difference reflects real binary/catalog/license changes, not zip timestamps alone. The candidate (148,869,385-byte Website archive; server prep 158,927,975 bytes) remains local pending owner acceptance, catalog coordination, and capacity checks; no production package or metadata changed.
 - Sampled the running 0.5.0 visual-category Desktop candidate at idle six times over 40 seconds: working set stayed at about 200 MiB and private bytes at about 120 MiB. This is a stable short idle observation, not a full memory/CPU benchmark.
+
+## Additional packaging checks · 2026-12-10
+
+- `tests/Test-StartupManifest.ps1` passed: optional server output may be omitted while the required Desktop output is enforced.
+- `tests/Test-ThirdPartyNotices.ps1` passed: NuGet license expressions/files, notices, project URLs, and copyright are carried through; missing declared license files are rejected.
+- `tests/Test-ReleaseBundle.ps1` passed for the paired visual-category candidate: Desktop 821 entries / 37 NuGet packages / 40 notices and license files / no PDB; Website 12 chunks reconstruct the Desktop archive exactly (149,556,936 bytes; SHA-256 `58e6e50f2ee3db67a768fd57e6b44fafa2847dca33d1ebd45cb7a7bce3e0d925`); server preparation 70 API files, 74 Website files, 8 NuGet packages, manifest hashes match, `secretsIncluded=false`, and no PDB.
+- GitHub Actions `Quality checks` run 61 (`48472917407`) passed on current PR head `d120f38`.
