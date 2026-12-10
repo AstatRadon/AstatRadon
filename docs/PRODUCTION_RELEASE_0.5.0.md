@@ -1001,3 +1001,9 @@ Full release acceptance remains gated.
 - All three Quality workflow runs for commit `7326e64c2047639290a0596bc94ae9b0101e4687` passed: runs `48583829246`, `48583843044`, and `48583861150`. The PR run includes Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
 - Locally, all 29 Website regression scripts and `git diff --check` passed. Live browser inspection confirmed the r2 cache key and accessible outage notice. A portable Desktop candidate was visually checked at 1920×1080: Gateway renders; its startup check reports the platform unavailable and local tools available. No login credentials were submitted.
 - A fresh pinned VPS read showed 242 MiB available RAM, no swap, Nginx/PostgreSQL active, and the API down. Do not restart until the 352 MiB memory guard is met. Exact names for the five previously approved staging copies were absent from `/srv`, `/var/www`, `/opt`, `/tmp`, and `/root`; none were deleted.
+
+# CI and NuGet security snapshot · 2026-12-10
+
+- GitHub Actions `Quality checks` run 111 passed for commit `3004cf1b73f5bafdee9829bbbefcb5962640c6e2`.
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed after restore; all eight solution projects reported no vulnerable packages from the configured NuGet source.
+- Scope: currently resolved NuGet advisories only. No source, package, Website, production host, account data, or release metadata changed.

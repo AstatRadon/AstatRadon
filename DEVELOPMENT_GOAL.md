@@ -6,6 +6,7 @@
 - Published a static-only homepage availability notice at `/srv/astatradon/releases/site-20261210-api-outage-banner-r1/root`. The page checks `/health`, announces server-function downtime accessibly, links to System Status, and says local tools remain available. Release root was cloned from the previous active root; exact previous homepage assets and root pointer are preserved under `/srv/astatradon/backups/site-api-outage-banner-20261210r1`; rollback link is `/srv/astatradon/current.rollback-api-outage-banner-20261210r1`.
 - Public checks: `/`, the versioned homepage JavaScript and CSS, and `/status/` returned HTTP 200; `/api/health` remains HTTP 502. Browser inspection confirmed the notice appears with API outage. A prior browser cache initially served old HTML; the new cache-busted address showed the new page. This is a notice only, not API recovery.
 - All 37 Website and Website-tool regressions passed, including unavailable/ready/degraded status behavior and stale-cache-busting compatibility. Candidate ZIP SHA-256: `3BE029D41F7016BF451279C862004FCFC5B53524DCB8D8FB8971E8658473FAF1`.
+- The latest GitHub Actions `Quality checks` run for commit `3004cf1b73f5bafdee9829bbbefcb5962640c6e2` completed successfully (run 111). A fresh NuGet vulnerability scan found no vulnerable packages in any of the eight solution projects, including transitive dependencies.
 
 ## Objective
 

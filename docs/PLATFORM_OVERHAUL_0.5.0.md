@@ -2070,3 +2070,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 
 - Fingerprint-pinned read-only SSH: MemAvailable=215372 kB (~210 MiB), no swap, and 3036397568 bytes free on /. Nginx/PostgreSQL are active; astatradon-api is inactive with 51 restarts; localhost port 7043 refuses connections. Public / returned 200; /health and /api/health returned 502.
 - The 352 MiB capacity guard remains unmet. No production service, file, database, or release metadata was changed; do not restart the API until the guard passes.
+
+## CI and dependency security recheck · 2026-12-10
+
+- GitHub Actions `Quality checks` run 111 for commit `3004cf1b73f5bafdee9829bbbefcb5962640c6e2` completed successfully.
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed after restore. NuGet reported no vulnerable packages in Application, Core, Infrastructure, Smoke, Server, ServerChecks, Startup, or Desktop using the configured `api.nuget.org` source.
+- This checks published NuGet advisories for currently resolved dependencies; it does not replace source review or prove third-party runtime services are safe. No source, package, Website, production, or user data was changed in this check.
