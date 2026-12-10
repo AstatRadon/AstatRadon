@@ -22,3 +22,9 @@ The checks cover authentication and MFA, Device Trust, authorization boundaries,
 ## Release status
 
 This QA run made no production content, API, database or release-catalog changes. The current VPS capacity gate remains in effect; do not deploy or restart the API until a fresh capacity preflight passes. A separate Member-role account and independent MFA key-recovery validation are still required for full acceptance.
+
+## Manual keyboard follow-up · 2026-12-10
+
+- On the local 0.5.0 portable Desktop candidate, Tab moved the visible focus outline through the navigation buttons, including Arsenal, Investigations, and Nexus. The controls retain Russian accessible names in the accessibility tree.
+- The captured application window did not include the full right edge of the display, so this pass does not establish a layout defect or full-screen monitor acceptance. Narrator/audio announcement and a complete multi-monitor DPI pass remain open.
+- No account was signed in and no profile, preference, server, or production data was changed.
