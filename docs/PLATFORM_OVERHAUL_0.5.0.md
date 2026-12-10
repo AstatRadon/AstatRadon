@@ -2097,3 +2097,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Для текущего исходного коммита `3093c08f7d0ede0dd888d7357f65bee8d77ca394` полный `scripts/Test-CommunityApi.ps1` завершился с кодом 0: 494 PASS, 0 FAIL и 0 DEGRADED. Запуск использовал изолированную копию PostgreSQL на `A:` и отдельный loopback-порт. Проверены все 43 административные операции под Member (403), плюс сессии, MFA, Device Trust, владение данными, сообщество, форум, поддержка, учебные награды, защита от повторов и публичные справочные API.
 - `AstatRadon.ServerChecks`, `AstatRadon.Smoke` и все 37 Website/Control Center regressions также завершились успешно. Тестовый API и клон PostgreSQL штатно остановлены; клон не удалён. Продакшен, публичная база и рабочие данные не менялись.
 - Это автоматизированное подтверждение API и регрессий, а не визуальное подтверждение аутентифицированного UI. Остальные перечисленные в журнале приёмки gates по-прежнему открыты: Member UI/доступность и DPI, TPM на подходящем устройстве, независимая копия MFA-ключа, свободная память VPS выше 352 MiB и владелец release-acceptance.
+
+## VPS capacity recheck after planned upgrade date · 2026-12-10
+
+- At 15:49 UTC, pinned read-only SSH returned 206140 kB MemAvailable (~201 MiB), no swap, and 3036188672 bytes free on `/`. Nginx and PostgreSQL are active; `astatradon-api.service` remains inactive with 51 restarts; port 7043 has no listener. The planned 5 GB RAM increase is not visible in host totals.
+- Public GETs returned 200 for `/`, and 502 for `/api/health` and `/health`. The Website is available; API-backed functionality is still down.
+- The 352 MiB preflight gate remains unmet. No restart, deployment, service, database, file, or metadata change was made on production.

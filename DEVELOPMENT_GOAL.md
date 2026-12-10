@@ -356,3 +356,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - `AstatRadon.ServerChecks`, `AstatRadon.Smoke` и все 37 регрессионных сценариев Website/Control Center завершились с кодом 0. Результаты сценариев сохранены на `A:\AstatRadon-TestLab\member-ui-qa-20261210-suite.log`.
 - Тестовый API остановлен сценарием проверки; отдельный PostgreSQL-клон после проверки штатно остановлен. Клон и исходный QA-набор оставлены на `A:` для сохранения тестовых данных. Рабочая копия, публичная база и продакшен не менялись.
 - Результат закрывает повторный автоматизированный API/security/regression прогон; он не заменяет визуальный вход в текущую сборку под ролью Member. Остаются открытыми signed-in UI/клавиатура и Narrator, физический тест TPM, независимое восстановление MFA-ключа, capacity gate VPS (352 MiB), развёртывание API и финальное принятие релиза.
+
+## VPS capacity recheck after planned memory-upgrade date · 2026-12-10 15:49 UTC
+
+- Fingerprint-pinned read-only SSH still reports `MemAvailable=206140 kB` (~201 MiB), no swap, ~2.83 GiB free disk, Nginx/PostgreSQL active, API inactive (`NRestarts=51`), and no listener on port 7043. The planned 5 GB memory increase is not reflected in the host snapshot.
+- Fresh public GETs: homepage 200; `/api/health` and `/health` 502. Website remains available while dynamic server-backed features are unavailable.
+- The 352 MiB memory guard remains unmet. No API restart, deploy, service, production file, database, or release metadata change was made.
