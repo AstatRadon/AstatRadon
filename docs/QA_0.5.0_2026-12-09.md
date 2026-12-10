@@ -151,3 +151,10 @@ This QA run made no production content, API, database or release-catalog changes
 - Re-ran `scripts/Test-CommunityApi.ps1` against the dedicated TestLab PostgreSQL 16 cluster on loopback using ports 55435/17045. All 494 assertions passed; no failure or degraded-provider lines were reported.
 - Queried the test database after cleanup: zero accounts remained with the suite's temporary `nexustest_`, `nexusother_`, or `legacyanalyst_` prefixes. PostgreSQL was stopped after verification, and test ports 55435/17045 were no longer listening.
 - Production API/site and user accounts were not used or changed.
+
+## VPS capacity recheck after expected RAM increase · 2026-12-10
+
+- Fresh fingerprint-pinned, read-only SSH sample: `MemAvailable=173384 kB` (~169 MiB), no swap, and 2,724,954,112 bytes free on `/`. API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=143,884,288` bytes.
+- Available RAM remains below the documented 352 MiB deployment/restart guard. The expected memory increase is not reflected in the host yet, so the 0.5.0 production candidate remains unpublished and no service was restarted.
+- GitHub Actions Quality checks run 151 passed for commit `5828a844820a433765e215701020bca04963d0b3`.
+- No production files, services, database records, accounts, or release metadata were changed.
