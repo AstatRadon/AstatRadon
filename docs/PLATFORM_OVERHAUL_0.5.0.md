@@ -2023,3 +2023,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Release solution build passed with 0 warnings and 0 errors. Desktop Smoke passed, including the specific regression assertion for the accessible status label, role, and live setting.
 - Launched the fresh `--gateway-only` build without signing in. The UI Automation tree exposed the status bar and all login controls; the form rendered correctly on both active 1920×1080 displays after moving the window between them. The automation tree does not report the live-setting property itself, so Narrator announcement acceptance remains open.
 - No account credentials were entered and no server request, production change, or website update was made. Production release remains gated: latest VPS observation was about 94 MiB `MemAvailable` with no swap, below the 352 MiB deployment threshold.
+
+## GitHub Actions runtime maintenance · 2026-12-10
+
+- Updated the Quality workflow's checkout, setup-dotnet, and setup-node actions to official Node 24 releases, retaining full commit-SHA pins. Disabled setup-node's implicit package-manager cache because the workflow installs no npm packages.
+- The prior CI run emitted a Node 20 deprecation warning on the pinned Node 20 actions; two matrix/workflow executions completed successfully while a third was still running. This update is intended to remove that warning; confirmation awaits the new run.
+- Official release evidence: [actions/checkout releases](https://github.com/actions/checkout/releases), [actions/setup-dotnet releases](https://github.com/actions/setup-dotnet/releases), [actions/setup-node releases](https://github.com/actions/setup-node/releases).

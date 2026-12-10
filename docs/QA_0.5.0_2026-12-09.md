@@ -91,3 +91,7 @@ This QA run made no production content, API, database or release-catalog changes
 - Added accessible name, status-bar role, and polite live-region metadata to the WinForms Gateway message; Desktop Smoke now guards these properties. Release build and the focused Smoke assertion passed.
 - Launched the new Gateway build in no-login mode and checked the UI Automation tree: the status bar and login controls are exposed. Visually inspected the form on both active 1920×1080 displays; layout remained centered and usable on each. Narrator output is still not verified, because the accessible tree does not expose the live-setting value.
 - No credentials were entered and no network request was made. Production site/API untouched; latest VPS available memory remains under the release gate.
+
+## CI runtime update · 2026-12-10
+
+- Replaced the three Node 20 GitHub Actions pins with SHA-pinned Node 24 releases and disabled setup-node automatic package caching. Awaiting CI confirmation that the deprecation warning is gone and the full release checks remain green.
