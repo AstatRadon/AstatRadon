@@ -114,7 +114,7 @@ var authenticationThrottlePaths = new HashSet<string>(StringComparer.OrdinalIgno
 {
     "/auth/register", "/auth/confirm", "/auth/resend", "/auth/forgot", "/auth/login", "/auth/reset",
     "/auth/device/challenge", "/auth/device/login",
-    "/account/device-trust/enroll",
+    "/account/device-trust/challenges/enroll", "/account/device-trust/enroll",
     "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable"
 };
 var authenticationThrottle = new BoundedWindowRateLimiter();

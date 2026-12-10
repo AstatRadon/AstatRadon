@@ -1464,6 +1464,14 @@ $probe$;
     if(!$resetLogin.accessToken){throw 'Password reset did not permit a fresh password login.'}
     Write-Output 'PASS successful password reset revokes sessions and trusted devices and allows fresh login'
 
+    $deviceChallengeStatuses=[System.Collections.Generic.List[int]]::new()
+    for($attempt=0;$attempt -lt 61;$attempt++){
+        $deviceChallengeProbe=Invoke-WebRequest ($base+'account/device-trust/challenges/enroll') -Method Post -SkipCertificateCheck -SkipHttpErrorCheck
+        $deviceChallengeStatuses.Add([int]$deviceChallengeProbe.StatusCode)
+    }
+    if(-not $deviceChallengeStatuses.Contains(429)){throw 'Device Trust enrollment challenge endpoint did not enforce the strict authentication request limit.'}
+    Write-Output 'PASS trusted-device enrollment challenge endpoint enforces the strict per-IP authentication limit'
+
     $authThrottleHandler=[System.Net.Http.HttpClientHandler]::new()
     $authThrottleHandler.ServerCertificateCustomValidationCallback=[System.Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
     $authThrottleClient=[System.Net.Http.HttpClient]::new($authThrottleHandler)

@@ -259,3 +259,9 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 
 - Device Trust enrollment now requires password re-authentication and, when MFA is enabled, a fresh TOTP factor or one unused recovery code. TOTP replay is rejected and factor consumption shares the device-creation transaction. MFA values are bounded to 64 characters and the enrollment path uses the stricter authentication rate limit.
 - ServerChecks asserts the required ordering and protections; Release build and Desktop Smoke passed. The isolated API/PostgreSQL integration harness is unavailable in this checkout (`.tools/services` is absent), so endpoint-level positive/negative MFA cases remain to be exercised on an isolated fixture database. No production API or account data changed.
+
+## 2026-12-10 · Device Trust enrollment challenge throttling
+
+- `/account/device-trust/challenges/enroll` now uses the stricter authentication rate limit, matching the corresponding enrollment action. This caps short-lived challenge-row creation on that route in addition to the general per-IP limit.
+- Release build, `AstatRadon.ServerChecks`, Desktop Smoke, PowerShell syntax parsing, and the full isolated Community API/PostgreSQL suite passed. Runtime integration verified the configured per-IP budget returns HTTP 429; the cloned database had zero residual test accounts, custom roles, or fixture news after cleanup, and test listeners were stopped.
+- This closes the missing rate-limit classification for this endpoint only. Broader authorization review and production penetration testing remain separate open items. No production state changed.

@@ -2183,3 +2183,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Публичный read-only preflight прошёл все 19 проверок: 13 маршрутов сайта, `/health`, `/api/health`, `/api/releases`, `/download/release.json`; оба health endpoint сообщили `ready`, каталог API совпал с Website manifest (149,011,451 байт; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
 - Закреплённая fingerprint SSH-проверка VPS в трёх последовательных снимках за 20 секунд показала 182–180 MiB `MemAvailable` при 843 MiB общей RAM; swap отсутствует. API, Nginx и PostgreSQL активны; API `NRestarts=0`, cgroup memory около 141 MiB, порт 7043 слушается на loopback.
 - API сейчас отвечает, но свободная память ниже защитного порога 352 MiB. Перезапуск и развёртывание API не выполнялись; производственные файлы, БД и метаданные релиза не менялись.
+
+## Device Trust enrollment challenge rate limit · 2026-12-10 21:36 UTC
+
+- Added `/account/device-trust/challenges/enroll` to the stricter authentication rate limit. The endpoint previously fell back to the general request limit and could create short-lived challenge rows more quickly than necessary.
+- Release solution build passed with 0 warnings/errors; `AstatRadon.ServerChecks`, `AstatRadon.Smoke`, PowerShell parsing, and the full isolated Community API/PostgreSQL suite passed. The integration test observed HTTP 429 after the configured authentication budget.
+- Post-run checks found zero generated fixture accounts, custom roles, or fixture Dispatch/news rows. Test API port 17052 and cloned PostgreSQL port 55442 were closed after testing. No production service, database, Website, or release metadata changed.
+- The current published Website/package remain unchanged; the API source update is on the GitHub development branch. Production API deployment remains gated by the 352 MiB memory threshold.

@@ -152,9 +152,10 @@ internal static class ServerChecks
         foreach (var path in new[] { "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable" })
             if (!authenticationThrottleSource.Contains($"\"{path}\"", StringComparison.Ordinal))
                 throw new InvalidOperationException($"MFA endpoint {path} must use the stricter authentication rate limit.");
-        if (!authenticationThrottleSource.Contains("\"/account/device-trust/enroll\"", StringComparison.Ordinal))
-            throw new InvalidOperationException("Trusted-device enrollment must use the stricter authentication rate limit.");
-        Console.WriteLine("PASS MFA enrollment, confirmation, and disable endpoints use the stricter authentication rate limit");
+        foreach (var path in new[] { "/account/device-trust/challenges/enroll", "/account/device-trust/enroll" })
+            if (!authenticationThrottleSource.Contains($"\"{path}\"", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Trusted-device endpoint {path} must use the stricter authentication rate limit.");
+        Console.WriteLine("PASS MFA and trusted-device endpoints use the stricter authentication rate limit");
         if (!programSource.Contains("new BoundedWindowRateLimiter()", StringComparison.Ordinal) || programSource.Contains("PartitionedRateLimiter.Create", StringComparison.Ordinal))
             throw new InvalidOperationException("API rate limiting must use bounded, fixed-memory storage.");
         Console.WriteLine("PASS API rate limiter uses fixed-memory bounded buckets");

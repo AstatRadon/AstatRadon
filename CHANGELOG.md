@@ -35,3 +35,7 @@ A current portable Windows x64 package and its verified SHA-256 are listed on th
 ## 0.5.0 — Account security
 
 - Strengthened rate limits for multi-factor authentication setup and management to reduce repeated verification attempts.
+## 0.5.0 — Device Trust challenge throttling
+
+- Apply the stricter authentication rate limit to trusted-device enrollment challenge creation as well as device enrollment, reducing unauthenticated challenge probing and temporary challenge-record churn.
+- Add source-level and isolated PostgreSQL/API regressions for the rate-limit configuration and HTTP 429 behavior.
