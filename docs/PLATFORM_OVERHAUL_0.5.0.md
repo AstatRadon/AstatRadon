@@ -2121,3 +2121,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - GitHub Actions Quality checks run 126 for commit `80baea792d29210ee9234b4954e82f73a107db68` completed successfully.
 - Visual review on the available display confirmed `/status/` loads and reports Website and Downloads operational, API unavailable (HTTP 502), dependent private components unknown, and history/planned work/incidents temporarily unavailable. This matches the underlying public responses and avoids claiming that inaccessible services are healthy.
 - The production Website remains reachable; the API is still unavailable. No credentials were submitted and no production services, records, release files, or site assets were changed. Restart/deployment remains blocked until a fresh VPS memory check clears the 352 MiB guard.
+
+## Local API and test-account sign-in · 2026-12-10
+
+- Rebuilt the Server Release project and reran the full `Test-CommunityApi.ps1` suite against a fresh PostgreSQL data-directory copy on loopback ports 55433/17053. Result: exit 0, 494 PASS, 0 FAIL/ERROR. The isolated API and database stopped cleanly; the QA clone and report remain under `A:\AstatRadon-TestLab`.
+- The provided test account signed in successfully in Desktop QA and was then signed out. The session identified as Administrator, so it cannot close the non-admin Member UI gate. No administrative action was taken; the temporary session was closed.
+- Public System Status rendered all seven components as operational. In the Desktop Gateway, a Tab move visibly focused the password field while the accessibility snapshot still reported email. This is recorded as an unresolved focus-reporting/accessibility observation; screen-reader speech was not verified.
+- No production deployment or restart was performed. The last read-only VPS sample showed about 181 MiB available RAM, below the 352 MiB deployment guard. TPM hardware, independent MFA-key recovery, Member UI/accessibility review, and owner release acceptance remain open.
