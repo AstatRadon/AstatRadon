@@ -73,3 +73,9 @@ This QA run made no production content, API, database or release-catalog changes
 - Repeated the Release solution build (0 warnings/errors), Desktop Smoke, ServerChecks, all 28 Website regressions, and all 8 Website-tool regressions; every check passed.
 - Startup-manifest and third-party notice checks passed. The paired visual-category release bundle passed again: 821 Desktop entries, 37 NuGet packages, 40 notice/license files, no PDB; all 12 Website chunks reconstruct the 149,556,936-byte Desktop archive with SHA-256 `58E6E50F2EE3DB67A768FD57E6B44FAFA2847DCA33D1EBD45CB7A7BCE3E0D925`; the server preparation manifest matches 70 API and 74 Website files and declares `secretsIncluded=false`.
 - The read-only public-site release preflight passed all 17 routes, required security headers, API health, and the published package manifest. The local candidate remains distinct from production; no website/API publication or account/data change was made.
+
+## Keyboard focus spot check · 2026-12-10
+
+- On the test Gateway candidate, three Tab presses visibly moved focus `Email → Password → Show password`; the Windows focus rectangle followed each control. No password was entered, the checkbox was not toggled, and no server request was made.
+- The computer-control tool's UI Automation snapshot continued to report Email as focused after each press. This is a stale focus field in that snapshot, not evidence that the app's visible keyboard navigation failed. Narrator/Accessibility Insights acceptance remains open.
+- No application source or production service changed in this check.
