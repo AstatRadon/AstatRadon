@@ -2197,3 +2197,8 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - The paired Desktop archive SHA-256 is `A9E165145455461E0145995B426324CA9EAA150DD6F0049F1E354B3594A2EBD8`; Website archive SHA-256 is `AFD2DBD0745661499AC13294261FF0079EBDE1A72FEBA614F2D0EDC96BE17450`. `Test-ReleaseBundle.ps1` passed: 821 Desktop entries, 398 API files, 74 Website files, and 9 NuGet packages with 11 license/notice files; no secrets or PDBs.
 - GitHub Actions Quality checks run 160 for commit `edeeda5e992c7bbab14f50bf0c466e51b4d36a70` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. The targeted release-catalog browser regression passed.
 - This is a local preparation archive only. No VPS files/services or public Website/API release metadata changed; production API deployment remains gated by VPS memory capacity.
+
+## VPS capacity recheck · 2026-12-10 21:52 UTC
+
+- Fingerprint-pinned read-only SSH observed `MemAvailable=178464 kB` (~174 MiB), no swap, 2,724,151,296 bytes free on `/`, API/Nginx/PostgreSQL active, and API restart count 0. No production service or data changed.
+- Available memory remains below the 352 MiB API deployment/restart guard. The verified API candidate remains local and unpublished.

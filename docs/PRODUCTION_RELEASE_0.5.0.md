@@ -1093,3 +1093,7 @@ Read-only preflight прошёл 19 проверок: все 13 Website-марш
 В исходниках добавлено ограничение частоты создания Device Trust enrollment challenge тем же строгим auth-лимитом, что используется для подтверждения регистрации устройства. Полная Release-сборка и изолированные API-проверки прошли; HTTP 429 и очистка тестовых фикстур подтверждены. Изменение ещё не включено в production-пакет: опубликованный сайт, API, БД и каталог не менялись. Выкладка API остаётся закрыта до прохождения порога 352 MiB свободной памяти VPS.
 
 Локальный парный комплект подготовлен и проверен `tests/Test-ReleaseBundle.ps1`. Архив server preparation: `AstatRadon-Server-Release-0.5.0-device-challenge-throttle-20261210r1-preparation.zip`, SHA-256 `657BF3AA4ECC50E200CCDB6D86C90A099E4422650EAD7EE8DFBC8F88A29F60EA`; проверка подтвердила соответствие манифесту Desktop, API и Website, отсутствие секретов и PDB. Архив не развёрнут. GitHub Actions Quality checks run 160 прошёл все задания.
+
+## Проверка ёмкости VPS · 2026-12-10 21:52 UTC
+
+Read-only SSH с ранее подтверждённым fingerprint показал 178,464 kB доступной RAM (~174 MiB), swap отсутствует, свободно 2,724,151,296 байт на `/`; API, Nginx и PostgreSQL активны, `NRestarts=0`. Порог 352 MiB для выкладки/перезапуска API не достигнут. На production ничего не менялось.
