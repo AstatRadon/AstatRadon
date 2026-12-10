@@ -2103,3 +2103,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - At 15:49 UTC, pinned read-only SSH returned 206140 kB MemAvailable (~201 MiB), no swap, and 3036188672 bytes free on `/`. Nginx and PostgreSQL are active; `astatradon-api.service` remains inactive with 51 restarts; port 7043 has no listener. The planned 5 GB RAM increase is not visible in host totals.
 - Public GETs returned 200 for `/`, and 502 for `/api/health` and `/health`. The Website is available; API-backed functionality is still down.
 - The 352 MiB preflight gate remains unmet. No restart, deployment, service, database, file, or metadata change was made on production.
+
+## Детализация причины OOM · 2026-12-10
+
+- Дополнительная read-only проверка kernel/systemd journal показала: в 06:42 UTC OOM killer был вызван процессом `unattended-upgr`; ядро завершило API с RSS около 95 MiB и shared memory около 34 MiB. Журнал systemd фиксирует peak API unit 174.1 MiB за предыдущую 12-часовую сессию.
+- `astatradon-api.service` имеет `MemoryMax=314572800` байт (300 MiB), `Restart=on-failure`, `OOMPolicy=stop`; swap не настроен. Зафиксированный пик ниже unit cap, но глобальная нехватка памяти хоста (843 MiB всего) привела к выбору API жертвой OOM. После перезапуска systemd остановил cgroup согласно `OOMPolicy=stop`.
+- Это уточняет причину HTTP 502 как глобальный memory pressure во время системного обновления, а не подтверждённый рост API выше его лимита. Production и unit не изменялись. Повторный запуск остаётся gated до увеличения памяти и свежего стабильного preflight.

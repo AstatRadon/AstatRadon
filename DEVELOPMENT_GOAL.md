@@ -362,3 +362,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Fingerprint-pinned read-only SSH still reports `MemAvailable=206140 kB` (~201 MiB), no swap, ~2.83 GiB free disk, Nginx/PostgreSQL active, API inactive (`NRestarts=51`), and no listener on port 7043. The planned 5 GB memory increase is not reflected in the host snapshot.
 - Fresh public GETs: homepage 200; `/api/health` and `/health` 502. Website remains available while dynamic server-backed features are unavailable.
 - The 352 MiB memory guard remains unmet. No API restart, deploy, service, production file, database, or release metadata change was made.
+
+## Детализация OOM на VPS · 2026-12-10 16:00 UTC
+
+- Новое read-only чтение kernel/systemd journal: в 06:42 UTC `unattended-upgr` запустил global OOM killer; ядро завершило `AstatRadon.Server` с RSS около 95 MiB и shared memory около 34 MiB. В журнале systemd для той 12-часовой сессии указан peak 174.1 MiB.
+- Unit ограничен `MemoryMax=314572800` байт (300 MiB), `Restart=on-failure`, `OOMPolicy=stop`; swap отсутствует. API ниже unit memory cap, но был выбран глобальным OOM на 843 MiB хосте. После OOM systemd сделал попытку старта и остановил cgroup по `OOMPolicy=stop`.
+- Это уточняет диагноз: текущий 502 вызван нехваткой общей памяти хоста во время системного обновления, а не подтверждённым превышением API собственного 300 MiB лимита. Никаких изменений unit, хоста или API не сделано; запуск остаётся закрыт до увеличения и повторной проверки памяти.
