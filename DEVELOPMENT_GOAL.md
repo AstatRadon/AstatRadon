@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Server/Desktop verification · 2026-12-10 19:44 UTC
+
+- Locally ran `AstatRadon.ServerChecks` and `AstatRadon.Smoke` in Release configuration; both exited successfully. Coverage includes authorization/rate limits, MFA and Device Trust, degraded database behavior, download integrity, local data preservation, localization, and Desktop startup/accessibility guards.
+- GitHub Actions Quality checks run 148 passed for commit `4c4dd0077081905a632067cd208b96d0caf60547`, including Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regression scripts.
+- No production deployment or account/data mutation was performed. Remaining hardware and production acceptance gates are still open.
+
 ## Verification continuation · 2026-12-10 19:39 UTC
 
 - GitHub Actions Quality checks run 147 passed for commit `bda9bd86d002ca66ad5ca451e80b990d1a759515`: Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.

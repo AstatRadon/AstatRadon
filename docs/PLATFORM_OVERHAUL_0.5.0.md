@@ -2166,3 +2166,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Re-ran all Website and Control Center regression scripts locally: 38 passed. The public preflight passed all 17 routes, both health endpoints at `ready`, and exact API catalog/Website manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
 - Windows reports two 1920×1080 displays. Reviewed the production Website on DISPLAY1 and inspected Desktop candidate windows on DISPLAY1 and DISPLAY2. UI Automation exposed the login form fields and actions; keyboard traversal automation hung and was reset without submitting credentials. Narrator output remains unverified.
 - No application or production content changed. Last pinned VPS capacity sample remains 171 MiB available RAM at 19:31 UTC, below the 352 MiB API deployment/restart guard. The candidate remains unpublished; TPM, independent MFA key recovery, authenticated non-admin UI, accessibility, and final owner acceptance remain open.
+
+## Server and Desktop verification · 2026-12-10 19:44 UTC
+
+- Locally ran `AstatRadon.ServerChecks` and `AstatRadon.Smoke` with Release configuration; both passed. The checks cover security/authentication, permission gates, rate limits, offline/degraded behavior, Device Trust, safe downloads, startup, data preservation, and accessible labels.
+- GitHub Actions run 148 completed successfully for commit `4c4dd0077081905a632067cd208b96d0caf60547`: Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- The tests used local/in-process or isolated data and did not change production records, release metadata, or services. Hardware and final acceptance gates remain open.

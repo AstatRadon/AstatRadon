@@ -133,3 +133,9 @@ This QA run made no production content, API, database or release-catalog changes
 - Local Website and Control Center regressions: 38 passed. The read-only release preflight passed all 17 routes, both health endpoints at `ready`, and API catalog/Website manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
 - Inspected both 1920×1080 displays. Production Website was visible on DISPLAY1; three Desktop test windows were visible across DISPLAY1 and DISPLAY2. UI Automation identified the login form elements, but keyboard traversal automation stalled and was reset without form submission. Narrator remains unverified.
 - No source, user/account data, website assets, API files, database records, or production services changed in this recheck. The local candidate remains unpublished and release gates remain open.
+
+## Server/Desktop verification · 2026-12-10 19:44 UTC
+
+- Local Release runs of `AstatRadon.ServerChecks` and `AstatRadon.Smoke` both passed. GitHub Actions run 148 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- Local checks covered authorization, MFA, rate limiting, database-degraded responses, Device Trust, download handling, startup bounds, data-preserving backups, localization, and accessible UI labels. Tests used local or isolated data only.
+- No production services, records, account state, or release catalog were changed.

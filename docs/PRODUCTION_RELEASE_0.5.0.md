@@ -1,5 +1,11 @@
 # Control Center role-gate static update r2 · 2026-12-09
 
+## Server/Desktop verification · 2026-12-10 19:44 UTC
+
+- Local Release runs of `AstatRadon.ServerChecks` and `AstatRadon.Smoke` passed. GitHub Actions Quality checks run 148 also passed Release build and all server, Desktop, and Website/Control Center regression steps.
+- These checks used local/in-process or isolated test data. No production service, account, database, or release catalog was changed.
+- Deployment remains gated by the latest available-memory sample (171 MiB at 19:31 UTC; guard is 352 MiB) and outstanding hardware/security/owner acceptance.
+
 ## Verification recheck · 2026-12-10 19:39 UTC
 
 - GitHub Actions Quality checks run 147 passed for the documentation checkpoint commit; Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions all completed successfully.
