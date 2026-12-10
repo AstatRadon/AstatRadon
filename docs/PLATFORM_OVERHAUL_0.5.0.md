@@ -2058,3 +2058,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Desktop candidate review at 1920×1080 confirmed Gateway renders and clearly reports backend unavailability while preserving local-tool access. No credentials were submitted. A fingerprint-pinned VPS snapshot shows 242 MiB available RAM with no swap, below the 352 MiB restart guard; do not restart the API until memory capacity passes.
 - The five previously approved staging names (`release-0.4.83-20261130b`, `c`, `e`, `f`, `g`) were not found on the VPS filesystem. No files were removed. Signed-in non-admin review, screen-reader announcement, TPM hardware, independent MFA key recovery, and owner release acceptance remain open.
 - Refreshed the local paired archives for the exact Desktop SHA-256 referenced by the r2 Website release manifest. `tests/Test-ReleaseBundle.ps1` passed with 821 Desktop entries, 12 reconstructed Website chunks, 70 API files, and 74 Website files; no secrets or PDBs were included. This is package preparation only and does not change the production release.
+
+## Release build and physical-display review · 2026-12-10
+
+- Current checkout Release build completed with 0 warnings and 0 errors. `AstatRadon.ServerChecks`, `AstatRadon.Smoke`, and all 37 Website/Control Center scripts passed.
+- Windows display enumeration reports DISPLAY1 and DISPLAY2, each 1920×1080. The portable Desktop Gateway launched in guest mode and displayed its login view at 1920×1080, with the API-unavailable status intact. No credentials or forms were submitted. The app window's accessibility tree became unavailable after the transition from Startup to Gateway; Narrator/live-region acceptance is still open.
+- The in-app browser viewport test requested 375×812 and 768×1024, but the live page remained at 1105×901. The override was reset; narrow-layout automation passed, but live mobile visual acceptance remains open.
+- Fresh public requests returned 200 for `/` and `/releases/`, and 502 for `/health` and `/api/health`. No production mutations were made. Restart the API only after a new capacity preflight passes the 352 MiB memory guard.

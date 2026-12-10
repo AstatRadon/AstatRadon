@@ -335,3 +335,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - After the r2 commit, all three GitHub Actions Quality runs (IDs `48583829246`, `48583843044`, `48583861150`) passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. All 29 canonical Website scripts also passed locally.
 - Launched the latest portable Desktop candidate in guest mode. At 1920×1080, ASTAT Gateway rendered normally and accurately reported platform unavailability while retaining local-tool availability. No credentials were submitted. The API remains HTTP 502; fingerprint-pinned host inspection reports 242 MiB available RAM and no swap, below the 352 MiB restart guard.
 - The five previously approved `release-0.4.83-20261130{b,c,e,f,g}` staging directory names were not present in the inspected VPS paths (`/srv`, `/var/www`, `/opt`, `/tmp`, `/root`). No removal was performed; continue cleanup only if their exact current locations can be verified.
+
+## Local release and display verification · 2026-12-10
+
+- Rebuilt the full solution in Release: 0 warnings, 0 errors. `AstatRadon.ServerChecks`, `AstatRadon.Smoke`, and all 37 Website/Control Center regression scripts passed.
+- Windows reports two active 1920×1080 displays. The portable Desktop Gateway was launched in guest mode and rendered at 1920×1080; it reported the API as unavailable. No credentials were entered. The CUA accessibility snapshot became unavailable for this window, so Narrator acceptance remains open.
+- The live in-app browser viewport override did not change its 1105×901 viewport; mobile-width visual acceptance could not be completed through that surface. The automated narrow-layout regressions passed. Full resize and alternate-DPI acceptance remains open.
+- Fresh public HTTPS checks: `/` and `/releases/` returned 200; `/health` and `/api/health` returned 502. No production service, release, or data was changed. API restart remains gated on a fresh host memory preflight above 352 MiB.
