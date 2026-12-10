@@ -1100,7 +1100,14 @@ Read-only preflight прошёл 19 проверок: все 13 Website-марш
 - Added `tests/Website/test-workspace-arsenal-responsive.cjs` to guard the CSS parity, grid sizing, wrapping, button bounds, and cache key. The 40 Website/Control Center regression scripts, Release build (0 warnings/errors), ServerChecks, Desktop Smoke, public-site read-only preflight, and `git diff --check` passed.
 - Visual checks at 1920×1080 and 501 px showed three columns and one column respectively, with no horizontal scrollbar and long labels/actions remaining inside cards. Only one physical monitor was detected in this session, so both viewports were checked on that display.
 - Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-arsenal-wrap-20261210r1-candidate.zip`, SHA-256 `748822F45075298B5709CC233158DCAF2494404100FE77309DD23C470F940A54`. The paired Desktop candidate is `artifacts/AstatRadon-0.5.0-tool-errors-20261210r1.zip`.
-- Static publication is pending a fresh fingerprint-pinned SSH check and will not restart the API or modify account/database/release metadata. The 0.5.0 release remains gated by the existing capacity and acceptance requirements.
+- Initial static-only r1 publication completed after fingerprint-pinned SSH verification; the API was not restarted and account/database/release metadata were not modified. The 0.5.0 release remains gated by the existing capacity and acceptance requirements.
+
+## Arsenal narrow viewport follow-up · 2026-12-11
+
+- After the first static-only publish, an authenticated browser check at 501 px found a remaining page-level overflow: the mobile shell's `1fr` grid track retained a 557 px intrinsic minimum. The initial isolated card harness had not represented this shell-level constraint.
+- Updated the mobile shell to use `minmax(0,1fr)` and constrained the aside/navigation min-width; both Website and API-served copies stay identical. Refreshed the CSS cache key to `20261210-arsenal-wrap-r2` and strengthened the responsive regression test to cover the shell track.
+- New Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-arsenal-wrap-20261210r2-candidate.zip`, SHA-256 `000529802C56BD8398B30F77039D4514B3B92EAAB1B1C486FEB27C9AF990E231` (148,871,541 bytes). The r1 static root is active while r2 awaits CI and narrow-width live verification.
+- No API restart, account change, database change, release catalog update, or data deletion is part of this static correction.
 
 ## Проверка ёмкости VPS · 2026-12-10 21:52 UTC
 

@@ -458,4 +458,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 - Исправлено переполнение Arsenal на узком окне: карточки используют адаптивные колонки, текст переносится, кнопки не выходят за границы. Website CSS и копия API идентичны; cache key обновлён.
 - Проверки: 40 Website/Control Center regression scripts, Release build, ServerChecks, Desktop Smoke, публичный read-only preflight и `git diff --check` прошли. Визуально проверены 1920×1080 и 501 px, горизонтальной прокрутки нет. Сейчас доступен только один физический монитор.
-- Подготовлен Website ZIP-кандидат SHA-256 `748822F45075298B5709CC233158DCAF2494404100FE77309DD23C470F940A54`. Production публикация ожидает свежую fingerprint-проверку SSH; API не перезапускается.
+- Подготовлен Website ZIP-кандидат r1 SHA-256 `748822F45075298B5709CC233158DCAF2494404100FE77309DD23C470F940A54`; его статическая публикация выполнена с backup и rollback-ссылкой. API не перезапускался.
+
+## 2026-12-11 · Arsenal shell overflow follow-up
+
+- Уже после публикации первого варианта browser viewport 501 px показал, что оболочка сохраняет ширину 557 px из-за min-content grid track. Исправление карточек само по себе этого не ловило.
+- Заменил mobile track на `minmax(0,1fr)`, ограничил sidebar/navigation, обновил cache key и regression assertion. Website и API-served CSS идентичны; кандидат r2 SHA-256 `000529802C56BD8398B30F77039D4514B3B92EAAB1B1C486FEB27C9AF990E231`.
+- Сейчас на production активен r1 с проверенной точкой отката. r2 ожидает CI и повторную live проверку ширины 501 px; API и данные не менялись.

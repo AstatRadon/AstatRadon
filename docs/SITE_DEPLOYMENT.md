@@ -5,6 +5,12 @@
 - Root-only snapshot `/srv/astatradon/backups/site-health-history-a11y-20261210r2` preserves the prior HTML, JavaScript, and root pointer; its SHA-256 manifest passed before the switch. Live HTML SHA-256 `00EBBB2775DF4B3CFEC0126BA08DA097091852A8645318B487E5884DAE57EDD5`; JavaScript `917AA043C40BFF0B9C695942A34EA43F87BEF42543EBF75CBFE6F89500EB21B8`.
 - All 13 website routes, `/health`, `/api/health`, `/api/releases`, `/download/release.json`, and public health history returned HTTP 200 after publication. The 0.5.0 Beta API catalog and Website manifest stayed byte-identical. Nginx syntax passed; API restart count stayed at 0.
 
+## Arsenal responsive layout · 2026-12-11
+
+- Published the first static-only Arsenal layout update to `/srv/astatradon/releases/site-20261210-arsenal-wrap-r1/root`; previous root `/srv/astatradon/releases/site-20261210-workspace-results-r1/root` is preserved by `/srv/astatradon/current.rollback-arsenal-wrap-20261210r1`. Root-only snapshot `/srv/astatradon/backups/site-arsenal-wrap-20261210r1` contains the exact prior Workspace HTML/CSS and a verified SHA-256 manifest.
+- Nginx syntax passed before/after the atomic switch. Public preflight passed all 13 Website routes plus health/release endpoints; API stayed `ready`, the Beta catalog and Website manifest still match, and API restart count is 0.
+- Post-publish 501 px browser viewport testing exposed shell-level horizontal overflow (557 px intrinsic grid track). This is corrected in the r2 source and candidate; CI and live narrow viewport verification are pending before the r2 switch.
+
 # System Status chart accessibility r1 · 2026-12-10
 
 - Superseded by r2 after the accessibility-tree review identified that the detailed 30-day list should not be announced as one large live update. The r1 root and snapshot remain available as rollback history.

@@ -18,8 +18,10 @@ for (const [label, css] of [['Website', sourceCss], ['API-served Website', serve
     `${label} should give long tool labels a full-width row`);
   assert.match(css, /\.tool>button\{[^}]*max-width:100%;white-space:normal/,
     `${label} should keep actions within each Arsenal card`);
+  assert.match(css, /@media\(max-width:800px\)\{\.shell\{grid-template-columns:minmax\(0,1fr\)\}/,
+    `${label} should let the mobile shell shrink below intrinsic content width`);
 }
-assert.match(sourceHtml, /workspace\.css\?v=20261210-arsenal-wrap-r1/);
-assert.match(servedHtml, /workspace\.css\?v=20261210-arsenal-wrap-r1/);
+assert.match(sourceHtml, /workspace\.css\?v=20261210-arsenal-wrap-r2/);
+assert.match(servedHtml, /workspace\.css\?v=20261210-arsenal-wrap-r2/);
 
 console.log('PASS Community Arsenal cards and action buttons remain readable without horizontal overflow');

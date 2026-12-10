@@ -1694,3 +1694,9 @@ Static Workspace result actions are live. The active root, rollback target, veri
 - Fixed narrow-window overflow in Arsenal: category cards now flow into readable columns, long labels wrap, and action buttons move to another row when needed. Website and API-served CSS are byte-identical; the stylesheet cache key is refreshed.
 - Added a regression guard for CSS parity, grid sizing, wrapping, button bounds and cache key. All 40 Website/Control Center scripts, Release build, ServerChecks, Desktop Smoke, public read-only preflight and whitespace check passed. Visual checks at 1920×1080 and 501 px showed no horizontal scrolling.
 - Website candidate SHA-256: `748822F45075298B5709CC233158DCAF2494404100FE77309DD23C470F940A54`. Static publication awaits a fresh SSH host-key check; API and account data are untouched.
+
+## Arsenal narrow shell follow-up · 2026-12-11
+
+- Browser QA on the first static update found that 501 px viewports still expanded the mobile shell to 557 px because the single `1fr` track retained its intrinsic minimum. The isolated first-pass layout harness did not include that shell.
+- Changed the mobile track to `minmax(0,1fr)` and constrained the sidebar/navigation width. Both Website and API-served copies are byte-identical; cache key and regression assertion advanced to r2. Candidate ZIP SHA-256: `000529802C56BD8398B30F77039D4514B3B92EAAB1B1C486FEB27C9AF990E231`.
+- r1 is live with a verified rollback link; r2 CI and live narrow viewport check are pending. API, database, accounts, catalog, and manifests were not changed.
