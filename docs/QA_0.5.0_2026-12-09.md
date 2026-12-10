@@ -79,3 +79,9 @@ This QA run made no production content, API, database or release-catalog changes
 - On the test Gateway candidate, three Tab presses visibly moved focus `Email → Password → Show password`; the Windows focus rectangle followed each control. No password was entered, the checkbox was not toggled, and no server request was made.
 - The computer-control tool's UI Automation snapshot continued to report Email as focused after each press. This is a stale focus field in that snapshot, not evidence that the app's visible keyboard navigation failed. Narrator/Accessibility Insights acceptance remains open.
 - No application source or production service changed in this check.
+
+## Desktop test-account authentication · 2026-12-10
+
+- Using the owner-designated test account, the current Desktop candidate authenticated against its configured official API on DISPLAY2 and loaded Overview as `Admins · Administrator`; the session indicator showed a connected server account.
+- Signed out through the account menu. Gateway returned to its signed-out state and the email/password fields were cleared. No profile, settings, trust-device, or community data was changed; the expected test login/logout session history is the only account-side effect.
+- This verifies the authenticated Desktop path for the Administrator test account only, not a regular Member account, MFA-enabled sign-in, or trusted-device flow. Those acceptance checks remain open where noted.
