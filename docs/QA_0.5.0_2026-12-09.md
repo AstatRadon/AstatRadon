@@ -43,3 +43,5 @@ This QA run made no production content, API, database or release-catalog changes
 - `tests/AstatRadon.Smoke` — passed, including startup sizing across display work areas, local backup merge, release downloads, localization, and security-sensitive client behavior.
 - All 28 `tests/Website/*.cjs` and 8 `sites/astatradon/tools/test-*.cjs` regression scripts — passed (36 total).
 - This run used local test harnesses and did not update production API, database, or release assets.
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` — no packages with published advisories were reported by the configured NuGet source.
+- A read-only scan of tracked non-document files found no private-key or common GitHub-token signatures. This signature scan is a narrow check and does not replace secret-scanning tools such as Gitleaks.
