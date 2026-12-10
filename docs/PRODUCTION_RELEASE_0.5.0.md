@@ -1083,3 +1083,7 @@ Full release acceptance remains gated.
 - Публичный System Status осмотрен в Chrome на втором дисплее при ширине окна 931 px и высоте 1013 px: навигация, заголовок, семь карточек состояния и история не обрезаны по горизонтали. UI Automation показывает именованные карточки и отдельные элементы списка с датой, статусом и числом сохранённых проверок.
 - Страница показывала актуальную проверку 19:44 по Europe/Budapest: сайт, API, аутентификация, сообщество, база данных, почта и загрузки отвечают. Read-only HTTPS GET главной страницы, `/health`, `/api/health` и `/status/` вернул HTTP 200.
 - Fingerprint-pinned read-only VPS check в 19:12 UTC: 843 MiB RAM всего, 181 MiB доступно, swap нет, на `/` свободно 2.54 GiB; API/Nginx/PostgreSQL активны, API restart count 0, MemoryCurrent около 138 MiB. Порт 7043 слушается только на loopback. Увеличения RAM на хосте пока нет; порог 352 MiB не достигнут, API не перезапускался и не развёртывался.
+
+## Публичный preflight и доступность API · 2026-12-10
+
+Read-only preflight прошёл 19 проверок: все 13 Website-маршрутов, API health и release catalog, Website release manifest. API health сообщает `ready`, каталог и опубликованный пакет совпадают. API, Nginx и PostgreSQL активны; закреплённые SSH-снимки дают лишь 180–182 MiB доступной RAM при пороге 352 MiB и без swap. Поэтому API не перезапускался и новый пакет не публиковался. Данные и конфигурация production не изменялись.

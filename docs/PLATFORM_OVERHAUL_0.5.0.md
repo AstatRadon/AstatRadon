@@ -2177,3 +2177,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Server-side profile updates now require every featured achievement code to belong to the authenticated account's earned-achievement records. Catalog-only, unearned codes and null entries are rejected before persistence.
 - Verified with a Release build (0 warnings/errors), `AstatRadon.ServerChecks`, `AstatRadon.Smoke`, and the complete isolated PostgreSQL/API integration suite. The new integration probes verified HTTP 400 for unearned/null values and preservation of the prior badge selection; fixture counts returned to zero and all test listeners were stopped.
 - No Website asset needed a source change because the shared profile UI already selects earned achievements. No production service or data changed; VPS memory remains below the documented release guard.
+
+## Проверка публичного состояния и VPS · 2026-12-10 21:24 UTC
+
+- Публичный read-only preflight прошёл все 19 проверок: 13 маршрутов сайта, `/health`, `/api/health`, `/api/releases`, `/download/release.json`; оба health endpoint сообщили `ready`, каталог API совпал с Website manifest (149,011,451 байт; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Закреплённая fingerprint SSH-проверка VPS в трёх последовательных снимках за 20 секунд показала 182–180 MiB `MemAvailable` при 843 MiB общей RAM; swap отсутствует. API, Nginx и PostgreSQL активны; API `NRestarts=0`, cgroup memory около 141 MiB, порт 7043 слушается на loopback.
+- API сейчас отвечает, но свободная память ниже защитного порога 352 MiB. Перезапуск и развёртывание API не выполнялись; производственные файлы, БД и метаданные релиза не менялись.
