@@ -1989,3 +1989,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Повторно проверен keyboard focus в гостевом Arsenal. Два нажатия Tab переместили видимую рамку с кнопки запуска на «Избранное», затем на «Справка». Полученный UI Automation snapshot продолжил называть прежнее поле поиска; это воспроизводит инструментальное расхождение, но не устанавливает фактическое поведение Narrator. Проверка экранным диктором остаётся открытой; неподтверждённое исправление в UI не вносилось.
 - Read-only SSH по подтверждённому fingerprint в 02:50 UTC: `MemTotal=863320 kB`, `MemAvailable=105044 kB`, swap отсутствует, свободно на `/` `2796216320` байт; API, PostgreSQL и Nginx активны, API `NRestarts=50`. Порог `352 MiB` не пройден; релизный preflight остаётся закрытым.
 - GitHub Actions Quality run `48458716985` для коммита `6072722841fd43829f604f2d619f4780d73e0325` завершился успешно: Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions. Публичный сайт и production-сервисы не изменялись.
+
+## Повторный полный прогон и сверка публикации · 2026-12-10
+
+- Локальный полный Quality-набор прошёл: Release build без предупреждений и ошибок, `AstatRadon.ServerChecks`, `AstatRadon.Smoke` и все 36 Website/Control Center регрессий.
+- Проверка парного release-кандидата `visual-category-width-20261210r1` прошла: 821 Desktop-запись, 37 NuGet-пакетов, все 12 Website частей точно восстанавливают Desktop ZIP (`149556936` байт, SHA-256 `58e6e50f2ee3db67a768fd57e6b44fafa2847dca33d1ebd45cb7a7bce3e0d925`); серверный архив содержит 70 API и 74 Website файла по manifest, без секретов и PDB.
+- Свежие GET `/`, `/control/`, `/api/health`, `/api/releases` и `/download/release.json` на production вернули HTTP 200. Публичный каталог и download manifest согласованы: Beta `0.5.0`, `149011451` байт, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- В этом цикле статические Website-файлы и API не менялись, поэтому production сайт и backend не перепубликовывались. Авторизованный UI, экранный диктор, проверка на каждом физическом мониторе и закрытие release-гейтов остаются незавершёнными.
