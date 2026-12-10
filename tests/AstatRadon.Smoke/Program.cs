@@ -28,6 +28,19 @@ Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920)
       WindowSizePolicy.ResolvePixelSize(1440, 920, double.NaN, 0, 0) == (1440, 920),
     "Desktop startup window size respects logical DPI dimensions and active display work-area bounds");
 
+var displayConfigurations = new (int WorkWidth, int WorkHeight, double Scale)[]
+{
+    (800, 600, 1), (1366, 728, 1), (1920, 1040, 1),
+    (2560, 1400, 1.25), (1920, 1040, 1.5), (3840, 2100, 2)
+};
+Check(displayConfigurations.All(display =>
+    {
+        var size = WindowSizePolicy.ResolvePixelSize(1920, 1200, display.Scale, display.WorkWidth, display.WorkHeight);
+        return size.Width > 0 && size.Height > 0 &&
+               size.Width <= display.WorkWidth && size.Height <= display.WorkHeight;
+    }),
+    "Desktop startup window remains within small, standard, ultrawide/high-DPI display work areas");
+
 var noAdminCapabilities = new AccountCapabilities(false, false, false, false, false, false, false, false, false);
 var moderatorCapabilities = noAdminCapabilities with { CanModerateCommunity = true };
 var usersCapabilities = noAdminCapabilities with { CanManageUsers = true };
@@ -142,6 +155,23 @@ static void ThrowForDiagnosticLog() => throw new InvalidOperationException("exce
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
+
+var formattedJson = ToolEngine.Execute("json.pretty", "{\"ok\":true,\"items\":[1,2]}");
+using (var parsedJson = JsonDocument.Parse(formattedJson))
+{
+    Check(formattedJson.Contains('\n') && parsedJson.RootElement.GetProperty("items").GetArrayLength() == 2,
+        "JSON formatter validates input and emits readable formatted JSON");
+}
+var malformedJsonRejected = false;
+try { ToolEngine.Execute("json.pretty", "{\"ok\":"); }
+catch (System.Text.Json.JsonException) { malformedJsonRejected = true; }
+Check(malformedJsonRejected, "JSON formatter rejects incomplete JSON");
+
+var formattedXml = ToolEngine.Execute("xml.pretty", "<root><item id=\"1\">ok</item></root>");
+Check(formattedXml.Contains('\n') && XDocument.Parse(formattedXml).Root?.Element("item")?.Value == "ok",
+    "XML formatter validates input and emits readable formatted XML");
+Check(ToolEngine.Execute("code.template", "python").Contains("if __name__ == \"__main__\":", StringComparison.Ordinal),
+    "Python code template is available through the shared tool engine");
 
 var catalogRequestMatched = false;
 var catalogHandler = new DelegateHttpMessageHandler((request, _) =>
