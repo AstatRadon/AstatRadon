@@ -969,3 +969,9 @@ Full release acceptance remains gated.
 - Release solution build passed with 0 warnings/errors, and Desktop Smoke passed with the new layout regression. All 28 Website regression scripts passed against the refreshed candidate manifest. The paired bundle verifier passed: Desktop has 821 entries/37 NuGet packages; Website has 12 exact chunks matching the Desktop ZIP; server prep has 70 API and 74 Website files, `secretsIncluded=false`, and no PDB.
 - New local paired candidate r1: Desktop 149,556,936 bytes, SHA-256 `58E6E50F2EE3DB67A768FD57E6B44FAFA2847DCA33D1EBD45CB7A7BCE3E0D925`; Website 148,869,385 bytes, SHA-256 `B607C12EA25A1F8638C8C4FA6C8E6CC00490C2D9447912709B45E2DD1BEC820A`; server preparation 158,927,975 bytes, SHA-256 `0C067CB7A6AA851C35D5D9FC4A31F3E0C9C6E75BDF483C114A46851D4E549880`.
 - Public Website and API were not changed. The current live Website remains aligned with its published 0.5.0 Beta package; the new paired candidate is local until all acceptance gates and the VPS memory preflight permit publication.
+
+## Isolated API authorization rerun · 2026-12-10
+
+- The current source passed the full `scripts/Test-CommunityApi.ps1` integration run against the existing TestLab PostgreSQL cluster bound to loopback. The run covered the 67 API route classifications, 73 Community endpoints, 43 administrative routes, 20 private account routes, role hierarchy, MFA/Device Trust, session replay and revocation, and ownership boundaries across community, support, profile, and progression data.
+- The migration-preservation probe retained its seeded CTF row during migration and removed it afterward. Post-run checks found no generated test accounts or Dispatch posts; the temporary API listener closed and the existing PostgreSQL process remained unchanged.
+- This verifies isolated API behavior only. Production remains unchanged; paired publication still requires the resource preflight and remaining release acceptance gates.
