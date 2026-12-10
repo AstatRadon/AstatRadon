@@ -2076,3 +2076,9 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - GitHub Actions `Quality checks` run 111 for commit `3004cf1b73f5bafdee9829bbbefcb5962640c6e2` completed successfully.
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed after restore. NuGet reported no vulnerable packages in Application, Core, Infrastructure, Smoke, Server, ServerChecks, Startup, or Desktop using the configured `api.nuget.org` source.
 - This checks published NuGet advisories for currently resolved dependencies; it does not replace source review or prove third-party runtime services are safe. No source, package, Website, production, or user data was changed in this check.
+
+# Live outage-state accessibility review · 2026-12-10
+
+- Reviewed the production Homepage and portable Gateway on the Windows desktop. The Gateway visibly reports that the platform is unavailable while local tools remain accessible; no credentials were entered.
+- The Homepage outage banner is exposed as `role="status"` with `aria-live="polite"`; its Russian text identifies unavailable server features and directs users to System Status. The release-download button is natively disabled while the API is unavailable. The System Status links remain present.
+- The published Website source and API were not changed during this review. Narrator's spoken announcement and signed-in non-admin flow remain separate acceptance gates.

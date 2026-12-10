@@ -345,3 +345,5 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Fresh public HTTPS checks: `/` and `/releases/` returned 200; `/health` and `/api/health` returned 502. No production service, release, or data was changed. API restart remains gated on a fresh host memory preflight above 352 MiB.
 
 - 2026-12-10 VPS read-only follow-up: pinned SSH fingerprint confirmed; MemAvailable 215372 kB (~210 MiB), no swap, root filesystem has 3036397568 bytes free. Nginx and PostgreSQL are active; astatradon-api is inactive (NRestarts=51), and localhost port 7043 refuses connections. Public / returns 200 while /health and /api/health return 502. The 352 MiB capacity guard remains unmet; no restart, service, database, or file changes were made.
+
+- A follow-up live accessibility check verified the production outage banner exposes `role=status` and `aria-live=polite`, provides the System Status link, and keeps the release ZIP download disabled while the API is unavailable. The Gateway visibly preserves local tools; no credentials were entered. Narrator speech and signed-in Member review remain open.

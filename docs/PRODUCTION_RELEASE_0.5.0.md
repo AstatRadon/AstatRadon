@@ -1007,3 +1007,8 @@ Full release acceptance remains gated.
 - GitHub Actions `Quality checks` run 111 passed for commit `3004cf1b73f5bafdee9829bbbefcb5962640c6e2`.
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed after restore; all eight solution projects reported no vulnerable packages from the configured NuGet source.
 - Scope: currently resolved NuGet advisories only. No source, package, Website, production host, account data, or release metadata changed.
+
+# Live outage-state accessibility review · 2026-12-10
+
+- Read-only browser inspection confirmed the outage message uses `role="status"` and `aria-live="polite"`, contains a System Status link, and leaves the release-download button disabled while the API is unavailable. The Gateway window visibly reports the outage and preserves access to local tools; no credentials were submitted.
+- This confirms page semantics and visible behavior only. Actual Narrator speech and signed-in non-admin review remain unverified.
