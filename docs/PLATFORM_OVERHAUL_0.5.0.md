@@ -2086,3 +2086,8 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 # TPM hardware readiness · 2026-12-10
 
 - Read-only Windows TPM inventory (`Get-Tpm`) reports `TpmPresent=False` and no manufacturer information on this workstation. TPM-backed Device Trust runtime acceptance therefore cannot be performed here and remains open for a TPM-equipped test host. No security setting was changed.
+
+# Documentation-only branch synchronization CI · 2026-12-10
+
+- Both push-triggered `Quality checks` runs for commit `8d20624ed694f205d8e35806ef504fd297f39f3e` completed successfully (run numbers 116 and 117, one per synchronized branch).
+- The runs passed the Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. The CI checks validate the synchronized source and documentation; they do not close the external hardware, recovery, UI-acceptance, VPS capacity, or owner-approval gates.

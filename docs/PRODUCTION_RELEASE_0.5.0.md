@@ -1016,3 +1016,8 @@ Full release acceptance remains gated.
 # TPM hardware preflight · 2026-12-10
 
 - This workstation reports `TpmPresent=False` via read-only `Get-Tpm`; no manufacturer/version is exposed. Device Trust TPM-backed runtime testing remains assigned to a TPM-equipped Windows test host. No TPM or Windows security configuration was changed.
+
+# Documentation-only branch synchronization CI · 2026-12-10
+
+- Push-triggered Quality checks 116 and 117 both passed on commit `8d20624ed694f205d8e35806ef504fd297f39f3e`; both synchronized branches completed the Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- These runs verify the source and documentation snapshot but do not close the outstanding device, independent recovery, non-admin/accessibility UI, production capacity, or final owner acceptance gates.

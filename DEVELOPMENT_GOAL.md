@@ -348,3 +348,4 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 - A follow-up live accessibility check verified the production outage banner exposes `role=status` and `aria-live=polite`, provides the System Status link, and keeps the release ZIP download disabled while the API is unavailable. The Gateway visibly preserves local tools; no credentials were entered. Narrator speech and signed-in Member review remain open.
 - Read-only TPM preflight reports no TPM present on this workstation; TPM-backed runtime acceptance requires a TPM-equipped test host.
+- Both push-triggered Quality checks for the synchronized branch commit `8d20624ed694f205d8e35806ef504fd297f39f3e` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
