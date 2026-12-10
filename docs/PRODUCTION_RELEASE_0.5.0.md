@@ -994,3 +994,9 @@ Full release acceptance remains gated.
 - The homepage now polls `/health` every 30 seconds and removes the notice when health recovers. Browser inspection confirmed the live r2 asset URL and the visible warning. The release download remains disabled while the API catalog cannot be verified.
 - All 37 Website/tool checks pass, including the periodic retry and in-page recovery regression. `/`, versioned r2 JS/CSS, and `/status/` return HTTP 200 and match the candidate; `/api/health` remains HTTP 502. The API was not restarted because available memory remains under the 352 MiB gate.
 - Candidate ZIP `artifacts/candidates/AstatRadon-Website-0.5.0-api-outage-banner-20261210r2-candidate.zip`, SHA-256 `A32DA0689B98219794F351C28898B7B2646D40652BFBF55E7CC230DBE6B17CFE`.
+
+## r2 verification follow-up · 2026-12-10
+
+- All three Quality workflow runs for commit `7326e64c2047639290a0596bc94ae9b0101e4687` passed: runs `48583829246`, `48583843044`, and `48583861150`. The PR run includes Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- Locally, all 29 Website regression scripts and `git diff --check` passed. Live browser inspection confirmed the r2 cache key and accessible outage notice. A portable Desktop candidate was visually checked at 1920×1080: Gateway renders; its startup check reports the platform unavailable and local tools available. No login credentials were submitted.
+- A fresh pinned VPS read showed 242 MiB available RAM, no swap, Nginx/PostgreSQL active, and the API down. Do not restart until the 352 MiB memory guard is met. Exact names for the five previously approved staging copies were absent from `/srv`, `/var/www`, `/opt`, `/tmp`, and `/root`; none were deleted.
