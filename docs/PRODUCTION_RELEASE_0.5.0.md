@@ -987,3 +987,10 @@ Full release acceptance remains gated.
 - Published a static-only homepage notice at `/srv/astatradon/releases/site-20261210-api-outage-banner-r1/root`; previous active root `/srv/astatradon/releases/site-20261209-control-expiry-r2/root` is preserved at `/srv/astatradon/current.rollback-api-outage-banner-20261210r1`.
 - Root-only snapshot `/srv/astatradon/backups/site-api-outage-banner-20261210r1` (mode 700) contains the prior homepage HTML, JS, CSS, root pointer, and SHA-256 manifests. Candidate website bundle: `artifacts/candidates/AstatRadon-Website-0.5.0-api-outage-banner-20261210r1-candidate.zip`, SHA-256 `3BE029D41F7016BF451279C862004FCFC5B53524DCB8D8FB8971E8658473FAF1`.
 - All 37 Website/tool checks pass. Production `/`, versioned JS/CSS, and `/status/` returned HTTP 200. `/api/health` remains HTTP 502; API service was not restarted. Browser visual/accessibility inspection confirmed the notice is visible while health is unavailable.
+
+## Homepage outage notice follow-up · 2026-12-10
+
+- Published r2 to `/srv/astatradon/releases/site-20261210-api-outage-banner-r2/root`. The previous r1 root is retained through `/srv/astatradon/current.rollback-api-outage-banner-20261210r2`; a root-only snapshot and SHA-256 manifests were verified before switching the static-site symlink.
+- The homepage now polls `/health` every 30 seconds and removes the notice when health recovers. Browser inspection confirmed the live r2 asset URL and the visible warning. The release download remains disabled while the API catalog cannot be verified.
+- All 37 Website/tool checks pass, including the periodic retry and in-page recovery regression. `/`, versioned r2 JS/CSS, and `/status/` return HTTP 200 and match the candidate; `/api/health` remains HTTP 502. The API was not restarted because available memory remains under the 352 MiB gate.
+- Candidate ZIP `artifacts/candidates/AstatRadon-Website-0.5.0-api-outage-banner-20261210r2-candidate.zip`, SHA-256 `A32DA0689B98219794F351C28898B7B2646D40652BFBF55E7CC230DBE6B17CFE`.

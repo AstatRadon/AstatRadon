@@ -325,3 +325,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Fingerprint-pinned read-only VPS inspection found Nginx and PostgreSQL active, `astatradon-api.service` inactive, and a failed localhost health connection. The unit restart count is 51. Journal evidence shows the kernel OOM-killed the API at 06:42 UTC; systemd started it again but stopped the cgroup under `OOMPolicy=stop`, leaving the unit inactive.
 - At 15:09 UTC the VPS had 863320 kB total RAM, 237010944 bytes MemAvailable, no swap, and about 3.04 GB free on `/`. A later snapshot was 258856 kB MemAvailable. Both remain below the 352 MiB deployment/restart gate; 5 GB of added RAM is not reflected in the host snapshot.
 - No production files, services, database, or release metadata were changed by us during diagnosis; the OOM/systemd actions were automatic. Do not start/restart API until capacity is above the existing guard and stable; recovery and current public route status remain open.
+
+## Homepage outage notice follow-up · 2026-12-10
+
+- The published static homepage now retries the API health check every 30 seconds. Its warning clears automatically when the API reports `ready`, so an already-open page recovers without a manual reload.
+- Website behavior checks pass for outage, periodic retry, recovery, ready, and degraded responses. Live browser inspection confirmed the r2 page and visible outage notice. Website remains available; `/api/health` is still HTTP 502 and the API remains stopped pending the 352 MiB memory gate.
+- Candidate bundle: `artifacts/candidates/AstatRadon-Website-0.5.0-api-outage-banner-20261210r2-candidate.zip`, SHA-256 `A32DA0689B98219794F351C28898B7B2646D40652BFBF55E7CC230DBE6B17CFE`. Active site root: `/srv/astatradon/releases/site-20261210-api-outage-banner-r2/root`; rollback symlink points to r1.

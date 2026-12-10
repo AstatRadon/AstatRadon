@@ -16,21 +16,32 @@ assert.match(bannerMarkup, /локальные инструменты остаю
 assert.match(bannerMarkup, /href="\/status\/"/);
 assert.match(css, /\.platformOutage\[hidden\]\s*\{\s*display:\s*none/);
 
-const functionSource = source.match(/async function checkPlatformAvailability\(\)\{[\s\S]*?\ncheckPlatformAvailability\(\);/)?.[0].replace(/\ncheckPlatformAvailability\(\);$/, '');
-assert.ok(functionSource, 'availability check should remain a small independently testable function');
+const availabilitySource = source.match(/async function checkPlatformAvailability\(\)\{[\s\S]*?checkPlatformAvailability\(\);window\.setInterval\(checkPlatformAvailability,30000\);/)?.[0];
+assert.ok(availabilitySource, 'availability check should be retried while the page remains open');
 async function run(fetchImpl) {
   const banner = { hidden: true };
+  let retry;
+  let interval;
   const context = {
     document: { querySelector: selector => selector === '#platformOutage' ? banner : null },
     fetch: fetchImpl,
     AbortSignal,
+    window: { setInterval: (callback, milliseconds) => { retry = callback; interval = milliseconds; } },
   };
-  vm.runInNewContext(`(${functionSource})()`, context);
+  vm.runInNewContext(availabilitySource, context);
   await new Promise(resolve => setImmediate(resolve));
-  return banner.hidden;
+  return { banner, retry, interval };
 }
 (async () => {
-  assert.equal(await run(async () => ({ ok: false })), false, 'banner should appear when API returns an error');
-  assert.equal(await run(async () => ({ ok: true, json: async () => ({ status: 'ready' }) })), true, 'banner should stay hidden when API reports ready');
-  assert.equal(await run(async () => ({ ok: true, json: async () => ({ status: 'degraded' }) })), false, 'banner should appear when API is not ready');
+  let healthChecks = 0;
+  const recovering = await run(async () => ++healthChecks === 1
+    ? ({ ok: false })
+    : ({ ok: true, json: async () => ({ status: 'ready' }) }));
+  assert.equal(recovering.banner.hidden, false, 'banner should appear when API returns an error');
+  assert.equal(recovering.interval, 30000, 'page should recheck service status every 30 seconds');
+  await recovering.retry();
+  assert.equal(healthChecks, 2, 'retry should make a fresh API request');
+  assert.equal(recovering.banner.hidden, true, 'banner should clear when API recovers while the page is open');
+  assert.equal((await run(async () => ({ ok: true, json: async () => ({ status: 'ready' }) }))).banner.hidden, true, 'banner should stay hidden when API reports ready');
+  assert.equal((await run(async () => ({ ok: true, json: async () => ({ status: 'degraded' }) }))).banner.hidden, false, 'banner should appear when API is not ready');
 })().catch(error => { console.error(error); process.exitCode = 1; });
