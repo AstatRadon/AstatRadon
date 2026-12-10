@@ -285,3 +285,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Browser accessibility snapshot on the public homepage confirmed 0.5.0 Beta download metadata, all primary routes, and the notice that catalog/package are aligned.
 - GitHub Actions Quality run `48443045643` for docs commit `9da9955e962d36de60d94e12d889fd6ff5271307` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
 - No production code, content, API, or database was changed in this check. Website remains live and aligned with its published 0.5.0 Beta package. Further paired publication is still held by the VPS memory preflight.
+
+## Arsenal category layout · 2026-12-10
+
+- DISPLAY1 and DISPLAY2 are both 1920×1080. The portable 0.5.0 candidate was reviewed on both screens: at 1783×950 and 1920×1040 the Russian «Программирование» category stays on one line. The category panel now enforces a 185 px minimum card width with 13 px labels. Guest mode was used; no credentials or account forms were submitted.
+- Release solution build passed with 0 warnings/errors, and Desktop Smoke passed with the new layout regression. All 28 Website regression scripts passed against the refreshed candidate manifest. The paired bundle verifier passed: Desktop has 821 entries/37 NuGet packages; Website has 12 exact chunks matching the Desktop ZIP; server prep has 70 API and 74 Website files, `secretsIncluded=false`, and no PDB.
+- New local paired candidate r1: Desktop 149,556,936 bytes, SHA-256 `58E6E50F2EE3DB67A768FD57E6B44FAFA2847DCA33D1EBD45CB7A7BCE3E0D925`; Website 148,869,385 bytes, SHA-256 `B607C12EA25A1F8638C8C4FA6C8E6CC00490C2D9447912709B45E2DD1BEC820A`; server preparation 158,927,975 bytes, SHA-256 `0C067CB7A6AA851C35D5D9FC4A31F3E0C9C6E75BDF483C114A46851D4E549880`.
+- Public Website and API were not changed. The current live Website remains aligned with its published 0.5.0 Beta package; the new paired candidate is local until all acceptance gates and the VPS memory preflight permit publication.

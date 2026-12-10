@@ -2537,7 +2537,7 @@ public sealed class MainWindow : Window
         tool.Visibility = Visibility.Collapsed;
         statusLabel.Visibility = Visibility.Collapsed;
         var selector = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 }; selector.Children.Add(viewFilter); body.Children.Add(selector);
-        var categoryCards = new ResponsiveWrapPanel { Spacing = 8, MinimumItemWidth = 145, MaximumItemWidth = 220, Margin = new Thickness(0, 0, 0, 10) };
+        var categoryCards = new ResponsiveWrapPanel { Spacing = 8, MinimumItemWidth = 185, MaximumItemWidth = 220, Margin = new Thickness(0, 0, 0, 10) };
         body.Children.Add(categoryCards);
         var toolDescription = new TextBlock { Foreground = Brush(UiTokens.TextMutedSecondary), TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(2, 2, 2, 8) }; body.Children.Add(toolDescription);
         var search = new TextBox { PlaceholderText = "Поиск по каталогу" }; body.Children.Add(search);
@@ -2760,7 +2760,7 @@ public sealed class MainWindow : Window
                 var index = Array.FindIndex(categoryNames, c => c.Key == item.Key);
                 if (index >= 0) category.SelectedIndex = index;
             });
-            categoryButton.Content = new TextBlock { Text = item.Label, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxLines = 2 };
+            categoryButton.Content = new TextBlock { Text = item.Label, FontSize = 13, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxLines = 2 };
             categoryButton.MinWidth = 0;
             categoryButton.HorizontalAlignment = HorizontalAlignment.Stretch;
             categoryButton.Foreground = Brush(categoryColors.GetValueOrDefault(item.Key, UiTokens.TextSlate));

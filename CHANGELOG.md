@@ -8,6 +8,7 @@ AstatRadon 0.5.0 Beta brings the desktop application and website together around
 - Keep investigations and sensitive evidence on the device; manage profile and community information through the shared account.
 - Use account-scoped moderation and administration controls, with server-side permissions and audit records for privileged actions.
 - Navigate the Windows application with Russian labels, keyboard access, scalable layouts, and reduced-motion settings.
+- Keep all Russian Arsenal category labels readable across compact and maximized windows.
 
 A current portable Windows x64 package and its verified SHA-256 are listed on the AstatRadon download page. Unsigned packages require manual installation.
 - Choose Stable, Beta, or Alpha updates in Desktop Settings. Release history uses the selected channel, and channel names are shown in Russian.

@@ -655,6 +655,9 @@ Check(mainWindowSource.Contains("AutomationProperties.SetName(modes, \"Режи�
       mainWindowSource.Contains("AutomationProperties.SetName(action, actionText)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite)", StringComparison.Ordinal),
     "Gateway inputs have explicit spoken labels, the action label tracks its mode, and application status is politely announced");
+Check(mainWindowSource.Contains("var categoryCards = new ResponsiveWrapPanel { Spacing = 8, MinimumItemWidth = 185, MaximumItemWidth = 220", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("categoryButton.Content = new TextBlock { Text = item.Label, FontSize = 13, TextWrapping = TextWrapping.Wrap", StringComparison.Ordinal),
+    "Arsenal category buttons keep long Russian labels readable at wide and compact window sizes");
 Check(mainWindowSource.Contains("private const double ContextPaneBreakpoint = 1280", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ApplyResponsiveShellLayout(root.ActualWidth)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var gatewayScreen = !vm.HasProfileAccount && !guestMode;", StringComparison.Ordinal) &&
