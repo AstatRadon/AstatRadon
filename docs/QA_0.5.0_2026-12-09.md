@@ -85,3 +85,9 @@ This QA run made no production content, API, database or release-catalog changes
 - Using the owner-designated test account, the current Desktop candidate authenticated against its configured official API on DISPLAY2 and loaded Overview as `Admins · Administrator`; the session indicator showed a connected server account.
 - Signed out through the account menu. Gateway returned to its signed-out state and the email/password fields were cleared. No profile, settings, trust-device, or community data was changed; the expected test login/logout session history is the only account-side effect.
 - This verifies the authenticated Desktop path for the Administrator test account only, not a regular Member account, MFA-enabled sign-in, or trusted-device flow. Those acceptance checks remain open where noted.
+
+## Gateway accessibility follow-up · 2026-12-10
+
+- Added accessible name, status-bar role, and polite live-region metadata to the WinForms Gateway message; Desktop Smoke now guards these properties. Release build and the focused Smoke assertion passed.
+- Launched the new Gateway build in no-login mode and checked the UI Automation tree: the status bar and login controls are exposed. Visually inspected the form on both active 1920×1080 displays; layout remained centered and usable on each. Narrator output is still not verified, because the accessible tree does not expose the live-setting value.
+- No credentials were entered and no network request was made. Production site/API untouched; latest VPS available memory remains under the release gate.

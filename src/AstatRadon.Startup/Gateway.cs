@@ -105,6 +105,9 @@ internal sealed partial class Startup
         gatewayMessage.Font = new Font("Segoe UI", 9);
         gatewayMessage.AutoSize = false;
         gatewayMessage.TextAlign = ContentAlignment.MiddleCenter;
+        gatewayMessage.AccessibleName = "Статус ASTAT Gateway";
+        gatewayMessage.AccessibleRole = AccessibleRole.StatusBar;
+        gatewayMessage.LiveSetting = System.Windows.Forms.Automation.AutomationLiveSetting.Polite;
         gatewayPanel.Controls.Add(gatewayMessage);
         SelectGatewayPage(loginPage);
         LayoutGateway();

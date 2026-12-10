@@ -2016,3 +2016,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - С разрешённой владельцем тестовой учётной записью текущий Desktop-кандидат на DISPLAY2 успешно вошёл через настроенный официальный API, открыл Overview с ролью `Admins · Administrator`, а индикатор подтвердил активную серверную сессию.
 - Выполнен выход через меню аккаунта. Gateway вернулся в состояние без входа, поля email и пароля очистились. Данные профиля, настроек, Device Trust и сообщества не менялись; ожидаемая запись входа/выхода в историю сессий — единственный эффект на аккаунте.
 - Подтверждён только путь Desktop-входа тестовой Admin-учётки; вход обычного Member, MFA и Device Trust остаются отдельными проверками.
+
+## Gateway screen-reader status metadata · 2026-12-10
+
+- The Startup Gateway status message now exposes the accessible name `Статус ASTAT Gateway`, the `StatusBar` role, and polite live-region behavior so authentication updates can be announced by assistive technology.
+- Release solution build passed with 0 warnings and 0 errors. Desktop Smoke passed, including the specific regression assertion for the accessible status label, role, and live setting.
+- Launched the fresh `--gateway-only` build without signing in. The UI Automation tree exposed the status bar and all login controls; the form rendered correctly on both active 1920×1080 displays after moving the window between them. The automation tree does not report the live-setting property itself, so Narrator announcement acceptance remains open.
+- No account credentials were entered and no server request, production change, or website update was made. Production release remains gated: latest VPS observation was about 94 MiB `MemAvailable` with no swap, below the 352 MiB deployment threshold.

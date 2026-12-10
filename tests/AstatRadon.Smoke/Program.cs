@@ -629,6 +629,10 @@ Check(launcherGatewaySource.Contains("string email = loginPage.Visible ? loginEm
 Check(launcherGatewaySource.Contains("input.AccessibleName = label;", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("input.AccessibleDescription = secret ?", StringComparison.Ordinal),
     "Gateway fields expose their labels and secure-input role to assistive technology");
+Check(launcherGatewaySource.Contains("gatewayMessage.AccessibleName = \"Статус ASTAT Gateway\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("gatewayMessage.AccessibleRole = AccessibleRole.StatusBar;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("gatewayMessage.LiveSetting = System.Windows.Forms.Automation.AutomationLiveSetting.Polite;", StringComparison.Ordinal),
+    "Gateway authentication status is announced politely to assistive technology");
 var gatewayTotpCapture = launcherGatewaySource.IndexOf("string totp = loginTotp.Text.Trim();", StringComparison.Ordinal);
 var gatewayLoginTask = launcherGatewaySource.IndexOf("var authenticated = await Task.Run", StringComparison.Ordinal);
 Check(gatewayTotpCapture >= 0 && gatewayTotpCapture < gatewayLoginTask &&
