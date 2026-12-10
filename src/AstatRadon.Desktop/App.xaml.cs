@@ -14,6 +14,7 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
 {
     private Window? window;
     private static readonly object DiagnosticGate = new();
+    public static bool GuestOfflineLaunch { get; private set; }
     public static IServiceProvider Services { get; private set; } = null!;
     public static string DataDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon");
@@ -86,6 +87,12 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         RecordDiagnosticStage("desktop:launched");
+        // WinUI activation arguments can be empty for an ordinary process launch.
+        // Include the process arguments so the Startup Gateway's explicit guest route survives handoff.
+        GuestOfflineLaunch = Environment.GetCommandLineArgs().Skip(1).Concat(
+                args.Arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Any(argument => string.Equals(argument, "--guest-offline", StringComparison.Ordinal));
+        if (GuestOfflineLaunch) LoginHandoff.ClearPending();
         window = Services.GetRequiredService<MainWindow>();
         window.Activate();
         _ = ((MainWindow)window).InitializeWorkspaceAsync();

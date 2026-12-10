@@ -74,6 +74,7 @@ internal sealed partial class Startup
         loginTotp.MaxLength = 40;
         loginSubmit = AddAction(loginPage, "Войти", 18, 270, LoginFromGateway);
         AddAction(loginPage, "Отправить письмо подтверждения повторно", 18, 318, ResendFromGateway, secondary: true);
+        AddAction(loginPage, "Продолжить как гость · локальные инструменты", 18, 364, ContinueAsGuest, secondary: true);
 
         ConfigurePage(registerPage);
         AddField(registerPage, "Имя пользователя", registerName, 18, 12);
@@ -235,7 +236,7 @@ internal sealed partial class Startup
     {
         if (gatewayPanel.IsDisposed) return;
         int width = Math.Min(460, Math.Max(360, ClientSize.Width - 40));
-        int height = registerPage.Visible ? 600 : loginPage.Visible ? 550 : 460;
+        int height = registerPage.Visible ? 600 : loginPage.Visible ? 600 : 460;
         int top = Math.Max(16, (ClientSize.Height - height) / 2 + 56);
         top = Math.Min(top, Math.Max(16, ClientSize.Height - height - 16));
         gatewayPanel.SetBounds((ClientSize.Width - width) / 2, top, width, height);
@@ -244,7 +245,7 @@ internal sealed partial class Startup
         tabRegister.SetBounds(26 + (width - 52) / 3, 48, (width - 52) / 3, 34);
         tabRecovery.SetBounds(34 + 2 * (width - 52) / 3, 48, (width - 52) / 3, 34);
         foreach (var page in new[] { loginPage, registerPage, recoveryPage })
-            page.SetBounds(18, 94, width - 36, page == registerPage ? 438 : page == loginPage ? 372 : 300);
+            page.SetBounds(18, 94, width - 36, page == registerPage ? 438 : page == loginPage ? 408 : 300);
         foreach (var textBox in new[] { loginEmail, loginPassword, loginTotp, registerName, registerEmail, registerPassword, registerConfirmation, recoveryEmail })
             textBox.Width = width - 74;
         foreach (var button in new[] { loginPage, registerPage, recoveryPage }.SelectMany(page => page.Controls.OfType<Button>()))
@@ -392,6 +393,16 @@ internal sealed partial class Startup
             LogGatewayFailure("login", ex);
             SetGatewayMessage(ExplainGatewayError(ex), true);
         }
+    }
+
+    private async Task ContinueAsGuest()
+    {
+        loginEmail.Clear();
+        loginPassword.Clear();
+        loginTotp.Clear();
+        LoginHandoff.ClearPending();
+        SetGatewayMessage("Открываю локальный гостевой режим без входа…", false);
+        await OpenDesktop(guestOffline: true);
     }
 
     private async Task RegisterFromGateway()

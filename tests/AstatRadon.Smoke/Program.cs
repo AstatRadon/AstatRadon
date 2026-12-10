@@ -412,6 +412,8 @@ var localStoreSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "LocalStore.cs"));
 var investigationArchiveSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "InvestigationArchiveStore.cs"));
+var desktopAppSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "App.xaml.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var desktopTextResources = XDocument.Load(Path.Combine(
@@ -600,6 +602,16 @@ Check(launcherSource.Contains("localBackendAvailable", StringComparison.Ordinal)
       startupBuildSource.Contains("--self-contained true", StringComparison.Ordinal) &&
       !portableReleaseSource.Contains("-r linux-x64", StringComparison.Ordinal),
     "Portable Desktop ships self-contained runtimes, reports API health separately, and validates local package integrity offline");
+Check(launcherGatewaySource.Contains("Продолжить как гость · локальные инструменты", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("OpenDesktop(guestOffline: true)", StringComparison.Ordinal) &&
+      launcherSource.Contains("ArgumentList.Add(\"--guest-offline\")", StringComparison.Ordinal) &&
+      desktopAppSource.Contains("GuestOfflineLaunch = Environment.GetCommandLineArgs().Skip(1).Concat(", StringComparison.Ordinal) &&
+      desktopAppSource.Contains("if (GuestOfflineLaunch) LoginHandoff.ClearPending()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (App.GuestOfflineLaunch)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("guestMode = true;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("page = \"Arsenal\";", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("workspace:offline-guest", StringComparison.Ordinal),
+    "Gateway offers an explicit offline guest route that clears pending auth and opens local Arsenal without restoring an account session");
 Check(portableReleaseSource.Contains("[string]$LauncherVersion=''", StringComparison.Ordinal) &&
       portableReleaseSource.Contains("[AllowEmptyString()]", StringComparison.Ordinal) &&
       portableReleaseSource.Contains("[ValidatePattern('^$|^[A-Za-z0-9-]+$')]", StringComparison.Ordinal) &&

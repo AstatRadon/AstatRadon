@@ -398,6 +398,15 @@ public sealed class MainWindow : Window
                 await localStore.SetSettingAsync("api", vm.ApiUrl);
             }
             account.Configure(vm.ApiUrl);
+            if (App.GuestOfflineLaunch)
+            {
+                guestMode = true;
+                page = "Arsenal";
+                status.Text = "Гостевой режим • серверный вход не выполнен; доступны локальные инструменты";
+                App.RecordDiagnosticStage("workspace:offline-guest");
+                RenderPage();
+                return;
+            }
             App.RecordDiagnosticStage("workspace:restore-start");
             await vm.RestoreAccountAsync(PromptTrustedDeviceSecondFactorAsync);
             App.RecordDiagnosticStage("workspace:restore-complete");

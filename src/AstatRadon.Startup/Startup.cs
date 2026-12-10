@@ -201,12 +201,14 @@ internal sealed partial class Startup : Form
             }
         }
     }
-    async Task OpenDesktop()
+    async Task OpenDesktop(bool guestOffline = false)
     {
         if(opening) return;
         opening=true; proceed.Enabled=false;
         try {
-            using(var app=Process.Start(new ProcessStartInfo(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe")) {WorkingDirectory=DesktopPath}) ?? throw new InvalidOperationException("Не удалось запустить клиент.")) {
+            var startInfo = new ProcessStartInfo(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe")) {WorkingDirectory=DesktopPath};
+            if (guestOffline) startInfo.ArgumentList.Add("--guest-offline");
+            using(var app=Process.Start(startInfo) ?? throw new InvalidOperationException("Не удалось запустить клиент.")) {
                 var wait=Stopwatch.StartNew();
                 IntPtr hwnd;
                 while(true) {
