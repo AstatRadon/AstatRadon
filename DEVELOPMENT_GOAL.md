@@ -1,6 +1,13 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
-## 2026-12-10 continuation
+## Current status · 2026-12-10 19:31 UTC
+
+- Fresh public release preflight passed all 17 routes. `/health` and `/api/health` report `ready`; the API Release catalog matches the Website manifest at Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Browser review on DISPLAY1 (1920×1080) confirmed the outage banner is cleared, news and roadmap load, and the download control is enabled with “Каталог API и пакет согласованы”. The local Arsenal JSON tool was manually exercised with valid/invalid input and Clear.
+- Fingerprint-pinned read-only SSH at 19:31 UTC found API, Nginx, and PostgreSQL active; `MemTotal=863320 kB`, `MemAvailable=175556 kB` (~171 MiB), no swap, and 2,725,236,736 bytes available on `/`. systemd reports `NRestarts=0` for the currently loaded unit. Memory remains below the 352 MiB deployment guard. We did not restart or modify production.
+- The outage recorded below is historical; the API recovered before this latest check. Keep deployments/restarts gated until capacity is sufficient and all release acceptance gates close.
+
+## Outage diagnosis and recovery · 2026-12-10 (historical snapshots)
 
 - Latest read-only VPS check at 17:07 UTC: API inactive; `/health` and `/api/health` return 502. Nginx and PostgreSQL are active; RAM remains 843 MiB total, about 233 MiB available, no swap, and ~2.9 GiB free disk. No API restart or production mutation was performed.
 - Corrected the OOM incident account: the kernel killed the API during global memory pressure, and systemd automatically restarted it. The new process then received a clean stop at 06:42:46 UTC. An apt-driven systemd re-exec followed at 06:43:01, but the exact initiator of that clean API stop is not logged; do not attribute it to `OOMPolicy=stop` as a proven cause.

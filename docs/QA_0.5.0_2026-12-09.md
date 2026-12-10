@@ -119,3 +119,10 @@ This QA run made no production content, API, database or release-catalog changes
 - The read-only public-site preflight passed all 17 routes, required health states, and matching published API/Website manifests (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). This remains the currently published package; it is distinct from the local candidate.
 - Manually exercised the public Arsenal JSON formatter in Chrome at 1920×1080: valid JSON produced a result, invalid JSON showed a parser error, and Clear reset the input and result. The sample contained no personal or production data.
 - No application source, production site/API, account, database, or release metadata was changed during this verification.
+
+## Live recovery and capacity recheck · 2026-12-10 19:31 UTC
+
+- `scripts/Test-PublicSiteRelease.ps1` passed all 17 routes; both health endpoints are `ready`; the API Beta 0.5.0 catalog matches the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Fingerprint-pinned read-only VPS check found API, Nginx, and PostgreSQL active, 175,556 kB available RAM (~171 MiB), no swap, and 2,725,236,736 bytes free on `/`. The API unit reports `NRestarts=0` in its current systemd state. No production service was restarted or modified. The available memory remains below the 352 MiB deployment guard.
+- Visual homepage check on DISPLAY1 (1920×1080) confirmed news/roadmap loaded, the outage banner cleared, and the matched-package download became enabled. The recent API outage is recovered at this sample time; this does not prove sustained availability.
+- The 0.5.0 local candidate remains unpublished. No account, release metadata, website asset, API file, database record, or other production data changed.

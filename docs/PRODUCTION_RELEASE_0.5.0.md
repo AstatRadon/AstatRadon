@@ -1,5 +1,11 @@
 # Control Center role-gate static update r2 · 2026-12-09
 
+## Production recovery and release gate · 2026-12-10 19:31 UTC
+
+- Fresh read-only preflight: all 17 public routes returned HTTP 200; `/health` and `/api/health` are `ready`; the published API catalog and Website manifest agree on Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Fingerprint-pinned SSH found API, Nginx, and PostgreSQL active, 175,556 kB available RAM (~171 MiB), no swap, and 2,725,236,736 bytes available on `/`. This is below the 352 MiB deployment/restart guard; no restart or deployment is authorized by this preflight.
+- The latest local paired candidate remains unpublished: Desktop `artifacts/AstatRadon-0.5.0-gateway-status-node24-20261210r1-win-x64.zip`, 149,557,465 bytes, SHA-256 `B5D9E5F83B7AD4615461E0210C31C6FA81EB44BFB1151237C2AC045F7BE7E25`; its Website chunks and server preparation bundle passed `Test-ReleaseBundle.ps1`. It differs from the currently published package and manifest.
+- No production website assets, API files, release metadata, database records, or account data changed in this recheck. TPM runtime, independent MFA key recovery, authenticated Member UI/accessibility, and final owner acceptance remain open.
 ## Paired 0.5.0 candidate r2 · trusted-device recovery · 2026-12-10
 
 - Desktop now clears the in-memory session and stale local trust data if saving a rotated trusted-device token fails after server login, then best-effort revokes that login's refresh token. A Windows integration regression forces this exact storage failure.

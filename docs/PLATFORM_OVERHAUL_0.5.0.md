@@ -2151,3 +2151,11 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 
 - На DISPLAY1 проверен Tab-порядок формы `/workspace/`: электронная почта → пароль → код TOTP/восстановления → кнопка «Войти». На каждом шаге видимая рамка и Windows UI Automation `HasKeyboardFocus` совпадали; имена полей и кнопки доступны в UIA-дереве.
 - Инструментальный снимок `sky` всё время ошибочно сообщал адресную строку Chrome как focused element, хотя системная UIA и экран подтверждали реальный фокус страницы. Форма оставлена пустой, запрос входа не отправлялся. Narrator speech остаётся не проверенным.
+
+## Production recovery status recheck · 2026-12-10 19:31 UTC
+
+- Fingerprint-pinned read-only SSH confirms `astatradon-api`, Nginx, and PostgreSQL are active; no API restart or production change was issued. Host memory is still constrained: `MemTotal=863320 kB`, `MemAvailable=175556 kB` (~171 MiB), swap is absent, and `/` has 2,725,236,736 bytes available (~2.54 GiB). The API service reports `NRestarts=0` for the currently loaded unit. These observations do not establish why the service recovered after the earlier stop.
+- The credential-free public release preflight passed all 17 routes, including `/health` and `/api/health` at `ready`, and exact Beta 0.5.0 API catalog/Website manifest agreement (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`).
+- Visually inspected the production homepage in Chrome on DISPLAY1 (1920×1080): the dynamic outage banner is absent, official news and roadmap loaded, and the ZIP download button is enabled with the matched-catalog status. This confirms live recovery at the time checked, not long-term availability.
+- API restart/deployment remains gated by the 352 MiB capacity threshold; current available memory is below it. The local candidate and the published package remain distinct. TPM-backed runtime checks, independent MFA key recovery, authenticated Member UI/accessibility review, and final owner acceptance remain open.
+- No website assets, API files, release metadata, database records, accounts, or production services were changed during this verification.
