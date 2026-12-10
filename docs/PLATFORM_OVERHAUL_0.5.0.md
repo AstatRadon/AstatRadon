@@ -2082,3 +2082,7 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Reviewed the production Homepage and portable Gateway on the Windows desktop. The Gateway visibly reports that the platform is unavailable while local tools remain accessible; no credentials were entered.
 - The Homepage outage banner is exposed as `role="status"` with `aria-live="polite"`; its Russian text identifies unavailable server features and directs users to System Status. The release-download button is natively disabled while the API is unavailable. The System Status links remain present.
 - The published Website source and API were not changed during this review. Narrator's spoken announcement and signed-in non-admin flow remain separate acceptance gates.
+
+# TPM hardware readiness · 2026-12-10
+
+- Read-only Windows TPM inventory (`Get-Tpm`) reports `TpmPresent=False` and no manufacturer information on this workstation. TPM-backed Device Trust runtime acceptance therefore cannot be performed here and remains open for a TPM-equipped test host. No security setting was changed.

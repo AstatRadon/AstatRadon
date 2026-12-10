@@ -1012,3 +1012,7 @@ Full release acceptance remains gated.
 
 - Read-only browser inspection confirmed the outage message uses `role="status"` and `aria-live="polite"`, contains a System Status link, and leaves the release-download button disabled while the API is unavailable. The Gateway window visibly reports the outage and preserves access to local tools; no credentials were submitted.
 - This confirms page semantics and visible behavior only. Actual Narrator speech and signed-in non-admin review remain unverified.
+
+# TPM hardware preflight · 2026-12-10
+
+- This workstation reports `TpmPresent=False` via read-only `Get-Tpm`; no manufacturer/version is exposed. Device Trust TPM-backed runtime testing remains assigned to a TPM-equipped Windows test host. No TPM or Windows security configuration was changed.
