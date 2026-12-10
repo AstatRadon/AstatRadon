@@ -2242,3 +2242,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - На DISPLAY2 инициирована проверка Desktop window-resize через системное меню окна. В момент проверки приложение отображало локальные Arsenal-карточки и строку «Требуется вход».
 - Вызов захвата после клавиатурного изменения размера завис; компьютерный помощник сообщил, что уже выполняется активный запрос. Повторный захват и безопасное восстановление окна через этот помощник недоступны, поэтому результат responsive-проверки окна не засчитывается. Никаких дополнительных действий с приложением или production не выполнялось.
 - GitHub Actions Quality checks run 172 для `7a68e796346c837323d54ecf34d692b4a656e744` прошёл Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions. Код приложения не изменялся.
+
+## Повторный аудит NuGet · 2026-12-11
+
+- Выполнена проверка `dotnet list AstatRadon.sln package --vulnerable --include-transitive` с источником advisory `https://api.nuget.org/v3/index.json`.
+- Во всех восьми проектах решения (`Core`, `Application`, `Infrastructure`, `Desktop`, `Server`, `ServerChecks`, `Smoke`, `Startup`) уязвимых прямых и транзитивных пакетов не обнаружено. Это снимок advisory на момент проверки, не гарантия отсутствия будущих уязвимостей.
+- Рабочие файлы пользователя в recovery/ не менялись; проверка приложения и production не выполняла.
