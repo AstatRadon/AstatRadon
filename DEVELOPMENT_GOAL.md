@@ -349,3 +349,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - A follow-up live accessibility check verified the production outage banner exposes `role=status` and `aria-live=polite`, provides the System Status link, and keeps the release ZIP download disabled while the API is unavailable. The Gateway visibly preserves local tools; no credentials were entered. Narrator speech and signed-in Member review remain open.
 - Read-only TPM preflight reports no TPM present on this workstation; TPM-backed runtime acceptance requires a TPM-equipped test host.
 - Both push-triggered Quality checks for the synchronized branch commit `8d20624ed694f205d8e35806ef504fd297f39f3e` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+
+## Повторный локальный прогон 0.5.0 · 2026-12-10
+
+- На исходном коммите `3093c08f7d0ede0dd888d7357f65bee8d77ca394` завершён полный `Test-CommunityApi.ps1` против отдельной копии PostgreSQL на `A:`. Все 494 проверки прошли; ошибок и деградированных внешних ответов в журнале нет. Матрица участника подтвердила 403 на все 16 административных GET и 27 административных изменений; проверены MFA, Device Trust, сессии, владение данными, Nexus, Forum, Support, Academy, ограничения запросов и прочие API-контракты.
+- `AstatRadon.ServerChecks`, `AstatRadon.Smoke` и все 37 регрессионных сценариев Website/Control Center завершились с кодом 0. Результаты сценариев сохранены на `A:\AstatRadon-TestLab\member-ui-qa-20261210-suite.log`.
+- Тестовый API остановлен сценарием проверки; отдельный PostgreSQL-клон после проверки штатно остановлен. Клон и исходный QA-набор оставлены на `A:` для сохранения тестовых данных. Рабочая копия, публичная база и продакшен не менялись.
+- Результат закрывает повторный автоматизированный API/security/regression прогон; он не заменяет визуальный вход в текущую сборку под ролью Member. Остаются открытыми signed-in UI/клавиатура и Narrator, физический тест TPM, независимое восстановление MFA-ключа, capacity gate VPS (352 MiB), развёртывание API и финальное принятие релиза.
