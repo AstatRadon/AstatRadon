@@ -938,3 +938,9 @@ Full release acceptance remains gated.
 - Read-only `/api/platform/settings` показал пустое поле `officialGitHubUrl`; публичный сайт уже содержит ссылку на репозиторий. Production-настройки и roadmap-запись не менялись. Код сайта и его ресурсы в этом проходе не изменялись, поэтому сайт не перепубликовывался.
 - GitHub Actions API вернул 0 запусков для docs-only commit `c9df1a4`; ранее проверенный исходный commit `5029176` сохраняет успешный Quality run `48432760662`.
 
+
+## Исправление GitHub-ссылки и текущий допуск публикации · 2026-12-10
+
+- Desktop теперь подставляет канонический GitHub репозиторий, когда поле в platform settings пустое, и открывает только HTTPS-ссылки с узлом `github.com`. Smoke regression, ServerChecks и Release build пройдены; визуальная проверка подтвердила открытие правильного репозитория.
+- VPS read-only snapshot показывает около 123 MiB доступной RAM, ниже deployment preflight (352 MiB); swap нет. Поэтому новая Website/download/API комбинация на production не публиковалась. Не перезапускать API до повторной проверки памяти после её увеличения.
+- Production сайт, API, БД и данные не изменялись. Код исправления и тест отправляются в репозиторий вместе с этой записью.

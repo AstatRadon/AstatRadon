@@ -552,6 +552,10 @@ Check(desktopMainWindowSource.Contains("Prompt(\"Официальный email п
       desktopMainWindowSource.Contains("Prompt(\"Название платформы\"", StringComparison.Ordinal) &&
       !desktopMainWindowSource.Contains("Prompt(\"Support email\"", StringComparison.Ordinal),
     "Owner platform-contact prompts are Russian");
+Check(desktopMainWindowSource.Contains("const string projectRepository = \"https://github.com/AstatRadon/AstatRadon\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("string.IsNullOrWhiteSpace(configuredUrl) ? projectRepository : configuredUrl", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("uri.Host.Equals(\"github.com\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+    "Desktop GitHub page falls back to the verified project repository and opens only safe GitHub HTTPS links");
 Check(launcherSource.Contains("localBackendAvailable", StringComparison.Ordinal) &&
       launcherSource.Contains("CheckPublicApi()", StringComparison.Ordinal) &&
       launcherSource.Contains("Environment.ExitCode=localChecksReady?0:1", StringComparison.Ordinal) &&

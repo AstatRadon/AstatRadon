@@ -1413,9 +1413,15 @@ public sealed class MainWindow : Window
         try
         {
             var settings = await account.GetPlatformSettingsAsync();
-            var url = settings?.OfficialGitHubUrl;
-            Card("Официальный GitHub", string.IsNullOrWhiteSpace(url) ? "Официальная ссылка не настроена на сервере." : url);
-            if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https")
+            const string projectRepository = "https://github.com/AstatRadon/AstatRadon";
+            var configuredUrl = settings?.OfficialGitHubUrl?.Trim();
+            var url = string.IsNullOrWhiteSpace(configuredUrl) ? projectRepository : configuredUrl;
+            Card("Официальный GitHub", string.IsNullOrWhiteSpace(configuredUrl)
+                ? $"Ссылка не указана в настройках платформы. Репозиторий проекта: {projectRepository}"
+                : url);
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
+                uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) && uri.IsDefaultPort &&
+                string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment))
                 body.Children.Add(Button("Открыть официальный GitHub", async () => await Windows.System.Launcher.LaunchUriAsync(uri)));
         }
         catch (Exception ex) { Card("GitHub недоступен", Explain(ex)); }
