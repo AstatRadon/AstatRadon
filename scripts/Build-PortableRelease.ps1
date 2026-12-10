@@ -1,6 +1,21 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[string]$LauncherVersion='auth-root-20261129-01',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='')
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[AllowEmptyString()][ValidatePattern('^$|^[A-Za-z0-9-]+$')][string]$LauncherVersion='',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
+$startupRoot=Join-Path $root 'artifacts/startup'
+$probeRoot=Join-Path $startupRoot 'probe'
+if(!(Test-Path -LiteralPath $probeRoot -PathType Container)){throw "Required startup probe directory is missing: $probeRoot"}
+if([string]::IsNullOrWhiteSpace($LauncherVersion)){
+    $launcherCandidate=Get-ChildItem -LiteralPath (Join-Path $startupRoot 'releases') -Directory -ErrorAction SilentlyContinue |
+        Where-Object { (Test-Path -LiteralPath (Join-Path $_.FullName 'AstatRadon.exe')) -and (Test-Path -LiteralPath (Join-Path $_.FullName 'AstatRadon.runtimeconfig.json')) } |
+        Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    if($null -eq $launcherCandidate){throw 'No complete startup launcher release was found under artifacts/startup/releases.'}
+    $LauncherVersion=$launcherCandidate.Name
+    $launcher=$launcherCandidate.FullName
+} else {
+    $launcher=Join-Path $startupRoot "releases/$LauncherVersion"
+    if(!(Test-Path -LiteralPath $launcher -PathType Container)){throw "Requested startup launcher release is missing: $launcher"}
+    if(!(Test-Path -LiteralPath (Join-Path $launcher 'AstatRadon.exe')) -or !(Test-Path -LiteralPath (Join-Path $launcher 'AstatRadon.runtimeconfig.json'))){throw "Requested startup launcher release is incomplete: $launcher"}
+}
 $package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon"
 if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
 New-Item -ItemType Directory -Path $package -Force | Out-Null
@@ -9,13 +24,16 @@ New-Item -ItemType Directory -Path $desktopTarget -Force | Out-Null
 $assemblyVersion="$Version.0"
 dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 --self-contained true -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
 if($LASTEXITCODE){throw 'Native WinUI desktop publish failed.'}
-$startupRoot=Join-Path $root 'artifacts/startup'
 New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe') -Force | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $startupRoot 'probe') | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse
-$launcher=Join-Path $startupRoot "releases/$LauncherVersion"
+Get-ChildItem -LiteralPath $probeRoot | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse
 Get-ChildItem -LiteralPath $launcher -File | Where-Object Extension -ne '.pdb' | Copy-Item -Destination $package
-# Keep symbols in local build outputs, never in the distributed package.
+# Portable clients do not need diagnostic symbols. Keep them in the source/build
+# directories for local debugging, but do not distribute them in either component.
 Get-ChildItem -LiteralPath $package -File -Recurse -Filter '*.pdb' | Remove-Item -Force
+& (Join-Path $PSScriptRoot 'Collect-ThirdPartyNotices.ps1') `
+    -AssetsFile (Join-Path $root 'src/AstatRadon.Desktop/obj/project.assets.json') `
+    -OutputDirectory $package
+if(!$?){throw 'Third-party license and notice collection failed.'}
 $manifest=foreach($part in 'desktop') {
     $base=Join-Path $package "artifacts/owner-profile/$part"
     foreach($file in Get-ChildItem -LiteralPath $base -File -Recurse) {
@@ -41,17 +59,20 @@ $manifest | Set-Content -LiteralPath $manifestPath -Encoding utf8
 @"
 AstatRadon $Version · Intelligence Desktop
 
+Windows 10 version 1809 or later, x64. The .NET runtime is included in this package.
+
 1. Распакуйте весь архив в отдельную папку, например C:\Apps\AstatRadon.
 2. Откройте AstatRadon.exe. Он запустит заставку, затем ASTAT Gateway.
 3. Войдите в подтверждённый аккаунт. Вход, профиль, новости и Nexus доступны в нативном WinUI приложении.
 4. Локальные инструменты Arsenal доступны без входа; сетевые функции показывают статус подключения.
 
 Ваши локальные данные находятся в профиле Windows и не входят в архив.
-Для синхронизации профиля, новостей и Community требуется подключение к Интернету. Настольный пакет использует
-настроенный HTTPS API и не содержит локальный сервер или PostgreSQL. Внешние источники и инструменты
+Для синхронизации профиля, новостей и Community требуется подключение к Интернету. Внешние источники и инструменты
 без подключённого поставщика явно обозначены в каталоге.
 
 Чтобы обновиться, распакуйте новый архив в отдельную папку и запустите AstatRadon.exe.
+
+Сведения о сторонних компонентах и включённые уведомления об их лицензиях находятся в THIRD-PARTY-NOTICES.txt и папке licenses.
 "@ | Set-Content -LiteralPath (Join-Path $package 'README-START.txt') -Encoding utf8
 $artifactsRoot=(Resolve-Path -LiteralPath (Join-Path $root 'artifacts')).Path
 $archive=if([string]::IsNullOrWhiteSpace($OutputArchive)){Join-Path $artifactsRoot "AstatRadon-$Version-win-x64.zip"}elseif([IO.Path]::IsPathRooted($OutputArchive)){[IO.Path]::GetFullPath($OutputArchive)}else{[IO.Path]::GetFullPath((Join-Path $root $OutputArchive))}

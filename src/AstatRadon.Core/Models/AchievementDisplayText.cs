@@ -27,6 +27,7 @@ public static class AchievementDisplayText
         ["Advanced Scholar"] = "Продвинутый знаток", ["Academy Graduate"] = "Выпускник академии",
         ["Ethical Operator"] = "Этичный практик", ["Evidence Keeper"] = "Хранитель доказательств",
         ["Linux Practitioner"] = "Практик Linux", ["Challenge Tactician"] = "Тактик испытаний",
+        ["Offline Lab Starter"] = "Начинающий лаборатории", ["Timeline Correlator"] = "Коррелятор временной шкалы",
         ["First Flag"] = "Первый флаг", ["Lab Explorer"] = "Исследователь лаборатории",
         ["Lab Finisher"] = "Завершитель лаборатории", ["Easy Solver"] = "Решатель простых задач",
         ["Evidence Analyst"] = "Аналитик доказательств", ["Hard Challenge Solver"] = "Решатель сложных задач",

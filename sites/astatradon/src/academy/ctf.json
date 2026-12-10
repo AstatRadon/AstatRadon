@@ -1,5 +1,14 @@
 [
   {
+    "id": "lab-base64-warmup",
+    "title": "Offline Artifact: Base64 Warm-up",
+    "difficulty": "Beginner",
+    "xp": 50,
+    "prompt": "Декодируй учебную строку Base64 и введи полученный маркер целиком.",
+    "artifact": "QVNUQVR7b2ZmbGluZV9sYWJ9",
+    "hint": "Это только кодирование, не шифрование. Удали пробел из строки и используй стандартное декодирование Base64."
+  },
+  {
     "id": "lab-auth-source",
     "title": "Authentication Log: Source Address",
     "difficulty": "Easy",
@@ -25,5 +34,14 @@
     "prompt": "Определи тип паттерна в симулированной телеметрии и введи классификацию: credential-stuffing, brute-force или password-spray.",
     "artifact": "source=203.0.113.8 user=account-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-02 result=AUTH-FAIL\nsource=203.0.113.8 user=account-03 result=AUTH-FAIL\nsource=203.0.113.8 user=account-04 result=AUTH-FAIL\nsource=203.0.113.8 user=account-05 result=AUTH-FAIL",
     "hint": "Сопоставь: один аккаунт/много паролей; много аккаунтов/один пароль; или повтор паролей по разным аккаунтам."
+  },
+  {
+    "id": "lab-auth-timeline",
+    "title": "Authentication Timeline: Evidence Correlation",
+    "difficulty": "Expert",
+    "xp": 750,
+    "prompt": "Определи интервал между первым и последним успешным входом источника 203.0.113.41. Учитывай только AUTH-SUCCESS с этим IP. Ответ введи как HH:MM:SS.",
+    "artifact": "2026-11-22T09:10:30Z event=AUTH-SUCCESS user=analyst source_ip=192.0.2.44\n2026-11-22T09:12:30Z event=AUTH-FAIL user=analyst source_ip=203.0.113.41\n2026-11-22T09:15:00Z event=AUTH-SUCCESS user=alpha source_ip=203.0.113.41\n2026-11-22T09:16:12Z event=TOKEN-ISSUED user=alpha source_ip=203.0.113.41\n2026-11-22T09:18:42Z event=AUTH-SUCCESS user=beta source_ip=203.0.113.41\n2026-11-22T09:20:00Z event=AUTH-SUCCESS user=gamma source_ip=192.0.2.44",
+    "hint": "Сначала отфильтруй строки по IP и event=AUTH-SUCCESS, затем вычти UTC-время раннего события из позднего."
   }
 ]

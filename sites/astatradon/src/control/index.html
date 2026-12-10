@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08080c"><title>ASTAT Control Center</title>
-  <link rel="stylesheet" href="control.css">
+  <link rel="stylesheet" href="control.css?v=20261206-keyboard-focus-r1">
 </head>
 <body>
   <main id="login" class="login-wrap">
@@ -97,12 +97,12 @@
         </section>
         <section id="view-academy" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / COURSE CATALOG</p><h1>Academy</h1><p>Редактор общей программы обучения. Изменения сохраняются в PostgreSQL и доступны сайту и настольному приложению.</p></div><button id="academy-load" class="button secondary">↻ Загрузить каталог</button></div>
-          <form id="academy-editor" class="panel settings-form"><label for="academy-content">Каталог курсов · JSON<textarea id="academy-content" rows="22" spellcheck="false" maxlength="262144" required></textarea></label><p class="muted">Каждый курс включает id, title, level, summary, sections, q, a и correct (индекс верного ответа). HTML не исполняется. Сервер проверит структуру и права Owner перед сохранением.</p><p id="academy-editor-status" class="message" role="status"></p><button class="button primary">Сохранить учебный каталог</button></form>
-          <div class="panel"><h2>Подтверждённый прогресс пользователя</h2><form id="academy-lookup" class="search"><input id="academy-account" placeholder="UUID аккаунта" maxlength="36" required><button class="button primary">Найти прогресс</button></form><div id="academy-result" class="table-panel"><div class="empty">Введите UUID из Users.</div></div></div>
+          <form id="academy-editor" class="panel settings-form"><label for="academy-content">Каталог курсов · JSON<textarea id="academy-content" rows="22" spellcheck="false" maxlength="262144" required></textarea></label><p class="muted">Каждый курс включает id, title, level, summary, sections, q, a и correct (индекс верного ответа). HTML не исполняется. Сервер проверит структуру и право ManageAcademy перед сохранением.</p><p id="academy-editor-status" class="message" role="status"></p><button class="button primary">Сохранить учебный каталог</button></form>
+          <div id="academy-progression-panel" class="panel"><h2>Подтверждённый прогресс пользователя</h2><form id="academy-lookup" class="search"><input id="academy-account" placeholder="UUID аккаунта" maxlength="36" required><button class="button primary">Найти прогресс</button></form><div id="academy-result" class="table-panel"><div class="empty">Введите UUID из Users.</div></div></div>
         </section>
         <section id="view-achievements" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / AUDITED AWARDS</p><h1>Achievements</h1><p>Назначение Early Access или Bug Hunter с обязательным основанием и записью в Audit Logs.</p></div></div>
-          <form id="achievement-form" class="panel settings-form"><label>UUID аккаунта<input name="target" maxlength="36" required></label><label>Награда<select name="code"><option value="early_access">Early Access</option><option value="bug_hunter">Bug Hunter</option></select></label><label>Основание<textarea name="reason" maxlength="500" minlength="3" required></textarea></label><button class="button primary">Выдать награду</button></form>
+          <form id="achievement-form" class="panel settings-form"><label>UUID аккаунта<input name="target" type="text" autocomplete="off" required maxlength="36" pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" title="Введите UUID аккаунта в формате 00000000-0000-0000-0000-000000000000"></label><label>Награда<select name="code"><option value="early_access">Early Access</option><option value="bug_hunter">Bug Hunter</option></select></label><label>Основание<textarea name="reason" maxlength="500" minlength="3" required></textarea></label><button class="button primary">Выдать награду</button></form>
         </section>
         <section id="view-roadmap" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / PUBLIC ROADMAP</p><h1>Roadmap</h1><p>Изменения сразу используют общий публичный API и отражаются на сайте.</p></div><button id="roadmap-new" class="button primary">Новый пункт</button></div>
@@ -111,7 +111,7 @@
         </section>
         <section id="view-releases" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / PUBLISHED BUILDS</p><h1>Releases</h1><p>Публикуйте только проверенные артефакты с подтверждённым SHA-256.</p></div></div>
-          <form id="release-form" class="panel settings-form"><label>Версия<input name="version" maxlength="40" required></label><label>Канал<select name="channel"><option>Stable</option><option>Beta</option><option>Alpha</option><option>Experimental</option></select></label><label>Заголовок<input name="title" maxlength="180" required></label><label>Примечания<textarea name="notes" maxlength="4000" required></textarea></label><label>HTTPS URL загрузки<input name="downloadUrl" type="url" maxlength="1000" required></label><label>SHA-256<input name="sha256" pattern="[A-Fa-f0-9]{64}" minlength="64" maxlength="64" required></label><label>Размер в байтах<input name="sizeBytes" type="number" min="1" required></label><label>Минимальная ОС<input name="minOs" maxlength="80" required></label><button class="button primary">Опубликовать релиз</button></form>
+          <form id="release-form" class="panel settings-form"><input name="id" type="hidden"><label>Версия<input name="version" maxlength="40" required></label><label>Канал<select name="channel"><option>Stable</option><option>Beta</option><option>Alpha</option><option>Experimental</option></select></label><label>Заголовок<input name="title" maxlength="140" required></label><label>Примечания<textarea name="notes" maxlength="8000" required></textarea></label><label>HTTPS URL загрузки<input name="downloadUrl" type="url" maxlength="1000" required></label><label>SHA-256<input name="sha256" pattern="[A-Fa-f0-9]{64}" minlength="64" maxlength="64" required></label><label>Размер в байтах<input name="sizeBytes" type="number" min="1" max="4294967296" required></label><label>Минимальная ОС<input name="minOs" maxlength="80" required></label><button id="release-submit" class="button primary">Опубликовать релиз</button><button id="release-cancel" type="button" class="button secondary hidden">Отменить редактирование</button></form>
           <div id="release-list" class="panel table-panel"><div class="empty">Публичная история релизов.</div></div>
         </section>
         <section id="view-settings" class="view hidden">
@@ -131,6 +131,6 @@
       </div>
     </section>
   </div>
-  <script src="/localization/ru-RU.js"></script><script src="control.js?v=20261130-authfix1" defer></script>
+  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="control.js?v=20261209-session-expiry-r2" defer></script>
 </body>
 </html>

@@ -76,7 +76,7 @@ public sealed class ToolPackageStore
 
 	public async Task<ImportedToolPackage> ImportUrlAsync(string address, CancellationToken ct = default(CancellationToken))
 	{
-		if (!Uri.TryCreate(address.Trim(), UriKind.Absolute, out Uri? uri) || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo) || !uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+		if (!Uri.TryCreate(address.Trim(), UriKind.Absolute, out Uri? uri) || uri is null || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo) || !uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
 		{
 			throw new ArgumentException("Укажите прямую HTTPS-ссылку на ZIP-архив.");
 		}
@@ -156,7 +156,8 @@ public sealed class ToolPackageStore
 					Directory.CreateDirectory(fullPath);
 					continue;
 				}
-				Directory.CreateDirectory(Path.GetDirectoryName(fullPath) ?? throw new InvalidDataException("Путь файла архива не содержит родительский каталог."));
+				string parentPath = Path.GetDirectoryName(fullPath) ?? throw new InvalidDataException("Не удалось определить каталог файла пакета.");
+				Directory.CreateDirectory(parentPath);
 				await using Stream input = entry.Open();
 				await using FileStream output = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
 				byte[] buffer = new byte[81920];
@@ -249,28 +250,26 @@ public sealed class ToolPackageStore
 
 	private static async Task DownloadAsync(Uri uri, string destination, CancellationToken ct)
 	{
-		using HttpClientHandler handler = new HttpClientHandler
+		using SocketsHttpHandler handler = new SocketsHttpHandler
 		{
 			AllowAutoRedirect = false,
-			UseCookies = false
+			UseCookies = false,
+			UseProxy = false,
+			ConnectCallback = ConnectPublicHostAsync
 		};
-		using HttpClient client = new HttpClient(handler)
-		{
-			Timeout = TimeSpan.FromSeconds(30L)
-		};
+		using HttpClient client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30L) };
 		for (int redirects = 0; redirects <= 3; redirects++)
 		{
-			await EnsurePublicHostAsync(uri, ct);
 			using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, uri);
 			using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
 			int statusCode = (int)response.StatusCode;
 			if (statusCode >= 300 && statusCode < 400)
 			{
-				if (redirects == 3 || response.Headers.Location is null)
+				if (redirects == 3 || response.Headers.Location is not { } location)
 				{
 					throw new InvalidDataException("Слишком много перенаправлений при загрузке архива.");
 				}
-				Uri uri2 = (response.Headers.Location.IsAbsoluteUri ? response.Headers.Location : new Uri(uri, response.Headers.Location));
+				Uri uri2 = location.IsAbsoluteUri ? location : new Uri(uri, location);
 				if (uri2.Scheme != Uri.UriSchemeHttps)
 				{
 					throw new InvalidDataException("Перенаправление на незащищённый адрес запрещено.");
@@ -291,16 +290,17 @@ public sealed class ToolPackageStore
 		throw new InvalidDataException("Не удалось загрузить ZIP-архив.");
 	}
 
-	private static async Task EnsurePublicHostAsync(Uri uri, CancellationToken ct)
+	private static async ValueTask<Stream> ConnectPublicHostAsync(SocketsHttpConnectionContext context, CancellationToken ct)
 	{
-		if (uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrWhiteSpace(uri.Host))
+		string host = context.DnsEndPoint.Host;
+		if (string.IsNullOrWhiteSpace(host))
 		{
-			throw new InvalidDataException("Разрешены только публичные HTTPS-адреса.");
+			throw new InvalidDataException("Не удалось определить хост загрузки.");
 		}
 		IPAddress[] array;
 		try
 		{
-			array = await Dns.GetHostAddressesAsync(uri.DnsSafeHost, ct);
+			array = await Dns.GetHostAddressesAsync(host, ct);
 		}
 		catch (SocketException)
 		{
@@ -310,66 +310,72 @@ public sealed class ToolPackageStore
 		{
 			throw new InvalidDataException("URL должен вести на публичный интернет-хост.");
 		}
+		Exception? lastError = null;
+		foreach (IPAddress address in array)
+		{
+			var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+			try
+			{
+				await socket.ConnectAsync(new IPEndPoint(address, context.DnsEndPoint.Port), ct);
+				return new NetworkStream(socket, ownsSocket: true);
+			}
+			catch (Exception ex) when (ex is SocketException or OperationCanceledException)
+			{
+				socket.Dispose();
+				if (ex is OperationCanceledException)
+					throw;
+				lastError = ex;
+			}
+			catch
+			{
+				socket.Dispose();
+				throw;
+			}
+		}
+		throw new HttpRequestException("Не удалось подключиться к публичному хосту загрузки.", lastError);
 	}
 
-	private static bool IsPublicAddress(IPAddress address)
+	internal static bool IsPublicAddress(IPAddress address)
 	{
 		if (address.IsIPv4MappedToIPv6)
 		{
 			address = address.MapToIPv4();
 		}
-		if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) || address.IsIPv6LinkLocal || address.IsIPv6SiteLocal || address.IsIPv6Multicast)
-		{
-			return false;
-		}
 		byte[] addressBytes = address.GetAddressBytes();
 		if (address.AddressFamily == AddressFamily.InterNetworkV6)
 		{
-			return (addressBytes[0] & 0xFE) != 252;
+			return IsInPrefix(addressBytes, [0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], 3) &&
+				!IsInPrefix(addressBytes, [0x20, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], 23) &&
+				!IsInPrefix(addressBytes, [0x20, 0x01, 0x0D, 0xB8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], 32) &&
+				!IsInPrefix(addressBytes, [0x20, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], 16) &&
+				!IsInPrefix(addressBytes, [0x3F, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], 20);
 		}
-		int num;
-		if (addressBytes[0] != 0 && addressBytes[0] != 10 && addressBytes[0] != 127 && addressBytes[0] < 224 && (addressBytes[0] != 169 || addressBytes[1] != 254))
+		if (address.AddressFamily != AddressFamily.InterNetwork)
+			return false;
+		ReadOnlySpan<byte> nonPublic = [
+			0, 0, 0, 0, 8, 10, 0, 0, 0, 8, 100, 64, 0, 0, 10, 127, 0, 0, 0, 8,
+			169, 254, 0, 0, 16, 172, 16, 0, 0, 12, 192, 0, 0, 0, 24, 192, 0, 2, 0, 24,
+			192, 88, 99, 0, 24, 192, 168, 0, 0, 16, 198, 18, 0, 0, 15, 198, 51, 100, 0, 24,
+			203, 0, 113, 0, 24, 224, 0, 0, 0, 4, 240, 0, 0, 0, 4
+		];
+		for (int i = 0; i < nonPublic.Length; i += 5)
 		{
-			if (addressBytes[0] == 172)
-			{
-				byte b = addressBytes[1];
-				if (b >= 16 && b <= 31)
-				{
-					goto IL_00ee;
-				}
-			}
-			if (addressBytes[0] != 192 || addressBytes[1] != 168)
-			{
-				if (addressBytes[0] == 100)
-				{
-					byte b = addressBytes[1];
-					num = ((b >= 64 && b <= 127) ? 1 : 0);
-				}
-				else
-				{
-					num = 0;
-				}
-				goto IL_00ef;
-			}
+			if (IsInPrefix(addressBytes, nonPublic.Slice(i, 4), nonPublic[i + 4]))
+				return false;
 		}
-		goto IL_00ee;
-		IL_00ee:
-		num = 1;
-		goto IL_00ef;
-		IL_00ef:
-		bool flag = (byte)num != 0;
-		if (!flag)
-		{
-			bool flag2 = addressBytes[0] == 198;
-			if (flag2)
-			{
-				byte b = addressBytes[1];
-				bool flag3 = (uint)(b - 18) <= 1u;
-				flag2 = flag3;
-			}
-			flag = flag2;
-		}
-		return !flag;
+		return true;
+	}
+
+	private static bool IsInPrefix(ReadOnlySpan<byte> address, ReadOnlySpan<byte> network, int prefixLength)
+	{
+		int fullBytes = prefixLength / 8;
+		if (!address[..fullBytes].SequenceEqual(network[..fullBytes]))
+			return false;
+		int remainingBits = prefixLength % 8;
+		if (remainingBits == 0)
+			return true;
+		int mask = 0xFF << (8 - remainingBits);
+		return (address[fullBytes] & mask) == (network[fullBytes] & mask);
 	}
 
 	private static async Task CopyLimitedAsync(Stream input, string destination, CancellationToken ct)

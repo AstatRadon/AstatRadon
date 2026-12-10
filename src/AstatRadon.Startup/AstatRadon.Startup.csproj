@@ -8,7 +8,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>AstatRadon</AssemblyName>
     <RootNamespace>AstatRadon.Startup</RootNamespace>
-    <ApplicationIcon>../../Assets/App.ico</ApplicationIcon>
+    <ApplicationIcon>Assets/App.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AstatRadon.Core/AstatRadon.Core.csproj" />

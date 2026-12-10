@@ -1,0 +1,96 @@
+param(
+    [Parameter(Mandatory = $true)][string]$DesktopArchive,
+    [Parameter(Mandatory = $true)][string]$WebsiteArchive,
+    [Parameter(Mandatory = $true)][string]$ServerArchive
+)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+function Get-ZipEntryText($archive, [string]$name) {
+    $entry = $archive.GetEntry($name)
+    if (!$entry) { throw "Required archive entry is missing: $name" }
+    $reader = [IO.StreamReader]::new($entry.Open())
+    try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
+}
+
+function Get-ZipEntryBytes($archive, [string]$name) {
+    $entry = $archive.GetEntry($name)
+    if (!$entry) { throw "Required archive entry is missing: $name" }
+    $stream = $entry.Open()
+    $memory = [IO.MemoryStream]::new()
+    try { $stream.CopyTo($memory); return ,$memory.ToArray() } finally { $memory.Dispose(); $stream.Dispose() }
+}
+
+$desktop = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $DesktopArchive).Path)
+$website = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $WebsiteArchive).Path)
+$server = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $ServerArchive).Path)
+try {
+    $desktopEntries = @($desktop.Entries)
+    if ($desktopEntries | Where-Object { [IO.Path]::GetExtension($_.FullName) -ieq '.pdb' }) { throw 'Desktop archive contains PDB symbols.' }
+    $desktopReadme = Get-ZipEntryText $desktop 'README-START.txt'
+    $developmentDisclosure = 'AI-generated|ChatGPT|OpenAI|Codex|Claude|Aider|recovery build|recovered version|recovered code|decompil|source reconstruction|reconstruction of (?:the )?(?:WinUI|Desktop) source|ожидают восстановления исходников|восстановления исходников WinUI|PDB\s*(?:и|and)\s*XBF|восстановленных сервисов|восстановленного[^\n]*кода'
+    if ($desktopReadme -match $developmentDisclosure) { throw 'Desktop release README exposes internal development or recovery history.' }
+    $noticeEntry = $desktop.GetEntry('THIRD-PARTY-NOTICES.txt')
+    $licenseFiles = @($desktopEntries | Where-Object { $_.FullName -like 'licenses/third-party/*' -and !$_.FullName.EndsWith('/') })
+    if (!$noticeEntry -or $licenseFiles.Count -lt 1) { throw 'Desktop archive is missing third-party license notices.' }
+    $licenseIndex = Get-ZipEntryText $desktop 'licenses/third-party-notices.json' | ConvertFrom-Json
+    if ($licenseIndex.Count -lt 1) { throw 'Desktop license index contains no NuGet packages.' }
+    foreach ($package in $licenseIndex) {
+        foreach ($includedFile in $package.includedFiles) {
+            if (!$desktop.GetEntry([string]$includedFile)) { throw "Desktop license index refers to a missing file: $includedFile" }
+        }
+    }
+
+    $release = Get-ZipEntryText $website 'download/release.json' | ConvertFrom-Json
+    if ($release.name -ne 'AstatRadon-0.5.0-Beta-win-x64.zip') { throw "Unexpected public download name: $($release.name)" }
+    $incremental = [Security.Cryptography.IncrementalHash]::CreateHash([Security.Cryptography.HashAlgorithmName]::SHA256)
+    $downloadBytes = [long]0
+    try {
+        foreach ($part in $release.parts) {
+            if ($part -notmatch '^part-\d+\.bin$') { throw "Unsafe download part name: $part" }
+            $bytes = Get-ZipEntryBytes $website "download/$part"
+            $incremental.AppendData($bytes)
+            $downloadBytes += $bytes.LongLength
+        }
+        $downloadHash = [Convert]::ToHexString($incremental.GetHashAndReset()).ToLowerInvariant()
+    } finally { $incremental.Dispose() }
+    if ($release.parts.Count -ne 12 -or $downloadBytes -ne [long]$release.size -or $downloadHash -ne $release.sha256) {
+        throw 'Website download chunks do not match their release manifest.'
+    }
+    $desktopFile = Get-Item -LiteralPath $DesktopArchive
+    $desktopHash = (Get-FileHash -LiteralPath $DesktopArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($desktopFile.Length -ne [long]$release.size -or $desktopHash -ne $release.sha256) { throw 'Website chunks do not reconstruct the selected Desktop archive.' }
+
+    $serverManifest = Get-ZipEntryText $server 'release-manifest.json' | ConvertFrom-Json
+    $websiteHash = (Get-FileHash -LiteralPath $WebsiteArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($serverManifest.secretsIncluded -ne $false -or $serverManifest.desktopArchive.sha256 -ne $desktopHash -or $serverManifest.websiteArchive.sha256 -ne $websiteHash) { throw 'Server prep manifest does not describe the selected Desktop/Website archives or claims secrets are included.' }
+    if (@($serverManifest.thirdPartyFiles).Count -lt 2) { throw 'Server prep archive is missing the server dependency license inventory or files.' }
+    $serverLicenseIndex = Get-ZipEntryText $server 'licenses/third-party-notices.json' | ConvertFrom-Json
+    if ($serverLicenseIndex.Count -lt 1) { throw 'Server license index contains no NuGet packages.' }
+    foreach ($package in $serverLicenseIndex) {
+        foreach ($includedFile in $package.includedFiles) {
+            if (!$server.GetEntry([string]$includedFile)) { throw "Server license index refers to a missing file: $includedFile" }
+        }
+    }
+    $serverEntries = @($server.Entries)
+    if ($serverEntries | Where-Object { [IO.Path]::GetExtension($_.FullName) -ieq '.pdb' }) { throw 'Server prep archive contains PDB symbols.' }
+    foreach ($component in @(@{ Prefix = 'api'; Files = @($serverManifest.apiFiles) }, @{ Prefix = 'site'; Files = @($serverManifest.siteFiles) }, @{ Prefix = ''; Files = @($serverManifest.thirdPartyFiles) })) {
+        foreach ($file in $component.Files) {
+            $entryPath = if ($component.Prefix) { "$($component.Prefix)/$($file.path)" } else { $file.path }
+            $entry = $server.GetEntry($entryPath)
+            if (!$entry -or $entry.Length -ne [long]$file.size) { throw "Server manifest file is missing or size differs: $entryPath" }
+            $bytes = Get-ZipEntryBytes $server $entryPath
+            $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+            if ($hash -ne $file.sha256) { throw "Server manifest SHA-256 differs: $entryPath" }
+        }
+    }
+
+    Write-Output "PASS Desktop: $($desktopEntries.Count) entries; $($licenseIndex.Count) NuGet packages; $($licenseFiles.Count) included license/notice files; no PDB."
+    Write-Output "PASS Website: 12 chunks, $downloadBytes bytes, SHA-256 $downloadHash; neutral public filename."
+    Write-Output "PASS Server prep: $($serverManifest.apiFiles.Count) API, $($serverManifest.siteFiles.Count) Website, and $($serverLicenseIndex.Count) NuGet packages with $($serverManifest.thirdPartyFiles.Count) license/notice files match manifest; secretsIncluded=false; no PDB."
+} finally {
+    $desktop.Dispose()
+    $website.Dispose()
+    $server.Dispose()
+}
