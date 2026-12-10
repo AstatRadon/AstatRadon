@@ -2159,3 +2159,10 @@ The API catalog and Website manifest agree on the existing Beta 0.5.0 release me
 - Visually inspected the production homepage in Chrome on DISPLAY1 (1920×1080): the dynamic outage banner is absent, official news and roadmap loaded, and the ZIP download button is enabled with the matched-catalog status. This confirms live recovery at the time checked, not long-term availability.
 - API restart/deployment remains gated by the 352 MiB capacity threshold; current available memory is below it. The local candidate and the published package remain distinct. TPM-backed runtime checks, independent MFA key recovery, authenticated Member UI/accessibility review, and final owner acceptance remain open.
 - No website assets, API files, release metadata, database records, accounts, or production services were changed during this verification.
+
+## Cross-display and regression recheck · 2026-12-10 19:39 UTC
+
+- GitHub Actions Quality checks run 147 passed for `bda9bd86d002ca66ad5ca451e80b990d1a759515`: Release build, `AstatRadon.ServerChecks`, `AstatRadon.Smoke`, and Website/Control Center regressions.
+- Re-ran all Website and Control Center regression scripts locally: 38 passed. The public preflight passed all 17 routes, both health endpoints at `ready`, and exact API catalog/Website manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Windows reports two 1920×1080 displays. Reviewed the production Website on DISPLAY1 and inspected Desktop candidate windows on DISPLAY1 and DISPLAY2. UI Automation exposed the login form fields and actions; keyboard traversal automation hung and was reset without submitting credentials. Narrator output remains unverified.
+- No application or production content changed. Last pinned VPS capacity sample remains 171 MiB available RAM at 19:31 UTC, below the 352 MiB API deployment/restart guard. The candidate remains unpublished; TPM, independent MFA key recovery, authenticated non-admin UI, accessibility, and final owner acceptance remain open.

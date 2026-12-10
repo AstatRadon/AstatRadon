@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Verification continuation · 2026-12-10 19:39 UTC
+
+- GitHub Actions Quality checks run 147 passed for commit `bda9bd86d002ca66ad5ca451e80b990d1a759515`: Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- Ran the same Website and Control Center regression scripts locally; all 38 passed. `scripts/Test-PublicSiteRelease.ps1` passed all 17 routes, both health checks (`ready`), and API catalog/Website manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Screen inventory found two 1920×1080 displays. The production website was reviewed on DISPLAY1; Desktop candidate windows were visible on both displays, including one on DISPLAY2. UI Automation exposed the Desktop login fields/buttons, but a keyboard traversal request hung and was reset without submitting a form. Keyboard/Narrator acceptance remains open.
+- No application source or production data changed. Production memory was last measured at 171 MiB available at 19:31 UTC, below the 352 MiB deployment guard; the local candidate remains unpublished and all external release gates stay open.
+
 ## Current status · 2026-12-10 19:31 UTC
 
 - Fresh public release preflight passed all 17 routes. `/health` and `/api/health` report `ready`; the API Release catalog matches the Website manifest at Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.

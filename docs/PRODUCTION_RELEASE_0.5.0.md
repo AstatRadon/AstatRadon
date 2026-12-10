@@ -1,5 +1,12 @@
 # Control Center role-gate static update r2 · 2026-12-09
 
+## Verification recheck · 2026-12-10 19:39 UTC
+
+- GitHub Actions Quality checks run 147 passed for the documentation checkpoint commit; Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions all completed successfully.
+- All 38 Website/Control Center regression scripts passed locally. The read-only public preflight passed 17 routes, `/health` and `/api/health` at `ready`, and exact API catalog/Website manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Two 1920×1080 monitors were inventoried; the production Website was reviewed on DISPLAY1 and Desktop candidate windows were present on both. Keyboard traversal and Narrator acceptance remain open.
+- No production files or services changed. API publication/restart remains gated: the latest pinned VPS sample at 19:31 UTC had 171 MiB available RAM against a 352 MiB guard. The local candidate is still distinct from the published release.
+
 ## Production recovery and release gate · 2026-12-10 19:31 UTC
 
 - Fresh read-only preflight: all 17 public routes returned HTTP 200; `/health` and `/api/health` are `ready`; the published API catalog and Website manifest agree on Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.

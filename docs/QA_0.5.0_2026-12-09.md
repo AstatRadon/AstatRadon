@@ -126,3 +126,10 @@ This QA run made no production content, API, database or release-catalog changes
 - Fingerprint-pinned read-only VPS check found API, Nginx, and PostgreSQL active, 175,556 kB available RAM (~171 MiB), no swap, and 2,725,236,736 bytes free on `/`. The API unit reports `NRestarts=0` in its current systemd state. No production service was restarted or modified. The available memory remains below the 352 MiB deployment guard.
 - Visual homepage check on DISPLAY1 (1920×1080) confirmed news/roadmap loaded, the outage banner cleared, and the matched-package download became enabled. The recent API outage is recovered at this sample time; this does not prove sustained availability.
 - The 0.5.0 local candidate remains unpublished. No account, release metadata, website asset, API file, database record, or other production data changed.
+
+## Regression and display recheck · 2026-12-10 19:39 UTC
+
+- GitHub Actions run 147 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regression steps for commit `bda9bd86d002ca66ad5ca451e80b990d1a759515`.
+- Local Website and Control Center regressions: 38 passed. The read-only release preflight passed all 17 routes, both health endpoints at `ready`, and API catalog/Website manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Inspected both 1920×1080 displays. Production Website was visible on DISPLAY1; three Desktop test windows were visible across DISPLAY1 and DISPLAY2. UI Automation identified the login form elements, but keyboard traversal automation stalled and was reset without form submission. Narrator remains unverified.
+- No source, user/account data, website assets, API files, database records, or production services changed in this recheck. The local candidate remains unpublished and release gates remain open.
