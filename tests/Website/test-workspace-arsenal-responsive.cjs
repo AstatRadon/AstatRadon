@@ -20,8 +20,16 @@ for (const [label, css] of [['Website', sourceCss], ['API-served Website', serve
     `${label} should keep actions within each Arsenal card`);
   assert.match(css, /@media\(max-width:800px\)\{\.shell\{grid-template-columns:minmax\(0,1fr\)\}/,
     `${label} should let the mobile shell shrink below intrinsic content width`);
+  assert.match(css, /\.chat-layout\{grid-template-columns:minmax\(0,1fr\)\}/,
+    `${label} should clamp the Nexus mobile grid below min-content width`);
+  assert.match(css, /\.channels,\.chat-panel\{min-width:0\}/,
+    `${label} should let both Nexus panels shrink inside the mobile grid`);
+  assert.match(css, /\.channels select,\.channels input\{min-width:0;max-width:100%\}/,
+    `${label} should keep channel filters within the mobile panel`);
+  assert.match(css, /\.chat-panel textarea\{min-width:0\}/,
+    `${label} should let the message editor shrink beside its submit button`);
 }
-assert.match(sourceHtml, /workspace\.css\?v=20261210-arsenal-wrap-r2/);
-assert.match(servedHtml, /workspace\.css\?v=20261210-arsenal-wrap-r2/);
+assert.match(sourceHtml, /workspace\.css\?v=20261211-nexus-mobile-r1/);
+assert.match(servedHtml, /workspace\.css\?v=20261211-nexus-mobile-r1/);
 
 console.log('PASS Community Arsenal cards and action buttons remain readable without horizontal overflow');

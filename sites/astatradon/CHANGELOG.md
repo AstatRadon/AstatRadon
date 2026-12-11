@@ -1,3 +1,8 @@
+## 2026-12-11 · Исправление мобильного Nexus · 0.5.0 overhaul
+
+- На экранах до 800 px сетка Nexus теперь имеет минимальную ширину колонки 0 и сжимает панели, фильтры и поле сообщения, устраняя горизонтальную прокрутку всей страницы.
+- Все 32 Website regression checks, Release build, ServerChecks, Desktop Smoke и изолированная Community API/PostgreSQL интеграция прошли. На Chrome шириной 500 px `document.scrollWidth` совпал с `clientWidth`.
+- Статический Website опубликован как `site-20261211-nexus-mobile-r1`; root-only snapshot и rollback target сохранены. API/package/manifest не менялись; live API остаётся `ready`, restart count — 0.
 ## 2026-12-10 · Доступность истории состояния · уточнение r2
 
 - Вынесено короткое сообщение о загрузке истории в отдельную live-region. Список подробных дневных значений не объявляется целиком при загрузке, но доступен для навигации с подписями даты, состояния и числа проверок.
