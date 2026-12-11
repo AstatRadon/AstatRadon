@@ -385,7 +385,19 @@ public sealed class MainWindow : Window
             var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest);
             var pixelSize = WindowSizePolicy.ResolvePixelSize(widthDip, heightDip, scale,
                 display?.WorkArea.Width ?? 0, display?.WorkArea.Height ?? 0);
-            AppWindow.Resize(new SizeInt32(pixelSize.Width, pixelSize.Height));
+            var workArea = display?.WorkArea;
+            var pixelPosition = workArea is null
+                ? (AppWindow.Position.X, AppWindow.Position.Y)
+                : WindowSizePolicy.ResolvePixelPosition(AppWindow.Position.X, AppWindow.Position.Y,
+                    pixelSize.Width, pixelSize.Height, workArea.Value.X, workArea.Value.Y,
+                    workArea.Value.Width, workArea.Value.Height);
+            AppWindow.MoveAndResize(new Windows.Graphics.RectInt32
+            {
+                X = pixelPosition.Item1,
+                Y = pixelPosition.Item2,
+                Width = pixelSize.Width,
+                Height = pixelSize.Height
+            });
             await vm.InitializeAsync();
             windowSizeSettingsLoaded = true;
             securityNotificationsEnabled = string.Equals(await localStore.GetSettingAsync("notifications:login-history-auto-refresh"), "true", StringComparison.OrdinalIgnoreCase);

@@ -1,5 +1,11 @@
 # Control Center role-gate static update r2 · 2026-12-09
 
+## Desktop multi-monitor window recovery · 2026-12-11
+
+- Fixed startup restoration so the saved Desktop window size and position are both clamped to the nearest monitor work area. This addresses windows restored partly outside the second display after using a large saved size.
+- Added geometry regressions for right/bottom overflow, negative off-screen coordinates, and invalid monitor geometry. Release build passed with 0 warnings and 0 errors; Desktop Smoke passed; ServerChecks passed (the first isolated-output invocation used a path layout incompatible with its source lookup, then the standard build output passed).
+- Launched the isolated candidate on DISPLAY2 (screenshot origin 1927,0; 1906×1033) and confirmed the signed-out Gateway fits on screen. No credentials were entered and no production services or data were changed.
+
 ## Server/Desktop verification · 2026-12-10 19:44 UTC
 
 - Local Release runs of `AstatRadon.ServerChecks` and `AstatRadon.Smoke` passed. GitHub Actions Quality checks run 148 also passed Release build and all server, Desktop, and Website/Control Center regression steps.

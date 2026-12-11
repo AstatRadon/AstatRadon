@@ -60,6 +60,11 @@ Check(displayConfigurations.All(display =>
                size.Width <= display.WorkWidth && size.Height <= display.WorkHeight;
     }),
     "Desktop startup window remains within small, standard, ultrawide/high-DPI display work areas");
+Check(WindowSizePolicy.ResolvePixelPosition(2076, 156, 1920, 1040, 1920, 0, 1920, 1040) == (1920, 0) &&
+      WindowSizePolicy.ResolvePixelPosition(-400, -120, 1440, 900, 0, 0, 1920, 1040) == (0, 0) &&
+      WindowSizePolicy.ResolvePixelPosition(3000, 100, 1400, 900, 1920, 0, 1920, 1040) == (2440, 100) &&
+      WindowSizePolicy.ResolvePixelPosition(120, 80, 900, 700, 0, 0, 0, 0) == (120, 80),
+    "Desktop startup repositions restored windows fully inside the nearest monitor work area");
 
 var noAdminCapabilities = new AccountCapabilities(false, false, false, false, false, false, false, false, false);
 var moderatorCapabilities = noAdminCapabilities with { CanModerateCommunity = true };

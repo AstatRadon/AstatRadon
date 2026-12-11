@@ -33,6 +33,24 @@ public static class WindowSizePolicy
         return (width, height);
     }
 
+    public static (int X, int Y) ResolvePixelPosition(
+        int x,
+        int y,
+        int width,
+        int height,
+        int workAreaX,
+        int workAreaY,
+        int workAreaWidth,
+        int workAreaHeight)
+    {
+        if (workAreaWidth <= 0 || workAreaHeight <= 0)
+            return (x, y);
+
+        var maxX = (int)Math.Clamp((long)workAreaX + workAreaWidth - Math.Max(1, width), workAreaX, int.MaxValue);
+        var maxY = (int)Math.Clamp((long)workAreaY + workAreaHeight - Math.Max(1, height), workAreaY, int.MaxValue);
+        return (Math.Clamp(x, workAreaX, maxX), Math.Clamp(y, workAreaY, maxY));
+    }
+
     private static int AvailableDip(int workAreaPixels, double scale, int fallbackMaximum) =>
         workAreaPixels > 0
             ? Math.Clamp((int)Math.Floor(workAreaPixels / scale), 1, fallbackMaximum)

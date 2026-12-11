@@ -2520,3 +2520,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Full Release solution build passed with 0 warnings and 0 errors. ServerChecks, Desktop Smoke, all 35 `tests/Website` scripts, and all 8 Control Center tool regressions passed (43 Website/Control Center scripts total).
 - Login and logout necessarily exercised the production authentication endpoints for the explicitly designated test account; no post, topic, support ticket, moderation action, setting, or other application content was created or changed. No Website source changed, so no Website deployment was needed. Production API deployment remains blocked by the previously documented VPS memory guard.
 - The public Website Support page was also checked in the browser with the same designated test account: sign-in succeeded, the empty owner-scoped ticket list and new-ticket form loaded, and the session logout explicitly reported server revocation. No ticket was submitted. Browser console contained no errors or warnings. GitHub Actions Quality run #287 passed the Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for the preceding documentation commit.
+
+## Desktop multi-monitor window recovery · 2026-12-11
+
+- Startup now restores the Desktop window within the nearest display's usable area, including negative-coordinate monitors. Smoke coverage includes off-screen and overflow positions.
+- Release solution build, Desktop Smoke, and ServerChecks passed. A fresh signed-out Desktop candidate was visually reviewed on the second 1920×1080 display and fit within its work area. No production service or data changed.
+- Native screen-reader announcement, TPM hardware-backed behavior, independent MFA recovery, and owner acceptance remain open release criteria.
