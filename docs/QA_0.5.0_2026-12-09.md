@@ -433,6 +433,10 @@ This QA run made no production content, API, database or release-catalog changes
 - Website candidate `artifacts/AstatRadon-Website-0.5.0-arsenal-wsl-r1-candidate.zip`: 148,875,368 bytes, SHA-256 `92195dc6ddb7e1a90d5ef41922120feb23e64e0b220c1098c3f69d89d6c355e1`. Linux server preparation `artifacts/AstatRadon-Server-Release-0.5.0-arsenal-wsl-r1-preparation.zip`: 159,024,260 bytes, SHA-256 `190cdd23c3c926f6180a571b4c8497d9c5e56e057ecb65815c94e615b1c7cbf4`.
 - Cross-bundle verifier passed: 821 Desktop entries, 37 Desktop packages/40 license files, 12 Website chunks reconstructing the exact Desktop ZIP, and 90 API + 74 Website server-prep files with 9 server packages/11 notices; no PDBs or secrets included. GitHub Quality CI #240 passed. Public read-only preflight returned HTTP 200 on all 17 routes, both health checks were `ready`, and current production API/Website manifests remain matched at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. The refreshed candidate is local and unpublished; no production site, API, database, or account state was changed.
 
+## VPS capacity refresh · 2026-12-11 09:12 UTC
+
+- Fingerprint-pinned read-only SSH confirms `MemAvailable=196,325,376` bytes (~187 MiB), no swap, root filesystem available `2,108,674,048` bytes (~1.96 GiB), all three services active, API restart count 0, and API `MemoryCurrent=181,092,352` bytes. The 352 MiB deployment/restart guard remains unmet, so API deployment/restart remains on hold.
+
 ## Повторная локальная и публичная проверка · 2026-12-11 08:40 UTC
 
 - Полная Release-сборка `AstatRadon.sln` завершилась с 0 предупреждений и 0 ошибок; ServerChecks, Desktop Smoke, все 32 Website-регрессии и все 8 тестов Website-инструментов прошли. NuGet vulnerability scan по восьми проектам не нашёл пакетов с опубликованными уязвимостями; `git diff --check` прошёл.
