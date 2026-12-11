@@ -1269,3 +1269,10 @@ The production publish gate remains closed: the last recorded VPS available memo
 - Post-cleanup public read-only preflight passed all 13 site routes, `/health` and `/api/health` at `ready`, and API/catalog manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). GitHub Actions Quality run 264 passed for commit `10d644bab1d435e381fb67256c3e5b7481346bbb`.
 
 - GitHub Actions Quality run 265 passed all stages (Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions) for post-cleanup public preflight commit `a8d96814845557670525298c57e94396898d23c7`.
+
+## Paired candidate refresh · 2026-12-11
+
+- Current-source Windows x64 Desktop candidate: `AstatRadon-0.5.0-Beta-win-x64-manifest-bound-r1.zip`, 149,561,724 bytes, SHA-256 `F6FAEDBC0B3FBF5E12519396AC0BFA00704FB70636D1BD2DD2A46FA22FEBAF7C`.
+- Matching Website candidate: 148,876,454 bytes, SHA-256 `7FBB34C860F9604F7CB175BFA953A5A72D4E9AD69ACE573BD793F23A686258CF`; 12 chunks reconstruct the Desktop archive. Server preparation: 158,956,455 bytes, SHA-256 `93A5CC25DFA4F19A243FCB3CE186239E8030AFAC2346C18F06B4C64F85C569FC`.
+- Bundle verifier passed (821 Desktop entries, 70 API files, 74 Website files; third-party notices present; no PDBs/secrets). The Desktop archive includes the 128 KiB streaming manifest response limit and its regression.
+- These are local preparation artifacts on `A:\AstatRadon-Clean-QA-20261211\artifacts`. Production still serves the prior catalog/manifest-matched Beta package. A switch is gated because current VPS memory is ~199 MiB against the documented 352 MiB minimum; no production files/services were changed. Current public routes and health checks pass, but package replacement is not active.
