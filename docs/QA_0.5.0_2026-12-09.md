@@ -272,3 +272,11 @@ This QA run made no production content, API, database or release-catalog changes
 - Fresh read-only public preflight passed all 17 Website, health, API catalog, and download-manifest routes. Both health endpoints returned `ready`; Beta 0.5.0 API catalog and Website manifest still match at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - Read-only `Get-Tpm` reports `TpmPresent=False` on this Windows machine. No TPM settings were changed. Hardware-backed Device Trust still requires a TPM-equipped Windows test host.
 - GitHub Actions Quality run 192 for documentation commit `426a6d193d5e72bbc003c4a1020dd882158a19e6` was still running at the time of this check. No local or production account, release data, service, or website content changed in this verification.
+
+## Release verification continuation · 2026-12-11
+
+- Fresh local Release solution build succeeded with 0 warnings and 0 errors using a separate output directory because the open Desktop process held the normal output assemblies. The running app was not closed or modified.
+- Executed the existing Release ServerChecks and Desktop Smoke binaries: exit code 0 for each, with 51 and 123 passing checks respectively.
+- Re-ran all 32 Website/Control Center regressions and all 8 Website-tool regressions; every script passed.
+- GitHub Actions Quality run 192 for commit `426a6d193d5e72bbc003c4a1020dd882158a19e6` and run 193 for the current documentation commit both completed successfully.
+- Public read-only preflight and TPM capability result are recorded above. The TPM-backed test remains open because this host has no TPM. No production service, data, release package, or public Website source changed in this local verification.

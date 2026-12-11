@@ -547,3 +547,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Public release preflight passed all 17 Website, health, API catalog, and download-manifest endpoints; health was `ready` and published Beta 0.5.0 metadata stayed aligned.
 - `Get-Tpm` reports `TpmPresent=False` on this host; TPM-backed runtime testing needs another TPM-equipped Windows system.
 - GitHub Actions Quality run 192 for the prior documentation update was still in progress at this timestamp. No production service or data changed.
+
+## Local and CI verification · 2026-12-11
+
+- Release build succeeded with 0 warnings/errors in an isolated output directory while leaving the active Desktop process running. ServerChecks (51), Desktop Smoke (123), 32 Website regressions, and 8 Website-tool regressions all passed.
+- Public read-only preflight passed all 17 routes; health was `ready` and published Beta 0.5.0 metadata stayed aligned.
+- GitHub Actions Quality runs 192 and 193 passed. This Windows host has no TPM, so hardware-backed Device Trust acceptance remains open. Production was not changed.

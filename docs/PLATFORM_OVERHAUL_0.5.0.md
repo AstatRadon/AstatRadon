@@ -2303,3 +2303,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Public preflight again passed all 17 Website/health/catalog/manifest routes. Health is `ready`; public API catalog and Website manifest remain aligned for Beta 0.5.0 (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). This is availability evidence at the check time only.
 - `Get-Tpm` reports no TPM present on this Windows host, so hardware-backed Device Trust runtime acceptance cannot be performed here. No hardware security setting was altered.
 - The document-only GitHub Actions Quality run 192 was still in progress at 02:05 UTC. The broad overhaul and release gates remain open.
+
+## Local and CI verification · 2026-12-11
+
+- Release solution build passed with 0 warnings and errors from a separate output directory to avoid replacing assemblies loaded by the already-running Desktop app. ServerChecks (51 checks), Desktop Smoke (123 checks), 32 Website regressions, and 8 Website-tool regressions passed.
+- GitHub Actions Quality runs 192 and 193 both completed successfully. The public preflight passed all 17 routes and confirmed the release catalog/manifest match; the exact public state is time-bounded to the check.
+- This host reports no TPM; hardware-backed Device Trust still needs a TPM-equipped test system. No API/server restart or production mutation was performed.
