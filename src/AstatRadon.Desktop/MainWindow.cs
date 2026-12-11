@@ -3021,6 +3021,7 @@ public sealed class MainWindow : Window
         Card("Импортированные Linux-инструменты · WSL", "ZIP-пакеты хранятся локально. Импорт не подтверждает безопасность кода. Запуск выполняет выбранный скрипт от имени пользователя WSL; он может читать и изменять файлы дистрибутива и доступные Windows-диски, а также использовать сеть. Ограничение времени не является песочницей. Запускайте только код из источника, которому доверяете.");
 
         var viewModel = vm;
+        await viewModel.LoadImportedPackagesAsync();
         var packagePicker = new ComboBox { PlaceholderText = "Импортированные ZIP-пакеты", MinWidth = 240 };
         var distroPicker = new ComboBox { PlaceholderText = "Дистрибутив WSL", MinWidth = 180 };
         var entryPicker = new ComboBox { PlaceholderText = "Файл .py или .sh", MinWidth = 240 };
@@ -3127,7 +3128,6 @@ public sealed class MainWindow : Window
         body.Children.Add(runRow);
         body.Children.Add(output);
 
-        await viewModel.LoadImportedPackagesAsync();
         if (viewModel.SelectedImportedPackage is { } currentPackage)
             packagePicker.SelectedItem = viewModel.ImportedPackages.FirstOrDefault(item => item.Id == currentPackage.Id);
         else if (viewModel.ImportedPackages.Count > 0)
