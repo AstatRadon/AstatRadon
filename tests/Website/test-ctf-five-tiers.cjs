@@ -10,6 +10,7 @@ const progression = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/Achie
 const schema = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/Program.cs'), 'utf8');
 const display = fs.readFileSync(path.join(root, 'src/AstatRadon.Core/Models/AcademyDisplayText.cs'), 'utf8');
 const academyUi = fs.readFileSync(path.join(root, 'sites/astatradon/src/academy/academy.js'), 'utf8');
+const mirroredAcademyUi = fs.readFileSync(path.join(root, 'website/academy/academy.js'), 'utf8');
 
 const expected = new Map([['Beginner', 50], ['Easy', 100], ['Medium', 250], ['Hard', 500], ['Expert', 750]]);
 assert.equal(challenges.length, expected.size, 'the isolated lab should cover exactly the five requested tiers');
@@ -39,6 +40,8 @@ for (const [tier, label] of [['Beginner', 'Начальный'], ['Easy', 'Лё�
 }
 assert.match(academyUi, /Войдите через раздел «Поддержка» в этой вкладке, чтобы сохранить XP\./, 'CTF guidance should point to the page that establishes the session token');
 assert.doesNotMatch(academyUi, /Войдите через Community/, 'CTF guidance must not point to the in-memory Community session');
+assert.match(mirroredAcademyUi, /Войдите через раздел «Поддержка» в этой вкладке, чтобы сохранить XP\./, 'the legacy website mirror must use the same session guidance');
+assert.doesNotMatch(mirroredAcademyUi, /Войдите через Community/, 'the legacy website mirror must not point to the in-memory Community session');
 assert.match(schema, /ctf-five-tiers-v1/);
 assert.ok(schema.includes("CONSTRAINT academy_ctf_completions_tier_score_check CHECK((difficulty,score) IN (('Beginner',50),('Easy',100),('Medium',250),('Hard',500),('Expert',750)))"), 'database must enforce each tier’s exact server-owned XP amount');
 assert.match(progression, /AchievementMetric\.CtfBeginner/);
