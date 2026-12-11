@@ -1266,6 +1266,13 @@ The production publish gate remains closed: the last recorded VPS available memo
 - This is a local/source branch update only. No Website/API production files, release metadata, live database, or account data changed. API restart/deployment remains gated until VPS memory reaches at least 352 MiB; public Beta package metadata remains unchanged.
 - Gateway visual/accessibility inspection on the available display found the expected sign-in controls and labels at 1920×1080. The capture origin was (0,0); secondary-display placement and spoken Narrator output were not verified in this pass.
 
+## Public-source handler candidate and preflight · 2026-12-11
+
+- GitHub Actions Quality run #277 passed for commit `54c502a5a4c67ebe4f5d1aa106a7f20cefd4d600`, including the Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- Refreshed the local paired candidates and Linux API preparation. The Desktop/Website bundle verifier passed with 821 Desktop entries, 12 matching download chunks, 70 API files, 74 Website files, complete third-party notices, and no secrets or PDBs. API preparation archive: 158,981,281 bytes, SHA-256 `575BEF56DE81AB741041F717D75509CA1C0D65B18DA5A3C60CA091118FB98920`; API DLL SHA-256 `E429664BEA74D7D4CA0E6B260BE59834B3BA98E7A002DB9F250957D51C4192A3`.
+- Read-only public preflight passed all 17 configured Website/API routes, both health checks (`ready`), four security-header checks, and live API/Website Beta package metadata alignment. No production service or data changed.
+- The API candidate remains staged locally; deployment/restart is still gated below 352 MiB available VPS RAM. The live Website remains on its matching published package because this backend-only change does not change static Website files or the current download manifest.
+
 ## VPS staging cleanup · 2026-12-11
 
 - Under the owner's request to remove unnecessary VPS files, inspected the active targets and API staging tree. `/opt/astatradon/current` resolves to `api-0.5.0-cve-count-robustness-20261209r1`; systemd uses `/opt/astatradon/current`. The two stale `api-cve-latest-20261209r1/r2` staging directories were not symlinks, were outside the active path, and their API payloads matched the corresponding immutable release directories byte-for-byte.
