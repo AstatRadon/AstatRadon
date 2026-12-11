@@ -437,3 +437,7 @@ This QA run made no production content, API, database or release-catalog changes
 - Повторная проверка текущего локального комплекта 0.5.0 через `tests/Test-ReleaseBundle.ps1` прошла: Desktop — 821 запись, 37 NuGet-пакетов и 40 файлов лицензий/уведомлений без PDB; Website — 12 частей, полностью совпадающих с Desktop ZIP (149,558,787 байт, SHA-256 `a35af155fc4ef69c3245e3b3d351d8e256007f1334c93a309d8e2c01438c2437`); server prep — 70 API и 74 Website файла по манифесту, 9 пакетов, `secretsIncluded=false`, без PDB. Startup manifest и third-party notices проверки прошли.
 - GitHub Actions Quality run #236 завершился успешно для документационного коммита `2e3e65f4a3d7a68c6621c463eabc2792bdd3583f`: Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions.
 - Артефакты остаются локальными кандидатами, а опубликованный пакет не менялся. VPS memory guard и аппаратно/владельчески подтверждаемые gates остаются открыты.
+## VPS RAM gate and follow-up CI · 2026-12-11 08:48 UTC
+
+- Fresh fingerprint-pinned read-only SSH sample: `MemAvailable=197,336 kB` (~193 MiB), no swap, 2,109,108,224 bytes free on `/`; API is active with `NRestarts=0` and `MemoryCurrent=181,796,864` bytes. The 352 MiB deployment/restart threshold remains unmet; no production restart or deployment was attempted.
+- GitHub Actions Quality run #237 passed for commit `827fecdec3b1386b1c52f8322cb5d8a9e26968fe`.
