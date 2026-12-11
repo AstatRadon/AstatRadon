@@ -1231,3 +1231,9 @@ The production publish gate remains closed: the last recorded VPS available memo
 - Latest fingerprint-pinned read-only capacity sample: `MemAvailable=195,624 kB` (~191 MiB), below the 352 MiB API restart/deploy guard. No API/catalog/full-release switch was made; paired release acceptance remains open.
 
 - Live Support sign-in/logout was verified with the owner-provided test account after cache-busting the page URL: sign-in loaded the account's existing empty ticket list, and logout displayed the confirmed server-session-revocation message. No ticket, post, or profile data was created or changed. The initially cached prior HTML used the older JS query key; a fresh query loaded `20261211-support-logout-r1` and confirmed the expected behavior.
+
+## Static-site revalidation headers · 2026-12-11
+
+- A live browser initially reused a cached Support document and therefore loaded the previous JavaScript query key. Added `Cache-Control: no-cache` to the existing static Nginx root location through the tracked snippet `docs/nginx/astatradon-static-html-cache.conf`; the snippet shares the same location with the existing security headers.
+- Root-only Nginx backup: `/srv/astatradon/backups/nginx-static-html-no-cache-r2-20261211`. `nginx -t` passed and Nginx reloaded without restarting the API. Public `/`, `/support/`, and `/forum/` now return `Cache-Control: no-cache`, `nosniff`, and CSP; all three return HTTP 200. API health remains 200/ready and API restart count remains 0.
+- Browser reload on the ordinary `/support/` URL then loaded `support.js?v=20261211-support-logout-r1`; live Support login and confirmed server logout had already succeeded. Website header regression passed and the full 35-script Website suite passed before the Nginx change. Source/test update commit `6a4db2a` was corrected in `270f5a8`; both are pushed.
