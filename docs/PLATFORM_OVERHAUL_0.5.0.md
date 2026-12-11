@@ -2455,3 +2455,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Reopened the local manifest-bound 0.5.0 Desktop candidate. The Gateway screen renders at 1920×1080 with all visible controls inside the viewport; its screenshot origin was (0,0). The available computer-use interface did not expose a display inventory or safe window-move operation, so the physical 24-inch secondary monitor and multi-monitor placement remain unverified.
 - Started Windows Narrator for an accessibility follow-up. Windows displayed its first-run keyboard-layout acknowledgement. It was left untouched because the automation bridge could not operate the modal reliably; “Don’t show again” and other persistent settings were not changed. Narrator spoken output remains unverified.
 - No sign-in was submitted during this follow-up. This pass only confirms the blank Gateway screen and does not change account or production data.
+
+## Gateway form and keyboard follow-up · 2026-12-11
+
+- On the available 1920×1080 display, visually checked Login, Registration, and Recovery modes. After the transition settled, all expected fields appeared; UI Automation exposed named Russian email/password/TOTP controls, registration inputs, and recovery email. One transition capture was taken mid-animation and was not treated as a layout defect.
+- Keyboard focus moved from email to password and to the password-visibility control. The TOTP field accepted focus, and Tab moved from TOTP to the Login button. No credentials were entered and no form was submitted.
+- The capture origin remained (0,0), so this pass does not claim a secondary-monitor check. Narrator spoken output remains unverified.

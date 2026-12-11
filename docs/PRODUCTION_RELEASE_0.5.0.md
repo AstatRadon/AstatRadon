@@ -1282,3 +1282,9 @@ The production publish gate remains closed: the last recorded VPS available memo
 - The local Desktop candidate Gateway remained within a 1920×1080 capture (origin 0,0). The available interface could not enumerate monitors or safely move the window, so secondary-display and multi-monitor coverage are still open.
 - Windows Narrator opened its keyboard-layout acknowledgement. The automation bridge could not dismiss/control that modal reliably; no persistent Narrator preference was changed and speech output was not verified.
 - No production release or account change was made during this visual check. The existing VPS memory guard and all remaining acceptance gates above still apply.
+
+## Gateway form and keyboard follow-up · 2026-12-11
+
+- Visually checked the local Desktop candidate's Login, Registration, and Recovery forms at 1920×1080. Once the mode transition settled, the email, password, TOTP/recovery-code, registration, and confirmation controls appeared. UI Automation exposed named Russian fields.
+- Keyboard focus moved from email to password and to password visibility; the TOTP input accepted focus and Tab moved to Login. No credentials were entered and no form was submitted.
+- This capture was at origin (0,0), not the secondary display. Narrator spoken output remains unverified. Production Website/API and user data were not changed.
