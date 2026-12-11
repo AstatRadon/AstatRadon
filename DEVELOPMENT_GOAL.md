@@ -606,6 +606,11 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Исправлено хранилище запоминаемой сессии: выход удаляет основной файл и остаток прерванной записи; неудачная запись очищает временный файл; открытые и защищённые буферы очищаются после использования. Каталог создаётся перед сохранением.
 - Windows Smoke прошёл: DPAPI-защита на диске, восстановление в текущем сеансе приложения, очистка обоих файлов при выходе и удаление временного файла после ошибки записи. Сборка Smoke: 0 предупреждений и ошибок; полный Smoke завершился успешно.
 - На обоих дисплеях ранее подтверждены компоновка и адаптация рабочего окна; в текущей живой сессии визуально проверен Arsenal и фильтр `DNS`. Состояние аккаунта не менялось. Production сайт/API не менялись; TPM, независимое восстановление MFA-ключа, запас памяти VPS и финальная приёмка остаются открытыми.
+
+## Production and release preflight · 2026-12-11 05:56 UTC
+
+- Fingerprint-pinned, read-only VPS check: 884,039,680 bytes RAM total; 203,022,336 bytes available (~194 MiB); 681,017,344 bytes swap total with 71,335,936 bytes free; 2,261,168,128 bytes free on `/`. API, Nginx, and PostgreSQL are active; API restart count is 0 and API memory current is 164,524,032 bytes. API deploy/restart remains gated below 352 MiB available RAM.
+- `scripts/Test-PublicSiteRelease.ps1` passed all 17 routes, security headers on protected entry points, both `ready` health endpoints, and Beta 0.5.0 API catalog/Website manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). No production state was changed.
 ## Desktop resize on DISPLAY2 · 2026-12-11
 
 - Successfully changed the running test window from 1100×780 to 1700×900 on DISPLAY2 using the native Windows window-position/size API. UI Automation tree confirmed the right context column was absent at the narrow width and returned at the wide width; the Arsenal navigation, cards, and named filter remained available.
