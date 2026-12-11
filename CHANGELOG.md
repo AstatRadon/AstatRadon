@@ -1,4 +1,8 @@
 # AstatRadon 0.5.0 — Platform Overhaul
+## 0.5.0 — Arsenal accessibility and responsive shell
+
+- Arsenal category, tool, and view filters expose descriptive Russian screen-reader names. Responsive context layout updates when the window is resized.
+- Desktop Smoke verifies the accessibility names and resize handler. The 2026-12-11 portable Windows x64 candidate is `artifacts/AstatRadon-0.5.0-overhaul-20261211-arsenal-a11y-r1-win-x64.zip` (149,558,787 bytes, SHA-256 `A35AF155FC4EF69C3245E3B3D351D8E256007F1334C93A309D8E2C01438C2437`). This is a local release candidate; production release gates remain open.
 
 ## 0.5.0 — Server-verified featured achievements
 
