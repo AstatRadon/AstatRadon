@@ -232,3 +232,9 @@ This QA run made no production content, API, database or release-catalog changes
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed against nuget.org: no vulnerable packages were reported for any of the eight solution projects.
 - GitHub Actions Quality run 185 for commit `20edb0ae7551bca38d2ea3dbaf3763fba8b039cd` completed successfully: restore, Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
 - The full local candidate bundle and packaging fixture checks are recorded immediately above. Production acceptance gates remain open; no application or production content changed in this check.
+
+## Production availability and capacity refresh · 2026-12-11 01:17 UTC
+
+- Credential-free public preflight passed all 13 Website routes, `/health` and `/api/health` (`ready`), `/api/releases`, and `/download/release.json`. Published Beta 0.5.0 API/Website metadata still agrees at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- Fingerprint-pinned read-only VPS sample: `MemTotal=863320 kB`, `MemAvailable=186420 kB` (~182 MiB), no swap, 2,424,840,192 bytes free on `/`; API, Nginx, and PostgreSQL are active; API restart count is 0. The expected memory increase is still not present and available RAM remains below the 352 MiB deployment/restart guard. No deployment or restart was attempted.
+- The overhaul branch is synchronized with `origin` at `5d2cd1bf0e3a800ef4c1eedd49ca4c3eb9f098ad`. The check was read-only; no site/API release files, records, accounts, or services changed.
