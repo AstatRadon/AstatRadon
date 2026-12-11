@@ -101,6 +101,15 @@ internal static class ServerChecks
         var serverSource = Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory);
         var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
         var programSource = File.ReadAllText(Path.Combine(serverSource, "Program.cs"));
+        foreach (var clientName in new[] { "NvdIntel", "CisaKev", "CertTransparency" })
+        {
+            var clientStart = programSource.IndexOf($"AddHttpClient(\"{clientName}\"", StringComparison.Ordinal);
+            var clientEnd = clientStart < 0 ? -1 : programSource.IndexOf('\n', clientStart);
+            var clientRegistration = clientStart < 0 ? string.Empty : programSource[clientStart..(clientEnd < 0 ? programSource.Length : clientEnd)];
+            if (!clientRegistration.Contains("ConfigurePrimaryHttpMessageHandler(()=>PublicIntelHttpHandler.CreateHandler())", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Public intelligence client {clientName} must use the redirect- and cookie-disabled handler.");
+        }
+        Console.WriteLine("PASS NVD, CISA KEV, and Certificate Transparency clients use the redirect-safe public intelligence handler");
         var mfaEnrollStart = programSource.IndexOf("app.MapPost(\"/account/mfa/enroll\"", StringComparison.Ordinal);
         var mfaEnrollEnd = programSource.IndexOf("app.MapPost(\"/account/mfa/confirm\"", mfaEnrollStart, StringComparison.Ordinal);
         if (mfaEnrollStart < 0 || mfaEnrollEnd <= mfaEnrollStart)

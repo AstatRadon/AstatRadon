@@ -1269,6 +1269,7 @@ The production publish gate remains closed: the last recorded VPS available memo
 ## Public-source handler candidate and preflight · 2026-12-11
 
 - GitHub Actions Quality run #277 passed for commit `54c502a5a4c67ebe4f5d1aa106a7f20cefd4d600`, including the Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- ServerChecks now also asserts the effective registration line for each of the NVD, CISA KEV, and Certificate Transparency clients; its build and full server security suite passed. No packaged runtime files changed in this follow-up.
 - Refreshed the local paired candidates and Linux API preparation. The Desktop/Website bundle verifier passed with 821 Desktop entries, 12 matching download chunks, 70 API files, 74 Website files, complete third-party notices, and no secrets or PDBs. API preparation archive: 158,981,281 bytes, SHA-256 `575BEF56DE81AB741041F717D75509CA1C0D65B18DA5A3C60CA091118FB98920`; API DLL SHA-256 `E429664BEA74D7D4CA0E6B260BE59834B3BA98E7A002DB9F250957D51C4192A3`.
 - Read-only public preflight passed all 17 configured Website/API routes, both health checks (`ready`), four security-header checks, and live API/Website Beta package metadata alignment. No production service or data changed.
 - The API candidate remains staged locally; deployment/restart is still gated below 352 MiB available VPS RAM. The live Website remains on its matching published package because this backend-only change does not change static Website files or the current download manifest.
