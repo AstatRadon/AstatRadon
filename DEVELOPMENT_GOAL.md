@@ -5,6 +5,7 @@
 - Fixed startup restoration so saved Desktop window coordinates stay within the nearest monitor work area. Added Smoke cases for overflow, negative coordinates, and invalid monitor geometry.
 - Release solution build passed with 0 warnings/errors; Desktop Smoke and ServerChecks passed; GitHub Actions Quality run #312 passed. Tested the signed-out Gateway on both connected 1920×1080 monitors (origins 7,0 and 1927,0); moved the window back to DISPLAY2.
 - Prepared portable Desktop candidate `artifacts/AstatRadon-0.5.0-win-x64-windowrestore-r1.zip` (149,562,795 bytes; SHA-256 `3A4B89953510BEDBE41E01D2FFCDB547A938360E9F8712D83C4FAABD0954FC56`) and matching Website download candidate `artifacts/candidates/AstatRadon-Website-0.5.0-windowrestore-r1-candidate.zip` (148,877,145 bytes; SHA-256 `692B751384CF82CA006B24F178A8710B2C56ED4944C5F2D78D959E940A73354A`).
+- Reconstructed the 149,562,795-byte Desktop archive from the Website candidate's 12 parts; manifest size/hash matched exactly. The archive has 821 entries and no PDB files.
 - No production content or service changed; the VPS memory deployment guard remains in effect. Spoken Narrator output, TPM readiness, independent MFA key recovery, broader acceptance, and owner release acceptance remain open.
 
 ## Latest QA continuation · 2026-12-11
