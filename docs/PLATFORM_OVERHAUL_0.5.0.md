@@ -2442,3 +2442,10 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - All 17 configured public routes returned HTTP 200; `/health` and `/api/health` both reported `ready`. The live Beta 0.5.0 API catalog exactly matches the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
 - Fingerprint-pinned read-only VPS check found API, Nginx and PostgreSQL active, API restart count 0, 2,116,427,776 bytes free on `/`, and 203,464 kB (~199 MiB) available RAM with no swap. This remains below the 352 MiB deployment/restart guard; no API restart or release was attempted.
 - GitHub Actions Quality run #270 passed. Public data and production services were only read.
+
+## Paired candidate refresh after manifest-bound fix · 2026-12-11
+
+- Rebuilt the portable Windows x64 Desktop candidate with the bounded unknown-length manifest reader: 149,561,724 bytes, SHA-256 `F6FAEDBC0B3FBF5E12519396AC0BFA00704FB70636D1BD2DD2A46FA22FEBAF7C`.
+- Repacked the Website candidate with matching 12 download chunks: 148,876,454 bytes, SHA-256 `7FBB34C860F9604F7CB175BFA953A5A72D4E9AD69ACE573BD793F23A686258CF`. Prepared the corresponding server bundle: 158,956,455 bytes, SHA-256 `93A5CC25DFA4F19A243FCB3CE186239E8030AFAC2346C18F06B4C64F85C569FC`.
+- Cross-bundle verification passed: 821 Desktop files, 12 Website chunks with exact Desktop size/hash, 70 API files, 74 Website files, complete dependency notices, and no PDBs or included secrets. Startup-manifest and third-party notice regressions passed.
+- These are local preparation candidates. The public Website/API catalog still serves the existing matching package; switching to this pair would require an API catalog update, but current VPS available RAM is below the 352 MiB deployment/restart guard. No production files or services were changed.
