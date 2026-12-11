@@ -1276,3 +1276,9 @@ The production publish gate remains closed: the last recorded VPS available memo
 - Matching Website candidate: 148,876,454 bytes, SHA-256 `7FBB34C860F9604F7CB175BFA953A5A72D4E9AD69ACE573BD793F23A686258CF`; 12 chunks reconstruct the Desktop archive. Server preparation: 158,956,455 bytes, SHA-256 `93A5CC25DFA4F19A243FCB3CE186239E8030AFAC2346C18F06B4C64F85C569FC`.
 - Bundle verifier passed (821 Desktop entries, 70 API files, 74 Website files; third-party notices present; no PDBs/secrets). The Desktop archive includes the 128 KiB streaming manifest response limit and its regression.
 - These are local preparation artifacts on `A:\AstatRadon-Clean-QA-20261211\artifacts`. Production still serves the prior catalog/manifest-matched Beta package. A switch is gated because current VPS memory is ~199 MiB against the documented 352 MiB minimum; no production files/services were changed. Current public routes and health checks pass, but package replacement is not active.
+
+## Display and screen-reader follow-up · 2026-12-11
+
+- The local Desktop candidate Gateway remained within a 1920×1080 capture (origin 0,0). The available interface could not enumerate monitors or safely move the window, so secondary-display and multi-monitor coverage are still open.
+- Windows Narrator opened its keyboard-layout acknowledgement. The automation bridge could not dismiss/control that modal reliably; no persistent Narrator preference was changed and speech output was not verified.
+- No production release or account change was made during this visual check. The existing VPS memory guard and all remaining acceptance gates above still apply.

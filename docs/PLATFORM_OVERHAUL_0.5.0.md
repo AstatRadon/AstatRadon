@@ -2449,3 +2449,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Repacked the Website candidate with matching 12 download chunks: 148,876,454 bytes, SHA-256 `7FBB34C860F9604F7CB175BFA953A5A72D4E9AD69ACE573BD793F23A686258CF`. Prepared the corresponding server bundle: 158,956,455 bytes, SHA-256 `93A5CC25DFA4F19A243FCB3CE186239E8030AFAC2346C18F06B4C64F85C569FC`.
 - Cross-bundle verification passed: 821 Desktop files, 12 Website chunks with exact Desktop size/hash, 70 API files, 74 Website files, complete dependency notices, and no PDBs or included secrets. Startup-manifest and third-party notice regressions passed.
 - These are local preparation candidates. The public Website/API catalog still serves the existing matching package; switching to this pair would require an API catalog update, but current VPS available RAM is below the 352 MiB deployment/restart guard. No production files or services were changed.
+
+## Desktop display and Narrator follow-up · 2026-12-11
+
+- Reopened the local manifest-bound 0.5.0 Desktop candidate. The Gateway screen renders at 1920×1080 with all visible controls inside the viewport; its screenshot origin was (0,0). The available computer-use interface did not expose a display inventory or safe window-move operation, so the physical 24-inch secondary monitor and multi-monitor placement remain unverified.
+- Started Windows Narrator for an accessibility follow-up. Windows displayed its first-run keyboard-layout acknowledgement. It was left untouched because the automation bridge could not operate the modal reliably; “Don’t show again” and other persistent settings were not changed. Narrator spoken output remains unverified.
+- No sign-in was submitted during this follow-up. This pass only confirms the blank Gateway screen and does not change account or production data.
