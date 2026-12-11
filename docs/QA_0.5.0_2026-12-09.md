@@ -326,3 +326,7 @@ This QA run made no production content, API, database or release-catalog changes
 
 - Fingerprint-pinned, read-only VPS check: 884,039,680 bytes RAM total; 203,022,336 bytes available (~194 MiB); 681,017,344 bytes swap total with 71,335,936 bytes free; 2,261,168,128 bytes free on `/`. API, Nginx, and PostgreSQL are active; API restart count is 0 and API memory current is 164,524,032 bytes. API deploy/restart remains gated below 352 MiB available RAM.
 - `scripts/Test-PublicSiteRelease.ps1` passed all 17 routes, required security headers, both `ready` health endpoints, and API catalog/Website manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). No production state was changed.
+
+## NuGet vulnerability scan · 2026-12-11
+
+`dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed against `https://api.nuget.org/v3/index.json`. No vulnerable packages were reported for any of the eight solution projects (Application, Core, Infrastructure, Smoke, Server, ServerChecks, Startup, Desktop). The source package graph and production state were not changed by this read-only audit.
