@@ -600,6 +600,12 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Исправлено отсутствие доступного имени у фильтра Arsenal: UI Automation теперь объявляет «Фильтр отображения инструментов»; категории и выбранный инструмент также получили локализованные имена.
 - Добавлена Smoke-регрессия. Изолированная Release-сборка прошла без предупреждений/ошибок; Desktop Smoke и ServerChecks завершились с кодом 0. Живое дерево UI Automation тестового окна подтвердило имя фильтра. Проверка реального озвучивания Narrator не подтверждена.
 - Публичные 17 URL и оба health endpoint ранее прошли preflight. Изменения касаются только Desktop; production-сайт/API не изменялись. Открыты обязательные TPM/MFA/VPS/приёмочные gates.
+
+## Desktop session-vault cleanup · 2026-12-11
+
+- Исправлено хранилище запоминаемой сессии: выход удаляет основной файл и остаток прерванной записи; неудачная запись очищает временный файл; открытые и защищённые буферы очищаются после использования. Каталог создаётся перед сохранением.
+- Windows Smoke прошёл: DPAPI-защита на диске, восстановление в текущем сеансе приложения, очистка обоих файлов при выходе и удаление временного файла после ошибки записи. Сборка Smoke: 0 предупреждений и ошибок; полный Smoke завершился успешно.
+- На обоих дисплеях ранее подтверждены компоновка и адаптация рабочего окна; в текущей живой сессии визуально проверен Arsenal и фильтр `DNS`. Состояние аккаунта не менялось. Production сайт/API не менялись; TPM, независимое восстановление MFA-ключа, запас памяти VPS и финальная приёмка остаются открытыми.
 ## Desktop resize on DISPLAY2 · 2026-12-11
 
 - Successfully changed the running test window from 1100×780 to 1700×900 on DISPLAY2 using the native Windows window-position/size API. UI Automation tree confirmed the right context column was absent at the narrow width and returned at the wide width; the Arsenal navigation, cards, and named filter remained available.

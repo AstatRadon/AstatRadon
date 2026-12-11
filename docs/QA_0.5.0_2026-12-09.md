@@ -315,3 +315,9 @@ This QA run made no production content, API, database or release-catalog changes
 - GitHub Actions Quality run #210 passed for commit `be2884b3c92bcccded292c8081c8e4e50af8f828`. The static page was published to an immutable root with a verified root-only backup and rollback target; live HTTPS page SHA-256 matches the candidate. Deployment details are in `docs/SITE_DEPLOYMENT.md`.
 - On the live Website, the test account signed in, navigated to Arsenal, and the accessible search filtered the catalog for `DNS`; the account was signed out and the server confirmed session revocation. No account data was changed.
 - VPS memory stayed below the 352 MiB API deployment guard, so this was a one-file static-only update; API restart count remained 0.
+
+## Desktop session storage cleanup · 2026-12-11
+
+- Smoke now exercises the real Windows `SessionVault` using an isolated temporary directory: DPAPI ciphertext does not reveal either token, the active-user session restores successfully, logout removes both the session file and a stale `.tmp`, and a failed atomic replacement removes its temporary file.
+- `dotnet build tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj --no-restore` completed with 0 warnings and 0 errors; `dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj --no-build` passed all checks. `git diff --check` passed.
+- Live guest Desktop visual check confirmed the Arsenal page and `DNS` catalog filtering. The test did not submit a network request or alter account data. Production Website/API/database were not changed.

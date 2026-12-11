@@ -421,6 +421,52 @@ Check(account.Session is null && vault.StoredSession is null && vault.LoadCalls 
     "Startup requires fresh sign-in and clears a legacy saved session");
 Check(account.ProfileCalls == 0, "Startup does not validate a stored refresh token");
 
+if (OperatingSystem.IsWindows())
+{
+    var sessionDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-session-vault-smoke-" + Guid.NewGuid().ToString("N"));
+    var sessionFile = Path.Combine(sessionDirectory, "session.dat");
+    var temporarySessionFile = sessionFile + ".tmp";
+    try
+    {
+        var protectedVault = new SessionVault(sessionDirectory);
+        await protectedVault.SaveAsync(savedSession);
+        var protectedSessionBytes = await File.ReadAllBytesAsync(sessionFile);
+        var protectedText = Encoding.UTF8.GetString(protectedSessionBytes);
+        CryptographicOperations.ZeroMemory(protectedSessionBytes);
+        Check(!protectedText.Contains(savedSession.AccessToken, StringComparison.Ordinal) &&
+              !protectedText.Contains(savedSession.RefreshToken, StringComparison.Ordinal),
+            "Remembered Desktop sessions remain DPAPI-protected on disk");
+        var restoredSession = await protectedVault.LoadAsync();
+        Check(restoredSession == savedSession, "SessionVault can restore a current-user protected session during the active application flow");
+
+        byte[] temporaryPlaintext = JsonSerializer.SerializeToUtf8Bytes(savedSession);
+        byte[] temporaryProtected = ProtectedData.Protect(temporaryPlaintext, null, DataProtectionScope.CurrentUser);
+        try { await File.WriteAllBytesAsync(temporarySessionFile, temporaryProtected); }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(temporaryPlaintext);
+            CryptographicOperations.ZeroMemory(temporaryProtected);
+        }
+        await protectedVault.SaveAsync(null);
+        Check(!File.Exists(sessionFile) && !File.Exists(temporarySessionFile),
+            "Logout clears both the persisted session and any interrupted-write temporary session");
+
+        Directory.CreateDirectory(sessionFile);
+        bool saveFailureObserved = false;
+        try { await protectedVault.SaveAsync(savedSession); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { saveFailureObserved = true; }
+        Check(saveFailureObserved && !File.Exists(temporarySessionFile),
+            "Failed SessionVault writes remove temporary protected session data");
+    }
+    finally
+    {
+        if (Directory.Exists(sessionFile)) Directory.Delete(sessionFile, recursive: true);
+        if (File.Exists(sessionFile)) File.Delete(sessionFile);
+        if (File.Exists(temporarySessionFile)) File.Delete(temporarySessionFile);
+        if (Directory.Exists(sessionDirectory)) Directory.Delete(sessionDirectory, recursive: true);
+    }
+}
+
 var launcherSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Startup.cs"));
 var launcherGatewaySource = await File.ReadAllTextAsync(Path.Combine(
