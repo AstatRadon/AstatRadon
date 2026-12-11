@@ -1215,3 +1215,8 @@ The production publish gate remains closed: the last recorded VPS available memo
 - Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-20261211-forum-refresh-r1-preparation.zip` · 158,952,087 bytes · SHA-256 `F531C131AFB831BF4899F33AB6986A3AE3D788C27FEB04E5A1E57BA4416CE249`.
 - Cross-bundle validation passed: 821 Desktop entries, 12 Website chunks reconstructing the exact Desktop archive, 70 API files, 74 Website files, 8 server NuGet packages, no secrets, and no PDB. The full 34-script Website regression suite also passed after the Forum fix.
 - These are local candidates only. The public download manifest/catalog remains on its previously matched release; do not switch it until the coordinated API release gates pass.
+
+## VPS capacity recheck after static updates · 2026-12-11
+
+- Fingerprint-pinned read-only check after the Support and Forum static deployments: `MemAvailable=198,368 kB` (~193.7 MiB), no swap, 2,058,484 kB free on `/`; API active with `NRestarts=0`.
+- Available RAM remains below the 352 MiB API deployment/restart guard. The refreshed Website/Server candidates are local only; no API restart, API binary/catalog change, or full-release switch was performed.
