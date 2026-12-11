@@ -2,12 +2,13 @@
 
 ## Verification continuation · 2026-12-12
 
-- Confirmed GitHub branch `codex/astatradon-investigations-layout-20261204` matches commit `e44a9b1398fc1144bb4a482596c22c4351088f8b`; GitHub Actions Quality run #320 completed successfully.
+- The RBAC source update is commit `e44a9b1398fc1144bb4a482596c22c4351088f8b`; GitHub Actions Quality run #320 passed. Verification notes are being synchronized separately.
 - Re-ran the complete Website and Control Center regression set locally: 43/43 scripts passed, including Evidence Vault encryption/integrity and release-catalog consistency checks.
 - Public read-only checks returned HTTP 200 for `/`, `/workspace/`, `/status/`, `/control/`, `/health`, `/api/health`, and `/api/releases`. The live Website manifest and API catalog agree on Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
 - Visually inspected the open Desktop windows across both 1920×1080 monitors. Gateway forms were blank; no credentials or account changes were submitted. The Screen Narrator process is present, but spoken output is not independently verified.
-- The latest recorded fingerprint-pinned VPS check found the five specifically approved staging paths already absent. No deletion was needed; unrelated release and data directories remain untouched.
-- No production files or services changed in this verification pass. API deployment/restart remains gated below 352 MiB available RAM. Open acceptance items remain TPM-backed validation, independent MFA-key recovery, spoken Narrator confirmation, broader signed-in/accessibility acceptance, and final release acceptance.
+- Fingerprint-pinned read-only SSH on 2026-12-12 found 863,320 kB total RAM and 185,680 kB available (~181 MiB), 2,101,600,256 bytes free on `/`, API/Nginx/PostgreSQL active, API restart count 0, and API memory current 193,335,296 bytes. The five specifically approved staging paths were absent; no deletion was needed. No production service or data changed. Available RAM remains below the 352 MiB API deployment/restart guard.
+- The live `index.html`, Workspace, Control Center, Status, and Russian localization assets match current Website source. The local paired candidate manifest names a 149,556,936-byte archive (`58e6e50f…`), while the live Website manifest and API catalog still agree on the published 149,011,451-byte archive (`da09570a…`). Keep the candidate unpublished until the paired package/catalog update and release gates are ready.
+- Open acceptance items remain TPM-backed validation, independent MFA-key recovery, spoken Narrator confirmation, broader signed-in/accessibility acceptance, available VPS memory at or above 352 MiB, and final release acceptance.
 
 ## Role-assignment permission boundary · 2026-12-12
 

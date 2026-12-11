@@ -163,10 +163,11 @@
 
 ## Verification continuation · 2026-12-12
 
-- Current branch is synchronized with GitHub at `e44a9b1398fc1144bb4a482596c22c4351088f8b`; GitHub Actions Quality run #320 passed.
+- The RBAC source change is commit `e44a9b1398fc1144bb4a482596c22c4351088f8b`; GitHub Actions Quality run #320 passed.
 - Local Website and Control Center regressions passed 43/43. Public read-only checks returned HTTP 200 for the home page, Workspace, Status, Control Center, both health routes, and the API release catalog. The published Beta 0.5.0 manifest and API catalog agree on the 149,011,451-byte archive and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
 - Three open Desktop windows were visually inspected across the two 1920×1080 monitors; Gateway fields were empty and no credentials were entered. The official live website and its release catalog were not modified.
-- The last fingerprint-pinned VPS inspection recorded that the five specifically approved staging-copy paths were already absent. No server deletion was necessary; unrelated paths were not touched.
+- Fingerprint-pinned read-only SSH on 2026-12-12 found 863,320 kB total RAM and 185,680 kB available (~181 MiB), 2,101,600,256 bytes free on `/`, API/Nginx/PostgreSQL active, API restart count 0, and API memory current 193,335,296 bytes. The five specifically approved staging paths were absent; no server deletion was necessary and unrelated paths were not touched.
+- Live `index.html`, Workspace, Control Center, Status, and Russian localization assets match current Website source. The local candidate download manifest describes a different, 149,556,936-byte package (`58e6e50f…`); the live Website manifest and API catalog remain aligned on the 149,011,451-byte package (`da09570a…`). Keep the candidate unpublished until the paired API catalog/package update is ready.
 - API deployment/restart remains gated until available memory reaches 352 MiB and the remaining acceptance gates are complete. No production service or data changed.
 
 ## Trusted-device revocation · 2026-12-05
