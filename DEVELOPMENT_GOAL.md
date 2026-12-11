@@ -523,3 +523,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - 2026-12-11 01:17 UTC: public availability preflight passed all 13 Website routes, both ready health endpoints, and matching published API/Website Beta 0.5.0 metadata. The fingerprint-pinned VPS sample shows 186,420 kB available (~182 MiB), below the 352 MiB restart/deployment guard; all services are active and API restart count is 0. No production changes were made. See `docs/QA_0.5.0_2026-12-09.md`.
 
 - 2026-12-11 01:31 UTC: repeated public preflight passed; API and Website release metadata still match. Fingerprint-pinned VPS follow-up showed 196,001,792 bytes available (~196 MiB), no swap, 2,424,709,120 bytes free on `/`, and all services active with API restart count 0. Removed inspected, unused project artifacts older than two days from `/tmp` only; preserved the latest staging assets and all release, rollback, backup, log, API, database, and website data. This reclaimed about 45 MiB; available RAM remains below the 352 MiB guard. Targeted review found no unguarded candidate among 43 administrative API routes. Two 1920×1080 displays are present, but UI capture is currently bound to the user's active game, so no visual acceptance was claimed. See `docs/QA_0.5.0_2026-12-09.md`.
+
+## Verification continuation · 2026-12-11 01:37 UTC
+
+- Quality run 188 for the current overhaul commit passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- Two displays are attached. A Desktop resize attempt was interrupted by physical Escape before any changed window dimensions could be confirmed. This is not a passing resize check; Narrator speech and the resize acceptance gate remain open.
+- Targeted Workspace catalog review confirmed that a tool lacking an action handler is marked unavailable and disabled. No source or production change was made.
