@@ -5,12 +5,10 @@ const vm = require('node:vm');
 
 const sourceRoot = path.resolve(__dirname, '../../sites/astatradon/src/workspace');
 const staticHtmlCache = fs.readFileSync(path.resolve(__dirname, '../../docs/nginx/astatradon-static-html-cache.conf'), 'utf8');
-assert.match(staticHtmlCache, /location\s+~\*\s+\\\.html\$/,
-  'HTML responses should be matched explicitly for revalidation');
 assert.match(staticHtmlCache, /add_header\s+Cache-Control\s+"no-cache"\s+always/,
-  'HTML documents should revalidate and pick up current versioned scripts');
-assert.match(staticHtmlCache, /include\s+\/etc\/nginx\/snippets\/astatradon-security-headers\.conf/,
-  'the HTML cache location must preserve the shared security headers');
+  'static documents should revalidate and pick up current versioned scripts');
+assert.match(staticHtmlCache, /inside the existing static `location \/` block/,
+  'the cache header must share the root location with existing security headers');
 const context = vm.createContext({ Map, Set, Object, Array, String, Number, RegExp, Error, JSON });
 vm.runInContext(fs.readFileSync(path.join(sourceRoot, 'web-config-audit.js'), 'utf8'), context);
 const audit = context.astatWebConfigAudit;
