@@ -253,3 +253,9 @@ This QA run made no production content, API, database or release-catalog changes
 - Two 1920×1080 displays are present. The running Desktop window was selected and moved toward the second display; a manual resize attempt was interrupted by the user's physical Escape key. No successful changed dimensions were observed, so the resize acceptance gate remains open. No account credentials were entered and no form was submitted.
 - The in-progress catalog source review found that website tools without an executable handler are downgraded to unavailable and disabled; this matches the existing localization regression. This was a targeted check, not a full acceptance audit.
 - No application source or production content changed in this follow-up. Narrator, confirmed Desktop resize, TPM hardware, independent MFA key recovery, VPS memory threshold, and final acceptance remain open.
+
+## VPS capacity and public-site refresh · 2026-12-11 01:39 UTC
+
+- Fingerprint-pinned read-only SSH found `MemTotal=863320 kB`, `MemAvailable=204872 kB` (~200 MiB), no swap, and 2,424,483,840 bytes free on `/`. API, Nginx, and PostgreSQL are active; API restart count is 0 and API memory current is 150,024,192 bytes. Capacity remains below the 352 MiB API restart/deployment guard; no restart or deployment was attempted.
+- `scripts/Test-PublicSiteRelease.ps1` passed all 13 Website routes, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; health was `ready`, and the Website/API Beta 0.5.0 metadata matched at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- This was a read-only check. No code, public content, release data, account, database, or service was changed.

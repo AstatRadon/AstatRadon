@@ -529,3 +529,8 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Quality run 188 for the current overhaul commit passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
 - Two displays are attached. A Desktop resize attempt was interrupted by physical Escape before any changed window dimensions could be confirmed. This is not a passing resize check; Narrator speech and the resize acceptance gate remain open.
 - Targeted Workspace catalog review confirmed that a tool lacking an action handler is marked unavailable and disabled. No source or production change was made.
+
+## Production availability and memory recheck · 2026-12-11 01:39 UTC
+
+- The read-only public preflight passed all 13 Website routes, both health routes (`ready`), API releases, and the download manifest. Website/API Beta 0.5.0 metadata still agrees on 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- VPS currently has 204,872 kB (~200 MiB) available, no swap, and about 2.26 GiB free on `/`; API/Nginx/PostgreSQL are active and API restart count is 0. The expected memory increase is not reflected yet. API restart/deployment remains gated below 352 MiB.
