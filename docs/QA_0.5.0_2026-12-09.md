@@ -6,7 +6,9 @@
 - `tests/AstatRadon.ServerChecks` passed, including authorization gates on administration routes, role hierarchy/Owner protections, MFA and Device Trust, bounded rate limiting, database-degraded behavior, and support/community fail-closed paths.
 - `tests/AstatRadon.Smoke` passed all Desktop startup, session, role-gating, accessibility, localization, local data, and tool-flow checks.
 - All 34 Website/Control Center Node.js regressions and all 8 Website-tool checks passed.
-- GitHub Actions Quality run #223 passed for `a0620baa886a5d554321aa52b3d69fa3ee4b65df`.
+- `scripts/Test-CommunityApi.ps1` passed against a temporary copy of the stopped QA PostgreSQL database. The integration run exercised 43 administrative routes, anonymous/member/role-based authorization, role delegation, token/session lifecycle, MFA and recovery codes, Device Trust, owner-scoped community/support/profile data, uploads, progression/CTF, and input limits. The temporary PostgreSQL clone was stopped afterward; the source QA database stayed stopped.
+- Read-only public release preflight passed all 17 configured routes, both health checks (`ready`), security headers, and 0.5.0 API catalog/Website manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- GitHub Actions Quality run #223 passed for `a0620baa886a5d554321aa52b3d69fa3ee4b65df`; run #224 passed for documentation commit `89b251104b0ef67fdcb0506b2e0f19df0f118afd`.
 - Desktop sign-in had already been verified with the designated test account; this session was logged out and Gateway sign-in was confirmed on DISPLAY2. No profile, account settings, Academy progress, or platform data were changed.
 - No code, public site, API, database, or release metadata changed during this verification pass. Remaining hardware, independent MFA recovery, VPS capacity, and final acceptance gates remain open.
 

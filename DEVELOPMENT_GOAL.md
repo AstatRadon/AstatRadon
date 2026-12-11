@@ -2,8 +2,9 @@
 ## Current checkpoint · 2026-12-12
 
 - Verification continuation: Release solution build passed with 0 warnings/errors; ServerChecks passed (authorization gates, role hierarchy, MFA/device trust, throttling, bounded resources, and database-degraded behavior); Desktop Smoke passed; all 34 Website/Control Center regressions and all 8 Website-tool checks passed. The first parallel ServerChecks build hit a shared compiler file lock; the sequential rerun passed.
+- Isolated PostgreSQL integration run `scripts/Test-CommunityApi.ps1` passed end-to-end on a temporary copy of the stopped QA database, covering all 43 admin routes, private-account/community permissions, role delegation, session/device-token lifecycle, MFA, profile privacy/uploads, support, Nexus, Forum, Academy/CTF, and input bounds. The temporary server was stopped; the source QA database remains stopped and untouched.
 - On DISPLAY2, the official Desktop session was explicitly signed out after confirming the published Academy CTF evidence; the app returned to Gateway sign-in. No account/profile/content changes were made.
-- GitHub Actions Quality run #223 passed for `a0620baa886a5d554321aa52b3d69fa3ee4b65df`. No source code or production state changed in this verification pass; documentation-only follow-up is pending.
+- GitHub Actions Quality run #224 passed for documentation commit `89b251104b0ef67fdcb0506b2e0f19df0f118afd`; run #223 passed for the preceding published change. No source code or production state changed in this verification pass.
 - Existing release gates remain: spoken Narrator confirmation, TPM hardware validation, independent MFA-key recovery, broader cross-component acceptance, VPS memory at or above the 352 MiB deployment threshold, and final owner acceptance.
 
 ## Previous checkpoint · 2026-12-11
