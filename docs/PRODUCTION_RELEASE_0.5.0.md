@@ -1169,3 +1169,16 @@ The Desktop UI was visually checked on both 1920×1080 displays. The owner-autho
 No production deployment occurred. Live Website/API metadata remains on the previous matched release archive (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). Publishing the new release remains gated; deploying only its download manifest would mismatch the live API catalog.
 
 Open acceptance gates: TPM-ready hardware validation, real Narrator speech validation, independent recovery of the production MFA encryption key, at least 352 MiB available VPS RAM before API deployment/restart, and final owner acceptance.
+
+## Refreshed local release candidate · 2026-12-11
+
+Prepared and cross-verified a refreshed local candidate set after the December 11 source updates. These files are local release preparation only; they have not been published to the public download catalog or deployed to the VPS.
+
+- Desktop: `artifacts/AstatRadon-0.5.0-overhaul-20261211-r2-win-x64.zip`, 149,561,388 bytes, SHA-256 `623AB775868AD34430FC23B8AE0F114063A78733536EAE161AD09E07F8CC23D8`.
+- Website: `artifacts/candidates/AstatRadon-Website-0.5.0-overhaul-20261211-r2-candidate.zip`, 148,875,333 bytes, SHA-256 `1D8747A3F5BD16E7E031A6ADD02348C230EBABDF149E3FCACDF4DB46C143DF8B`.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261211-r2-preparation.zip`, 208,959,338 bytes, SHA-256 `8CB1E9920E338DD332194B650A480B101F9EB0A4AC0F7C6A5060098C5E7C6C61`.
+- API `AstatRadon.Server.dll` SHA-256: `190C5F21521BED9709F2DB96CFE675D3B7D33923D0D59E91D1A81FFE798A4A6C`.
+
+`tests/Test-ReleaseBundle.ps1` passed: the 12 Website chunks reconstruct the exact Desktop archive; the Desktop package has 821 entries and no PDB; the server preparation has 418 API files and 74 Website files, matches the release manifest, and reports `secretsIncluded=false` with no PDB. The packaged launcher `--inspect` exited 0. All 32 Website regressions, `AstatRadon.ServerChecks`, and `AstatRadon.Smoke` passed on this source state.
+
+The production publish gate remains closed: the last recorded VPS available memory is below 352 MiB, and no coordinated API/catalog release has been deployed. Do not update the public download manifest to point at this candidate until API capacity and the remaining acceptance gates above have been verified.
