@@ -77,7 +77,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 ## Open acceptance gates
 
 - Backend role/permission and cross-account ownership checks pass ServerChecks plus the full isolated Community API/PostgreSQL integration suite. Member-role signed-in Desktop and Website UI checks have passed on isolated local fixtures. Production identity/key recovery remains open.
-- Display 2 at 125% scaling and the Gateway keyboard path have been reviewed. Remaining visual/accessibility checks: confirm Narrator speech and obtain a successful Desktop window-resize pass; the latest resize attempt timed out before confirming dimensions.
+- Display 2 at 125% scaling and the Gateway keyboard path have been reviewed. Desktop resize is now verified on DISPLAY2: at 1100×780 the context column is absent, and at 1700×900 it returns. Remaining visual/accessibility check: confirm Narrator speech.
 - Verify TPM-backed device trust on a TPM-equipped Windows machine.
 - Demonstrate independent recovery of the production MFA encryption key, including restore after loss of the original Windows profile.
 - Production API catalog and Website manifest currently agree; refreshed candidate hashes are verified in the local paired bundle. Publish/reconcile the selected candidate only after remaining acceptance gates and owner approval.
@@ -561,7 +561,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Separated Workspace Research Notes from Case Manager local storage, preserving existing cases; added runtime regression and refreshed the Website/API Workspace cache key.
 - All 40 Website/Control Center regressions passed. GitHub Actions Quality run 191 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. Code commit `ddc80fb8c11230d39660aa862b0cdc1f73e368c2` is pushed.
 - Published a static-only Website root with a verified root backup and rollback target. Live hashes match candidates; public routes and health/catalog/manifest checks passed. API/database/account/release metadata were untouched. VPS RAM remains below the 352 MiB API restart/deployment guard.
-- The broad overhaul remains in progress: Narrator speech confirmation, native Desktop resize, TPM-backed runtime, independent MFA recovery, sufficient VPS RAM before API deployment/restart, and final owner acceptance are still open.
+- The broad overhaul remains in progress: Narrator speech confirmation, TPM-backed runtime, independent MFA recovery, sufficient VPS RAM before API deployment/restart, and final owner acceptance remain open. Desktop resize was subsequently verified on DISPLAY2 at 1100×780 and 1700×900.
 
 ## Fresh verification · 2026-12-11 02:05 UTC
 

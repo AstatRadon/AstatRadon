@@ -1720,3 +1720,6 @@ Static Workspace result actions are live. The active root, rollback target, veri
 - Successfully changed the running test window from 1100×780 to 1700×900 on DISPLAY2 using the native Windows window-position/size API. UI Automation tree confirmed the right context column was absent at the narrow width and returned at the wide width; the Arsenal navigation, cards, and named filter remained available.
 - GitHub Actions Quality run #205 passed for commit `1c9c966bba65fef8f952f2329f86f9c810d8ddca`. Desktop Smoke passed 127 checks locally; ServerChecks exited 0.
 - Narrator was stopped after inspection; UI Automation naming is verified, spoken output remains unconfirmed. TPM, independent MFA key recovery, VPS memory guard, and final acceptance remain open.
+## Current gate correction · 2026-12-11
+
+- Earlier dated notes correctly record resize attempts that timed out at that time. A later test on DISPLAY2 successfully resized the live test window to 1100×780 and 1700×900. UI Automation confirmed that the context column hid at the narrow width and returned at the wide width. Desktop resize is therefore closed as a gate; Narrator speech, TPM, independent MFA-key recovery, VPS memory, and final owner acceptance remain open.
