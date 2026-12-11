@@ -736,6 +736,12 @@ Check(mainWindowSource.Contains("AppWindow.Changed += (_, args)", StringComparis
       mainWindowSource.Contains("ui:remember-window-size", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AddWindowSizePreferenceAsync", StringComparison.Ordinal),
     "Desktop window size preference persists debounced DIP dimensions and restores within the active display bounds");
+Check(mainWindowSource.Contains("private ScrollViewer? bodyScrollViewer", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("bodyScrollViewer = new ScrollViewer", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("!string.Equals(lastRenderedPage, page, StringComparison.Ordinal) || lastRenderedGatewayScreen != gatewayScreen", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("bodyScrollViewer?.ChangeView(null, 0, null, true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("lastRenderedGatewayScreen = gatewayScreen", StringComparison.Ordinal),
+    "Desktop resets shared page scrolling on route or Gateway-mode changes, so returning to sign-in starts at the top");
 Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("SetSettingAsync(\"ui:reduced-motion\", enabled.ToString())", StringComparison.Ordinal) &&
       mainWindowSource.Contains("IsChecked = reducedMotion", StringComparison.Ordinal) &&

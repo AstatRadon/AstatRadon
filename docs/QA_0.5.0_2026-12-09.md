@@ -280,3 +280,10 @@ This QA run made no production content, API, database or release-catalog changes
 - Re-ran all 32 Website/Control Center regressions and all 8 Website-tool regressions; every script passed.
 - GitHub Actions Quality run 192 for commit `426a6d193d5e72bbc003c4a1020dd882158a19e6` and run 193 for the current documentation commit both completed successfully.
 - Public read-only preflight and TPM capability result are recorded above. The TPM-backed test remains open because this host has no TPM. No production service, data, release package, or public Website source changed in this local verification.
+
+## Desktop Gateway scroll regression · 2026-12-12
+
+- Fixed the shared content `ScrollViewer` retaining its previous vertical offset when switching between app pages or Gateway sign-in mode. On those transitions, the content now returns to the top; in-page refreshes keep their scroll position.
+- Added a Desktop Smoke source regression for the scroll reset. Full Release solution build passed with 0 warnings and 0 errors; Desktop Smoke passed 124 checks.
+- Visual follow-up is still pending: two displays are available, but War Thunder is currently active and the Desktop window was left untouched. The earlier capture showed the signed-out Gateway page restored below its top; this source fix has not yet been visually confirmed.
+- No Website/API behavior or production release files changed. No production service, account, or data was modified.

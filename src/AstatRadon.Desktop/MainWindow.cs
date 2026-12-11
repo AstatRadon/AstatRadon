@@ -147,6 +147,9 @@ public sealed class MainWindow : Window
     private readonly DeviceTrustVault deviceTrustVault;
     private readonly CommunityApiClient api;
     private readonly StackPanel body = new();
+    private ScrollViewer? bodyScrollViewer;
+    private string? lastRenderedPage;
+    private bool? lastRenderedGatewayScreen;
     private readonly TextBlock status = new() { Text = "Подключение…", Foreground = Brush(UiTokens.TextCaption), Margin = new Thickness(12, 4, 12, 10) };
     private readonly TextBlock toastText;
     private readonly Border toast;
@@ -322,7 +325,7 @@ public sealed class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(accountIdentity, DesktopText.Get("Shell.AccountMenu"));
         headerActions.Children.Add(accountIdentity);
         Grid.SetColumn(headerActions, 1); header.Children.Add(headerActions); Grid.SetRow(header, 0); main.Children.Add(header);
-        var scroller = new ScrollViewer { Content = body, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(scroller, 1); main.Children.Add(scroller);
+        bodyScrollViewer = new ScrollViewer { Content = body, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(bodyScrollViewer, 1); main.Children.Add(bodyScrollViewer);
         Grid.SetColumn(main, 1); Grid.SetRow(main, 0); root.Children.Add(main);
         var context = new StackPanel { Background = Brush(UiTokens.ContextSurface), Padding = new Thickness(14, 22, 12, 12), Spacing = 8 };
         shellContext = context;
@@ -445,6 +448,10 @@ public sealed class MainWindow : Window
             UpdateConstellationAnimation(gatewayScreen);
         }
         App.RecordDiagnosticStage("page:shell-layout-updated");
+        if (!string.Equals(lastRenderedPage, page, StringComparison.Ordinal) || lastRenderedGatewayScreen != gatewayScreen)
+            bodyScrollViewer?.ChangeView(null, 0, null, true);
+        lastRenderedPage = page;
+        lastRenderedGatewayScreen = gatewayScreen;
         body.Children.Clear();
         App.RecordDiagnosticStage("page:body-cleared");
         overviewLoadingPlaceholder = null;
