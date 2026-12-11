@@ -419,3 +419,8 @@ This QA run made no production content, API, database or release-catalog changes
 - Fingerprint-pinned read-only SSH at this check: `MemAvailable=222312 kB` (~217 MiB), `MemTotal=863320 kB`, no swap, root filesystem free `2109218816` bytes; API, Nginx, and PostgreSQL are active; API restart count is 0. The 352 MiB deployment/restart guard remains unmet, so no production deployment or restart was made.
 - GitHub Actions Quality run #233 for commit `7506d024f8bc76f4d0c7e5e6283b174fd12664d1` completed successfully. `git diff --check` passed.
 - No production data, services, Website content, or API release metadata changed. TPM hardware, independent recovery of the production MFA encryption key, full WSL tool-flow review, and final owner acceptance remain open.
+
+## WSL package UI reachability · 2026-12-11
+
+- Follow-up source inspection confirmed that the Desktop builds Arsenal directly in `MainWindow.cs`; that window has no references to imported packages, WSL, distro selection, or the Linux runner. The import/run methods exist only in `ShellViewModel` and are not bound by the current window. Therefore package import and execution are unavailable from the shipped user interface; this is a confirmed completeness gap, not an observed runtime exploit.
+- `LinuxToolRunner` executes imported `.py`/`.sh` code as the selected WSL distro user. Time/output limits do not isolate Windows-mounted files, the network, or distro resources. Any UI exposure must explain that boundary and require a deliberate per-run confirmation before execution. No script was run during this audit.

@@ -2362,3 +2362,7 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Public home, `/health`, `/api/health`, and `/api/releases` returned HTTP 200. GitHub Actions Quality run #233 passed for `7506d024f8bc76f4d0c7e5e6283b174fd12664d1`.
 - Read-only VPS snapshot: 843 MiB total RAM, 217 MiB available, no swap, ~1.96 GiB free disk; API, Nginx, PostgreSQL active, API restart count 0. This remains below the 352 MiB release/restart guard. No deployment, restart, or production mutation was performed.
 - Remaining acceptance gates include TPM-ready hardware, independent MFA key recovery, complete WSL tool-flow/security review, and owner acceptance.
+
+## WSL package UI reachability · 2026-12-11
+
+- Confirmed the WSL import and execution methods are currently not exposed by the code-built Desktop window. The runner executes imported scripts with the selected distro user's permissions; before exposing it, add a clear trust-boundary notice and per-run confirmation. No user-supplied script was executed.
