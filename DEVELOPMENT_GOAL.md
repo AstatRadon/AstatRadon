@@ -2,6 +2,7 @@
 
 ## Verification continuation · 2026-12-12
 
+- Prepared a fresh self-contained Linux x64 API publish from the current RBAC source and a paired Server release archive. The bundle verifier passed: 398 API files, 74 Website files, 9 NuGet packages, 11 license/notice files; manifests match, `secretsIncluded=false`, and no PDB files. Archive `artifacts/AstatRadon-Server-Release-0.5.0-20261212-rbac-assign-r1-preparation.zip`: 208,925,050 bytes, SHA-256 `16079157AD5F696C3AF2DFBF290D60DAACF386365688E47FB870BF822E78B7D2`; API assembly SHA-256 `2FE9A2521A7DCDAFB3D5A04326E66D4D1AA6D6837C79F3238403AC81FE347518`. This is a local preparation package; no production host was contacted or changed.
 - The RBAC source update is commit `e44a9b1398fc1144bb4a482596c22c4351088f8b`; GitHub Actions Quality run #320 passed. Verification notes are being synchronized separately.
 - Re-ran the complete Website and Control Center regression set locally: 43/43 scripts passed, including Evidence Vault encryption/integrity and release-catalog consistency checks.
 - Public read-only checks returned HTTP 200 for `/`, `/workspace/`, `/status/`, `/control/`, `/health`, `/api/health`, and `/api/releases`. The live Website manifest and API catalog agree on Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
