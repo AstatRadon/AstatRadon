@@ -1,4 +1,12 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
+
+## Latest QA continuation · 2026-12-11
+
+- Rebuilt paired Desktop, Website-download, and server-preparation QA artifacts from source `96087e2`; recorded package sizes and SHA-256 values in `docs/PRODUCTION_RELEASE_0.5.0.md`.
+- Release build, ServerChecks, Desktop Smoke, all 35 Website regressions, startup-manifest and notice checks, bundle reconstruction, and the 17-route public read-only preflight passed.
+- On the two available 1920×1080 monitors, verified the packaged Desktop login surface on the primary display and an authenticated sign-in → Overview → Arsenal code-template → sign-out flow on the secondary display. The provided test account is shown as an Admin; no admin operation or account data was changed.
+- No production deployment was made. Current public release metadata remains matched; VPS memory is still below the 352 MiB deployment/restart guard. Spoken Narrator output, TPM readiness, independent MFA-key recovery, broader acceptance, and owner release acceptance remain open.
+
 ## Verification continuation · 2026-12-12
 
 - Fixed the Academy CTF signed-out answer guidance to direct users to Support, where the tab-scoped session token is established. Node regressions `test-ctf-five-tiers.cjs` and `test-xp-history-labels.cjs` passed. Live public JavaScript and HTML hashes matched the published static candidate; a fresh Academy page and signed-out empty-answer submission visibly showed the corrected message. The earlier stale browser view was not representative of the fresh page.
