@@ -2461,3 +2461,10 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - On the available 1920×1080 display, visually checked Login, Registration, and Recovery modes. After the transition settled, all expected fields appeared; UI Automation exposed named Russian email/password/TOTP controls, registration inputs, and recovery email. One transition capture was taken mid-animation and was not treated as a layout defect.
 - Keyboard focus moved from email to password and to the password-visibility control. The TOTP field accepted focus, and Tab moved from TOTP to the Login button. No credentials were entered and no form was submitted.
 - The capture origin remained (0,0), so this pass does not claim a secondary-monitor check. Narrator spoken output remains unverified.
+
+## Public intelligence transport review · 2026-12-11
+
+- Source review found that the NVD, CISA KEV, and Certificate Transparency API clients used the default redirect and cookie behavior, unlike the other public-source clients. They now use a shared handler that disables automatic redirects and cookies, preventing the server from following unexpected upstream redirects.
+- Added a ServerChecks regression for the handler policy. Full Release solution build succeeded with 0 warnings and 0 errors after excluding previously nested `artifacts` output folders from project item discovery; the unqualified first build had failed on recursively copied stale build artifacts, not source compilation.
+- ServerChecks and Desktop Smoke passed; all eight Website tool regression scripts passed. No public Website/API, release catalog, user record, account, or live database was modified. Current VPS memory remains below the documented API restart/deployment guard.
+- The Gateway screen was inspected at 1920×1080 with accessibility names for login, registration, recovery, email, password, TOTP, and submit controls. Capture origin remained (0,0); this pass does not claim that the app was moved to the secondary display. Narrator speech remains unverified.

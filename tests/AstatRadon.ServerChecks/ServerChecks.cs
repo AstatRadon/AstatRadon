@@ -19,6 +19,10 @@ internal static class ServerChecks
     private static async Task Main()
     {
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
+        using (var publicIntelHandler = PublicIntelHttpHandler.CreateHandler())
+            if (publicIntelHandler.AllowAutoRedirect || publicIntelHandler.UseCookies)
+                throw new InvalidOperationException("Public intelligence HTTP handler must reject redirects and cookies.");
+        Console.WriteLine("PASS public intelligence HTTP handler rejects redirects and cookies");
         if (TotpService.ToBase32(vectorSecret) != "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" ||
             TotpService.CodeFor(vectorSecret, 1) != "287082" ||
             TotpService.FindMatchingStep(vectorSecret, "287082", DateTimeOffset.FromUnixTimeSeconds(59)) != 1 ||

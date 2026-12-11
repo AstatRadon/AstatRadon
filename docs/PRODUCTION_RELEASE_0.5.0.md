@@ -1259,6 +1259,13 @@ The production publish gate remains closed: the last recorded VPS available memo
 - All 35 Website regression scripts passed, and the Website/Server preparation archive cross-bundle verifier passed. These checks used local/in-process or isolated data.
 - No production service, release catalog, user record, account, or live database was modified. Remaining external gates are TPM-ready hardware, a configured WSL distribution, independent production MFA-key recovery, VPS availability of at least 352 MiB before API restart/deployment, and final owner acceptance.
 
+## Public intelligence transport review · 2026-12-11
+
+- Hardened the NVD, CISA KEV, and Certificate Transparency HTTP clients to disable automatic redirects and cookies, matching the redirect-safe policy used by the other public-source clients. Added a ServerChecks regression for this configuration.
+- Release solution build passed with 0 warnings and 0 errors using an item exclusion for stale nested `artifacts` directories; ServerChecks, Desktop Smoke, and all eight Website tool regressions passed. The first unqualified build encountered recursively copied stale artifacts and did not indicate a source error.
+- This is a local/source branch update only. No Website/API production files, release metadata, live database, or account data changed. API restart/deployment remains gated until VPS memory reaches at least 352 MiB; public Beta package metadata remains unchanged.
+- Gateway visual/accessibility inspection on the available display found the expected sign-in controls and labels at 1920×1080. The capture origin was (0,0); secondary-display placement and spoken Narrator output were not verified in this pass.
+
 ## VPS staging cleanup · 2026-12-11
 
 - Under the owner's request to remove unnecessary VPS files, inspected the active targets and API staging tree. `/opt/astatradon/current` resolves to `api-0.5.0-cve-count-robustness-20261209r1`; systemd uses `/opt/astatradon/current`. The two stale `api-cve-latest-20261209r1/r2` staging directories were not symlinks, were outside the active path, and their API payloads matched the corresponding immutable release directories byte-for-byte.
