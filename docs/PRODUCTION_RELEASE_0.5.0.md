@@ -1265,3 +1265,5 @@ The production publish gate remains closed: the last recorded VPS available memo
 - Removed only those two duplicate staging directories. Both immutable release directories, all rollback backups, the current API, website roots, PostgreSQL, and user data were retained. This freed 48,331,840 bytes (~46.1 MiB); `/opt/astatradon/staging` is now empty apart from its directory entry.
 - Post-cleanup read-only check: API, Nginx and PostgreSQL active; API restart count 0; current target unchanged; `/` has 2,155,388,928 bytes free. Available memory is 221,404 kB (~216 MiB), with no swap, still below the 352 MiB API deployment/restart guard. The cleanup did not upgrade RAM or make an API restart safe.
 - No production code, release catalog, database, or account data changed. Full API deployment remains gated.
+
+- Post-cleanup public read-only preflight passed all 13 site routes, `/health` and `/api/health` at `ready`, and API/catalog manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). GitHub Actions Quality run 264 passed for commit `10d644bab1d435e381fb67256c3e5b7481346bbb`.
