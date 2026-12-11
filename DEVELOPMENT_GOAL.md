@@ -3,6 +3,7 @@
 
 - Fixed the Academy CTF signed-out answer guidance to direct users to Support, where the tab-scoped session token is established. Node regressions `test-ctf-five-tiers.cjs` and `test-xp-history-labels.cjs` passed. Live public JavaScript and HTML hashes matched the published static candidate; a fresh Academy page and signed-out empty-answer submission visibly showed the corrected message. The earlier stale browser view was not representative of the fresh page.
 - Static site deployment is recorded in `docs/SITE_DEPLOYMENT.md`, with immutable root, rollback target, and backup. Public preflight passed and the published release archive/catalog stayed unchanged; API/database were not restarted.
+- GitHub Actions Quality run #291 passed for commit `72572aa69db49a1f6804a1bc592bb7cf4e096fdc` (Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions). Fresh fingerprint-pinned read-only VPS check after the planned 10th-day RAM change: `MemTotal=863,320 kB`, `MemAvailable=197,456 kB` (~193 MiB), no swap, 2,105,270,272 bytes free on `/`; API/Nginx/PostgreSQL active, API restart count 0. Host memory still does not reflect the planned 5 GiB increase and remains below the 352 MiB deployment/restart guard; no service or data changes were made.
 
 ## Verification continuation · 2026-12-11 19:39 UTC
 
