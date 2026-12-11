@@ -1,4 +1,11 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
+## Verification continuation · 2026-12-11 19:39 UTC
+
+- On the 24-inch secondary monitor, signed into the official Desktop app with the owner-provided test account, confirmed the Overview session, filtered Arsenal for `DNS`, and completed a local lookup of `example.com` (two IPv4 answers). Opened Academy and Forum; Forum showed no topics. Opened and cancelled the Support request form without submitting. Signed out and confirmed return to Gateway. No account content, course progress, support tickets, MFA, or device-trust settings were changed.
+- Public read-only checks: `/health` and `/api/health` reported `ready`; `/status/health` returned successfully.
+- Fresh fingerprint-pinned, read-only SSH sample: `MemAvailable=196,732 kB` (~192 MiB), no swap, 2,114,256,896 bytes free on `/`; API, Nginx, and PostgreSQL are active; API restart count is 0 and current memory is 183,533,568 bytes. This remains below the 352 MiB deployment/restart guard; no production restart or deployment was attempted.
+- Windows currently reports `TpmPresent=False` and `TpmReady=False`. The MFA key backup is DPAPI-bound to the current Windows profile; loss-independent restore is not yet verified. Narrator process presence does not verify spoken output. These acceptance gates remain open.
+
 ## Current checkpoint · 2026-12-12
 
 - Verification continuation: Release solution build passed with 0 warnings/errors; ServerChecks passed (authorization gates, role hierarchy, MFA/device trust, throttling, bounded resources, and database-degraded behavior); Desktop Smoke passed; all 34 Website/Control Center regressions and all 8 Website-tool checks passed. The first parallel ServerChecks build hit a shared compiler file lock; the sequential rerun passed.
