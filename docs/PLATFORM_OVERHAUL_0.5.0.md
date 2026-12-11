@@ -2390,3 +2390,10 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - `AstatRadon.ServerChecks` passed all 51 checks. `AstatRadon.Smoke` passed all 134 checks, including authentication/session handling, Device Trust fallback behavior, role/capability gates, accessible labels, resize behavior, WSL package consent/path safety, local backup preservation, and encrypted Evidence Vault checks.
 - All 35 Website regression scripts passed, and the Website/Server preparation archive cross-bundle verifier passed. These checks used local/in-process or isolated data.
 - No production service, release catalog, user record, account, or live database was modified. Remaining external gates are TPM-ready hardware, a configured WSL distribution, independent production MFA-key recovery, VPS availability of at least 352 MiB before API restart/deployment, and final owner acceptance.
+
+## VPS staging cleanup · 2026-12-11
+
+- Under the owner's request to remove unnecessary VPS files, inspected the active targets and API staging tree. `/opt/astatradon/current` resolves to `api-0.5.0-cve-count-robustness-20261209r1`; systemd uses `/opt/astatradon/current`. The two stale `api-cve-latest-20261209r1/r2` staging directories were not symlinks, were outside the active path, and their API payloads matched the corresponding immutable release directories byte-for-byte.
+- Removed only those two duplicate staging directories. Both immutable release directories, all rollback backups, the current API, website roots, PostgreSQL, and user data were retained. This freed 48,331,840 bytes (~46.1 MiB); `/opt/astatradon/staging` is now empty apart from its directory entry.
+- Post-cleanup read-only check: API, Nginx and PostgreSQL active; API restart count 0; current target unchanged; `/` has 2,155,388,928 bytes free. Available memory is 221,404 kB (~216 MiB), with no swap, still below the 352 MiB API deployment/restart guard. The cleanup did not upgrade RAM or make an API restart safe.
+- No production code, release catalog, database, or account data changed. Full API deployment remains gated.
