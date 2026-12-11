@@ -1206,3 +1206,12 @@ The production publish gate remains closed: the last recorded VPS available memo
 - Published only `/forum/index.html` and `/forum/forum.js` into `/srv/astatradon/releases/site-20261211-forum-refresh-r1/root`. Root-only backup: `/srv/astatradon/backups/site-20261211-forum-refresh-r1`; rollback link `/srv/astatradon/current.rollback` points to the prior Support-refresh site root.
 - `nginx -t` passed before switching. Live `/forum/` returns HTTP 200 and references cache key `20261211-forum-refresh-r1`; live JavaScript SHA-256 matches source `A3E219DCF446CB63735C16213DE61693BCFA138A25B97E5EF68675E45122FC6B`. API health remains HTTP 200/ready, API root unchanged, and `NRestarts=0`. No API, database, account data, release catalog, or Desktop package changed.
 - Coordinated Desktop/API 0.5.0 publication remains gated on the open release acceptance checks.
+
+## Refreshed 0.5.0 candidate after Support and Forum updates · 2026-12-11
+
+- Rebuilt the Website candidate from the current source, including the concurrent rotating-token fixes in Support and Forum. Rebuilt the server preparation package from the matched 0.5.0 API candidate and refreshed Website files.
+- Desktop remains `artifacts/AstatRadon-0.5.0-overhaul-20261211-r2-win-x64.zip` · 149,561,388 bytes · SHA-256 `623AB775868AD34430FC23B8AE0F114063A78733536EAE161AD09E07F8CC23D8`.
+- Website: `artifacts/candidates/AstatRadon-Website-0.5.0-20261211-forum-refresh-r1-candidate.zip` · 148,875,647 bytes · SHA-256 `CB955089D6022F421827B95DEDAA3DF204EE3380DC8C9AAE5D8F3203AA56133B`.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-20261211-forum-refresh-r1-preparation.zip` · 158,952,087 bytes · SHA-256 `F531C131AFB831BF4899F33AB6986A3AE3D788C27FEB04E5A1E57BA4416CE249`.
+- Cross-bundle validation passed: 821 Desktop entries, 12 Website chunks reconstructing the exact Desktop archive, 70 API files, 74 Website files, 8 server NuGet packages, no secrets, and no PDB. The full 34-script Website regression suite also passed after the Forum fix.
+- These are local candidates only. The public download manifest/catalog remains on its previously matched release; do not switch it until the coordinated API release gates pass.
