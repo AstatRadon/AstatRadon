@@ -71,6 +71,8 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 ## Current checkpoint
 
+- 2026-12-11 00:44 UTC public read-only recheck: `/`, `/workspace/`, `/health`, `/api/health`, and `/status/` returned HTTP 200; both health routes were `ready` on build `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`. HSTS/CSP/nosniff/no-referrer were present on homepage, Workspace, and Status. This is not a VPS memory check and does not close deployment gates.
+
 - 2026-12-11 local Website Member UI acceptance: signed into the isolated HTTPS Website/API using a synthetic Member fixture in a cloned, loopback-only PostgreSQL database. Profile showed the Member role and hid email; navigation exposed only Member sections, and Arsenal showed no administrative controls. Logout reported server-session revocation. Test API and PostgreSQL are stopped; the isolated clone is retained for follow-up. No production account, data, or service was touched. Evidence is recorded in `docs/QA_0.5.0_2026-12-09.md` and the platform-overhaul/release logs.
 
 - 2026-12-09 Nexus brand website update is live at `/srv/astatradon/releases/site-20261209-nexus-brand-r1/root`; rollback is `/srv/astatradon/current.rollback-nexus-brand-20261209r1`. The 18-asset static patch and unchanged r10e release manifest were hash-verified; Nginx syntax and public `/`, `/workspace/`, `/control/`, localization, and `/health` checks passed. No API/database/package change or service restart occurred. Production evidence is in `docs/PLATFORM_OVERHAUL_0.5.0.md`; commit `6df3aca` is pushed. Browser visual review was stopped by Escape and remains open.

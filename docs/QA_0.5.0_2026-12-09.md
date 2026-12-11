@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 QA — 2026-12-09
 
+## Public availability recheck · 2026-12-11 00:44 UTC
+
+- Read-only HTTPS checks returned HTTP 200 for `/`, `/workspace/`, `/health`, `/api/health`, and `/status/`. Both health routes reported `ready` with the same API build hash `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`.
+- The homepage, Workspace, and Status responses included HSTS, CSP, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
+- No credentials were submitted and no production services, account data, configuration, or release metadata were changed. This confirms availability at the check time only; VPS memory capacity was not measured.
+
 ## Website Member UI acceptance · 2026-12-11
 
 - Used an isolated local HTTPS Release API with a cloned PostgreSQL data directory under `A:\AstatRadon-Website-QA`; `/health` returned HTTP 200 (`ready`) and `/workspace/` loaded.
