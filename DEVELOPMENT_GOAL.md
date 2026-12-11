@@ -534,3 +534,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 - The read-only public preflight passed all 13 Website routes, both health routes (`ready`), API releases, and the download manifest. Website/API Beta 0.5.0 metadata still agrees on 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - VPS currently has 204,872 kB (~200 MiB) available, no swap, and about 2.26 GiB free on `/`; API/Nginx/PostgreSQL are active and API restart count is 0. The expected memory increase is not reflected yet. API restart/deployment remains gated below 352 MiB.
+
+## Progress update · 2026-12-11
+
+- Separated Workspace Research Notes from Case Manager local storage, preserving existing cases; added runtime regression and refreshed the Website/API Workspace cache key.
+- All 40 Website/Control Center regressions passed. GitHub Actions Quality run 191 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. Code commit `ddc80fb8c11230d39660aa862b0cdc1f73e368c2` is pushed.
+- Published a static-only Website root with a verified root backup and rollback target. Live hashes match candidates; public routes and health/catalog/manifest checks passed. API/database/account/release metadata were untouched. VPS RAM remains below the 352 MiB API restart/deployment guard.
+- The broad overhaul remains in progress: Narrator speech confirmation, native Desktop resize, TPM-backed runtime, independent MFA recovery, sufficient VPS RAM before API deployment/restart, and final owner acceptance are still open.

@@ -259,3 +259,10 @@ This QA run made no production content, API, database or release-catalog changes
 - Fingerprint-pinned read-only SSH found `MemTotal=863320 kB`, `MemAvailable=204872 kB` (~200 MiB), no swap, and 2,424,483,840 bytes free on `/`. API, Nginx, and PostgreSQL are active; API restart count is 0 and API memory current is 150,024,192 bytes. Capacity remains below the 352 MiB API restart/deployment guard; no restart or deployment was attempted.
 - `scripts/Test-PublicSiteRelease.ps1` passed all 13 Website routes, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; health was `ready`, and the Website/API Beta 0.5.0 metadata matched at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - This was a read-only check. No code, public content, release data, account, database, or service was changed.
+
+## Workspace case and research-note storage separation · 2026-12-11
+
+- Runtime regression confirmed the Workspace Research Notes save handler uses its dedicated localStorage key and leaves existing Case Manager data intact. Website and API-served source copies match.
+- All 40 Website/Control Center regression scripts passed. GitHub Actions Quality run 191 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- Static-only Website publication completed with verified candidate/live hashes, rollback link, and root-only backup. Public preflight passed; health was `ready`; Website/API release metadata remained matched. API restart count was unchanged; no API, database, account, or release-catalog mutation occurred.
+- VPS available memory was about 199 MiB, below the 352 MiB API restart/deployment guard. Narrator, confirmed Desktop resize, TPM hardware, independent MFA key recovery, and owner acceptance remain open.
