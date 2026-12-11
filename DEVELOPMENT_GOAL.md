@@ -4,6 +4,7 @@
 
 - Rebuilt paired Desktop, Website-download, and server-preparation QA artifacts from source `96087e2`; recorded package sizes and SHA-256 values in `docs/PRODUCTION_RELEASE_0.5.0.md`.
 - Release build, ServerChecks, Desktop Smoke, all 35 Website regressions, startup-manifest and notice checks, bundle reconstruction, and the 17-route public read-only preflight passed.
+- GitHub Actions Quality run #298 passed after the QA checkpoint documentation commit.
 - On the two available 1920×1080 monitors, verified the packaged Desktop login surface on the primary display and an authenticated sign-in → Overview → Arsenal code-template → sign-out flow on the secondary display. The provided test account is shown as an Admin; no admin operation or account data was changed.
 - No production deployment was made. Current public release metadata remains matched; VPS memory is still below the 352 MiB deployment/restart guard. Spoken Narrator output, TPM readiness, independent MFA-key recovery, broader acceptance, and owner release acceptance remain open.
 
