@@ -1,10 +1,26 @@
 const $=s=>document.querySelector(s), authSection=$('#auth'), workspace=$('#workspace'), notice=$('#notice');
-let access=sessionStorage.getItem('astat-access')||'',refresh=sessionStorage.getItem('astat-refresh')||'',currentUser=null;
+let access=sessionStorage.getItem('astat-access')||'',refresh=sessionStorage.getItem('astat-refresh')||'',currentUser=null,refreshInFlight=null;
 function message(text,error=false){notice.textContent=text;notice.className=error?'error':'muted'}
-async function api(path,options={}){
+async function renewSession(){
+  if(refreshInFlight)return refreshInFlight;
+  const token=refresh;if(!token)return false;
+  refreshInFlight=(async()=>{try{
+    const renewed=await fetch('/auth/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),cache:'no-store'});
+    if(!renewed.ok)return false;
+    const data=await renewed.json();
+    if(refresh!==token||typeof data.accessToken!=='string'||!data.accessToken||typeof data.refreshToken!=='string'||!data.refreshToken)return false;
+    access=data.accessToken;refresh=data.refreshToken;sessionStorage.setItem('astat-access',access);sessionStorage.setItem('astat-refresh',refresh);return true;
+  }catch{return false}finally{refreshInFlight=null}})();
+  return refreshInFlight;
+}
+async function authorizedFetch(path,options={}){
   const send=token=>fetch(path,{...options,headers:{...(options.headers||{}),...(token?{Authorization:'Bearer '+token}:{}),...(options.body?{'Content-Type':'application/json'}:{})}});
-  let response=await send(access);
-  if(response.status===401&&refresh){const renewed=await fetch('/auth/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:refresh})});if(renewed.ok){const data=await renewed.json();access=data.accessToken;refresh=data.refreshToken;sessionStorage.setItem('astat-access',access);sessionStorage.setItem('astat-refresh',refresh);response=await send(access)}}
+  const used=access;let response=await send(used);
+  if(response.status===401&&refresh){const renewed=access===used?await renewSession():true;if(renewed&&access)response=await send(access);if(response.status===401)clearSession()}
+  return response;
+}
+async function api(path,options={}){
+  const response=await authorizedFetch(path,options);
   if(!response.ok){const messages={400:'Проверьте введённые данные.',408:'Сервер не получил ответ вовремя (HTTP 408). Повторите позже.',500:'На сервере произошла ошибка (HTTP 500). Попробуйте позже.',502:'Шлюз API временно недоступен (HTTP 502). Попробуйте позже.',503:'API временно недоступен (HTTP 503). Попробуйте позже.',504:'API не ответил вовремя (HTTP 504). Попробуйте позже.'};let detail=messages[response.status]||'Запрос не выполнен ('+response.status+').';if(!messages[response.status])try{const data=await response.json();if(data.message)detail=data.message}catch{}throw Error(detail)}
   return response.status===204?null:response.json();
 }
@@ -14,7 +30,7 @@ $('#login').addEventListener('submit',async e=>{e.preventDefault();const button=
 $('#logout').onclick=async()=>{try{if(refresh)await fetch('/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:refresh})})}finally{clearSession();$('#thread').hidden=true;message('Вы вышли из аккаунта')}};
 $('#create').addEventListener('submit',async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{await api('/support/tickets',{method:'POST',body:JSON.stringify({category:$('#category').value,subject:$('#subject').value,body:$('#body').value,priority:$('#priority').value})});$('#subject').value='';$('#body').value='';message('Обращение создано.');await loadTickets()}catch(error){message(error.message,true)}finally{button.disabled=false}});
 async function loadTickets(){const list=$('#tickets');list.replaceChildren();let notices=$('#notifications');if(!notices){notices=document.createElement('section');notices.id='notifications';notices.className='ticketList';list.before(notices)}notices.replaceChildren();try{const tickets=await api('/support/tickets');let notifications=[];try{notifications=await api('/account/notifications')}catch{}for(const item of notifications){const card=document.createElement('article'),summary=document.createElement('p'),time=document.createElement('small'),open=document.createElement('button');card.className='ticket';summary.textContent='#'+item.ticketId+' · '+item.subject+' — '+item.summary;time.textContent=new Date(item.createdAt).toLocaleString();open.className='secondary';open.textContent='Открыть обращение';open.onclick=async()=>{try{await api('/account/notifications/'+item.id+'/read',{method:'PUT'});const ticket=tickets.find(x=>x.id===item.ticketId);if(ticket)await openTicket(ticket);await loadTickets()}catch(error){message(error.message,true)}};card.append(summary,time,open);notices.append(card)}if(!notifications.length)notices.hidden=true;else notices.hidden=false;for(const ticket of tickets){const card=document.createElement('button');card.className='ticket';const title=document.createElement('strong'),meta=document.createElement('span');title.textContent='#'+ticket.id+' · '+ticket.subject;meta.textContent=ticket.status+' · '+ticket.priority+' · '+ticket.messages+' сообщений · '+new Date(ticket.updatedAt).toLocaleString();card.append(title,meta);card.onclick=()=>openTicket(ticket);list.append(card)}if(!tickets.length)list.textContent='Обращений пока нет.'}catch(error){message(error.message,true)}}
-async function downloadAttachment(ticketId,item){try{let response=await fetch('/support/tickets/'+ticketId+'/attachments/'+item.attachmentId,{headers:{Authorization:'Bearer '+access}});if(response.status===401&&refresh){const renewed=await fetch('/auth/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:refresh})});if(renewed.ok){const data=await renewed.json();access=data.accessToken;refresh=data.refreshToken;sessionStorage.setItem('astat-access',access);sessionStorage.setItem('astat-refresh',refresh);response=await fetch('/support/tickets/'+ticketId+'/attachments/'+item.attachmentId,{headers:{Authorization:'Bearer '+access}})}}if(!response.ok)throw Error('Не удалось скачать вложение ('+response.status+').');const url=URL.createObjectURL(await response.blob()),anchor=document.createElement('a');anchor.href=url;anchor.download=item.attachmentName||'attachment.txt';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(error){message(error.message,true)}}
+async function downloadAttachment(ticketId,item){try{const response=await authorizedFetch('/support/tickets/'+ticketId+'/attachments/'+item.attachmentId);if(!response.ok)throw Error('Не удалось скачать вложение ('+response.status+').');const url=URL.createObjectURL(await response.blob()),anchor=document.createElement('a');anchor.href=url;anchor.download=item.attachmentName||'attachment.txt';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(error){message(error.message,true)}}
 async function openTicket(ticket){
   const section=$('#thread');section.replaceChildren();section.hidden=false;
   const title=document.createElement('h2');title.textContent='#'+ticket.id+' · '+ticket.subject+' · '+ticket.status;section.append(title);
