@@ -2401,3 +2401,12 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Post-cleanup public read-only preflight passed all 13 site routes, `/health` and `/api/health` at `ready`, and API/catalog manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). GitHub Actions Quality run 264 passed for commit `10d644bab1d435e381fb67256c3e5b7481346bbb`.
 
 - GitHub Actions Quality run 265 passed all stages (Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions) for post-cleanup public preflight commit `a8d96814845557670525298c57e94396898d23c7`.
+
+## Extended local and live QA · 2026-12-11
+
+- Rebuilt the full solution in Release: 0 warnings, 0 errors. `AstatRadon.ServerChecks` and `AstatRadon.Smoke` completed successfully; all 35 Website regression scripts passed (38 PASS assertions).
+- Startup-manifest, third-party notices, and Desktop/Website/Server archive verification passed. The verifier confirmed 821 Desktop entries, matching server payload hashes (70 API and 74 Website files), dependency notices, and no PDB or included secrets.
+- Read-only production-site preflight passed all 17 configured routes, both health endpoints at `ready`, and agreement between the Beta 0.5.0 API catalog and Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Browser QA on the public Workspace authenticated with the owner-provided test account, opened the profile, and ran the local JSON Formatter against a harmless sample. Logout reported that the server session was revoked. No profile/account content was changed; the tab was returned to Support.
+- The native Arsenal test window and catalog search were checked through UI Automation and a visible app capture on a 1920×1080 display. This turn did not verify the physical display identifier, so no specific monitor is claimed.
+- The isolated PostgreSQL integration scripts could not be rerun because this checkout has no `.tools/services` test cluster. Earlier isolated-PostgreSQL evidence remains in the audit log. TPM runtime, independent MFA key recovery, WSL execution, full screen-reader speech, and release gates remain open.
