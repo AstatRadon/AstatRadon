@@ -2507,3 +2507,8 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Fingerprint-pinned read-only SSH check used the owner-provided PuTTY key and previously confirmed host fingerprint. The VPS reports 863,320 KiB total RAM and 205,588 KiB available (~200.8 MiB), still below the 352 MiB deployment/restart minimum. Root has 2,114,867,200 bytes free.
 - API, Nginx, and PostgreSQL are active; API restart count remains 0. The expected memory increase is not reflected in the current VPS metrics, so no API restart/deployment or production change was attempted.
 - GitHub Actions Quality run #282 passed for the preceding build-system commit. The two-display QA note is on the development branch; its documentation-only commit has no associated workflow run.
+
+## TPM hardware availability · 2026-12-11
+
+- Read-only Windows TPM status reports `TpmPresent=False` and no TPM provider data. This computer cannot perform the required TPM-backed runtime test. Software fallback behavior remains covered by Desktop Smoke; hardware-bound validation requires a TPM-ready Windows device.
+- No device credential, account setting, or production state was created or changed.
