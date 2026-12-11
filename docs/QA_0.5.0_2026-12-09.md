@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 QA — 2026-12-09
 
+## Website Member UI acceptance · 2026-12-11
+
+- Used an isolated local HTTPS Release API with a cloned PostgreSQL data directory under `A:\AstatRadon-Website-QA`; `/health` returned HTTP 200 (`ready`) and `/workspace/` loaded.
+- Signed in with a synthetic Member fixture. The page showed the Member role and Member navigation only; the profile did not expose email, and Arsenal exposed no administrative controls. API-only or unavailable integrations were not run.
+- Signed out through the UI and observed confirmation that the server session was revoked. Stopped the local API and PostgreSQL service. The clone remains stopped for follow-up; production services/data were untouched.
+- This closes the authenticated Website Member UI/ownership review. Narrator, resize, TPM, independent MFA key recovery, VPS capacity, and final owner acceptance remain open.
+
 ## Automated checks
 
 - `dotnet build AstatRadon.sln -c Release --no-restore` — passed with 0 warnings and 0 errors.

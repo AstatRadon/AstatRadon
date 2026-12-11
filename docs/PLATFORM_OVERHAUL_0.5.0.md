@@ -2282,3 +2282,10 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Corrected the stale Member-role checklist: a disposable Member fixture already passed signed-in Desktop navigation on an isolated loopback API/PostgreSQL copy on 2026-12-10; cleanup and sign-out were confirmed. Evidence is in `docs/QA_0.5.0_2026-12-09.md`.
 - Remaining gates are Narrator speech confirmation, a verified window-resize pass (the latest screen-control attempt timed out), TPM-backed runtime on a TPM-ready Windows host, independent production MFA-key recovery, VPS availability of at least 352 MiB before API deployment/restart, and final owner acceptance.
 - No application source or production data changed in this documentation reconciliation. The current Nexus mobile fix is already live; no new static Website deployment was needed.
+
+## Website Member UI acceptance · 2026-12-11
+
+- Launched the Release API on `https://localhost:17056` against a cloned, isolated PostgreSQL data directory under `A:\AstatRadon-Website-QA`; `/health` returned HTTP 200 with `ready`, and `/workspace/` loaded successfully.
+- Signed in with a synthetic Member fixture. The workspace displayed the `Member` role, only Member navigation, and no administrative controls. The profile did not expose the account email. Arsenal displayed the available local/public tools while API-only and unavailable tools remained correctly gated.
+- Signed out through the UI; it reported that the server session had been revoked. Stopped the local API and cloned PostgreSQL service afterward. The QA clone is retained but stopped; no production account, service, or data was used or changed.
+- This closes the authenticated Website Member ownership/UI gate. Remaining acceptance gates are Narrator speech, verified Desktop window resizing, TPM-backed runtime, independent recovery of the production MFA encryption key, the 352 MiB VPS capacity threshold before any API restart/deployment, and final owner acceptance. No Website source changed, so the already published site remains current.

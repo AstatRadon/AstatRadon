@@ -1133,6 +1133,12 @@ Implemented explicit copy/export and opt-in local saving for tool results in the
 - The updated static Nexus mobile fix is already live with rollback and root-only backup evidence above. No API/package/catalog/database/account change or API restart was part of this CI rerun.
 - Full 0.5.0 acceptance remains gated by Narrator speech confirmation, a verified window-resize pass, TPM-ready hardware, independent production MFA-key recovery, at least 352 MiB VPS available RAM before API deployment/restart, and final owner acceptance.
 
+## Website Member UI acceptance · 2026-12-11
+
+- Verified the signed-in Website against a local Release API and a cloned loopback-only PostgreSQL database. `/health` returned `ready`; `/workspace/` loaded over HTTPS.
+- A synthetic Member account saw the Member role, Member navigation and Arsenal tools; no admin controls appeared, and the profile did not expose email. UI sign-out reported that the server session was revoked. The local API and cloned database were stopped; the clone was retained for follow-up.
+- Production Website, API, database, accounts, and release catalog were not changed. The live Website already contains the current source, so no static deployment was needed. Remaining full-release gates are Narrator, Desktop resize, TPM, independent production MFA-key recovery, VPS memory, and owner acceptance.
+
 ## Arsenal error-handling candidate · 2026-12-10
 
 Desktop 0.5.0 candidate `artifacts/AstatRadon-0.5.0-tool-errors-20261210r1.zip` (SHA-256 `d630a5e27308abb1971111701cce09ff685724b7dbd0ef2f4d9c592bbc58e0e5`) includes stale-result clearing and safe Russian tool-error messages. Paired Website candidate SHA-256: `21AEFAACDBCC72DE9EF5FAEB4D395E2909935D775EECFA2EAC9D54BAF1167637`. Server preparation SHA-256: `BBE6C33AE0113748DE773654DE732D17BC8FB677B971BE83555C37644D9BE683`; its verifier confirmed matching manifests, 821 Desktop entries, 398 API files, 74 Website files, and no secrets/PDBs. Desktop Smoke, Release build, and fresh Windows UI checks passed. This remains unpublished; no production state changed.

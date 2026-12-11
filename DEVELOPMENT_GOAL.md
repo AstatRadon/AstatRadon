@@ -55,7 +55,7 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 ## Open acceptance gates
 
-- Backend role/permission and cross-account ownership checks pass ServerChecks plus the full isolated Community API/PostgreSQL integration suite. Member-role signed-in Desktop UI was verified on an isolated local fixture; authenticated Website ownership review remains open.
+- Backend role/permission and cross-account ownership checks pass ServerChecks plus the full isolated Community API/PostgreSQL integration suite. Member-role signed-in Desktop and Website UI checks have passed on isolated local fixtures. Production identity/key recovery remains open.
 - Display 2 at 125% scaling and the Gateway keyboard path have been reviewed. Remaining visual/accessibility checks: confirm Narrator speech and obtain a successful Desktop window-resize pass; the latest resize attempt timed out before confirming dimensions.
 - Verify TPM-backed device trust on a TPM-equipped Windows machine.
 - Demonstrate independent recovery of the production MFA encryption key, including restore after loss of the original Windows profile.
@@ -70,6 +70,8 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 3. Resume screen-based acceptance on the specified display when it is available, then close external hardware and production gates as infrastructure permits.
 
 ## Current checkpoint
+
+- 2026-12-11 local Website Member UI acceptance: signed into the isolated HTTPS Website/API using a synthetic Member fixture in a cloned, loopback-only PostgreSQL database. Profile showed the Member role and hid email; navigation exposed only Member sections, and Arsenal showed no administrative controls. Logout reported server-session revocation. Test API and PostgreSQL are stopped; the isolated clone is retained for follow-up. No production account, data, or service was touched. Evidence is recorded in `docs/QA_0.5.0_2026-12-09.md` and the platform-overhaul/release logs.
 
 - 2026-12-09 Nexus brand website update is live at `/srv/astatradon/releases/site-20261209-nexus-brand-r1/root`; rollback is `/srv/astatradon/current.rollback-nexus-brand-20261209r1`. The 18-asset static patch and unchanged r10e release manifest were hash-verified; Nginx syntax and public `/`, `/workspace/`, `/control/`, localization, and `/health` checks passed. No API/database/package change or service restart occurred. Production evidence is in `docs/PLATFORM_OVERHAUL_0.5.0.md`; commit `6df3aca` is pushed. Browser visual review was stopped by Escape and remains open.
 - External acceptance remains open: TPM-equipped hardware is unavailable here; independent MFA-key recovery outside this Windows profile has not been demonstrated; signed-in non-admin/accessibility/DPI visual review and final paired-release acceptance are incomplete. Keep full release publication gated.
