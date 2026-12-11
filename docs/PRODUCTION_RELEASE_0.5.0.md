@@ -161,6 +161,14 @@
 - The website source code did not change, but a paired website candidate was generated with a release manifest and 12 download parts for the new Desktop archive. Desktop archive `artifacts/AstatRadon-0.5.0-overhaul-20261205-r23-workspace-widgets-win-x64.zip`: 149,046,246 bytes, SHA-256 `578DE5408B2F223AF79F64FEA4A02D0311FEC3A5BDC8D914251B8D4D4FBB9071`. Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-r23-workspace-widgets-candidate.zip`: SHA-256 `B86181CB8D0177141A5C997D331524E93EC46AB9DC251C284A124B19CD7D844B`; all 12 parts are packaged for the exact archive.
 # AstatRadon 0.5.0 Beta candidate
 
+## Verification continuation · 2026-12-12
+
+- Current branch is synchronized with GitHub at `e44a9b1398fc1144bb4a482596c22c4351088f8b`; GitHub Actions Quality run #320 passed.
+- Local Website and Control Center regressions passed 43/43. Public read-only checks returned HTTP 200 for the home page, Workspace, Status, Control Center, both health routes, and the API release catalog. The published Beta 0.5.0 manifest and API catalog agree on the 149,011,451-byte archive and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Three open Desktop windows were visually inspected across the two 1920×1080 monitors; Gateway fields were empty and no credentials were entered. The official live website and its release catalog were not modified.
+- The last fingerprint-pinned VPS inspection recorded that the five specifically approved staging-copy paths were already absent. No server deletion was necessary; unrelated paths were not touched.
+- API deployment/restart remains gated until available memory reaches 352 MiB and the remaining acceptance gates are complete. No production service or data changed.
+
 ## Trusted-device revocation · 2026-12-05
 
 - Fixed single-device revocation to delete the device's active server sessions in the same PostgreSQL transaction that revokes its trust token. The old behavior left an already-issued session usable until expiration; revoke-all already removed those sessions.
