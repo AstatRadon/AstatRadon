@@ -1737,3 +1737,10 @@ Static Workspace result actions are live. The active root, rollback target, veri
 - Opened the current packaged 0.5.0 Desktop candidate on a 1920×1080 display. The Russian Gateway login panel and all fields/buttons fit in the window without clipping; UI Automation exposed named Russian controls and reported the email field as focused in the initial view.
 - This was a non-authenticated, read-only UI check. No password was entered and no login form was submitted. It verifies the first-run visual/accessibility surface only, not the authenticated account flow.
 - GitHub Actions Quality run 261 passed for the refreshed candidate documentation commit `72efb469e6fc933fc3b58073d0272db34a700f5c`. Exact package hashes and remaining release gates are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`.
+
+## Full local Release verification · 2026-12-11
+
+- `dotnet build AstatRadon.sln -c Release` succeeded with 0 warnings and 0 errors.
+- `AstatRadon.ServerChecks` passed all 51 checks. `AstatRadon.Smoke` passed all 134 checks, including authentication/session handling, Device Trust fallback behavior, role/capability gates, accessible labels, resize behavior, WSL package consent/path safety, local backup preservation, and encrypted Evidence Vault checks.
+- All 35 Website regression scripts passed, and the Website/Server preparation archive cross-bundle verifier passed. These checks used local/in-process or isolated data.
+- No production service, release catalog, user record, account, or live database was modified. Remaining external gates are TPM-ready hardware, a configured WSL distribution, independent production MFA-key recovery, VPS availability of at least 352 MiB before API restart/deployment, and final owner acceptance.
