@@ -1245,3 +1245,9 @@ The production publish gate remains closed: the last recorded VPS available memo
 - Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-20261211-session-logout-cache-r1-candidate.zip` (148,875,907 bytes; SHA-256 `8A8E999E183BD2453141D6D8F4CC5DE6336D9E6B15A0A0DE257BDD2FF7AE0C67`). Server prep: `artifacts/AstatRadon-Server-Release-0.5.0-20261211-session-logout-cache-r1-preparation.zip` (158,953,942 bytes; SHA-256 `5F7DBC078815F3A0B8F2FFA741886934A71CD573AF7ADD437DF332E334C4E195`).
 - Cross-bundle validation passed: 821 Desktop entries, 12 Website chunks reconstructing the exact Desktop archive, 70 API files, 74 Website files, 8 server packages, no secrets, and no PDB. All 35 Website regression scripts passed.
 - Local candidates only. Production Website/API release metadata and services were not changed by this packaging pass. API deployment remains gated by VPS available memory below 352 MiB; hardware, independent MFA key recovery, and owner acceptance remain open.
+
+## Desktop Gateway visual/accessibility recheck · 2026-12-11
+
+- Opened the current packaged 0.5.0 Desktop candidate on a 1920×1080 display. The Russian Gateway login panel and all fields/buttons fit in the window without clipping; UI Automation exposed named Russian controls and reported the email field as focused in the initial view.
+- This was a non-authenticated, read-only UI check. No password was entered and no login form was submitted. It verifies the first-run visual/accessibility surface only, not the authenticated account flow.
+- GitHub Actions Quality run 261 passed for the refreshed candidate documentation commit `72efb469e6fc933fc3b58073d0272db34a700f5c`. Exact package hashes and remaining release gates are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`.

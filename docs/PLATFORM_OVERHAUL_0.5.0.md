@@ -2377,3 +2377,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 ## Candidate packaging refreshed · 2026-12-11
 
 - Rebuilt the Website and server-preparation archives after current logout/cache updates. Cross-bundle validation passed (821 Desktop entries, 12 chunks, 70 API files, 74 Website files, 8 server packages; no secrets/PDB); all 35 Website regressions passed. Hashes and sizes are in `docs/PRODUCTION_RELEASE_0.5.0.md`. This does not close the open hardware, independent MFA recovery, VPS capacity, or final owner-acceptance gates.
+
+## Desktop Gateway visual/accessibility recheck · 2026-12-11
+
+- Opened the current packaged 0.5.0 Desktop candidate on a 1920×1080 display. The Russian Gateway login panel and all fields/buttons fit in the window without clipping; UI Automation exposed named Russian controls and reported the email field as focused in the initial view.
+- This was a non-authenticated, read-only UI check. No password was entered and no login form was submitted. It verifies the first-run visual/accessibility surface only, not the authenticated account flow.
+- GitHub Actions Quality run 261 passed for the refreshed candidate documentation commit `72efb469e6fc933fc3b58073d0272db34a700f5c`. Exact package hashes and remaining release gates are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`.
