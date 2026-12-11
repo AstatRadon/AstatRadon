@@ -384,3 +384,9 @@ This QA run made no production content, API, database or release-catalog changes
 - On the 24-inch `DISPLAY2` at 1920×1080, opened the locally installed QA Desktop window and entered guest mode without credentials. Visually and through accessibility text, checked Arsenal, Investigations, Academy, Nexus, Forum, News, and Profile.
 - Arsenal and Investigations showed their local-only data notices; Academy showed all nine courses and the isolated CTF lab. Nexus, Forum, News, and Profile each displayed the sign-in requirement; the account menu stayed disabled. No challenge answer was submitted, no network IOC was sent, and no account, course, or server data was changed.
 - This closes the individual guest-page navigation pass for those routes. Narrator spoken feedback, TPM-ready hardware, independent MFA key recovery, VPS memory at or above 352 MiB, and final owner acceptance remain open. No source, Website, API, or release artifact changed in this visual check.
+
+## Live service and CI refresh · 2026-12-11 07:41 UTC
+
+- Read-only public preflight passed all 17 configured Website/API/release routes with HTTP 200; `/health` and `/api/health` were `ready`, security headers were present, and published API/Website Beta 0.5.0 manifests matched at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- Fingerprint-pinned read-only VPS check: `MemAvailable=221,244 kB` (~216 MiB), no swap, 2,109,935,616 bytes free on `/`; API, Nginx, and PostgreSQL active, API restart count 0. The 352 MiB deployment/restart gate remains unmet; no production service, config, account, or release was changed.
+- GitHub Actions Quality run #229 passed for the second-monitor guest UI verification commit `577a2367bd47bbfcc528570a385af3a8d9d4dc1c` (Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions). The fresh service preflight was read-only; no Website content or release metadata changed.
