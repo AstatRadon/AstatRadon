@@ -209,3 +209,12 @@ This QA run made no production content, API, database or release-catalog changes
 - Built the full Release solution successfully with 0 warnings and 0 errors; `AstatRadon.ServerChecks` and `AstatRadon.Smoke` both exited successfully.
 - Ran the full Community API integration suite against a cloned isolated PostgreSQL 16 cluster bound to `127.0.0.1:55442`, with the API on `127.0.0.1:17052` and Mailpit on loopback. A valid earned-badge selection succeeded; an unearned catalog code and a null code each returned HTTP 400. The previously saved badge selection remained unchanged after both rejected writes.
 - Post-run fixture counts for temporary accounts, Dispatch announcements, and custom roles were `0:0:0`. PostgreSQL, API, and Mailpit test listeners were confirmed closed. Production Website, API, accounts, and release metadata were not changed.
+
+## Verification refresh · 2026-12-11 01:03 UTC
+
+- Rebuilt `AstatRadon.sln` in Release with `--no-restore`: passed with 0 warnings and 0 errors.
+- `AstatRadon.ServerChecks` passed the authentication/MFA, authorization, SQL parameterization, Device Trust, release URL validation, health/degraded-database, community/support, and upstream-response checks.
+- `AstatRadon.Smoke` passed Desktop window-bound/DPI policy, session clearing, signed-out startup, release downloader, accessibility/localization, investigation backup, and tool-engine checks.
+- All 32 `tests/Website/*.cjs` regressions passed, including source parity, UI focus, role gating, Workspace, identity, release consistency, localization, CTF, and error handling. All 8 `sites/astatradon/tools/test-*.cjs` scripts passed, including Evidence Vault crypto/tamper checks, local investigations, DOM safety, admin re-authentication, and web configuration audit.
+- The read-only public release preflight passed all 13 public routes, both health endpoints (`ready`), the API release catalog, and the download manifest. Published Website/API Beta 0.5.0 metadata agrees at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- No application source or production data was changed in this verification. This does not close the existing Narrator, successful resize, TPM hardware, independent MFA key recovery, VPS memory, or final owner acceptance gates.
