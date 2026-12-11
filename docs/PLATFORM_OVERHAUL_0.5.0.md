@@ -2429,3 +2429,10 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - The clean `A:\AstatRadon-Clean-QA-20261211` checkout at commit `8a10705f61d01f7253c19e8454572e5856776871` built the full solution in Release with 0 warnings and 0 errors. Desktop Smoke and ServerChecks both exited successfully; the regression `bounds chunked manifests without Content-Length` passed. All 35 Website regression scripts passed.
 - GitHub Actions Quality run #269 passed for commit `8a10705f61d01f7253c19e8454572e5856776871`.
 - This confirms the manifest limit regression and local suites; it does not close the TPM, independent MFA key recovery, WSL, Narrator speech, VPS memory, or owner-acceptance gates listed above.
+
+## Isolated PostgreSQL integration follow-up · 2026-12-11
+
+- Created a disposable copy of the existing test-only PostgreSQL cluster on `A:` and ran the API integration scripts against loopback ports. Community/API integration passed all checks, including additive migration preservation, authentication limits, MFA and recovery-code replay protection, trusted-device SID/installation binding, authorization hierarchy, audited role changes, sessions/revocation, Nexus, Forum, Support and owner-only endpoints.
+- The email integration passed registration, confirmation, login/logout, password reset, and token/session invalidation using local Mailpit. The achievement integration passed the 64-entry public catalog, privacy and award authorization checks, stable repeat reads, and bounded progress.
+- All generated fixtures were scoped to random test accounts; the cloned PostgreSQL service was stopped cleanly. The source test snapshot and production services/data were not modified.
+- GitHub Actions Quality run #270 passed for the preceding verification log commit. External TPM, independent production MFA recovery, WSL execution, Narrator speech, VPS memory, and owner-acceptance gates remain open.
