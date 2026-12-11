@@ -2373,3 +2373,7 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 
 - Targeted source scan found zero `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `eval`, `new Function`, or permissive TLS certificate callback matches in maintained Website/API source. `Program.cs` sets a self-only script CSP, denies objects and framing, and restricts forms and network connections. `test-safe-dom-rendering.cjs` and `test-web-config-audit.cjs` both passed; the 32 Website regressions, `AstatRadon.ServerChecks`, and `AstatRadon.Smoke` also passed.
 - This narrows the review evidence but does not close the broader cross-component P0 security-review checklist; Desktop update/install, migration, and end-to-end account workflows still require review and acceptance.
+
+## Candidate packaging refreshed · 2026-12-11
+
+- Rebuilt the Website and server-preparation archives after current logout/cache updates. Cross-bundle validation passed (821 Desktop entries, 12 chunks, 70 API files, 74 Website files, 8 server packages; no secrets/PDB); all 35 Website regressions passed. Hashes and sizes are in `docs/PRODUCTION_RELEASE_0.5.0.md`. This does not close the open hardware, independent MFA recovery, VPS capacity, or final owner-acceptance gates.

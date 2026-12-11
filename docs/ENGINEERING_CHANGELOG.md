@@ -1728,3 +1728,6 @@ Static Workspace result actions are live. The active root, rollback target, veri
 - Added `type="search"` and the explicit accessible name «Поиск инструмента» to the Workspace Arsenal search field, in both the canonical Website source and API-served static copy.
 - Added regression assertions for the accessible name and source/API HTML parity. The 40-script Website/Control Center suite passed; local browser runtime reported the label through `getByLabel` (one matching field).
 - Prepared a static page candidate at `artifacts/site-arsenal-search-a11y-20261211/workspace/index.html`, SHA-256 `24C9C1803833F0E866EA9C8CE6C265C01762631DB603B4388ECBB74C1BEEFAD5`. It was derived from the live public page and differs only by the input accessibility attributes. Production publication follows successful CI and static recovery checks.
+## Paired 0.5.0 candidate refresh · 2026-12-11
+
+- Rebuilt Website and Server preparation candidates after the Forum/Support logout and static cache revalidation updates. Website SHA-256: `8A8E999E183BD2453141D6D8F4CC5DE6336D9E6B15A0A0DE257BDD2FF7AE0C67`; Server preparation SHA-256: `5F7DBC078815F3A0B8F2FFA741886934A71CD573AF7ADD437DF332E334C4E195`. Cross-bundle validation and all 35 Website regressions passed. The candidates remain local; production API remains gated by VPS memory below 352 MiB.
