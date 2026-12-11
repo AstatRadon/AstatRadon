@@ -599,3 +599,8 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Successfully changed the running test window from 1100×780 to 1700×900 on DISPLAY2 using the native Windows window-position/size API. UI Automation tree confirmed the right context column was absent at the narrow width and returned at the wide width; the Arsenal navigation, cards, and named filter remained available.
 - GitHub Actions Quality run #205 passed for commit `1c9c966bba65fef8f952f2329f86f9c810d8ddca`. Desktop Smoke passed 127 checks locally; ServerChecks exited 0.
 - Narrator was stopped after inspection; UI Automation naming is verified, spoken output remains unconfirmed. TPM, independent MFA key recovery, VPS memory guard, and final acceptance remain open.
+## Website Arsenal search accessibility · 2026-12-11
+
+- Added `type="search"` and the explicit accessible name «Поиск инструмента» to the Workspace Arsenal search field, in both the canonical Website source and API-served static copy.
+- Added regression assertions for the accessible name and source/API HTML parity. The 40-script Website/Control Center suite passed; local browser runtime reported the label through `getByLabel` (one matching field).
+- Prepared a static page candidate at `artifacts/site-arsenal-search-a11y-20261211/workspace/index.html`, SHA-256 `24C9C1803833F0E866EA9C8CE6C265C01762631DB603B4388ECBB74C1BEEFAD5`. It was derived from the live public page and differs only by the input accessibility attributes. Production publication follows successful CI and static recovery checks.

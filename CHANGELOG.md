@@ -1,4 +1,7 @@
 # AstatRadon 0.5.0 — Platform Overhaul
+## 0.5.0 — Accessible Website Arsenal search
+
+- The Workspace Arsenal search field has a descriptive Russian accessible name for screen readers.
 ## 0.5.0 — Arsenal accessibility and responsive shell
 
 - Arsenal category, tool, and view filters expose descriptive Russian screen-reader names. Responsive context layout updates when the window is resized. Desktop Smoke verifies the accessibility names and resize handler.

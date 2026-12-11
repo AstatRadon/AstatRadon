@@ -2348,3 +2348,8 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 
 - Arsenal category, tool, and view filters expose descriptive Russian screen-reader names. Responsive context layout updates when the window is resized.
 - Desktop Smoke verifies the accessibility names and resize handler. The 2026-12-11 portable Windows x64 candidate is `artifacts/AstatRadon-0.5.0-overhaul-20261211-arsenal-a11y-r1-win-x64.zip` (149,558,787 bytes, SHA-256 `A35AF155FC4EF69C3245E3B3D351D8E256007F1334C93A309D8E2C01438C2437`). This is a local release candidate; production release gates remain open.
+## Website Arsenal search accessibility · 2026-12-11
+
+- Added `type="search"` and the explicit accessible name «Поиск инструмента» to the Workspace Arsenal search field, in both the canonical Website source and API-served static copy.
+- Added regression assertions for the accessible name and source/API HTML parity. The 40-script Website/Control Center suite passed; local browser runtime reported the label through `getByLabel` (one matching field).
+- Prepared a static page candidate at `artifacts/site-arsenal-search-a11y-20261211/workspace/index.html`, SHA-256 `24C9C1803833F0E866EA9C8CE6C265C01762631DB603B4388ECBB74C1BEEFAD5`. It was derived from the live public page and differs only by the input accessibility attributes. Production publication follows successful CI and static recovery checks.

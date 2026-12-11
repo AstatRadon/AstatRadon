@@ -9,6 +9,9 @@ const sourceHtml = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspa
 const servedHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/index.html'), 'utf8');
 
 assert.equal(sourceCss, servedCss, 'Community website source and API-served stylesheet must stay in sync');
+assert.equal(sourceHtml, servedHtml, 'Community website source and API-served HTML must stay in sync');
+assert.match(sourceHtml, /<input id="tool-search" type="search" aria-label="Поиск инструмента"/);
+assert.match(servedHtml, /<input id="tool-search" type="search" aria-label="Поиск инструмента"/);
 for (const [label, css] of [['Website', sourceCss], ['API-served Website', servedCss]]) {
   assert.match(css, /\.categories\{[^}]*grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,400px\),1fr\)\)/,
     `${label} should retain readable Arsenal cards on wide displays`);
