@@ -11,7 +11,7 @@ internal sealed partial class Startup
     // Authentication and account endpoints are reverse-proxied at the domain root.
     // Only /api/health is exposed under the /api prefix.
     private const string PublicApi = "https://astatradon.online/";
-    private readonly HttpClient gatewayHttp = new() { Timeout = TimeSpan.FromSeconds(20) };
+    private readonly HttpClient gatewayHttp = new(AccountHttpHandler.CreateHandler()) { Timeout = TimeSpan.FromSeconds(20) };
     private readonly LocalStore gatewayStore = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "local.db"));
     private readonly Panel gatewayPanel = new();

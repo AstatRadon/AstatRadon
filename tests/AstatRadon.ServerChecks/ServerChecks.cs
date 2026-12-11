@@ -18,6 +18,17 @@ internal static class ServerChecks
 {
     private static async Task Main()
     {
+        using (var accountHandler = AccountHttpHandler.CreateHandler())
+            if (accountHandler.AllowAutoRedirect || accountHandler.UseCookies)
+                throw new InvalidOperationException("Account HTTP handler must reject redirects and cookies.");
+        Console.WriteLine("PASS account HTTP handler rejects redirects and cookies");
+        var sourceRoot = Path.GetFullPath("../../../../../src", AppContext.BaseDirectory);
+        var desktopAppSource = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Desktop", "App.xaml.cs"));
+        var gatewaySource = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Startup", "Gateway.cs"));
+        if (!desktopAppSource.Contains("new HttpClient(AccountHttpHandler.CreateHandler())", StringComparison.Ordinal) ||
+            !gatewaySource.Contains("new(AccountHttpHandler.CreateHandler())", StringComparison.Ordinal))
+            throw new InvalidOperationException("Desktop and startup Gateway account clients must use the hardened transport.");
+        Console.WriteLine("PASS Desktop and startup Gateway use the hardened account transport");
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
         using (var publicIntelHandler = PublicIntelHttpHandler.CreateHandler())
             if (publicIntelHandler.AllowAutoRedirect || publicIntelHandler.UseCookies)
