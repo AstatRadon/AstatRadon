@@ -2310,7 +2310,7 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - GitHub Actions Quality runs 192 and 193 both completed successfully. The public preflight passed all 17 routes and confirmed the release catalog/manifest match; the exact public state is time-bounded to the check.
 - This host reports no TPM; hardware-backed Device Trust still needs a TPM-equipped test system. No API/server restart or production mutation was performed.
 
-## Desktop Gateway scroll reset · 2026-12-12
+## Desktop Gateway scroll reset · 2026-12-11
 
 - Route and Gateway-mode transitions now reset the shared Desktop content scroller to the top while preserving scroll during same-page refreshes. Added a Smoke regression for the behavior.
 - Release build passed with 0 warnings/errors; Desktop Smoke passed 124 checks. GitHub Actions Quality run 195 passed the Release build, ServerChecks, Desktop Smoke, and Website/Control Center regression jobs.
