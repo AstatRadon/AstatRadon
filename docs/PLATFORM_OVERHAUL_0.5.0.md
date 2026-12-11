@@ -2417,3 +2417,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Read-only checks confirmed Overview, published Roadmap data, System Status (Website, API, Authentication and Community reported operational), and Settings. The standard account-menu logout returned Desktop to a blank email/password Gateway form; no account or application data was changed.
 - Current public `/health` and `/api/health` requests both returned HTTP 200. GitHub Actions Quality run #267 passed for commit `2e3ff147e76d3a4cd3bfe1bea047362551f990f1`.
 - The VPS memory gate was not rechecked in this step. API release/restart remains prohibited until a fresh fingerprint-pinned read-only measurement confirms at least 352 MiB available RAM. TPM hardware, independent MFA key recovery, configured WSL execution, full screen-reader speech, and final owner acceptance remain open.
+
+## Release manifest response limit · 2026-12-11
+
+- Source review found that the 128 KiB release-manifest limit relied only on `Content-Length`, so a response streamed without that header could bypass the bound. `ReleasePackageDownloader` now reads the manifest through a capped buffer and rejects oversized unknown-length responses before JSON parsing.
+- Added a Desktop Smoke regression for a valid JSON manifest padded beyond the limit with no `Content-Length`. The Infrastructure project compiles with 0 warnings/errors, and an isolated .NET harness against the built library confirmed the oversized response is rejected. Full Smoke/CI confirmation is pending.
+- This changes only the local release-manifest reader; no package was downloaded or installed and no production website, API, account, or release metadata changed.

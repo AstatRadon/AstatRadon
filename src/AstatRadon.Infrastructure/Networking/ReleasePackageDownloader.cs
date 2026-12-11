@@ -41,7 +41,19 @@ public sealed class ReleasePackageDownloader
             throw new InvalidDataException("Манифест релиза превышает допустимый размер.");
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        var manifest = await JsonSerializer.DeserializeAsync<ReleasePackageManifest>(stream, Json, cancellationToken)
+        using var boundedManifest = new MemoryStream((int)Math.Min(response.Content.Headers.ContentLength ?? 4096, MaximumManifestBytes));
+        var buffer = new byte[8192];
+        while (true)
+        {
+            var count = await stream.ReadAsync(buffer, cancellationToken);
+            if (count == 0) break;
+            if (boundedManifest.Length + count > MaximumManifestBytes)
+                throw new InvalidDataException("Манифест релиза превышает допустимый размер.");
+            await boundedManifest.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+        }
+
+        boundedManifest.Position = 0;
+        var manifest = await JsonSerializer.DeserializeAsync<ReleasePackageManifest>(boundedManifest, Json, cancellationToken)
             ?? throw new InvalidDataException("Пустой манифест релиза.");
         ValidateManifest(manifest);
         return manifest;

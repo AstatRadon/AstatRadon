@@ -353,6 +353,20 @@ using (var releaseHttp = new HttpClient(releaseHandler))
         try { await new ReleasePackageDownloader(redirectHttp).GetManifestAsync(releaseRoot); }
         catch (HttpRequestException) { redirectRejected = true; }
         Check(redirectRejected, "Release downloader rejects redirects before following an alternate host");
+
+        var oversizedManifestBytes = Encoding.UTF8.GetBytes(releaseManifestJson + new string(' ', 128 * 1024 + 1));
+        var oversizedManifestHandler = new DelegateHttpMessageHandler((request, _) =>
+        {
+            var content = new StreamContent(new MemoryStream(oversizedManifestBytes, writable: false));
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+            content.Headers.ContentLength = null;
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { RequestMessage = request, Content = content });
+        });
+        using var oversizedManifestHttp = new HttpClient(oversizedManifestHandler);
+        var oversizedManifestRejected = false;
+        try { await new ReleasePackageDownloader(oversizedManifestHttp).GetManifestAsync(releaseRoot); }
+        catch (InvalidDataException) { oversizedManifestRejected = true; }
+        Check(oversizedManifestRejected, "Release downloader bounds chunked manifests without Content-Length");
     }
     finally { if (Directory.Exists(releaseTestDirectory)) Directory.Delete(releaseTestDirectory, recursive: true); }
 }
