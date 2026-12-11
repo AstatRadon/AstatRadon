@@ -12,6 +12,7 @@ using System.Security.Cryptography;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.IO.Compression;
 using System.Xml.Linq;
 
 static void Check(bool passed, string test)
@@ -100,6 +101,43 @@ Check(ToolPackageStore.IsPublicAddress(IPAddress.Parse("8.8.8.8")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("2002:7f00:1::1")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("3fff::1")),
     "Imported tool URL host checks allow public IPv4/IPv6 and reject local, reserved, and documentation ranges");
+
+var importedPackageFixture = Path.Combine(Path.GetTempPath(), $"AstatRadon-import-smoke-{Guid.NewGuid():N}");
+Directory.CreateDirectory(importedPackageFixture);
+try
+{
+    var packageArchivePath = Path.Combine(importedPackageFixture, "trusted-tool.zip");
+    using (var archive = ZipFile.Open(packageArchivePath, ZipArchiveMode.Create))
+    using (var writer = new StreamWriter(archive.CreateEntry("scripts/check.py").Open()))
+        writer.Write("print('safe fixture')");
+
+    var packageStore = new ToolPackageStore(Path.Combine(importedPackageFixture, "catalog"));
+    var package = await packageStore.ImportFileAsync(packageArchivePath);
+    var launchFiles = await packageStore.ListLinuxEntryFilesAsync(package);
+    var extraction = await packageStore.ExtractTemporaryAsync(package);
+    try
+    {
+        Check(launchFiles.SequenceEqual(["scripts/check.py"]) &&
+              File.ReadAllText(Path.Combine(extraction, "scripts", "check.py")) == "print('safe fixture')",
+            "Imported Linux ZIP lists and safely extracts only the selected .py/.sh entry paths");
+    }
+    finally { ToolPackageStore.TryDeleteDirectory(extraction); }
+
+    var traversalArchivePath = Path.Combine(importedPackageFixture, "traversal.zip");
+    using (var archive = ZipFile.Open(traversalArchivePath, ZipArchiveMode.Create))
+    using (var writer = new StreamWriter(archive.CreateEntry("../escape.py").Open()))
+        writer.Write("print('must not extract')");
+    var traversalRejected = false;
+    try { await packageStore.ImportFileAsync(traversalArchivePath); }
+    catch (InvalidDataException) { traversalRejected = true; }
+    await packageStore.RemoveAsync(package);
+    Check(traversalRejected && !(await packageStore.LoadAsync()).Any(),
+        "Imported Linux ZIP rejects traversal paths and package removal clears only its local catalog entry");
+}
+finally
+{
+    if (Directory.Exists(importedPackageFixture)) Directory.Delete(importedPackageFixture, recursive: true);
+}
 
 var desktopShellSource = File.ReadAllText(Path.Combine(
     repositoryRoot, "src", "AstatRadon.Desktop", "ViewModels", "ShellViewModel.cs"));
