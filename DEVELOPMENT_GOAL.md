@@ -1,4 +1,9 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
+## Verification continuation · 2026-12-12
+
+- Fixed the Academy CTF signed-out answer guidance to direct users to Support, where the tab-scoped session token is established. Node regressions `test-ctf-five-tiers.cjs` and `test-xp-history-labels.cjs` passed. Live public JavaScript and HTML hashes matched the published static candidate; a fresh Academy page and signed-out empty-answer submission visibly showed the corrected message. The earlier stale browser view was not representative of the fresh page.
+- Static site deployment is recorded in `docs/SITE_DEPLOYMENT.md`, with immutable root, rollback target, and backup. Public preflight passed and the published release archive/catalog stayed unchanged; API/database were not restarted.
+
 ## Verification continuation · 2026-12-11 19:39 UTC
 
 - On the 24-inch secondary monitor, signed into the official Desktop app with the owner-provided test account, confirmed the Overview session, filtered Arsenal for `DNS`, and completed a local lookup of `example.com` (two IPv4 answers). Opened Academy and Forum; Forum showed no topics. Opened and cancelled the Support request form without submitting. Signed out and confirmed return to Gateway. No account content, course progress, support tickets, MFA, or device-trust settings were changed.

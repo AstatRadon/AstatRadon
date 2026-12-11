@@ -19,6 +19,6 @@ for (const [sourceKey, label] of [
 }
 assert.match(source, /\|\|'Подтверждённое событие платформы'/, 'Unknown sources should not expose internal codes');
 assert.match(source, /xpSourceLabel\(event\.source\)/, 'History should render localized event names');
-assert.match(html, /academy\.js\?v=20261208-xp-history-labels-r2/, 'Updated history labels must bypass stale browser caches');
+assert.match(html, /academy\.js\?v=20261211-ctf-support-session-r1/, 'Updated Academy guidance must bypass stale browser caches');
 
 console.log('PASS Website XP history maps technical event codes to Russian labels and refreshes the Academy script');

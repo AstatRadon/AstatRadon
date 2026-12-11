@@ -37,6 +37,8 @@ assert.match(endpoints, /\["lab-auth-pattern"\]=\("password-spray","Hard",500\)/
 for (const [tier, label] of [['Beginner', 'Начальный'], ['Easy', 'Лёгкий'], ['Medium', 'Средний'], ['Hard', 'Сложный'], ['Expert', 'Экспертный']]) {
   assert.ok(academyUi.includes(`${tier}:'${label}'`), `Website CTF cards should show the ${label} tier`);
 }
+assert.match(academyUi, /Войдите через раздел «Поддержка» в этой вкладке, чтобы сохранить XP\./, 'CTF guidance should point to the page that establishes the session token');
+assert.doesNotMatch(academyUi, /Войдите через Community/, 'CTF guidance must not point to the in-memory Community session');
 assert.match(schema, /ctf-five-tiers-v1/);
 assert.ok(schema.includes("CONSTRAINT academy_ctf_completions_tier_score_check CHECK((difficulty,score) IN (('Beginner',50),('Easy',100),('Medium',250),('Hard',500),('Expert',750)))"), 'database must enforce each tier’s exact server-owned XP amount');
 assert.match(progression, /AchievementMetric\.CtfBeginner/);
