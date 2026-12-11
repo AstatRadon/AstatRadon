@@ -330,3 +330,13 @@ This QA run made no production content, API, database or release-catalog changes
 ## NuGet vulnerability scan · 2026-12-11
 
 `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed against `https://api.nuget.org/v3/index.json`. No vulnerable packages were reported for any of the eight solution projects (Application, Core, Infrastructure, Smoke, Server, ServerChecks, Startup, Desktop). The source package graph and production state were not changed by this read-only audit.
+
+## Isolated Community API/PostgreSQL integration rerun · 2026-12-11
+
+- Ran `scripts/Test-CommunityApi.ps1` against an isolated copy of the 2026-12-09 TestLab PostgreSQL snapshot on loopback only (API `127.0.0.1:17044`, PostgreSQL `127.0.0.1:55433`). The original snapshot was left untouched. PostgreSQL 16 initially could not start the copied PostgreSQL 18 cluster (`autovacuum_worker_slots` is unsupported); restarted the same clone using the bundled PostgreSQL 18.6 tools.
+- The complete suite completed without a failing assertion. Coverage included one-to-one auth classification for all 73 Community and 67 Program routes; anonymous/Member/unconfigured-Owner denials across admin routes; delegated permissions; MFA and Device Trust; session/token replay/revocation; cross-account ownership for login history, notifications, sessions, trust devices, Nexus messages/blocks, Forum votes/topics/posts/subscriptions, support tickets/messages/attachments; profile privacy/image bounds; Academy/CTF/XP/achievements; release URL validation; and request-size/rate limits.
+- Verified zero remaining integration fixture accounts and release rows. Stopped the isolated API and PostgreSQL listeners; original test snapshot and production remained untouched. The working clone with applied additive migrations is retained under `A:\AstatRadon-QA-20261212\communityapi-pgdata-20261211-rerun` for reproducibility.
+
+## Dependency and integration CI · 2026-12-11
+
+- GitHub Actions Quality run #216 passed for commit `82cac23756e1c89ed7205fab44de47b5d5e0c281`: Windows Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
