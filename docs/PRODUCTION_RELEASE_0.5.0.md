@@ -1146,3 +1146,10 @@ Desktop 0.5.0 candidate `artifacts/AstatRadon-0.5.0-tool-errors-20261210r1.zip` 
 ## Gateway scroll-fix paired candidate · 2026-12-11
 
 The portable builder now supports an isolated intermediate-output directory so a running Desktop process does not lock the candidate build. The isolated Smoke harness passed 125 checks, and `tests/Test-ReleaseBundle.ps1` verified all Desktop, Website and server-preparation manifests. Local candidates: Desktop 149,558,595 bytes, SHA-256 `8705febbcc0e3633e55d2691f3601174296a5bcdd53f1206cafd7a59f2b01f0a`; Website ZIP SHA-256 `d29a3eda669f14d35abd586874436c299e156308cfce9c4ef9c07112cd6c4889`; server preparation ZIP SHA-256 `792a0a84d34062d864d2d4e5ec9790637f81e19bf4c491129742eb8ac2fa872f`. Visual launch on DISPLAY1 showed the Gateway logo fully visible and confirmed platform connectivity. The DISPLAY2 visual pass and full 0.5.0 acceptance gates remain open. No production publishing occurred.
+
+## Website Arsenal search accessibility publication · 2026-12-11
+
+- Published only `/workspace/index.html` to `/srv/astatradon/releases/site-20261211-arsenal-search-a11y-r1/root`; `/srv/astatradon/current` resolves there. Rollback link `/srv/astatradon/current.rollback-arsenal-search-a11y-20261211r1` targets `/srv/astatradon/releases/site-20261211-case-notes-separation-r1/root`.
+- The root-only backup is `/srv/astatradon/backups/site-arsenal-search-a11y-20261211r1`. Candidate and live response SHA-256: `24C9C1803833F0E866EA9C8CE6C265C01762631DB603B4388ECBB74C1BEEFAD5`. `nginx -t`, `/workspace/`, `/health`, and `/api/health` passed after the switch.
+- GitHub Actions run #210 passed for source commit `be2884b3c92bcccded292c8081c8e4e50af8f828`; documentation-only follow-up commit `949709b7f590206c240d5512387146a5268da336` passed run #211.
+- Read-only VPS recheck after publication: API active and ready, `NRestarts=0`, `MemAvailable=203,144 kB` (~198 MiB), no swap. This is below the 352 MiB API deploy/restart guard. The API binary, PostgreSQL, accounts, catalog, and Desktop download were not changed; the paired full 0.5.0 release remains unpublished.

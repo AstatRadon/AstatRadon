@@ -1,4 +1,10 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
+## Current checkpoint · 2026-12-11
+
+- Website Arsenal search is live with the accessible name «Поиск инструмента». CI run #210 passed the source change; run #211 passed the publication-evidence documentation. Live sign-in, Arsenal navigation, `DNS` filtering, and sign-out/session revocation were verified.
+- The live static root has a verified backup and rollback target. Production API is active and ready, with 203,144 kB available RAM (~198 MiB), no swap, and zero restarts; API deployment/restart remains gated below 352 MiB.
+- Two 1920×1080 displays are available; Desktop responsive resizing has been verified on display 2. Remaining gates include spoken Narrator confirmation, TPM hardware validation, independent MFA-key recovery, broader cross-component UI/security acceptance, and final owner acceptance.
+
 ## Адаптивное окно Desktop · 2026-12-11
 
 - Исправлен пересчёт правой контекстной колонки при изменении фактического размера окна: теперь он запускается по `Grid.SizeChanged`, а не только при перерисовке страницы.
@@ -603,4 +609,4 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 - Added `type="search"` and the explicit accessible name «Поиск инструмента» to the Workspace Arsenal search field, in both the canonical Website source and API-served static copy.
 - Added regression assertions for the accessible name and source/API HTML parity. The 40-script Website/Control Center suite passed; local browser runtime reported the label through `getByLabel` (one matching field).
-- Prepared a static page candidate at `artifacts/site-arsenal-search-a11y-20261211/workspace/index.html`, SHA-256 `24C9C1803833F0E866EA9C8CE6C265C01762631DB603B4388ECBB74C1BEEFAD5`. It was derived from the live public page and differs only by the input accessibility attributes. Production publication follows successful CI and static recovery checks.
+- Prepared a static page candidate at `artifacts/site-arsenal-search-a11y-20261211/workspace/index.html`, SHA-256 `24C9C1803833F0E866EA9C8CE6C265C01762631DB603B4388ECBB74C1BEEFAD5`. It was derived from the live public page and differs only by the input accessibility attributes. CI run #210 passed; the static page is live with a verified backup and rollback target, and live account testing confirmed the accessible search and successful sign-out. The paired 0.5.0 Desktop/API release remains gated.
