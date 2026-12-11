@@ -2512,3 +2512,10 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 
 - Read-only Windows TPM status reports `TpmPresent=False` and no TPM provider data. This computer cannot perform the required TPM-backed runtime test. Software fallback behavior remains covered by Desktop Smoke; hardware-bound validation requires a TPM-ready Windows device.
 - No device credential, account setting, or production state was created or changed.
+
+## Two-display account and community UI verification · 2026-12-11
+
+- Repeated the packaged Desktop GUI review with the window on the secondary 1920×1080 display. Guest Forum, News, Profile, and Support consistently present the sign-in requirement; Academy remains readable and its nine-course catalog and offline CTF exercises load while signed out.
+- The owner-provided test account signed in successfully against the configured official Gateway. The server identifies it as `Admins` / Administrator, so this run checked navigation and read-only page loading only. Forum showed an empty topic list; the new-topic category chooser opened and was cancelled without saving anything. The test account was signed out afterward, and the Gateway form returned with empty credential fields.
+- Full Release solution build passed with 0 warnings and 0 errors. ServerChecks, Desktop Smoke, all 35 `tests/Website` scripts, and all 8 Control Center tool regressions passed (43 Website/Control Center scripts total).
+- Login and logout necessarily exercised the production authentication endpoints for the explicitly designated test account; no post, topic, support ticket, moderation action, setting, or other application content was created or changed. No Website source changed, so no Website deployment was needed. Production API deployment remains blocked by the previously documented VPS memory guard.
