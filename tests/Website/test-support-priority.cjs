@@ -13,7 +13,7 @@ const integration = read('scripts/Test-CommunityApi.ps1');
 
 assert.match(html, /<label>Приоритет<select id="priority">[\s\S]*?value="Normal">Обычный[\s\S]*?value="Low">Низкий[\s\S]*?value="High">Высокий[\s\S]*?value="Urgent">Срочный/,
   'Website ticket form should expose all supported priorities in Russian');
-assert.match(html, /support\.js\?v=20261211-support-refresh-r1/,
+assert.match(html, /support\.js\?v=20261211-support-logout-r1/,
   'Website should use a new cache key for the changed Support client');
 assert.match(website, /priority:\$\('#priority'\)\.value/,
   'Website ticket creation should send the selected priority');
