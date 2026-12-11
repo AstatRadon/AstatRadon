@@ -236,6 +236,17 @@ public sealed class MainWindow : Window
             windowSizeSaveTimer.Start();
         };
         var root = new Grid { Background = Brush(UiTokens.Canvas), RequestedTheme = ElementTheme.Dark };
+        // WinUI's focused text controls use separate theme resources. Keep them
+        // on the same dark surface as the rest of the app instead of flashing
+        // to the system's light focused-input color.
+        root.Resources["TextControlBackground"] = Brush(UiTokens.Surface);
+        root.Resources["TextControlBackgroundPointerOver"] = Brush(UiTokens.SurfaceRaised);
+        root.Resources["TextControlBackgroundFocused"] = Brush(UiTokens.Surface);
+        root.Resources["TextControlForeground"] = Brush(UiTokens.TextPrimary);
+        root.Resources["TextControlForegroundPointerOver"] = Brush(UiTokens.TextPrimary);
+        root.Resources["TextControlForegroundFocused"] = Brush(UiTokens.TextPrimary);
+        root.Resources["TextControlPlaceholderForeground"] = Brush(UiTokens.TextMuted);
+        root.Resources["TextControlPlaceholderForegroundFocused"] = Brush(UiTokens.TextMuted);
         shellRoot = root;
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

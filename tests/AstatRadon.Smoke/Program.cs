@@ -733,6 +733,10 @@ Check(mainWindowSource.Contains("await sessionVault.SaveAsync(null)", StringComp
 Check(mainWindowSource.Contains("UseSystemFocusVisuals = true", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(b, text)", StringComparison.Ordinal),
     "Common Desktop buttons keep the native keyboard focus indicator and expose their Russian labels to assistive technology");
+Check(mainWindowSource.Contains("TextControlBackgroundFocused", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextControlForegroundFocused", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextControlPlaceholderForegroundFocused", StringComparison.Ordinal),
+    "Focused Desktop text inputs retain readable dark-theme surfaces, text, and placeholders");
 Check(mainWindowSource.Contains("AutomationProperties.SetName(modes, \"Режим ASTAT Gateway\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(username, \"Имя пользователя\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(email, \"Электронная почта\")", StringComparison.Ordinal) &&

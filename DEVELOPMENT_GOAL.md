@@ -1,4 +1,10 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
+## Desktop focus contrast · 2026-12-11
+
+- Fixed focused and pointer-over text input resources in the Desktop dark theme so Arsenal fields keep dark surfaces, readable text, and placeholders.
+- Added a Desktop Smoke assertion for focused-state theme resources. Release build passed with 0 warnings and 0 errors; Desktop Smoke passed.
+- Launched the candidate without submitting data and visually confirmed the focused Arsenal fields on DISPLAY1 and DISPLAY2. Moved and maximized the candidate on DISPLAY2; this does not close the separate native resize-acceptance gate.
+- No Website/API source or production state changed. No deployment was made; existing production release gates remain open.
 
 ## Verification continuation · 2026-12-11
 
