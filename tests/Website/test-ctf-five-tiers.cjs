@@ -4,6 +4,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '../..');
 const challenges = JSON.parse(fs.readFileSync(path.join(root, 'sites/astatradon/src/academy/ctf.json'), 'utf8'));
+const mirroredChallenges = JSON.parse(fs.readFileSync(path.join(root, 'website/academy/ctf.json'), 'utf8'));
 const endpoints = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/CommunityEndpoints.cs'), 'utf8');
 const progression = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/AchievementProgression.cs'), 'utf8');
 const schema = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/Program.cs'), 'utf8');
@@ -12,6 +13,7 @@ const academyUi = fs.readFileSync(path.join(root, 'sites/astatradon/src/academy/
 
 const expected = new Map([['Beginner', 50], ['Easy', 100], ['Medium', 250], ['Hard', 500], ['Expert', 750]]);
 assert.equal(challenges.length, expected.size, 'the isolated lab should cover exactly the five requested tiers');
+assert.deepEqual(mirroredChallenges, challenges, 'the mirrored Website challenge catalog must stay in sync with canonical assets');
 assert.equal(new Set(challenges.map(item => item.id)).size, challenges.length, 'challenge IDs must be unique');
 assert.deepEqual(new Set(challenges.map(item => item.difficulty)), new Set(expected.keys()), 'all requested difficulty tiers must be present');
 for (const challenge of challenges) {
@@ -22,6 +24,16 @@ for (const challenge of challenges) {
   assert.doesNotMatch(JSON.stringify(challenge), /"answer"\s*:/i, 'correct answers must not ship to clients');
   assert.ok(display.includes(`["${challenge.difficulty}"]`), `Desktop should localize ${challenge.difficulty}`);
 }
+const passwordSpray = challenges.find(item => item.id === 'lab-auth-pattern');
+assert.ok(passwordSpray, 'the password-pattern lab must be present');
+const authAttempts = passwordSpray.artifact.split(/\r?\n/);
+assert.equal(authAttempts.length, 5, 'the password-spray lab must show five attempts');
+const credentialFingerprints = authAttempts.map(line => line.match(/\bcredential_fingerprint=([A-Z0-9-]+)\b/)?.[1]);
+assert.deepEqual(new Set(credentialFingerprints), new Set(['LAB-REUSED-01']), 'every simulated account must have the same explicit synthetic credential fingerprint');
+assert.ok(authAttempts.every(line => /\buser=account-\d{2}\b/.test(line) && /\bresult=AUTH-FAIL\b/.test(line)), 'the repeated credential fingerprint must span distinct failed accounts');
+assert.match(passwordSpray.prompt, /синтетический отпечаток/i, 'the lab must identify its credential marker as synthetic');
+assert.match(passwordSpray.hint, /LAB-REUSED-01/, 'the hint must point to the evidence that supports password-spray classification');
+assert.match(endpoints, /\["lab-auth-pattern"\]=\("password-spray","Hard",500\)/, 'the server-owned answer remains password-spray');
 for (const [tier, label] of [['Beginner', 'Начальный'], ['Easy', 'Лёгкий'], ['Medium', 'Средний'], ['Hard', 'Сложный'], ['Expert', 'Экспертный']]) {
   assert.ok(academyUi.includes(`${tier}:'${label}'`), `Website CTF cards should show the ${label} tier`);
 }
@@ -30,4 +42,4 @@ assert.ok(schema.includes("CONSTRAINT academy_ctf_completions_tier_score_check C
 assert.match(progression, /AchievementMetric\.CtfBeginner/);
 assert.match(progression, /AchievementMetric\.CtfExpert/);
 
-console.log('PASS isolated CTF covers five server-verified tiers, localized labels, and answer-free client data');
+console.log('PASS isolated CTF covers five server-verified tiers, evidence-backed password-spray classification, localized labels, and answer-free client data');

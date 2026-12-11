@@ -31,9 +31,9 @@
     "title": "Authentication Log: Pattern Classification",
     "difficulty": "Hard",
     "xp": 500,
-    "prompt": "Определи тип паттерна в симулированной телеметрии и введи классификацию: credential-stuffing, brute-force или password-spray.",
-    "artifact": "source=203.0.113.8 user=account-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-02 result=AUTH-FAIL\nsource=203.0.113.8 user=account-03 result=AUTH-FAIL\nsource=203.0.113.8 user=account-04 result=AUTH-FAIL\nsource=203.0.113.8 user=account-05 result=AUTH-FAIL",
-    "hint": "Сопоставь: один аккаунт/много паролей; много аккаунтов/один пароль; или повтор паролей по разным аккаунтам."
+    "prompt": "Определи тип паттерна в учебной телеметрии. Во всех пяти строках указан один и тот же синтетический отпечаток попытки пароля; сам пароль не хранится. Введи классификацию: credential-stuffing, brute-force или password-spray.",
+    "artifact": "source=203.0.113.8 user=account-01 credential_fingerprint=LAB-REUSED-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-02 credential_fingerprint=LAB-REUSED-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-03 credential_fingerprint=LAB-REUSED-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-04 credential_fingerprint=LAB-REUSED-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-05 credential_fingerprint=LAB-REUSED-01 result=AUTH-FAIL",
+    "hint": "Один отпечаток LAB-REUSED-01 повторяется в попытках к пяти аккаунтам. Много аккаунтов и одна повторяющаяся парольная попытка — это password-spray."
   },
   {
     "id": "lab-auth-timeline",
