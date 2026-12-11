@@ -1235,7 +1235,12 @@ public sealed class MainWindow : Window
                 if (!relatedNotes.Any(existing => existing.Id == note.Id)) relatedNotes.Add(note);
             }
         }
-        if (links.Count == 0) { Card("Пока нет узлов", "Добавьте URL или идентификатор CVE в локальную заметку, чтобы увидеть связи."); return; }
+        if (links.Count == 0)
+        {
+            Card("Пока нет узлов", "Добавьте URL или идентификатор CVE в локальную заметку, чтобы увидеть связи.");
+            body.Children.Add(Button("К кейсам и заметкам", () => { page = "Investigations"; RenderPage(); }));
+            return;
+        }
         var visibleLinks = links.Take(30).ToArray();
         var visibleNotes = visibleLinks.SelectMany(x => x.Value).DistinctBy(n => n.Id).Take(30).ToArray();
         var noteIndex = visibleNotes.Select((note, index) => (note.Id, index)).ToDictionary(x => x.Id, x => x.index, StringComparer.Ordinal);

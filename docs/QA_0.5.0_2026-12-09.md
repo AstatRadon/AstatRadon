@@ -473,3 +473,10 @@ This QA run made no production content, API, database or release-catalog changes
 - GitHub Actions Quality run #306 passed the full Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions for the preceding QA-record commit. The source/test follow-up was pushed in commit 0a21c486259ba8ab4bb9ec6737a4d8ad0fc49919; no Website source, production service, or account data changed.
 - The packaged Desktop Gateway was checked in sign-in, registration, and password-recovery modes. Keyboard traversal and visible focus rings were checked around the password field, visibility control, and login action; the visibility toggle was returned to off, fields remained empty, and no submission was made. Narrator spoken output remains unverified.
 - GitHub Actions Quality run #307 passed for commit 0a21c486259ba8ab4bb9ec6737a4d8ad0fc49919: full Release build, ServerChecks including the live Device Trust rate-limit regression, Desktop Smoke, and all Website/Control Center regressions.
+
+## Dual-display investigation navigation and regression · 2026-12-11
+
+- Confirmed both 1920×1080 monitors are active and placed the signed-out Gateway on DISPLAY1 and the local Desktop workspace on DISPLAY2. The investigation screen and local graph were inspected without entering credentials or changing stored records.
+- The empty local link graph omitted its in-page return button. Added a return action to the empty state and a Desktop Smoke regression that checks the empty-state branch.
+- The isolated Desktop Smoke run passed after explicitly selecting this checkout as its source root. The isolated Release Desktop build completed with 0 warnings and 0 errors. An initial run selected a neighboring QA copy; that mismatch was identified and the successful run was repeated against this checkout.
+- Only Desktop and Smoke source plus this QA note changed. Website source, production API, accounts, and local investigation data were not changed.

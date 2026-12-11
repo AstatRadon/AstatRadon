@@ -176,6 +176,11 @@ Check(progressionMainWindowSource.Contains("private static string ProgressionSou
       progressionMainWindowSource.Contains("История временно недоступна. Проверьте соединение", StringComparison.Ordinal) &&
       !progressionMainWindowSource.Contains("Эта функция появится после обновления серверного API", StringComparison.Ordinal),
     "Desktop progression history uses user-facing event names and a truthful retry message");
+var emptyLinkGraphBranch = System.Text.RegularExpressions.Regex.Match(progressionMainWindowSource,
+    @"if\s*\(links\.Count\s*==\s*0\)\s*\{(?<body>[\s\S]*?)return;\s*\}");
+Check(emptyLinkGraphBranch.Success &&
+      emptyLinkGraphBranch.Groups["body"].Value.Contains("К кейсам и заметкам", StringComparison.Ordinal),
+    "The empty local link graph keeps a visible route back to investigations");
 
 var renderGeneration = new RenderGeneration();
 var firstRenderGeneration = renderGeneration.Begin();
