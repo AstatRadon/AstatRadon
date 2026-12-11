@@ -2758,6 +2758,7 @@ public sealed class MainWindow : Window
                 "sha256" or "sha512" => "любая строка или текст для анализа",
                 "base64.decode" => "SGVsbG8=",
                 "json.pretty" => "{\"ok\":true}",
+                "code.template" => "Python",
                 "timestamp.convert" => "1700000000",
                 "url.encode" => "текст с пробелами",
                 "password.generate" => "длина 24 (спрашивается перед созданием)",
@@ -2852,6 +2853,7 @@ public sealed class MainWindow : Window
                     "ripe.asn" => "Номер публичной AS, например AS3333; запрос RIPEstat покажет holder и статус объявления",
                     "profile.lookup" => "Точное имя пользователя AstatRadon; проверяется только публичный профиль",
                     "source.verify" => "HTTPS URL и точное имя публичного hostname, по одной строке; один GET без чтения содержимого",
+                    "code.template" => "Язык шаблона: Python, C#, C++, JavaScript, Java, Go, Rust, PHP, Ruby, Bash, PowerShell или HTML",
                     "logs.file" => "Выберите локальный .log, .txt или .csv до 5 МиБ; строки не загружаются в сеть",
                     _ => "Входные данные"
                 };

@@ -1200,6 +1200,8 @@ Check(ToolAvailabilityDisplayText.Label("API Required") == "Требуется A
 Check(mainWindowSource.Contains("static bool RequiresTextInput(string id)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("input.StartBringIntoView();", StringComparison.Ordinal) &&
       mainWindowSource.Contains("\"url.inspect\" or \"code.template\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"code.template\" => \"Python\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Язык шаблона: Python, C#, C++, JavaScript", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Введите данные в поле ниже, затем запустите выбранный инструмент.", StringComparison.Ordinal),
     "Desktop Arsenal takes users to the input field when a selected tool needs text and the field is empty");
  Check(mainWindowSource.Contains("Поиск по настройкам", StringComparison.Ordinal) &&
