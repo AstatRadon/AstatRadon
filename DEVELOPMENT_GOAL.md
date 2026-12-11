@@ -1,5 +1,14 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Role-assignment permission boundary · 2026-12-12
+
+- Closed an RBAC escalation gap: a manager can assign a lower-ranked role only when every permission on that role is already held by the manager. This also covers built-in roles whose capability sets do not follow rank order.
+- Added an isolated PostgreSQL/API regression proving `SuperAdministrator` receives HTTP 403 when assigning the broader `SecurityOfficer` role; the target role and success-audit log remain unchanged.
+- Full Community API/PostgreSQL integration suite passed (exit 0); ServerChecks passed (exit 0); Desktop Smoke passed (exit 0); Website and Control Center regressions passed 43/43; the changed API project built Release with 0 warnings and 0 errors.
+- A full solution build was attempted but Windows file locks from an already-open Desktop instance prevented overwriting its Release output. The user's window was left open. The API build and independently runnable checks completed successfully.
+- Visually checked the signed-out QA Gateway on both connected monitors and returned its QA window to the prior display. No credentials were entered. The isolated test PostgreSQL service was stopped after the run.
+- No production files or services were changed. The latest known VPS memory sample is below the 352 MiB deployment/restart guard, so production API rollout remains gated. The API fix and test evidence are ready for GitHub synchronization.
+
 ## Multi-monitor recovery and release candidate · 2026-12-11
 
 - Fixed startup restoration so saved Desktop window coordinates stay within the nearest monitor work area. Added Smoke cases for overflow, negative coordinates, and invalid monitor geometry.

@@ -2044,6 +2044,13 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
         !await RoleHierarchy.IsAssignableAsync(db, request.Role, ct))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
 
+    var actorPermissions = await RolePermissions.GetPermissionsAsync(
+        db, actorRole, ownerAccountId == actorId, ct);
+    var requestedPermissions = await RolePermissions.GetPermissionsAsync(
+        db, request.Role, isConfiguredOwner: false, ct);
+    if (requestedPermissions.Any(permission => !actorPermissions.Contains(permission)))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+
     await using (var update = new NpgsqlCommand(
         "UPDATE astatradon.accounts SET role = $1 WHERE id = $2", connection, transaction))
     {

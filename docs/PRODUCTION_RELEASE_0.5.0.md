@@ -1,3 +1,11 @@
+# RBAC role-assignment permission boundary · 2026-12-12
+
+- The role-assignment endpoint now checks the requested role's server-side permission set against the actor's permission set after the existing rank and assignability checks. This prevents a lower-ranked role from granting capabilities the actor does not hold.
+- Added an isolated Community API/PostgreSQL regression for `SuperAdministrator` attempting to assign `SecurityOfficer` (`ManageSecurity`); it must return 403 without changing the target account or writing a success audit row.
+- The complete Community API/PostgreSQL integration suite passed (exit 0). Release API build passed with 0 warnings/errors; ServerChecks passed; Desktop Smoke passed; all 43 Website/Control Center regression scripts passed.
+- Visual QA showed the signed-out Gateway on both connected 1920×1080 monitors, then restored the QA window to its prior display. No sign-in data was submitted. The isolated PostgreSQL test service was stopped afterward.
+- A second full solution build could not replace files locked by the already-open Desktop app; the app was left running. No production service or website was changed. Do not deploy the API change until the documented VPS memory guard (352 MiB available) and remaining 0.5.0 release gates are satisfied.
+
 # Control Center role-gate static update r2 · 2026-12-09
 
 ## Desktop multi-monitor window recovery · 2026-12-11

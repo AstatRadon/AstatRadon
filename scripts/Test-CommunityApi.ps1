@@ -690,6 +690,13 @@ $probe$;
     Assert-Status $memberRoleAttempt 403 'Member cannot assign roles'
     $memberCatalogAttempt=Invoke-WebRequest ($base+'account/admin/role-catalog') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
     Assert-Status $memberCatalogAttempt 403 'Member cannot read administrative role catalog'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='SuperAdministrator' WHERE id='$fixtureId'"
+    $broaderRoleAssignment=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='SecurityOfficer';reason='permission-boundary regression'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $broaderRoleAssignment 403 'Role assignment rejects permissions broader than the actor'
+    $targetRoleAfterDeniedAssignment=Read-Sql "SELECT role FROM astatradon.accounts WHERE id='$otherFixtureId'"
+    $broaderRoleAuditCount=Read-Sql "SELECT count(*) FROM astatradon.admin_audit WHERE actor='$fixtureId' AND target='$otherFixtureId' AND action='role_changed' AND reason='permission-boundary regression'"
+    if($targetRoleAfterDeniedAssignment -ne 'Member' -or $broaderRoleAuditCount -ne '0'){throw 'Denied broader-permission assignment changed the target role or created a success audit row.'}
+    Write-Output 'PASS rejected broader-permission role assignment leaves account and audit state unchanged'
     Invoke-Sql "UPDATE astatradon.accounts SET role='Admin' WHERE id='$fixtureId'"
     $adminRoleCatalog=Invoke-RestMethod ($base+'account/admin/role-catalog') -SkipCertificateCheck -Headers $headers
     $ownerRoleDefinition=@($adminRoleCatalog|Where-Object {$_.key -eq 'Owner'})
