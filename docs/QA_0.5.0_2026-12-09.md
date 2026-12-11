@@ -346,3 +346,11 @@ This QA run made no production content, API, database or release-catalog changes
 - Read-only public preflight passed all 17 Website/API/release routes: each returned HTTP 200; `/health` and `/api/health` reported `ready`. Beta 0.5.0 API catalog and Website manifest remain matched at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - Fingerprint-pinned read-only SSH at the confirmed host returned `MemAvailable=204,443,648` bytes (~195 MiB), no swap, 2,260,799,488 bytes free on `/`, API/Nginx/PostgreSQL active, and API restart count 0. The expected memory increase is not reflected in current VPS capacity; 352 MiB deployment/restart guard remains unmet. No service/config/data change was made.
 - GitHub Actions Quality run #217 passed for documentation commit `27d3cdd9ff1b49d78d52b1242cc0b867629a53ac` (Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions).
+
+## Second-display guest UI and final public preflight · 2026-12-11
+
+- Confirmed both displays are 1920×1080 and moved the running Desktop window to `DISPLAY2` (24-inch monitor). The Gateway sign-in screen showed empty email/password fields; no credentials were entered.
+- Opened guest mode and visually verified the Arsenal page on `DISPLAY2`: navigation, tool categories, catalog search, local-only notices, and disabled account control rendered. The Overview page also displayed the expected guest guidance and local workspace panels. No network tool was run and no account/server data changed.
+- A broader UI Automation navigation sweep stalled because the Windows Computer Use helper retained an active request. No extra navigation actions were issued after that; the remaining page-by-page visual sweep is still open.
+- Re-ran `scripts/Test-PublicSiteRelease.ps1` with bundled PowerShell 7: all 17 public routes returned HTTP 200, both health endpoints reported `ready`, required security headers were present, and the Beta 0.5.0 API catalog matched the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- GitHub Actions Quality run #218 passed for commit `b4c6e199465deafcb4f7598b7e8f3bfb064b551b`: Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. No Website content or release metadata changed in this check.
