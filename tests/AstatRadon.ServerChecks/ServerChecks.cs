@@ -728,6 +728,26 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"MFA endpoint did not enforce the configured limit across route variants: {throttledMfaAttempt.StatusCode}");
         Console.WriteLine("PASS MFA endpoint rate limit is enforced across encoded, mixed-case, and trailing-slash route variants");
 
+        foreach (var (label, paths, canonicalPath) in new[]
+        {
+            ("Device Trust challenge", new[] { "/auth/device/challenge", "/AUTH/DEVICE/CHALLENGE/", "/auth/device/%63hallenge" }, "/auth/device/challenge"),
+            ("Device Trust login", new[] { "/auth/device/login", "/AUTH/DEVICE/LOGIN/", "/auth/device/%6cogin" }, "/auth/device/login")
+        })
+        {
+            foreach (var path in paths)
+            {
+                using var allowedDeviceAttempt = await http.PostAsync(path,
+                    new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+                if (allowedDeviceAttempt.StatusCode != HttpStatusCode.ServiceUnavailable)
+                    throw new InvalidOperationException($"{label} route variant {path} did not reach the protected endpoint: {allowedDeviceAttempt.StatusCode}");
+            }
+            using var throttledDeviceAttempt = await http.PostAsync(canonicalPath,
+                new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+            if (throttledDeviceAttempt.StatusCode != HttpStatusCode.TooManyRequests)
+                throw new InvalidOperationException($"{label} endpoint did not enforce the configured limit across route variants: {throttledDeviceAttempt.StatusCode}");
+            Console.WriteLine($"PASS {label} rate limit is enforced across encoded, mixed-case, and trailing-slash route variants");
+        }
+
         var failedDatabaseProbe = await DatabaseReadiness.IsReadyAsync(_ => throw new Npgsql.NpgsqlException("Simulated unavailable PostgreSQL"), CancellationToken.None);
         if (failedDatabaseProbe) throw new InvalidOperationException("Database readiness accepted a failed PostgreSQL probe");
         var healthTimeout = Stopwatch.StartNew();
