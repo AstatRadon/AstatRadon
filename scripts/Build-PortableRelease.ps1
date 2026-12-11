@@ -30,7 +30,7 @@ New-Item -ItemType Directory -Path $package -Force | Out-Null
 $desktopTarget=Join-Path $package 'artifacts/owner-profile/desktop'
 New-Item -ItemType Directory -Path $desktopTarget -Force | Out-Null
 $assemblyVersion="$Version.0"
-$publishArgs=@((Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj'),'-c','Release','-r','win-x64','--self-contained','true','-o',$desktopTarget,"-p:Version=$Version","-p:AssemblyVersion=$assemblyVersion","-p:FileVersion=$assemblyVersion","-p:InformationalVersion=$Version")
+$publishArgs=@((Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj'),'-c','Release','-r','win-x64','--self-contained','true','-o',$desktopTarget,'-p:DefaultItemExcludesInProjectFolder=**\artifacts\**',"-p:Version=$Version","-p:AssemblyVersion=$assemblyVersion","-p:FileVersion=$assemblyVersion","-p:InformationalVersion=$Version")
 if(![string]::IsNullOrWhiteSpace($BuildBaseOutputPath)){
     $publishArgs+= "-p:BaseOutputPath=$buildBase$([IO.Path]::DirectorySeparatorChar)"
 }
