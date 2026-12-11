@@ -2645,7 +2645,7 @@ public sealed class MainWindow : Window
         };
         var toolDescriptions = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["dns.lookup"] = "Запрашивает публичные DNS-записи A, AAAA, CNAME, MX, NS и TXT через общий API; ответы кешируются.",
+            ["dns.lookup"] = "Разрешает доменное имя через системный DNS-резолвер Windows. Результат может зависеть от DNS-настроек и локального кэша; общий API не используется.",
             ["ripe.ip"] = "Показывает публичный маршрут и объявляющие ASN по RIPEstat. Данные не являются геолокацией или атрибуцией.",
             ["ripe.asn"] = "Показывает публичные сведения RIPEstat об ASN и наблюдаемости его маршрутов.",
             ["rdap.lookup"] = "Получает публичные сведения о регистрации домена по IANA RDAP bootstrap; персональные контактные поля скрыты.",

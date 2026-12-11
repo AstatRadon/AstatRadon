@@ -5,6 +5,7 @@
 - Public read-only checks: `/health` and `/api/health` reported `ready`; `/status/health` returned successfully.
 - Fresh fingerprint-pinned, read-only SSH sample: `MemAvailable=196,732 kB` (~192 MiB), no swap, 2,114,256,896 bytes free on `/`; API, Nginx, and PostgreSQL are active; API restart count is 0 and current memory is 183,533,568 bytes. This remains below the 352 MiB deployment/restart guard; no production restart or deployment was attempted.
 - Windows currently reports `TpmPresent=False` and `TpmReady=False`. The MFA key backup is DPAPI-bound to the current Windows profile; loss-independent restore is not yet verified. Narrator process presence does not verify spoken output. These acceptance gates remain open.
+- Desktop UI testing found that Arsenal's DNS help text claimed a shared API/cache although the handler calls Windows `Dns.GetHostAddressesAsync`; corrected the help text and added a Smoke source regression. Release build passed with 0 warnings/errors and Desktop Smoke passed, including the new assertion. The Website DNS tool already uses the shared API as described, so its independent behavior was left intact. No paired release/catalog update was published because production release activation remains gated by VPS memory below 352 MiB.
 
 ## Current checkpoint · 2026-12-12
 

@@ -1194,7 +1194,10 @@ Check(ToolAvailabilityDisplayText.Label("API Required") == "Требуется A
       mainWindowSource.Contains("ToolAvailabilityDisplayText.Label(tuple.Item3)", StringComparison.Ordinal) &&
       toolAvailabilitySource.Contains("_ => availability", StringComparison.Ordinal),
     "Arsenal availability labels are centralized in Russian while stable status keys and unknown future values are preserved");
-Check(mainWindowSource.Contains("Поиск по настройкам", StringComparison.Ordinal) &&
+ Check(mainWindowSource.Contains("[\"dns.lookup\"] = \"Разрешает доменное имя через системный DNS-резолвер Windows. Результат может зависеть от DNS-настроек и локального кэша; общий API не используется.\"", StringComparison.Ordinal) &&
+       mainWindowSource.Contains("\"dns.lookup\" => \"системный DNS-резолвер\"", StringComparison.Ordinal),
+     "Desktop Arsenal accurately describes DNS lookup as a system resolver operation, not a shared API call");
+ Check(mainWindowSource.Contains("Поиск по настройкам", StringComparison.Ordinal) &&
       mainWindowSource.Contains("case CheckBox checkBox:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("TextBlock textBlock => textBlock.Text", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Активные сессии", StringComparison.Ordinal) &&
