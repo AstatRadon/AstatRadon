@@ -2297,3 +2297,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - GitHub Actions Quality run 191 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. Commit `ddc80fb8c11230d39660aa862b0cdc1f73e368c2` was pushed to the working branch.
 - Published a static-only Website root with a verified snapshot and rollback target. Public route/health/catalog/manifest checks passed; Beta 0.5.0 package metadata stayed unchanged and matched. No API restart, API/database/account mutation, or full release publication occurred. VPS available memory remained below the 352 MiB API deployment guard.
 - Remaining acceptance gates: Narrator speech confirmation, successful native Desktop resize, TPM-backed runtime test, independent production MFA encryption-key recovery, VPS memory threshold before API deployment/restart, and final owner acceptance.
+
+## Fresh release availability and TPM capability check · 2026-12-11
+
+- Public preflight again passed all 17 Website/health/catalog/manifest routes. Health is `ready`; public API catalog and Website manifest remain aligned for Beta 0.5.0 (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). This is availability evidence at the check time only.
+- `Get-Tpm` reports no TPM present on this Windows host, so hardware-backed Device Trust runtime acceptance cannot be performed here. No hardware security setting was altered.
+- The document-only GitHub Actions Quality run 192 was still in progress at 02:05 UTC. The broad overhaul and release gates remain open.

@@ -541,3 +541,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - All 40 Website/Control Center regressions passed. GitHub Actions Quality run 191 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. Code commit `ddc80fb8c11230d39660aa862b0cdc1f73e368c2` is pushed.
 - Published a static-only Website root with a verified root backup and rollback target. Live hashes match candidates; public routes and health/catalog/manifest checks passed. API/database/account/release metadata were untouched. VPS RAM remains below the 352 MiB API restart/deployment guard.
 - The broad overhaul remains in progress: Narrator speech confirmation, native Desktop resize, TPM-backed runtime, independent MFA recovery, sufficient VPS RAM before API deployment/restart, and final owner acceptance are still open.
+
+## Fresh verification · 2026-12-11 02:05 UTC
+
+- Public release preflight passed all 17 Website, health, API catalog, and download-manifest endpoints; health was `ready` and published Beta 0.5.0 metadata stayed aligned.
+- `Get-Tpm` reports `TpmPresent=False` on this host; TPM-backed runtime testing needs another TPM-equipped Windows system.
+- GitHub Actions Quality run 192 for the prior documentation update was still in progress at this timestamp. No production service or data changed.
