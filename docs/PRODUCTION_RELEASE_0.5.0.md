@@ -1197,3 +1197,12 @@ The production publish gate remains closed: the last recorded VPS available memo
 - Published only `/support/index.html` and `/support/support.js` into `/srv/astatradon/releases/site-20261211-support-refresh-r1/root`. The root-only backup is `/srv/astatradon/backups/site-20261211-support-refresh-r1`; `/srv/astatradon/current.rollback` points to the prior site root.
 - `nginx -t` passed before the switch. Live `/support/` returns HTTP 200 and references cache key `20261211-support-refresh-r1`; the downloaded live JavaScript SHA-256 matches source `DCF4CDB9440201EB3DB241235E20D782AA2371D55A7B7BB66D6DBBAE3ABD88B9`. API health remains HTTP 200/ready; API root is unchanged and `NRestarts=0`. No API, database, account data, release manifest, or Desktop package changed.
 - This static Support correction does not publish the coordinated 0.5.0 Desktop/API release. Existing acceptance gates remain open.
+
+## Forum concurrent refresh fix · 2026-12-11
+
+- Applied the Support refresh serialization fix to the Forum client. Parallel protected requests now share one in-flight refresh, validate and persist the rotated pair, retry once, and clear the local session after an unrecoverable 401. Added a regression test for three simultaneous protected requests.
+- All 34 Website regression scripts passed; both Support and Forum rotating-token concurrency regressions pass. Forum login UI was visually checked in the local browser; `node --check` and `git diff --check` passed.
+- Source and regression changes were pushed as `8d8e35d` (`Serialize Forum session refresh`).
+- Published only `/forum/index.html` and `/forum/forum.js` into `/srv/astatradon/releases/site-20261211-forum-refresh-r1/root`. Root-only backup: `/srv/astatradon/backups/site-20261211-forum-refresh-r1`; rollback link `/srv/astatradon/current.rollback` points to the prior Support-refresh site root.
+- `nginx -t` passed before switching. Live `/forum/` returns HTTP 200 and references cache key `20261211-forum-refresh-r1`; live JavaScript SHA-256 matches source `A3E219DCF446CB63735C16213DE61693BCFA138A25B97E5EF68675E45122FC6B`. API health remains HTTP 200/ready, API root unchanged, and `NRestarts=0`. No API, database, account data, release catalog, or Desktop package changed.
+- Coordinated Desktop/API 0.5.0 publication remains gated on the open release acceptance checks.
