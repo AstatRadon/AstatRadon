@@ -2317,3 +2317,10 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Read-only public preflight passed all 17 routes and confirmed both health endpoints `ready` plus matching Beta 0.5.0 API catalog/Website download metadata (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
 - Windows reports two 1920×1080 displays. The AstatRadon process is responding on display 2 at 1920×1080; War Thunder is also active. The app was not moved, closed, or focused, so visual confirmation against the new build remains pending.
 - Website assets, API, database, accounts, and release metadata were not changed. The live Website remains current; no VPS or production action was taken.
+
+## Live Desktop, hardware and VPS recheck · 2026-12-11
+
+- Non-interactive window capture reproduced the scroll defect in the pre-fix process: Gateway vertical scroll was 100.66 DIP and the logo was clipped. The patched build is in GitHub; visual confirmation awaits a safe run on DISPLAY2. The existing app stayed open, and no credentials were submitted or edited.
+- Both displays are 1920×1080 and the app responds on DISPLAY2. No TPM is present and Narrator is not running, so the TPM and speech acceptance tests remain open.
+- Read-only, fingerprint-pinned VPS sample: 212,402,176 bytes available (~202.6 MiB), no swap, 2,415,415,296 bytes free on `/`; API/Nginx/PostgreSQL active and API restart count 0. This remains below the 352 MiB deployment guard; no production write, deletion, service restart or release was performed.
+- Source commit run 195 and date-correction/documentation run 197 passed. Public Website preflight remains current. Overall release gates remain open.

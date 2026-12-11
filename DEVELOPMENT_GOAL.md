@@ -553,3 +553,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Release build succeeded with 0 warnings/errors in an isolated output directory while leaving the active Desktop process running. ServerChecks (51), Desktop Smoke (123), 32 Website regressions, and 8 Website-tool regressions all passed.
 - Public read-only preflight passed all 17 routes; health was `ready` and published Beta 0.5.0 metadata stayed aligned.
 - GitHub Actions Quality runs 192 and 193 passed. This Windows host has no TPM, so hardware-backed Device Trust acceptance remains open. Production was not changed.
+
+## Continuation · 2026-12-11 · Gateway and release gates
+
+- Fixed Gateway scroll restoration on page/mode changes; Release build had 0 warnings/errors, Desktop Smoke passed 124 checks, and GitHub Quality run 195 passed. Public Website preflight passed all 17 routes and matching Beta package metadata. Commits `57ed7e4` and `08ddfab` are on the working branch; run 197 passed.
+- Read-only capture of the still-running pre-fix process reproduced Gateway at 100.66 DIP with its logo clipped. The patched process has not been visually confirmed; the active War Thunder window was left undisturbed. Both 1920×1080 displays are detected and AstatRadon responds on DISPLAY2.
+- TPM is absent and Narrator is not running on this host. Fingerprint-pinned VPS check: ~202.6 MiB available RAM, no swap, API/Nginx/PostgreSQL active, API restart count 0; below the 352 MiB deployment/restart guard. No production writes, deletions, or restarts were performed.
+- Next: safely launch and visually verify the patched Gateway on DISPLAY2 when the game is no longer active; then continue the source authorization audit. Keep TPM, independent MFA key recovery, VPS capacity, and owner-acceptance gates open.

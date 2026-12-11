@@ -287,3 +287,10 @@ This QA run made no production content, API, database or release-catalog changes
 - Added a Desktop Smoke source regression for the scroll reset. Full Release solution build passed with 0 warnings and 0 errors; Desktop Smoke passed 124 checks.
 - Visual follow-up is still pending: two displays are available, but War Thunder is currently active and the Desktop window was left untouched. The earlier capture showed the signed-out Gateway page restored below its top; this source fix has not yet been visually confirmed.
 - No Website/API behavior or production release files changed. No production service, account, or data was modified.
+
+## Live Desktop, hardware and VPS recheck · 2026-12-11
+
+- Captured the existing AstatRadon window without focusing it or sending input. The visible signed-out Gateway is scrolled to about 100.66 DIP and clips the top of its logo, reproducing the reported layout issue in the already-running process. That process predates the fix; no login action or form edit occurred. Visual validation of the rebuilt process is still pending while War Thunder is active.
+- The window is responsive on DISPLAY2, 1920×1080; both attached displays report 1920×1080. `Get-Tpm` reports no TPM present/ready, and Narrator is not running. These hardware/accessibility acceptance checks remain open.
+- Fingerprint-pinned, read-only VPS check at 2026-12-11 03:36 UTC: `MemAvailable=212,402,176` bytes (~202.6 MiB), no swap, 2,415,415,296 bytes free on `/`; API, Nginx and PostgreSQL active; API restart count 0. Memory remains below the 352 MiB deployment/restart guard; no restart, deletion or deployment was attempted.
+- GitHub Actions Quality run 197 passed for the documentation correction. The source change itself passed run 195 (Release build, ServerChecks, Desktop Smoke and Website/Control Center regressions). The public Website preflight remains green; no Website/API/release data changed.
