@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[AllowEmptyString()][ValidatePattern('^$|^[A-Za-z0-9-]+$')][string]$LauncherVersion='',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='')
+param([Parameter(Mandatory=$true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,[AllowEmptyString()][ValidatePattern('^$|^[A-Za-z0-9-]+$')][string]$LauncherVersion='',[ValidatePattern('^[A-Za-z0-9-]+$')][string]$BuildLabel='build62',[string]$OutputArchive='',[string]$BuildBaseOutputPath='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $startupRoot=Join-Path $root 'artifacts/startup'
@@ -18,11 +18,23 @@ if([string]::IsNullOrWhiteSpace($LauncherVersion)){
 }
 $package=Join-Path $root "artifacts/portable-community-$($Version.Replace('.','-'))-$BuildLabel/AstatRadon"
 if(Test-Path -LiteralPath $package){throw "Portable output already exists: $package"}
+if(![string]::IsNullOrWhiteSpace($BuildBaseOutputPath)){
+    $buildBase=[IO.Path]::GetFullPath($BuildBaseOutputPath)
+    $packageFull=[IO.Path]::GetFullPath($package)
+    if($buildBase.Equals($packageFull,[StringComparison]::OrdinalIgnoreCase) -or
+       $buildBase.StartsWith($packageFull+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){
+        throw 'BuildBaseOutputPath must not be inside the portable package directory.'
+    }
+}
 New-Item -ItemType Directory -Path $package -Force | Out-Null
 $desktopTarget=Join-Path $package 'artifacts/owner-profile/desktop'
 New-Item -ItemType Directory -Path $desktopTarget -Force | Out-Null
 $assemblyVersion="$Version.0"
-dotnet publish (Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj') -c Release -r win-x64 --self-contained true -o $desktopTarget -p:Version=$Version "-p:AssemblyVersion=$assemblyVersion" "-p:FileVersion=$assemblyVersion" "-p:InformationalVersion=$Version"
+$publishArgs=@((Join-Path $root 'src/AstatRadon.Desktop/AstatRadon.Desktop.csproj'),'-c','Release','-r','win-x64','--self-contained','true','-o',$desktopTarget,"-p:Version=$Version","-p:AssemblyVersion=$assemblyVersion","-p:FileVersion=$assemblyVersion","-p:InformationalVersion=$Version")
+if(![string]::IsNullOrWhiteSpace($BuildBaseOutputPath)){
+    $publishArgs+= "-p:BaseOutputPath=$buildBase$([IO.Path]::DirectorySeparatorChar)"
+}
+& dotnet publish @publishArgs
 if($LASTEXITCODE){throw 'Native WinUI desktop publish failed.'}
 New-Item -ItemType Directory -Path (Join-Path $package 'artifacts/startup/probe') -Force | Out-Null
 Get-ChildItem -LiteralPath $probeRoot | Copy-Item -Destination (Join-Path $package 'artifacts/startup/probe') -Recurse

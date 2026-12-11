@@ -21,6 +21,25 @@ static void Check(bool passed, string test)
     Console.WriteLine($"PASS {test}");
 }
 
+static string FindRepositoryRoot()
+{
+    var configuredRoot = Environment.GetEnvironmentVariable("ASTATRADON_REPO_ROOT");
+    if (!string.IsNullOrWhiteSpace(configuredRoot) &&
+        Directory.Exists(Path.Combine(configuredRoot, "src", "AstatRadon.Desktop")))
+        return Path.GetFullPath(configuredRoot);
+
+    for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+    {
+        if (Directory.Exists(Path.Combine(directory.FullName, "src", "AstatRadon.Desktop")) &&
+            Directory.Exists(Path.Combine(directory.FullName, "tests", "AstatRadon.Smoke")))
+            return directory.FullName;
+    }
+
+    throw new DirectoryNotFoundException("Set ASTATRADON_REPO_ROOT to the checked-out AstatRadon source directory.");
+}
+
+var repositoryRoot = FindRepositoryRoot();
+
 Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, 1.5, 1920, 1040) == (1920, 1040) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1366, 728) == (1366, 728) &&
@@ -82,8 +101,8 @@ Check(ToolPackageStore.IsPublicAddress(IPAddress.Parse("8.8.8.8")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("3fff::1")),
     "Imported tool URL host checks allow public IPv4/IPv6 and reject local, reserved, and documentation ranges");
 
-var desktopShellSource = File.ReadAllText(Path.GetFullPath(
-    "../../../../../src/AstatRadon.Desktop/ViewModels/ShellViewModel.cs", AppContext.BaseDirectory));
+var desktopShellSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "ViewModels", "ShellViewModel.cs"));
 var unauthorizedSessionHandlers = System.Text.RegularExpressions.Regex.Matches(desktopShellSource,
     @"catch\s*\(AccountApiException ex2\)\s*when\s*\(ex2\.StatusCode\s*==\s*HttpStatusCode\.Unauthorized\)\s*\{\s*account\.Restore\(null\);\s*ClearAuthenticatedUiState\(");
 var clearAuthenticatedState = System.Text.RegularExpressions.Regex.Match(desktopShellSource,
@@ -102,10 +121,10 @@ Check(unauthorizedSessionHandlers.Count >= 2 &&
       clearStateBody.Contains("ServerCapabilities = null", StringComparison.Ordinal),
     "Expired or revoked Desktop sessions clear cached identity, permissions, and administrative data");
 
-var progressionMainWindowSource = File.ReadAllText(Path.GetFullPath(
-    "../../../../../src/AstatRadon.Desktop/MainWindow.cs", AppContext.BaseDirectory));
-var diagnosticAppSource = File.ReadAllText(Path.GetFullPath(
-    "../../../../../src/AstatRadon.Desktop/App.xaml.cs", AppContext.BaseDirectory));
+var progressionMainWindowSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var diagnosticAppSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "App.xaml.cs"));
 Check(diagnosticAppSource.Contains("RecordDiagnosticStage(string stage)", StringComparison.Ordinal) &&
       diagnosticAppSource.Contains("stage.Length > 80", StringComparison.Ordinal) &&
       diagnosticAppSource.Contains("diagnostics.log", StringComparison.Ordinal) &&
@@ -608,7 +627,8 @@ Check(launcherSource.Contains("localBackendAvailable", StringComparison.Ordinal)
       launcherSource.Contains("if(localBackendAvailable)", StringComparison.Ordinal) &&
       launcherSource.Contains("Платформа недоступна. Локальные инструменты остаются доступными.", StringComparison.Ordinal) &&
       portableReleaseSource.Contains("foreach($part in 'desktop')", StringComparison.Ordinal) &&
-      portableReleaseSource.Contains("--self-contained true", StringComparison.Ordinal) &&
+      (portableReleaseSource.Contains("--self-contained true", StringComparison.Ordinal) ||
+       portableReleaseSource.Contains("'--self-contained','true'", StringComparison.Ordinal)) &&
       portableReleaseSource.Contains("Extension -ne '.pdb'", StringComparison.Ordinal) &&
       portableReleaseSource.Contains("unexpectedly contains PDB symbols", StringComparison.Ordinal) &&
       startupBuildSource.Contains("--self-contained true", StringComparison.Ordinal) &&
@@ -631,6 +651,12 @@ Check(portableReleaseSource.Contains("[string]$LauncherVersion=''", StringCompar
       portableReleaseSource.Contains("AstatRadon.runtimeconfig.json", StringComparison.Ordinal) &&
       portableReleaseSource.Contains("No complete startup launcher release was found", StringComparison.Ordinal),
     "Portable release packaging auto-selects the newest complete launcher and rejects missing or incomplete launcher inputs before publishing");
+Check(portableReleaseSource.Contains("[string]$BuildBaseOutputPath=''", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("-p:BaseOutputPath=$buildBase", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("BuildBaseOutputPath must not be inside the portable package directory.", StringComparison.Ordinal) &&
+      portableReleaseSource.IndexOf("BuildBaseOutputPath must not be inside the portable package directory.", StringComparison.Ordinal) <
+      portableReleaseSource.IndexOf("New-Item -ItemType Directory -Path $package", StringComparison.Ordinal),
+    "Portable release packaging validates isolated build outputs before creating the package and rejects nested intermediates");
 Check(desktopProjectSource.Contains("<Version>0.5.0</Version>", StringComparison.Ordinal) &&
       portableReleaseSource.Contains("-p:Version=$Version", StringComparison.Ordinal),
     "Unstamped Desktop QA builds identify as 0.5.0 while release packaging supplies the selected release version");

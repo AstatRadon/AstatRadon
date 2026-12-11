@@ -560,3 +560,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - Read-only capture of the still-running pre-fix process reproduced Gateway at 100.66 DIP with its logo clipped. The patched process has not been visually confirmed; the active War Thunder window was left undisturbed. Both 1920×1080 displays are detected and AstatRadon responds on DISPLAY2.
 - TPM is absent and Narrator is not running on this host. Fingerprint-pinned VPS check: ~202.6 MiB available RAM, no swap, API/Nginx/PostgreSQL active, API restart count 0; below the 352 MiB deployment/restart guard. No production writes, deletions, or restarts were performed.
 - Next: safely launch and visually verify the patched Gateway on DISPLAY2 when the game is no longer active; then continue the source authorization audit. Keep TPM, independent MFA key recovery, VPS capacity, and owner-acceptance gates open.
+
+## Candidate packaging and visual check · 2026-12-11
+
+- Added an isolated build-output option to portable packaging after the existing Desktop process locked the shared build files. Added a smoke assertion for its containment guard and made Smoke resolve the repository root for isolated test outputs.
+- The isolated Smoke build passed with 0 warnings/errors and 125 checks. The cross-archive verifier confirmed the Desktop, 12-chunk Website and server-preparation manifests match; server prep has no PDB or secrets. Candidate hashes and evidence are recorded in `docs/QA_0.5.0_2026-12-09.md`.
+- Launched the packaged candidate on DISPLAY1 (1920×1080): Gateway loaded, showed the complete logo, and confirmed the platform connection. The second display visual pass remains open. The interrupted attempt did not submit the form; a follow-up read-only check found the email field empty.
+- The local candidate is unpublished. CI run 198 passed on the prior commit; these packaging/test harness changes still need a push and new CI run. Production Website/API/database/account/release metadata remain unchanged.
