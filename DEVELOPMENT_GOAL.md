@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
-## Current checkpoint · 2026-12-11
+## Current checkpoint · 2026-12-12
+
+- Verification continuation: Release solution build passed with 0 warnings/errors; ServerChecks passed (authorization gates, role hierarchy, MFA/device trust, throttling, bounded resources, and database-degraded behavior); Desktop Smoke passed; all 34 Website/Control Center regressions and all 8 Website-tool checks passed. The first parallel ServerChecks build hit a shared compiler file lock; the sequential rerun passed.
+- On DISPLAY2, the official Desktop session was explicitly signed out after confirming the published Academy CTF evidence; the app returned to Gateway sign-in. No account/profile/content changes were made.
+- GitHub Actions Quality run #223 passed for `a0620baa886a5d554321aa52b3d69fa3ee4b65df`. No source code or production state changed in this verification pass; documentation-only follow-up is pending.
+- Existing release gates remain: spoken Narrator confirmation, TPM hardware validation, independent MFA-key recovery, broader cross-component acceptance, VPS memory at or above the 352 MiB deployment threshold, and final owner acceptance.
+
+## Previous checkpoint · 2026-12-11
 
 - Website Arsenal search is live with the accessible name «Поиск инструмента». CI run #210 passed the source change; run #211 passed the publication-evidence documentation. Live sign-in, Arsenal navigation, `DNS` filtering, and sign-out/session revocation were verified.
 - The live static root has a verified backup and rollback target. Production API is active and ready, with 203,144 kB available RAM (~198 MiB), no swap, and zero restarts; API deployment/restart remains gated below 352 MiB.

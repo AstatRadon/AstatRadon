@@ -1,5 +1,15 @@
 # AstatRadon 0.5.0 QA — 2026-12-09
 
+## Full local verification · 2026-12-12
+
+- Release solution build passed with 0 warnings and 0 errors.
+- `tests/AstatRadon.ServerChecks` passed, including authorization gates on administration routes, role hierarchy/Owner protections, MFA and Device Trust, bounded rate limiting, database-degraded behavior, and support/community fail-closed paths.
+- `tests/AstatRadon.Smoke` passed all Desktop startup, session, role-gating, accessibility, localization, local data, and tool-flow checks.
+- All 34 Website/Control Center Node.js regressions and all 8 Website-tool checks passed.
+- GitHub Actions Quality run #223 passed for `a0620baa886a5d554321aa52b3d69fa3ee4b65df`.
+- Desktop sign-in had already been verified with the designated test account; this session was logged out and Gateway sign-in was confirmed on DISPLAY2. No profile, account settings, Academy progress, or platform data were changed.
+- No code, public site, API, database, or release metadata changed during this verification pass. Remaining hardware, independent MFA recovery, VPS capacity, and final acceptance gates remain open.
+
 ## Public availability recheck · 2026-12-11 00:44 UTC
 
 - Read-only HTTPS checks returned HTTP 200 for `/`, `/workspace/`, `/health`, `/api/health`, and `/status/`. Both health routes reported `ready` with the same API build hash `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`.
