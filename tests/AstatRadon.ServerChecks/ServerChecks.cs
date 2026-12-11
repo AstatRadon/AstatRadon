@@ -176,7 +176,11 @@ internal static class ServerChecks
         foreach (var path in new[] { "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable" })
             if (!authenticationThrottleSource.Contains($"\"{path}\"", StringComparison.Ordinal))
                 throw new InvalidOperationException($"MFA endpoint {path} must use the stricter authentication rate limit.");
-        foreach (var path in new[] { "/account/device-trust/challenges/enroll", "/account/device-trust/enroll" })
+        foreach (var path in new[]
+        {
+            "/auth/device/challenge", "/auth/device/login",
+            "/account/device-trust/challenges/enroll", "/account/device-trust/enroll"
+        })
             if (!authenticationThrottleSource.Contains($"\"{path}\"", StringComparison.Ordinal))
                 throw new InvalidOperationException($"Trusted-device endpoint {path} must use the stricter authentication rate limit.");
         Console.WriteLine("PASS MFA and trusted-device endpoints use the stricter authentication rate limit");
