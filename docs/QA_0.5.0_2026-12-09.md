@@ -457,6 +457,5 @@ This QA run made no production content, API, database or release-catalog changes
 ## Device Trust throttle regression and verification · 2026-12-11 21:30 UTC
 
 - ServerChecks now explicitly assert strict rate-limit coverage for both /auth/device/challenge and /auth/device/login, in addition to the enrollment routes. The full ServerChecks suite passed locally.
-- Local Desktop Smoke passed; all 43 Website/Control Center regression scripts passed. The public preflight passed all 17 configured routes, both health checks (eady), and the API/Website Beta manifest parity check (149,011,451 bytes; SHA-256 da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669).
-- GitHub Actions Quality run #302 passed for commit 0061ab430e2fc987eb451ec76dad9383a2b8cb5, including full Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions. The change is test/documentation-only, so the public Website was not redeployed; no production API or account data changed.
-
+- Local Desktop Smoke passed; all 43 Website/Control Center regression scripts passed. The public preflight passed all 17 configured routes, both health checks (ready), and the API/Website Beta manifest parity check (149,011,451 bytes; SHA-256 da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669).
+- GitHub Actions Quality run #302 passed for commit b0061ab430e2fc987eb451ec76dad9383a2b8cb5, including full Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions. The change is test/documentation-only, so the public Website was not redeployed; no production API or account data changed.
