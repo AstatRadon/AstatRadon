@@ -11,6 +11,7 @@
 - Release-bundle verifier passed: Desktop (821 entries, no PDB), Website (12 chunks matching archive SHA-256), and Server preparation (70 API files, 74 Website files, manifests match, `secretsIncluded=false`, no PDB). Server preparation archive: `artifacts/AstatRadon-Server-Release-0.5.0-windowrestore-r1-preparation.zip` (SHA-256 `72DD93E68F92CE0232862309FE2043B886DB7FA5D37C8A6C2E372E7FE6782B88`). It used the prior verified API output because no API source changed since its source revision; production was not contacted.
 - Keyboard Tab traversal visibly reached Gateway's API setup, login selector, email/password fields, password visibility toggle, login, confirmation resend, guest entry, and reduced-motion control on DISPLAY2 without submitting anything. Narrator spoken output remains unverified.
 - Added a second Smoke assertion that protects the startup wiring (`ResolvePixelPosition` → `MoveAndResize` using the selected work area), not just the geometry helper. A fresh isolated Release solution build passed with 0 warnings/errors, and Smoke passed with both geometry and integration guards.
+- GitHub Actions Quality run #316 passed the latest source commit `b640996935f2489a745c5e9fb9dcf6ec9e76882e`: Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions.
 
 ## Server/Desktop verification · 2026-12-10 19:44 UTC
 
