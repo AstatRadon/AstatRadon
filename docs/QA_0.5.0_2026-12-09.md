@@ -309,3 +309,9 @@ This QA run made no production content, API, database or release-catalog changes
 - No account settings, profile, platform content, or release metadata were changed. The successful login/logout may appear in authentication/session history. This does not close the remaining accessibility, non-admin production flow, TPM, independent MFA-key recovery, or VPS capacity gates. Production release remains unpublished.
 - After logout, guest mode opened the Desktop Arsenal, disabled the account control, and hid admin navigation. Local tools were labeled as local; this pass did not submit an additional tool operation.
 - Read-only public checks at 2026-12-11 04:04 UTC: `/`, `/workspace/`, `/health`, `/api/health`, `/status/`, and `/download/release.json` all returned HTTP 200; `/health` and `/api/health` reported `ready`. The Website release manifest matches the API catalog for Beta 0.5.0: 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+
+## Website Arsenal search accessibility publication · 2026-12-11
+
+- GitHub Actions Quality run #210 passed for commit `be2884b3c92bcccded292c8081c8e4e50af8f828`. The static page was published to an immutable root with a verified root-only backup and rollback target; live HTTPS page SHA-256 matches the candidate. Deployment details are in `docs/SITE_DEPLOYMENT.md`.
+- On the live Website, the test account signed in, navigated to Arsenal, and the accessible search filtered the catalog for `DNS`; the account was signed out and the server confirmed session revocation. No account data was changed.
+- VPS memory stayed below the 352 MiB API deployment guard, so this was a one-file static-only update; API restart count remained 0.
