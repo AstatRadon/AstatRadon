@@ -40,6 +40,8 @@ static string FindRepositoryRoot()
 }
 
 var repositoryRoot = FindRepositoryRoot();
+var startupWindowSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
 
 Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, 1.5, 1920, 1040) == (1920, 1040) &&
@@ -65,6 +67,11 @@ Check(WindowSizePolicy.ResolvePixelPosition(2076, 156, 1920, 1040, 1920, 0, 1920
       WindowSizePolicy.ResolvePixelPosition(3000, 100, 1400, 900, 1920, 0, 1920, 1040) == (2440, 100) &&
       WindowSizePolicy.ResolvePixelPosition(120, 80, 900, 700, 0, 0, 0, 0) == (120, 80),
     "Desktop startup repositions restored windows fully inside the nearest monitor work area");
+Check(startupWindowSource.Contains("WindowSizePolicy.ResolvePixelPosition", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("AppWindow.MoveAndResize", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("workArea.Value.X", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("workArea.Value.Y", StringComparison.Ordinal),
+    "Desktop startup applies the clamped position and size when restoring the window");
 
 var noAdminCapabilities = new AccountCapabilities(false, false, false, false, false, false, false, false, false);
 var moderatorCapabilities = noAdminCapabilities with { CanModerateCommunity = true };

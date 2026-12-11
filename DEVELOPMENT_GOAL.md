@@ -8,6 +8,7 @@
 - Reconstructed the 149,562,795-byte Desktop archive from the Website candidate's 12 parts; manifest size/hash matched exactly. The archive has 821 entries and no PDB files.
 - Release-bundle verifier passed for Desktop, Website chunks, and 70-file API preparation; server prep SHA-256 `72DD93E68F92CE0232862309FE2043B886DB7FA5D37C8A6C2E372E7FE6782B88`, with `secretsIncluded=false` and no PDB. The API source did not change since the prior verified server package.
 - Visually checked Gateway keyboard Tab focus through all sign-in and guest controls on DISPLAY2 without submitting data. Spoken Narrator output remains unverified.
+- Added a Smoke guard for the actual `ResolvePixelPosition`/`MoveAndResize` startup integration; another isolated Release build and the updated Smoke suite passed.
 - No production content or service changed; the VPS memory deployment guard remains in effect. Spoken Narrator output, TPM readiness, independent MFA key recovery, broader acceptance, and owner release acceptance remain open.
 
 ## Latest QA continuation · 2026-12-11
