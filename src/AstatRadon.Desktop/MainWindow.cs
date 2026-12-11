@@ -2864,7 +2864,7 @@ public sealed class MainWindow : Window
             "dns.lookup" or "rdap.lookup" or "ripe.ip" or "ripe.asn" or "cert.search" or "cve.search" or
             "threatfox.lookup" or "urlhaus.lookup" or "profile.lookup" or "source.verify" or "ping.monitor" or
             "network.trace" or "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or
-            "web.audit" or "analyze" or "regex.test" or "utf8" or "sha256" or "sha512" or "url.inspect" or
+            "web.audit" or "analyze" or "regex.test" or "utf8" or "sha256" or "sha512" or "url.inspect" or "code.template" or
             "headers.inspect" or "cookies.inspect" or "timestamp.convert" or "json.pretty" or "xml.pretty" or
             "url.encode" or "url.decode" or "base64.encode" or "base64.decode";
         runSelectedToolAsync = async () =>
