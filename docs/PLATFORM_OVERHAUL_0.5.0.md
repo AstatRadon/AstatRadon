@@ -2355,3 +2355,10 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Prepared a static page candidate at `artifacts/site-arsenal-search-a11y-20261211/workspace/index.html`, SHA-256 `24C9C1803833F0E866EA9C8CE6C265C01762631DB603B4388ECBB74C1BEEFAD5`. It was derived from the live public page and differs only by the input accessibility attributes.
 - GitHub Actions Quality run #210 passed. The HTML was published as a static-only immutable root with a verified backup and rollback target; the live HTTPS body hash matches the candidate. On the live Website, the test account signed in, opened Arsenal, searched `DNS`, and signed out with server-session revocation confirmed. Deployment details are in `docs/SITE_DEPLOYMENT.md`.
 - VPS memory is still below the 352 MiB API deployment guard; only the static page changed and API restart count remained 0. The paired 0.5.0 Desktop/API release and external acceptance gates remain open.
+
+## Live QA recheck · 2026-12-11
+
+- Confirmed two 1920×1080 displays and rendered the guest Desktop on DISPLAY2. Overview and Arsenal loaded; Threat Map displayed cached public CVEs and explicit consent gates for external submissions.
+- Public home, `/health`, `/api/health`, and `/api/releases` returned HTTP 200. GitHub Actions Quality run #233 passed for `7506d024f8bc76f4d0c7e5e6283b174fd12664d1`.
+- Read-only VPS snapshot: 843 MiB total RAM, 217 MiB available, no swap, ~1.96 GiB free disk; API, Nginx, PostgreSQL active, API restart count 0. This remains below the 352 MiB release/restart guard. No deployment, restart, or production mutation was performed.
+- Remaining acceptance gates include TPM-ready hardware, independent MFA key recovery, complete WSL tool-flow/security review, and owner acceptance.
