@@ -1,4 +1,9 @@
-# 2026-12-07 · Production API release URL validation
+
+## Arsenal screen-reader names · 2026-12-11
+
+- Исправлено отсутствие доступного имени у фильтра Arsenal: UI Automation теперь объявляет «Фильтр отображения инструментов»; категории и выбранный инструмент также получили локализованные имена.
+- Добавлена Smoke-регрессия. Изолированная Release-сборка прошла без предупреждений/ошибок; Desktop Smoke и ServerChecks завершились с кодом 0. Живое дерево UI Automation тестового окна подтвердило имя фильтра. Проверка реального озвучивания Narrator не подтверждена.
+- Публичные 17 URL и оба health endpoint ранее прошли preflight. Изменения касаются только Desktop; production-сайт/API не изменялись. Открыты обязательные TPM/MFA/VPS/приёмочные gates.# 2026-12-07 · Production API release URL validation
 
 - The complete Community API/PostgreSQL integration harness passed on a fresh isolated clone, including unsafe Owner release URL rejection and persistence checks. The test fixtures were cleaned and verified absent; only the cloned loopback database was started and stopped.
 - Deployed API DLL SHA-256 `C0F05C077E7708CBDA6C679465FDDD76D031B417BE1D4EC771B60FF3A6B3E68E` to `/opt/astatradon/releases/api-20261207-release-url-policy-r1`. Active symlink and rollback target were verified. A root-only backup passed its SHA-256 manifest.

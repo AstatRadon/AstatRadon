@@ -4,7 +4,7 @@
 - Исправлен пересчёт правой контекстной колонки при изменении фактического размера окна: теперь он запускается по `Grid.SizeChanged`, а не только при перерисовке страницы.
 - Добавлена Smoke-регрессия на динамический обработчик. Release-сборка прошла без предупреждений и ошибок; Desktop Smoke и ServerChecks завершились успешно.
 - В гостевом Arsenal при размере окна 1034×759 контекстная колонка скрыта; при разворачивании на широкий экран появляется, при возврате в узкое окно снова скрывается. Проверена тестовая сборка, данные не вводились.
-- Изменение только в Desktop и Smoke: production-сайт и API не менялись. GitHub Actions для этого коммита ещё должен пройти; TPM, независимое восстановление MFA-ключа, порог памяти VPS и итоговая приёмка релиза остаются открытыми.
+- Изменение только в Desktop и Smoke: production-сайт и API не менялись. GitHub Actions run #204 для коммита 1c9decc прошёл успешно; TPM, независимое восстановление MFA-ключа, порог памяти VPS и итоговая приёмка релиза остаются открытыми.
 ## Desktop focus contrast · 2026-12-11
 
 - Fixed focused and pointer-over text input resources in the Desktop dark theme so Arsenal fields keep dark surfaces, readable text, and placeholders.
@@ -588,3 +588,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - The isolated Smoke build passed with 0 warnings/errors and 125 checks. The cross-archive verifier confirmed the Desktop, 12-chunk Website and server-preparation manifests match; server prep has no PDB or secrets. Candidate hashes and evidence are recorded in `docs/QA_0.5.0_2026-12-09.md`.
 - Launched the packaged candidate on DISPLAY1 (1920×1080): Gateway loaded, showed the complete logo, and confirmed the platform connection. The second display visual pass remains open. The interrupted attempt did not submit the form; a follow-up read-only check found the email field empty.
 - The local candidate is unpublished. CI run 198 passed on the prior commit; these packaging/test harness changes still need a push and new CI run. Production Website/API/database/account/release metadata remain unchanged.
+
+## Arsenal screen-reader names · 2026-12-11
+
+- Исправлено отсутствие доступного имени у фильтра Arsenal: UI Automation теперь объявляет «Фильтр отображения инструментов»; категории и выбранный инструмент также получили локализованные имена.
+- Добавлена Smoke-регрессия. Изолированная Release-сборка прошла без предупреждений/ошибок; Desktop Smoke и ServerChecks завершились с кодом 0. Живое дерево UI Automation тестового окна подтвердило имя фильтра. Проверка реального озвучивания Narrator не подтверждена.
+- Публичные 17 URL и оба health endpoint ранее прошли preflight. Изменения касаются только Desktop; production-сайт/API не изменялись. Открыты обязательные TPM/MFA/VPS/приёмочные gates.

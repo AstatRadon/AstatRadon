@@ -1,4 +1,9 @@
-# Control Center compressed HTML consistency · 2026-12-07
+
+## Arsenal screen-reader names · 2026-12-11
+
+- Исправлено отсутствие доступного имени у фильтра Arsenal: UI Automation теперь объявляет «Фильтр отображения инструментов»; категории и выбранный инструмент также получили локализованные имена.
+- Добавлена Smoke-регрессия. Изолированная Release-сборка прошла без предупреждений/ошибок; Desktop Smoke и ServerChecks завершились с кодом 0. Живое дерево UI Automation тестового окна подтвердило имя фильтра. Проверка реального озвучивания Narrator не подтверждена.
+- Публичные 17 URL и оба health endpoint ранее прошли preflight. Изменения касаются только Desktop; production-сайт/API не изменялись. Открыты обязательные TPM/MFA/VPS/приёмочные gates.# Control Center compressed HTML consistency · 2026-12-07
 
 ## Control Center capability-gate timing · 2026-12-09
 

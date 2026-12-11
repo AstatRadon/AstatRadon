@@ -749,6 +749,10 @@ Check(mainWindowSource.Contains("AutomationProperties.SetName(modes, \"Режи�
 Check(mainWindowSource.Contains("var categoryCards = new ResponsiveWrapPanel { Spacing = 8, MinimumItemWidth = 185, MaximumItemWidth = 220", StringComparison.Ordinal) &&
       mainWindowSource.Contains("categoryButton.Content = new TextBlock { Text = item.Label, FontSize = 13, TextWrapping = TextWrapping.Wrap", StringComparison.Ordinal),
     "Arsenal category buttons keep long Russian labels readable at wide and compact window sizes");
+Check(mainWindowSource.Contains("AutomationProperties.SetName(category, \"Категория инструментов\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(tool, \"Выбранный инструмент\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(viewFilter, \"Фильтр отображения инструментов\")", StringComparison.Ordinal),
+    "Arsenal category, tool, and view filters expose descriptive screen-reader names");
 Check(mainWindowSource.Contains("private const double ContextPaneBreakpoint = 1280", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ApplyResponsiveShellLayout(root.ActualWidth)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("root.SizeChanged += (_, args) => ApplyResponsiveShellLayout(args.NewSize.Width)", StringComparison.Ordinal) &&

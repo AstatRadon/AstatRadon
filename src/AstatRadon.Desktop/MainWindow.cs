@@ -2535,6 +2535,9 @@ public sealed class MainWindow : Window
         var category = new ComboBox { Width = 260, PlaceholderText = "Категория" };
         var tool = new ComboBox { Width = 360, PlaceholderText = "Инструмент" };
         var viewFilter = new ComboBox { Width = 150, PlaceholderText = "Показать" };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(category, "Категория инструментов");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tool, "Выбранный инструмент");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(viewFilter, "Фильтр отображения инструментов");
         foreach (var option in new[] { "Все", "Избранное", "Недавно" }) viewFilter.Items.Add(option);
         viewFilter.SelectedIndex = 0;
         var categoryNames = new (string Key, string Label)[]
