@@ -1188,3 +1188,12 @@ The production publish gate remains closed: the last recorded VPS available memo
 - Fingerprint-pinned, read-only VPS check: `MemAvailable=200,308 kB` (~195.6 MiB), no swap, 2,058,956 kB free on `/`; API, Nginx, and PostgreSQL are active; API restart count is `0`. This remains below the 352 MiB API deployment/restart guard. No production service, file, account, database, or release metadata was changed.
 - Targeted Website/API source scan found zero dynamic HTML/eval sinks and zero permissive TLS callback matches. The WSL consent/reachability correction and its still-open no-distro runtime limitation are recorded in `docs/PLATFORM_OVERHAUL_0.5.0.md`.
 - The local 0.5.0 candidate remains unpublished pending capacity, end-to-end security/UI review, hardware checks, independent MFA key recovery, and owner release acceptance.
+
+## Support concurrent refresh fix · 2026-12-11
+
+- Fixed a rotating refresh-token race in the Support client: concurrent API requests and attachment downloads now share one in-flight refresh, retry with the renewed access token, and clear the session if renewal fails. Added a regression covering parallel requests and token rotation.
+- All 33 Website regression checks and 8 site-tool checks passed; `node --check` and `git diff --check` passed. The local `/support/` page was visually inspected and its login form rendered correctly.
+- Source and regression changes were pushed as commit `e847ce7` (`Fix concurrent Support session refresh`).
+- Published only `/support/index.html` and `/support/support.js` into `/srv/astatradon/releases/site-20261211-support-refresh-r1/root`. The root-only backup is `/srv/astatradon/backups/site-20261211-support-refresh-r1`; `/srv/astatradon/current.rollback` points to the prior site root.
+- `nginx -t` passed before the switch. Live `/support/` returns HTTP 200 and references cache key `20261211-support-refresh-r1`; the downloaded live JavaScript SHA-256 matches source `DCF4CDB9440201EB3DB241235E20D782AA2371D55A7B7BB66D6DBBAE3ABD88B9`. API health remains HTTP 200/ready; API root is unchanged and `NRestarts=0`. No API, database, account data, release manifest, or Desktop package changed.
+- This static Support correction does not publish the coordinated 0.5.0 Desktop/API release. Existing acceptance gates remain open.
