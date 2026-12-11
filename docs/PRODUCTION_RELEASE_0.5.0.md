@@ -5,6 +5,8 @@
 - Fixed startup restoration so the saved Desktop window size and position are both clamped to the nearest monitor work area. This addresses windows restored partly outside the second display after using a large saved size.
 - Added geometry regressions for right/bottom overflow, negative off-screen coordinates, and invalid monitor geometry. Release build passed with 0 warnings and 0 errors; Desktop Smoke passed; ServerChecks passed (the first isolated-output invocation used a path layout incompatible with its source lookup, then the standard build output passed).
 - Launched the isolated candidate on DISPLAY2 (screenshot origin 1927,0; 1906×1033) and confirmed the signed-out Gateway fits on screen. No credentials were entered and no production services or data were changed.
+- Ran the candidate on DISPLAY1 (origin 7,0) and DISPLAY2, then moved it back to DISPLAY2. Portable Desktop candidate: `artifacts/AstatRadon-0.5.0-win-x64-windowrestore-r1.zip` (149,562,795 bytes; SHA-256 `3A4B89953510BEDBE41E01D2FFCDB547A938360E9F8712D83C4FAABD0954FC56`). Matching Website-download candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-windowrestore-r1-candidate.zip` (148,877,145 bytes; SHA-256 `692B751384CF82CA006B24F178A8710B2C56ED4944C5F2D78D959E940A73354A`). These are local candidates only; the public catalog/site were not switched.
+- GitHub Actions Quality run #312 passed the Release build, server security checks, Desktop Smoke, and Website/Control Center regressions for commit `481a164f84b74e37078f2c882ce968dd38095f20`.
 
 ## Server/Desktop verification · 2026-12-10 19:44 UTC
 

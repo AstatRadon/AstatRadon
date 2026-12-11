@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Multi-monitor recovery and release candidate · 2026-12-11
+
+- Fixed startup restoration so saved Desktop window coordinates stay within the nearest monitor work area. Added Smoke cases for overflow, negative coordinates, and invalid monitor geometry.
+- Release solution build passed with 0 warnings/errors; Desktop Smoke and ServerChecks passed; GitHub Actions Quality run #312 passed. Tested the signed-out Gateway on both connected 1920×1080 monitors (origins 7,0 and 1927,0); moved the window back to DISPLAY2.
+- Prepared portable Desktop candidate `artifacts/AstatRadon-0.5.0-win-x64-windowrestore-r1.zip` (149,562,795 bytes; SHA-256 `3A4B89953510BEDBE41E01D2FFCDB547A938360E9F8712D83C4FAABD0954FC56`) and matching Website download candidate `artifacts/candidates/AstatRadon-Website-0.5.0-windowrestore-r1-candidate.zip` (148,877,145 bytes; SHA-256 `692B751384CF82CA006B24F178A8710B2C56ED4944C5F2D78D959E940A73354A`).
+- No production content or service changed; the VPS memory deployment guard remains in effect. Spoken Narrator output, TPM readiness, independent MFA key recovery, broader acceptance, and owner release acceptance remain open.
+
 ## Latest QA continuation · 2026-12-11
 
 - Rebuilt paired Desktop, Website-download, and server-preparation QA artifacts from source `96087e2`; recorded package sizes and SHA-256 values in `docs/PRODUCTION_RELEASE_0.5.0.md`.
