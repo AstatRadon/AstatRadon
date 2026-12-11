@@ -77,6 +77,20 @@ async function main() {
   assert.match(ui, /svg\.setAttribute\('viewBox'/, 'Link Graph should render a vector graph');
   assert.match(ui, /не зашифрованы/, 'backup export should disclose that JSON copies are unencrypted');
   const workspace = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/workspace/workspace.js'), 'utf8');
+  const recordBranch = workspace.match(/else if\(name==='Case Manager'\|\|name==='Research Notes'\)\{([\s\S]*?)\}else if\(name==='Evidence Vault'\)/);
+  assert.ok(recordBranch, 'Case Manager and Research Notes should have a local record handler');
+  const runRecordTool = new Function('name', 'v', 'localStorage', `let result='';${recordBranch[1]};return result;`);
+  const isolatedValues = new Map([['astat.local.cases', JSON.stringify([{ text: 'existing case' }])]]);
+  const isolatedStorage = {
+    getItem(key) { return isolatedValues.has(key) ? isolatedValues.get(key) : null; },
+    setItem(key, value) { isolatedValues.set(key, String(value)); },
+  };
+  const caseResult = JSON.parse(runRecordTool('Case Manager', 'new case', isolatedStorage));
+  const notesResult = JSON.parse(runRecordTool('Research Notes', 'new note', isolatedStorage));
+  assert.deepEqual(caseResult.map(item => item.text), ['existing case', 'new case'], 'existing case records should remain available');
+  assert.deepEqual(notesResult.map(item => item.text), ['new note'], 'new research notes should not include case records');
+  assert.deepEqual(JSON.parse(isolatedValues.get('astat.local.cases')).map(item => item.text), ['existing case', 'new case']);
+  assert.deepEqual(JSON.parse(isolatedValues.get('astat.local.research-notes')).map(item => item.text), ['new note']);
   for (const name of ['Link Graph', 'Timeline Builder', 'Entity Manager']) assert.match(workspace, new RegExp(`\\['${name}',[^\\]]*,'Ready'\\]`), `${name} should be enabled in the catalog`);
   const serverWorkspaceRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot/workspace');
   const serverWorkspace = fs.readFileSync(path.join(serverWorkspaceRoot, 'workspace.js'), 'utf8');
@@ -87,6 +101,7 @@ async function main() {
   const html = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/workspace/index.html'), 'utf8');
   assert.equal(fs.readFileSync(path.join(serverWorkspaceRoot, 'index.html'), 'utf8'), html,
     'API-served Workspace HTML should match canonical Website source');
+  assert.match(html, /workspace\.js\?v=20261211-case-notes-separation-r1/, 'Workspace script cache key should change with the new storage behavior');
   assert.ok(html.indexOf('src="investigation-tools.js') < html.indexOf('src="workspace.js'), 'local data store should load before catalog actions');
   assert.match(html, /src="investigation-tools-ui\.js[^>]+defer>/, 'investigation UI wrapper should load after the Workspace tools');
   assert.doesNotMatch(fs.readFileSync(source, 'utf8'), /\bfetch\s*\(/, 'investigation record storage must not make network requests');
