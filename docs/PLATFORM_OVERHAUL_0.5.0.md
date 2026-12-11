@@ -2501,3 +2501,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - The footer returned to the normal ready state after a valid operation, and Desktop was left on the signed-out Overview. No local case was created, no favorite/history setting was enabled, and no server-backed or external-IOC action was submitted.
 - WSL is not installed/configured on this PC, so Linux package execution cannot be verified here. Narrator is running, but spoken output is still unverified.
 - The GitHub Quality run for the generated-artifacts build exclusion commit was in progress when checked (run #282). No website content or production service/data changed.
+
+## VPS capacity recheck · 2026-12-11
+
+- Fingerprint-pinned read-only SSH check used the owner-provided PuTTY key and previously confirmed host fingerprint. The VPS reports 863,320 KiB total RAM and 205,588 KiB available (~200.8 MiB), still below the 352 MiB deployment/restart minimum. Root has 2,114,867,200 bytes free.
+- API, Nginx, and PostgreSQL are active; API restart count remains 0. The expected memory increase is not reflected in the current VPS metrics, so no API restart/deployment or production change was attempted.
+- GitHub Actions Quality run #282 passed for the preceding build-system commit. The two-display QA note is on the development branch; its documentation-only commit has no associated workflow run.
