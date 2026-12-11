@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Verification continuation · 2026-12-11
+
+- GitHub Actions Quality run #199 passed for commit `7407ddff6b4f4539031236a4a5f079a77efec93b`: Release build, server security checks, Desktop Smoke, and Website/Control Center regressions all succeeded.
+- On DISPLAY2 (1920×1080 at origin 1920,0), the portable Gateway login screen was visually checked; the user-provided test account signed in successfully and opened the authenticated Desktop overview. The account displayed the Administrator role and admin navigation. The test session was explicitly logged out and the app returned to an empty login form. No settings, account data, or production records were changed.
+- Candidate UI was maximized on DISPLAY2 and verified at 1920×1040 capture size. This confirms multi-monitor placement and one full-size layout pass; it does not close the separate 125% DPI, Narrator speech, resize-acceptance, non-admin production UI, TPM, independent MFA key recovery, VPS capacity, or final owner-acceptance gates.
+- The candidate remains unpublished. No Website/API production release or VPS change was made; preserve the 352 MiB deployment memory guard.
+
 ## Server/Desktop verification · 2026-12-10 19:44 UTC
 
 - Locally ran `AstatRadon.ServerChecks` and `AstatRadon.Smoke` in Release configuration; both exited successfully. Coverage includes authorization/rate limits, MFA and Device Trust, degraded database behavior, download integrity, local data preservation, localization, and Desktop startup/accessibility guards.
