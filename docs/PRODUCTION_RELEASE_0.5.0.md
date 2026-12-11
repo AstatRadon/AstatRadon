@@ -1267,3 +1267,5 @@ The production publish gate remains closed: the last recorded VPS available memo
 - No production code, release catalog, database, or account data changed. Full API deployment remains gated.
 
 - Post-cleanup public read-only preflight passed all 13 site routes, `/health` and `/api/health` at `ready`, and API/catalog manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). GitHub Actions Quality run 264 passed for commit `10d644bab1d435e381fb67256c3e5b7481346bbb`.
+
+- GitHub Actions Quality run 265 passed all stages (Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions) for post-cleanup public preflight commit `a8d96814845557670525298c57e94396898d23c7`.
