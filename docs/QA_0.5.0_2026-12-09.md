@@ -340,3 +340,9 @@ This QA run made no production content, API, database or release-catalog changes
 ## Dependency and integration CI · 2026-12-11
 
 - GitHub Actions Quality run #216 passed for commit `82cac23756e1c89ed7205fab44de47b5d5e0c281`: Windows Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+
+## Live release preflight and VPS capacity · 2026-12-11
+
+- Read-only public preflight passed all 17 Website/API/release routes: each returned HTTP 200; `/health` and `/api/health` reported `ready`. Beta 0.5.0 API catalog and Website manifest remain matched at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- Fingerprint-pinned read-only SSH at the confirmed host returned `MemAvailable=204,443,648` bytes (~195 MiB), no swap, 2,260,799,488 bytes free on `/`, API/Nginx/PostgreSQL active, and API restart count 0. The expected memory increase is not reflected in current VPS capacity; 352 MiB deployment/restart guard remains unmet. No service/config/data change was made.
+- GitHub Actions Quality run #217 passed for documentation commit `27d3cdd9ff1b49d78d52b1242cc0b867629a53ac` (Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions).
