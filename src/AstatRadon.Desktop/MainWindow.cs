@@ -2860,12 +2860,26 @@ public sealed class MainWindow : Window
         }
         tool.SelectionChanged += (_, _) => UpdateToolStatus();
         UpdateToolStatus();
+        static bool RequiresTextInput(string id) => id is
+            "dns.lookup" or "rdap.lookup" or "ripe.ip" or "ripe.asn" or "cert.search" or "cve.search" or
+            "threatfox.lookup" or "urlhaus.lookup" or "profile.lookup" or "source.verify" or "ping.monitor" or
+            "network.trace" or "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or
+            "web.audit" or "analyze" or "regex.test" or "utf8" or "sha256" or "sha512" or "url.inspect" or
+            "headers.inspect" or "cookies.inspect" or "timestamp.convert" or "json.pretty" or "xml.pretty" or
+            "url.encode" or "url.decode" or "base64.encode" or "base64.decode";
         runSelectedToolAsync = async () =>
         {
             if (activeRun is not null) { status.Text = "Дождитесь завершения или отмените текущую операцию."; return; }
             if (tool.SelectedItem is not ComboBoxItem selected || selected.Tag is not ValueTuple<string, string?, string> entry) { status.Text = "Выберите инструмент из каталога."; return; }
             if (entry.Item2 is null) { status.Text = "Этот инструмент пока обозначен как «" + ToolAvailabilityDisplayText.Label(entry.Item3) + "»."; return; }
             if (entry.Item3 == "API Required") { status.Text = "Сохраните локальный ключ источника в разделе «Настройки», чтобы использовать этот инструмент."; return; }
+            if (RequiresTextInput(entry.Item2) && string.IsNullOrWhiteSpace(input.Text))
+            {
+                input.StartBringIntoView();
+                input.Focus(FocusState.Programmatic);
+                status.Text = "Введите данные в поле ниже, затем запустите выбранный инструмент.";
+                return;
+            }
             if (entry.Item2 == "link.graph") { await BuildLocalLinkGraphAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "timeline.local") { await BuildLocalTimelineAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }
             if (entry.Item2 == "entities.local") { await BuildLocalEntityManagerAsync(App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>()); return; }

@@ -1197,6 +1197,10 @@ Check(ToolAvailabilityDisplayText.Label("API Required") == "Требуется A
  Check(mainWindowSource.Contains("[\"dns.lookup\"] = \"Разрешает доменное имя через системный DNS-резолвер Windows. Результат может зависеть от DNS-настроек и локального кэша; общий API не используется.\"", StringComparison.Ordinal) &&
        mainWindowSource.Contains("\"dns.lookup\" => \"системный DNS-резолвер\"", StringComparison.Ordinal),
      "Desktop Arsenal accurately describes DNS lookup as a system resolver operation, not a shared API call");
+Check(mainWindowSource.Contains("static bool RequiresTextInput(string id)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("input.StartBringIntoView();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Введите данные в поле ниже, затем запустите выбранный инструмент.", StringComparison.Ordinal),
+    "Desktop Arsenal takes users to the input field when a selected tool needs text and the field is empty");
  Check(mainWindowSource.Contains("Поиск по настройкам", StringComparison.Ordinal) &&
       mainWindowSource.Contains("case CheckBox checkBox:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("TextBlock textBlock => textBlock.Text", StringComparison.Ordinal) &&

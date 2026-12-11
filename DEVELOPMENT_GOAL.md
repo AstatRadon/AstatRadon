@@ -664,3 +664,9 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - 2026-12-11 second-monitor guest UI continuation: on the 24-inch 1920×1080 display, visually checked Desktop Arsenal, Investigations, Academy, Nexus, Forum, News, and Profile. Local pages loaded; account-synced pages correctly required sign-in and the account menu stayed disabled. No credentials, challenge answers, network IOC, or server/account changes. The individual guest-page navigation pass is complete; external acceptance gates remain open.
 
 - 2026-12-11 07:41 UTC live refresh: all 17 public Website/API/release routes passed with matching Beta manifests; health endpoints were ready. VPS had 221,244 kB (~216 MiB) available, no swap, all services active and API restart count 0—still below the 352 MiB gate. Quality run #229 passed for commit `577a2367bd47bbfcc528570a385af3a8d9d4dc1c`.
+
+## Desktop Arsenal input guidance · 2026-12-11
+
+- When a selected text-based tool is launched with an empty input, Desktop now scrolls the shared input field into view, focuses it, and explains what to enter before retrying. This prevents a generic validation failure when the field is far below the tool catalog.
+- Release solution build passed with 0 warnings/errors; Desktop Smoke passed, including the new regression assertion. On the second 24-inch 1920×1080 display, live UI Automation confirmed empty DNS launch focused the visible input and showed the guidance. Entering `example.com` then returned two IPv4 addresses through the Windows system resolver.
+- This is a Desktop-only source change, so the public website was not redeployed; it remains on the previously verified site candidate. Only the Desktop implementation, Smoke assertion, and this progress note are included in the repository update.
