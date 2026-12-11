@@ -1182,3 +1182,9 @@ Prepared and cross-verified a refreshed local candidate set after the December 1
 `tests/Test-ReleaseBundle.ps1` passed: the 12 Website chunks reconstruct the exact Desktop archive; the Desktop package has 821 entries and no PDB; the server preparation has 418 API files and 74 Website files, matches the release manifest, and reports `secretsIncluded=false` with no PDB. The packaged launcher `--inspect` exited 0. All 32 Website regressions, `AstatRadon.ServerChecks`, and `AstatRadon.Smoke` passed on this source state.
 
 The production publish gate remains closed: the last recorded VPS available memory is below 352 MiB, and no coordinated API/catalog release has been deployed. Do not update the public download manifest to point at this candidate until API capacity and the remaining acceptance gates above have been verified.
+
+## VPS capacity and source-security recheck · 2026-12-11 09:43 UTC
+
+- Fingerprint-pinned, read-only VPS check: `MemAvailable=200,308 kB` (~195.6 MiB), no swap, 2,058,956 kB free on `/`; API, Nginx, and PostgreSQL are active; API restart count is `0`. This remains below the 352 MiB API deployment/restart guard. No production service, file, account, database, or release metadata was changed.
+- Targeted Website/API source scan found zero dynamic HTML/eval sinks and zero permissive TLS callback matches. The WSL consent/reachability correction and its still-open no-distro runtime limitation are recorded in `docs/PLATFORM_OVERHAUL_0.5.0.md`.
+- The local 0.5.0 candidate remains unpublished pending capacity, end-to-end security/UI review, hardware checks, independent MFA key recovery, and owner release acceptance.

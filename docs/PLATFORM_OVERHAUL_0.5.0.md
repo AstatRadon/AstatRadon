@@ -2363,6 +2363,13 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Read-only VPS snapshot: 843 MiB total RAM, 217 MiB available, no swap, ~1.96 GiB free disk; API, Nginx, PostgreSQL active, API restart count 0. This remains below the 352 MiB release/restart guard. No deployment, restart, or production mutation was performed.
 - Remaining acceptance gates include TPM-ready hardware, independent MFA key recovery, complete WSL tool-flow/security review, and owner acceptance.
 
-## WSL package UI reachability · 2026-12-11
+## WSL package UI reachability and consent review · 2026-12-11
 
-- Confirmed the WSL import and execution methods are currently not exposed by the code-built Desktop window. The runner executes imported scripts with the selected distro user's permissions; before exposing it, add a clear trust-boundary notice and per-run confirmation. No user-supplied script was executed.
+- Correction: the earlier gap note was superseded by commits `f5f26b8` and `d1406ca`. The current Arsenal build calls `BuildImportedLinuxToolsSectionAsync`; the UI explains that imported scripts can access the WSL user's Linux files, mounted Windows drives, and network, and that timeout is not a sandbox. Each run requires a confirmation dialog naming the package, entry file, and distribution.
+- The current `AstatRadon.Smoke` covers Arsenal wiring, the trust-boundary disclosure, per-run confirmation, archive path traversal rejection, selected `.py`/`.sh` entry validation, and local package removal. Full Desktop Smoke passed on this source state.
+- This Windows host has no registered WSL distribution. The runner's actual script execution was therefore not exercised; no imported or user-supplied script was run. WSL execution on a configured distro remains an acceptance check.
+
+## Cross-surface security spot audit · 2026-12-11
+
+- Targeted source scan found zero `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `eval`, `new Function`, or permissive TLS certificate callback matches in maintained Website/API source. `Program.cs` sets a self-only script CSP, denies objects and framing, and restricts forms and network connections. `test-safe-dom-rendering.cjs` and `test-web-config-audit.cjs` both passed; the 32 Website regressions, `AstatRadon.ServerChecks`, and `AstatRadon.Smoke` also passed.
+- This narrows the review evidence but does not close the broader cross-component P0 security-review checklist; Desktop update/install, migration, and end-to-end account workflows still require review and acceptance.
