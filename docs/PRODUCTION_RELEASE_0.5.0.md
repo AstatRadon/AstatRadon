@@ -1153,3 +1153,19 @@ The portable builder now supports an isolated intermediate-output directory so a
 - The root-only backup is `/srv/astatradon/backups/site-arsenal-search-a11y-20261211r1`. Candidate and live response SHA-256: `24C9C1803833F0E866EA9C8CE6C265C01762631DB603B4388ECBB74C1BEEFAD5`. `nginx -t`, `/workspace/`, `/health`, and `/api/health` passed after the switch.
 - GitHub Actions run #210 passed for source commit `be2884b3c92bcccded292c8081c8e4e50af8f828`; documentation-only follow-up commit `949709b7f590206c240d5512387146a5268da336` passed run #211.
 - Read-only VPS recheck after publication: API active and ready, `NRestarts=0`, `MemAvailable=203,144 kB` (~198 MiB), no swap. This is below the 352 MiB API deploy/restart guard. The API binary, PostgreSQL, accounts, catalog, and Desktop download were not changed; the paired full 0.5.0 release remains unpublished.
+
+## Full local 0.5.0 candidate validation · 2026-12-11
+
+Prepared matched release candidates:
+
+- Desktop: `artifacts/AstatRadon-0.5.0-overhaul-20261211-arsenal-a11y-r1-win-x64.zip`, 149,558,787 bytes, SHA-256 `a35af155fc4ef69c3245e3b3d351d8e256007f1334c93a309d8e2c01438c2437`.
+- Website: `artifacts/candidates/AstatRadon-Website-0.5.0-20261211-arsenal-a11y-r2-candidate.zip`, 148,871,833 bytes, SHA-256 `1a82d13f9c4c2ec9fe7f928abfb578012afadbb94b3f554b3214760628949fc2`.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-20261211-arsenal-a11y-r1-preparation.zip`, 158,971,283 bytes, SHA-256 `6d6ebe8cfcbdde4338dc851689175cbdcaf24a7d485240483d7e1783a740bb7`.
+
+The cross-bundle verifier passed: Website chunks reconstruct the exact Desktop archive and the server preparation contains no secrets or PDBs. Release build passed with 0 warnings/errors. Desktop Smoke, ServerChecks, all 32 Website regressions, startup manifest, third-party notices, and release bundle checks passed. Read-only public preflight passed all 17 URLs, both health endpoints, and security headers.
+
+The Desktop UI was visually checked on both 1920×1080 displays. The owner-authorized test account successfully signed in to the official API; logout was confirmed and the app returned to the login screen. No profile, course, award, or admin content was changed.
+
+No production deployment occurred. Live Website/API metadata remains on the previous matched release archive (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). Publishing the new release remains gated; deploying only its download manifest would mismatch the live API catalog.
+
+Open acceptance gates: TPM-ready hardware validation, real Narrator speech validation, independent recovery of the production MFA encryption key, at least 352 MiB available VPS RAM before API deployment/restart, and final owner acceptance.
