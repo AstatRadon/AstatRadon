@@ -2335,3 +2335,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Release solution build passed with 0 warnings and 0 errors; Desktop Smoke and ServerChecks exited 0.
 - Launched the separate candidate build into Guest mode. At a restored 1034×759 window the context pane was absent; maximizing showed it and restoring hid it again. The screenshot and accessibility tree confirmed Arsenal remained available. No credentials, account changes, or submitted tool input.
 - Only Desktop and Smoke source changed. Production Website/API were not changed or deployed. Narrator, TPM-backed runtime, independent MFA-key recovery, VPS capacity ≥352 MiB, and final owner acceptance remain open.
+
+## Desktop resize on DISPLAY2 · 2026-12-11
+
+- Successfully changed the running test window from 1100×780 to 1700×900 on DISPLAY2 using the native Windows window-position/size API. UI Automation tree confirmed the right context column was absent at the narrow width and returned at the wide width; the Arsenal navigation, cards, and named filter remained available.
+- GitHub Actions Quality run #205 passed for commit `1c9c966bba65fef8f952f2329f86f9c810d8ddca`. Desktop Smoke passed 127 checks locally; ServerChecks exited 0.
+- Narrator was stopped after inspection; UI Automation naming is verified, spoken output remains unconfirmed. TPM, independent MFA key recovery, VPS memory guard, and final acceptance remain open.

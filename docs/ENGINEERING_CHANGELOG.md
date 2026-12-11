@@ -1714,3 +1714,9 @@ Static Workspace result actions are live. The active root, rollback target, veri
 - Release solution build passed with 0 warnings/errors; Desktop Smoke passed 126 checks and ServerChecks passed 51 checks. Manual Guest-mode resize on both displays verified the context pane hides below and returns above the 1280-DIP breakpoint.
 - Portable Windows x64 candidate: `artifacts/AstatRadon-0.5.0-overhaul-20261211-responsive-r1-win-x64.zip`, 149,558,769 bytes, SHA-256 `1D59D2AB1C363506E7E6891212B4FCBE95ABE4329FF4B09DC5F8E0450F077AA3`; 821 entries, no PDB files. Candidate remains local and unpublished.
 - Website/API sources were not changed. No production service, release catalog, user record, or site asset was modified. Narrator, TPM-backed runtime, independent MFA key recovery, VPS capacity ≥352 MiB, and final owner acceptance remain open.
+
+## Desktop resize on DISPLAY2 · 2026-12-11
+
+- Successfully changed the running test window from 1100×780 to 1700×900 on DISPLAY2 using the native Windows window-position/size API. UI Automation tree confirmed the right context column was absent at the narrow width and returned at the wide width; the Arsenal navigation, cards, and named filter remained available.
+- GitHub Actions Quality run #205 passed for commit `1c9c966bba65fef8f952f2329f86f9c810d8ddca`. Desktop Smoke passed 127 checks locally; ServerChecks exited 0.
+- Narrator was stopped after inspection; UI Automation naming is verified, spoken output remains unconfirmed. TPM, independent MFA key recovery, VPS memory guard, and final acceptance remain open.
