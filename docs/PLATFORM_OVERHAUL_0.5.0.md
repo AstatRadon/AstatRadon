@@ -2324,3 +2324,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Both displays are 1920×1080 and the app responds on DISPLAY2. No TPM is present and Narrator is not running, so the TPM and speech acceptance tests remain open.
 - Read-only, fingerprint-pinned VPS sample: 212,402,176 bytes available (~202.6 MiB), no swap, 2,415,415,296 bytes free on `/`; API/Nginx/PostgreSQL active and API restart count 0. This remains below the 352 MiB deployment guard; no production write, deletion, service restart or release was performed.
 - Source commit run 195 and date-correction/documentation run 197 passed. Public Website preflight remains current. Overall release gates remain open.
+## Desktop resize breakpoint live verification · 2026-12-11
+
+- The context pane previously recalculated on page renders but had no root-size event handler, so resizing could leave the 236-DIP pane taking space below the 1280-DIP breakpoint. Added `Grid.SizeChanged` wiring to re-evaluate the breakpoint on actual layout size changes and extended the Desktop Smoke source regression.
+- Release solution build passed with 0 warnings and 0 errors; Desktop Smoke and ServerChecks exited 0.
+- Launched the separate candidate build into Guest mode. At a restored 1034×759 window the context pane was absent; maximizing showed it and restoring hid it again. The screenshot and accessibility tree confirmed Arsenal remained available. No credentials, account changes, or submitted tool input.
+- Only Desktop and Smoke source changed. Production Website/API were not changed or deployed. Narrator, TPM-backed runtime, independent MFA-key recovery, VPS capacity ≥352 MiB, and final owner acceptance remain open.

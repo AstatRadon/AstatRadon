@@ -340,6 +340,7 @@ public sealed class MainWindow : Window
         Grid.SetColumn(main, 1); Grid.SetRow(main, 0); root.Children.Add(main);
         var context = new StackPanel { Background = Brush(UiTokens.ContextSurface), Padding = new Thickness(14, 22, 12, 12), Spacing = 8 };
         shellContext = context;
+        root.SizeChanged += (_, args) => ApplyResponsiveShellLayout(args.NewSize.Width);
         context.Children.Add(new TextBlock { Text = DesktopText.Get("Shell.Context"), FontSize = 11, Foreground = Brush(UiTokens.TextQuiet) });
         context.Children.Add(new TextBlock { Text = DesktopText.Get("Shell.Platform"), FontSize = 18, Foreground = Brush(UiTokens.ContextHeading) });
         context.Children.Add(new TextBlock { Text = "API · astatradon.online", Foreground = Brush(UiTokens.ContextMuted), TextWrapping = TextWrapping.Wrap });

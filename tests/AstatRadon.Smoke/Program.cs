@@ -751,6 +751,7 @@ Check(mainWindowSource.Contains("var categoryCards = new ResponsiveWrapPanel { S
     "Arsenal category buttons keep long Russian labels readable at wide and compact window sizes");
 Check(mainWindowSource.Contains("private const double ContextPaneBreakpoint = 1280", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ApplyResponsiveShellLayout(root.ActualWidth)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("root.SizeChanged += (_, args) => ApplyResponsiveShellLayout(args.NewSize.Width)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var gatewayScreen = !vm.HasProfileAccount && !guestMode;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var showContext = !gatewayScreen && windowWidth >= ContextPaneBreakpoint", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ApplyResponsiveShellLayout(shellRoot.ActualWidth)", StringComparison.Ordinal) &&

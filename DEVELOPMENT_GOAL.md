@@ -1,4 +1,10 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
+## Адаптивное окно Desktop · 2026-12-11
+
+- Исправлен пересчёт правой контекстной колонки при изменении фактического размера окна: теперь он запускается по `Grid.SizeChanged`, а не только при перерисовке страницы.
+- Добавлена Smoke-регрессия на динамический обработчик. Release-сборка прошла без предупреждений и ошибок; Desktop Smoke и ServerChecks завершились успешно.
+- В гостевом Arsenal при размере окна 1034×759 контекстная колонка скрыта; при разворачивании на широкий экран появляется, при возврате в узкое окно снова скрывается. Проверена тестовая сборка, данные не вводились.
+- Изменение только в Desktop и Smoke: production-сайт и API не менялись. GitHub Actions для этого коммита ещё должен пройти; TPM, независимое восстановление MFA-ключа, порог памяти VPS и итоговая приёмка релиза остаются открытыми.
 ## Desktop focus contrast · 2026-12-11
 
 - Fixed focused and pointer-over text input resources in the Desktop dark theme so Arsenal fields keep dark surfaces, readable text, and placeholders.
