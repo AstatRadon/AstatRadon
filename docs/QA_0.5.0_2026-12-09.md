@@ -226,3 +226,9 @@ This QA run made no production content, API, database or release-catalog changes
 - Fingerprint-pinned read-only VPS check: `MemAvailable=153012 kB` (~149 MiB), no swap, 2,424,967,168 bytes free on `/`; API, Nginx, and PostgreSQL are active. All five previously owner-approved staging paths under `/srv/astatradon/staging` are absent, so no deletion was made.
 - GitHub Actions Quality run 184 for commit `d5b052123a0672f1cbc6d0bb672435f7e22db3b0` completed successfully (Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions).
 - The selected release remains unpublished. This read-only check does not close the Narrator, confirmed window-resize, TPM, independent MFA key recovery, VPS memory, and owner-acceptance gates; no production site, API, database, account, or release metadata was changed.
+
+## Dependency and workflow check · 2026-12-11 01:13 UTC
+
+- `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed against nuget.org: no vulnerable packages were reported for any of the eight solution projects.
+- GitHub Actions Quality run 185 for commit `20edb0ae7551bca38d2ea3dbaf3763fba8b039cd` completed successfully: restore, Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- The full local candidate bundle and packaging fixture checks are recorded immediately above. Production acceptance gates remain open; no application or production content changed in this check.
