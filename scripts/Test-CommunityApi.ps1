@@ -1,4 +1,4 @@
-param([int]$Port=17043,[int]$PgPort=55432,[string]$ServicesPath='',[string]$PgDataDirectory='')
+param([int]$Port=17043,[int]$PgPort=55432,[string]$ServicesPath='',[string]$PgDataDirectory='',[string]$ServerDll='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $services=if([string]::IsNullOrWhiteSpace($ServicesPath)){Join-Path $root '.tools/services'}else{[IO.Path]::GetFullPath($ServicesPath)}
@@ -7,7 +7,7 @@ $credential=Import-Clixml (Join-Path $services 'local-pg.xml')
 $password=$credential.GetNetworkCredential().Password
 $env:PGPASSWORD=$password
 $psql=Join-Path $services 'pgsql/bin/psql.exe'
-$serverDll=Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'
+$serverDll=if([string]::IsNullOrWhiteSpace($ServerDll)){Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'}else{[IO.Path]::GetFullPath($ServerDll)}
 $connection="Host=127.0.0.1;Port=$PgPort;Database=postgres;Username=astat_dev;Password=$password"
 $env:ConnectionStrings__Accounts=$connection
 $env:ASPNETCORE_URLS="https://127.0.0.1:$Port"
@@ -18,7 +18,7 @@ $env:Smtp__Username='';$env:Smtp__Password=''
 $env:Security__TotpEncryptionKey=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:RateLimit__RequestsPerMinute='1200'
 $env:AuthenticationRateLimit__RequestsPerMinute='60'
-$api=$null;$oversizedClient=$null;$oversizedRequest=$null;$oversizedHttpResponse=$null;$releaseFixtureIds=[System.Collections.Generic.List[long]]::new();$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString();$legacyAnalystId=[guid]::NewGuid().ToString()
+$api=$null;$oversizedClient=$null;$oversizedRequest=$null;$oversizedHttpResponse=$null;$roleKey=$null;$releaseFixtureIds=[System.Collections.Generic.List[long]]::new();$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString();$legacyAnalystId=[guid]::NewGuid().ToString()
 $suffix=[guid]::NewGuid().ToString('N').Substring(0,10)
 $username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test'
 $dotnetDirectory=Split-Path (Get-Command dotnet.exe).Source
@@ -766,6 +766,34 @@ $probe$;
     $customHistory=Invoke-RestMethod ($base+'account/admin/role-definitions/'+$roleKey+'/history') -SkipCertificateCheck -Headers $headers
     if(@($customHistory|Where-Object {$_.action -eq 'created'}).Count -ne 1 -or @($customHistory|Where-Object {$_.action -eq 'updated'}).Count -ne 1){throw 'Custom role create/edit history was not recorded.'}
     Write-Output 'PASS custom role metadata, permission scoping, updates, assignment guards, and history'
+    Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$otherFixtureId'"
+    $lockProcess=$null
+    $lockSqlPath=Join-Path $env:TEMP ('astatradon-role-race-'+$suffix+'.sql')
+    try {
+        Set-Content -LiteralPath $lockSqlPath -Value "BEGIN; UPDATE astatradon.platform_roles SET permissions=ARRAY['ManageSecurity'] WHERE role_key='$roleKey'; SELECT pg_sleep(8); COMMIT;" -Encoding ascii
+        $lockProcess=Start-Process -FilePath $psql -ArgumentList @('-X','-w','-h','127.0.0.1','-p',"$PgPort",'-U','astat_dev','-d','postgres','-v','ON_ERROR_STOP=1','-f',$lockSqlPath) -WindowStyle Hidden -PassThru
+        $lockReady=$false
+        for($attempt=0;$attempt -lt 80;$attempt++){
+            if($lockProcess.HasExited){throw 'Concurrent role update transaction ended before its lock could be verified.'}
+            if((Read-Sql "SELECT count(*) FROM pg_stat_activity WHERE datname='postgres' AND state='active' AND left(query,18)='SELECT pg_sleep(8)'") -gt 0){$lockReady=$true;break}
+            Start-Sleep -Milliseconds 100
+        }
+        if(!$lockReady){throw 'Could not confirm the concurrent role update held its database lock.'}
+        $raceTimer=[Diagnostics.Stopwatch]::StartNew()
+        $raceAssignment=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role=$roleKey;reason='concurrent role permission regression'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+        $raceTimer.Stop()
+        Write-Output "INFO concurrent role assignment returned HTTP $($raceAssignment.StatusCode) after $([math]::Round($raceTimer.Elapsed.TotalSeconds,2)) seconds"
+        Assert-Status $raceAssignment 403 'Role assignment rechecks permissions after a concurrent role update'
+        if($raceTimer.Elapsed.TotalSeconds -lt 1.5){throw 'Role assignment did not wait for the concurrent role definition lock.'}
+    }
+    finally {
+        if($lockProcess -and !$lockProcess.HasExited){Wait-Process -Id $lockProcess.Id -Timeout 15 -ErrorAction SilentlyContinue}
+        Remove-Item -LiteralPath $lockSqlPath -Force -ErrorAction SilentlyContinue
+    }
+    if((Read-Sql "SELECT permissions @> ARRAY['ManageSecurity'] FROM astatradon.platform_roles WHERE role_key='$roleKey'") -ne 't'){throw 'Concurrent role update did not commit its test permission change.'}
+    if((Read-Sql "SELECT role FROM astatradon.accounts WHERE id='$otherFixtureId'") -ne 'Member'){throw 'Concurrent permission denial changed the target account role.'}
+    if(@((Invoke-RestMethod ($base+'account/admin/audit') -SkipCertificateCheck -Headers $headers)|Where-Object {$_.target -eq $otherUsername -and $_.action -eq 'role_changed' -and $_.reason -eq 'concurrent role permission regression'}).Count -ne 0){throw 'Denied concurrent role assignment was recorded as successful.'}
+    Write-Output 'PASS concurrent role permission changes cannot authorize a stale assignment'
     $selfRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$username;role='Owner';reason='self promotion probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $selfRoleAttempt 403 'Administrator cannot promote own account'
     $ownerRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Owner';reason='protected role probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
@@ -1516,6 +1544,6 @@ finally {
     if($oversizedHttpResponse){$oversizedHttpResponse.Dispose()};if($oversizedRequest){$oversizedRequest.Dispose()};if($oversizedClient){$oversizedClient.Dispose()}
     Stop-TestApi $api
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
-    try {if($releaseFixtureIds.Count){$ids=$releaseFixtureIds -join ',';$reasonFilters=($releaseFixtureIds|ForEach-Object {"reason LIKE 'release:$_%'"}) -join ' OR ';Invoke-Sql "DELETE FROM astatradon.admin_audit WHERE action='release.updated' AND ($reasonFilters); DELETE FROM astatradon.releases WHERE id IN ($ids)"};Invoke-Sql "DELETE FROM astatradon.professional_status_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR account_id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId'); DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR target IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId');"} catch {}
+    try {if($releaseFixtureIds.Count){$ids=$releaseFixtureIds -join ',';$reasonFilters=($releaseFixtureIds|ForEach-Object {"reason LIKE 'release:$_%'"}) -join ' OR ';Invoke-Sql "DELETE FROM astatradon.admin_audit WHERE action='release.updated' AND ($reasonFilters); DELETE FROM astatradon.releases WHERE id IN ($ids)"};Invoke-Sql "DELETE FROM astatradon.professional_status_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR account_id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId'); DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR target IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId');";if($roleKey){Invoke-Sql "DELETE FROM astatradon.platform_roles WHERE role_key='$roleKey'"}} catch {}
     Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute,Env:AuthenticationRateLimit__RequestsPerMinute,Env:Security__TotpEncryptionKey -ErrorAction SilentlyContinue
 }

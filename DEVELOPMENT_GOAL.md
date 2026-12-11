@@ -707,6 +707,14 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - GitHub Actions Quality run #295 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. Public preflight passed all 17 URLs, both health checks (`ready`), and API/site manifest parity. Launched the isolated build on DISPLAY2 and verified the untouched Gateway; the guest-mode click could not be completed, so no additional UI behavior is claimed. No account or production data changed.
 - Added a specific language placeholder and `Python` example for `code.template`; Release solution build passed with 0 warnings/errors and Desktop Smoke passed. This remains a Desktop-only change; the public Website was not modified.
 
+## RBAC concurrency hardening · 2026-12-12
+
+- Role assignment now reads the actor, target, and requested role permissions, priorities, and assignable state from one PostgreSQL transaction while locking the role definitions. Concurrent edits can no longer make an assignment pass with stale permissions or hierarchy values.
+- Added an HTTP/PostgreSQL regression that holds an uncommitted permission expansion, attempts assignment concurrently, and verifies the API waits for the role update, returns 403, leaves the target as Member, and creates no success audit event.
+- Full Release solution build passed with 0 warnings/errors. ServerChecks passed 57 assertions, Desktop Smoke passed 140 assertions, all 43 Website/Control Center regression scripts passed, and the complete isolated Community API/PostgreSQL suite passed 504 assertions (exit 0). The race regression returned 403 after 7.85 seconds. Test accounts, roles, and API sessions were cleaned; the isolated PostgreSQL copy was stopped.
+- Visually inspected the open Gateway and signed-out Desktop windows across three available display windows; guest Investigations and the login form rendered with empty credentials. No account data was changed.
+- The change is API-only, so the public static Website does not require a matching source change. No production service or release metadata was changed; the documented 352 MiB VPS deployment guard remains closed.
+
 - 2026-12-11 Device Trust throttle regression: extended ServerChecks to assert that both /auth/device/challenge and /auth/device/login stay on the strict authentication limiter. Full ServerChecks run passed, including auth/MFA/device-trust, bounded throttling, and database-degraded checks. This is a test-only change; the already-verified public Website/API manifests remain matched and production was not changed.
 
 - 2026-12-11 21:30 UTC verification closeout: Device Trust challenge/login throttling regression passed ServerChecks; Desktop Smoke, all 43 Website/Control Center scripts, and public 17-route/API manifest preflight passed. GitHub Quality run #302 passed for b0061ab430e2fc987eb451ec76dad9383a2b8cb5. No public Website source change or production data/service change.

@@ -2036,19 +2036,17 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
         targetRole = reader.GetString(1);
     }
 
-    var requestedPriority = await RoleHierarchy.RankAsync(db, request.Role, ct);
-    var targetPriority = await RoleHierarchy.RankAsync(db, targetRole, ct);
-    var actorPriority = await RoleHierarchy.RankAsync(db, actorRole, ct);
+    var assignment = await RolePermissions.ReadAssignmentSnapshotAsync(
+        connection, transaction, actorRole, targetRole, request.Role, ownerAccountId == actorId, ct);
+    var targetPriority = assignment.TargetPriority;
+    var requestedPriority = assignment.RequestedPriority;
+    var actorPriority = assignment.ActorPriority;
     if (actorId == targetId || targetRole == "Owner" || request.Role == "Owner" ||
         requestedPriority == 0 || targetPriority == 0 || actorPriority <= targetPriority || requestedPriority >= actorPriority ||
-        !await RoleHierarchy.IsAssignableAsync(db, request.Role, ct))
+        !assignment.RequestedExists || !assignment.RequestedAssignable)
         return Results.StatusCode(StatusCodes.Status403Forbidden);
 
-    var actorPermissions = await RolePermissions.GetPermissionsAsync(
-        db, actorRole, ownerAccountId == actorId, ct);
-    var requestedPermissions = await RolePermissions.GetPermissionsAsync(
-        db, request.Role, isConfiguredOwner: false, ct);
-    if (requestedPermissions.Any(permission => !actorPermissions.Contains(permission)))
+    if (assignment.RequestedPermissions.Any(permission => !assignment.ActorPermissions.Contains(permission)))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     await using (var update = new NpgsqlCommand(

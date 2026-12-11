@@ -22,6 +22,50 @@ public enum PlatformPermission
 
 public static class RolePermissions
 {
+    public sealed record AssignmentSnapshot(
+        HashSet<string> ActorPermissions,
+        HashSet<string> RequestedPermissions,
+        int ActorPriority,
+        int TargetPriority,
+        int RequestedPriority,
+        bool RequestedAssignable,
+        bool RequestedExists);
+
+    /// <summary>Reads authorization data while holding row locks until the caller's transaction ends.</summary>
+    public static async Task<AssignmentSnapshot> ReadAssignmentSnapshotAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, string actorRole, string targetRole, string requestedRole,
+        bool actorIsConfiguredOwner, CancellationToken ct)
+    {
+        var roles = new Dictionary<string, (string[] Permissions, int Priority, bool Assignable)>(StringComparer.Ordinal);
+        await using (var command = new NpgsqlCommand("""
+            SELECT role_key, permissions, priority, assignable
+            FROM astatradon.platform_roles
+            WHERE role_key = ANY($1)
+            ORDER BY role_key
+            FOR UPDATE
+            """, connection, transaction))
+        {
+            command.Parameters.AddWithValue(new[] { actorRole, targetRole, requestedRole }.Distinct(StringComparer.Ordinal).ToArray());
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                roles[reader.GetString(0)] = (reader.GetFieldValue<string[]>(1), reader.GetInt32(2), reader.GetBoolean(3));
+        }
+
+        var actorPermissions = actorRole == "Owner" && actorIsConfiguredOwner
+            ? Enum.GetNames<PlatformPermission>().ToHashSet(StringComparer.Ordinal)
+            : roles.TryGetValue(actorRole, out var actor) ? actor.Permissions.ToHashSet(StringComparer.Ordinal) : new(StringComparer.Ordinal);
+        var requestedExists = roles.TryGetValue(requestedRole, out var requested);
+        roles.TryGetValue(actorRole, out var actorDefinition);
+        roles.TryGetValue(targetRole, out var targetDefinition);
+        return new AssignmentSnapshot(actorPermissions,
+            requestedExists ? requested.Permissions.ToHashSet(StringComparer.Ordinal) : new(StringComparer.Ordinal),
+            actorDefinition.Priority,
+            targetDefinition.Priority,
+            requestedExists ? requested.Priority : 0,
+            requestedExists && requested.Assignable,
+            requestedExists);
+    }
+
     public static bool Has(string? role, PlatformPermission permission, bool isConfiguredOwner = false)
     {
         if (role == "Owner") return isConfiguredOwner;
