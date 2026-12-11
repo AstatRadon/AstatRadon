@@ -71,6 +71,8 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 ## Current checkpoint
 
+- 2026-12-11 00:48 UTC read-only VPS capacity recheck: API/Nginx/PostgreSQL active, API restart count 0, `MemAvailable=167,694,336` bytes (~160 MiB), no swap, and 2,425,176,064 bytes free on `/`. The 352 MiB guard remains unmet; no restart/deployment was attempted. Evidence is in `docs/QA_0.5.0_2026-12-09.md`.
+
 - 2026-12-11 00:44 UTC public read-only recheck: `/`, `/workspace/`, `/health`, `/api/health`, and `/status/` returned HTTP 200; both health routes were `ready` on build `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`. HSTS/CSP/nosniff/no-referrer were present on homepage, Workspace, and Status. This is not a VPS memory check and does not close deployment gates.
 
 - 2026-12-11 local Website Member UI acceptance: signed into the isolated HTTPS Website/API using a synthetic Member fixture in a cloned, loopback-only PostgreSQL database. Profile showed the Member role and hid email; navigation exposed only Member sections, and Arsenal showed no administrative controls. Logout reported server-session revocation. Test API and PostgreSQL are stopped; the isolated clone is retained for follow-up. No production account, data, or service was touched. Evidence is recorded in `docs/QA_0.5.0_2026-12-09.md` and the platform-overhaul/release logs.

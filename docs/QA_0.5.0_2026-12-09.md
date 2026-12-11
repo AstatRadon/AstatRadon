@@ -6,6 +6,11 @@
 - The homepage, Workspace, and Status responses included HSTS, CSP, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
 - No credentials were submitted and no production services, account data, configuration, or release metadata were changed. This confirms availability at the check time only; VPS memory capacity was not measured.
 
+## VPS capacity recheck · 2026-12-11 00:48 UTC
+
+- Fingerprint-pinned, read-only SSH reported 884,039,680 bytes RAM total and 167,694,336 bytes available (about 160 MiB), with no swap and 2,425,176,064 bytes free on `/`.
+- API, Nginx, and PostgreSQL were active; API restart count was 0. The 352 MiB memory guard remains unmet, so no API restart or deployment was attempted.
+
 ## Website Member UI acceptance · 2026-12-11
 
 - Used an isolated local HTTPS Release API with a cloned PostgreSQL data directory under `A:\AstatRadon-Website-QA`; `/health` returned HTTP 200 (`ready`) and `/workspace/` loaded.
