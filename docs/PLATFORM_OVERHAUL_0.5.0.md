@@ -2410,3 +2410,10 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Browser QA on the public Workspace authenticated with the owner-provided test account, opened the profile, and ran the local JSON Formatter against a harmless sample. Logout reported that the server session was revoked. No profile/account content was changed; the tab was returned to Support.
 - The native Arsenal test window and catalog search were checked through UI Automation and a visible app capture on a 1920×1080 display. This turn did not verify the physical display identifier, so no specific monitor is claimed.
 - The isolated PostgreSQL integration scripts could not be rerun because this checkout has no `.tools/services` test cluster. Earlier isolated-PostgreSQL evidence remains in the audit log. TPM runtime, independent MFA key recovery, WSL execution, full screen-reader speech, and release gates remain open.
+
+## Authenticated Desktop verification · 2026-12-11
+
+- The packaged 0.5.0 Desktop candidate accepted the owner-provided test account and opened the signed-in workspace. The account is displayed as `Admins · Administrator`; avoid treating this test identity as a least-privilege Member fixture. No admin pages or other users' records were opened.
+- Read-only checks confirmed Overview, published Roadmap data, System Status (Website, API, Authentication and Community reported operational), and Settings. The standard account-menu logout returned Desktop to a blank email/password Gateway form; no account or application data was changed.
+- Current public `/health` and `/api/health` requests both returned HTTP 200. GitHub Actions Quality run #267 passed for commit `2e3ff147e76d3a4cd3bfe1bea047362551f990f1`.
+- The VPS memory gate was not rechecked in this step. API release/restart remains prohibited until a fresh fingerprint-pinned read-only measurement confirms at least 352 MiB available RAM. TPM hardware, independent MFA key recovery, configured WSL execution, full screen-reader speech, and final owner acceptance remain open.
