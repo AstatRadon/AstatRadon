@@ -2423,3 +2423,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Source review found that the 128 KiB release-manifest limit relied only on `Content-Length`, so a response streamed without that header could bypass the bound. `ReleasePackageDownloader` now reads the manifest through a capped buffer and rejects oversized unknown-length responses before JSON parsing.
 - Added a Desktop Smoke regression for a valid JSON manifest padded beyond the limit with no `Content-Length`. The Infrastructure project compiles with 0 warnings/errors, and an isolated .NET harness against the built library confirmed the oversized response is rejected. Full Smoke/CI confirmation is pending.
 - This changes only the local release-manifest reader; no package was downloaded or installed and no production website, API, account, or release metadata changed.
+
+## Follow-up verification · 2026-12-11
+
+- The clean `A:\AstatRadon-Clean-QA-20261211` checkout at commit `8a10705f61d01f7253c19e8454572e5856776871` built the full solution in Release with 0 warnings and 0 errors. Desktop Smoke and ServerChecks both exited successfully; the regression `bounds chunked manifests without Content-Length` passed. All 35 Website regression scripts passed.
+- GitHub Actions Quality run #269 passed for commit `8a10705f61d01f7253c19e8454572e5856776871`.
+- This confirms the manifest limit regression and local suites; it does not close the TPM, independent MFA key recovery, WSL, Narrator speech, VPS memory, or owner-acceptance gates listed above.
