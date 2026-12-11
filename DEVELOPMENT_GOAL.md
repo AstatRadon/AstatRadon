@@ -55,12 +55,12 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 
 ## Open acceptance gates
 
-- Backend role/permission and cross-account ownership checks now pass ServerChecks plus the full isolated Community API/PostgreSQL integration suite. Remaining: authenticated Desktop/Website UI ownership review under non-admin roles.
-- Review signed-in Desktop screens, keyboard navigation, window resizing, and multiple DPI scales on the specified second display.
+- Backend role/permission and cross-account ownership checks pass ServerChecks plus the full isolated Community API/PostgreSQL integration suite. Member-role signed-in Desktop UI was verified on an isolated local fixture; authenticated Website ownership review remains open.
+- Display 2 at 125% scaling and the Gateway keyboard path have been reviewed. Remaining visual/accessibility checks: confirm Narrator speech and obtain a successful Desktop window-resize pass; the latest resize attempt timed out before confirming dimensions.
 - Verify TPM-backed device trust on a TPM-equipped Windows machine.
 - Demonstrate independent recovery of the production MFA encryption key, including restore after loss of the original Windows profile.
 - Production API catalog and Website manifest currently agree; refreshed candidate hashes are verified in the local paired bundle. Publish/reconcile the selected candidate only after remaining acceptance gates and owner approval.
-- The latest static-publication snapshot has about 3.03 GiB free disk, but only about 20 MiB available RAM and no swap; this may vary. Recheck immediately before any package switch and keep API deployments/restarts gated while memory is low.
+- The latest VPS sample on 2026-12-11 reported 179,328 kB available RAM (~175 MiB), no swap, and about 2.54 GiB free on `/`. Recheck immediately before any package switch and keep API deployments/restarts gated until at least 352 MiB is available.
 - Obtain final owner acceptance after the remaining visual, security, and runtime checks.
 
 ## Next work
