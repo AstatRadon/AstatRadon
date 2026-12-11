@@ -1009,6 +1009,16 @@ Check(mainWindowSource.Contains("output.Text = \"\";", StringComparison.Ordinal)
       mainWindowSource.Contains("ToolExecutionErrorDisplayText.Describe(ex)", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Ошибка: \" + ex.GetType().Name", StringComparison.Ordinal),
     "Arsenal clears stale results before reruns and presents failures through the safe localized error mapper");
+Check(mainWindowSource.Contains("BuildImportedLinuxToolsSectionAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Импортированные Linux-инструменты · WSL", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Запускайте только код из источника, которому доверяете.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Запустить непроверенный код?", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Скрипт получит права пользователя этого WSL-дистрибутива", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("/mnt/c", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RefreshLinuxRuntimeAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ImportToolArchiveAsync(file.Path)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RunSelectedLinuxToolAsync", StringComparison.Ordinal),
+    "Imported WSL tools are reachable in Arsenal and disclose host access with per-run confirmation");
 Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("BuildOverviewSkeleton", StringComparison.Ordinal) &&
       mainWindowSource.Contains("overviewLoadingPlaceholder", StringComparison.Ordinal) &&

@@ -422,8 +422,9 @@ This QA run made no production content, API, database or release-catalog changes
 
 ## WSL package UI reachability · 2026-12-11
 
-- Follow-up source inspection confirmed that the Desktop builds Arsenal directly in `MainWindow.cs`; that window has no references to imported packages, WSL, distro selection, or the Linux runner. The import/run methods exist only in `ShellViewModel` and are not bound by the current window. Therefore package import and execution are unavailable from the shipped user interface; this is a confirmed completeness gap, not an observed runtime exploit.
-- `LinuxToolRunner` executes imported `.py`/`.sh` code as the selected WSL distro user. Time/output limits do not isolate Windows-mounted files, the network, or distro resources. Any UI exposure must explain that boundary and require a deliberate per-run confirmation before execution. No script was run during this audit.
+- The gap is closed in the current Desktop source: Arsenal now exposes local ZIP import, WSL discovery, distro/runtime/script selection, output, and package removal. Package selection awaits its entry-file refresh, and the selector rows wrap to fit narrower windows.
+- Execution displays a per-run confirmation that identifies the selected package, script, and distro and explains that the script runs as the distro user with access to available Windows-mounted files (including `/mnt/c`), distro resources, and network. It states that timeout limits are not a sandbox and recommends running only personally reviewed, trusted source. Package import does not execute code.
+- Release solution build passed with 0 warnings/errors; Desktop Smoke passed with the new regression assertion for UI wiring and the trust/access disclosure. ServerChecks passed in the same verification cycle. `git diff --check` passed. This Windows host has no `wsl.exe`, so a WSL runtime check and imported-script execution were not possible; a real WSL end-to-end UI flow remains unverified and no runtime safety isolation is claimed. Website assets and production API state were not changed.
 
 ## Повторная локальная и публичная проверка · 2026-12-11 08:40 UTC
 

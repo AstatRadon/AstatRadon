@@ -3012,6 +3012,129 @@ public sealed class MainWindow : Window
         historyButton.Content = historyEnabled ? "История включена · очистить и выключить" : "История выключена · включить";
         selector.Children.Add(historyButton);
         body.Children.Add(Button("Выполнить выбранный инструмент", () => runSelectedToolAsync()));
+
+        await BuildImportedLinuxToolsSectionAsync();
+    }
+
+    private async Task BuildImportedLinuxToolsSectionAsync()
+    {
+        Card("Импортированные Linux-инструменты · WSL", "ZIP-пакеты хранятся локально. Импорт не подтверждает безопасность кода. Запуск выполняет выбранный скрипт от имени пользователя WSL; он может читать и изменять файлы дистрибутива и доступные Windows-диски, а также использовать сеть. Ограничение времени не является песочницей. Запускайте только код из источника, которому доверяете.");
+
+        var viewModel = vm;
+        var packagePicker = new ComboBox { PlaceholderText = "Импортированные ZIP-пакеты", MinWidth = 240 };
+        var distroPicker = new ComboBox { PlaceholderText = "Дистрибутив WSL", MinWidth = 180 };
+        var entryPicker = new ComboBox { PlaceholderText = "Файл .py или .sh", MinWidth = 240 };
+        var runtimePicker = new ComboBox { MinWidth = 140 };
+        var runtimeStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextMuted), VerticalAlignment = VerticalAlignment.Center };
+        var output = new TextBox { PlaceholderText = "Вывод WSL появится здесь", AcceptsReturn = true, IsReadOnly = true, MinHeight = 120, TextWrapping = TextWrapping.Wrap };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(packagePicker, "Импортированный Linux ZIP-пакет");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(distroPicker, "Дистрибутив WSL");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(entryPicker, "Файл запуска Linux-инструмента");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(runtimePicker, "Среда запуска Linux-инструмента");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(output, "Вывод Linux-инструмента");
+
+        packagePicker.ItemsSource = viewModel.ImportedPackages;
+        packagePicker.DisplayMemberPath = nameof(ImportedToolPackage.Name);
+        distroPicker.ItemsSource = viewModel.LinuxDistros;
+        entryPicker.ItemsSource = viewModel.LinuxEntryFiles;
+        runtimePicker.Items.Add(new ComboBoxItem { Content = "Python 3", Tag = "python3" });
+        runtimePicker.Items.Add(new ComboBoxItem { Content = "Bash", Tag = "bash" });
+        runtimePicker.SelectedIndex = viewModel.SelectedLinuxRuntime == "bash" ? 1 : 0;
+        runtimeStatus.Text = viewModel.LinuxRuntimeStatus;
+        output.Text = viewModel.LinuxToolOutput;
+
+        var refresh = Button("Проверить WSL", async () =>
+        {
+            await viewModel.RefreshLinuxRuntimeAsync();
+            runtimeStatus.Text = viewModel.LinuxRuntimeStatus;
+            distroPicker.SelectedItem = viewModel.SelectedLinuxDistro;
+        });
+        var import = Button("Импортировать ZIP…", async () =>
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".zip");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return;
+            await viewModel.ImportToolArchiveAsync(file.Path);
+            packagePicker.SelectedItem = viewModel.SelectedImportedPackage;
+        });
+        var remove = Button("Удалить пакет", async () =>
+        {
+            if (viewModel.SelectedImportedPackage is not { } selected) return;
+            var confirmation = await new ContentDialog
+            {
+                Title = "Удалить импортированный ZIP?",
+                Content = $"Пакет «{selected.Name}» будет удалён из локального каталога.",
+                PrimaryButtonText = "Удалить пакет",
+                CloseButtonText = "Отмена",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = Content.XamlRoot
+            }.ShowAsync();
+            if (confirmation != ContentDialogResult.Primary) return;
+            await viewModel.RemoveImportedToolCommand.ExecuteAsync(null);
+            packagePicker.SelectedItem = null;
+        });
+
+        packagePicker.SelectionChanged += async (_, _) =>
+        {
+            await viewModel.SelectImportedPackageAsync(packagePicker.SelectedItem as ImportedToolPackage);
+            entryPicker.SelectedItem = viewModel.SelectedLinuxEntryFile;
+        };
+        distroPicker.SelectionChanged += (_, _) => viewModel.SelectedLinuxDistro = distroPicker.SelectedItem as string;
+        entryPicker.SelectionChanged += (_, _) => viewModel.SelectedLinuxEntryFile = entryPicker.SelectedItem as string;
+        runtimePicker.SelectionChanged += (_, _) =>
+        {
+            if (runtimePicker.SelectedItem is ComboBoxItem selected && selected.Tag is string runtime)
+                viewModel.SelectedLinuxRuntime = runtime;
+        };
+
+        var launch = Button("Запустить выбранный файл в WSL…", async () =>
+        {
+            if (viewModel.SelectedImportedPackage is not { } selectedPackage ||
+                string.IsNullOrWhiteSpace(viewModel.SelectedLinuxDistro) ||
+                string.IsNullOrWhiteSpace(viewModel.SelectedLinuxEntryFile))
+            {
+                status.Text = "Выберите ZIP-пакет, дистрибутив WSL и файл запуска.";
+                return;
+            }
+            var confirmation = await new ContentDialog
+            {
+                Title = "Запустить непроверенный код?",
+                Content = $"Файл: {viewModel.SelectedLinuxEntryFile}\nПакет: {selectedPackage.Name}\nДистрибутив: {viewModel.SelectedLinuxDistro}\n\nСкрипт получит права пользователя этого WSL-дистрибутива. Он может обращаться к доступным файлам Windows (в том числе через /mnt/c), файлам Linux и сети. AstatRadon не изолирует процесс. Продолжайте только если лично проверили источник и содержимое пакета.",
+                PrimaryButtonText = "Всё равно запустить",
+                CloseButtonText = "Отмена",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = Content.XamlRoot
+            }.ShowAsync();
+            if (confirmation != ContentDialogResult.Primary) return;
+            await viewModel.RunSelectedLinuxToolAsync();
+            output.Text = viewModel.LinuxToolOutput;
+        });
+
+        var row = new ResponsiveWrapPanel { Spacing = 8, MinimumItemWidth = 160, MaximumItemWidth = 260 };
+        row.Children.Add(import);
+        row.Children.Add(packagePicker);
+        row.Children.Add(remove);
+        body.Children.Add(row);
+        body.Children.Add(runtimeStatus);
+        var runRow = new ResponsiveWrapPanel { Spacing = 8, MinimumItemWidth = 150, MaximumItemWidth = 260, Margin = new Thickness(0, 8, 0, 8) };
+        runRow.Children.Add(refresh);
+        runRow.Children.Add(distroPicker);
+        runRow.Children.Add(entryPicker);
+        runRow.Children.Add(runtimePicker);
+        runRow.Children.Add(launch);
+        body.Children.Add(runRow);
+        body.Children.Add(output);
+
+        await viewModel.LoadImportedPackagesAsync();
+        if (viewModel.SelectedImportedPackage is { } currentPackage)
+            packagePicker.SelectedItem = viewModel.ImportedPackages.FirstOrDefault(item => item.Id == currentPackage.Id);
+        else if (viewModel.ImportedPackages.Count > 0)
+            packagePicker.SelectedIndex = 0;
+        await viewModel.RefreshLinuxRuntimeAsync();
+        runtimeStatus.Text = viewModel.LinuxRuntimeStatus;
+        distroPicker.SelectedItem = viewModel.SelectedLinuxDistro;
     }
 
     private async Task BuildArsenalPageAsync()

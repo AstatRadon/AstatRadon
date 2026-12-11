@@ -1098,7 +1098,6 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			{
 				OnPropertyChanging(nameof(SelectedImportedPackage));
 				field = value;
-				OnSelectedImportedPackageChanged(value);
 				OnPropertyChanged(nameof(SelectedImportedPackage));
 			}
 		}
@@ -2209,6 +2208,12 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		}
 	}
 
+	public async Task SelectImportedPackageAsync(ImportedToolPackage? package)
+	{
+		SelectedImportedPackage = package;
+		await LoadLinuxEntryFilesAsync(package);
+	}
+
 	private async Task LoadLinuxEntryFilesAsync(ImportedToolPackage? package)
 	{
 		LinuxEntryFiles.Clear();
@@ -2272,7 +2277,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			ImportedToolPackage item = await packageStore.ImportFileAsync(path);
 			await LoadImportedPackagesAsync();
-			SelectedImportedPackage = ImportedPackages.FirstOrDefault((ImportedToolPackage p) => p.Id == item.Id);
+			await SelectImportedPackageAsync(ImportedPackages.FirstOrDefault((ImportedToolPackage p) => p.Id == item.Id));
 		}, "ZIP добавлен в каталог. Код не распаковывался и не запускался.");
 	}
 	private Task ImportToolUrlAsync()
@@ -2281,7 +2286,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		{
 			ImportedToolPackage item = await packageStore.ImportUrlAsync(PackageUrl);
 			await LoadImportedPackagesAsync();
-			SelectedImportedPackage = ImportedPackages.FirstOrDefault((ImportedToolPackage p) => p.Id == item.Id);
+			await SelectImportedPackageAsync(ImportedPackages.FirstOrDefault((ImportedToolPackage p) => p.Id == item.Id));
 			PackageUrl = "";
 		}, "Архив загружен в каталог. Код не распаковывался и не запускался.");
 	}
@@ -2294,7 +2299,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 				throw new ArgumentException("Выберите пакет в каталоге.");
 			}
 			await packageStore.RemoveAsync(selectedPackage);
-			SelectedImportedPackage = null;
+			await SelectImportedPackageAsync(null);
 			await LoadImportedPackagesAsync();
 		}, "Пакет удалён из каталога.");
 	}
@@ -2475,9 +2480,4 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		ScheduleSave();
 	}
 
-	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
-	private void OnSelectedImportedPackageChanged(ImportedToolPackage? value)
-	{
-		_ = LoadLinuxEntryFilesAsync(value);
-	}
 }
