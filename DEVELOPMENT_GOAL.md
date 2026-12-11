@@ -5,9 +5,10 @@
 - Closed an RBAC escalation gap: a manager can assign a lower-ranked role only when every permission on that role is already held by the manager. This also covers built-in roles whose capability sets do not follow rank order.
 - Added an isolated PostgreSQL/API regression proving `SuperAdministrator` receives HTTP 403 when assigning the broader `SecurityOfficer` role; the target role and success-audit log remain unchanged.
 - Full Community API/PostgreSQL integration suite passed (exit 0); ServerChecks passed (exit 0); Desktop Smoke passed (exit 0); Website and Control Center regressions passed 43/43; the changed API project built Release with 0 warnings and 0 errors.
-- A full solution build was attempted but Windows file locks from an already-open Desktop instance prevented overwriting its Release output. The user's window was left open. The API build and independently runnable checks completed successfully.
+- The first default-path full solution build was blocked by Windows file locks from an already-open Desktop instance. A full Release solution build then passed from a separate ignored output path with 0 warnings and 0 errors; Desktop Smoke passed from that isolated build. A ServerChecks run from the nested output path exposed the harness's fixed source-path assumption, so ServerChecks was rerun from its standard output and passed (exit 0). The user's window was left open.
 - Visually checked the signed-out QA Gateway on both connected monitors and returned its QA window to the prior display. No credentials were entered. The isolated test PostgreSQL service was stopped after the run.
-- No production files or services were changed. The latest known VPS memory sample is below the 352 MiB deployment/restart guard, so production API rollout remains gated. The API fix and test evidence are ready for GitHub synchronization.
+- GitHub Actions Quality run #318 passed the full Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for this change.
+- No production files or services were changed. The latest known VPS memory sample is below the 352 MiB deployment/restart guard, so production API rollout remains gated. The API fix and test evidence are synchronized to GitHub.
 
 ## Multi-monitor recovery and release candidate · 2026-12-11
 
