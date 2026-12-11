@@ -2436,3 +2436,9 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - The email integration passed registration, confirmation, login/logout, password reset, and token/session invalidation using local Mailpit. The achievement integration passed the 64-entry public catalog, privacy and award authorization checks, stable repeat reads, and bounded progress.
 - All generated fixtures were scoped to random test accounts; the cloned PostgreSQL service was stopped cleanly. The source test snapshot and production services/data were not modified.
 - GitHub Actions Quality run #270 passed for the preceding verification log commit. External TPM, independent production MFA recovery, WSL execution, Narrator speech, VPS memory, and owner-acceptance gates remain open.
+
+## Production read-only preflight · 2026-12-11
+
+- All 17 configured public routes returned HTTP 200; `/health` and `/api/health` both reported `ready`. The live Beta 0.5.0 API catalog exactly matches the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Fingerprint-pinned read-only VPS check found API, Nginx and PostgreSQL active, API restart count 0, 2,116,427,776 bytes free on `/`, and 203,464 kB (~199 MiB) available RAM with no swap. This remains below the 352 MiB deployment/restart guard; no API restart or release was attempted.
+- GitHub Actions Quality run #270 passed. Public data and production services were only read.
