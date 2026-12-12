@@ -45,14 +45,17 @@ async function openTicket(ticket){
     }
     if(!['Resolved','Closed'].includes(ticket.status)){
       const form=document.createElement('form'),textarea=document.createElement('textarea'),file=document.createElement('input'),submit=document.createElement('button');
-      textarea.required=true;textarea.maxLength=8000;textarea.placeholder='Ответ…';file.type='file';file.accept='.txt,.log,.csv,.json,text/plain,application/json';submit.className='primary';submit.textContent='Отправить ответ';form.className='supportForm';form.append(textarea,file,submit);
+      textarea.required=false;textarea.maxLength=8000;textarea.placeholder='Ответ…';file.type='file';file.accept='.txt,.log,.csv,.json,text/plain,application/json';submit.className='primary';submit.textContent='Отправить ответ';form.className='supportForm';form.append(textarea,file,submit);
       form.onsubmit=async e=>{
         e.preventDefault();submit.disabled=true;
         try{
-          if(textarea.value.trim())await api('/support/tickets/'+ticket.id+'/messages',{method:'POST',body:JSON.stringify({body:textarea.value})});
-          if(file.files[0]){
-            const selected=file.files[0],extension=selected.name.toLowerCase().split('.').pop();
+          const selected=file.files[0];
+          if(selected){
+            const extension=selected.name.toLowerCase().split('.').pop();
             if(!['txt','log','csv','json'].includes(extension)||selected.size>131072)throw Error('Разрешены текстовые файлы .txt, .log, .csv, .json размером до 128 КиБ.');
+          }
+          if(textarea.value.trim())await api('/support/tickets/'+ticket.id+'/messages',{method:'POST',body:JSON.stringify({body:textarea.value})});
+          if(selected){
             const bytes=new Uint8Array(await selected.arrayBuffer());let binary='';
             for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+8192,bytes.length)));
             await api('/support/tickets/'+ticket.id+'/attachments',{method:'POST',body:JSON.stringify({fileName:selected.name,contentBase64:btoa(binary)})})

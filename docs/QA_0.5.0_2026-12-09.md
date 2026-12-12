@@ -528,3 +528,11 @@ This QA run made no production content, API, database or release-catalog changes
 - На официальном `/control/` выполнен вход предназначенным для тестирования аккаунтом; backend подтвердил роль `Admins · Администратор`. В открывшейся панели навигация, обзорные карточки, заголовки и статусы отображались на русском языке; исходные английские ключи локализованы runtime-словарём.
 - Административные разделы не открывались и действия не выполнялись. После проверки использован выход; страница вернулась к форме входа и показала подтверждение «Вы вышли из аккаунта.»
 - Учётная запись, сайт, API, каталог релизов и данные не изменялись. Тест подтвердил текущую опубликованную локализацию; обновление сайта не требовалось.
+
+## Support attachment-only reply · 2026-12-12
+
+- Fixed the Website Support reply form so a user can submit an allowed attachment without typing a message. The client now validates file type and the 128 KiB limit before sending any accompanying text, avoiding partial submissions when the selected file is invalid. The API still enforces filename, extension, size, UTF-8/control-character, ticket ownership, and integrity checks.
+- Added `tests/Website/test-support-file-only.cjs` and bumped the Support script cache key. All 36 Website regressions passed, as did all four focused Support checks and the JavaScript syntax check.
+- The isolated Release solution build passed with 0 warnings and 0 errors; Desktop Smoke passed 140 checks and ServerChecks passed 57. The first build attempt encountered files locked by open Desktop QA windows; a second build to an isolated output directory completed cleanly.
+- Signed in to the official API from the 0.5.0 Desktop validation window with the designated test account; the API identified it as Admins. Opened only the user's Support section, which had no tickets. No support record or admin setting was created or changed. Signed out and verified the app returned to the empty login form.
+- Production publication remains subject to a fresh recovery snapshot and the documented VPS memory guard. No public Website/API files were changed in this check.
