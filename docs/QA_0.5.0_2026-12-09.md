@@ -588,10 +588,18 @@ This QA run made no production content, API, database or release-catalog changes
 - В продолжении проверки окно подтверждено на DISPLAY2 (screen origin X=1920); повторный переход Nexus → Overview → Arsenal отработал, каталог и маркировка сетевых инструментов отобразились корректно. DISPLAY1/DISPLAY2 остаются активны; расширение test cases на оба дисплея учтено в общей матрице QA.
 - After pushing the QA update, the read-only public preflight was repeated: all 19 page/health/catalog requests returned the expected result, both health routes were `ready`, and live API/Website release manifests still matched. No website/API/release data was modified.
 - Release solution build: 0 warnings, 0 errors. ServerChecks: 57 assertions passed, 0 failures. Desktop Smoke: 140 assertions passed, 0 failures. Все 44 Website/Control Center сценария из CI завершились успешно (91 строка PASS). `Test-PublicSiteRelease.ps1` под PowerShell 7: все 19 проверок маршрутов/health/catalog прошли, оба health endpoint — `ready`, манифест совпал (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
-- Только локальные проверки и документация; Website source и production не менялись. Публикация сайта и выкат API не требовались. Открыты только TPM-ready hardware validation, реальная проверка речи Narrator, независимое восстановление MFA encryption key, VPS RAM не менее 352 MiB перед выкатом/перезапуском и финальное принятие владельцем; Member UI уже принят.
+- Только локальные проверки и документация; Website source и production не менялись. Публикация сайта и выкат API не требовались. Открыты только TPM-ready hardware validation, реальная проверка речи Narrator, независимое восстановление MFA encryption key, VPS RAM не менее 352 MiB перед выкатом/перезапуском, интерактивная проверка изменения размера окна и финальное принятие владельцем; Member UI уже принят.
 
 ## VPS capacity gate и сверка Member-приёмки · 2026-12-12
 
 - Fingerprint-pinned read-only SSH подтвердил ожидаемый ключ хоста и клиентский ключ. Production API, Nginx и PostgreSQL активны; API `NRestarts=0`, `MemoryCurrent=216,104,960` байт. Всего RAM 884,039,680 байт; доступно 179,363,840 байт (~171 MiB); swap отсутствует; на `/` свободно 2,099,179,520 байт (~1.96 GiB). Доступная RAM ниже 352 MiB, поэтому API не перезапускался и не выкатывался.
 - Сверил противоречивые заметки о Member: Desktop-приёмка обычной роли и закрытой навигации уже успешно выполнена на изолированном тестовом аккаунте 2026-12-10; Website Member UI проверен 2026-12-11. Вход тестовой Admin-записи 2026-12-12 не считается Member-приёмкой. Этот пункт закрыт отдельными Member fixtures и не входит в текущие открытые gates.
 - SSH-команда была только читающей. Production-файлы, службы, данные, аккаунты и каталог выпусков остались неизменны.
+
+## Responsive shell layout regression · 2026-12-12
+
+- Вынесено решение о видимости правой контекстной колонки в `ShellLayoutPolicy`; Desktop shell использует этот policy, а Desktop Smoke подключает тот же исходный файл.
+- Runtime-регрессия прошла для ширин 1279.99/1280 DIP, Gateway при ширине выше порога, `NaN` и бесконечности. Desktop Smoke завершился успешно: 141 assertion.
+- Release-сборка `AstatRadon.Desktop.csproj` завершилась с 0 предупреждений и 0 ошибок.
+- Интерактивная попытка изменить размер окна QA на DISPLAY2 не дала достоверного результата: захват вернул `window crop is outside captured monitor`. Размер окна визуально не подтверждён; resize acceptance остаётся открытым. После ошибки дальнейшие действия в UI не выполнялись.
+- Website source и production не менялись. Публикация сайта и выкладка API не выполнялись.

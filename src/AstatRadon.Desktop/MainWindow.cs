@@ -36,7 +36,6 @@ namespace AstatRadon.Desktop;
 
 public sealed class MainWindow : Window
 {
-    private const double ContextPaneBreakpoint = 1280;
     private static class UiTokens
     {
         public const string Canvas = "#090B10";
@@ -5100,7 +5099,7 @@ try {
     {
         if (shellContextColumn is null || shellContext is null) return;
         var gatewayScreen = !vm.HasProfileAccount && !guestMode;
-        var showContext = !gatewayScreen && windowWidth >= ContextPaneBreakpoint;
+        var showContext = ShellLayoutPolicy.ShouldShowContextPane(windowWidth, gatewayScreen);
         shellContextColumn.Width = new GridLength(showContext ? 236 : 0);
         shellContext.Visibility = showContext ? Visibility.Visible : Visibility.Collapsed;
     }

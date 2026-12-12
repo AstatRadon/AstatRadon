@@ -833,9 +833,16 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - Rechecked display topology: DISPLAY1 and DISPLAY2 are both active at 1920×1080. The current QA Desktop window is 1920×1040; its Gateway email field showed the same focus in the visible UI and UI Automation tree. Guest mode, Overview, Academy, and the Nexus sign-in gate rendered correctly. No lesson answers, account credentials, or community writes were submitted.
 - Release solution build passed with 0 warnings and 0 errors; ServerChecks passed 57 assertions; Desktop Smoke passed 140 assertions; all 44 Website/Control Center scripts passed (91 `PASS` assertions); public preflight passed all 19 route/health/catalog checks and manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
-- This is verification/documentation only. Website source and production state were unchanged, so there was no website republish or API rollout. Production API remains behind the documented VPS memory guard. Remaining acceptance gates are TPM-ready hardware validation, actual Windows Narrator speech validation, independent recovery of the production MFA encryption key, at least 352 MiB available VPS RAM before deployment/restart, and final owner acceptance. Member UI acceptance is complete.
+- This is verification/documentation only. Website source and production state were unchanged, so there was no website republish or API rollout. Production API remains behind the documented VPS memory guard. Remaining acceptance gates are TPM-ready hardware validation, actual Windows Narrator speech validation, independent recovery of the production MFA encryption key, at least 352 MiB available VPS RAM before deployment/restart, an observed interactive Desktop resize pass, and final owner acceptance. Member UI acceptance is complete.
 
 ## VPS capacity recheck · 2026-12-12 05:18 UTC
 
 - Fingerprint-pinned read-only SSH confirmed the expected host key and the documented root key. All three production services (API, Nginx, PostgreSQL) are active; API `NRestarts=0`, `MemoryCurrent=216,104,960` bytes. Host reports 884,039,680 bytes total RAM, 179,363,840 bytes available (~171 MiB), no swap, and 2,099,179,520 bytes free on `/`.
 - The root filesystem has about 1.96 GiB free, and available RAM remains below the 352 MiB deployment/restart guard. No service, file, database, account, or release metadata was changed; the API candidate remains local.
+
+## Responsive shell layout regression · 2026-12-12
+
+- Extracted the context-pane decision into `ShellLayoutPolicy`, used by the Desktop shell and linked into Desktop Smoke. The regression checks both sides of the 1280-DIP breakpoint, Gateway suppression, and non-finite widths.
+- Release Desktop build passed with 0 warnings and 0 errors. Desktop Smoke passed 141 assertions, including the new runtime policy check.
+- Tried a direct resize on the secondary-display QA window. The Computer Use capture reported that the window crop was outside the captured monitor, so the interactive resize outcome is inconclusive and remains an open acceptance gate. The QA app may be outside the visible capture area; no further UI actions were sent.
+- No Website source or production state changed. No site publication or API deployment was needed.

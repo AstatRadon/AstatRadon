@@ -15,5 +15,6 @@
     <Compile Include="../../src/AstatRadon.Desktop/CommunityApiClient.cs" Link="Desktop/CommunityApiClient.cs" />
     <Compile Include="../../src/AstatRadon.Desktop/Services/ImportedToolPackage.cs" Link="Desktop/ImportedToolPackage.cs" />
     <Compile Include="../../src/AstatRadon.Desktop/Services/ToolPackageStore.cs" Link="Desktop/ToolPackageStore.cs" />
+    <Compile Include="../../src/AstatRadon.Desktop/Services/ShellLayoutPolicy.cs" Link="Desktop/ShellLayoutPolicy.cs" />
   </ItemGroup>
 </Project>

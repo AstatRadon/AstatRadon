@@ -868,11 +868,16 @@ Check(mainWindowSource.Contains("AutomationProperties.SetName(category, \"Кат
       mainWindowSource.Contains("AutomationProperties.SetName(tool, \"Выбранный инструмент\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(viewFilter, \"Фильтр отображения инструментов\")", StringComparison.Ordinal),
     "Arsenal category, tool, and view filters expose descriptive screen-reader names");
-Check(mainWindowSource.Contains("private const double ContextPaneBreakpoint = 1280", StringComparison.Ordinal) &&
+Check(ShellLayoutPolicy.ShouldShowContextPane(1280, gatewayScreen: false) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(1279.99, gatewayScreen: false) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(1280, gatewayScreen: true) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(double.NaN, gatewayScreen: false) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(double.PositiveInfinity, gatewayScreen: false),
+    "Desktop context pane layout follows the exact responsive breakpoint and safely handles gateway and non-finite widths");
+Check(mainWindowSource.Contains("ShellLayoutPolicy.ShouldShowContextPane(windowWidth, gatewayScreen)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ApplyResponsiveShellLayout(root.ActualWidth)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("root.SizeChanged += (_, args) => ApplyResponsiveShellLayout(args.NewSize.Width)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var gatewayScreen = !vm.HasProfileAccount && !guestMode;", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("var showContext = !gatewayScreen && windowWidth >= ContextPaneBreakpoint", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ApplyResponsiveShellLayout(shellRoot.ActualWidth)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("shellContextColumn.Width = new GridLength(showContext ? 236 : 0)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("shellContext.Visibility = showContext ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
