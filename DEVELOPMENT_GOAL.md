@@ -780,3 +780,11 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 - 2026-12-12 public homepage demo pass: Arsenal demo rendered and locally formatted JSON, computed the expected SHA-256 for `abc`, decoded the embedded Base64 exercise marker, and showed a useful parse error for malformed JSON. No production state or website source changed; evidence is in the QA log.
 - 2026-12-12 responsive website pass: homepage, Arsenal, Academy, and Workspace login had no horizontal overflow at 320, 375, 768, 1024, or 1920 px. At 320 px the primary controls and text remained visible. Evidence is in the QA log.
 - GitHub Quality runs #337 and #338 passed; #338 covers the responsive QA documentation commit. Website source and production deployment were unchanged.
+
+
+## Continuation · 2026-12-12 · dual-display QA
+
+- Two active 1920×1080 displays verified. Checked current Release QA Gateway on DISPLAY2 and a separate QA instance on DISPLAY1 at 1440×760. The sign-in view scrolls to expose all bottom controls at reduced window height; fields remained empty.
+- Tab visibly moved focus from email to password after explicit focus, while the accessibility bridge still reported email. This is inconclusive UIA/Narrator reporting, not a confirmed product defect; spoken Narrator output remains unverified.
+- Public read-only preflight passed all 17 configured routes, both health checks were ready, and API/Website manifests matched. GitHub Quality run #339 passed all checks for commit 5017e50f7e5525ef1452e128d0a946d501c89286.
+- No site/API/account changes. Continue implementation against open checklist items; keep TPM, independent MFA recovery, Narrator speech, adequate VPS RAM, and final owner acceptance gates open.
