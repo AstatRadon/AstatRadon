@@ -1,4 +1,10 @@
-# Read-only production recheck · 2026-12-12
+# Candidate refresh after profile accessibility patch · 2026-12-12
+
+- Refreshed the Website candidate to include the Workspace profile live-status semantics while keeping the Desktop archive unchanged. Website archive: `artifacts/candidates/AstatRadon-Website-0.5.0-20261212-profile-status-a11y-r1-candidate.zip` (148,877,163 bytes; SHA-256 `B6C93548C292D47A26E7378623FA0FD377B4908E173D67F0DA78EA1E84C28FD5`). Its 12 chunks reconstruct the 149,562,795-byte Desktop archive with SHA-256 `3A4B89953510BEDBE41E01D2FFCDB547A938360E9F8712D83C4FAABD0954FC56`.
+- Refreshed Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-20261212-profile-status-a11y-r1-preparation.zip` (208,926,020 bytes; SHA-256 `89E3A4E5ABAD3EAC67C8D5285DBB0716F90A6A2F66C47188270CD7BA948D2D14`). Bundle verifier passed: 398 API files, 74 Website files, 9 API NuGet packages, 11 license/notice files, matching manifests, `secretsIncluded=false`, and no PDB files. Canonical, API-served, Website candidate, and Server candidate Workspace HTML hashes match.
+- These are local preparation artifacts. The public release catalog and download manifest remain on their previously matched package; this candidate refresh made no API/database change and did not publish the 0.5.0 package.
+
+## Read-only production recheck · 2026-12-12
 
 - `scripts/Test-PublicSiteRelease.ps1` passed all 17 public routes; `/health` and `/api/health` returned `ready`, and the Website release manifest matched API catalog (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). This was read-only.
 - Fingerprint-pinned SSH read-only sample: `MemAvailable=190,772 kB` (~186 MiB), no swap, 2,101,202,944 bytes free on `/`; API/Nginx/PostgreSQL active, API `NRestarts=0`, `MemoryCurrent=191,766,528` bytes. Capacity remains below the 352 MiB deployment/restart guard; no VPS state changed.
