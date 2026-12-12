@@ -116,6 +116,14 @@
 - Desktop shortcut обновлён; закрепление на панели задач осталось ручным действием Windows. Сборка прошла; функциональные проверки не запускались. Production не изменялся. Изолированная интеграционная проверка и согласование перед публикацией остаются обязательными.
 # Публикация основного сайта
 
+## Workspace profile status accessibility · 2026-12-12
+
+- Added polite atomic status semantics to the Workspace profile feedback paragraph so assistive technology announces save success and errors. Updated the canonical Website page and the API-served mirror; source parity and semantics are covered by `test-status-history-accessibility.cjs`.
+- Deployed static root `/srv/astatradon/releases/site-20261212-profile-status-a11y-r1/root`; `/srv/astatradon/current` resolves there. Rollback symlink `/srv/astatradon/current.rollback-profile-status-a11y-r1` targets `/srv/astatradon/releases/site-20261211-ctf-support-session-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-profile-status-a11y-r1-20261212` contains the exact previous Workspace HTML and previous root path; its SHA-256 manifest verified before switch.
+- Published HTML SHA-256: `AB45E883CEC36E1C23B6878AAA354448D9053B9A2D6B5DBBD358DB672A512526`. The public gzip response decodes byte-for-byte to this HTML. All 17 public route checks passed; `/health` and `/api/health` report `ready`; the API release catalog still matches the Website manifest. API, Nginx, and PostgreSQL remain active; no service restart occurred.
+- Source commit `170b2d0c4b66bb019df217a91f50382a200a5f58` is pushed to the working branch; GitHub Actions Quality run #327 passed all checks.
+
 ## Support status localization r18 · 2026-12-05
 
 - Published `/srv/astatradon/releases/site-20261205-support-status-l10n-r18/root`; active `/srv/astatradon/current` resolves there. Rollback target is preserved at `/srv/astatradon/current.rollback-support-status-l10n-r18` and `/srv/astatradon/releases/site-20261205-arsenal-guidance-r1/root`.

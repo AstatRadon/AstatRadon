@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Profile feedback accessibility · 2026-12-12
+
+- Added polite, atomic `role="status"` announcements for Workspace profile save/error feedback in the canonical page and API-served mirror. Added regression checks for accessibility semantics and byte-for-byte source/mirror parity.
+- All 35 Website/Control Center regressions passed locally. GitHub Actions Quality run #327 passed Release build, ServerChecks, Desktop Smoke, and Website regressions for commit `170b2d0c4b66bb019df217a91f50382a200a5f58`.
+- Published the static Website update at `/srv/astatradon/releases/site-20261212-profile-status-a11y-r1/root`. Rollback symlink `/srv/astatradon/current.rollback-profile-status-a11y-r1` points to `/srv/astatradon/releases/site-20261211-ctf-support-session-r1/root`. Root-only backup `/srv/astatradon/backups/site-profile-status-a11y-r1-20261212` passed SHA-256 verification before switching.
+- Live `/workspace/index.html` SHA-256 is `AB45E883CEC36E1C23B6878AAA354448D9053B9A2D6B5DBBD358DB672A512526`; gzip-decoded bytes match. All 17 public route checks passed, health endpoints report `ready`, and API catalog/Website manifest remain matched at 149,011,451 bytes (`da09570a…`). API, Nginx, and PostgreSQL are active; no API restart, catalog change, or database change was made.
+
 ## Paired release candidate sync · 2026-12-12
 
 - Corrected `sites/astatradon/src/download/release.json`, which still referenced the older visual-category-width Desktop archive. It now matches the current window-restore Desktop candidate: 149,562,795 bytes, SHA-256 `3A4B89953510BEDBE41E01D2FFCDB547A938360E9F8712D83C4FAABD0954FC56`.
