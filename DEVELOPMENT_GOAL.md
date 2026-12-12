@@ -1,5 +1,14 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Verification continuation · 2026-12-12
+
+- GitHub Actions Quality run #331 succeeded for the latest pushed documentation commit `f0f1e8a6ad3cf07d8416b627354f3a50c5271534`.
+- Re-ran all 35 Website/Control Center regression scripts successfully. Public read-only preflight returned HTTP 200 on all 17 configured routes, both health endpoints reported `ready`, and the published API catalog/Website manifest still match at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- Re-ran the cross-bundle verifier against Desktop `AstatRadon-0.5.0-win-x64-windowrestore-r1.zip` and the refreshed profile-status Website/Server candidates. It confirmed 821 Desktop entries, 37 NuGet packages, 40 notice/license files, 12 Website chunks reconstructing the exact 149,562,795-byte Desktop archive, and a Server prep with 398 API files, 74 Website files, 9 packages, 11 notices/licenses, no PDBs, and `secretsIncluded=false`.
+- NuGet vulnerability scan reported no vulnerable packages in all eight solution projects.
+- Read-only Desktop Gateway keyboard inspection: clicking the Password field and pressing Tab visibly moved the focus ring to Password then “Показать пароль”, while the Computer Use accessibility snapshot continued to report Email as focused. The same session contained three AstatRadon windows; selecting a different instance could return another instance's screenshot, so per-monitor screenshot attribution is unreliable. No credentials were entered, no form was submitted, and no application/account data changed. Narrator spoken output remains unverified; this finding is treated as an inconclusive capture/accessibility issue, not a confirmed application defect.
+- No production API/site release catalog or user data changed during these checks. API restart/deployment remains blocked by the documented VPS memory guard; TPM-backed testing, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance remain open release gates.
+
 ## Profile feedback accessibility · 2026-12-12
 
 - Added polite, atomic `role="status"` announcements for Workspace profile save/error feedback in the canonical page and API-served mirror. Added regression checks for accessibility semantics and byte-for-byte source/mirror parity.
