@@ -1,3 +1,12 @@
+# Support attachment-only replies · 2026-12-12
+
+- Published Website Support fix to `/srv/astatradon/releases/site-20261212-support-file-only-r1/root`; `/srv/astatradon/current` resolves to this root. Rollback link `/srv/astatradon/current.rollback-support-file-only-20261212r1` targets `/srv/astatradon/releases/site-20261212-profile-status-clear-r1/root`.
+- Root-only recovery backup: `/srv/astatradon/backups/site-support-file-only-20261212r1`. Its `SHA256SUMS` manifest hash is `151e0a2757dbf1ba9ccdf6f0512f9f1576a2dce5e8871bcd4508b8cf726c7cbb`; backup files passed `sha256sum -c` before publication.
+- The Support reply form accepts an allowed attachment without text. Before sending, the browser checks the selected extension and 128 KiB limit so an invalid file cannot leave a partial text-only reply. Live `support/index.html` SHA-256: `a6f2ff337d6199936f0fb0443f5501a125aae03643baa914d1d062e283b1ef3b`; `support/support.js`: `ad6b358f19ed202a325fb82e5aa020ec1731466e2bfeb2eda3d6ef17cc505d39`.
+- Nginx syntax passed before and after the atomic root switch. Public preflight passed all 19 checks, including 13 website routes, ready health endpoints, release API and download manifest; the Beta package manifest remained unchanged at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. API restart count remained 0; post-switch `MemAvailable` was 184620 kB.
+- GitHub Actions Quality run #344 passed for commit `39480f648d56b5e851e75c0aeb0f4b0c9aff0553` (workflow run `48917873193`). The published Support page and script were checked in a browser with no console errors or warnings.
+- This was a static Website-only update. API, PostgreSQL, accounts, tickets, and release catalog were not changed.
+
 # System Status chart accessibility r2 · 2026-12-10
 
 ## Academy CTF evidence clarity · 2026-12-11
