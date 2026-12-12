@@ -12,6 +12,7 @@
 - Re-ran the Release solution build serially (0 warnings/errors), Desktop Smoke, ServerChecks, and all 36 Website regressions. The initial parallel build attempt hit a shared `obj` file lock; the serial verification passed.
 - Verified the test login against the official API. It resolves to `Admins · Administrator`; no privileged pages or mutations were used. Signed out and confirmed the Gateway fields are empty.
 - Prepared local Website/Desktop/Server candidates. `tests/Test-ReleaseBundle.ps1` passed with 70 API files, 74 Website files, 9 API packages, 11 notices/licenses, no PDB or secrets, and exact Website chunk reconstruction of the Desktop archive. Server preparation: 158,991,646 bytes, SHA-256 `5C49C962FE5912C50F090543BA15DB247EE45CB65C1DED2C2985F666482E93D8`.
+- Startup-manifest and third-party notice checks passed; the vulnerability scan found no vulnerable packages across all eight solution projects.
 - No production files or data changed. Website source did not change; the API candidate remains unpublished because VPS memory is below the deployment/restart guard. TPM-backed validation, independent MFA key recovery, spoken Narrator confirmation, broader acceptance, VPS capacity, and final release acceptance remain open.
 
 ## RDAP address filter follow-up · 2026-12-12
