@@ -4,6 +4,7 @@
 
 - Full Release solution build passed from an isolated output directory with 0 warnings and 0 errors. Desktop Smoke, ServerChecks (standard invocation), all 36 Website regression scripts, and the read-only public-site preflight passed. The preflight confirmed all configured routes returned HTTP 200, both health endpoints were `ready`, and the API release catalog matched the public Website manifest at 149,011,451 bytes (`da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
 - The signed-out QA Desktop was visually checked across both 1920×1040 displays. Overview, Investigations, Academy, Settings and Forum rendered; Settings and Forum showed the expected account gate, and the inspected content had no horizontal clipping. No credentials were submitted and no account or local records were changed.
+- Windows `Get-Tpm` reports `TpmPresent=False` and `TpmReady=False`. Hardware-backed Device Trust acceptance cannot be performed on this workstation; software fallback behavior remains covered by Desktop Smoke.
 - GitHub Actions Quality run #348 passed for the RDAP fix. No Website source changed in this follow-up, and no production deployment or release catalog change was made. Existing VPS memory and final acceptance gates still apply.
 
 ## RDAP address filter follow-up · 2026-12-12
