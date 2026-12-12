@@ -33,12 +33,26 @@ const apiWorkspaceHtml = fs.readFileSync(
   path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot/workspace/index.html'),
   'utf8'
 );
+const workspaceClient = fs.readFileSync(
+  path.resolve(__dirname, '../../sites/astatradon/src/workspace/workspace.js'),
+  'utf8'
+);
+const apiWorkspaceClient = fs.readFileSync(
+  path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot/workspace/workspace.js'),
+  'utf8'
+);
 assert.match(workspaceHtml, /id="profile-msg"[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"/,
   'profile save and error feedback should be announced politely');
 assert.match(apiWorkspaceHtml, /id="profile-msg"[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"/,
   'the API-served profile form should expose the same accessible feedback');
 assert.equal(apiWorkspaceHtml, workspaceHtml,
   'the API-served Workspace page should match the canonical Website source');
+assert.match(workspaceClient, /onsubmit=async e=>\{e\.preventDefault\(\);safe\(\$\('#profile-msg'\),''\);/,
+  'a profile retry should clear stale feedback before starting');
+assert.equal(apiWorkspaceClient, workspaceClient,
+  'the API-served Workspace client should match the canonical Website source');
+assert.match(workspaceHtml, /workspace\.js\?v=20261212-profile-status-clear-r1/,
+  'the profile feedback client change should use a fresh cache version');
 assert.match(source, /historyStatus\.textContent = `История за 30 дней загружена для \$\{grouped\.size\} компонентов\.`/,
   'the live status should announce a concise history summary');
 assert.match(html, /status\.js\?v=20261210-health-history-a11y-r2/,

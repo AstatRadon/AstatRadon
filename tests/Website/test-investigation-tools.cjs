@@ -101,7 +101,7 @@ async function main() {
   const html = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/workspace/index.html'), 'utf8');
   assert.equal(fs.readFileSync(path.join(serverWorkspaceRoot, 'index.html'), 'utf8'), html,
     'API-served Workspace HTML should match canonical Website source');
-  assert.match(html, /workspace\.js\?v=20261211-case-notes-separation-r1/, 'Workspace script cache key should change with the new storage behavior');
+  assert.match(html, /workspace\.js\?v=20261212-profile-status-clear-r1/, 'Workspace script cache key should change with the profile feedback behavior');
   assert.ok(html.indexOf('src="investigation-tools.js') < html.indexOf('src="workspace.js'), 'local data store should load before catalog actions');
   assert.match(html, /src="investigation-tools-ui\.js[^>]+defer>/, 'investigation UI wrapper should load after the Workspace tools');
   assert.doesNotMatch(fs.readFileSync(source, 'utf8'), /\bfetch\s*\(/, 'investigation record storage must not make network requests');
