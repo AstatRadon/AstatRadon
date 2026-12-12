@@ -585,5 +585,12 @@ This QA run made no production content, API, database or release-catalog changes
 ## Повторная проверка · 2026-12-12 · два дисплея
 
 - Система видит DISPLAY1 и DISPLAY2, каждый 1920×1080. На текущем Desktop окне (1920×1040) проверены пустой Gateway, видимый/автоматический фокус на поле email, гостевой Arsenal, Overview, Academy и sign-in gate для Nexus. Ни один ответ урока не отправлялся; API и локальные записи пользователя не менялись.
+- В продолжении проверки окно подтверждено на DISPLAY2 (screen origin X=1920); повторный переход Nexus → Overview → Arsenal отработал, каталог и маркировка сетевых инструментов отобразились корректно. DISPLAY1/DISPLAY2 остаются активны; расширение test cases на оба дисплея учтено в общей матрице QA.
 - Release solution build: 0 warnings, 0 errors. ServerChecks: 57 assertions passed, 0 failures. Desktop Smoke: 140 assertions passed, 0 failures. Все 44 Website/Control Center сценария из CI завершились успешно (91 строка PASS). `Test-PublicSiteRelease.ps1` под PowerShell 7: все 19 проверок маршрутов/health/catalog прошли, оба health endpoint — `ready`, манифест совпал (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
-- Только локальные проверки и документация; Website source и production не менялись. Публикация сайта и выкат API не требовались; прежние acceptance gates остаются открытыми.
+- Только локальные проверки и документация; Website source и production не менялись. Публикация сайта и выкат API не требовались. Открыты только TPM-ready hardware validation, реальная проверка речи Narrator, независимое восстановление MFA encryption key, VPS RAM не менее 352 MiB перед выкатом/перезапуском и финальное принятие владельцем; Member UI уже принят.
+
+## VPS capacity gate и сверка Member-приёмки · 2026-12-12
+
+- Fingerprint-pinned read-only SSH подтвердил ожидаемый ключ хоста и клиентский ключ. Production API, Nginx и PostgreSQL активны; API `NRestarts=0`, `MemoryCurrent=216,104,960` байт. Всего RAM 884,039,680 байт; доступно 179,363,840 байт (~171 MiB); swap отсутствует; на `/` свободно 2,099,179,520 байт (~1.96 GiB). Доступная RAM ниже 352 MiB, поэтому API не перезапускался и не выкатывался.
+- Сверил противоречивые заметки о Member: Desktop-приёмка обычной роли и закрытой навигации уже успешно выполнена на изолированном тестовом аккаунте 2026-12-10; Website Member UI проверен 2026-12-11. Вход тестовой Admin-записи 2026-12-12 не считается Member-приёмкой. Этот пункт закрыт отдельными Member fixtures и не входит в текущие открытые gates.
+- SSH-команда была только читающей. Production-файлы, службы, данные, аккаунты и каталог выпусков остались неизменны.
