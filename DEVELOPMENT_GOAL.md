@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## VPS capacity recheck · 2026-12-12 04:54 UTC
+
+- Fingerprint-pinned read-only SSH still reports 884,039,680 bytes total RAM, 170,987,520 bytes available (~163 MiB), and no swap. Root filesystem has 2,099,347,456 bytes free. `astatradon-api.service`, Nginx, and PostgreSQL are active; API restart count is 0 and API `MemoryCurrent` is 216,109,056 bytes.
+- The expected 5 GiB RAM increase is not reflected in the VPS. Available memory remains below the 352 MiB deployment/restart guard, so the API candidate must remain unpublished and the API must not be restarted. This was a read-only check; no production files, services, accounts, or data changed.
+
 ## Desktop and release verification · 2026-12-12
 
 - Full Release solution build passed from an isolated output directory with 0 warnings and 0 errors. Desktop Smoke, ServerChecks (standard invocation), all 36 Website regression scripts, and the read-only public-site preflight passed. The preflight confirmed all configured routes returned HTTP 200, both health endpoints were `ready`, and the API release catalog matched the public Website manifest at 149,011,451 bytes (`da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
