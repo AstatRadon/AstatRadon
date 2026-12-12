@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## RDAP address filter follow-up · 2026-12-12
+
+- The outbound RDAP resolver's IPv6 filter now rejects the deprecated `2001:10::/28` ORCHIDv1 prefix as well as the existing non-public ranges. The IANA registry lists this block as deprecated; the check covers both ends of the `/28` range.
+- Added `2001:10::1` and `2001:1f:ffff::1` to the ServerChecks rejection set. `dotnet run --no-restore --project tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj --configuration Release` completed successfully (exit 0), including the loopback DNS-resolution block and HTTPS-only checks.
+- This is an API-only source change. No static Website, production API, release catalog, account, or user data was changed. Publish the paired API/Website release only after the documented VPS memory and acceptance gates are met.
+
 ## Verification continuation · 2026-12-12
 
 - GitHub Actions Quality run #331 succeeded for the latest pushed documentation commit `f0f1e8a6ad3cf07d8416b627354f3a50c5271534`.

@@ -33,6 +33,7 @@ public static class PublicRdapHttpHandler
             var bytes = address.GetAddressBytes();
             if ((bytes[0] & 0xE0) != 0x20) return false; // Global-unicast 2000::/3 only.
             if (bytes[0] == 0x3F && bytes[1] == 0xFF && (bytes[2] & 0xF0) == 0x00) return false; // Documentation 3fff::/20.
+            if (bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x00 && (bytes[3] & 0xF0) == 0x10) return false; // Deprecated ORCHIDv1 prefix 2001:10::/28.
             return !(bytes[0] == 0x20 && bytes[1] == 0x01 && (bytes[2] <= 0x01 || (bytes[2] == 0x0D && bytes[3] == 0xB8) || (bytes[2] == 0x00 && bytes[3] == 0x02) || (bytes[2] == 0x00 && (bytes[3] & 0xF0) == 0x20)))
                 && !(bytes[0] == 0x20 && bytes[1] == 0x02); // Teredo, documentation, benchmarking, ORCHID and 6to4.
         }

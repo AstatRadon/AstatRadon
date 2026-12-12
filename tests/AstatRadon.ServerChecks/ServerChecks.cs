@@ -449,7 +449,7 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Built-in role permission policy is inconsistent for {role}/{permission}.");
         }
         Console.WriteLine("PASS the full built-in role permission matrix matches the seeded catalog and Owner identity is verified");
-        foreach (var address in new[] { "127.0.0.1", "10.0.0.1", "169.254.169.254", "100.64.0.1", "192.0.2.1", "::1", "fc00::1", "fe80::1", "2001:db8::1", "::ffff:127.0.0.1" })
+        foreach (var address in new[] { "127.0.0.1", "10.0.0.1", "169.254.169.254", "100.64.0.1", "192.0.2.1", "::1", "fc00::1", "fe80::1", "2001:10::1", "2001:1f:ffff::1", "2001:db8::1", "::ffff:127.0.0.1" })
             if (PublicRdapHttpHandler.IsPublicAddress(IPAddress.Parse(address)))
                 throw new InvalidOperationException($"RDAP public-address filter accepted non-public address {address}");
         foreach (var address in new[] { "8.8.8.8", "2606:4700:4700::1111" })
