@@ -25,6 +25,20 @@ assert.match(html, /id="health-history-status"[^>]*role="status"[^>]*aria-live="
   'a concise live status should announce when history loads');
 assert.match(html, /id="health-history"[^>]*aria-live="off"/,
   'the detailed daily list should not announce every item as a live update');
+const workspaceHtml = fs.readFileSync(
+  path.resolve(__dirname, '../../sites/astatradon/src/workspace/index.html'),
+  'utf8'
+);
+const apiWorkspaceHtml = fs.readFileSync(
+  path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot/workspace/index.html'),
+  'utf8'
+);
+assert.match(workspaceHtml, /id="profile-msg"[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"/,
+  'profile save and error feedback should be announced politely');
+assert.match(apiWorkspaceHtml, /id="profile-msg"[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"/,
+  'the API-served profile form should expose the same accessible feedback');
+assert.equal(apiWorkspaceHtml, workspaceHtml,
+  'the API-served Workspace page should match the canonical Website source');
 assert.match(source, /historyStatus\.textContent = `История за 30 дней загружена для \$\{grouped\.size\} компонентов\.`/,
   'the live status should announce a concise history summary');
 assert.match(html, /status\.js\?v=20261210-health-history-a11y-r2/,
