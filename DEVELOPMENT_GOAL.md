@@ -846,3 +846,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Release Desktop build passed with 0 warnings and 0 errors. Desktop Smoke passed 141 assertions, including the new runtime policy check.
 - Tried a direct resize on the secondary-display QA window. The Computer Use capture reported that the window crop was outside the captured monitor, so the interactive resize outcome is inconclusive and remains an open acceptance gate. The QA app may be outside the visible capture area; no further UI actions were sent.
 - No Website source or production state changed. No site publication or API deployment was needed.
+
+### Paired release candidate and regression rerun · 2026-12-12
+
+- Built a matching local Desktop/Website/server-preparation candidate for the responsive shell policy change. `Test-ReleaseBundle.ps1` verified all 821 Desktop entries, exact reconstruction from 12 Website chunks, 70 API files, 74 Website files, complete license inventories, and no PDBs or secrets.
+- Release solution build passed with 0 warnings and 0 errors; ServerChecks, Desktop Smoke (141 checks), startup manifest and third-party notice checks passed; all 44 Website/Control Center regressions passed.
+- Public read-only preflight passed all 19 routes; both health endpoints are ready and the live API/Website manifests match. No production publishing or API restart occurred.
+- The second display is active, but window resize acceptance remains open because the UI capture failed. Remaining gates are TPM validation, spoken Narrator confirmation, independent MFA key recovery, VPS RAM >=352 MiB before API rollout/restart, and final owner acceptance.

@@ -603,3 +603,11 @@ This QA run made no production content, API, database or release-catalog changes
 - Release-сборка `AstatRadon.Desktop.csproj` завершилась с 0 предупреждений и 0 ошибок.
 - Интерактивная попытка изменить размер окна QA на DISPLAY2 не дала достоверного результата: захват вернул `window crop is outside captured monitor`. Размер окна визуально не подтверждён; resize acceptance остаётся открытым. После ошибки дальнейшие действия в UI не выполнялись.
 - Website source и production не менялись. Публикация сайта и выкладка API не выполнялись.
+
+## Release candidate и полный повторный прогон · 2026-12-12
+
+- Сформирован локальный согласованный комплект `responsive-policy-20261212`: Desktop ZIP — 149,562,830 байт, SHA-256 `0c189feeb37c7c7df224376f8368fda4b342ed2b7d22e49ab5a15749aab43913`; Website-кандидат — SHA-256 `f265747306cfa5a88ddc5a30f24caadab673c1da876f7399cd2717b840fc57f6`; серверная подготовка — SHA-256 `616988fb28fab511d388e4d7a24268421a24b6c7f4df53726850611b32cff2c3`.
+- `Test-ReleaseBundle.ps1` прошёл: Desktop содержит 821 файл, 37 NuGet-пакетов и 40 файлов уведомлений/лицензий без PDB; Website содержит 12 частей, точно восстанавливающих Desktop ZIP; серверный манифест покрывает 70 API- и 74 Website-файла, 8 серверных пакетов и 9 файлов уведомлений/лицензий, `secretsIncluded=false`, PDB отсутствуют.
+- Полный Release solution build прошёл с 0 предупреждений и 0 ошибок. ServerChecks, Desktop Smoke (141 проверка), Startup Manifest, Third-Party Notices и все 44 Website/Control Center regression-скрипта завершились успешно.
+- Повторный публичный read-only preflight прошёл для всех 19 маршрутов: оба health endpoint — `ready`, публичный API-каталог совпадает с текущим Website manifest (149,011,451 байт; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). Два дисплея остаются доступны; интерактивное изменение размера всё ещё не подтверждено из-за сбоя захвата окна.
+- Комплект остаётся локальной подготовкой. Website source не менялся, поэтому публикация сайта не требовалась; production API не развёртывался. Открытые gates: наблюдаемая проверка resize, реальная проверка речи Narrator, TPM-ready Device Trust, независимое восстановление MFA key, RAM VPS не менее 352 MiB до API deploy/restart и финальная приёмка владельцем.

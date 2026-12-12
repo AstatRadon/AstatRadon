@@ -1388,3 +1388,9 @@ The production publish gate remains closed: the last recorded VPS available memo
 - The isolated PostgreSQL concurrency regression changed a custom role's permissions while an Admin attempted to assign it. Assignment waited 7.85 seconds for the role update, then returned 403; the target role remained Member and no success audit row was written.
 - Verification: Release solution build, 0 warnings/errors; ServerChecks 57 assertions; Desktop Smoke 140 assertions; 43 Website/Control Center regression scripts; Community API/PostgreSQL integration 504 assertions (exit 0). All test fixtures were removed, API stopped, and the separate PostgreSQL test copy stopped.
 - This is a backend authorization change; Website source and public manifests remain unchanged. Production API/site and account data were not modified. The latest documented VPS memory sample remains below the 352 MiB deployment/restart threshold, so the API candidate remains local.
+
+## Responsive shell policy candidate · 2026-12-12
+
+Prepared and cross-verified local candidate archives after extracting the Desktop context-pane breakpoint into a tested policy. Desktop ZIP: 149,562,830 bytes, SHA-256 `0c189feeb37c7c7df224376f8368fda4b342ed2b7d22e49ab5a15749aab43913`. Website candidate SHA-256: `f265747306cfa5a88ddc5a30f24caadab673c1da876f7399cd2717b840fc57f6`. Server-preparation ZIP SHA-256: `616988fb28fab511d388e4d7a24268421a24b6c7f4df53726850611b32cff2c3`.
+
+`Test-ReleaseBundle.ps1` passed with 821 Desktop entries, 12 exact Website chunks, 70 API files, 74 Website files, and no secrets or PDBs. These are local preparation artifacts only. The Website source is unchanged; production Website/API were not switched. Interactive resize acceptance is still open, and API deployment remains behind the VPS memory gate.
