@@ -1,4 +1,8 @@
 # AstatRadon 0.5.0 — Platform Overhaul
+## 0.5.0 — Safer RDAP IPv6 routing
+
+- Block the deprecated `2001:10::/28` ORCHIDv1 IPv6 range as an outbound RDAP destination. Server checks cover addresses at both ends of the prefix.
+
 ## 0.5.0 — Accessible Website Arsenal search
 
 - The Workspace Arsenal search field has a descriptive Russian accessible name for screen readers.
