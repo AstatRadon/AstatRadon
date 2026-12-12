@@ -482,3 +482,11 @@ This QA run made no production content, API, database or release-catalog changes
 - Only Desktop and Smoke source plus this QA note changed. Website source, production API, accounts, and local investigation data were not changed.
 - GitHub Actions Quality run #309 passed for commit `b925ea7051bf6b1aa1be02594480100734e2f491`: Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
 - Fresh fingerprint-pinned read-only VPS check after the reported memory upgrade: 884,039,680 bytes RAM total; 216,649,728 bytes available (~207 MiB); no swap; 2,103,013,376 bytes free on `/`; API active with `NRestarts=0`, `MemoryCurrent=190,881,792`. The 352 MiB API deployment/restart gate remains unmet. No production service, file, account, or release data was changed.
+
+## Повторная проверка кандидата 0.5.0 · 2026-12-12
+
+- Release-сборка всего решения выполнена в отдельную папку `artifacts/validation-20261212`; результат: 0 предупреждений, 0 ошибок. Исходные файлы и открытые окна приложения не затрагивались.
+- Desktop Smoke из отдельной сборки прошёл 140 проверок; ServerChecks в ожидаемом проектом стандартном пути прошёл 57 проверок. Изолированная ServerChecks-сборка требует стандартной глубины выходной папки для поиска исходников; после выявления этого ограничения проверка успешно пройдена из штатного `bin/Release`.
+- Все 35 Website/Control Center сценариев прошли. Публичный read-only preflight прошёл 17 URL, оба health endpoint сообщили `ready`, опубликованный API-каталог совпал с текущим Website Beta-манифестом (149,011,451 байт; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Повторная проверка парных локальных архивов прошла: Desktop 821 файлов, 37 NuGet пакетов, 40 лицензий/уведомлений, без PDB; 12 Website частей точно собирают Desktop архив; Server prep содержит 398 API-файлов, 74 Website-файла, 9 пакетов, совпадающий манифест, `secretsIncluded=false`, без PDB.
+- Это проверка документации и готовых локальных кандидатов. Файлы Website не менялись, поэтому production-сайт не публиковался. Production API, база, аккаунты и каталог релиза не менялись. Ограничение VPS по памяти и остальные внешние acceptance gates остаются открытыми.
