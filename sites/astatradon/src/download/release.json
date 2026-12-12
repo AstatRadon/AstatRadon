@@ -2,8 +2,8 @@
   "version": "0.5.0",
   "channel": "Beta",
   "name": "AstatRadon-0.5.0-Beta-win-x64.zip",
-  "size": 149556936,
-  "sha256": "58e6e50f2ee3db67a768fd57e6b44fafa2847dca33d1ebd45cb7a7bce3e0d925",
+  "size": 149562795,
+  "sha256": "3a4b89953510bedbe41e01d2ffcdb547a938360e9f8712d83c4faabd0954fc56",
   "parts": [
     "part-0.bin",
     "part-1.bin",

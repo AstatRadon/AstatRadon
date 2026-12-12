@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Paired release candidate sync · 2026-12-12
+
+- Corrected `sites/astatradon/src/download/release.json`, which still referenced the older visual-category-width Desktop archive. It now matches the current window-restore Desktop candidate: 149,562,795 bytes, SHA-256 `3A4B89953510BEDBE41E01D2FFCDB547A938360E9F8712D83C4FAABD0954FC56`.
+- Rebuilt the Website candidate from canonical source with all 12 download chunks and rebuilt its paired server package using the current RBAC API publish. Cross-bundle verifier passed: Desktop 821 entries/37 NuGet packages/40 notices/no PDB; Website chunks reconstruct the exact Desktop archive; Server prep has 398 API files, 74 Website files, 9 packages, 11 notices, matching manifests, no secrets and no PDB.
+- Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-20261212-rbac-assign-r1-candidate.zip`: 148,877,145 bytes, SHA-256 `FEB0028E6210B332A5F64534438F180A05328BB013E28DF42CA4CECD0F701A12`. Server prep `artifacts/AstatRadon-Server-Release-0.5.0-20261212-rbac-assign-r2-preparation.zip`: 208,925,594 bytes, SHA-256 `CC0D2F0E7E5AE957891D9B9FF9A44DEA254F0E4A8CE5385E63B6BD89289E3895`.
+- The release-catalog consistency regression passed. The candidate remains local because production API catalog still identifies the older published package and VPS RAM remains below the restart guard; no production files or services changed.
+
 ## Read-only production recheck · 2026-12-12
 
 - `scripts/Test-PublicSiteRelease.ps1` passed all 17 public routes; `/health` and `/api/health` returned `ready`, and the Website release manifest matched API catalog (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). This was read-only.
@@ -15,7 +22,7 @@
 - Public read-only checks returned HTTP 200 for `/`, `/workspace/`, `/status/`, `/control/`, `/health`, `/api/health`, and `/api/releases`. The live Website manifest and API catalog agree on Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
 - Visually inspected the open Desktop windows across both 1920×1080 monitors. Gateway forms were blank; no credentials or account changes were submitted. The Screen Narrator process is present, but spoken output is not independently verified.
 - Fingerprint-pinned read-only SSH on 2026-12-12 found 863,320 kB total RAM and 185,680 kB available (~181 MiB), 2,101,600,256 bytes free on `/`, API/Nginx/PostgreSQL active, API restart count 0, and API memory current 193,335,296 bytes. The five specifically approved staging paths were absent; no deletion was needed. No production service or data changed. Available RAM remains below the 352 MiB API deployment/restart guard.
-- The live `index.html`, Workspace, Control Center, Status, and Russian localization assets match current Website source. The local paired candidate manifest names a 149,556,936-byte archive (`58e6e50f…`), while the live Website manifest and API catalog still agree on the published 149,011,451-byte archive (`da09570a…`). Keep the candidate unpublished until the paired package/catalog update and release gates are ready.
+- The live `index.html`, Workspace, Control Center, Status, and Russian localization assets match current Website source. The local Website source and paired candidate now name the 149,562,795-byte Desktop archive (`3a4b8995…`), while the live Website manifest and API catalog still agree on the published 149,011,451-byte archive (`da09570a…`). Keep the candidate unpublished until the paired API catalog update and release gates are ready.
 - Open acceptance items remain TPM-backed validation, independent MFA-key recovery, spoken Narrator confirmation, broader signed-in/accessibility acceptance, available VPS memory at or above 352 MiB, and final release acceptance.
 
 ## Role-assignment permission boundary · 2026-12-12

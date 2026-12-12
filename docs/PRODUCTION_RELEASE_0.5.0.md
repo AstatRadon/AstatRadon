@@ -5,6 +5,13 @@
 - GitHub Actions Quality run #324 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions for documentation commit `5ecae696ef43ef9ec25d3c412dd212ed5b6be74b`. No Website assets changed, so the existing matched public package remains in place.
 - API restart/deployment remains gated by VPS memory; full release also awaits TPM-backed validation, independent MFA-key recovery, spoken Narrator confirmation, and final owner acceptance.
 
+## Paired release candidate sync · 2026-12-12
+
+- Corrected `sites/astatradon/src/download/release.json`, which still referenced the older visual-category-width Desktop archive. It now matches the current window-restore Desktop candidate: 149,562,795 bytes, SHA-256 `3A4B89953510BEDBE41E01D2FFCDB547A938360E9F8712D83C4FAABD0954FC56`.
+- Rebuilt the Website candidate from canonical source with all 12 download chunks and rebuilt its paired server package using the current RBAC API publish. Cross-bundle verifier passed: Desktop 821 entries/37 NuGet packages/40 notices/no PDB; Website chunks reconstruct the exact Desktop archive; Server prep has 398 API files, 74 Website files, 9 packages, 11 notices, matching manifests, no secrets and no PDB.
+- Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-20261212-rbac-assign-r1-candidate.zip`: 148,877,145 bytes, SHA-256 `FEB0028E6210B332A5F64534438F180A05328BB013E28DF42CA4CECD0F701A12`. Server prep `artifacts/AstatRadon-Server-Release-0.5.0-20261212-rbac-assign-r2-preparation.zip`: 208,925,594 bytes, SHA-256 `CC0D2F0E7E5AE957891D9B9FF9A44DEA254F0E4A8CE5385E63B6BD89289E3895`.
+- The release-catalog consistency regression passed. The candidate remains local because production API catalog still identifies the older published package and VPS RAM remains below the restart guard; no production files or services changed.
+
 ## RBAC role-assignment permission boundary · 2026-12-12
 
 - Prepared a fresh self-contained Linux x64 API publish from the current RBAC source and a paired Server release archive. The bundle verifier passed: 398 API files, 74 Website files, 9 NuGet packages, 11 license/notice files; manifests match, `secretsIncluded=false`, and no PDB files. Archive `artifacts/AstatRadon-Server-Release-0.5.0-20261212-rbac-assign-r1-preparation.zip`: 208,925,050 bytes, SHA-256 `16079157AD5F696C3AF2DFBF290D60DAACF386365688E47FB870BF822E78B7D2`; API assembly SHA-256 `2FE9A2521A7DCDAFB3D5A04326E66D4D1AA6D6837C79F3238403AC81FE347518`. This is a local preparation package; no production host was contacted or changed.
