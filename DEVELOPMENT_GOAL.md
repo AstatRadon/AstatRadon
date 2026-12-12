@@ -8,6 +8,7 @@
 - NuGet vulnerability scan reported no vulnerable packages in all eight solution projects.
 - Read-only Desktop Gateway keyboard inspection: clicking the Password field and pressing Tab visibly moved the focus ring to Password then “Показать пароль”, while the Computer Use accessibility snapshot continued to report Email as focused. The same session contained three AstatRadon windows; selecting a different instance could return another instance's screenshot, so per-monitor screenshot attribution is unreliable. No credentials were entered, no form was submitted, and no application/account data changed. Narrator spoken output remains unverified; this finding is treated as an inconclusive capture/accessibility issue, not a confirmed application defect.
 - No production API/site release catalog or user data changed during these checks. API restart/deployment remains blocked by the documented VPS memory guard; TPM-backed testing, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance remain open release gates.
+- After CI #332 passed, the packaged 0.5.0 Desktop candidate successfully authenticated the owner-provided test account against the official API on the second-display test window. The account is an Admin; no admin action or account content was changed. Sign-out returned to the Gateway with both credential fields empty.
 
 ## Profile feedback accessibility · 2026-12-12
 
