@@ -7,6 +7,13 @@
 - Windows `Get-Tpm` reports `TpmPresent=False` and `TpmReady=False`. Hardware-backed Device Trust acceptance cannot be performed on this workstation; software fallback behavior remains covered by Desktop Smoke.
 - GitHub Actions Quality run #348 passed for the RDAP fix. No Website source changed in this follow-up, and no production deployment or release catalog change was made. Existing VPS memory and final acceptance gates still apply.
 
+## Fresh validation and paired candidate · 2026-12-12
+
+- Re-ran the Release solution build serially (0 warnings/errors), Desktop Smoke, ServerChecks, and all 36 Website regressions. The initial parallel build attempt hit a shared `obj` file lock; the serial verification passed.
+- Verified the test login against the official API. It resolves to `Admins · Administrator`; no privileged pages or mutations were used. Signed out and confirmed the Gateway fields are empty.
+- Prepared local Website/Desktop/Server candidates. `tests/Test-ReleaseBundle.ps1` passed with 70 API files, 74 Website files, 9 API packages, 11 notices/licenses, no PDB or secrets, and exact Website chunk reconstruction of the Desktop archive. Server preparation: 158,991,646 bytes, SHA-256 `5C49C962FE5912C50F090543BA15DB247EE45CB65C1DED2C2985F666482E93D8`.
+- No production files or data changed. Website source did not change; the API candidate remains unpublished because VPS memory is below the deployment/restart guard. TPM-backed validation, independent MFA key recovery, spoken Narrator confirmation, broader acceptance, VPS capacity, and final release acceptance remain open.
+
 ## RDAP address filter follow-up · 2026-12-12
 
 - The outbound RDAP resolver's IPv6 filter now rejects the deprecated `2001:10::/28` ORCHIDv1 prefix as well as the existing non-public ranges. The IANA registry lists this block as deprecated; the check covers both ends of the `/28` range.
