@@ -547,3 +547,10 @@ This QA run made no production content, API, database or release-catalog changes
 - The API's public RDAP connection filter now rejects the deprecated IANA `2001:10::/28` ORCHIDv1 prefix. Regression coverage checks `2001:10::1` and the upper boundary `2001:1f:ffff::1`; both must be rejected as outbound destinations.
 - `dotnet run --no-restore --project tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj --configuration Release` passed with exit code 0, covering the address filter alongside RDAP public-address and DNS-rebinding protections.
 - API source only; the static Website was not changed. No production service, release catalog, account, or user data was modified. API rollout remains behind the VPS capacity and release gates.
+
+## Двухмониторная и полная проверка · 2026-12-12
+
+- Полная Release-сборка решения прошла в изолированный каталог: 0 предупреждений, 0 ошибок. Desktop Smoke завершился успешно. ServerChecks прошёл штатным запуском `dotnet run`; прямой запуск копии теста из вложенного каталога сборки не поддерживает его относительные пути и не считается результатом проверки.
+- Все 36 Website/Control Center regression-скриптов прошли. Публичный read-only preflight прошёл для всех настроенных маршрутов; `/health` и `/api/health` сообщили `ready`. API-каталог и Website-манифест совпали: 149,011,451 байт, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- На основном и втором дисплеях (снимки 1920×1040) проверена QA-сборка Desktop в гостевом режиме: Overview, Investigations, Academy, Settings и Forum. В Settings и Forum показана ожидаемая карточка входа; проверенные экраны не обрезали содержимое по горизонтали. На чистом экземпляре вход и изменение локальных данных не выполнялись.
+- GitHub Actions Quality run #348 прошёл для коммита `3cf46a1dd42eabf1712d0d573d15bd71d10b1cd8`. Сайт и API в этом контрольном прогоне не публиковались: Website-код не менялся, а API-публикация остаётся за пределами VPS memory guard и открытых критериев приёмки.
