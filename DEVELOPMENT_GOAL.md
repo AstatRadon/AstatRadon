@@ -816,3 +816,10 @@ Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Websit
 ### DISPLAY2 interactive QA · 2026-12-12
 
 Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manually checked on DISPLAY2 at 1920×1080. SHA-256(`abc`) matched the known vector; malformed Base64 returned a clear validation message without disrupting the app. No account data or investigation records were changed. GitHub Quality run #354 passed on the pre-documentation commit. Website source and production state were unchanged.
+
+## Extended QA · 2026-12-12
+
+- Extended QA completed: Release solution build (0 warnings/errors), ServerChecks, Desktop Smoke, all 44 Website/Control Center regressions, and the full Community API/PostgreSQL integration suite passed. Integration ran against a disposable PostgreSQL 18 clone and a temporary loopback API; both were stopped and the test ports are closed.
+- DISPLAY2 guest Overview, Nexus sign-in gate, and local Arsenal were manually checked. Public 17-route preflight passed; Website/API manifests matched exactly. Test account was identified as Admin and signed out; no admin pages or production writes were used.
+- GitHub Quality run #355 passed for the preceding QA documentation commit. Website/API source did not change in this update; no republish or production API rollout was needed.
+- Open acceptance gates remain documented in `docs/QA_0.5.0_2026-12-09.md`: regular Member role, TPM-backed trust, independent MFA recovery, spoken Narrator confirmation, sufficient VPS RAM for API rollout/restart, and final owner acceptance.
