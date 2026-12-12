@@ -1,5 +1,11 @@
 # Candidate refresh after profile accessibility patch · 2026-12-12
 
+## Retry-state follow-up · 2026-12-12
+
+- Cleared stale profile save errors when a retry starts and refreshed the Workspace script cache key. The code commit `b8c61195f9716ae71e77610e00e8b332c21be6c8` passed GitHub Actions Quality run #330 and all 35 Website/Control Center regression scripts.
+- Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-20261212-profile-status-clear-r1-candidate.zip` (148,877,165 bytes; SHA-256 `79FB23905AC63A39519CCF999EA5342A885FAD859674B1524731DB84441EEFEC`). Server prep: `artifacts/AstatRadon-Server-Release-0.5.0-20261212-profile-status-clear-r1-preparation.zip` (208,926,361 bytes; SHA-256 `EDB1C9E8CB765E831B229C8D2575A54346749B095ED044B8F0C0A585DB314B3B`). Cross-bundle verifier passed: Desktop chunks, API/Website manifests, third-party notices, no PDB, no secret files.
+- The public release catalog and Website download manifest remain on their previously matched package; these are local preparation artifacts, and the API binary, database, and account data were not changed.
+
 - Refreshed the Website candidate to include the Workspace profile live-status semantics while keeping the Desktop archive unchanged. Website archive: `artifacts/candidates/AstatRadon-Website-0.5.0-20261212-profile-status-a11y-r1-candidate.zip` (148,877,163 bytes; SHA-256 `B6C93548C292D47A26E7378623FA0FD377B4908E173D67F0DA78EA1E84C28FD5`). Its 12 chunks reconstruct the 149,562,795-byte Desktop archive with SHA-256 `3A4B89953510BEDBE41E01D2FFCDB547A938360E9F8712D83C4FAABD0954FC56`.
 - Refreshed Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-20261212-profile-status-a11y-r1-preparation.zip` (208,926,020 bytes; SHA-256 `89E3A4E5ABAD3EAC67C8D5285DBB0716F90A6A2F66C47188270CD7BA948D2D14`). Bundle verifier passed: 398 API files, 74 Website files, 9 API NuGet packages, 11 license/notice files, matching manifests, `secretsIncluded=false`, and no PDB files. Canonical, API-served, Website candidate, and Server candidate Workspace HTML hashes match.
 - These are local preparation artifacts. The public release catalog and download manifest remain on their previously matched package; this candidate refresh made no API/database change and did not publish the 0.5.0 package.

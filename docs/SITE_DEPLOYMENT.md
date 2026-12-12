@@ -116,6 +116,14 @@
 - Desktop shortcut обновлён; закрепление на панели задач осталось ручным действием Windows. Сборка прошла; функциональные проверки не запускались. Production не изменялся. Изолированная интеграционная проверка и согласование перед публикацией остаются обязательными.
 # Публикация основного сайта
 
+## Workspace profile feedback retry reset · 2026-12-12
+
+- A new profile submit clears the previous save error before processing the retry. The Workspace client cache key is now `20261212-profile-status-clear-r1`; canonical and API-served Workspace HTML/JavaScript remain byte-identical.
+- Deployed static root `/srv/astatradon/releases/site-20261212-profile-status-clear-r1/root`; `/srv/astatradon/current` resolves there. Rollback symlink `/srv/astatradon/current.rollback-profile-status-clear-r1` points to `/srv/astatradon/releases/site-20261212-profile-status-a11y-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-profile-status-clear-r1-20261212` contains the exact previous Workspace HTML, client script, and previous root path; both file checksums verified before switch.
+- Live HTML SHA-256: `AC279A0939134C3E61B2E2DC72BF9CFD94279E0F954D245EC22765707139B808`; its negotiated gzip body decodes to the same bytes. The cache-versioned Workspace JavaScript returns SHA-256 `E9DC6255193449FF4D6E2D0E4C1A0764634E48DD3BAEB439575058045F8FC67B`. All 17 public route checks passed, API health is `ready`, and API/Nginx/PostgreSQL are active.
+- GitHub Actions Quality run #330 passed for source commit `b8c61195f9716ae71e77610e00e8b332c21be6c8`. The refreshed candidate packages are recorded in `DEVELOPMENT_GOAL.md` and the production release record; the public release catalog and API were not changed.
+
 ## Workspace profile status accessibility · 2026-12-12
 
 - Added polite atomic status semantics to the Workspace profile feedback paragraph so assistive technology announces save success and errors. Updated the canonical Website page and the API-served mirror; source parity and semantics are covered by `test-status-history-accessibility.cjs`.
