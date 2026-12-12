@@ -828,3 +828,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - DISPLAY2 guest Overview, Nexus sign-in gate, and local Arsenal were manually checked. Public 17-route preflight passed; Website/API manifests matched exactly. Test account was identified as Admin and signed out; no admin pages or production writes were used.
 - GitHub Quality run #355 passed for the preceding QA documentation commit. Website/API source did not change in this update; no republish or production API rollout was needed.
 - Open acceptance gates remain documented in `docs/QA_0.5.0_2026-12-09.md`: regular Member role, TPM-backed trust, independent MFA recovery, spoken Narrator confirmation, sufficient VPS RAM for API rollout/restart, and final owner acceptance.
+
+## Fresh verification · 2026-12-12 · dual-display workstation
+
+- Rechecked display topology: DISPLAY1 and DISPLAY2 are both active at 1920×1080. The current QA Desktop window is 1920×1040; its Gateway email field showed the same focus in the visible UI and UI Automation tree. Guest mode, Overview, Academy, and the Nexus sign-in gate rendered correctly. No lesson answers, account credentials, or community writes were submitted.
+- Release solution build passed with 0 warnings and 0 errors; ServerChecks passed 57 assertions; Desktop Smoke passed 140 assertions; all 44 Website/Control Center scripts passed (91 `PASS` assertions); public preflight passed all 19 route/health/catalog checks and manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- This is verification/documentation only. Website source and production state were unchanged, so there was no website republish or API rollout. Production API remains behind the documented VPS memory guard; all previously listed acceptance gates remain open.
