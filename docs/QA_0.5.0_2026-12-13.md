@@ -89,3 +89,9 @@
 - Fingerprint-pinned, read-only VPS check: `MemTotal=863,320 kB`, `MemAvailable=183,324 kB` (~179 MiB), no swap; 2,269,896,704 bytes free on `/`. API, Nginx, and PostgreSQL are active; API restart count is 0 and `MemoryCurrent=200,024,064` bytes. The 352 MiB deployment/restart threshold is still not met; no server changes were made.
 - `Test-PublicSiteRelease.ps1` passed all 19 site/API routes, health checks, and API/Website release catalog parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
 - GitHub Quality run #387 passed Release build and regressions for `d26c74e751ab1aa0b0861d8a8b20bd880e186365`.
+## Roadmap category validation · 2026-12-13
+
+- Added one shared nine-category catalog for the API, Owner Control Center, Website localization, and Desktop Roadmap view. The Owner editor now uses a required category selector; API writes reject unsupported category values.
+- Added regressions for catalog validation, Desktop translation, Owner form options, and website/API asset parity. Full Release solution build passed with 0 warnings and 0 errors; ServerChecks passed (59 checks), Desktop Smoke passed (143 checks), and all 45 Website/Control Center scripts passed. `git diff --check` passed.
+- Public read-only review found one existing roadmap item whose category is outside the supported catalog. It remains unchanged in production pending owner review; no production API, Website, VPS, database, or user content was modified.
+- Production publishing remains gated because VPS available memory is below the recorded 352 MiB deployment threshold.

@@ -150,6 +150,10 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Public intelligence client {clientName} must use the redirect- and cookie-disabled handler.");
         }
         Console.WriteLine("PASS NVD, CISA KEV, and Certificate Transparency clients use the redirect-safe public intelligence handler");
+        var communityEndpointSource = File.ReadAllText(Path.Combine(serverSource, "CommunityEndpoints.cs"));
+        if (!communityEndpointSource.Contains("RoadmapDisplayText.IsValidCategory(r.Category?.Trim())", StringComparison.Ordinal))
+            throw new InvalidOperationException("Roadmap writes must reject categories outside the shared localized category catalog.");
+        Console.WriteLine("PASS Roadmap writes require a supported category instead of accepting arbitrary labels");
         var mfaEnrollStart = programSource.IndexOf("app.MapPost(\"/account/mfa/enroll\"", StringComparison.Ordinal);
         var mfaEnrollEnd = programSource.IndexOf("app.MapPost(\"/account/mfa/confirm\"", mfaEnrollStart, StringComparison.Ordinal);
         if (mfaEnrollStart < 0 || mfaEnrollEnd <= mfaEnrollStart)

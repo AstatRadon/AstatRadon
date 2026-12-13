@@ -189,6 +189,8 @@
     'Email Service': 'Почтовая служба',
     'Downloads': 'Загрузки',
     'Platform': 'Платформа',
+    'Desktop': 'Настольное приложение',
+    'Infrastructure': 'Инфраструктура',
     'Operational': 'Работает',
     'Degraded': 'Работает с ограничениями',
     'Outage': 'Недоступно',

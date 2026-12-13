@@ -21,8 +21,23 @@ public static class RoadmapDisplayText
         ["High"] = "Высокий"
     };
 
+    private static readonly IReadOnlyDictionary<string, string> Categories = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Platform"] = "Платформа",
+        ["Desktop"] = "Настольное приложение",
+        ["Website"] = "Сайт",
+        ["API"] = "API",
+        ["Security"] = "Безопасность",
+        ["Community"] = "Сообщество",
+        ["Academy"] = "Академия",
+        ["Infrastructure"] = "Инфраструктура",
+        ["Other"] = "Другое"
+    };
+
     public static string Status(string value) => Translate(Statuses, value);
     public static string Priority(string value) => Translate(Priorities, value);
+    public static string Category(string value) => Translate(Categories, value);
+    public static bool IsValidCategory(string? value) => value is not null && Categories.ContainsKey(value);
 
     private static string Translate(IReadOnlyDictionary<string, string> values, string value) =>
         values.TryGetValue(value, out var translated) ? translated : value;

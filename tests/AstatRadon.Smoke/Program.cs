@@ -707,7 +707,11 @@ Check(RoadmapDisplayText.Status("In Development") == "В разработке" &
       RoadmapDisplayText.Status("future-status") == "future-status" &&
       RoadmapDisplayText.Priority("High") == "Высокий" &&
       RoadmapDisplayText.Priority("future-priority") == "future-priority" &&
+      RoadmapDisplayText.Category("Desktop") == "Настольное приложение" &&
+      RoadmapDisplayText.IsValidCategory("Platform") &&
+      !RoadmapDisplayText.IsValidCategory("Tipes") &&
       mainWindowSource.Contains("RoadmapDisplayText.Status(status)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoadmapDisplayText.Category(category)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RoadmapDisplayText.Priority(priority)", StringComparison.Ordinal),
     "Desktop Roadmap translates known workflow values while preserving backend keys and future values");
 Check(CommunityDisplayText.NewsCategory("Security Advisory") == "Предупреждение безопасности" &&

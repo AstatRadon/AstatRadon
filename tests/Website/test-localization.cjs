@@ -185,6 +185,12 @@ assert.match(releaseClient, /astatText\?\.\(item\.channel\)/, 'release channel n
 assert.match(releaseClient, /МиБ/, 'release sizes should use Russian unit labels');
 const roadmapClient = fs.readFileSync(path.join(root, 'roadmap/roadmap.js'), 'utf8');
 assert.match(roadmapClient, /heading\.textContent=tr\(status\)/, 'roadmap statuses should be localized without changing filter keys');
+const controlPage = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
+const roadmapControlClient = fs.readFileSync(path.join(root, 'control/control.js'), 'utf8');
+for (const category of ['Platform', 'Desktop', 'Website', 'API', 'Security', 'Community', 'Academy', 'Infrastructure', 'Other']) {
+  assert.ok(controlPage.includes(`<option>${category}</option>`), `Roadmap editor should offer the supported ${category} category`);
+}
+assert.match(roadmapControlClient, /displayRoadmapCategory\(item\.category\)/, 'Control Center should localize supported roadmap categories');
 const homeClient = fs.readFileSync(path.join(root, 'site.js'), 'utf8');
 assert.match(homeClient, /\$\{tr\(item\.category\)\}/, 'homepage news categories should use Russian display labels');
 assert.match(homeClient, /\$\{tr\(item\.status\)\} · \$\{tr\(item\.category\)\} · \$\{tr\(item\.priority\)\}/,

@@ -757,7 +757,7 @@ public sealed class MainWindow : Window
                 var priority = Read(item, "priority");
                 var updated = item.TryGetProperty("updatedAt", out var date) && date.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(date.GetString(), out var parsed)
                     ? parsed.ToLocalTime().ToString("g") : "дата обновления недоступна";
-                Card($"{title} · {RoadmapDisplayText.Status(status)}", $"{category} · Приоритет: {RoadmapDisplayText.Priority(priority)} · Обновлено: {updated}\n{description}");
+                Card($"{title} · {RoadmapDisplayText.Status(status)}", $"{RoadmapDisplayText.Category(category)} · Приоритет: {RoadmapDisplayText.Priority(priority)} · Обновлено: {updated}\n{description}");
             }
         }
         catch (Exception ex) { Card("Roadmap временно недоступен", Explain(ex)); }
