@@ -27,6 +27,12 @@
 - The 0.5.0 release remains gated on TPM-backed runtime acceptance, independent recovery of the production MFA encryption key, spoken Narrator confirmation, and final owner acceptance.
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Matched release package refresh · 2026-12-14
+
+- Commit `618ea0345c130ef1eae7997e8da7479b300f542b` passed GitHub Actions Quality run #440, including Windows Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL integration.
+- Built a matched Desktop, Website-download, and server-preparation set for the latest bounded local-file changes. Exact archive hashes and bundle verification are recorded in `docs/QA_0.5.0_2026-12-13.md`.
+- The Website source was unaffected, so no production site deployment was needed. No production API, database, account, or release-catalog change occurred. Remaining external acceptance gates are TPM-backed runtime testing, independent recovery of the MFA key, spoken Narrator confirmation, and final owner release acceptance.
+
 ## VPS capacity expanded · 2026-12-13 15:13 UTC
 
 - Fingerprint-pinned read-only SSH after the owner's capacity update reports `MemTotal=1,894,020 kB`, `MemAvailable=1,356,280 kB` (~1.29 GiB), no swap, and 42,570,252,288 bytes free on `/` (~39.7 GiB). The 352 MiB RAM and 1 GiB disk deployment preflight thresholds are now met.

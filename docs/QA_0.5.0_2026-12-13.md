@@ -1,5 +1,13 @@
 # QA 0.5.0 — Desktop, release packages, and public site — 2026-12-13
 
+## Follow-up verification and matched package refresh · 2026-12-14
+
+- Commit `618ea0345c130ef1eae7997e8da7479b300f542b` passed GitHub Actions Quality run #440, including the Windows Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL integration.
+- Refreshed the paired local packages after the bounded protected-file and log-summary changes. Desktop: `artifacts/AstatRadon-0.5.0-win-x64-bounded-local-files-20261214.zip`, 149,573,939 bytes, SHA-256 `8ff4548572fca67ade31a181e17c298b73dfdcb0e36f6c8e27dd1b21c8fb0ef2`. Website: `artifacts/candidates/AstatRadon-Website-0.5.0-bounded-local-files-20261214-candidate.zip`, 148,895,264 bytes, SHA-256 `8019162609fd83996ff88ec2d378773fd9985d82ffe8e44af00f5fbbb2fb1a01`. Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-bounded-local-files-20261214-preparation.zip`, 208,958,662 bytes, SHA-256 `7ea36520102a70223c60e79d8633d1bf9ea31cb6a3bbc81a82de7dfc9b777de0`.
+- The bundle verifier passed for the matched set: 821 Desktop entries, 37 NuGet packages, 40 Desktop notice/license files; 12 Website chunks reconstruct the Desktop archive exactly; 404 API files, 76 Website files, 8 server packages, and 9 server notices/licenses. No PDBs or server secrets were included (`secretsIncluded=false`).
+- The local Release solution build completed with 0 warnings and 0 errors; Desktop Smoke, ServerChecks, all 48 Website/Control Center scripts, public development-disclosure checks (334 text sources), and `git diff --check` passed.
+- These archives are prepared locally and recorded for review; no production site, API, database, service, account, or release catalog was changed. Website source did not change in this Desktop hardening update. TPM-backed runtime acceptance, independent MFA key recovery, spoken Narrator confirmation, and explicit final release acceptance remain open.
+
 ## Bounded protected local files
 
 - Windows `dotnet run --no-restore --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release` passed. Added runtime coverage proving oversized Device Trust installation IDs are repaired, oversized protected credentials are removed before DPAPI decryption, and oversized remembered sessions are removed before decryption. Normal Device Trust and session save/load round-trips also passed.
