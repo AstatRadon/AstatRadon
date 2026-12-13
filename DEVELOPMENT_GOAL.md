@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## RDAP IPv4 special-purpose address filter · 2026-12-13
+
+- Audited the RDAP outbound address policy against the current IANA IPv4 Special-Purpose Address Registry. Corrected filtering for `192.0.0.0/24`: deny the protocol-assignment block except globally reachable anycast addresses `.9` and `.10`; keep documentation `192.0.2.0/24` blocked.
+- Added negative and positive boundary tests. ServerChecks passed; full Release solution build passed with 0 warnings and 0 errors.
+- GitHub branch update is pending for this checkpoint. No Website source changed because this is an API-only change; production API was not deployed or restarted.
+- Continue with remaining technical audit and release checks. External acceptance gates remain TPM-backed testing, independent MFA key recovery, spoken Narrator confirmation, sufficient VPS memory (352 MiB available), and final release acceptance.
+
 ## VPS capacity recheck · 2026-12-12 04:54 UTC
 
 - Fingerprint-pinned read-only SSH still reports 884,039,680 bytes total RAM, 170,987,520 bytes available (~163 MiB), and no swap. Root filesystem has 2,099,347,456 bytes free. `astatradon-api.service`, Nginx, and PostgreSQL are active; API restart count is 0 and API `MemoryCurrent` is 216,109,056 bytes.

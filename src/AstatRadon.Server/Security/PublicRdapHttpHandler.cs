@@ -44,8 +44,11 @@ public static class PublicRdapHttpHandler
             && !(bytesV4[0] == 169 && bytesV4[1] == 254)
             && !(bytesV4[0] == 172 && bytesV4[1] is >= 16 and <= 31)
             && !(bytesV4[0] == 192 && bytesV4[1] == 168)
+            // IANA reserves 192.0.0.0/24 for protocol assignments; only .9 and .10
+            // are marked globally reachable in the Special-Purpose Address Registry.
+            && !(bytesV4[0] == 192 && bytesV4[1] == 0 && bytesV4[2] == 0 && bytesV4[3] is not (9 or 10))
             && !(bytesV4[0] == 100 && bytesV4[1] is >= 64 and <= 127)
-            && !(bytesV4[0] == 192 && bytesV4[1] == 0 && bytesV4[2] is 0 or 2)
+            && !(bytesV4[0] == 192 && bytesV4[1] == 0 && bytesV4[2] == 2)
             && !(bytesV4[0] == 192 && bytesV4[1] == 88 && bytesV4[2] == 99)
             && !(bytesV4[0] == 198 && bytesV4[1] is 18 or 19)
             && !(bytesV4[0] == 198 && bytesV4[1] == 51 && bytesV4[2] == 100)

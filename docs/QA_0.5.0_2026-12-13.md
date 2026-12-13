@@ -54,6 +54,13 @@
 - On the 1920×1040 Desktop work area, reviewed Overview, Arsenal, Investigations, Nexus, Forum, and News in guest mode. Local tools and the empty investigations view were accessible; account-backed community pages correctly exposed an ASTAT login gate in the accessibility tree. No lesson, case, message, or account data was changed.
 - Production website, API, database, release catalog, and VPS were not changed during this verification. Existing capacity, TPM, independent MFA key recovery, and acceptance gates remain open.
 
+## RDAP IANA special-purpose IPv4 filter · 2026-12-13
+
+- Tightened `PublicRdapHttpHandler` for `192.0.0.0/24`: only `192.0.0.9` and `192.0.0.10`, the two globally reachable exceptions in IANA's registry, are accepted; other addresses in the block are denied. `192.0.2.0/24` remains denied.
+- Added negative checks for `.1`, `.8`, `.170`, `.171`, and `.255`, plus positive checks for `.9` and `.10`.
+- Full ServerChecks passed, including the RDAP DNS pinning and non-standard-port checks. Release solution build passed with 0 warnings and 0 errors. No public Website/API, VPS, account, or user data changed.
+- Registry reference: [IANA IPv4 Special-Purpose Address Registry](https://www.iana.org/assignments/iana-ipv4-special-registry).
+
 ## Signed-in Desktop review and rate-limit correction · 2026-12-13
 
 - Signed into the user-provided test account, reviewed Settings, Academy, and Releases, then signed out. The account returned to the Gateway with blank credential fields. No profile, role, course, lesson, release, or content data was edited. Viewing the login history marks unread events as read when its dialog closes; this affected only the test account's notification state.

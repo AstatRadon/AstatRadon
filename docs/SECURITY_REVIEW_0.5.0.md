@@ -1,5 +1,12 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-13 · IANA IPv4 special-purpose RDAP filtering
+
+- The RDAP connection filter previously accepted most of `192.0.0.0/24`, including protocol-assignment addresses that are not globally reachable. It also rejected the entire `192.0.0.0/24`, including the two exceptions IANA marks globally reachable (`192.0.0.9` and `.10`).
+- The filter now rejects that /24 except for those two globally reachable anycast addresses. The existing `192.0.2.0/24` documentation block remains denied.
+- ServerChecks now cover `.1`, `.8`, `.170`, `.171`, `.255`, the `.9`/`.10` exceptions, and the documentation block. The full ServerChecks suite passed, and the complete Release solution built with 0 warnings and 0 errors.
+- Registry basis: [IANA IPv4 Special-Purpose Address Registry](https://www.iana.org/assignments/iana-ipv4-special-registry), accessed 2026-12-13. This is a targeted address-filter review, not a penetration test. No production service, host, or user data was changed.
+
 ## 2026-12-09 · NuGet vulnerability feed recheck
 
 - Queried the configured NuGet vulnerability source during the current candidate review with transitive dependencies enabled. All eight solution projects reported no known vulnerable packages.
