@@ -1,4 +1,8 @@
 # AstatRadon 0.5.0 — Platform Overhaul
+## 0.5.0 — Russian investigation labels
+
+- Local investigation record prefixes, types, statuses, and priorities now use Russian display labels in the Desktop list, relationship graph, overview, search results, delete confirmations, and exported text reports. Existing SQLite keys and titles remain unchanged.
+
 ## 0.5.0 — Safer RDAP IPv6 routing
 
 - Block the deprecated `2001:10::/28` ORCHIDv1 IPv6 range as an outbound RDAP destination. Server checks cover addresses at both ends of the prefix.

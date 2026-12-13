@@ -1238,6 +1238,19 @@ Check(mainWindowSource.Contains("public const string Surface = \"#111218\"", Str
     "Desktop surfaces and repeated semantic colors use the shared named token palette");
 var toolAvailabilitySource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Models", "ToolAvailabilityDisplayText.cs"));
+Check(LocalNoteDisplayText.Title("Case · DNS review") == "Кейс · DNS review" &&
+      LocalNoteDisplayText.Title("Research · Domain report") == "Исследование · Domain report" &&
+      LocalNoteDisplayText.Title("Entity · host · example.org") == "Сущность · host · example.org" &&
+      LocalNoteDisplayText.Title("Evidence · sample.txt") == "Доказательство · sample.txt" &&
+      LocalNoteDisplayText.Kind("Evidence") == "Доказательство" &&
+      LocalNoteDisplayText.Status("On Hold") == "Приостановлен" &&
+      LocalNoteDisplayText.Priority("Critical") == "Критический" &&
+      LocalNoteDisplayText.Title("Custom user title") == "Custom user title" &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Title(note.Title)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Kind(note.Kind)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Status(note.Status)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Priority(note.Priority)", StringComparison.Ordinal),
+    "Local investigation titles, kinds, statuses, and priorities use Russian labels without changing persisted keys");
 Check(ToolAvailabilityDisplayText.Label("API Required") == "Требуется API-ключ" &&
       ToolAvailabilityDisplayText.Label("api_required") == "Требуется API-ключ" &&
       ToolAvailabilityDisplayText.Label("ready") == "Доступно" &&

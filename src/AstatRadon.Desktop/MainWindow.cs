@@ -1163,7 +1163,7 @@ public sealed class MainWindow : Window
             foreach (var note in notes)
             {
                 var card = new StackPanel { Background = Brush(UiTokens.Surface), Padding = new Thickness(14), Spacing = 7 };
-                card.Children.Add(new TextBlock { Text = note.Title, FontSize = 17, Foreground = Brush(UiTokens.AccentBright) });
+                card.Children.Add(new TextBlock { Text = LocalNoteDisplayText.Title(note.Title), FontSize = 17, Foreground = Brush(UiTokens.AccentBright) });
                 if (note.Kind == "Case") card.Children.Add(new TextBlock { Text = $"Кейс · {note.Status switch { "Active" => "В работе", "On Hold" => "Приостановлен", "Closed" => "Закрыт", _ => "Открыт" }} · приоритет {note.Priority switch { "Low" => "Низкий", "High" => "Высокий", "Critical" => "Критический", _ => "Обычный" }}", Foreground = Brush(note.Priority == "Critical" ? "#EF4444" : note.Priority == "High" ? UiTokens.Warning : UiTokens.MutedText), FontSize = 12 });
                 if (!string.IsNullOrWhiteSpace(note.Tags)) card.Children.Add(new TextBlock { Text = "Теги · " + note.Tags, Foreground = Brush(UiTokens.Info), FontSize = 12 });
                 card.Children.Add(new TextBlock { Text = note.Content, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextBody), MaxHeight = 110 });
@@ -1171,13 +1171,14 @@ public sealed class MainWindow : Window
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 row.Children.Add(Button("Экспорт отчёта…", async () =>
                 {
-                    var picker = new FileSavePicker { SuggestedFileName = string.Concat(note.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim().TrimEnd('.') };
+                    var displayTitle = LocalNoteDisplayText.Title(note.Title);
+                    var picker = new FileSavePicker { SuggestedFileName = string.Concat(displayTitle.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim().TrimEnd('.') };
                     if (string.IsNullOrWhiteSpace(picker.SuggestedFileName)) picker.SuggestedFileName = "astatradon-case-report";
                     picker.FileTypeChoices.Add("Текстовый отчёт", [".txt"]);
                     InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                     var file = await picker.PickSaveFileAsync();
                     if (file is null) return;
-                    var report = $"ASTATRADON · ЛОКАЛЬНЫЙ ОТЧЁТ\nТип: {note.Kind}\nНазвание: {note.Title}\nСтатус: {note.Status}\nПриоритет: {note.Priority}\nТеги: {note.Tags}\nОбновлено: {note.UpdatedAt:O}\n\nСодержание\n{note.Content}\n\nЭкспорт создан на устройстве; синхронизации с сервером нет.\n";
+                    var report = $"ASTATRADON · ЛОКАЛЬНЫЙ ОТЧЁТ\nТип: {LocalNoteDisplayText.Kind(note.Kind)}\nНазвание: {displayTitle}\nСтатус: {LocalNoteDisplayText.Status(note.Status)}\nПриоритет: {LocalNoteDisplayText.Priority(note.Priority)}\nТеги: {note.Tags}\nОбновлено: {note.UpdatedAt:O}\n\nСодержание\n{note.Content}\n\nЭкспорт создан на устройстве; синхронизации с сервером нет.\n";
                     await FileIO.WriteTextAsync(file, report);
                     status.Text = "Локальный отчёт сохранён.";
                 }));
@@ -1185,8 +1186,8 @@ public sealed class MainWindow : Window
                 row.Children.Add(Button("Удалить", async () =>
                 {
                     var confirmation = note.Kind == "Evidence"
-                        ? $"{note.Title}\n\nБудет удалена только запись с контрольной суммой. Зашифрованная копия останется в локальном Evidence Vault, чтобы случайно не потерять данные."
-                        : note.Title;
+                        ? $"{LocalNoteDisplayText.Title(note.Title)}\n\nБудет удалена только запись с контрольной суммой. Зашифрованная копия останется в локальном Evidence Vault, чтобы случайно не потерять данные."
+                        : LocalNoteDisplayText.Title(note.Title);
                     var ok = await new ContentDialog { Title = "Удалить локальную запись?", Content = confirmation, PrimaryButtonText = "Удалить запись", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
                     if (ok == ContentDialogResult.Primary) { await store.DeleteNoteAsync(note.Id); await Refresh(); }
                 }));
@@ -1287,7 +1288,7 @@ public sealed class MainWindow : Window
                 {
                     Width = nodeWidth * scale, Height = nodeHeight * scale, Padding = new Thickness(10 * scale, 6 * scale, 10 * scale, 6 * scale),
                     Background = Brush(UiTokens.ForumCard), BorderBrush = Brush(UiTokens.ForumBorder), BorderThickness = new Thickness(1),
-                    Child = new TextBlock { Text = note.Title, Foreground = Brush(UiTokens.TextPrimary), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontSize = 13 * scale }
+                    Child = new TextBlock { Text = LocalNoteDisplayText.Title(note.Title), Foreground = Brush(UiTokens.TextPrimary), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontSize = 13 * scale }
                 };
                 Canvas.SetLeft(node, noteX * scale); Canvas.SetTop(node, (index * rowGap) * scale); graphCanvas.Children.Add(node);
             }
@@ -1374,7 +1375,7 @@ public sealed class MainWindow : Window
         foreach (var entity in entities)
         {
             var card = new StackPanel { Background = Brush(UiTokens.Surface), Padding = new Thickness(12), Spacing = 6, Margin = new Thickness(0, 3, 0, 3) };
-            card.Children.Add(new TextBlock { Text = entity.Title["Entity · ".Length..], Foreground = Brush(UiTokens.AccentBright), FontSize = 17, TextWrapping = TextWrapping.Wrap });
+            card.Children.Add(new TextBlock { Text = LocalNoteDisplayText.Title(entity.Title), Foreground = Brush(UiTokens.AccentBright), FontSize = 17, TextWrapping = TextWrapping.Wrap });
             if (!string.IsNullOrWhiteSpace(entity.Content)) card.Children.Add(new TextBlock { Text = entity.Content, Foreground = Brush(UiTokens.ForumText), TextWrapping = TextWrapping.Wrap });
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             row.Children.Add(Button("Изменить", async () =>
@@ -1388,7 +1389,7 @@ public sealed class MainWindow : Window
             }));
             row.Children.Add(Button("Удалить", async () =>
             {
-                var answer = await new ContentDialog { Title = "Удалить локальную сущность?", Content = entity.Title, PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
+                var answer = await new ContentDialog { Title = "Удалить локальную сущность?", Content = LocalNoteDisplayText.Title(entity.Title), PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
                 if (answer == ContentDialogResult.Primary) { await store.DeleteNoteAsync(entity.Id); await BuildLocalEntityManagerAsync(store); }
             }));
             card.Children.Add(row); body.Children.Add(card);
@@ -1745,7 +1746,7 @@ public sealed class MainWindow : Window
         if (visibleWidgets.Contains("active-cases"))
         {
             var activeCases = localNotes?.Where(note => note.Kind == "Case" && note.Status != "Closed").OrderByDescending(note => note.UpdatedAt).Take(3).ToArray();
-            Card("Активные расследования", activeCases is null ? "Локальное хранилище сейчас недоступно." : activeCases.Length == 0 ? "Активных кейсов пока нет." : string.Join("\n", activeCases.Select(note => $"{note.Title} · {note.Status switch { "Active" => "В работе", "On Hold" => "Приостановлен", _ => "Открыт" }}")));
+            Card("Активные расследования", activeCases is null ? "Локальное хранилище сейчас недоступно." : activeCases.Length == 0 ? "Активных кейсов пока нет." : string.Join("\n", activeCases.Select(note => $"{LocalNoteDisplayText.Title(note.Title)} · {LocalNoteDisplayText.Status(note.Status)}")));
         }
         if (visibleWidgets.Contains("recent-tools") || visibleWidgets.Contains("favorite-tools"))
         {
@@ -2007,7 +2008,7 @@ public sealed class MainWindow : Window
             {
                 var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
                 foreach (var note in await store.SearchNotesAsync(term))
-                    hits.Add(new("Локальная заметка", note.Title, note.Content, async () =>
+                    hits.Add(new("Локальная заметка", LocalNoteDisplayText.Title(note.Title), note.Content, async () =>
                     {
                         pendingInvestigationSearch = term; page = "Investigations"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
                     }));
