@@ -188,3 +188,11 @@
 
 - Launched the exact packaged Desktop candidate `20261213-notes-ru-r1`. On DISPLAY1 and DISPLAY2 (both 1920×1080), the unfilled Gateway remained within each monitor's work area.
 - On DISPLAY2, visually and through UI Automation verified the Login, Registration, and Recovery modes. Registration exposed username, email, password, password confirmation, strength guidance, terms/privacy acceptance, and the submit control; Recovery exposed email and its send control. Returned to the empty Login form. No credentials were typed and no form was submitted.
+
+## Extended packaged-app and release verification · 2026-12-13 06:50 UTC
+
+- On the packaged 0.5.0 candidate, tested the local URL encoder/decoder and Base64 converter on DISPLAY2; `Astat test!` encoded as `Astat%20test%21` and decoded back, and `hello` encoded as `aGVsbG8=`. Guest Overview and the nine-course Academy/isolated CTF content rendered; Nexus, Forum, News, Achievements, and Profile showed an explicit sign-in gate.
+- The owner-designated test account authenticated against the configured official API and was presented as `Admins · Администратор`, consistent with prior QA records. Checked only the overview/navigation, then signed out and verified the Gateway returned with blank credential fields. No privileged page or account/content mutation was performed; normal sign-in/session history events were generated.
+- Release solution build succeeded with 0 warnings/errors in an isolated output directory because an already-open Desktop process held the shared build output files. ServerChecks and Desktop Smoke passed; all 45 website regressions (37 `tests/Website` and 8 website-source scripts) passed; StartupManifest, ThirdPartyNotices, `git diff --check`, and the 0.5.0 `Test-ReleaseBundle.ps1` passed.
+- Fresh public preflight passed all 19 route, health, security-header, and API/Website catalog-parity checks. Public release metadata remains the previous matched package; no production website, API, release catalog, or database content was changed.
+- GitHub Quality run #408 passed for commit `f22dbbf2bedfcc6b90e050213ff94c54cb4b5fb7`. Outstanding gates remain: VPS RAM before API restart/deployment, TPM-capable device validation, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance.

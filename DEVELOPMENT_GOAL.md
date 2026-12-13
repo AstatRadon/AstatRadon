@@ -950,6 +950,14 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Keyboard traversal is visually confirmed for these two navigation items only. Audible Narrator speech was not independently confirmed, and full traversal/activation of controls remains open. No answer, login, profile, or progress was submitted or changed.
 - GitHub Quality run #385 passed all checks for commit `788b2697f9d7f887ba926f9882d52f0f29eefe65`.
 
+## Extended packaged-app and release verification · 2026-12-13 06:50 UTC
+
+- On the packaged 0.5.0 candidate, tested the local URL encoder/decoder and Base64 converter on DISPLAY2; `Astat test!` encoded as `Astat%20test%21` and decoded back, and `hello` encoded as `aGVsbG8=`. Guest Overview and the nine-course Academy/isolated CTF content rendered; Nexus, Forum, News, Achievements, and Profile showed an explicit sign-in gate.
+- The owner-designated test account authenticated against the configured official API and was presented as `Admins · Администратор`, consistent with prior QA records. Checked only the overview/navigation, then signed out and verified the Gateway returned with blank credential fields. No privileged page or account/content mutation was performed; normal sign-in/session history events were generated.
+- Release solution build succeeded with 0 warnings/errors in an isolated output directory because an already-open Desktop process held the shared build output files. ServerChecks and Desktop Smoke passed; all 45 website regressions (37 `tests/Website` and 8 website-source scripts) passed; StartupManifest, ThirdPartyNotices, `git diff --check`, and the 0.5.0 `Test-ReleaseBundle.ps1` passed.
+- Fresh public preflight passed all 19 route, health, security-header, and API/Website catalog-parity checks. Public release metadata remains the previous matched package; no production website, API, release catalog, or database content was changed.
+- GitHub Quality run #408 passed for commit `f22dbbf2bedfcc6b90e050213ff94c54cb4b5fb7`. Outstanding gates remain: VPS RAM before API restart/deployment, TPM-capable device validation, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance.
+
 ## Live refresh · 2026-12-13 05:22 UTC
 
 - Fresh fingerprint-pinned, read-only SSH: `MemTotal=863,320 kB`, `MemAvailable=183,324 kB` (~179 MiB), `SwapTotal=0`; root filesystem has 2,269,896,704 bytes available. API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=200,024,064` bytes. The 352 MiB deployment/restart guard remains unmet; no VPS state changed.
