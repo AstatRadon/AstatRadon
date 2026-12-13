@@ -59,6 +59,7 @@
 - Tightened `PublicRdapHttpHandler` for `192.0.0.0/24`: only `192.0.0.9` and `192.0.0.10`, the two globally reachable exceptions in IANA's registry, are accepted; other addresses in the block are denied. `192.0.2.0/24` remains denied.
 - Added negative checks for `.1`, `.8`, `.170`, `.171`, and `.255`, plus positive checks for `.9` and `.10`.
 - Full ServerChecks passed, including the RDAP DNS pinning and non-standard-port checks. Release solution build passed with 0 warnings and 0 errors. No public Website/API, VPS, account, or user data changed.
+- GitHub Actions Quality run #383 passed Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for commit `8ac6482` (including the source fix in its parent commit `c100a33`).
 - Registry reference: [IANA IPv4 Special-Purpose Address Registry](https://www.iana.org/assignments/iana-ipv4-special-registry).
 
 ## Signed-in Desktop review and rate-limit correction · 2026-12-13
