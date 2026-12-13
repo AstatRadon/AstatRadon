@@ -102,6 +102,8 @@ try {
     $directHistory = Invoke-Api $memberToken 'GET' "community/dialogs/$dialogId/messages"
     Assert-Status $directHistory 200 'Other participant reads direct history'
     if ($directHistory.CacheControl -ne 'no-store' -or @((($directHistory.Content | ConvertFrom-Json) | Where-Object { $_.body -eq $directBody -and -not $_.own })).Count -ne 1) { throw 'Direct-message history was cached or did not return the private message to its recipient.' }
+    $senderHistory = Invoke-Api $ownerToken 'GET' "community/dialogs/$dialogId/messages"
+    if (@((($senderHistory.Content | ConvertFrom-Json) | Where-Object { $_.body -eq $directBody -and $_.own })).Count -ne 1) { throw 'Direct-message history did not mark the sender message as own for its author.' }
     $ownerDialogs = Invoke-Api $ownerToken 'GET' 'community/dialogs'
     if ($ownerDialogs.CacheControl -ne 'no-store' -or @((($ownerDialogs.Content | ConvertFrom-Json) | Where-Object { $_.id -eq $dialogId -and $_.lastMessage -eq $directBody })).Count -ne 1) { throw 'Direct-dialog list was cached or omitted its latest message.' }
     Assert-Status (Invoke-Api $ownerToken 'POST' "community/blocks/$memberPublicId") 204 'Participant blocks peer'

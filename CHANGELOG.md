@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Direct message authorship
+
+- Corrected the `own` marker in private-message history so each participant sees authorship relative to their own account.
+
 ## 0.5.0 — Verified support attachments
 
 - Desktop now limits support attachment downloads to 128 KiB and checks the response SHA-256 before saving. Oversized, empty, or altered attachments are rejected; temporary content buffers are cleared after use.

@@ -422,7 +422,7 @@ internal static class CommunityEndpoints
                 if ((bool)(await access.ExecuteScalarAsync(ct) ?? false) is false) return Results.NotFound();
             }
             await using var cmd = db.CreateCommand("""
-                SELECT m.id,m.body,m.created_at,m.author=a.id,a.name,a.public_id,a.role
+                SELECT m.id,m.body,m.created_at,m.author=$2,a.name,a.public_id,a.role
                 FROM astatradon.community_direct_messages m
                 JOIN astatradon.community_dialogs d ON d.id=m.dialog
                 JOIN astatradon.accounts a ON a.id=m.author

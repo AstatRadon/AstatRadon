@@ -3,7 +3,8 @@
 ## Direct message PostgreSQL coverage · 2026-12-14
 
 - Expanded the loopback-only CI database scenario to verify direct-dialog idempotency, participant-only history, empty/oversized message rejection, `no-store` responses, peer blocking, and access restoration after unblocking. It runs alongside the closed-channel authorization checks against disposable PostgreSQL fixtures.
-- PowerShell syntax parsing and `git diff --check` passed locally. The updated GitHub Actions run will provide the end-to-end PostgreSQL result.
+- Fixed the private-history `own` marker to compare each message author with the requesting participant. The new two-sided regression checks this marker for both sender and recipient.
+- Release Server build passed with zero warnings/errors; ServerChecks, PowerShell syntax parsing, and `git diff --check` passed locally. The updated GitHub Actions run will provide the end-to-end PostgreSQL result.
 
 ## Support attachment integrity · 2026-12-14
 
