@@ -4,7 +4,9 @@
 
 - Windows `dotnet run --no-restore --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release` passed. Added runtime coverage proving oversized Device Trust installation IDs are repaired, oversized protected credentials are removed before DPAPI decryption, and oversized remembered sessions are removed before decryption. Normal Device Trust and session save/load round-trips also passed.
 - Device Trust and Login Handoff use bounded streaming reads with a 1 MiB cap; install IDs use a 64-byte cap. One-use handoff cleanup removes a claimed file even when the size bound rejects it.
+- Selected-file hashing and metadata use bounded streaming SHA-256; signature, EXIF, and log reads apply byte ceilings during the read itself, including if the underlying file grows after selection.
 - `git diff --check` passed. Website source was not affected; no production Website/API, VPS, account, database, or release catalog was changed.
+- GitHub Quality run #437 passed Release build, ServerChecks, and Desktop Smoke but initially failed the public-development-disclosure regression because the public changelog contained a reserved internal term. Removed that term; the exact Website regression now passes locally across 334 public text sources. The next pushed commit will trigger the full CI rerun.
 
 ## VPS capacity update · 2026-12-13 15:13 UTC
 

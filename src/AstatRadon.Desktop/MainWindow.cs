@@ -3001,20 +3001,29 @@ public sealed class MainWindow : Window
                     if (entry.Item2 == "file.exif" && fileInfo.Length > 20L * 1024 * 1024) throw new InvalidDataException("Для анализа EXIF поддерживаются JPEG размером до 20 МиБ.");
                     if (entry.Item2 == "file.hash")
                     {
-                        await using var hashStream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                        if (hashStream.Length > maxAnalysisBytes) throw new InvalidDataException("Для локального анализа поддерживаются файлы до 100 МиБ.");
-                        var hash = Convert.ToHexString(await SHA256.HashDataAsync(hashStream, runToken));
-                        output.Text = $"Файл: {file.Name}\nРазмер: {hashStream.Length:N0} байт\nSHA-256: {hash}";
+                        var (hash, byteCount) = await HashLocalFileBoundedAsync(file.Path, maxAnalysisBytes, runToken);
+                        output.Text = $"Файл: {file.Name}\nРазмер: {byteCount:N0} байт\nSHA-256: {hash}";
+                    }
+                    else if (entry.Item2 == "file.inspect")
+                    {
+                        var (hash, byteCount) = await HashLocalFileBoundedAsync(file.Path, maxAnalysisBytes, runToken);
+                        var currentInfo = new FileInfo(file.Path);
+                        output.Text = $"Имя: {file.Name}\nРасширение: {currentInfo.Extension}\nРазмер: {byteCount:N0} байт\nСоздан: {currentInfo.CreationTimeUtc:O}\nИзменён: {currentInfo.LastWriteTimeUtc:O}\nSHA-256: {hash}";
                     }
                     else
                     {
-                        var data = await File.ReadAllBytesAsync(file.Path, runToken);
-                        output.Text = entry.Item2 switch
+                        var data = await ReadLocalFileBoundedAsync(file.Path,
+                            entry.Item2 == "file.exif" ? 20L * 1024 * 1024 : maxAnalysisBytes, runToken);
+                        try
                         {
-                            "file.signature" => InspectSignature(file.Name, data),
-                            "file.exif" => InspectJpegExif(file.Name, data),
-                            _ => $"Имя: {file.Name}\nРасширение: {fileInfo.Extension}\nРазмер: {fileInfo.Length:N0} байт\nСоздан: {fileInfo.CreationTimeUtc:O}\nИзменён: {fileInfo.LastWriteTimeUtc:O}\nSHA-256: {Convert.ToHexString(SHA256.HashData(data))}"
-                        };
+                            output.Text = entry.Item2 switch
+                            {
+                                "file.signature" => InspectSignature(file.Name, data),
+                                "file.exif" => InspectJpegExif(file.Name, data),
+                                _ => "Операция анализа файла недоступна."
+                            };
+                        }
+                        finally { CryptographicOperations.ZeroMemory(data); }
                     }
                 }
                 else if (entry.Item2 == "logs.file")
@@ -3022,10 +3031,14 @@ public sealed class MainWindow : Window
                     var picker = new FileOpenPicker(); foreach (var extension in new[] { ".log", ".txt", ".csv" }) picker.FileTypeFilter.Add(extension);
                     InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this)); var file = await picker.PickSingleFileAsync(); if (file is null) return;
                     runToken.ThrowIfCancellationRequested();
-                    var info = new FileInfo(file.Path); if (info.Length > 5L * 1024 * 1024) throw new InvalidDataException("Лимит локального журнала — 5 МиБ.");
-                    var text = await File.ReadAllTextAsync(file.Path); var lines = text.Split('\n');
+                    byte[] logBytes = await ReadLocalFileBoundedAsync(file.Path, 5L * 1024 * 1024, runToken);
+                    long logByteCount = logBytes.LongLength;
+                    string text;
+                    try { text = Encoding.UTF8.GetString(logBytes); }
+                    finally { CryptographicOperations.ZeroMemory(logBytes); }
+                    var lines = text.Split('\n');
                     static int Count(string source, string pattern) => Regex.Matches(source, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250)).Count;
-                    output.Text = $"Локальный журнал: {file.Name}\nСтрок: {lines.Length:N0}\nРазмер: {info.Length:N0} байт\nCritical/Fatal: {Count(text, @"\b(critical|fatal|emergency|alert)\b")}\nErrors: {Count(text, @"\b(error|err|failed|failure)\b")}\nWarnings: {Count(text, @"\b(warn|warning)\b")}\nПустых строк: {lines.Count(string.IsNullOrWhiteSpace):N0}\nАнализ выполнялся локально. Содержимое и отдельные строки не показаны и не отправлены.";
+                    output.Text = $"Локальный журнал: {file.Name}\nСтрок: {lines.Length:N0}\nРазмер: {logByteCount:N0} байт\nCritical/Fatal: {Count(text, @"\b(critical|fatal|emergency|alert)\b")}\nErrors: {Count(text, @"\b(error|err|failed|failure)\b")}\nWarnings: {Count(text, @"\b(warn|warning)\b")}\nПустых строк: {lines.Count(string.IsNullOrWhiteSpace):N0}\nАнализ выполнялся локально. Содержимое и отдельные строки не показаны и не отправлены.";
                 }
                 else if (entry.Item2 == "cve.search")
                     output.Text = await SearchNvdAsync(input.Text, runToken);
@@ -3813,6 +3826,54 @@ try {
             ("X-Frame-Options", "X-Frame-Options"), ("Referrer-Policy", "Referrer-Policy"), ("Permissions-Policy", "Permissions-Policy")
         };
         return "Обнаруженные заголовки: " + headers.Count + "\n" + string.Join("\n", checks.Select(c => $"{c.Advice}: {(headers.ContainsKey(c.Name) ? "присутствует" : "не найден")}")) + "\n\nЗначения заголовков не копируются в отчёт.";
+    }
+
+    private static async Task<byte[]> ReadLocalFileBoundedAsync(string path, long maximumBytes, CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        if (stream.Length > maximumBytes)
+            throw new InvalidDataException($"Лимит выбранного файла — {maximumBytes / (1024 * 1024)} МиБ.");
+        using var buffer = new MemoryStream((int)Math.Min(stream.Length, maximumBytes));
+        var chunk = new byte[81920];
+        long total = 0;
+        while (true)
+        {
+            int allowed = (int)Math.Min(chunk.Length, maximumBytes + 1 - total);
+            int count = await stream.ReadAsync(chunk.AsMemory(0, allowed), cancellationToken);
+            if (count == 0) break;
+            total += count;
+            if (total > maximumBytes)
+                throw new InvalidDataException($"Лимит выбранного файла — {maximumBytes / (1024 * 1024)} МиБ.");
+            buffer.Write(chunk, 0, count);
+        }
+        return buffer.ToArray();
+    }
+
+    private static async Task<(string Hash, long ByteCount)> HashLocalFileBoundedAsync(string path, long maximumBytes, CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        if (stream.Length > maximumBytes)
+            throw new InvalidDataException($"Лимит выбранного файла — {maximumBytes / (1024 * 1024)} МиБ.");
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var chunk = new byte[81920];
+        long total = 0;
+        try
+        {
+            while (true)
+            {
+                int allowed = (int)Math.Min(chunk.Length, maximumBytes + 1 - total);
+                int count = await stream.ReadAsync(chunk.AsMemory(0, allowed), cancellationToken);
+                if (count == 0) break;
+                total += count;
+                if (total > maximumBytes)
+                    throw new InvalidDataException($"Лимит выбранного файла — {maximumBytes / (1024 * 1024)} МиБ.");
+                hash.AppendData(chunk, 0, count);
+            }
+            return (Convert.ToHexString(hash.GetHashAndReset()), total);
+        }
+        finally { CryptographicOperations.ZeroMemory(chunk); }
     }
 
     private static string InspectCookies(string input)

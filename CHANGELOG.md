@@ -4,11 +4,11 @@
 
 - Device Trust credentials, remembered sessions, and one-use login handoffs are now read with a strict 1 MiB ceiling before decryption. Oversized or invalid stored credentials are discarded; handoffs remain one-use and are removed after a failed read.
 - Installation identifiers are read with a 64-byte ceiling and regenerated if the local file is oversized or invalid.
-- Windows Desktop Smoke passed, including oversized Device Trust/session file regressions. Website code and production services were not changed.
+- Windows Desktop Smoke passed, including oversized Device Trust/session file regressions. Website code was not affected.
 
 ## 0.5.0 — Bounded local file analysis
 
-- Desktop file hashing streams SHA-256 without loading whole files into memory. EXIF rejects files over 20 MiB before allocation.
+- Desktop file hashing streams SHA-256 without loading whole files into memory. EXIF rejects files over 20 MiB before allocation; selected-file and log reads enforce their limits throughout streaming to handle files that change after selection.
 - Workspace forensic tools validate file count and total/per-file size before reading; selected files remain local.
 - Release verification now rejects Linux API bundles that omit the self-contained .NET runtime.
 

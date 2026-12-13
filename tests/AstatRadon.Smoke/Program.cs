@@ -45,11 +45,14 @@ var startupWindowSource = File.ReadAllText(Path.Combine(
 var startupLauncherSource = File.ReadAllText(Path.Combine(
     repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
 
-var localFileHashPosition = startupWindowSource.IndexOf("SHA256.HashDataAsync(hashStream, runToken)", StringComparison.Ordinal);
+var localFileHashPosition = startupWindowSource.IndexOf("HashLocalFileBoundedAsync(file.Path, maxAnalysisBytes, runToken)", StringComparison.Ordinal);
 var localFileExifLimitPosition = startupWindowSource.IndexOf("entry.Item2 == \"file.exif\" && fileInfo.Length > 20L * 1024 * 1024", StringComparison.Ordinal);
-var localFileReadPosition = startupWindowSource.IndexOf("File.ReadAllBytesAsync(file.Path, runToken)", StringComparison.Ordinal);
-Check(localFileHashPosition >= 0 && localFileExifLimitPosition >= 0 && localFileReadPosition > localFileExifLimitPosition,
-    "Desktop file hashing streams within a fixed size bound and EXIF rejects oversized files before allocation");
+var localFileReadPosition = startupWindowSource.IndexOf("ReadLocalFileBoundedAsync(file.Path,", StringComparison.Ordinal);
+Check(localFileHashPosition >= 0 && localFileExifLimitPosition >= 0 && localFileReadPosition > localFileExifLimitPosition &&
+      startupWindowSource.Contains("IncrementalHash.CreateHash(HashAlgorithmName.SHA256)", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("maximumBytes + 1 - total", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("ReadLocalFileBoundedAsync(file.Path, 5L * 1024 * 1024, runToken)", StringComparison.Ordinal),
+    "Desktop local file hashing, EXIF reads, and log analysis enforce streaming size bounds");
 
 Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, 1.5, 1920, 1040) == (1920, 1040) &&
