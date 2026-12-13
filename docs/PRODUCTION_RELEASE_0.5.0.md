@@ -1,3 +1,11 @@
+# Roadmap category fallback candidate · 2026-12-13
+
+- Built a matched local candidate after the nine-category validation and unknown-category display change. Release bundle verification passed: Desktop has 821 entries, 37 NuGet packages, 40 license/notice files, and no PDB; Website has 12 chunks reconstructing the Desktop archive; Server prep has 398 API files, 74 Website files, 9 API packages, 11 notice/license files, `secretsIncluded=false`, and no PDB.
+- Desktop: `artifacts/AstatRadon-0.5.0-win-x64-roadmap-category-fallback-20261213r1.zip` — 149,564,821 bytes; SHA-256 `F64AB519192CF6E1BADB293ECBBF655BF288501976D380F300F97CCD0C397332`.
+- Website: `artifacts/candidates/AstatRadon-Website-0.5.0-roadmap-category-fallback-20261213r1-candidate.zip` — 148,879,953 bytes; SHA-256 `A3EB909B93CCE533A7BD3AEA2C45EC288A4E3326282B2F951F59D24DBB2980B7`.
+- Server prep: `artifacts/AstatRadon-Server-Release-0.5.0-roadmap-category-fallback-20261213r1-preparation.zip` — 208,937,945 bytes; SHA-256 `D2A24050DCE843D75C4CA2D59670DC0689752BE97344B6D99A516D0511C843A2`. API assembly SHA-256 `4D7C2272A8B5AAE5A54BC57BB90B4DEF2233DC2F60FB38D44DA688F987ACDBA6`.
+- These are local preparation artifacts only. Public Website, API, database, release catalog, and VPS remain unchanged; the 352 MiB VPS available-memory gate is still unmet.
+
 # Candidate refresh after profile accessibility patch · 2026-12-12
 
 ## Retry-state follow-up · 2026-12-12

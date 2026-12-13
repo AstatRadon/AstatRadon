@@ -103,3 +103,4 @@
 - Updated Smoke and Website localization regressions. Release solution build passed with 0 warnings and 0 errors; ServerChecks passed (59 checks), Desktop Smoke passed (143 checks), and all 45 Website/Control Center scripts passed. `git diff --check` passed.
 - GitHub Actions Quality run #393 passed Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for checkpoint commit `bc2f8a7`.
 - This display safeguard is local and not published to production.
+- Built and verified paired Desktop, Website, and Linux API preparation candidates; checksums and entry counts are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`. No production content or release metadata changed.
