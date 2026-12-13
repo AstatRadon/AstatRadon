@@ -40,6 +40,10 @@ jobs:
       - name: Restore solution
         run: dotnet restore AstatRadon.sln
 
+      - name: Check NuGet advisories
+        shell: pwsh
+        run: ./scripts/Check-NuGetVulnerabilities.ps1
+
       - name: Build Release
         run: dotnet build AstatRadon.sln -c Release --no-restore
 
