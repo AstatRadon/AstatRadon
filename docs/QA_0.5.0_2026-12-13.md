@@ -53,3 +53,11 @@
 - NuGet vulnerability scan completed for all eight solution projects; no vulnerable packages were reported.
 - On the 1920×1040 Desktop work area, reviewed Overview, Arsenal, Investigations, Nexus, Forum, and News in guest mode. Local tools and the empty investigations view were accessible; account-backed community pages correctly exposed an ASTAT login gate in the accessibility tree. No lesson, case, message, or account data was changed.
 - Production website, API, database, release catalog, and VPS were not changed during this verification. Existing capacity, TPM, independent MFA key recovery, and acceptance gates remain open.
+
+## Signed-in Desktop review and rate-limit correction · 2026-12-13
+
+- Signed into the user-provided test account, reviewed Settings, Academy, and Releases, then signed out. The account returned to the Gateway with blank credential fields. No profile, role, course, lesson, release, or content data was edited. Viewing the login history marks unread events as read when its dialog closes; this affected only the test account's notification state.
+- The Releases view and login history both reported HTTP 429. Source review found that the global 30-requests-per-minute limiter ran before static-file handling, so Website HTML/CSS/JavaScript requests consumed API capacity. Moved throttling after static files, raised the default dynamic API limit to 120 requests per minute, retained the stricter per-route authentication limit, and added `Retry-After: 60` to general API throttling responses.
+- Added an isolated regression that requests a CSS asset three times with a test API limit of two, confirms all assets return 200, then confirms two dynamic requests pass and the third returns 429 with a 60-second `Retry-After`. ServerChecks passed; Release solution build completed with 0 warnings and 0 errors.
+- The signed-in history also showed repeated entries labeled “Unknown device” and older `1.0.0` app versions. No attribution was attempted and no session was revoked. Owner should review account history and revoke unfamiliar sessions if needed.
+- The fix is local and is not live yet. Production API was not restarted or deployed because the VPS remains below the recorded 352 MiB available-memory rollout guard. Website, release catalog, database, and account data were not otherwise changed.

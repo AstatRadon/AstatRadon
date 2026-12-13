@@ -109,7 +109,7 @@ var hasher = new PasswordHasher<string>();
 var dummyLoginHash = hasher.HashPassword("invalid-login", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 string NormalizeRateLimitPath(string? path) => (path ?? "").TrimEnd('/').ToLowerInvariant();
 var throttle = new BoundedWindowRateLimiter();
-var requestsPerMinute = builder.Configuration.GetValue("RateLimit:RequestsPerMinute", 30);
+var requestsPerMinute = builder.Configuration.GetValue("RateLimit:RequestsPerMinute", 120);
 var authenticationThrottlePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/auth/register", "/auth/confirm", "/auth/resend", "/auth/forgot", "/auth/login", "/auth/reset",
@@ -626,23 +626,31 @@ app.Use(async (ctx, next) =>
         await ctx.Response.WriteAsJsonAsync(new { code = "payload_too_large", message = "Request body exceeds the 3 MiB limit." }, ctx.RequestAborted);
         return;
     }
+    try { await next(); }
+    catch (NpgsqlException) {ctx.Response.StatusCode = 503;}
+});
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.Use(async (ctx, next) =>
+{
     if (authenticationThrottlePaths.Contains(NormalizeRateLimitPath(ctx.Request.Path.Value)))
     {
         var authenticationIdentity = $"{ctx.Connection.RemoteIpAddress?.ToString() ?? "local"}:{NormalizeRateLimitPath(ctx.Request.Path.Value)}";
         if (!authenticationThrottle.TryAcquire(authenticationIdentity, authenticationRequestsPerMinute, TimeSpan.FromMinutes(1)))
         {
             ctx.Response.Headers.RetryAfter = "60";
-            ctx.Response.StatusCode = 429;
+            ctx.Response.StatusCode = StatusCodes.Status429TooManyRequests;
             return;
         }
     }
     if (!throttle.TryAcquire(ctx.Connection.RemoteIpAddress?.ToString() ?? "local", requestsPerMinute, TimeSpan.FromMinutes(1)))
-    {ctx.Response.StatusCode = 429; return;}
-    try { await next(); }
-    catch (NpgsqlException) {ctx.Response.StatusCode = 503;}
+    {
+        ctx.Response.Headers.RetryAfter = "60";
+        ctx.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        return;
+    }
+    await next();
 });
-app.UseDefaultFiles();
-app.UseStaticFiles();
 CommunityEndpoints.Map(app, db, ownerAccountId);
 app.MapGet("/intel/providers", () => Results.Ok(new
 {

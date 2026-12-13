@@ -29,6 +29,8 @@ internal static class ServerChecks
             !gatewaySource.Contains("new(AccountHttpHandler.CreateHandler())", StringComparison.Ordinal))
             throw new InvalidOperationException("Desktop and startup Gateway account clients must use the hardened transport.");
         Console.WriteLine("PASS Desktop and startup Gateway use the hardened account transport");
+        var serverSource = Path.GetFullPath(Path.Combine(sourceRoot, "AstatRadon.Server"));
+        var programSource = File.ReadAllText(Path.Combine(serverSource, "Program.cs"));
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
         using (var publicIntelHandler = PublicIntelHttpHandler.CreateHandler())
             if (publicIntelHandler.AllowAutoRedirect || publicIntelHandler.UseCookies)
@@ -56,6 +58,35 @@ internal static class ServerChecks
             collisionLimiter.TryAcquire("client-two", 1, TimeSpan.FromMinutes(1)))
             throw new InvalidOperationException("A bounded bucket collision unexpectedly bypassed the rate limit.");
         Console.WriteLine("PASS bounded rate-limit bucket collisions fail closed");
+        var programRateLimit = programSource.IndexOf("var requestsPerMinute = builder.Configuration.GetValue(\"RateLimit:RequestsPerMinute\", 120)", StringComparison.Ordinal);
+        var staticFiles = programSource.IndexOf("app.UseStaticFiles();", StringComparison.Ordinal);
+        var generalThrottle = programSource.IndexOf("if (!throttle.TryAcquire(ctx.Connection.RemoteIpAddress?.ToString() ?? \"local\", requestsPerMinute", StringComparison.Ordinal);
+        if (programRateLimit < 0 || staticFiles < 0 || generalThrottle <= staticFiles ||
+            !programSource.Contains("ctx.Response.Headers.RetryAfter = \"60\";", StringComparison.Ordinal))
+            throw new InvalidOperationException("Static files must bypass API throttling, with a usable default and Retry-After response.");
+        await using (var staticRateLimitHost = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory))
+                .UseSetting("ConnectionStrings:Accounts", "")
+                .UseSetting("RateLimit:RequestsPerMinute", "2");
+        }))
+        using (var staticRateLimitHttp = staticRateLimitHost.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
+        {
+            for (var requestIndex = 0; requestIndex < 3; requestIndex++)
+            {
+                using var staticResponse = await staticRateLimitHttp.GetAsync("/control/control.css");
+                if (staticResponse.StatusCode != HttpStatusCode.OK)
+                    throw new InvalidOperationException($"Static asset request {requestIndex + 1} was incorrectly rate limited: {staticResponse.StatusCode}");
+            }
+            using var firstLimitedApiRequest = await staticRateLimitHttp.GetAsync("/intel/providers");
+            using var secondLimitedApiRequest = await staticRateLimitHttp.GetAsync("/intel/providers");
+            using var rejectedApiRequest = await staticRateLimitHttp.GetAsync("/intel/providers");
+            if (firstLimitedApiRequest.StatusCode != HttpStatusCode.OK || secondLimitedApiRequest.StatusCode != HttpStatusCode.OK ||
+                rejectedApiRequest.StatusCode != HttpStatusCode.TooManyRequests ||
+                rejectedApiRequest.Headers.RetryAfter?.Delta != TimeSpan.FromSeconds(60))
+                throw new InvalidOperationException("Dynamic API rate limiting did not preserve its configured limit and Retry-After response.");
+        }
+        Console.WriteLine("PASS static website assets bypass API throttling while dynamic API requests retain bounded rate limits and Retry-After");
         var concurrentLimiter = new BoundedWindowRateLimiter(bucketCount: 1);
         var concurrentAccepted = 0;
         Parallel.For(0, 1_000, _ =>
@@ -109,9 +140,7 @@ internal static class ServerChecks
         if (raisedDatabaseLimit.MaxPoolSize != DatabaseConnectionPolicy.MaximumConfiguredPoolSize || minimumDatabaseLimit.MaxPoolSize != 1)
             throw new InvalidOperationException("PostgreSQL pool size configuration must remain within safe bounds.");
         Console.WriteLine("PASS PostgreSQL pool defaults bound concurrent connections, prune idle connections, and clamp configured limits");
-        var serverSource = Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory);
         var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
-        var programSource = File.ReadAllText(Path.Combine(serverSource, "Program.cs"));
         foreach (var clientName in new[] { "NvdIntel", "CisaKev", "CertTransparency" })
         {
             var clientStart = programSource.IndexOf($"AddHttpClient(\"{clientName}\"", StringComparison.Ordinal);
