@@ -1919,7 +1919,7 @@ public sealed class MainWindow : Window
 
     private async Task OpenGlobalSearchAsync()
     {
-        var query = new TextBox { PlaceholderText = "Слова для поиска (минимум 2 символа)", MinWidth = 480 };
+        var query = new TextBox { PlaceholderText = "Слова для поиска (2–100 символов)", MinWidth = 480, MaxLength = 100 };
         var state = new TextBlock { Text = "Поиск охватывает доступные разделы, темы, сообщения, новости, курсы и локальные заметки.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap };
         var hitsPanel = new StackPanel { Spacing = 8 };
         ContentDialog dialog = null!;
@@ -1927,7 +1927,7 @@ public sealed class MainWindow : Window
         {
             var term = query.Text.Trim();
             hitsPanel.Children.Clear();
-            if (term.Length < 2) { state.Text = "Введите не менее двух символов."; return; }
+            if (term.Length is < 2 or > 100) { state.Text = "Введите от 2 до 100 символов."; return; }
             state.Text = "Ищем в доступных источниках…";
             var hits = new List<GlobalSearchHit>();
             var failures = new List<string>();

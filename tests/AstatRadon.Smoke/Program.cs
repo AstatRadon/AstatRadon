@@ -1071,6 +1071,8 @@ Check(communityEndpointsSource.Contains("PlatformPermission.PublishNews", String
       communityEndpointsSource.Contains("PlatformPermission.ManageAcademy", StringComparison.Ordinal),
     "News and Academy administration use their server permission keys");
 Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("MaxLength = 100", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("term.Length is < 2 or > 100", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.SearchMessagesAsync(term)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetNewsAsync()", StringComparison.Ordinal) &&

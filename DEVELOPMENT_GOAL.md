@@ -1,3 +1,7 @@
+## Desktop global-search bound · 2026-12-13
+
+- The global search form now caps terms at 100 characters and reports the supported 2–100 range. This matches the limits of the authenticated Forum and Nexus search APIs, avoiding predictable partial-result errors on overlong input.
+- Added a Desktop Smoke regression for the input bound and validation. The Release Smoke run passed locally using an isolated artifacts directory; the initially attempted run lacked `ASTATRADON_REPO_ROOT`, then passed after setting the documented repository-root variable.
 ## CI verification · 2026-12-13 20:10 UTC
 
 - GitHub Actions Quality run `49157708659` passed for commit `53971867228af592549c21b1236b3ef6230c449f`: Release build, server security checks, Desktop Smoke, and Website/Control Center regressions all succeeded.
