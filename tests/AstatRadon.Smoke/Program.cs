@@ -42,6 +42,8 @@ static string FindRepositoryRoot()
 var repositoryRoot = FindRepositoryRoot();
 var startupWindowSource = File.ReadAllText(Path.Combine(
     repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var startupLauncherSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
 
 Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, 1.5, 1920, 1040) == (1920, 1040) &&
@@ -72,6 +74,9 @@ Check(startupWindowSource.Contains("WindowSizePolicy.ResolvePixelPosition", Stri
       startupWindowSource.Contains("workArea.Value.X", StringComparison.Ordinal) &&
       startupWindowSource.Contains("workArea.Value.Y", StringComparison.Ordinal),
     "Desktop startup applies the clamped position and size when restoring the window");
+Check(startupLauncherSource.Contains("ShowWindow(hwnd,ShowWindowNormal)", StringComparison.Ordinal) &&
+      !startupLauncherSource.Contains("ShowWindow(hwnd,3)", StringComparison.Ordinal),
+    "Desktop launcher preserves the restored window size instead of forcing maximize");
 
 var noAdminCapabilities = new AccountCapabilities(false, false, false, false, false, false, false, false, false);
 var moderatorCapabilities = noAdminCapabilities with { CanModerateCommunity = true };

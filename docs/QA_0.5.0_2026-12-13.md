@@ -2,10 +2,12 @@
 
 ## Interactive Desktop checks
 
-- Confirmed both displays are active at 1920×1080. Moved the fresh Desktop test window to DISPLAY2 and verified its actual monitor/work-area placement through Windows; the ASTAT Gateway login screen rendered fully without clipping.
+- Confirmed both displays are active at 1920×1080. Moved the fresh Desktop test window to DISPLAY2 and verified its monitor placement through Windows; the ASTAT Gateway login screen rendered fully without clipping. The window initially occupied the whole display (1920×1080), extending 40 pixels below the work area, and keyboard snap/restore did not change it.
 - Signed into the user-provided test account. The application reached the workspace, showed the server role, and loaded the dashboard. No admin controls, community posting, profile edits, lesson submissions, or other data-changing actions were performed.
 - Signed out, closed the application, and launched it again. The new launch returned to the empty ASTAT Gateway form, confirming the default non-trusted-device flow does not restore the previous authenticated session.
 - The visible login form was also inspected on DISPLAY1 before moving the window. No credentials were left populated after the second launch.
+- Rebuilt the launcher and opened the local guest route on DISPLAY2. The Arsenal workspace stayed inside the 1920×1040 work area, had a standard resizable frame, and exposed its navigation and controls to Windows accessibility. No network login or account data changes were made in this guest check.
+- Fixed the launcher’s unconditional maximize command so it reveals Desktop in its saved work-area-clamped size. The system menu showed the window was not maximized and its “Size” command was enabled; a manual drag test through automation did not produce a reliable resize result, so direct interactive resizing remains unverified.
 
 ## Automated and public checks
 
@@ -20,3 +22,4 @@
 - TPM remains unavailable on this workstation (`TpmPresent=False`, `TpmReady=False`), so hardware-backed Device Trust acceptance cannot be performed here.
 - The API rollout/restart remains gated on a fresh VPS capacity check and at least 352 MiB available RAM. This QA pass did not attempt a restart or deployment.
 - Windows Narrator speech confirmation, independent MFA key recovery, and final owner acceptance remain open as recorded in `DEVELOPMENT_GOAL.md`.
+- Direct interactive resize remains under verification; the launcher maximize fix passed the Desktop Smoke assertion and full Release build, but the Windows drag attempt was inconclusive.

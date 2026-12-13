@@ -48,6 +48,7 @@ internal sealed partial class Startup : Form
     bool opening, expanded;
     const int IntroMs = 15000;
     const int FadeMs = 950;
+    const int ShowWindowNormal = 1;
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd,int command);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
@@ -222,7 +223,9 @@ internal sealed partial class Startup : Form
                 var screen=Screen.FromControl(this);
                 if(Screen.FromHandle(hwnd).DeviceName!=screen.DeviceName)
                     SetWindowPos(hwnd,IntPtr.Zero,screen.Bounds.X+20,screen.Bounds.Y+20,0,0,0x11);
-                ShowWindow(hwnd,3);
+                // Let the Desktop restore its saved, work-area-clamped size instead of
+                // overriding it with a maximized window on every launcher start.
+                ShowWindow(hwnd,ShowWindowNormal);
                 SetForegroundWindow(hwnd);
                 SetWindowPos(Handle,new IntPtr(-1),0,0,0,0,0x13);
                 await Task.Delay(Math.Max(0,IntroMs-FadeMs-(int)elapsed.ElapsedMilliseconds));
