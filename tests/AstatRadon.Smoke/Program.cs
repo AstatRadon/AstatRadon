@@ -262,6 +262,32 @@ Check(formattedXml.Contains('\n') && XDocument.Parse(formattedXml).Root?.Element
 Check(ToolEngine.Execute("code.template", "python").Contains("if __name__ == \"__main__\":", StringComparison.Ordinal),
     "Python code template is available through the shared tool engine");
 
+using (var apiAddressHttp = new HttpClient())
+{
+    var apiAddressClient = new AccountClient(apiAddressHttp);
+    apiAddressClient.Configure("https://astatradon.online/");
+    apiAddressClient.Configure("https://api.astatradon.online/");
+    apiAddressClient.Configure("https://localhost/");
+    var rejectedApiAddresses = new[]
+    {
+        "https://astatradon.online.evil.example/",
+        "https://evil-astatradon.online/",
+        "https://example.com/",
+        "http://astatradon.online/",
+        "https://user@astatradon.online/",
+        "https://astatradon.online/?target=other",
+        "https://astatradon.online/#other"
+    };
+    var allUntrustedAddressesRejected = true;
+    foreach (var address in rejectedApiAddresses)
+    {
+        try { apiAddressClient.Configure(address); allUntrustedAddressesRejected = false; }
+        catch (ArgumentException) { }
+    }
+    Check(allUntrustedAddressesRejected,
+        "Account API client accepts only the official HTTPS host tree or loopback and rejects URL credentials, query, and fragments");
+}
+
 var catalogRequestMatched = false;
 var catalogHandler = new DelegateHttpMessageHandler((request, _) =>
 {
