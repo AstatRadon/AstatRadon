@@ -162,3 +162,11 @@
 - Added presentation-only mappings and applied them to investigation cards, entity cards, relationship graph, overview, global search, delete confirmations, export filename, and text report. SQLite titles/keys and search conventions are unchanged; arbitrary user-entered titles pass through unchanged.
 - Added Desktop Smoke coverage for all four title prefixes, record kinds, statuses, priorities, unknown values, and use by UI/report rendering. The complete Release build passed with 0 warnings/errors, and Desktop Smoke passed with exit code 0.
 - Launched the freshly built Desktop on the primary display and visually confirmed the Russian Gateway, guest Arsenal, and Investigations navigation/content. Opened Investigations in guest mode and confirmed its local-only notice and controls; no note was created and no login was submitted. This build-only change does not alter Website source or API contracts, so no Website publication or server rollout was needed.
+
+## Desktop distribution candidate · 2026-12-13
+
+- Rebuilt the self-contained Windows x64 Desktop candidate from source commit `adefbd588073999f48c5230f913bbbfa93890d44`: `artifacts/AstatRadon-0.5.0-20261213-notes-ru-r1-win-x64.zip` (149,565,264 bytes; SHA-256 `4518fff7fc10417368541c35255c2e466136c72c979814a9d47b2a8bf66110a0`). The packaging script verified the archive contains no PDB symbols.
+- Desktop Smoke passed, including the investigation display-label regression; ServerChecks passed in isolated degraded-database mode; all 45 Website/Control Center regressions passed; startup manifest and third-party notice checks passed; `git diff --check` passed.
+- GitHub Actions Quality run #404 passed for the source commit above.
+- UI review across both displays remains in guest mode. The primary-display investigation page exposes the localized controls and local-only/data-protection notice; no account login or local-note change occurred. Other open test windows remained untouched.
+- The change is Desktop-only. Website source and API contracts are unchanged, so there is no corresponding website/API candidate to publish. The production API deployment guard remains closed while available VPS memory is below 352 MiB; no production service or public release metadata changed.
