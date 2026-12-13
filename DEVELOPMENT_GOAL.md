@@ -27,6 +27,12 @@
 - The 0.5.0 release remains gated on TPM-backed runtime acceptance, independent recovery of the production MFA encryption key, spoken Narrator confirmation, and final owner acceptance.
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Support attachment integrity · 2026-12-14
+
+- Desktop ticket attachment downloads are streamed with a 128 KiB ceiling, require a single valid SHA-256 response header, and verify content in constant time before persistence. Empty, oversized, or changed responses fail closed; transient buffers are zeroed.
+- Release build, Desktop Smoke, ServerChecks, the matched release-bundle verifier, and the read-only public preflight passed. The paired package hashes are recorded in the QA journal.
+- The Website source did not change; its refreshed release candidate embeds the new Desktop package. Production files and release metadata remain unchanged pending the documented 0.5.0 acceptance gates.
+
 ## Matched release package refresh · 2026-12-14
 
 - Commit `618ea0345c130ef1eae7997e8da7479b300f542b` passed GitHub Actions Quality run #440, including Windows Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL integration.

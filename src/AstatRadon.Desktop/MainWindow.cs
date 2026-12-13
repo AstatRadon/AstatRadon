@@ -5183,7 +5183,7 @@ try {
         try
         {
             var extension=Path.GetExtension(fileName).ToLowerInvariant();var picker=new FileSavePicker();picker.FileTypeChoices.Add("Текстовый файл",new List<string>{extension});picker.SuggestedFileName=Path.GetFileName(fileName);InitializeWithWindow.Initialize(picker,WindowNative.GetWindowHandle(this));var file=await picker.PickSaveFileAsync();if(file is null)return;
-            var content=await api.DownloadTicketAttachmentAsync(ticketId,attachmentId);await FileIO.WriteBytesAsync(file,content);status.Text="Вложение сохранено локально.";
+            var content=await api.DownloadTicketAttachmentAsync(ticketId,attachmentId);try{await FileIO.WriteBytesAsync(file,content);status.Text="Вложение сохранено локально.";}finally{CryptographicOperations.ZeroMemory(content);}
         }
         catch(Exception ex){status.Text="Загрузка вложения: "+Explain(ex);}
     }

@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text.Json;
 using AstatRadon.Infrastructure.Networking;
 
@@ -169,7 +170,53 @@ public sealed class CommunityApiClient(AccountClient account)
     public async Task<byte[]> DownloadTicketAttachmentAsync(long id,long attachmentId,CancellationToken ct=default)
     {
         using var response=await account.SendAuthorizedAsync(HttpMethod.Get,$"support/tickets/{id}/attachments/{attachmentId}",ct:ct);
-        return await response.Content.ReadAsByteArrayAsync(ct);
+        response.EnsureSuccessStatusCode();
+        const int maximumBytes=131072;
+        if(response.Content.Headers.ContentLength is long length&&length is <=0 or >maximumBytes)
+            throw new InvalidDataException("Размер вложения превышает допустимый предел.");
+        if(!response.Headers.TryGetValues("X-Content-SHA256",out var hashValues))
+            throw new InvalidDataException("Сервер не предоставил контрольную сумму вложения.");
+        var hashes=hashValues.ToArray();
+        var hashText=hashes.Length==1?hashes[0]:null;
+        byte[] expectedHash;
+        try
+        {
+            if(hashText is null||hashText.Length!=64)throw new FormatException();
+            expectedHash=Convert.FromHexString(hashText);
+        }
+        catch(FormatException ex){throw new InvalidDataException("Контрольная сумма вложения некорректна.",ex);}
+
+        await using var input=await response.Content.ReadAsStreamAsync(ct);
+        using var buffer=new MemoryStream((int)Math.Clamp(response.Content.Headers.ContentLength??0,0,maximumBytes));
+        var chunk=new byte[16*1024];
+        byte[]? content=null;
+        try
+        {
+            while(true)
+            {
+                var count=await input.ReadAsync(chunk,ct);
+                if(count==0)break;
+                if(buffer.Length+count>maximumBytes)
+                    throw new InvalidDataException("Размер вложения превышает допустимый предел.");
+                await buffer.WriteAsync(chunk.AsMemory(0,count),ct);
+            }
+            if(buffer.Length==0)throw new InvalidDataException("Сервер вернул пустое вложение.");
+            content=buffer.ToArray();
+            var actualHash=SHA256.HashData(content);
+            if(!CryptographicOperations.FixedTimeEquals(actualHash,expectedHash))
+                throw new InvalidDataException("Контрольная сумма вложения не совпадает.");
+            return content;
+        }
+        catch
+        {
+            if(content is not null)CryptographicOperations.ZeroMemory(content);
+            throw;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(chunk);
+            if(buffer.TryGetBuffer(out var segment))CryptographicOperations.ZeroMemory(segment.AsSpan());
+        }
     }
 
     public Task UpdateTicketAsync(long id, string status, string priority, Guid? assignee=null,bool clearAssignee=false,CancellationToken ct = default) =>

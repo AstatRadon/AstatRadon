@@ -1,5 +1,13 @@
 # QA 0.5.0 — Desktop, release packages, and public site — 2026-12-13
 
+## Support attachment integrity · 2026-12-14
+
+- Desktop support attachment downloads now read at most 128 KiB as a stream, require exactly one valid `X-Content-SHA256` response header, compare hashes in constant time, and reject empty, oversized, malformed, or altered content. Temporary stream and chunk buffers are cleared, and the caller clears the returned bytes after saving.
+- Release solution build passed with 0 warnings and 0 errors. Desktop Smoke and ServerChecks passed; `git diff --check` passed.
+- Refreshed matched packages: Desktop `artifacts/AstatRadon-0.5.0-win-x64-support-attachment-integrity-20261214.zip` — 149,575,073 bytes, SHA-256 `37dae146ff524cca87ec4c26381a2892b7a6b802370e793639597a28c7f6d58e`; Website `artifacts/candidates/AstatRadon-Website-0.5.0-support-attachment-integrity-20261214-candidate.zip` — 148,895,444 bytes, SHA-256 `1ce5853e71e4267faf57bc5e186d5e646a60ca9374b9515a0658e783da75ff6f`; Server preparation `artifacts/AstatRadon-Server-Release-0.5.0-support-attachment-integrity-20261214-preparation.zip` — 208,958,844 bytes, SHA-256 `5284010abe76ae8196fe39ae371513da84564b90c92346a24c3c6fd16a9eae9d`.
+- `Test-ReleaseBundle.ps1` passed: 821 Desktop entries, 37 packages, 40 Desktop notices/licenses, 12 exact Website chunks, 404 API files, 76 Website files, 8 server packages, 9 server notices/licenses, no PDB, and `secretsIncluded=false`. The API source was unchanged from its prior verified self-contained build.
+- Production preflight still passes all 19 routes, both health checks, and existing catalog/manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). Production Website/API/catalog remain unchanged; the refreshed archives are local pending the release gates. Screen use was not needed.
+
 ## Follow-up verification and matched package refresh · 2026-12-14
 
 - Commit `618ea0345c130ef1eae7997e8da7479b300f542b` passed GitHub Actions Quality run #440, including the Windows Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL integration.

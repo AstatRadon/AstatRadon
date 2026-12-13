@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Verified support attachments
+
+- Desktop now limits support attachment downloads to 128 KiB and checks the response SHA-256 before saving. Oversized, empty, or altered attachments are rejected; temporary content buffers are cleared after use.
+
 ## 0.5.0 — Bounded protected local files
 
 - Device Trust credentials, remembered sessions, and one-use login handoffs are now read with a strict 1 MiB ceiling before decryption. Oversized or invalid stored credentials are discarded; handoffs remain one-use and are removed after a failed read.

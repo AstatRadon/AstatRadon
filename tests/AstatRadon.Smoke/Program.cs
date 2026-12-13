@@ -705,6 +705,13 @@ Check(communityClientSource.Contains("RateSupportTicketAsync", StringComparison.
       mainWindowSource.Contains("Оценка поддержки", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RateSupportTicketAsync(ticket.Id, score)", StringComparison.Ordinal),
     "Desktop ticket owner can rate a completed support ticket and read its saved rating");
+Check(communityClientSource.Contains("const int maximumBytes=131072", StringComparison.Ordinal) &&
+      communityClientSource.Contains("ReadAsStreamAsync(ct)", StringComparison.Ordinal) &&
+      communityClientSource.Contains("X-Content-SHA256", StringComparison.Ordinal) &&
+      communityClientSource.Contains("CryptographicOperations.FixedTimeEquals(actualHash,expectedHash)", StringComparison.Ordinal) &&
+      communityClientSource.Contains("CryptographicOperations.ZeroMemory(content)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("finally{CryptographicOperations.ZeroMemory(content);}", StringComparison.Ordinal),
+    "Desktop support attachment downloads are size-bounded, hash-verified, and clear the content buffer after use");
 var forumWebsiteSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "forum", "forum.js"));
 Check(mainWindowSource.Contains("Параметры HTTPS · заголовки ответа", StringComparison.Ordinal) &&
