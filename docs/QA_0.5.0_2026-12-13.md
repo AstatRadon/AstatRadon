@@ -1,5 +1,12 @@
 # QA 0.5.0 — Desktop, release packages, and public site — 2026-12-13
 
+## VPS capacity update · 2026-12-13 15:13 UTC
+
+- Fingerprint-pinned, read-only SSH reports `MemTotal=1,894,020 kB`, `MemAvailable=1,356,280 kB` (~1.29 GiB), no swap, and 42,570,252,288 bytes available on `/` (~39.7 GiB). The 352 MiB RAM and 1 GiB disk deployment preflight thresholds are met.
+- API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=150,044,672` bytes. No production service, file, account, database, or release metadata changed.
+- `Test-PublicSiteRelease.ps1` passed all 19 routes and catalog/manifest parity. `/health` and `/api/health` were `ready`; the live catalog remains matched at 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- The earlier capacity gate is cleared, but the paired 0.5.0 candidate remains unpublished. TPM-backed runtime acceptance, independent MFA key recovery, spoken Narrator confirmation, and explicit final release acceptance remain outstanding. No deployment or restart was attempted.
+
 ## Full regression refresh · 2026-12-13 07:08 UTC
 
 - Read-only public preflight passed all 19 configured routes, both health endpoints (`ready`), the required security headers, and API/Website catalog parity: 149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.

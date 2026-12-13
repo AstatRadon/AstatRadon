@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## VPS capacity expanded · 2026-12-13 15:13 UTC
+
+- Fingerprint-pinned read-only SSH after the owner's capacity update reports `MemTotal=1,894,020 kB`, `MemAvailable=1,356,280 kB` (~1.29 GiB), no swap, and 42,570,252,288 bytes free on `/` (~39.7 GiB). The 352 MiB RAM and 1 GiB disk deployment preflight thresholds are now met.
+- API, Nginx, and PostgreSQL are active; API restart count is 0 and `MemoryCurrent=150,044,672` bytes. No production service or data changed.
+- The public 19-route preflight still passes; both health routes are `ready`, and API/Website release catalog parity remains exact (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- The capacity gate is cleared, but this is not release authorization: TPM runtime acceptance, independent MFA key recovery, spoken Narrator confirmation, and final release acceptance remain open. No candidate was deployed or published.
+
 ## Full verification refresh · 2026-12-13 07:08 UTC
 
 - Rechecked the public release preflight: all 19 routes returned HTTP 200, both health routes were `ready`, required security headers were present, and the API catalog matched the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
