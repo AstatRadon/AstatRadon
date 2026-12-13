@@ -46,7 +46,7 @@
 - VPS currently has 181,280 kB available (~177 MiB), no swap; API, Nginx, and PostgreSQL are active; API has 0 restarts and uses 198,553,600 bytes. Disk `/` has 2,270,441,472 bytes free. The 352 MiB rollout/restart guard is still not met.
 - The active Nginx security-header snippet remains at SHA-256 `2b1f3d733fcfc1c044bd2ebcd921c1ff3b31bda7e4aeb0f8695e41d2fa39f158`.
 
-## Fresh full-suite and guest navigation check · 2026-12-13 03:04 UTC
+## Fresh full-suite and guest navigation check · 2026-12-13
 
 - Release solution build passed with 0 warnings and 0 errors. ServerChecks and Desktop Smoke completed successfully. All 45 Website and Control Center regression scripts passed.
 - Public preflight passed all 19 route, health, and release-catalog checks. Both health endpoints reported `ready`; the live API catalog and Website manifest still match at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
