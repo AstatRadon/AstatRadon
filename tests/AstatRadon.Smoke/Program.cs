@@ -1081,6 +1081,12 @@ Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordina
       mainWindowSource.Contains("hits.Add(new(\"Раздел\"", StringComparison.Ordinal) &&
       communityEndpointsSource.Contains("channel=rd.GetString(11)", StringComparison.Ordinal),
     "Global search covers visible navigation and real authorized API/local sources without exposing hidden admin pages");
+Check(mainWindowSource.Contains("PlaceholderText = \"Поиск в Nexus (2–100 символов)\", MaxLength = 100", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PlaceholderText=\"Поиск по темам (до 100 символов)\",MaxLength=100", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("query.Length is > 0 and < 2", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("query.Length > 100", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("q.Trim().Length is <2 or >100", StringComparison.Ordinal),
+    "Desktop Forum and Nexus search limits match API validation");
 Check(accountClientSource.Contains("LoginHistoryAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("MarkLoginHistoryReadAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RefreshLoginNotificationsAsync", StringComparison.Ordinal) &&

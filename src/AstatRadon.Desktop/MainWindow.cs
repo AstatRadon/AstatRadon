@@ -2044,7 +2044,7 @@ public sealed class MainWindow : Window
         var roleBox = new ComboBox { Width = 180, PlaceholderText = "Фильтр ролей" };
         foreach (var r in new[] { ("Все", "all"), ("Владелец", "Owner"), ("Администратор", "Admin"), ("Модератор", "Moderator"), ("Администратор и модератор", "AdminModerator"), ("Администрация", "AdminGroup"), ("Аналитик", "Analyst"), ("Участник", "Member") }) roleBox.Items.Add(new ComboBoxItem { Content = r.Item1, Tag = r.Item2 });
         roleBox.SelectedIndex = 0; roleBox.SelectionChanged += (_, _) => _ = Run(async () => { roleFilter = (roleBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); await LoadMessages(false); });
-        var search = new TextBox { Width = 240, PlaceholderText = "Поиск в Nexus" };
+        var search = new TextBox { Width = 240, PlaceholderText = "Поиск в Nexus (2–100 символов)", MaxLength = 100 };
         var find = Button("Поиск", async () => await SearchMessages(search.Text));
         var reload = Button("Обновить", async () => { nexusSearchActive = false; nexusSearchQuery = ""; await LoadMessages(false); });
         bar.Children.Add(channelBox); bar.Children.Add(roleBox); bar.Children.Add(search); bar.Children.Add(find); bar.Children.Add(reload); body.Children.Add(bar);
@@ -2098,7 +2098,7 @@ public sealed class MainWindow : Window
     private async Task BuildForumAsync()
     {
         Card("ASTAT Forum", "Общие темы, ответы, поиск и подписки связаны с той же учётной записью и PostgreSQL, что и сайт.");
-        var query=new TextBox{Width=260,PlaceholderText="Поиск по темам",Text=pendingForumSearch??""};pendingForumSearch=null;var category=new ComboBox{Width=190,PlaceholderText="Все категории"};var results=new StackPanel{Spacing=8};
+        var query=new TextBox{Width=260,PlaceholderText="Поиск по темам (до 100 символов)",MaxLength=100,Text=pendingForumSearch??""};pendingForumSearch=null;var category=new ComboBox{Width=190,PlaceholderText="Все категории"};var results=new StackPanel{Spacing=8};
         category.Items.Add(new ComboBoxItem { Content = "Все категории", Tag = "" });
         foreach(var value in new[]{"General","OSINT Research","Red Team","Blue Team","Digital Forensics","Programming","Tool Requests","Bug Reports","Showcase"})category.Items.Add(new ComboBoxItem { Content = CommunityDisplayText.ForumCategory(value), Tag = value });category.SelectedIndex=0;
         var toolbar=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};toolbar.Children.Add(query);toolbar.Children.Add(category);toolbar.Children.Add(Button("Обновить",async()=>await LoadTopics()));toolbar.Children.Add(Button("Новая тема",async()=>await CreateTopic()));body.Children.Add(toolbar);body.Children.Add(results);
@@ -2220,7 +2220,10 @@ public sealed class MainWindow : Window
     private StackPanel? FindMessagesPanel() => body.Children.OfType<StackPanel>().FirstOrDefault(s => s.Margin.Top == 14);
     private async Task SearchMessages(string query)
     {
-        if (string.IsNullOrWhiteSpace(query)) { nexusSearchActive = false; nexusSearchQuery = ""; await LoadMessages(false); return; }
+        query = query.Trim();
+        if (query.Length is > 0 and < 2) { status.Text = "Поиск Nexus требует от 2 до 100 символов."; return; }
+        if (query.Length > 100) { status.Text = "Поиск Nexus ограничен 100 символами."; return; }
+        if (query.Length == 0) { nexusSearchActive = false; nexusSearchQuery = ""; await LoadMessages(false); return; }
         try { var results = await api.SearchMessagesAsync(query, channel, roleFilter); nexusSearchActive = true; nexusSearchQuery = query; messageList.Clear(); messageList.AddRange(results.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)); RenderMessages(); status.Text = $"Результаты поиска: {results.Count} · автообновление приостановлено"; }
         catch (Exception ex) { status.Text = Safe(ex.Message); }
     }
