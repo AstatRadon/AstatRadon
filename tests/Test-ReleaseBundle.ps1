@@ -92,9 +92,19 @@ try {
         }
     }
 
+    foreach ($asset in @('workspace/direct-messages.js', 'workspace/direct-messages.css')) {
+        $siteAsset = Get-ZipEntryBytes $website $asset
+        $apiAsset = Get-ZipEntryBytes $server "api/wwwroot/$asset"
+        $siteAssetHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($siteAsset))
+        $apiAssetHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($apiAsset))
+        if ($siteAssetHash -ne $apiAssetHash) {
+            throw "API static Workspace asset differs from the Website candidate: $asset"
+        }
+    }
+
     Write-Output "PASS Desktop: $($desktopEntries.Count) entries; $($licenseIndex.Count) NuGet packages; $($licenseFiles.Count) included license/notice files; no PDB."
     Write-Output "PASS Website: 12 chunks, $downloadBytes bytes, SHA-256 $downloadHash; neutral public filename."
-    Write-Output "PASS Server prep: $($serverManifest.apiFiles.Count) API, $($serverManifest.siteFiles.Count) Website, and $($serverLicenseIndex.Count) NuGet packages with $($serverManifest.thirdPartyFiles.Count) license/notice files match manifest; secretsIncluded=false; no PDB."
+    Write-Output "PASS Server prep: $($serverManifest.apiFiles.Count) API files match the Website direct-message assets; $($serverManifest.siteFiles.Count) Website, and $($serverLicenseIndex.Count) NuGet packages with $($serverManifest.thirdPartyFiles.Count) license/notice files match manifest; secretsIncluded=false; no PDB."
 } finally {
     $desktop.Dispose()
     $website.Dispose()

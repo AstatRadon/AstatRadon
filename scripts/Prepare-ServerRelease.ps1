@@ -35,6 +35,15 @@ foreach($relativePath in @('control/control.js','control/index.html','workspace/
     New-Item -ItemType Directory -Path (Split-Path $destinationPath) -Force | Out-Null
     Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
 }
+# Keep the API's actual static-file root aligned with the canonical Workspace
+# private-message assets. These files are loaded by the served Workspace HTML.
+foreach($relativePath in @('workspace/direct-messages.js','workspace/direct-messages.css')){
+    $sourcePath=Join-Path $siteSource $relativePath
+    $destinationPath=Join-Path $apiDestination "wwwroot/$relativePath"
+    if(!(Test-Path -LiteralPath $sourcePath -PathType Leaf)){throw "Canonical website asset is missing: $sourcePath"}
+    New-Item -ItemType Directory -Path (Split-Path $destinationPath) -Force | Out-Null
+    Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
+}
 & (Join-Path $PSScriptRoot 'Collect-ThirdPartyNotices.ps1') `
     -AssetsFile (Join-Path $root 'src/AstatRadon.Server/obj/project.assets.json') `
     -OutputDirectory $stage `
