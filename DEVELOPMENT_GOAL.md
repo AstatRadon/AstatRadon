@@ -1,11 +1,16 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Static Website publication · 2026-12-13
+
+- Published the Roadmap legacy-category display safeguard as a static-only update at `/srv/astatradon/releases/site-20261213-roadmap-category-fallback-r1/root`. `/srv/astatradon/current` now points there; rollback link `/srv/astatradon/current.rollback-roadmap-category-fallback-20261213r1` targets `/srv/astatradon/releases/site-20261212-support-file-only-r1/root`.
+- Root-only backup: `/srv/astatradon/backups/site-roadmap-category-fallback-20261213r1`; all 11 prior files passed the backup `SHA256SUMS` check. Only Homepage/Roadmap/Control Center/localization assets and compressed Control Center copies were updated. No API binary/process, database, account data, release catalog, or Nginx configuration was changed; no service was restarted.
+- `nginx -t` passed before and after the switch. Post-publication `Test-PublicSiteRelease.ps1` passed all 19 route, health, security, and API/Website release catalog parity checks. Browser review confirmed the existing stored `Tipes` Roadmap value now displays as «Неизвестная категория» on Roadmap and the homepage preview; the source record remains unchanged.
+- GitHub Actions Quality runs #396 (`9aabfa2`) and #397 (`82e4b73`) passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- API deployment/restart remains gated: available VPS memory is below the 352 MiB guard. API, Nginx, and PostgreSQL remained active.
+
 ## Candidate UI and CI verification · 2026-12-13
 
-- Opened the matched `roadmap-category-fallback-20261213r1` Desktop candidate on the 24-inch secondary display. The Gateway loaded, guest access opened the main application, and the localized navigation, Arsenal catalog, session gate, and footer rendered. No account credentials or changes were submitted. The focused Roadmap interaction was not completed in this pass because the desktop automation could not bind the off-screen navigation control; existing Smoke tests cover Roadmap fallback behavior.
-- GitHub Actions Quality run #396 passed the Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for `9aabfa2`.
-- No production website, API, database, release catalog, or VPS files changed. Publishing remains blocked by the documented VPS memory guard.
-
+- Opened matched Desktop candidate `roadmap-category-fallback-20261213r1` on the 24-inch secondary display. Gateway and guest transition succeeded; localized navigation, Arsenal catalog, session gate, and footer rendered. No credentials or data were submitted. Desktop Roadmap interaction was inconclusive because the automation could not bind its off-screen control; Smoke regression covers the fallback.
 ## Roadmap category contract and legacy display · 2026-12-13
 
 - Added one nine-value category catalog shared by API validation, the Owner Control Center form, and Russian Desktop labels. API writes now reject new unsupported values; legacy stored values remain unchanged and visible in the Owner editor.
@@ -14,7 +19,7 @@
 - GitHub Actions Quality run #395 passed the Windows Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for `8cc7739`. Built matched Desktop, Website, and Linux server-preparation candidates and passed `Test-ReleaseBundle.ps1`; checksums are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`.
 - Release solution build passed with 0 warnings and 0 errors; ServerChecks passed (59 checks), Desktop Smoke passed (143 checks), and all 45 Website/Control Center regressions passed. The UI was visually opened in a local static preview; it rendered correctly, while its Roadmap API request returned expected 404 because that preview does not proxy the API.
 - Commits pushed to `codex/astatradon-investigations-layout-20261204`: `218a7b0`, `59e4c4f`, `d001cb1`, and `a9bafb7`. GitHub Actions Quality run #393 passed for checkpoint commit `bc2f8a7`, including the category validation, unknown-label fallback, cache-key updates, and checkpoint documentation.
-- Public production item with an unsupported category was left unchanged. Website/API deployment remains gated because VPS available memory is below 352 MiB. Continue with the remaining specification and retest after the next changes.
+- The public Roadmap item with unsupported category remains unchanged in storage. The Website display safeguard has since been published as a static-only update (see the publication entry above); API deployment remains gated because VPS available memory is below 352 MiB.
 
 ## RDAP IPv4 special-purpose address filter · 2026-12-13
 

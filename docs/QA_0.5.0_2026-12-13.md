@@ -111,3 +111,11 @@
 - The UI automation could not bind the Roadmap navigation item because it was outside the captured control bounds. Roadmap fallback remains covered by the local Desktop Smoke regression.
 - GitHub Actions Quality run #396 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions for `9aabfa2`.
 - No production site/API/VPS/database/release metadata was changed; the VPS memory deployment guard remains in effect.
+
+## Static Roadmap fallback publication · 2026-12-13
+
+- Published Website-only release `/srv/astatradon/releases/site-20261213-roadmap-category-fallback-r1/root`; current root points to it. Rollback: `/srv/astatradon/current.rollback-roadmap-category-fallback-20261213r1` → `/srv/astatradon/releases/site-20261212-support-file-only-r1/root`.
+- Verified root-only snapshot `/srv/astatradon/backups/site-roadmap-category-fallback-20261213r1`; 11-file backup SHA256 manifest passed. Nginx syntax passed before and after atomic switch; no service restart.
+- Public browser check: unchanged unsupported legacy value `Tipes` renders as «Неизвестная категория» on both Roadmap and homepage preview. `Test-PublicSiteRelease.ps1` passed all 19 route/health/security/catalog parity checks; public API/site release manifest remains 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- API binary/process, PostgreSQL/database, account data and release catalog were untouched; API, Nginx and PostgreSQL remained active. Available VPS memory remained below the 352 MiB guard, so no API rollout/restart was attempted.
+- GitHub Quality runs #396 for source commit `9aabfa2` and #397 for documentation commit `82e4b73` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
