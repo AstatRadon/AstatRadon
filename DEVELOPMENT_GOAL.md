@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Full verification refresh · 2026-12-13 07:08 UTC
+
+- Rechecked the public release preflight: all 19 routes returned HTTP 200, both health routes were `ready`, required security headers were present, and the API catalog matched the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- All 37 Website regressions, 8 Control Center regressions, ServerChecks, Desktop Smoke, Startup Manifest, Third-Party Notices, and matched release-bundle validation passed. The full eight-project Release build completed with 0 warnings and 0 errors; NuGet reported no vulnerable packages in the current configured source.
+- Visually rechecked the public homepage and status page. No broken homepage images were found. A browser viewport override did not take effect, so live narrow-viewport rendering remains unverified; the mobile-layout regression passed.
+- No Website source changed in this verification pass; no separate static-site publication was needed. Production API, database, accounts, and release catalog were not changed. Remaining external acceptance and VPS capacity gates stay open.
+
 ## Packaged Gateway UI verified · 2026-12-13 06:45 UTC
 
 - Opened the matched `20261213-notes-ru-r1` packaged Desktop on both 1920×1080 displays. The empty login page fit each work area. On the secondary display, Login, Registration, and Recovery modes exposed their expected fields and controls; no credentials were entered and no forms were submitted.

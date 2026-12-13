@@ -1,5 +1,14 @@
 # QA 0.5.0 — Desktop, release packages, and public site — 2026-12-13
 
+## Full regression refresh · 2026-12-13 07:08 UTC
+
+- Read-only public preflight passed all 19 configured routes, both health endpoints (`ready`), the required security headers, and API/Website catalog parity: 149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- All 37 `tests/Website` scripts and all 8 Control Center scripts passed. `AstatRadon.ServerChecks` and `AstatRadon.Smoke` completed with exit code 0.
+- The matched release verifier passed: 821 Desktop entries, 37 NuGet packages, 40 Desktop license/notice files, no PDB; 12 Website chunks reconstruct the Desktop archive exactly; server prep matches 398 API files and 74 Website files, contains 8 NuGet packages and 9 license/notice files, and declares `secretsIncluded=false` with no PDB.
+- Startup-manifest and third-party notice checks passed. The eight-project Release solution build completed with 0 warnings and 0 errors. `dotnet list package --vulnerable --include-transitive --no-restore` reported no vulnerable packages for any project in the configured NuGet source.
+- Public homepage and status were visually reviewed. The homepage had no broken images; the history page correctly labels unsaved days as unknown. The browser's viewport override did not change its 1105 px viewport, so a live narrow-viewport visual check was not completed; the static mobile-layout regression passed as part of the 37 Website tests.
+- No source website change, production API/database/account change, or release-catalog switch occurred. No deployment was needed for this verification-only update. The documented publication and owner-acceptance gates remain open.
+
 ## Interactive Desktop checks
 
 - Confirmed both displays are active at 1920×1080. Moved the fresh Desktop test window to DISPLAY2 and verified its monitor placement through Windows; the ASTAT Gateway login screen rendered fully without clipping. The window initially occupied the whole display (1920×1080), extending 40 pixels below the work area, and keyboard snap/restore did not change it.
