@@ -1,3 +1,8 @@
+## Release integrity and CI refresh · 2026-12-13 20:04 UTC
+
+- Streamed the published Beta 0.5.0 package from the live public HTTPS chunk endpoints without saving an archive. The reconstructed byte stream is 149,011,451 bytes and hashes to SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`, exactly matching both the public Website manifest and API release catalog. This verifies the actual published bytes; no production files were changed.
+- GitHub Quality run `49156959146` for commit `c3ca1039e4492451d304ee31a3237e8a97ce822b` completed successfully, including Release build, server security, Desktop smoke, and Website/Control Center regression checks.
+- The 0.5.0 release remains gated on TPM-backed runtime acceptance, independent recovery of the production MFA encryption key, spoken Narrator confirmation, and final owner acceptance.
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
 ## VPS capacity expanded · 2026-12-13 15:13 UTC
