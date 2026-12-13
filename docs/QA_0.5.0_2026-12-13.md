@@ -212,3 +212,13 @@
 - Release solution build succeeded with 0 warnings/errors in an isolated output directory because an already-open Desktop process held the shared build output files. ServerChecks and Desktop Smoke passed; all 45 website regressions (37 `tests/Website` and 8 website-source scripts) passed; StartupManifest, ThirdPartyNotices, `git diff --check`, and the 0.5.0 `Test-ReleaseBundle.ps1` passed.
 - Fresh public preflight passed all 19 route, health, security-header, and API/Website catalog-parity checks. Public release metadata remains the previous matched package; no production website, API, release catalog, or database content was changed.
 - GitHub Quality run #408 passed for commit `f22dbbf2bedfcc6b90e050213ff94c54cb4b5fb7`. Outstanding gates remain: VPS RAM before API restart/deployment, TPM-capable device validation, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance.
+
+## Matched 0.5.0 search-bounds candidate · 2026-12-13
+
+Built from source commit `a8bcc5d604dc1fdb4472fadb085d740f2ad166ad` after Desktop and Website search limits were aligned. GitHub Quality run #423 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+
+- Desktop portable Windows x64: `artifacts/candidates/AstatRadon-0.5.0-searchbounds-20261213r1-win-x64.zip`; 149,565,523 bytes; SHA-256 `1d53478948512aa1b1b4e9dd260ba6db37e90af5d35619f33156782da56c86a3`.
+- Website candidate: `artifacts/candidates/searchbounds-20261213r1/AstatRadon-Website-0.5.0-searchbounds-20261213r1-candidate.zip`; 148,881,043 bytes; SHA-256 `167273041e1bb9a6c3e87e483dcef6b4f4220d061f4475efbbec4e0752df268b`.
+- Linux API preparation: `artifacts/AstatRadon-Server-Release-0.5.0-searchbounds-20261213r1-preparation.zip`; 208,977,862 bytes; SHA-256 `4ea48a3198a0db9dd51b4dc2d45fc70bdcffc40522d3a5318fa561deea618149`.
+- `Test-ReleaseBundle.ps1` passed: 821 Desktop entries; 12 chunks reconstruct the exact Desktop archive; 413 API and 74 Website files match the release manifest; 9 API NuGet packages and 11 license/notice files are included; no PDBs or secrets are included.
+- These are local preparation artifacts only. The public release catalog and API were not switched. TPM runtime acceptance, independent MFA key recovery, spoken Narrator confirmation, and final release acceptance remain open.
