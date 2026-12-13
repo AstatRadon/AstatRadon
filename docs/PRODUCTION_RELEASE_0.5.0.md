@@ -1417,3 +1417,15 @@ The API release remains gated: VPS available RAM is still below the 352 MiB rest
 `Test-ReleaseBundle.ps1` passed for the matched 0.5.0 Desktop, Website, and server-preparation archives: 821 Desktop entries, 37 NuGet packages, 40 Desktop license/notice files, 12 exact Website chunks, 70 API files, 74 Website files, and 8 server packages with 9 license/notice files. The archives contain no PDBs or server secrets.
 
 Fresh fingerprint-pinned VPS sample: `MemAvailable=181,280 kB` (~177 MiB), no swap, API memory `198,553,600` bytes, API `NRestarts=0`, and all three services (API, Nginx, PostgreSQL) active. Root disk has 2,270,441,472 bytes free. This remains below the 352 MiB API restart/deployment guard. The live Nginx header snippet hash remains `2b1f3d733fcfc1c044bd2ebcd921c1ff3b31bda7e4aeb0f8695e41d2fa39f158`.
+
+## API throttling correction · 2026-12-13
+
+The general API rate limit now runs after static-file handling so Website HTML, CSS, and JavaScript do not consume dynamic API quota. Its default is 120 requests per minute; authentication routes retain their stricter configured limit. General API throttling responses now include `Retry-After: 60`. Local ServerChecks reproduce the former failure mode with a two-request API limit: three CSS requests remain successful, then two API requests pass and the third receives 429 with the retry header.
+
+Prepared and cross-verified local candidates:
+
+- Desktop: `artifacts/AstatRadon-0.5.0-window-restore-20261213-win-x64.zip`, 149,564,516 bytes, SHA-256 `048038afc56f4297de3f3a650f1b3bedf0f452c75c4fe11d441851a9f0ab623f`.
+- Website: `artifacts/candidates/AstatRadon-Website-0.5.0-rate-limit-20261213-candidate.zip`, 148,878,986 bytes, SHA-256 `3DE06B11C39B226C1DC00AA3C1CE48B313012EDF908AA6781CAAA7CE95AA5D6A`.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-api-throttle-20261213-preparation.zip`, 158,996,341 bytes, SHA-256 `34C1CB9D55EBCB62925097BB111669AF3D611744B1764E4CE90E76AE11D8D657`; Linux API DLL SHA-256 `C136D7AF1B16492EADAE8DC8BA9887A05BC22E399B716ED42D1DD3FDD3F0775E`.
+
+The bundle verifier confirmed 821 Desktop entries, 37 Desktop NuGet packages, 12 Website chunks reconstructing the exact Desktop archive, and 70 API files plus 74 Website files in the server preparation, with complete notices and no secrets/PDBs. Candidates remain local. The public Website source/release catalog were not changed; API deployment/restart remains prohibited until VPS available RAM exceeds the 352 MiB guard and the remaining acceptance gates close.
