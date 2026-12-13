@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   community-postgres-integration:
-    name: Closed channel PostgreSQL integration
+    name: PostgreSQL community authorization integration
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -56,7 +56,7 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -keyout "$RUNNER_TEMP/astat-test.key" -out "$RUNNER_TEMP/astat-test.crt" -days 1 -subj '/CN=127.0.0.1'
           openssl pkcs12 -export -out "$RUNNER_TEMP/astat-test.pfx" -inkey "$RUNNER_TEMP/astat-test.key" -in "$RUNNER_TEMP/astat-test.crt" -passout pass:astat-test-only
 
-      - name: Verify closed-channel authorization against PostgreSQL
+      - name: Verify direct messages and closed-channel authorization against PostgreSQL
         shell: pwsh
         env:
           ASTAT_INTEGRATION_TEST: '1'

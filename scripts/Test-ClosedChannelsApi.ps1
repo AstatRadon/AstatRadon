@@ -46,7 +46,7 @@ function Invoke-Api([string]$Token, [string]$Method, [string]$Path, $Body = $nul
     if ($null -ne $Body) { $request.Content = [System.Net.Http.StringContent]::new(($Body | ConvertTo-Json -Depth 10 -Compress), [Text.Encoding]::UTF8, 'application/json') }
     try {
         $response = $script:http.SendAsync($request).GetAwaiter().GetResult()
-        try { return [pscustomobject]@{ StatusCode = [int]$response.StatusCode; Content = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() } }
+        try { return [pscustomobject]@{ StatusCode = [int]$response.StatusCode; Content = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult(); CacheControl = $response.Headers.CacheControl?.ToString() } }
         finally { $response.Dispose() }
     } finally { $request.Dispose() }
 }
@@ -80,6 +80,38 @@ try {
         Start-Sleep -Milliseconds 500
     }
     if (-not $ready) { throw "Test API failed to become ready. See $apiError" }
+
+    Assert-Status (Invoke-Api '' 'GET' 'community/dialogs') 401 'Unauthenticated direct-dialog list denied'
+    Assert-Status (Invoke-Api $ownerToken 'POST' 'community/dialogs' @{ recipientAstatId = $ownerPublicId }) 400 'Self-dialog creation denied'
+    Assert-Status (Invoke-Api $ownerToken 'POST' 'community/dialogs' @{ recipientAstatId = 9999999999999999 }) 404 'Unknown direct-dialog recipient hidden'
+    $dialog = Invoke-Api $ownerToken 'POST' 'community/dialogs' @{ recipientAstatId = $memberPublicId }
+    Assert-Status $dialog 200 'Participant creates direct dialog'
+    $dialogId = [long](($dialog.Content | ConvertFrom-Json).id)
+    $duplicateDialog = Invoke-Api $memberToken 'POST' 'community/dialogs' @{ recipientAstatId = $ownerPublicId }
+    Assert-Status $duplicateDialog 200 'Reverse participant reuses direct dialog'
+    if ([long](($duplicateDialog.Content | ConvertFrom-Json).id) -ne $dialogId) { throw 'Duplicate direct-dialog creation returned a second dialog.' }
+    $outsiderDialogHistory = Invoke-Api $outsiderToken 'GET' "community/dialogs/$dialogId/messages"
+    Assert-Status $outsiderDialogHistory 404 'Non-participant direct-dialog history hidden'
+    $emptyDirectMessage = Invoke-Api $ownerToken 'POST' "community/dialogs/$dialogId/messages" @{ body = '   ' }
+    Assert-Status $emptyDirectMessage 400 'Empty direct message rejected'
+    $oversizedDirectMessage = Invoke-Api $ownerToken 'POST' "community/dialogs/$dialogId/messages" @{ body = ('x' * 4001) }
+    Assert-Status $oversizedDirectMessage 400 'Oversized direct message rejected'
+    $directBody = "private fixture $suffix"
+    $directMessage = Invoke-Api $ownerToken 'POST' "community/dialogs/$dialogId/messages" @{ body = $directBody }
+    Assert-Status $directMessage 201 'Participant sends direct message'
+    $directHistory = Invoke-Api $memberToken 'GET' "community/dialogs/$dialogId/messages"
+    Assert-Status $directHistory 200 'Other participant reads direct history'
+    if ($directHistory.CacheControl -ne 'no-store' -or @((($directHistory.Content | ConvertFrom-Json) | Where-Object { $_.body -eq $directBody -and -not $_.own })).Count -ne 1) { throw 'Direct-message history was cached or did not return the private message to its recipient.' }
+    $ownerDialogs = Invoke-Api $ownerToken 'GET' 'community/dialogs'
+    if ($ownerDialogs.CacheControl -ne 'no-store' -or @((($ownerDialogs.Content | ConvertFrom-Json) | Where-Object { $_.id -eq $dialogId -and $_.lastMessage -eq $directBody })).Count -ne 1) { throw 'Direct-dialog list was cached or omitted its latest message.' }
+    Assert-Status (Invoke-Api $ownerToken 'POST' "community/blocks/$memberPublicId") 204 'Participant blocks peer'
+    $blockedDialogs = Invoke-Api $ownerToken 'GET' 'community/dialogs'
+    if (@((($blockedDialogs.Content | ConvertFrom-Json) | Where-Object id -eq $dialogId)).Count -ne 0) { throw 'A blocked peer remained visible in direct dialogs.' }
+    Assert-Status (Invoke-Api $ownerToken 'GET' "community/dialogs/$dialogId/messages") 404 'Blocked direct history hidden'
+    Assert-Status (Invoke-Api $memberToken 'POST' "community/dialogs/$dialogId/messages" @{ body = 'blocked probe' }) 404 'Peer cannot message while blocked'
+    Assert-Status (Invoke-Api $ownerToken 'DELETE' "community/blocks/$memberPublicId") 204 'Participant removes peer block'
+    Assert-Status (Invoke-Api $memberToken 'POST' "community/dialogs/$dialogId/messages" @{ body = 'unblocked probe' }) 201 'Direct messaging resumes after unblock'
+    Write-Output 'PASS direct-message participant access, idempotency, privacy, bounds, and reciprocal blocking'
 
     $memberChannels = Invoke-Api $memberToken 'GET' 'community/channels'
     Assert-Status $memberChannels 200 'Member channel catalog before closure'

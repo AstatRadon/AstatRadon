@@ -1,5 +1,10 @@
 # QA 0.5.0 — Desktop, release packages, and public site — 2026-12-13
 
+## Direct message PostgreSQL coverage · 2026-12-14
+
+- Expanded the loopback-only CI database scenario to verify direct-dialog idempotency, participant-only history, empty/oversized message rejection, `no-store` responses, peer blocking, and access restoration after unblocking. It runs alongside the closed-channel authorization checks against disposable PostgreSQL fixtures.
+- PowerShell syntax parsing and `git diff --check` passed locally. The updated GitHub Actions run will provide the end-to-end PostgreSQL result.
+
 ## Support attachment integrity · 2026-12-14
 
 - Desktop support attachment downloads now read at most 128 KiB as a stream, require exactly one valid `X-Content-SHA256` response header, compare hashes in constant time, and reject empty, oversized, malformed, or altered content. Temporary stream and chunk buffers are cleared, and the caller clears the returned bytes after saving.
