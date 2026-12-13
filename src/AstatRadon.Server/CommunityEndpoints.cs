@@ -555,6 +555,9 @@ internal static class CommunityEndpoints
             var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);
             if(!await CanRead(db,channel,actor.Value.Id,actorRole,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             if(request.Body is null || request.Body.Trim().Length is <1 or >4000 || request.Body.Any(c=>char.IsControl(c)&&c is not '\n' and not '\r' and not '\t')) return Results.BadRequest();
+            var actorRank=await RoleHierarchy.RankAsync(db,actorRole,ct);
+            if(await IsProfessionalStatusAsync(db,actor.Value.Id,"Analyst",ct))actorRank=Math.Max(actorRank,300);
+            var readableChannelRoles=Roles.Where(r=>ChannelRoleRank(r)<=actorRank).ToArray();
             await using (var mute=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.moderation_state WHERE account=$1 AND muted_until>now())"))
             { mute.Parameters.AddWithValue(actor.Value.Id); if((bool)(await mute.ExecuteScalarAsync(ct)??false))return Results.StatusCode(423); }
             await using var connection=await db.OpenConnectionAsync(ct);
@@ -562,7 +565,11 @@ internal static class CommunityEndpoints
             string mode; string[] allowed;
             await using(var access=new NpgsqlCommand("SELECT post_mode,allowed_roles FROM astatradon.chat_channels WHERE slug=$1 FOR UPDATE",connection,transaction))
             { access.Parameters.AddWithValue(channel); await using var rd=await access.ExecuteReaderAsync(ct); if(!await rd.ReadAsync(ct))return Results.NotFound(); mode=rd.GetString(0);allowed=rd.GetFieldValue<string[]>(1); }
-            var actorRank=await RoleHierarchy.RankAsync(db,actorRole,ct);
+            // Serialize message creation with channel closure and membership revocation. The
+            // first authorization check above is only a fast rejection; this check uses the
+            // same transaction after locking the channel row, so it sees committed changes.
+            if(!await CanRead(connection,transaction,channel,actor.Value.Id,readableChannelRoles,ct))
+            { await transaction.RollbackAsync(ct); return Results.StatusCode(StatusCodes.Status403Forbidden); }
             var canPost=actorRole=="Owner" || mode switch { "Everyone"=>actorRank>=ChannelRoleRank("Member"),
                 "Admin"=>await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageCommunitySettings,ct),
                 "Moderator"=>await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct),
@@ -580,17 +587,34 @@ internal static class CommunityEndpoints
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(request.Body is null||request.Body.Trim().Length is <1 or >4000)return Results.BadRequest();
-            await using var cmd=db.CreateCommand("UPDATE astatradon.chat_messages SET body=$1,edited_at=now() WHERE id=$2 AND author=$3 AND deleted_at IS NULL RETURNING channel");
-            cmd.Parameters.AddWithValue(request.Body.Trim());cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);
-            var channel=(string?)await cmd.ExecuteScalarAsync(ct);if(channel is null)return Results.StatusCode(StatusCodes.Status403Forbidden);app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);return Results.NoContent();
+            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
+            var readableRoles=Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            string? channel;
+            await using(var lookup=new NpgsqlCommand("SELECT channel FROM astatradon.chat_messages WHERE id=$1 AND author=$2 AND deleted_at IS NULL",connection,tx))
+            {lookup.Parameters.AddWithValue(id);lookup.Parameters.AddWithValue(actor.Value.Id);channel=(string?)await lookup.ExecuteScalarAsync(ct);}
+            if(channel is null){await tx.RollbackAsync(ct);return Results.StatusCode(StatusCodes.Status403Forbidden);}
+            await using(var channelLock=new NpgsqlCommand("SELECT slug FROM astatradon.chat_channels WHERE slug=$1 FOR UPDATE",connection,tx))
+            {channelLock.Parameters.AddWithValue(channel);if(await channelLock.ExecuteScalarAsync(ct) is null){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            if(!await CanRead(connection,tx,channel,actor.Value.Id,readableRoles,ct)){await tx.RollbackAsync(ct);return Results.StatusCode(StatusCodes.Status403Forbidden);}
+            await using(var update=new NpgsqlCommand("UPDATE astatradon.chat_messages SET body=$1,edited_at=now() WHERE id=$2 AND author=$3 AND channel=$4 AND deleted_at IS NULL",connection,tx))
+            {update.Parameters.AddWithValue(request.Body.Trim());update.Parameters.AddWithValue(id);update.Parameters.AddWithValue(actor.Value.Id);update.Parameters.AddWithValue(channel);if(await update.ExecuteNonQueryAsync(ct)!=1){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            await tx.CommitAsync(ct);app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);return Results.NoContent();
         });
         app.MapDelete("/community/messages/{id:long}", async (HttpContext ctx,long id,string? reason,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
+            var readableRoles=Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray();
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
             Guid author;string channel;
-            await using(var read=new NpgsqlCommand("SELECT author,channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",connection,tx))
-            {read.Parameters.AddWithValue(id);await using var rd=await read.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();author=rd.GetGuid(0);channel=rd.GetString(1);}
+            await using(var lookup=new NpgsqlCommand("SELECT author,channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL",connection,tx))
+            {lookup.Parameters.AddWithValue(id);await using var rd=await lookup.ExecuteReaderAsync(ct);if(!await rd.ReadAsync(ct))return Results.NotFound();author=rd.GetGuid(0);channel=rd.GetString(1);}
+            await using(var channelLock=new NpgsqlCommand("SELECT slug FROM astatradon.chat_channels WHERE slug=$1 FOR UPDATE",connection,tx))
+            {channelLock.Parameters.AddWithValue(channel);if(await channelLock.ExecuteScalarAsync(ct) is null){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            if(!await CanRead(connection,tx,channel,actor.Value.Id,readableRoles,ct)){await tx.RollbackAsync(ct);return Results.StatusCode(StatusCodes.Status403Forbidden);}
+            await using(var lockMessage=new NpgsqlCommand("SELECT author FROM astatradon.chat_messages WHERE id=$1 AND channel=$2 AND deleted_at IS NULL FOR UPDATE",connection,tx))
+            {lockMessage.Parameters.AddWithValue(id);lockMessage.Parameters.AddWithValue(channel);if(await lockMessage.ExecuteScalarAsync(ct) is not Guid lockedAuthor){await tx.RollbackAsync(ct);return Results.NotFound();}author=lockedAuthor;}
             if(author!=actor.Value.Id&&!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             await using(var del=new NpgsqlCommand("UPDATE astatradon.chat_messages SET deleted_at=now(),body='[удалено]' WHERE id=$1",connection,tx)){del.Parameters.AddWithValue(id);await del.ExecuteNonQueryAsync(ct);}
             if(author!=actor.Value.Id){await using var audit=new NpgsqlCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,$2,'chat_message_deleted',$3)",connection,tx);audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue(author);audit.Parameters.AddWithValue(Reason(reason));await audit.ExecuteNonQueryAsync(ct);}
@@ -599,21 +623,32 @@ internal static class CommunityEndpoints
         app.MapPost("/community/messages/{id:long}/pin", async(HttpContext ctx,long id,PinRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
-            await using var cmd=db.CreateCommand("UPDATE astatradon.chat_messages SET pinned=$1 WHERE id=$2 AND deleted_at IS NULL RETURNING channel");cmd.Parameters.AddWithValue(request.Pinned);cmd.Parameters.AddWithValue(id);
-            var channel=(string?)await cmd.ExecuteScalarAsync(ct);if(channel is null)return Results.NotFound();app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);return Results.NoContent();
+            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);var readableRoles=Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);string? channel;
+            await using(var lookup=new NpgsqlCommand("SELECT channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL",connection,tx)){lookup.Parameters.AddWithValue(id);channel=(string?)await lookup.ExecuteScalarAsync(ct);}
+            if(channel is null){await tx.RollbackAsync(ct);return Results.NotFound();}
+            await using(var channelLock=new NpgsqlCommand("SELECT slug FROM astatradon.chat_channels WHERE slug=$1 FOR UPDATE",connection,tx)){channelLock.Parameters.AddWithValue(channel);if(await channelLock.ExecuteScalarAsync(ct) is null){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            if(!await CanRead(connection,tx,channel,actor.Value.Id,readableRoles,ct)){await tx.RollbackAsync(ct);return Results.StatusCode(StatusCodes.Status403Forbidden);}
+            await using(var update=new NpgsqlCommand("UPDATE astatradon.chat_messages SET pinned=$1 WHERE id=$2 AND channel=$3 AND deleted_at IS NULL",connection,tx)){update.Parameters.AddWithValue(request.Pinned);update.Parameters.AddWithValue(id);update.Parameters.AddWithValue(channel);if(await update.ExecuteNonQueryAsync(ct)!=1){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            await tx.CommitAsync(ct);app.Services.GetRequiredService<CommunityEventBroker>().Publish(channel,id);return Results.NoContent();
         });
         app.MapPost("/community/messages/{id:long}/reactions", async(HttpContext ctx,long id,MessageReactionRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);
             var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(!AllowedMessageReactions.Contains(request.Emoji,StringComparer.Ordinal))return Results.BadRequest();
+            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
+            var readableRoles=Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray();
             await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
             string? channel;
-            await using(var read=new NpgsqlCommand("SELECT channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",connection,transaction))
+            await using(var read=new NpgsqlCommand("SELECT channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL",connection,transaction))
             {read.Parameters.AddWithValue(id);channel=(string?)await read.ExecuteScalarAsync(ct);}
             if(channel is null){await transaction.RollbackAsync(ct);return Results.NotFound();}
-            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);
-            if(!await CanRead(db,channel,actor.Value.Id,actorRole,ct)){await transaction.RollbackAsync(ct);return Results.StatusCode(StatusCodes.Status403Forbidden);}
+            await using(var channelLock=new NpgsqlCommand("SELECT slug FROM astatradon.chat_channels WHERE slug=$1 FOR UPDATE",connection,transaction))
+            {channelLock.Parameters.AddWithValue(channel);if(await channelLock.ExecuteScalarAsync(ct) is null){await transaction.RollbackAsync(ct);return Results.NotFound();}}
+            if(!await CanRead(connection,transaction,channel,actor.Value.Id,readableRoles,ct)){await transaction.RollbackAsync(ct);return Results.StatusCode(StatusCodes.Status403Forbidden);}
+            await using(var lockMessage=new NpgsqlCommand("SELECT id FROM astatradon.chat_messages WHERE id=$1 AND channel=$2 AND deleted_at IS NULL FOR UPDATE",connection,transaction))
+            {lockMessage.Parameters.AddWithValue(id);lockMessage.Parameters.AddWithValue(channel);if(await lockMessage.ExecuteScalarAsync(ct) is null){await transaction.RollbackAsync(ct);return Results.NotFound();}}
             int removed;
             await using(var delete=new NpgsqlCommand("DELETE FROM astatradon.chat_message_reactions WHERE message=$1 AND account=$2 AND emoji=$3",connection,transaction))
             {delete.Parameters.AddWithValue(id);delete.Parameters.AddWithValue(actor.Value.Id);delete.Parameters.AddWithValue(request.Emoji);removed=await delete.ExecuteNonQueryAsync(ct);}
@@ -632,9 +667,15 @@ internal static class CommunityEndpoints
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(request.Reason is null||request.Reason.Trim().Length is <3 or >500)return Results.BadRequest();
-            await using var cmd=db.CreateCommand("INSERT INTO astatradon.chat_reports(message,reporter,reason) SELECT $1,$2,$3 WHERE EXISTS(SELECT 1 FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL) ON CONFLICT(message,reporter) DO NOTHING");
-            cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(request.Reason.Trim());
-            return await cmd.ExecuteNonQueryAsync(ct)==1?Results.Accepted():Results.NotFound();
+            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);var readableRoles=Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);string? channel;
+            await using(var lookup=new NpgsqlCommand("SELECT channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL",connection,tx)){lookup.Parameters.AddWithValue(id);channel=(string?)await lookup.ExecuteScalarAsync(ct);}
+            if(channel is null){await tx.RollbackAsync(ct);return Results.NotFound();}
+            await using(var channelLock=new NpgsqlCommand("SELECT slug FROM astatradon.chat_channels WHERE slug=$1 FOR UPDATE",connection,tx)){channelLock.Parameters.AddWithValue(channel);if(await channelLock.ExecuteScalarAsync(ct) is null){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            if(!await CanRead(connection,tx,channel,actor.Value.Id,readableRoles,ct)){await tx.RollbackAsync(ct);return Results.NotFound();}
+            await using(var report=new NpgsqlCommand("INSERT INTO astatradon.chat_reports(message,reporter,reason) SELECT id,$2,$3 FROM astatradon.chat_messages WHERE id=$1 AND channel=$4 AND deleted_at IS NULL ON CONFLICT(message,reporter) DO NOTHING",connection,tx))
+            {report.Parameters.AddWithValue(id);report.Parameters.AddWithValue(actor.Value.Id);report.Parameters.AddWithValue(request.Reason.Trim());report.Parameters.AddWithValue(channel);if(await report.ExecuteNonQueryAsync(ct)!=1){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            await tx.CommitAsync(ct);return Results.Accepted();
         });
         app.MapGet("/community/search",async(HttpContext ctx,string q,string? channel,string? roleFilter,CancellationToken ct)=>
         {
@@ -807,8 +848,10 @@ internal static class CommunityEndpoints
             var added=false;await using(var grant=connection.CreateCommand()){grant.Transaction=tx;grant.CommandText="INSERT INTO astatradon.chat_channel_members(channel,account,granted_by) VALUES($1,$2,$3) ON CONFLICT(channel,account) DO NOTHING";grant.Parameters.AddWithValue(slug);grant.Parameters.AddWithValue(accountId);grant.Parameters.AddWithValue(actor.Value.Id);added=await grant.ExecuteNonQueryAsync(ct)==1;}
             if(added)await using(var audit=connection.CreateCommand()){audit.Transaction=tx;audit.CommandText="INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,'chat_channel_member_added',$2)";audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"{slug}: {astatId}");await audit.ExecuteNonQueryAsync(ct);}await tx.CommitAsync(ct);return Results.NoContent();});
         app.MapDelete("/account/admin/community/channels/{slug}/members/{astatId:long}",async(HttpContext ctx,string slug,long astatId,CancellationToken ct)=>
-        {if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageCommunitySettings,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
-            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);await using(var remove=connection.CreateCommand()){remove.Transaction=tx;remove.CommandText="DELETE FROM astatradon.chat_channel_members m USING astatradon.accounts a WHERE m.account=a.id AND m.channel=$1 AND a.public_id=$2";remove.Parameters.AddWithValue(slug);remove.Parameters.AddWithValue(astatId);if(await remove.ExecuteNonQueryAsync(ct)==0){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            {if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageCommunitySettings,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            await using(var channelLock=connection.CreateCommand()){channelLock.Transaction=tx;channelLock.CommandText="SELECT slug FROM astatradon.chat_channels WHERE slug=$1 FOR UPDATE";channelLock.Parameters.AddWithValue(slug);if(await channelLock.ExecuteScalarAsync(ct) is not string){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            await using(var remove=connection.CreateCommand()){remove.Transaction=tx;remove.CommandText="DELETE FROM astatradon.chat_channel_members m USING astatradon.accounts a WHERE m.account=a.id AND m.channel=$1 AND a.public_id=$2";remove.Parameters.AddWithValue(slug);remove.Parameters.AddWithValue(astatId);if(await remove.ExecuteNonQueryAsync(ct)==0){await tx.RollbackAsync(ct);return Results.NotFound();}}
             await using(var audit=connection.CreateCommand()){audit.Transaction=tx;audit.CommandText="INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,'chat_channel_member_removed',$2)";audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"{slug}: {astatId}");await audit.ExecuteNonQueryAsync(ct);}await tx.CommitAsync(ct);return Results.NoContent();});
         app.MapPut("/account/admin/community/channels/{slug}",async(HttpContext ctx,string slug,ChannelPolicyRequest request,CancellationToken ct)=>
         {if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageCommunitySettings,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
@@ -1319,6 +1362,12 @@ internal static class CommunityEndpoints
         await using var cmd=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.chat_channels c WHERE c.slug=$1 AND array_position($2::text[],c.access_role) IS NOT NULL AND (NOT c.is_closed OR EXISTS(SELECT 1 FROM astatradon.chat_channel_members m WHERE m.channel=c.slug AND m.account=$3)))");
         cmd.Parameters.AddWithValue(channel);cmd.Parameters.AddWithValue(Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray());cmd.Parameters.AddWithValue(accountId);
         return (bool)(await cmd.ExecuteScalarAsync(ct)??false);
+    }
+    private static async Task<bool> CanRead(NpgsqlConnection connection,NpgsqlTransaction transaction,string channel,Guid accountId,string[] readableRoles,CancellationToken ct)
+    {
+        await using var command=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.chat_channels c WHERE c.slug=$1 AND array_position($2::text[],c.access_role) IS NOT NULL AND (NOT c.is_closed OR EXISTS(SELECT 1 FROM astatradon.chat_channel_members m WHERE m.channel=c.slug AND m.account=$3)))",connection,transaction);
+        command.Parameters.AddWithValue(channel);command.Parameters.AddWithValue(readableRoles);command.Parameters.AddWithValue(accountId);
+        return await command.ExecuteScalarAsync(ct) is true;
     }
     private static async Task<int> ChannelRankAsync(NpgsqlDataSource db,Guid accountId,string role,CancellationToken ct)
     {

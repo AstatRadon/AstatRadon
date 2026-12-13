@@ -29,6 +29,27 @@ assert.match(api, /app\.MapDelete\("\/account\/admin\/community\/channels\/\{slu
   'Administrators need to revoke membership by ASTAT ID');
 assert.match(api, /is_closed=COALESCE\(\$3,is_closed\)/,
   'Closed-channel policy changes must preserve existing state when omitted');
+const endpoint = marker => {
+  const start = api.indexOf(marker);
+  assert.notEqual(start, -1, `Missing endpoint ${marker}`);
+  const end = api.indexOf('\n        app.Map', start + marker.length);
+  return api.slice(start, end === -1 ? undefined : end);
+};
+for (const marker of [
+  'app.MapPost("/community/channels/{channel}/messages"',
+  'app.MapPut("/community/messages/{id:long}"',
+  'app.MapDelete("/community/messages/{id:long}"',
+  'app.MapPost("/community/messages/{id:long}/pin"',
+  'app.MapPost("/community/messages/{id:long}/reactions"',
+  'app.MapPost("/community/messages/{id:long}/reports"',
+]) {
+  const source = endpoint(marker);
+  assert.ok(source.includes('CanRead(connection'), `${marker} must recheck closed-channel membership inside its transaction`);
+  assert.match(source, /FOR UPDATE/, `${marker} must serialize against channel closure and membership revocation`);
+}
+const removeMember = endpoint('app.MapDelete("/account/admin/community/channels/{slug}/members/{astatId:long}"');
+assert.ok(removeMember.indexOf('FOR UPDATE') < removeMember.indexOf('DELETE FROM astatradon.chat_channel_members'),
+  'Membership revocation must serialize through the channel row lock');
 assert.match(api, /CacheControl="no-store"/,
   'Administrative membership and channel catalogs must not be cached');
 assert.match(website, /c\.isClosed\?'🔒 '/,
@@ -52,6 +73,10 @@ for (const check of [
   'Closed-channel send denied to non-member',
   'closed-channel outsider found a message through search',
   'Removed closed-channel member loses history access immediately',
+  'Removed closed-channel member cannot edit',
+  'Removed closed-channel member cannot delete',
+  'Removed closed-channel member cannot react',
+  'Removed closed-channel member cannot report hidden message',
 ]) assert.ok(integration.includes(check), `Missing isolated closed-channel integration assertion: ${check}`);
 assert.ok(serverChecks.includes('Nexus channel reads, events, sends, search, and closed-membership administration fail closed without PostgreSQL'),
   'Closed-channel routes must fail closed when PostgreSQL is unavailable');

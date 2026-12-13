@@ -4,6 +4,7 @@
 
 - Added additive PostgreSQL state for closed channels and explicit member grants. Server authorization now checks membership for channel discovery, history, live events, message mutations, and search; revoking membership takes effect on the next request/event check.
 - Added permission-checked, audited Control Center controls for closing channels and adding or removing members by ASTAT ID. Administrative channel and member lists use `no-store` responses. Desktop and Workspace label closed channels.
+- Message sends and edits, deletes, pins, reactions, and reports recheck channel access under a channel-row lock. Membership revocation takes the same lock so it cannot race those operations.
 - Existing channels remain open after migration.
 ## 0.5.0 — Russian investigation labels
 

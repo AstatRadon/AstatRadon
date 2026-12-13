@@ -1087,8 +1087,15 @@ $probe$;
         $closedMemberSearch=Invoke-RestMethod ($base+'community/search?q='+[uri]::EscapeDataString($messageText)+'&channel=general') -SkipCertificateCheck -Headers $headers
         if(!(@($closedMemberSearch)|Where-Object {$_.id -eq $created.id})){throw 'A closed-channel member could not search channel messages.'}
         Invoke-Sql "DELETE FROM astatradon.chat_channel_members WHERE channel='general' AND account='$fixtureId'"
+        $revokedChannels=Invoke-RestMethod ($base+'community/channels') -SkipCertificateCheck -Headers $headers
+        if(@($revokedChannels|Where-Object {$_.slug -eq 'general'}).Count -ne 0){throw 'A revoked member could still discover the closed channel.'}
         Assert-Status (Invoke-WebRequest ($base+'community/channels/general/messages') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 403 'Removed closed-channel member loses history access immediately'
-        Write-Output 'PASS Nexus closed-channel discovery, history, events, sends, search, membership removal, and immediate revocation'
+        Assert-Status (Invoke-WebRequest ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body='Revoked channel send probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck) 403 'Removed closed-channel member cannot send'
+        Assert-Status (Invoke-WebRequest ($base+'community/messages/'+$created.id) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body='Revoked channel edit probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck) 403 'Removed closed-channel member cannot edit'
+        Assert-Status (Invoke-WebRequest ($base+'community/messages/'+$created.id) -Method Delete -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 403 'Removed closed-channel member cannot delete'
+        Assert-Status (Invoke-WebRequest ($base+'community/messages/'+$created.id+'/reactions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{emoji='👍'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck) 403 'Removed closed-channel member cannot react'
+        Assert-Status (Invoke-WebRequest ($base+'community/messages/'+$created.id+'/reports') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{reason='revoked membership probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck) 404 'Removed closed-channel member cannot report hidden message'
+        Write-Output 'PASS Nexus closed-channel discovery, history, events, sends, search, edits, deletes, reactions, reports, membership removal, and immediate revocation'
     } finally {
         Invoke-Sql "DELETE FROM astatradon.chat_channel_members WHERE channel='general' AND account='$fixtureId'; UPDATE astatradon.chat_channels SET is_closed=false WHERE slug='general'"
     }
