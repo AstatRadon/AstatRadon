@@ -5,7 +5,7 @@
 - Added one nine-value category catalog shared by API validation, the Owner Control Center form, and Russian Desktop labels. API writes now reject new unsupported values; legacy stored values remain unchanged and visible in the Owner editor.
 - Public Roadmap cards, the homepage preview, and Desktop show unsupported legacy values as «Неизвестная категория». Versioned the affected Website scripts and synchronized canonical Control Center assets with their API mirrors and gzip/Brotli variants.
 - Release solution build passed with 0 warnings and 0 errors; ServerChecks passed (59 checks), Desktop Smoke passed (143 checks), and all 45 Website/Control Center regressions passed. The UI was visually opened in a local static preview; it rendered correctly, while its Roadmap API request returned expected 404 because that preview does not proxy the API.
-- Commits pushed to `codex/astatradon-investigations-layout-20261204`: `218a7b0`, `59e4c4f`, `d001cb1`, and `a9bafb7`. GitHub Quality run #389 passed for `218a7b0`; run #392 for `a9bafb7` is still in progress.
+- Commits pushed to `codex/astatradon-investigations-layout-20261204`: `218a7b0`, `59e4c4f`, `d001cb1`, and `a9bafb7`. GitHub Actions Quality run #393 passed for checkpoint commit `bc2f8a7`, including the category validation, unknown-label fallback, cache-key updates, and checkpoint documentation.
 - Public production item with an unsupported category was left unchanged. Website/API deployment remains gated because VPS available memory is below 352 MiB. Continue with the remaining specification and retest after the next changes.
 
 ## RDAP IPv4 special-purpose address filter · 2026-12-13

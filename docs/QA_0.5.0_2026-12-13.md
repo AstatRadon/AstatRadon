@@ -100,4 +100,5 @@
 
 - Public Roadmap cards, the homepage preview, and Desktop now render unsupported legacy categories as «Неизвестная категория». The Owner Control Center continues to show the stored raw value so it can be reviewed and corrected; no stored item was changed. Updated homepage and roadmap script cache keys so browsers fetch the new behavior.
 - Updated Smoke and Website localization regressions. Release solution build passed with 0 warnings and 0 errors; ServerChecks passed (59 checks), Desktop Smoke passed (143 checks), and all 45 Website/Control Center scripts passed. `git diff --check` passed.
+- GitHub Actions Quality run #393 passed Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for checkpoint commit `bc2f8a7`.
 - This display safeguard is local and not published to production.
