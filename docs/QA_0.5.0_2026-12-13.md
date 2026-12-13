@@ -110,7 +110,7 @@
 - Opened matched Desktop candidate `roadmap-category-fallback-20261213r1` on the 24-inch secondary display. Gateway and guest transition succeeded; localized navigation, the Arsenal tool catalog, guest session gate, and footer rendered. No credentials or data were submitted.
 - Follow-up on the 24-inch secondary display opened Desktop Roadmap in guest mode and confirmed the live `Tipes` record displays «Неизвестная категория» while preserving its existing status and priority. No login or data change occurred; Smoke regression also covers the fallback.
 - GitHub Actions Quality run #396 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions for `9aabfa2`.
-- No production site/API/VPS/database/release metadata was changed; the VPS memory deployment guard remains in effect.
+- No production API/VPS/database/release metadata changed in this candidate UI check. The later static-only Website deployment is documented below; the VPS memory guard still prevents API rollout.
 
 ## Static Roadmap fallback publication · 2026-12-13
 
@@ -118,4 +118,4 @@
 - Verified root-only snapshot `/srv/astatradon/backups/site-roadmap-category-fallback-20261213r1`; 11-file backup SHA256 manifest passed. Nginx syntax passed before and after atomic switch; no service restart.
 - Public browser check: unchanged unsupported legacy value `Tipes` renders as «Неизвестная категория» on both Roadmap and homepage preview. `Test-PublicSiteRelease.ps1` passed all 19 route/health/security/catalog parity checks; public API/site release manifest remains 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - API binary/process, PostgreSQL/database, account data and release catalog were untouched; API, Nginx and PostgreSQL remained active. Available VPS memory remained below the 352 MiB guard, so no API rollout/restart was attempted.
-- GitHub Quality runs #396 for source commit `9aabfa2` and #397 for documentation commit `82e4b73` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- GitHub Quality runs #396 for source commit `9aabfa2`, #397 for documentation commit `82e4b73`, and #399 for UI-verification documentation commit `7a5cf57` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.

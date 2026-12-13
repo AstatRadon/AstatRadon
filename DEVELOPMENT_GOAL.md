@@ -5,7 +5,7 @@
 - Published the Roadmap legacy-category display safeguard as a static-only update at `/srv/astatradon/releases/site-20261213-roadmap-category-fallback-r1/root`. `/srv/astatradon/current` now points there; rollback link `/srv/astatradon/current.rollback-roadmap-category-fallback-20261213r1` targets `/srv/astatradon/releases/site-20261212-support-file-only-r1/root`.
 - Root-only backup: `/srv/astatradon/backups/site-roadmap-category-fallback-20261213r1`; all 11 prior files passed the backup `SHA256SUMS` check. Only Homepage/Roadmap/Control Center/localization assets and compressed Control Center copies were updated. No API binary/process, database, account data, release catalog, or Nginx configuration was changed; no service was restarted.
 - `nginx -t` passed before and after the switch. Post-publication `Test-PublicSiteRelease.ps1` passed all 19 route, health, security, and API/Website release catalog parity checks. Browser review confirmed the existing stored `Tipes` Roadmap value now displays as «Неизвестная категория» on Roadmap and the homepage preview; the source record remains unchanged.
-- GitHub Actions Quality runs #396 (`9aabfa2`) and #397 (`82e4b73`) passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- GitHub Actions Quality runs #396 (`9aabfa2`), #397 (`82e4b73`), and #399 (`7a5cf57`) passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
 - API deployment/restart remains gated: available VPS memory is below the 352 MiB guard. API, Nginx, and PostgreSQL remained active.
 
 ## Candidate UI and CI verification · 2026-12-13
