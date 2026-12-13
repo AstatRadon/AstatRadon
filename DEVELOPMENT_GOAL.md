@@ -1,3 +1,7 @@
+## CI verification · 2026-12-13 20:10 UTC
+
+- GitHub Actions Quality run `49157708659` passed for commit `53971867228af592549c21b1236b3ef6230c449f`: Release build, server security checks, Desktop Smoke, and Website/Control Center regressions all succeeded.
+- The documentation-only release-checklist correction did not change Website source, production Website/API files, package metadata, or user data.
 ## Release integrity and CI refresh · 2026-12-13 20:04 UTC
 
 - Streamed the published Beta 0.5.0 package from the live public HTTPS chunk endpoints without saving an archive. The reconstructed byte stream is 149,011,451 bytes and hashes to SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`, exactly matching both the public Website manifest and API release catalog. This verifies the actual published bytes; no production files were changed.
