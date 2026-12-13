@@ -912,3 +912,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - On the current 0.5.0 Desktop guest Academy window, started Windows Narrator and inspected the available UI Automation tree. A Tab press moved the visible focus ring from the focused CTF answer field to the sidebar Overview control; the following Tab advanced the visible ring to Arsenal and exposed its tooltip. The automation tree continued to report the original answer field, while a later capture bound to a different app window showed its sign-in control. Because two same-titled Desktop windows were open and capture/window binding did not stay aligned, this pass cannot establish whether the focus discrepancy belongs to the app or the automation.
 - Keyboard traversal is visually confirmed for these two navigation items only. Audible Narrator speech was not independently confirmed, and full traversal/activation of controls remains open. No answer, login, profile, or progress was submitted or changed.
 - GitHub Quality run #385 passed all checks for commit `788b2697f9d7f887ba926f9882d52f0f29eefe65`.
+
+## Live refresh · 2026-12-13 05:22 UTC
+
+- Fresh fingerprint-pinned, read-only SSH: `MemTotal=863,320 kB`, `MemAvailable=183,324 kB` (~179 MiB), `SwapTotal=0`; root filesystem has 2,269,896,704 bytes available. API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=200,024,064` bytes. The 352 MiB deployment/restart guard remains unmet; no VPS state changed.
+- `Test-PublicSiteRelease.ps1` passed all 19 Website/API routes, health checks, and catalog parity: 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- GitHub Quality run #387 passed the Windows Release build and regression checks for `d26c74e751ab1aa0b0861d8a8b20bd880e186365`.

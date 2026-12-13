@@ -83,3 +83,9 @@
 - On the current Desktop guest Academy, started Windows Narrator. With Tab, the visible focus ring moved from the CTF answer field to Overview, then to Arsenal; Arsenal's tooltip appeared. The automation tree continued reporting the original answer field, while a later capture bound to a different app window showed its sign-in control. Two same-titled Desktop windows were open, so the capture/window binding did not stay aligned and this pass cannot attribute the focus discrepancy to the app.
 - This confirms only two keyboard navigation stops. Spoken output was not independently confirmed, and complete keyboard/screen-reader acceptance remains open. No answer, login, profile, or progress was submitted or changed.
 - GitHub Actions Quality run #385 passed all checks for `788b2697f9d7f887ba926f9882d52f0f29eefe65`.
+
+## Live refresh · 2026-12-13 05:22 UTC
+
+- Fingerprint-pinned, read-only VPS check: `MemTotal=863,320 kB`, `MemAvailable=183,324 kB` (~179 MiB), no swap; 2,269,896,704 bytes free on `/`. API, Nginx, and PostgreSQL are active; API restart count is 0 and `MemoryCurrent=200,024,064` bytes. The 352 MiB deployment/restart threshold is still not met; no server changes were made.
+- `Test-PublicSiteRelease.ps1` passed all 19 site/API routes, health checks, and API/Website release catalog parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- GitHub Quality run #387 passed Release build and regressions for `d26c74e751ab1aa0b0861d8a8b20bd880e186365`.
