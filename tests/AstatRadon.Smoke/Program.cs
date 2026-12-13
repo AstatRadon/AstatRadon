@@ -51,8 +51,11 @@ var localFileReadPosition = startupWindowSource.IndexOf("ReadLocalFileBoundedAsy
 Check(localFileHashPosition >= 0 && localFileExifLimitPosition >= 0 && localFileReadPosition > localFileExifLimitPosition &&
       startupWindowSource.Contains("IncrementalHash.CreateHash(HashAlgorithmName.SHA256)", StringComparison.Ordinal) &&
       startupWindowSource.Contains("maximumBytes + 1 - total", StringComparison.Ordinal) &&
-      startupWindowSource.Contains("ReadLocalFileBoundedAsync(file.Path, 5L * 1024 * 1024, runToken)", StringComparison.Ordinal),
-    "Desktop local file hashing, EXIF reads, and log analysis enforce streaming size bounds");
+      startupWindowSource.Contains("ReadLocalFileBoundedAsync(file.Path, 5L * 1024 * 1024, runToken)", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("InspectLocalFileSignatureAsync(file.Name, file.Path", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("CountLogLines(text)", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("text.Split('\\n')", StringComparison.Ordinal),
+    "Desktop local file hashing, signature, EXIF, and log analysis enforce streaming size bounds");
 
 Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, 1.5, 1920, 1040) == (1920, 1040) &&

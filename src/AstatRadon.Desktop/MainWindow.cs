@@ -3010,18 +3010,16 @@ public sealed class MainWindow : Window
                         var currentInfo = new FileInfo(file.Path);
                         output.Text = $"Имя: {file.Name}\nРасширение: {currentInfo.Extension}\nРазмер: {byteCount:N0} байт\nСоздан: {currentInfo.CreationTimeUtc:O}\nИзменён: {currentInfo.LastWriteTimeUtc:O}\nSHA-256: {hash}";
                     }
+                    else if (entry.Item2 == "file.signature")
+                    {
+                        output.Text = await InspectLocalFileSignatureAsync(file.Name, file.Path, maxAnalysisBytes, runToken);
+                    }
                     else
                     {
-                        var data = await ReadLocalFileBoundedAsync(file.Path,
-                            entry.Item2 == "file.exif" ? 20L * 1024 * 1024 : maxAnalysisBytes, runToken);
+                        var data = await ReadLocalFileBoundedAsync(file.Path, 20L * 1024 * 1024, runToken);
                         try
                         {
-                            output.Text = entry.Item2 switch
-                            {
-                                "file.signature" => InspectSignature(file.Name, data),
-                                "file.exif" => InspectJpegExif(file.Name, data),
-                                _ => "Операция анализа файла недоступна."
-                            };
+                            output.Text = InspectJpegExif(file.Name, data);
                         }
                         finally { CryptographicOperations.ZeroMemory(data); }
                     }
@@ -3036,9 +3034,9 @@ public sealed class MainWindow : Window
                     string text;
                     try { text = Encoding.UTF8.GetString(logBytes); }
                     finally { CryptographicOperations.ZeroMemory(logBytes); }
-                    var lines = text.Split('\n');
+                    var (lineCount, blankLineCount) = CountLogLines(text);
                     static int Count(string source, string pattern) => Regex.Matches(source, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250)).Count;
-                    output.Text = $"Локальный журнал: {file.Name}\nСтрок: {lines.Length:N0}\nРазмер: {logByteCount:N0} байт\nCritical/Fatal: {Count(text, @"\b(critical|fatal|emergency|alert)\b")}\nErrors: {Count(text, @"\b(error|err|failed|failure)\b")}\nWarnings: {Count(text, @"\b(warn|warning)\b")}\nПустых строк: {lines.Count(string.IsNullOrWhiteSpace):N0}\nАнализ выполнялся локально. Содержимое и отдельные строки не показаны и не отправлены.";
+                    output.Text = $"Локальный журнал: {file.Name}\nСтрок: {lineCount:N0}\nРазмер: {logByteCount:N0} байт\nCritical/Fatal: {Count(text, @"\b(critical|fatal|emergency|alert)\b")}\nErrors: {Count(text, @"\b(error|err|failed|failure)\b")}\nWarnings: {Count(text, @"\b(warn|warning)\b")}\nПустых строк: {blankLineCount:N0}\nАнализ выполнялся локально. Содержимое и отдельные строки не показаны и не отправлены.";
                 }
                 else if (entry.Item2 == "cve.search")
                     output.Text = await SearchNvdAsync(input.Text, runToken);
@@ -3837,25 +3835,64 @@ try {
         using var buffer = new MemoryStream((int)Math.Min(stream.Length, maximumBytes));
         var chunk = new byte[81920];
         long total = 0;
-        while (true)
+        try
         {
-            int allowed = (int)Math.Min(chunk.Length, maximumBytes + 1 - total);
-            int count = await stream.ReadAsync(chunk.AsMemory(0, allowed), cancellationToken);
-            if (count == 0) break;
-            total += count;
-            if (total > maximumBytes)
-                throw new InvalidDataException($"Лимит выбранного файла — {maximumBytes / (1024 * 1024)} МиБ.");
-            buffer.Write(chunk, 0, count);
+            while (true)
+            {
+                int allowed = (int)Math.Min(chunk.Length, maximumBytes + 1 - total);
+                int count = await stream.ReadAsync(chunk.AsMemory(0, allowed), cancellationToken);
+                if (count == 0) break;
+                total += count;
+                if (total > maximumBytes)
+                    throw new InvalidDataException($"Лимит выбранного файла — {maximumBytes / (1024 * 1024)} МиБ.");
+                buffer.Write(chunk, 0, count);
+            }
+            byte[] result = buffer.ToArray();
+            return result;
         }
-        return buffer.ToArray();
+        finally
+        {
+            CryptographicOperations.ZeroMemory(chunk);
+            if (buffer.TryGetBuffer(out var stored)) CryptographicOperations.ZeroMemory(stored.AsSpan(0, (int)buffer.Length));
+        }
     }
 
     private static async Task<(string Hash, long ByteCount)> HashLocalFileBoundedAsync(string path, long maximumBytes, CancellationToken cancellationToken)
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
+        return await HashLocalStreamBoundedAsync(stream, maximumBytes, cancellationToken);
+    }
+
+    private static async Task<string> InspectLocalFileSignatureAsync(string name, string path, long maximumBytes, CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
         if (stream.Length > maximumBytes)
             throw new InvalidDataException($"Лимит выбранного файла — {maximumBytes / (1024 * 1024)} МиБ.");
+        var header = new byte[8];
+        try
+        {
+            int headerLength = 0;
+            while (headerLength < header.Length)
+            {
+                int count = await stream.ReadAsync(header.AsMemory(headerLength), cancellationToken);
+                if (count == 0) break;
+                headerLength += count;
+            }
+            var (hash, _) = await HashLocalStreamBoundedAsync(stream, maximumBytes, cancellationToken);
+            var signatureBytes = header.AsSpan(0, headerLength).ToArray();
+            try { return InspectSignature(name, signatureBytes, hash); }
+            finally { CryptographicOperations.ZeroMemory(signatureBytes); }
+        }
+        finally { CryptographicOperations.ZeroMemory(header); }
+    }
+
+    private static async Task<(string Hash, long ByteCount)> HashLocalStreamBoundedAsync(FileStream stream, long maximumBytes, CancellationToken cancellationToken)
+    {
+        if (stream.Length > maximumBytes)
+            throw new InvalidDataException($"Лимит выбранного файла — {maximumBytes / (1024 * 1024)} МиБ.");
+        stream.Position = 0;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var chunk = new byte[81920];
         long total = 0;
@@ -3874,6 +3911,23 @@ try {
             return (Convert.ToHexString(hash.GetHashAndReset()), total);
         }
         finally { CryptographicOperations.ZeroMemory(chunk); }
+    }
+
+    private static (int LineCount, int BlankLineCount) CountLogLines(string text)
+    {
+        int lines = 0, blankLines = 0, start = 0;
+        for (int position = 0; position <= text.Length; position++)
+        {
+            if (position < text.Length && text[position] != '\n') continue;
+            int end = position > start && text[position - 1] == '\r' ? position - 1 : position;
+            bool blank = true;
+            for (int index = start; index < end; index++)
+                if (!char.IsWhiteSpace(text[index])) { blank = false; break; }
+            lines++;
+            if (blank) blankLines++;
+            start = position + 1;
+        }
+        return (lines, blankLines);
     }
 
     private static string InspectCookies(string input)
@@ -3942,7 +3996,7 @@ try {
         return $"Файл: {name}\n" + string.Join("\n", labels.Where(x => fields.ContainsKey(x.Tag)).Select(x => $"{x.Label}: {fields[x.Tag]}")) + $"\nGPS-блок: {(gpsPresent ? "присутствует (координаты не показываются)" : "не найден")}\nEXIF прочитан локально; метаданные могут содержать личную информацию.";
     }
 
-    private static string InspectSignature(string name, byte[] bytes)
+    private static string InspectSignature(string name, byte[] bytes, string hash)
     {
         var signature = bytes.Length >= 8 ? Convert.ToHexString(bytes.AsSpan(0, 8)) : Convert.ToHexString(bytes);
         var detected = bytes switch
@@ -3957,7 +4011,6 @@ try {
             [0x52, 0x61, 0x72, 0x21, ..] => "RAR archive",
             _ => "Неизвестная или не поддержанная сигнатура"
         };
-        var hash = Convert.ToHexString(SHA256.HashData(bytes));
         return $"Имя: {name}\nОпределённый тип: {detected}\nРасширение: {Path.GetExtension(name)}\nПервые байты: {signature}\nSHA-256: {hash}\nТип определён по содержимому; расширению файла не доверяем.";
     }
 
