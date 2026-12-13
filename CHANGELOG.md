@@ -57,4 +57,3 @@ A current portable Windows x64 package and its verified SHA-256 are listed on th
 
 - Limit Forum and Nexus search terms to the API-supported maximum of 100 characters across Desktop and Website; Workspace also keeps the two-character minimum.
 - Reject overlong Website queries before sending a request and refresh the Forum/Workspace script cache keys so clients load the updated validation.
-- Prepared a fresh matched Desktop, Website, and Linux API release candidate. Hashes and bundle verification are recorded in `docs/QA_0.5.0_2026-12-13.md`; publication of the paired release remains gated on final acceptance.
