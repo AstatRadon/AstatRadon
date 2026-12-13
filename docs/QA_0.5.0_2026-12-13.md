@@ -178,3 +178,8 @@
 - Prepared the matched API/Website/NGINX bundle: `artifacts/AstatRadon-Server-Release-0.5.0-20261213-notes-ru-r1-preparation.zip`, 208,913,690 bytes, SHA-256 `ab856521537e8470de596dfb12e8fbc8f8bfb04c67107406eb4c0ad0562682a3`.
 - `Test-ReleaseBundle.ps1` passed: 821 Desktop entries, 37 Desktop packages, 40 Desktop license/notice files, 12 exact Desktop chunks, 398 API files, 74 Website files, 8 server packages and 9 server license/notice files. The manifest says `secretsIncluded=false`; no PDBs were present.
 - Website/Control Center regression suite (45 scripts), ServerChecks, Desktop Smoke, StartupManifest and ThirdPartyNotices passed; GitHub Quality run #404 passed for the source commit. The website candidate carries the new Desktop archive but remains local because production API release-catalog parity would change until the matching API rollout; the VPS RAM and other release gates remain open. No production service, database, release catalog, or website was modified.
+
+## Final read-only release gate recheck · 2026-12-13 06:38 UTC
+
+- Fresh fingerprint-pinned SSH read: `MemAvailable=162,852 kB` (~159 MiB), no swap, root filesystem has 2,259,628,032 bytes free; API/Nginx/PostgreSQL are active and API `NRestarts=0`, `MemoryCurrent=200,679,424` bytes. The 352 MiB deployment/restart threshold is still unmet; no production state was changed.
+- Fresh `Test-PublicSiteRelease.ps1` passed all 19 route/health/catalog checks. The current public Website/API manifests still match the old package (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). New paired candidates remain unpublished to preserve that parity.

@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## VPS release gate rechecked · 2026-12-13 06:38 UTC
+
+- Fingerprint-pinned, read-only VPS sample still shows only 159 MiB available RAM (no swap), below the 352 MiB restart/deploy guard; API, Nginx, and PostgreSQL are active with zero API restarts. Public 19-route preflight and current Website/API catalog parity pass.
+- Keep the newly matched Desktop/Website/API release set unpublished until VPS capacity clears the guard and other acceptance gates close. Do not restart or switch production for this candidate.
+
 ## Latest matched candidate · 2026-12-13 · Desktop local-record labels
 
 - Desktop, Website-download, and server-preparation candidates now match. Archive hashes, bundle counts, passing checks, and publication boundary are recorded in `docs/QA_0.5.0_2026-12-13.md`.
