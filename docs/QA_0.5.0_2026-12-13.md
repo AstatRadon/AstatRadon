@@ -1,10 +1,19 @@
 # QA 0.5.0 — Desktop, release packages, and public site — 2026-12-13
 
+## Direct message authorship fix and matched packages · 2026-12-14
+
+- PostgreSQL Quality run #445 (`49179616224`) passed both the two-sided private-message/authorship integration and the Windows Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions.
+- Rebuilt the self-contained Linux API with the private-message authorship fix and refreshed the matched preparation bundle. Bundle verification passed: 821 Desktop entries, 12 website chunks reconstructing the exact Desktop archive, 404 API files, 76 Website files, required notices/licenses, no PDB, and `secretsIncluded=false`.
+- Desktop: `artifacts/AstatRadon-0.5.0-win-x64-support-attachment-integrity-20261214.zip` — 149,575,073 bytes, SHA-256 `37DAE146FF524CCA87EC4C26381A2892B7A6B802370E793639597A28C7F6D58E`.
+- Website: `artifacts/candidates/AstatRadon-Website-0.5.0-support-attachment-integrity-20261214-candidate.zip` — 148,895,444 bytes, SHA-256 `1CE5853E71E4267FAF57BC5E186D5E646A60CA9374B9515A0658E783DA75FF6F`.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-private-message-authorship-20261214-preparation.zip` — 208,984,054 bytes, SHA-256 `E99D16DA1B81ED7A35BBA6F19A9F8A40384402E1F152D9D7C27E9757E01FCC42`; API assembly SHA-256 `07149999DBA334CCAA0A120662F0A627B72BBD818D1B9051BF9EF182B9B80498`.
+- These packages remain local candidates. Production Website download metadata and API release catalog are still unchanged; publication must update them together.
+
 ## Direct message PostgreSQL coverage · 2026-12-14
 
 - Expanded the loopback-only CI database scenario to verify direct-dialog idempotency, participant-only history, empty/oversized message rejection, `no-store` responses, peer blocking, and access restoration after unblocking. It runs alongside the closed-channel authorization checks against disposable PostgreSQL fixtures.
 - Fixed the private-history `own` marker to compare each message author with the requesting participant. The new two-sided regression checks this marker for both sender and recipient.
-- Release Server build passed with zero warnings/errors; ServerChecks, PowerShell syntax parsing, and `git diff --check` passed locally. The updated GitHub Actions run will provide the end-to-end PostgreSQL result.
+- Release Server build passed with zero warnings/errors; ServerChecks, PowerShell syntax parsing, and `git diff --check` passed locally. GitHub Quality run #445 passed the end-to-end PostgreSQL assertions.
 
 ## Support attachment integrity · 2026-12-14
 

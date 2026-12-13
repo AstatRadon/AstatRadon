@@ -1,3 +1,9 @@
+## Direct message authorship candidate · 2026-12-14
+
+- Corrected the private-message history `own` marker and added two-sided PostgreSQL integration checks. GitHub Quality run #445 passed both PostgreSQL community authorization integration and Windows Release/regression checks.
+- Refreshed the local paired Website download candidate and self-contained Linux API preparation; bundle verification passed, `secretsIncluded=false`, and no PDB files were included. Exact sizes and SHA-256 values are in `docs/QA_0.5.0_2026-12-13.md`.
+- No production deployment was performed. The active API catalog and Website download manifest must be updated together to preserve package parity; public production state remains unchanged.
+
 # Roadmap category fallback candidate · 2026-12-13
 
 - Built a matched local candidate after the nine-category validation and unknown-category display change. Release bundle verification passed: Desktop has 821 entries, 37 NuGet packages, 40 license/notice files, and no PDB; Website has 12 chunks reconstructing the Desktop archive; Server prep has 398 API files, 74 Website files, 9 API packages, 11 notice/license files, `secretsIncluded=false`, and no PDB.
