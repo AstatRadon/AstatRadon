@@ -75,6 +75,12 @@ try {
     }
     $serverEntries = @($server.Entries)
     if ($serverEntries | Where-Object { [IO.Path]::GetExtension($_.FullName) -ieq '.pdb' }) { throw 'Server prep archive contains PDB symbols.' }
+    $runtimeConfig = Get-ZipEntryText $server 'api/AstatRadon.Server.runtimeconfig.json' | ConvertFrom-Json
+    $includedFrameworks = @($runtimeConfig.runtimeOptions.includedFrameworks | ForEach-Object name)
+    if ($includedFrameworks -notcontains 'Microsoft.NETCore.App' -or $includedFrameworks -notcontains 'Microsoft.AspNetCore.App') { throw 'Server prep API must bundle both .NET runtimes for self-contained deployment.' }
+    foreach ($runtimeLibrary in @('api/libcoreclr.so', 'api/libhostfxr.so', 'api/libhostpolicy.so')) {
+        if (!$server.GetEntry($runtimeLibrary)) { throw "Server prep API is missing its self-contained runtime library: $runtimeLibrary" }
+    }
     foreach ($component in @(@{ Prefix = 'api'; Files = @($serverManifest.apiFiles) }, @{ Prefix = 'site'; Files = @($serverManifest.siteFiles) }, @{ Prefix = ''; Files = @($serverManifest.thirdPartyFiles) })) {
         foreach ($file in $component.Files) {
             $entryPath = if ($component.Prefix) { "$($component.Prefix)/$($file.path)" } else { $file.path }

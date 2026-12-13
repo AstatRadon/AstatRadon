@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Bounded local file analysis
+
+- Desktop file hashing streams SHA-256 without loading whole files into memory. EXIF rejects files over 20 MiB before allocation.
+- Workspace forensic tools validate file count and total/per-file size before reading; selected files remain local.
+- Release verification now rejects Linux API bundles that omit the self-contained .NET runtime.
+
 ## 0.5.0 — Closed Nexus channels
 
 - Added additive PostgreSQL state for closed channels and explicit member grants. Server authorization now checks membership for channel discovery, history, live events, message mutations, and search; revoking membership takes effect on the next request/event check.
