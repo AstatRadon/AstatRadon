@@ -870,3 +870,12 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - TPM inventory remains `TpmPresent=False`, `TpmReady=False`. Paired candidate publication stays gated by VPS capacity and the remaining acceptance requirements.
 - Rechecked the five previously approved staging paths under `/srv/astatradon/staging`; all (`release-0.4.83-20261130b/c/e/f/g`) are absent, so no cleanup was needed. They are not active targets and no other server files were changed.
 - Fresh NuGet audit (`dotnet list AstatRadon.sln package --vulnerable --include-transitive`) reported no vulnerable packages across all eight solution projects.
+
+## Verification continuation · 2026-12-13
+
+- Fresh public preflight passed all 19 routes/health/catalog checks. For 11 representative public/API routes, `Cache-Control` and the six security headers each appeared exactly once after the Nginx reload.
+- Release solution build completed with 0 warnings and 0 errors. ServerChecks, Desktop Smoke, all 45 Website/Control Center regressions, StartupManifest, and ThirdPartyNotices checks passed.
+- Manual DISPLAY2 check on the 24-inch 1920×1080 display: Desktop navigation opened Academy with all nine courses and CTF tasks; System Status rendered its latest snapshot and all seven public components as operational. Navigation remained responsive after maximizing the window.
+- Test-account sign-in reached Nexus and sign-out confirmed server-session revocation. The UI showed the role label `Admin`; verify that this test account is intended to have that role during owner acceptance. No role, profile, post, lesson, or account data was changed.
+- Production Nginx security-header de-duplication is live and passed the public checks. No API restart or release package switch occurred.
+- Remaining acceptance gates: TPM-backed validation on capable hardware, independent MFA key recovery, VPS available RAM at least 352 MiB before API rollout/restart, and final owner acceptance.

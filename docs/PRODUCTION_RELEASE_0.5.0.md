@@ -1401,3 +1401,13 @@ Fingerprint-pinned read-only SSH reports `MemTotal=863,320 kB`, `MemAvailable=18
 
 The read-only public preflight passed all 19 route, health, and catalog checks. `/health` and `/api/health` report `ready`; the API release catalog and Website manifest agree at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. The production package remains the previously matched release. Windows reports `TpmPresent=False` and `TpmReady=False`; TPM-backed acceptance remains open.
 The five previously approved staging paths (`release-0.4.83-20261130b/c/e/f/g`) were rechecked under `/srv/astatradon/staging`; all are absent, so no deletion was necessary. The current site/API targets do not reference those names. No other production files were changed.
+
+## Production security-header correction · 2026-12-13
+
+A duplicated set of API and Nginx security headers was corrected by making the Nginx proxy the single owner of `Cache-Control` and the six security headers. The API-provided copies are hidden before Nginx adds one authoritative copy. The canonical snippet is `docs/nginx/astatradon-security-headers.conf`; all proxied route locations retain `Cache-Control: no-store`.
+
+The current production Nginx snippet was backed up at `/srv/astatradon/backups/nginx-security-headers-20261213-predupfix.conf` (old SHA-256 `736c17e21da4b2b8dfdd64aabf3c93e540672af8feafefc77016c5feca535ad4`). The replacement snippet SHA-256 is `2b1f3d733fcfc1c044bd2ebcd921c1ff3b31bda7e4aeb0f8695e41d2fa39f158`. `nginx -t` passed before and after the change; Nginx was reloaded successfully. API stayed active and was not restarted.
+
+Post-change public verification passed all 19 configured routes/health/catalog checks. Eleven representative API and Website routes each returned one copy of `Cache-Control`, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and CSP. Full local Release build, ServerChecks, Desktop Smoke, 45 Website/Control Center regressions, StartupManifest, and ThirdPartyNotices checks also passed. Code, configuration template, and regression test were pushed in commit `bb0b97605200ddcfe1ee20b79e5b9101be02358`.
+
+The API release remains gated: VPS available RAM is still below the 352 MiB restart/deployment guard. Do not deploy/restart API or switch the public release package until capacity and remaining owner acceptance gates are satisfied.

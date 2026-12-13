@@ -31,3 +31,11 @@
 - Windows TPM remains absent (`TpmPresent=False`, `TpmReady=False`). Keep hardware-backed acceptance open. The refreshed API package must not be deployed/restarted until VPS memory clears the guard.
 - Rechecked the five specifically approved staging paths under `/srv/astatradon/staging` over fingerprint-pinned SSH. All five (`release-0.4.83-20261130b/c/e/f/g`) are absent; no deletion was needed. The active site and API targets do not reference them. No other paths were changed.
 - `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed against NuGet.org for all eight solution projects; no vulnerable packages were reported.
+
+## Additional verification · 2026-12-13
+
+- Release solution build: 0 warnings, 0 errors. ServerChecks, Desktop Smoke, all 45 Website/Control Center regression scripts, StartupManifest, and ThirdPartyNotices passed.
+- Public preflight passed all 19 routes, health checks, and catalog parity checks. On 11 representative routes, `Cache-Control` and all six security headers were each returned exactly once.
+- DISPLAY2 manual check (24-inch, 1920×1080): Academy rendered its nine-course catalog and CTF tasks; System Status showed a current snapshot and all seven components operational. Maximized application navigation worked.
+- Test-account login reached Nexus; sign-out explicitly confirmed server-side session revocation. The UI displayed the role label `Admin`; owner should confirm this is intended. No profile, role, content, or lesson data was changed.
+- The duplicate-header Nginx change is live. API was not restarted and the public package/catalog was not switched.
