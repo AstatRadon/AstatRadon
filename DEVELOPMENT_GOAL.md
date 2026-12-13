@@ -977,3 +977,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Fresh fingerprint-pinned, read-only SSH: `MemTotal=863,320 kB`, `MemAvailable=183,324 kB` (~179 MiB), `SwapTotal=0`; root filesystem has 2,269,896,704 bytes available. API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=200,024,064` bytes. The 352 MiB deployment/restart guard remains unmet; no VPS state changed.
 - `Test-PublicSiteRelease.ps1` passed all 19 Website/API routes, health checks, and catalog parity: 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - GitHub Quality run #387 passed the Windows Release build and regression checks for `d26c74e751ab1aa0b0861d8a8b20bd880e186365`.
+
+## Live public-site recheck · 2026-12-13 19:41 UTC
+
+- Re-ran `scripts/Test-PublicSiteRelease.ps1` read-only after the earlier login-screen HTTP 502 report. All 19 public Website/API routes returned HTTP 200; `/health` and `/api/health` reported `ready`; required HSTS, CSP, and `nosniff` headers passed; the API release catalog and Website manifest still match Beta 0.5.0 at 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- This confirms current public availability only; it does not prove that the earlier transient 502 is fixed at every client/network or authorize a release switch. No production service, release metadata, or user data was changed.
