@@ -95,3 +95,9 @@
 - Added regressions for catalog validation, Desktop translation, Owner form options, and website/API asset parity. Full Release solution build passed with 0 warnings and 0 errors; ServerChecks passed (59 checks), Desktop Smoke passed (143 checks), and all 45 Website/Control Center scripts passed. `git diff --check` passed.
 - Public read-only review found one existing roadmap item whose category is outside the supported catalog. It remains unchanged in production pending owner review; no production API, Website, VPS, database, or user content was modified.
 - Production publishing remains gated because VPS available memory is below the recorded 352 MiB deployment threshold.
+
+## Unsupported legacy Roadmap labels · 2026-12-13
+
+- Public Roadmap cards, the homepage preview, and Desktop now render unsupported legacy categories as «Неизвестная категория». The Owner Control Center continues to show the stored raw value so it can be reviewed and corrected; no stored item was changed.
+- Updated Smoke and Website localization regressions. Release solution build passed with 0 warnings and 0 errors; ServerChecks passed (59 checks), Desktop Smoke passed (143 checks), and all 45 Website/Control Center scripts passed. `git diff --check` passed.
+- This display safeguard is local and not published to production.

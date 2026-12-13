@@ -708,6 +708,7 @@ Check(RoadmapDisplayText.Status("In Development") == "В разработке" &
       RoadmapDisplayText.Priority("High") == "Высокий" &&
       RoadmapDisplayText.Priority("future-priority") == "future-priority" &&
       RoadmapDisplayText.Category("Desktop") == "Настольное приложение" &&
+      RoadmapDisplayText.Category("Tipes") == "Неизвестная категория" &&
       RoadmapDisplayText.IsValidCategory("Platform") &&
       !RoadmapDisplayText.IsValidCategory("Tipes") &&
       mainWindowSource.Contains("RoadmapDisplayText.Status(status)", StringComparison.Ordinal) &&

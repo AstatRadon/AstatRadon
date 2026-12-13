@@ -36,9 +36,9 @@ public static class RoadmapDisplayText
 
     public static string Status(string value) => Translate(Statuses, value);
     public static string Priority(string value) => Translate(Priorities, value);
-    public static string Category(string value) => Translate(Categories, value);
+    public static string Category(string value) => Translate(Categories, value, "Неизвестная категория");
     public static bool IsValidCategory(string? value) => value is not null && Categories.ContainsKey(value);
 
-    private static string Translate(IReadOnlyDictionary<string, string> values, string value) =>
-        values.TryGetValue(value, out var translated) ? translated : value;
+    private static string Translate(IReadOnlyDictionary<string, string> values, string value, string? fallback = null) =>
+        values.TryGetValue(value, out var translated) ? translated : fallback ?? value;
 }
