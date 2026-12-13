@@ -7,7 +7,7 @@
 - Signed out, closed the application, and launched it again. The new launch returned to the empty ASTAT Gateway form, confirming the default non-trusted-device flow does not restore the previous authenticated session.
 - The visible login form was also inspected on DISPLAY1 before moving the window. No credentials were left populated after the second launch.
 - Rebuilt the launcher and opened the local guest route on DISPLAY2. The Arsenal workspace stayed inside the 1920×1040 work area, had a standard resizable frame, and exposed its navigation and controls to Windows accessibility. No network login or account data changes were made in this guest check.
-- Fixed the launcher’s unconditional maximize command so it reveals Desktop in its saved work-area-clamped size. The system menu showed the window was not maximized and its “Size” command was enabled; a manual drag test through automation did not produce a reliable resize result, so direct interactive resizing remains unverified.
+- Fixed the launcher maximize override so Desktop opens in its saved work-area-clamped size. On DISPLAY2, keyboard resizing succeeded: the window changed from 1920×1040 to 1920×540 and remained within the monitor work area. Mouse-drag automation was inconclusive; the workspace stayed rendered, with lower content available by scrolling.
 
 ## Automated and public checks
 
@@ -22,4 +22,4 @@
 - TPM remains unavailable on this workstation (`TpmPresent=False`, `TpmReady=False`), so hardware-backed Device Trust acceptance cannot be performed here.
 - The API rollout/restart remains gated on a fresh VPS capacity check and at least 352 MiB available RAM. This QA pass did not attempt a restart or deployment.
 - Windows Narrator speech confirmation, independent MFA key recovery, and final owner acceptance remain open as recorded in `DEVELOPMENT_GOAL.md`.
-- Direct interactive resize remains under verification; the launcher maximize fix passed the Desktop Smoke assertion and full Release build, but the Windows drag attempt was inconclusive.
+- Keyboard-based interactive resizing is verified. Mouse-drag resizing remains inconclusive. The launcher fix passed the Desktop Smoke assertion, Release build, and GitHub Actions run #364.
