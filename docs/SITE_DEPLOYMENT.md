@@ -682,3 +682,11 @@ API можно остановить командой `systemctl disable --now as
 - Updated Homepage, Roadmap, Control Center, localization assets and the Control Center compressed copies. No API binary/process, database, account data, public release catalog, or Nginx configuration changed. No service restart occurred.
 - `nginx -t` passed before/after. Post-deployment `scripts/Test-PublicSiteRelease.ps1` passed all 19 route, health, security-header, and API/Website catalog parity checks. Public browser review confirmed the unchanged legacy `Tipes` item displays as «Неизвестная категория» on Roadmap and the homepage preview.
 - GitHub Actions Quality runs #396 and #397 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. API deploy/restart remains blocked by the 352 MiB memory guard; production API, Nginx, and PostgreSQL were active.
+
+## Community search bounds · 2026-12-13
+
+- Published static root: `/srv/astatradon/releases/site-20261213-community-search-bounds-r1/root`; `/srv/astatradon/current` points to it. Rollback link `/srv/astatradon/current.rollback-community-search-bounds-20261213r1` points to `/srv/astatradon/releases/site-20261213-roadmap-category-fallback-r1/root`.
+- Root-only snapshot: `/srv/astatradon/backups/site-community-search-bounds-20261213r1`; all four changed-file predecessors passed `SHA256SUMS` verification. The previous complete immutable site root remains available through the rollback link.
+- Website Forum and Workspace now cap search input at 100 characters and reject overlong queries before sending requests. Workspace continues to enforce the API's 2–100 character range. Cache keys were refreshed for both scripts. Desktop Forum/Nexus limits now match the API.
+- GitHub Actions Quality run #423 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. Local Website regressions passed 38/38 and the isolated Desktop Smoke passed.
+- `nginx -t` passed. Public preflight passed all 19 route, health, security-header, and API/Website release-catalog parity checks. Live HTML and script bytes matched the staged source. API, Nginx, and PostgreSQL remained active; API restart count remained `0`. No API binary, database, release catalog, or account data changed.

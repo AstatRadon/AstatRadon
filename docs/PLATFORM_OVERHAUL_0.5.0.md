@@ -2534,3 +2534,11 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Startup now restores the Desktop window within the nearest display's usable area, including negative-coordinate monitors. Smoke coverage includes off-screen and overflow positions.
 - Release solution build, Desktop Smoke, and ServerChecks passed. A fresh signed-out Desktop candidate was visually reviewed on the second 1920×1080 display and fit within its work area. No production service or data changed.
 - Native screen-reader announcement, TPM hardware-backed behavior, independent MFA recovery, and owner acceptance remain open release criteria.
+
+## Community search bounds and static Website update · 2026-12-13
+
+- Added matching 100-character Forum and Nexus search limits across Desktop, Website, and the API-served Workspace mirror. Browser clients reject overlong queries locally; Workspace retains its minimum of two characters. Refreshed Forum and Workspace script cache keys and regression assertions.
+- The isolated Desktop Smoke and all 38 Website regression scripts passed locally. GitHub Actions Quality run #423 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- Published the static Website to `/srv/astatradon/releases/site-20261213-community-search-bounds-r1/root`. The full previous site remains reachable at rollback link `/srv/astatradon/current.rollback-community-search-bounds-20261213r1`, and the four changed-file predecessors are checksum-verified in root-only snapshot `/srv/astatradon/backups/site-community-search-bounds-20261213r1`.
+- Public preflight passed all 19 configured routes, health checks, security headers, and API/Website release catalog parity. Live changed HTML/JavaScript hashes matched staged bytes; API health remained `ready`. No API deployment, database, account data, Nginx config, or service restart occurred. Latest VPS sample: 1,280,356 kB MemAvailable; API restart count `0`.
+- No UI was opened during this update; the user's 32-inch YouTube display remained untouched.
