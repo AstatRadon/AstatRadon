@@ -879,3 +879,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Test-account sign-in reached Nexus and sign-out confirmed server-session revocation. The UI showed the role label `Admin`; verify that this test account is intended to have that role during owner acceptance. No role, profile, post, lesson, or account data was changed.
 - Production Nginx security-header de-duplication is live and passed the public checks. No API restart or release package switch occurred.
 - Remaining acceptance gates: TPM-backed validation on capable hardware, independent MFA key recovery, VPS available RAM at least 352 MiB before API rollout/restart, and final owner acceptance.
+
+## Paired candidate verification and capacity · 2026-12-13 03:51 UTC
+
+- `Test-ReleaseBundle.ps1` passed for the matched 0.5.0 Desktop, Website, and server-preparation archives: 821 Desktop entries, 37 NuGet packages, 40 Desktop notice/license files; 12 Website chunks reconstruct the Desktop ZIP exactly; 70 API files, 74 Website files, and 8 server packages with 9 notice/license files match the server manifest. No PDBs or server secrets.
+- Fresh fingerprint-pinned SSH: `MemAvailable=181,280 kB` (~177 MiB), no swap, API `MemoryCurrent=198,553,600` bytes; API/Nginx/PostgreSQL active, API `NRestarts=0`; `/` has 2,270,441,472 bytes free. The VPS remains below the 352 MiB API restart/deploy guard.
+- Production Nginx snippet SHA-256 remains `2b1f3d733fcfc1c044bd2ebcd921c1ff3b31bda7e4aeb0f8695e41d2fa39f158`.

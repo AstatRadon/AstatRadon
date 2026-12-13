@@ -39,3 +39,9 @@
 - DISPLAY2 manual check (24-inch, 1920×1080): Academy rendered its nine-course catalog and CTF tasks; System Status showed a current snapshot and all seven components operational. Maximized application navigation worked.
 - Test-account login reached Nexus; sign-out explicitly confirmed server-side session revocation. The UI displayed the role label `Admin`; owner should confirm this is intended. No profile, role, content, or lesson data was changed.
 - The duplicate-header Nginx change is live. API was not restarted and the public package/catalog was not switched.
+
+## Paired package and VPS recheck · 2026-12-13 03:51 UTC
+
+- Full release-bundle verification passed for the matched Desktop/Website/server-preparation candidates: 821 Desktop entries, 12 exact Website chunks, 70 API files, 74 Website files, and complete package notices/licenses; no PDBs or server secrets.
+- VPS currently has 181,280 kB available (~177 MiB), no swap; API, Nginx, and PostgreSQL are active; API has 0 restarts and uses 198,553,600 bytes. Disk `/` has 2,270,441,472 bytes free. The 352 MiB rollout/restart guard is still not met.
+- The active Nginx security-header snippet remains at SHA-256 `2b1f3d733fcfc1c044bd2ebcd921c1ff3b31bda7e4aeb0f8695e41d2fa39f158`.

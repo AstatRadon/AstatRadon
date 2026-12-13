@@ -1411,3 +1411,9 @@ The current production Nginx snippet was backed up at `/srv/astatradon/backups/n
 Post-change public verification passed all 19 configured routes/health/catalog checks. Eleven representative API and Website routes each returned one copy of `Cache-Control`, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and CSP. Full local Release build, ServerChecks, Desktop Smoke, 45 Website/Control Center regressions, StartupManifest, and ThirdPartyNotices checks also passed. Code, configuration template, and regression test were pushed in commit `bb0b97605200ddcfe1ee20b79e5b9101be02358`.
 
 The API release remains gated: VPS available RAM is still below the 352 MiB restart/deployment guard. Do not deploy/restart API or switch the public release package until capacity and remaining owner acceptance gates are satisfied.
+
+## Paired package recheck and VPS capacity · 2026-12-13 03:51 UTC
+
+`Test-ReleaseBundle.ps1` passed for the matched 0.5.0 Desktop, Website, and server-preparation archives: 821 Desktop entries, 37 NuGet packages, 40 Desktop license/notice files, 12 exact Website chunks, 70 API files, 74 Website files, and 8 server packages with 9 license/notice files. The archives contain no PDBs or server secrets.
+
+Fresh fingerprint-pinned VPS sample: `MemAvailable=181,280 kB` (~177 MiB), no swap, API memory `198,553,600` bytes, API `NRestarts=0`, and all three services (API, Nginx, PostgreSQL) active. Root disk has 2,270,441,472 bytes free. This remains below the 352 MiB API restart/deployment guard. The live Nginx header snippet hash remains `2b1f3d733fcfc1c044bd2ebcd921c1ff3b31bda7e4aeb0f8695e41d2fa39f158`.
