@@ -4,7 +4,7 @@
 
 - Audited the RDAP outbound address policy against the current IANA IPv4 Special-Purpose Address Registry. Corrected filtering for `192.0.0.0/24`: deny the protocol-assignment block except globally reachable anycast addresses `.9` and `.10`; keep documentation `192.0.2.0/24` blocked.
 - Added negative and positive boundary tests. ServerChecks passed; full Release solution build passed with 0 warnings and 0 errors.
-- GitHub branch update is pending for this checkpoint. No Website source changed because this is an API-only change; production API was not deployed or restarted.
+- The change was pushed to the GitHub working branch in commit `c100a33`. No Website source changed because this is an API-only change; production API was not deployed or restarted.
 - Continue with remaining technical audit and release checks. External acceptance gates remain TPM-backed testing, independent MFA key recovery, spoken Narrator confirmation, sufficient VPS memory (352 MiB available), and final release acceptance.
 
 ## VPS capacity recheck · 2026-12-12 04:54 UTC
