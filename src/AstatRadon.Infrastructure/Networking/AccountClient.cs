@@ -320,7 +320,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	public async Task<IReadOnlyList<JsonElement>> GetPublicReleasesAsync(CancellationToken ct = default(CancellationToken))
 	{
 		using HttpResponseMessage response = await client.GetAsync(CreateRequestUri("releases"), ct);
-		response.EnsureSuccessStatusCode();
+		await CheckAsync(response, ct);
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 

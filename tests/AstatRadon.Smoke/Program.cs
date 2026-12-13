@@ -288,6 +288,27 @@ using (var catalogHttp = new HttpClient(catalogHandler))
         "Desktop API client requests and parses the public release catalog");
 }
 
+using (var throttledCatalogHttp = new HttpClient(new DelegateHttpMessageHandler((request, _) =>
+{
+    return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests)
+    {
+        RequestMessage = request,
+        Content = new StringContent("{}", Encoding.UTF8, "application/json")
+    });
+})))
+{
+    var throttledCatalogClient = new AccountClient(throttledCatalogHttp);
+    throttledCatalogClient.Configure("https://astatradon.online");
+    var receivedRateLimit = false;
+    try { await throttledCatalogClient.GetPublicReleasesAsync(); }
+    catch (AccountApiException ex)
+    {
+        receivedRateLimit = ex.StatusCode == System.Net.HttpStatusCode.TooManyRequests &&
+            ex.Message.Contains("Слишком много запросов", StringComparison.Ordinal);
+    }
+    Check(receivedRateLimit, "Desktop release catalog reports HTTP 429 as concise Russian guidance");
+}
+
 var eventRequestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 var eventHandler = new DelegateHttpMessageHandler((_, _) =>
 {
