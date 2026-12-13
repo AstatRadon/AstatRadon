@@ -120,6 +120,7 @@ try {
     Assert-Status (Invoke-Api $memberToken 'DELETE' "community/messages/$messageId") 403 'Revoked member delete denied'
     Assert-Status (Invoke-Api $memberToken 'POST' "community/messages/$messageId/reactions" @{ emoji = '👍' }) 403 'Revoked member reaction denied'
     Assert-Status (Invoke-Api $memberToken 'POST' "community/messages/$messageId/reports" @{ reason = 'revoked member probe' }) 404 'Revoked member report denied'
+    Assert-Status (Invoke-Api $ownerToken 'DELETE' "account/admin/community/channels/general/members/$ownerPublicId") 204 'Owner revokes self channel membership'
     Assert-Status (Invoke-Api $ownerToken 'POST' "community/messages/$messageId/pin" @{ pinned = $true }) 403 'Closed-channel pin requires channel membership'
     Write-Output 'PASS revoked membership blocks discovery, history, sends, edits, deletes, reactions, and reports'
 }
