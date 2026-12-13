@@ -23,3 +23,9 @@
 - The API rollout/restart remains gated on a fresh VPS capacity check and at least 352 MiB available RAM. This QA pass did not attempt a restart or deployment.
 - Windows Narrator speech confirmation, independent MFA key recovery, and final owner acceptance remain open as recorded in `DEVELOPMENT_GOAL.md`.
 - Keyboard-based interactive resizing is verified. Mouse-drag resizing remains inconclusive. The launcher fix passed the Desktop Smoke assertion, Release build, and GitHub Actions run #364.
+
+## VPS capacity and public preflight · 2026-12-13 03:25 UTC
+
+- Fingerprint-pinned read-only SSH recheck: `MemTotal=863,320 kB`, `MemAvailable=188,980 kB` (~184.6 MiB), no swap, and 2,270,756,864 bytes available on `/`. API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=209,469,440` bytes. The expected 5 GiB increase is still not reflected; available RAM remains below the 352 MiB release/restart guard. No service, file, database, account, or release metadata changed.
+- `scripts/Test-PublicSiteRelease.ps1` passed all 19 route, health, and catalog checks. Both health endpoints were `ready`; the live API catalog and Website manifest still agree at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- Windows TPM remains absent (`TpmPresent=False`, `TpmReady=False`). Keep hardware-backed acceptance open. The refreshed API package must not be deployed/restarted until VPS memory clears the guard.

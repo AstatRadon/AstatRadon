@@ -1394,3 +1394,9 @@ The production publish gate remains closed: the last recorded VPS available memo
 Prepared and cross-verified local candidate archives after extracting the Desktop context-pane breakpoint into a tested policy. Desktop ZIP: 149,562,830 bytes, SHA-256 `0c189feeb37c7c7df224376f8368fda4b342ed2b7d22e49ab5a15749aab43913`. Website candidate SHA-256: `f265747306cfa5a88ddc5a30f24caadab673c1da876f7399cd2717b840fc57f6`. Server-preparation ZIP SHA-256: `616988fb28fab511d388e4d7a24268421a24b6c7f4df53726850611b32cff2c3`.
 
 `Test-ReleaseBundle.ps1` passed with 821 Desktop entries, 12 exact Website chunks, 70 API files, 74 Website files, and no secrets or PDBs. These are local preparation artifacts only. The Website source is unchanged; production Website/API were not switched. Interactive resize acceptance is still open, and API deployment remains behind the VPS memory gate.
+
+## VPS capacity recheck and public manifest parity · 2026-12-13 03:25 UTC
+
+Fingerprint-pinned read-only SSH reports `MemTotal=863,320 kB`, `MemAvailable=188,980 kB` (~184.6 MiB), no swap, and 2,270,756,864 bytes available on `/`. API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=209,469,440` bytes. The expected 5 GiB increase is not reflected in host memory. Available RAM is below the 352 MiB deployment/restart guard, so the new API package remains local and no API restart or release switch was attempted. No production service, file, database, account, or release metadata changed.
+
+The read-only public preflight passed all 19 route, health, and catalog checks. `/health` and `/api/health` report `ready`; the API release catalog and Website manifest agree at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. The production package remains the previously matched release. Windows reports `TpmPresent=False` and `TpmReady=False`; TPM-backed acceptance remains open.

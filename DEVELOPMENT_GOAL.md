@@ -862,3 +862,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - GitHub Actions Quality run #365 passed for commit `1d7b6d52241db6fbdc75e2cde969fecb65b2fbe9`. Changes and QA evidence are pushed to the overhaul branch.
 - No production website, API, database, release catalog, or account data changed. Do not publish the paired download candidate while the live API catalog is still on the previous package and VPS memory remains below the 352 MiB rollout/restart guard.
 - Interactive resize acceptance is closed for keyboard operation; mouse drag remains unverified. TPM-backed validation, spoken Narrator confirmation, independent MFA key recovery, VPS capacity, and final owner acceptance remain open.
+
+## Live preflight refresh · 2026-12-13 03:25 UTC
+
+- Fingerprint-pinned read-only SSH: `MemTotal=863,320 kB`, `MemAvailable=188,980 kB` (~184.6 MiB), no swap, and 2,270,756,864 bytes free on `/`. API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=209,469,440` bytes. The planned 5 GiB RAM increase is still not reflected. The 352 MiB API deployment/restart guard remains unmet; no production state changed.
+- `scripts/Test-PublicSiteRelease.ps1` passed all 19 route/health/catalog checks. Both health endpoints are `ready`; API catalog and Website manifest match at 149,011,451 bytes (`da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- TPM inventory remains `TpmPresent=False`, `TpmReady=False`. Paired candidate publication stays gated by VPS capacity and the remaining acceptance requirements.
