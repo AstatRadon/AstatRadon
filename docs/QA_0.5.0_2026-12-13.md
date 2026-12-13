@@ -144,3 +144,13 @@
 - `dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release --no-restore` completed with exit code 0. This includes release-download checks for streaming/progress, no-overwrite behavior, path traversal and redirect rejection, checksum mismatch cleanup, cancellation, and manifest size bounds.
 - No source code, Website content, release metadata, production API, database, or VPS files changed in this pass. Production API deployment/restart remains gated below 352 MiB available VPS RAM; TPM, independent MFA recovery, Narrator speech, and final owner acceptance remain open.
 - Fresh read-only `Test-PublicSiteRelease.ps1` also passed all 19 public Website/API routes, both health checks (`ready`), security headers, and API/Website release catalog parity: 149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. The preflight changed no account or release data.
+
+## Full Release rebuild and regression rerun · 2026-12-13
+
+- `dotnet build AstatRadon.sln -c Release --no-restore` passed for all eight solution projects with 0 warnings and 0 errors.
+- All 38 `tests/Website/test-*.cjs` regressions passed, covering localization, page inventory, keyboard focus, mobile layouts, auth/session refresh, MFA, Arsenal action parity, output safety, and support/community flows.
+- `AstatRadon.Smoke` completed with exit code 0, including monitor-bounds/window restoration, guarded Desktop navigation, privacy-preserving local backups, evidence handling, expired/revoked sessions, and release-download protections.
+- `AstatRadon.ServerChecks` completed with exit code 0. Its isolated checks covered authentication throttling, redirect-safe HTTP clients, session/MFA behavior, access boundaries, and fail-closed degraded mode when PostgreSQL is unavailable; no production database was used.
+- Fresh read-only public preflight passed all 19 configured routes, both ready health endpoints, and Website/API release-catalog parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Current screen inventory shows four open Desktop candidates; previous recorded visual checks place candidate windows on both 1920×1080 monitors. No UI action, account/content mutation, production change, or source-code change was made during this rerun. Website publication was not applicable.
+- Production API restart/deployment remains blocked by the documented available-RAM guard. TPM hardware execution, independent production MFA-key recovery, Narrator speech verification, and owner release acceptance remain open.
