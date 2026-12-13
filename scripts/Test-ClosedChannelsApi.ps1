@@ -1,0 +1,133 @@
+param([string]$ServerDll = '', [int]$Port = 17045)
+$ErrorActionPreference = 'Stop'
+
+if ($env:ASTAT_INTEGRATION_TEST -cne '1') { throw 'Set ASTAT_INTEGRATION_TEST=1 to enable this isolated database test.' }
+if ($env:PGHOST -notin @('localhost', '127.0.0.1', '::1')) { throw 'This test may connect only to a loopback PostgreSQL host.' }
+foreach ($key in @('ConnectionStrings__Accounts', 'PGPASSWORD', 'PGUSER', 'PGDATABASE', 'PGPORT')) {
+    if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($key))) { throw "Missing isolated PostgreSQL setting: $key" }
+}
+if ([string]::IsNullOrWhiteSpace($ServerDll)) {
+    $ServerDll = Join-Path (Split-Path $PSScriptRoot) 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'
+}
+if (-not (Test-Path -LiteralPath $ServerDll)) { throw 'Build the Release server before running this integration check.' }
+$psql = (Get-Command psql -ErrorAction Stop).Source
+$base = "https://127.0.0.1:$Port/"
+$suffix = [Guid]::NewGuid().ToString('N').Substring(0, 10)
+$ownerId = [Guid]::NewGuid().ToString()
+$memberId = [Guid]::NewGuid().ToString()
+$outsiderId = [Guid]::NewGuid().ToString()
+$ownerName = "closedowner_$suffix"
+$memberName = "closedmember_$suffix"
+$outsiderName = "closedoutsider_$suffix"
+$ownerToken = $null; $memberToken = $null; $outsiderToken = $null
+$ownerPublicId = 0L; $memberPublicId = 0L; $outsiderPublicId = 0L
+$apiProcess = $null
+$apiLog = Join-Path ([IO.Path]::GetTempPath()) "astat-closed-channels-$suffix.log"
+$apiError = Join-Path ([IO.Path]::GetTempPath()) "astat-closed-channels-$suffix.err.log"
+
+function Invoke-Sql([string]$Sql) {
+    $result = & $psql -X -w -h $env:PGHOST -p $env:PGPORT -U $env:PGUSER -d $env:PGDATABASE -v ON_ERROR_STOP=1 -At -c $Sql
+    if ($LASTEXITCODE -ne 0) { throw 'Isolated PostgreSQL fixture operation failed.' }
+    return [string]$result
+}
+function New-TestToken {
+    return [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+}
+function Get-TokenDigest([string]$Token) {
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($Token)))
+}
+function Assert-Status($Response, [int]$Expected, [string]$Name) {
+    if ([int]$Response.StatusCode -ne $Expected) { throw "$Name returned HTTP $($Response.StatusCode), expected $Expected." }
+    Write-Output "PASS $Name ($Expected)"
+}
+function Invoke-Api([string]$Token, [string]$Method, [string]$Path, $Body = $null) {
+    $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($Method), ($base + $Path))
+    if ($Token) { $request.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $Token) }
+    if ($null -ne $Body) { $request.Content = [System.Net.Http.StringContent]::new(($Body | ConvertTo-Json -Depth 10 -Compress), [Text.Encoding]::UTF8, 'application/json') }
+    try {
+        $response = $script:http.SendAsync($request).GetAwaiter().GetResult()
+        try { return [pscustomobject]@{ StatusCode = [int]$response.StatusCode; Content = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() } }
+        finally { $response.Dispose() }
+    } finally { $request.Dispose() }
+}
+
+try {
+    # Create the schema before fixture rows. This script is restricted to the
+    # disposable loopback database provisioned by the integration workflow.
+    Remove-Item Env:OwnerBootstrap__AccountId -ErrorAction SilentlyContinue
+    dotnet $ServerDll --migrate
+    if ($LASTEXITCODE -ne 0) { throw 'Test database migration failed.' }
+
+    $ownerToken = New-TestToken; $memberToken = New-TestToken; $outsiderToken = New-TestToken
+    $ownerPublicId = [long](Invoke-Sql "INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed,role) VALUES('$ownerId','$ownerName','$ownerName@example.test','fixture',true,'Owner') RETURNING public_id")
+    $memberPublicId = [long](Invoke-Sql "INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed,role) VALUES('$memberId','$memberName','$memberName@example.test','fixture',true,'Member') RETURNING public_id")
+    $outsiderPublicId = [long](Invoke-Sql "INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed,role) VALUES('$outsiderId','$outsiderName','$outsiderName@example.test','fixture',true,'Member') RETURNING public_id")
+    foreach ($fixture in @(@{Id=$ownerId;Token=$ownerToken}, @{Id=$memberId;Token=$memberToken}, @{Id=$outsiderId;Token=$outsiderToken})) {
+        $accessHash = Get-TokenDigest $fixture.Token
+        $refreshHash = Get-TokenDigest (New-TestToken)
+        Invoke-Sql "INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$($fixture.Id)',now()+interval '10 minutes',now()+interval '1 day')" | Out-Null
+    }
+    $env:OwnerBootstrap__AccountId = $ownerId
+    $handler = [System.Net.Http.HttpClientHandler]::new()
+    $handler.ServerCertificateCustomValidationCallback = [System.Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
+    $script:http = [System.Net.Http.HttpClient]::new($handler)
+    $script:http.Timeout = [TimeSpan]::FromSeconds(10)
+    $apiProcess = Start-Process -FilePath (Get-Command dotnet).Source -ArgumentList @('"' + $ServerDll + '"') -WorkingDirectory (Join-Path (Split-Path $PSScriptRoot) 'src/AstatRadon.Server') -PassThru -RedirectStandardOutput $apiLog -RedirectStandardError $apiError
+    $ready = $false
+    for ($i = 0; $i -lt 60; $i++) {
+        try { $health = Invoke-Api '' 'GET' 'health'; if ($health.StatusCode -eq 200) { $ready = $true; break } } catch { }
+        if ($apiProcess.HasExited) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    if (-not $ready) { throw "Test API failed to become ready. See $apiError" }
+
+    $memberChannels = Invoke-Api $memberToken 'GET' 'community/channels'
+    Assert-Status $memberChannels 200 'Member channel catalog before closure'
+    if (-not (@(($memberChannels.Content | ConvertFrom-Json) | Where-Object slug -eq 'general'))) { throw 'Open General channel was not discoverable.' }
+    $created = Invoke-Api $memberToken 'POST' 'community/channels/general/messages' @{ body = "closed channel fixture $suffix" }
+    Assert-Status $created 201 'Member message before channel closure'
+    $messageId = ([long](($created.Content | ConvertFrom-Json).id))
+
+    $close = Invoke-Api $ownerToken 'PUT' 'account/admin/community/channels/general' @{ postMode = 'Everyone'; allowedRoles = @(); isClosed = $true }
+    Assert-Status $close 204 'Owner closes channel'
+    $grant = Invoke-Api $ownerToken 'PUT' "account/admin/community/channels/general/members/$memberPublicId"
+    Assert-Status $grant 204 'Owner grants channel membership'
+    $grantOwner = Invoke-Api $ownerToken 'PUT' "account/admin/community/channels/general/members/$ownerPublicId"
+    Assert-Status $grantOwner 204 'Owner grants self channel membership'
+    $ownerCanManage = Invoke-Api $ownerToken 'GET' 'account/admin/community/channels'
+    Assert-Status $ownerCanManage 200 'Owner reads channel administration catalog'
+    $memberClosedChannels = Invoke-Api $memberToken 'GET' 'community/channels'
+    if (-not (@(($memberClosedChannels.Content | ConvertFrom-Json) | Where-Object { $_.slug -eq 'general' -and $_.isClosed }))) { throw 'Invited member could not discover the closed channel.' }
+    $outsiderClosedChannels = Invoke-Api $outsiderToken 'GET' 'community/channels'
+    if (@(($outsiderClosedChannels.Content | ConvertFrom-Json) | Where-Object slug -eq 'general').Count -ne 0) { throw 'Non-member discovered the closed channel.' }
+    Assert-Status (Invoke-Api $outsiderToken 'GET' 'community/channels/general/messages') 403 'Closed-channel history denied'
+    Assert-Status (Invoke-Api $outsiderToken 'GET' 'community/channels/general/events') 403 'Closed-channel event stream denied'
+    Assert-Status (Invoke-Api $outsiderToken 'POST' 'community/channels/general/messages' @{ body = 'outsider probe' }) 403 'Closed-channel send denied'
+    $query = [Uri]::EscapeDataString("closed channel fixture $suffix")
+    $outsiderSearch = Invoke-Api $outsiderToken 'GET' "community/search?q=$query&channel=general"
+    if (@(($outsiderSearch.Content | ConvertFrom-Json) | Where-Object id -eq $messageId).Count -ne 0) { throw 'Non-member found a closed-channel message through search.' }
+    $memberHistory = Invoke-Api $memberToken 'GET' 'community/channels/general/messages'
+    if (-not (@(($memberHistory.Content | ConvertFrom-Json) | Where-Object id -eq $messageId))) { throw 'Invited member could not read channel history.' }
+    Write-Output 'PASS closed-channel discovery, history, events, sends, and search authorization'
+
+    $revoke = Invoke-Api $ownerToken 'DELETE' "account/admin/community/channels/general/members/$memberPublicId"
+    Assert-Status $revoke 204 'Owner revokes channel membership'
+    $revokedChannels = Invoke-Api $memberToken 'GET' 'community/channels'
+    if (@(($revokedChannels.Content | ConvertFrom-Json) | Where-Object slug -eq 'general').Count -ne 0) { throw 'Revoked member could still discover the closed channel.' }
+    Assert-Status (Invoke-Api $memberToken 'GET' 'community/channels/general/messages') 403 'Revoked member history denied'
+    Assert-Status (Invoke-Api $memberToken 'POST' 'community/channels/general/messages' @{ body = 'revoked send probe' }) 403 'Revoked member send denied'
+    Assert-Status (Invoke-Api $memberToken 'PUT' "community/messages/$messageId" @{ body = 'revoked edit probe' }) 403 'Revoked member edit denied'
+    Assert-Status (Invoke-Api $memberToken 'DELETE' "community/messages/$messageId") 403 'Revoked member delete denied'
+    Assert-Status (Invoke-Api $memberToken 'POST' "community/messages/$messageId/reactions" @{ emoji = '👍' }) 403 'Revoked member reaction denied'
+    Assert-Status (Invoke-Api $memberToken 'POST' "community/messages/$messageId/reports" @{ reason = 'revoked member probe' }) 404 'Revoked member report denied'
+    Assert-Status (Invoke-Api $ownerToken 'POST' "community/messages/$messageId/pin" @{ pinned = $true }) 403 'Closed-channel pin requires channel membership'
+    Write-Output 'PASS revoked membership blocks discovery, history, sends, edits, deletes, reactions, and reports'
+}
+finally {
+    if ($null -ne $script:http) { $script:http.Dispose(); $handler.Dispose() }
+    if ($null -ne $apiProcess -and -not $apiProcess.HasExited) { $apiProcess.Kill(); $apiProcess.WaitForExit() }
+    try {
+        Invoke-Sql "UPDATE astatradon.chat_channels SET is_closed=false WHERE slug='general'; DELETE FROM astatradon.accounts WHERE id IN ('$ownerId','$memberId','$outsiderId')" | Out-Null
+    } catch { Write-Warning 'Fixture cleanup ran against an ephemeral CI database that will be discarded.' }
+    Remove-Item Env:OwnerBootstrap__AccountId -ErrorAction SilentlyContinue
+}
