@@ -5,6 +5,7 @@
 - Audited the RDAP outbound address policy against the current IANA IPv4 Special-Purpose Address Registry. Corrected filtering for `192.0.0.0/24`: deny the protocol-assignment block except globally reachable anycast addresses `.9` and `.10`; keep documentation `192.0.2.0/24` blocked.
 - Added negative and positive boundary tests. ServerChecks passed; full Release solution build passed with 0 warnings and 0 errors.
 - The change was pushed to the GitHub working branch in commit `c100a33`. No Website source changed because this is an API-only change; production API was not deployed or restarted.
+- GitHub Actions Quality run #383 passed. Refreshed the paired server preparation using the same verified Desktop/Website artifacts: `artifacts/AstatRadon-Server-Release-0.5.0-rdap-ipv4-20261213-r1-preparation.zip` (208,932,133 bytes; SHA-256 `0B87E1D08742BAC01A60651556F7ED0D25328A389C0B51ECC0E4B4A88AF10E51`). The API assembly hash is `3E7BDFC32E47B35D86C28D6111BFEB830C1B79FAF4D22C448F8A97BDFB67BCD2`.
 - Continue with remaining technical audit and release checks. External acceptance gates remain TPM-backed testing, independent MFA key recovery, spoken Narrator confirmation, sufficient VPS memory (352 MiB available), and final release acceptance.
 
 ## VPS capacity recheck · 2026-12-12 04:54 UTC

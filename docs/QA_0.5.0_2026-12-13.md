@@ -60,6 +60,8 @@
 - Added negative checks for `.1`, `.8`, `.170`, `.171`, and `.255`, plus positive checks for `.9` and `.10`.
 - Full ServerChecks passed, including the RDAP DNS pinning and non-standard-port checks. Release solution build passed with 0 warnings and 0 errors. No public Website/API, VPS, account, or user data changed.
 - GitHub Actions Quality run #383 passed Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for commit `8ac6482` (including the source fix in its parent commit `c100a33`).
+- Prepared a refreshed self-contained Linux x64 server bundle from the corrected API and the already verified matched Desktop/Website candidates. `tests/Test-ReleaseBundle.ps1` passed with 821 Desktop entries, 12 exact Website chunks, 398 API files, 74 Website files, complete dependency notices, no PDBs, and `secretsIncluded=false`. Server ZIP: 208,932,133 bytes, SHA-256 `0B87E1D08742BAC01A60651556F7ED0D25328A389C0B51ECC0E4B4A88AF10E51`; API assembly SHA-256 `3E7BDFC32E47B35D86C28D6111BFEB830C1B79FAF4D22C448F8A97BDFB67BCD2`.
+- The refreshed bundle is local preparation only. No VPS, Website, production API, database, or release catalog was changed.
 - Registry reference: [IANA IPv4 Special-Purpose Address Registry](https://www.iana.org/assignments/iana-ipv4-special-registry).
 
 ## Signed-in Desktop review and rate-limit correction · 2026-12-13
