@@ -35,6 +35,18 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<ChannelDto>> GetChannelsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ChannelDto>>("community/channels", ct);
 
+    public Task<IReadOnlyList<DirectDialogDto>> GetDirectDialogsAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<DirectDialogDto>>("community/dialogs", ct);
+
+    public Task<DirectDialogOpenedDto> OpenDirectDialogAsync(long recipientAstatId, CancellationToken ct = default) =>
+        PostAsync<DirectDialogOpenedDto>("community/dialogs", new { recipientAstatId }, ct);
+
+    public Task<IReadOnlyList<DirectMessageDto>> GetDirectMessagesAsync(long dialogId, long? before = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<DirectMessageDto>>($"community/dialogs/{dialogId}/messages" + (before is null ? "" : $"?before={before.Value}"), ct);
+
+    public Task SendDirectMessageAsync(long dialogId, string body, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"community/dialogs/{dialogId}/messages", new { body }, ct);
+
     public Task<IReadOnlyList<MessageDto>> GetMessagesAsync(string channel, string roleFilter, long? before = null, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<MessageDto>>($"community/channels/{Uri.EscapeDataString(channel)}/messages?roleFilter={Uri.EscapeDataString(roleFilter)}" +
             (before is null ? "" : $"&before={before.Value}"), ct);
@@ -217,6 +229,9 @@ public sealed class CommunityApiClient(AccountClient account)
 }
 
 public sealed record ChannelDto(string Slug, string Title, string PostMode);
+public sealed record DirectDialogDto(long Id, string Username, long AstatId, string Role, long? LastMessageId, string? LastMessage, DateTimeOffset? LastMessageAt);
+public sealed record DirectDialogOpenedDto(long Id);
+public sealed record DirectMessageDto(long Id, string Body, DateTimeOffset CreatedAt, bool Own, string Author, long AstatId, string Role);
 public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool Pinned, string Author, long AstatId, string Role, bool Own, string? Avatar, string? Channel = null, IReadOnlyList<MessageReactionDto>? Reactions = null);
 public sealed record MessageReactionDto(string Emoji, long Count, bool Reacted);
 public sealed record NewsDto(long Id, string Title, string Summary, string Body, string Category, string? ImageUrl, string? AppVersion, DateTimeOffset CreatedAt, string Author, long AstatId, bool Pinned, bool Read);

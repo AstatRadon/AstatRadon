@@ -419,6 +419,23 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now(),
             PRIMARY KEY(blocker,blocked), CHECK(blocker<>blocked));
         CREATE INDEX IF NOT EXISTS chat_user_blocks_blocked ON astatradon.chat_user_blocks(blocked,blocker);
+        CREATE TABLE IF NOT EXISTS astatradon.community_dialogs (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            participant_low uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            participant_high uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            CHECK (participant_low < participant_high),
+            UNIQUE (participant_low, participant_high));
+        CREATE INDEX IF NOT EXISTS community_dialogs_participant_high
+            ON astatradon.community_dialogs(participant_high,id DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.community_direct_messages (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            dialog bigint NOT NULL REFERENCES astatradon.community_dialogs(id) ON DELETE CASCADE,
+            author uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            body text NOT NULL CHECK (length(body) BETWEEN 1 AND 4000),
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS community_direct_messages_history
+            ON astatradon.community_direct_messages(dialog, id DESC);
         CREATE TABLE IF NOT EXISTS astatradon.chat_reports (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, message bigint NOT NULL REFERENCES astatradon.chat_messages(id) ON DELETE CASCADE,
             reporter uuid NOT NULL REFERENCES astatradon.accounts(id), reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),

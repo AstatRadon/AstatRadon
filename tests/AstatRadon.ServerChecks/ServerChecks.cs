@@ -16,13 +16,32 @@ using SkiaSharp;
 
 internal static class ServerChecks
 {
+    private static string FindSourceRoot()
+    {
+        var configuredRoot = Environment.GetEnvironmentVariable("ASTATRADON_REPO_ROOT");
+        if (!string.IsNullOrWhiteSpace(configuredRoot))
+        {
+            var configuredSource = Path.Combine(Path.GetFullPath(configuredRoot), "src");
+            if (File.Exists(Path.Combine(configuredSource, "AstatRadon.Server", "Program.cs"))) return configuredSource;
+            throw new DirectoryNotFoundException("ASTATRADON_REPO_ROOT does not contain the AstatRadon source tree.");
+        }
+
+        for (var directory = new DirectoryInfo(Directory.GetCurrentDirectory()); directory is not null; directory = directory.Parent)
+        {
+            var source = Path.Combine(directory.FullName, "src");
+            if (File.Exists(Path.Combine(source, "AstatRadon.Server", "Program.cs")) &&
+                File.Exists(Path.Combine(source, "AstatRadon.Desktop", "App.xaml.cs"))) return source;
+        }
+        throw new DirectoryNotFoundException("Could not locate the AstatRadon source tree. Set ASTATRADON_REPO_ROOT to the repository root.");
+    }
+
     private static async Task Main()
     {
         using (var accountHandler = AccountHttpHandler.CreateHandler())
             if (accountHandler.AllowAutoRedirect || accountHandler.UseCookies)
                 throw new InvalidOperationException("Account HTTP handler must reject redirects and cookies.");
         Console.WriteLine("PASS account HTTP handler rejects redirects and cookies");
-        var sourceRoot = Path.GetFullPath("../../../../../src", AppContext.BaseDirectory);
+        var sourceRoot = FindSourceRoot();
         var desktopAppSource = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Desktop", "App.xaml.cs"));
         var gatewaySource = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Startup", "Gateway.cs"));
         if (!desktopAppSource.Contains("new HttpClient(AccountHttpHandler.CreateHandler())", StringComparison.Ordinal) ||
@@ -66,7 +85,7 @@ internal static class ServerChecks
             throw new InvalidOperationException("Static files must bypass API throttling, with a usable default and Retry-After response.");
         await using (var staticRateLimitHost = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
-            builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory))
+            builder.UseContentRoot(Path.Combine(sourceRoot, "AstatRadon.Server"))
                 .UseSetting("ConnectionStrings:Accounts", "")
                 .UseSetting("RateLimit:RequestsPerMinute", "2");
         }))
@@ -717,7 +736,7 @@ internal static class ServerChecks
         var statusCheckHandler = new StatusCheckHandler();
         await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
-            builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory))
+            builder.UseContentRoot(Path.Combine(sourceRoot, "AstatRadon.Server"))
                 .UseSetting("ConnectionStrings:Accounts", "")
                 .UseSetting("PublicOrigin", "https://status-check.test")
                 .UseSetting("AuthenticationRateLimit:RequestsPerMinute", "3")
@@ -795,7 +814,7 @@ internal static class ServerChecks
         var unavailableDatabasePort = ((System.Net.IPEndPoint)unavailableDatabasePortReservation.LocalEndpoint).Port;
         unavailableDatabasePortReservation.Stop();
         await using var unavailableDatabaseHost = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory))
+            builder.UseContentRoot(Path.Combine(sourceRoot, "AstatRadon.Server"))
                 .UseSetting("ConnectionStrings:Accounts", $"Host=127.0.0.1;Port={unavailableDatabasePort};Username=health-test;Password=health-test;Database=health-test;Timeout=2;Command Timeout=3;Pooling=false"));
         using var unavailableDatabaseHttp = unavailableDatabaseHost.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         foreach (var route in new[] { "/health", "/api/health" })
@@ -828,6 +847,23 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Nexus block route {route.Method} {route.Path} without a database returned {unavailable.StatusCode}");
         }
         Console.WriteLine("PASS Nexus block routes fail closed when the database is unavailable");
+
+        foreach (var route in new (HttpMethod Method, string Path, string Body)[]
+        {
+            (HttpMethod.Get, "/community/dialogs", ""),
+            (HttpMethod.Post, "/community/dialogs", "{\"recipientAstatId\":1}"),
+            (HttpMethod.Get, "/community/dialogs/1/messages", ""),
+            (HttpMethod.Post, "/community/dialogs/1/messages", "{\"body\":\"probe\"}")
+        })
+        {
+            using var request = new HttpRequestMessage(route.Method, route.Path);
+            if (route.Body.Length > 0)
+                request.Content = new StringContent(route.Body, System.Text.Encoding.UTF8, "application/json");
+            using var unavailable = await http.SendAsync(request);
+            if (unavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"Nexus direct-message route {route.Method} {route.Path} without a database returned {unavailable.StatusCode}");
+        }
+        Console.WriteLine("PASS Nexus direct-message routes fail closed when the database is unavailable");
 
         using var reopenUnavailable = await http.PostAsync("/support/tickets/1/reopen",
             new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));

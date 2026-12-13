@@ -18,9 +18,9 @@ $env:Smtp__Username='';$env:Smtp__Password=''
 $env:Security__TotpEncryptionKey=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:RateLimit__RequestsPerMinute='1200'
 $env:AuthenticationRateLimit__RequestsPerMinute='60'
-$api=$null;$oversizedClient=$null;$oversizedRequest=$null;$oversizedHttpResponse=$null;$roleKey=$null;$releaseFixtureIds=[System.Collections.Generic.List[long]]::new();$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString();$legacyAnalystId=[guid]::NewGuid().ToString()
+$api=$null;$oversizedClient=$null;$oversizedRequest=$null;$oversizedHttpResponse=$null;$roleKey=$null;$releaseFixtureIds=[System.Collections.Generic.List[long]]::new();$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString();$outsiderFixtureId=[guid]::NewGuid().ToString();$legacyAnalystId=[guid]::NewGuid().ToString()
 $suffix=[guid]::NewGuid().ToString('N').Substring(0,10)
-$username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test'
+$username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test';$outsiderUsername='nexusoutsider_'+$suffix;$outsiderEmail=$outsiderUsername+'@example.test'
 $dotnetDirectory=Split-Path (Get-Command dotnet.exe).Source
 $aspRuntime=(Get-ChildItem (Join-Path $dotnetDirectory 'shared/Microsoft.AspNetCore.App') -Directory|Sort-Object Name -Descending|Select-Object -First 1).FullName
 [void][Reflection.Assembly]::LoadFrom((Join-Path $aspRuntime 'Microsoft.Extensions.Identity.Core.dll'))
@@ -32,17 +32,21 @@ $access=[Convert]::ToBase64String($accessBytes).TrimEnd('=').Replace('+','-').Re
 $refresh=[Convert]::ToBase64String($refreshBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 $otherAccess=[Convert]::ToBase64String($otherAccessBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
 $otherRefresh=[Convert]::ToBase64String($otherRefreshBytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+$outsiderAccess=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
+$outsiderRefresh=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
 $extraAccess=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
 $extraRefresh=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
 $expiredAccess=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
 $expiredRefresh=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
 $expiredRefreshAccess=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
 $expiredRefreshToken=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+','-').Replace('/','_')
-$ownFamily=[guid]::NewGuid().ToString();$extraFamily=[guid]::NewGuid().ToString();$otherFamily=[guid]::NewGuid().ToString()
+$ownFamily=[guid]::NewGuid().ToString();$extraFamily=[guid]::NewGuid().ToString();$otherFamily=[guid]::NewGuid().ToString();$outsiderFamily=[guid]::NewGuid().ToString()
 $sha=[Security.Cryptography.SHA256]::Create()
 $accessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($access)))).Replace('-','')
 $refreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($refresh)))).Replace('-','')
 $otherAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherAccess)))).Replace('-','')
+$outsiderAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($outsiderAccess)))).Replace('-','')
+$outsiderRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($outsiderRefresh)))).Replace('-','')
 $otherRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($otherRefresh)))).Replace('-','')
 $extraAccessHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($extraAccess)))).Replace('-','')
 $extraRefreshHash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($extraRefresh)))).Replace('-','')
@@ -63,6 +67,8 @@ INSERT INTO astatradon.profiles(account,visibility) VALUES('$fixtureId','{"achie
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$otherFixtureId','$otherUsername','$otherEmail','integration-fixture',true);
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$otherAccessHash','hex'),decode('$otherRefreshHash','hex'),'$otherFixtureId',now()+interval '10 minutes',now()+interval '1 day','$otherFamily','Other account device','198.51.100.8');
 INSERT INTO astatradon.account_login_history(account,session_family,login_type,device_name,operating_system,app_version,ip_address) VALUES('$otherFixtureId','$otherFamily','password','Other security history fixture','Windows test','0.5.0','198.51.100.8'::inet);
+INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$outsiderFixtureId','$outsiderUsername','$outsiderEmail','integration-fixture',true);
+INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$outsiderAccessHash','hex'),decode('$outsiderRefreshHash','hex'),'$outsiderFixtureId',now()+interval '10 minutes',now()+interval '1 day','$outsiderFamily','Outsider device','203.0.113.8');
 "@
 $apiLog=Join-Path $env:TEMP 'astatradon-community-api-test.log'
 $apiError=Join-Path $env:TEMP 'astatradon-community-api-test-error.log'
@@ -160,6 +166,11 @@ try {
     $releaseChannels=Read-Sql "SELECT count(*) FROM pg_constraint WHERE conrelid='astatradon.releases'::regclass AND conname='releases_channel_check' AND pg_get_constraintdef(oid) LIKE '%Alpha%' AND pg_get_constraintdef(oid) LIKE '%Experimental%'"
     if($releaseChannels -ne '1'){throw 'Release catalog must preserve Alpha and legacy Experimental channels.'}
     Write-Output 'PASS release catalog schema accepts Alpha and preserves Experimental compatibility'
+    $directTables=Read-Sql "SELECT count(*) FROM information_schema.tables WHERE table_schema='astatradon' AND table_name IN ('community_dialogs','community_direct_messages')"
+    $directPairUnique=Read-Sql "SELECT count(*) FROM pg_constraint WHERE conrelid='astatradon.community_dialogs'::regclass AND contype='u' AND convalidated"
+    $directHistoryIndex=Read-Sql "SELECT count(*) FROM pg_indexes WHERE schemaname='astatradon' AND indexname IN ('community_dialogs_participant_high','community_direct_messages_history')"
+    if($directTables -ne '2' -or $directPairUnique -ne '1' -or $directHistoryIndex -ne '2'){throw 'Additive Nexus direct-message schema, unique participant pair, or history indexes are missing.'}
+    Write-Output 'PASS additive Nexus direct-message schema, unique dialog pairs, and history indexes'
     $builtInRoleCount=Read-Sql "SELECT count(*) FROM astatradon.platform_roles WHERE is_system"
     $professionalStatusCount=Read-Sql "SELECT count(*) FROM astatradon.professional_statuses"
     $ownerRoleSeed=Read-Sql "SELECT count(*) FROM astatradon.platform_roles WHERE role_key='Owner' AND NOT assignable AND 'ManagePlatform'=ANY(permissions)"
@@ -306,6 +317,7 @@ $probe$;
     Write-Output "PASS all $($adminWriteRoutes.Count) administrative write routes require an active session"
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
+    $outsiderHeaders=@{Authorization='Bearer '+$outsiderAccess}
     $foreignOrigin='https://cross-origin-probe.invalid'
     $cookieOnlyProfile=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Origin=$foreignOrigin;Cookie="access_token=$access; refresh_token=$refresh"} -SkipHttpErrorCheck
     Assert-Status $cookieOnlyProfile 401 'Bearer credentials in cookies do not authenticate an API request'
@@ -1093,6 +1105,32 @@ $probe$;
 
     $otherAstatId=[long](Read-Sql "SELECT public_id FROM astatradon.accounts WHERE id='$otherFixtureId'")
     $selfAstatId=[long](Read-Sql "SELECT public_id FROM astatradon.accounts WHERE id='$fixtureId'")
+    $unauthenticatedDialogs=Invoke-WebRequest ($base+'community/dialogs') -SkipCertificateCheck -SkipHttpErrorCheck
+    Assert-Status $unauthenticatedDialogs 401 'Nexus direct dialogs require authentication'
+    $selfDialog=Invoke-WebRequest ($base+'community/dialogs') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{recipientAstatId=$selfAstatId}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $selfDialog 400 'Nexus direct dialog cannot target self'
+    $dialog=Invoke-RestMethod ($base+'community/dialogs') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{recipientAstatId=$otherAstatId}|ConvertTo-Json -Compress)
+    $duplicateDialog=Invoke-RestMethod ($base+'community/dialogs') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{recipientAstatId=$otherAstatId}|ConvertTo-Json -Compress)
+    if(!$dialog.id -or $dialog.id -ne $duplicateDialog.id){throw 'Nexus direct dialog creation was not idempotent.'}
+    $outsiderDialogHistory=Invoke-WebRequest ($base+"community/dialogs/$($dialog.id)/messages") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+    Assert-Status $outsiderDialogHistory 404 'Nexus direct history denies non-participant access'
+    $directBody='Nexus private message fixture '+$suffix
+    $directMessage=Invoke-RestMethod ($base+"community/dialogs/$($dialog.id)/messages") -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body=$directBody}|ConvertTo-Json -Compress)
+    $recipientDialogs=Invoke-RestMethod ($base+'community/dialogs') -SkipCertificateCheck -Headers $otherHeaders
+    if(!(@($recipientDialogs)|Where-Object {$_.id -eq $dialog.id -and $_.astatId -eq $selfAstatId})){throw 'Nexus recipient dialog list omitted its private conversation.'}
+    $recipientHistoryResponse=Invoke-WebRequest ($base+"community/dialogs/$($dialog.id)/messages") -SkipCertificateCheck -Headers $otherHeaders
+    if($recipientHistoryResponse.Headers['Cache-Control'] -notmatch 'no-store'){throw 'Nexus direct history response was cacheable.'}
+    $recipientHistory=@($recipientHistoryResponse.Content|ConvertFrom-Json)
+    if(!(@($recipientHistory)|Where-Object {$_.id -eq $directMessage.id -and $_.body -ceq $directBody -and !$_.own})){throw 'Nexus recipient could not read the private message.'}
+    $replyBody='Nexus private reply fixture '+$suffix
+    $directReply=Invoke-RestMethod ($base+"community/dialogs/$($dialog.id)/messages") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body=$replyBody}|ConvertTo-Json -Compress)
+    $ownerHistory=Invoke-RestMethod ($base+"community/dialogs/$($dialog.id)/messages") -SkipCertificateCheck -Headers $headers
+    if(!(@($ownerHistory)|Where-Object {$_.id -eq $directReply.id -and $_.body -ceq $replyBody -and !$_.own})){throw 'Nexus dialog owner could not read the recipient reply.'}
+    $foreignDialog=Invoke-WebRequest ($base+'community/dialogs/9223372036854775807/messages') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $foreignDialog 404 'Nexus direct history hides unknown dialogs'
+    $longDirectMessage=Invoke-WebRequest ($base+"community/dialogs/$($dialog.id)/messages") -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body=('x'*4001)}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $longDirectMessage 400 'Nexus direct message body bound'
+    Write-Output 'PASS Nexus private dialog creation, authenticated delivery, participant visibility, IDOR denial, and input bounds'
     $otherMessageText='Nexus block visibility fixture '+$suffix
     $otherMessage=Invoke-RestMethod ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body=$otherMessageText}|ConvertTo-Json -Compress)
     if(!$otherMessage.id){throw 'Other-account Nexus block fixture returned no message id.'}
@@ -1106,6 +1144,14 @@ $probe$;
     if(!(@($blockList)|Where-Object {$_.astatId -eq $otherAstatId -and $_.username -eq $otherUsername})){throw 'Nexus blocked-user list omitted the selected account.'}
     $blockState=Invoke-RestMethod ($base+"community/blocks/$otherAstatId") -SkipCertificateCheck -Headers $headers
     if(!$blockState.blocked){throw 'Nexus block status did not reflect the saved block.'}
+    $blockedDialogHistory=Invoke-WebRequest ($base+"community/dialogs/$($dialog.id)/messages") -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $blockedDialogHistory 404 'Nexus blocked user cannot read direct history'
+    $reciprocalBlockedDialogHistory=Invoke-WebRequest ($base+"community/dialogs/$($dialog.id)/messages") -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $reciprocalBlockedDialogHistory 404 'Nexus account blocked by participant cannot read direct history'
+    $blockedDialogSend=Invoke-WebRequest ($base+"community/dialogs/$($dialog.id)/messages") -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body='blocked fixture'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $blockedDialogSend 404 'Nexus blocked user cannot send direct message'
+    $blockedDialogList=Invoke-RestMethod ($base+'community/dialogs') -SkipCertificateCheck -Headers $otherHeaders
+    if(@($blockedDialogList|Where-Object {$_.id -eq $dialog.id}).Count){throw 'A block did not hide the direct dialog from its other participant.'}
     $eventHandler=[Net.Http.HttpClientHandler]::new();$eventHandler.ServerCertificateCustomValidationCallback=[Net.Http.HttpClientHandler]::DangerousAcceptAnyServerCertificateValidator
     $eventClient=[Net.Http.HttpClient]::new($eventHandler);$eventClient.Timeout=[Threading.Timeout]::InfiniteTimeSpan
     $eventRequest=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get,($base+'community/channels/general/events'))
@@ -1544,6 +1590,6 @@ finally {
     if($oversizedHttpResponse){$oversizedHttpResponse.Dispose()};if($oversizedRequest){$oversizedRequest.Dispose()};if($oversizedClient){$oversizedClient.Dispose()}
     Stop-TestApi $api
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
-    try {if($releaseFixtureIds.Count){$ids=$releaseFixtureIds -join ',';$reasonFilters=($releaseFixtureIds|ForEach-Object {"reason LIKE 'release:$_%'"}) -join ' OR ';Invoke-Sql "DELETE FROM astatradon.admin_audit WHERE action='release.updated' AND ($reasonFilters); DELETE FROM astatradon.releases WHERE id IN ($ids)"};Invoke-Sql "DELETE FROM astatradon.professional_status_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR account_id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId'); DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId') OR target IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter='$fixtureId'; DELETE FROM astatradon.chat_messages WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId','$legacyAnalystId');";if($roleKey){Invoke-Sql "DELETE FROM astatradon.platform_roles WHERE role_key='$roleKey'"}} catch {}
+    try {if($releaseFixtureIds.Count){$ids=$releaseFixtureIds -join ',';$reasonFilters=($releaseFixtureIds|ForEach-Object {"reason LIKE 'release:$_%'"}) -join ' OR ';Invoke-Sql "DELETE FROM astatradon.admin_audit WHERE action='release.updated' AND ($reasonFilters); DELETE FROM astatradon.releases WHERE id IN ($ids)"};Invoke-Sql "DELETE FROM astatradon.professional_status_audit WHERE actor IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId') OR account_id IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId','$legacyAnalystId'); DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId') OR target IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.chat_messages WHERE author IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily','$outsiderFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId','$legacyAnalystId');";if($roleKey){Invoke-Sql "DELETE FROM astatradon.platform_roles WHERE role_key='$roleKey'"}} catch {}
     Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute,Env:AuthenticationRateLimit__RequestsPerMinute,Env:Security__TotpEncryptionKey -ErrorAction SilentlyContinue
 }

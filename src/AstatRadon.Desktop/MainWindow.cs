@@ -156,6 +156,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock contextSession = new() { Foreground = Brush(UiTokens.AccentBright), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock pageHeading = new() { Foreground = Brush(UiTokens.TextSecondary), FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
     private string page = "Обзор", channel = "general", roleFilter = "all";
+    private long? activeDirectDialogId;
     private readonly RenderGeneration renderGeneration = new();
     private Border? overviewLoadingPlaceholder;
     private long? replyId;
@@ -187,6 +188,7 @@ public sealed class MainWindow : Window
     private int nexusReconnectFailures;
     private bool nexusSearchActive;
     private string nexusSearchQuery = "";
+    private bool refreshingDirectDialogs;
     private bool guestMode;
     private string? pendingNexusSearch;
     private string? pendingForumSearch;
@@ -2039,6 +2041,27 @@ public sealed class MainWindow : Window
 
     private void BuildNexus()
     {
+        var directBar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
+        directBar.Children.Add(new TextBlock { Text = "Личные сообщения", VerticalAlignment = VerticalAlignment.Center, Foreground = Brush(UiTokens.TextSubtle) });
+        var recipient = new TextBox { Width = 150, PlaceholderText = "ASTAT ID" };
+        var dialogs = new ComboBox { Width = 260, PlaceholderText = "Выберите диалог" };
+        dialogs.SelectionChanged += (_, _) =>
+        {
+            if (!refreshingDirectDialogs && (dialogs.SelectedItem as ComboBoxItem)?.Tag is long id)
+                _ = Run(async () => await OpenDirectDialog(id));
+        };
+        directBar.Children.Add(recipient);
+        directBar.Children.Add(Button("Открыть", async () =>
+        {
+            if (!long.TryParse(recipient.Text, out var astatId) || astatId <= 0) { status.Text = "Введите корректный ASTAT ID."; return; }
+            try { var opened = await api.OpenDirectDialogAsync(astatId); await LoadDirectDialogs(dialogs, opened.Id); await OpenDirectDialog(opened.Id); }
+            catch (Exception ex) { status.Text = Safe(ex.Message); }
+        }));
+        directBar.Children.Add(dialogs);
+        directBar.Children.Add(Button("Обновить диалоги", async () => await LoadDirectDialogs(dialogs, activeDirectDialogId)));
+        body.Children.Add(directBar);
+        _ = LoadDirectDialogs(dialogs, activeDirectDialogId);
+
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var channelBox = new ComboBox { Width = 190, PlaceholderText = "Канал" };
         var roleBox = new ComboBox { Width = 180, PlaceholderText = "Фильтр ролей" };
@@ -2051,7 +2074,7 @@ public sealed class MainWindow : Window
         var messages = new StackPanel { Spacing = 8, Margin = new Thickness(0, 14, 0, 10) }; body.Children.Add(messages);
         var input = new TextBox { PlaceholderText = "Сообщение… (Enter не отправляет автоматически)", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, Background = Brush(UiTokens.Surface), Foreground = Brush(UiTokens.TextPrimary) };
         var bottom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
-        var send = Button("Отправить", async () => { try { await api.SendMessageAsync(channel, input.Text, replyId); input.Text = ""; replyId = null; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); await LoadMessages(false); status.Text = "Сообщение опубликовано"; } catch (Exception ex) { status.Text = Safe(ex.Message); } });
+        var send = Button("Отправить", async () => { try { if (activeDirectDialogId is long dialogId) await api.SendDirectMessageAsync(dialogId, input.Text); else await api.SendMessageAsync(channel, input.Text, replyId); input.Text = ""; replyId = null; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); await LoadMessages(false); status.Text = activeDirectDialogId is null ? "Сообщение опубликовано" : "Личное сообщение отправлено"; } catch (Exception ex) { status.Text = Safe(ex.Message); } });
         var older = Button("Загрузить старые", async () => await LoadMessages(true)); bottom.Children.Add(send); bottom.Children.Add(older);
         body.Children.Add(input); body.Children.Add(bottom);
         _ = LoadChannels(channelBox, messages);
@@ -2064,9 +2087,9 @@ public sealed class MainWindow : Window
             var channels = await api.GetChannelsAsync(); box.Items.Clear();
             foreach (var c in channels) box.Items.Add(new ComboBoxItem { Content = c.Title, Tag = c.Slug });
             var index = channels.ToList().FindIndex(c => c.Slug == channel); box.SelectedIndex = Math.Max(0, index);
-            box.SelectionChanged += (_, _) => _ = Run(async () => { channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); StartNexusEventStream(); });
+            box.SelectionChanged += (_, _) => _ = Run(async () => { activeDirectDialogId = null; channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); StartNexusEventStream(); });
             await LoadMessages(false);
-            StartNexusEventStream();
+            if (activeDirectDialogId is null) StartNexusEventStream();
             if (!string.IsNullOrWhiteSpace(pendingNexusSearch))
             {
                 var searchTerm = pendingNexusSearch;
@@ -2075,6 +2098,34 @@ public sealed class MainWindow : Window
             }
         }
         catch (Exception ex) { status.Text = "Nexus недоступен: " + Explain(ex); }
+    }
+
+    private async Task LoadDirectDialogs(ComboBox selector, long? selectedId)
+    {
+        try
+        {
+            var rows = await api.GetDirectDialogsAsync();
+            refreshingDirectDialogs = true;
+            try
+            {
+                selector.Items.Clear();
+                foreach (var dialog in rows)
+                    selector.Items.Add(new ComboBoxItem { Content = $"{dialog.Username} · #{dialog.AstatId:D15}", Tag = dialog.Id });
+                selector.SelectedIndex = rows.ToList().FindIndex(dialog => dialog.Id == selectedId);
+            }
+            finally { refreshingDirectDialogs = false; }
+        }
+        catch (Exception ex) { status.Text = "Личные сообщения недоступны: " + Explain(ex); }
+    }
+
+    private async Task OpenDirectDialog(long id)
+    {
+        activeDirectDialogId = id;
+        nexusSearchActive = false;
+        nexusSearchQuery = "";
+        messageList.Clear();
+        nexusEventsCts?.Cancel();
+        await LoadMessages(false);
     }
 
     private void StartNexusEventStream()
@@ -2148,7 +2199,11 @@ public sealed class MainWindow : Window
         if (loading || page != "Nexus") return; loading = true;
         try
         {
-            var rows = await api.GetMessagesAsync(channel, roleFilter, older ? messageList.LastOrDefault()?.Id : null);
+            var rows = activeDirectDialogId is long dialogId
+                ? (await api.GetDirectMessagesAsync(dialogId, older ? messageList.LastOrDefault()?.Id : null))
+                    .Select(m => new MessageDto(m.Id, null, m.Body, m.CreatedAt, null, false, m.Author, m.AstatId, m.Role, m.Own, null, "direct", []))
+                    .ToArray()
+                : await api.GetMessagesAsync(channel, roleFilter, older ? messageList.LastOrDefault()?.Id : null);
             if (!older && !preserveHistory) { nexusSearchActive = false; nexusSearchQuery = ""; }
             if (!older && !preserveHistory) messageList.Clear();
             foreach (var m in rows)
@@ -2160,7 +2215,9 @@ public sealed class MainWindow : Window
             messageList.Sort((left, right) => { var order = right.CreatedAt.CompareTo(left.CreatedAt); return order != 0 ? order : right.Id.CompareTo(left.Id); });
             RenderMessages();
             if (preserveHistory) { nexusReconnectFailures = 0; if (refreshTimer is not null) refreshTimer.Interval = TimeSpan.FromSeconds(30); }
-            status.Text = $"Nexus • #{channel} • {messageList.Count} сообщений • синхронизировано";
+            status.Text = activeDirectDialogId is null
+                ? $"Nexus • #{channel} • {messageList.Count} сообщений • синхронизировано"
+                : $"Личный диалог • {messageList.Count} сообщений • синхронизировано";
         }
         catch (Exception ex)
         {
@@ -2189,6 +2246,12 @@ public sealed class MainWindow : Window
             head.Children.Add(user); head.Children.Add(new TextBlock { Text = $"#{m.AstatId:D15}  {RoleCatalog.RussianName(m.Role)}  {m.CreatedAt.ToLocalTime():g}" , Foreground = Brush(UiTokens.TextSubtle), VerticalAlignment = VerticalAlignment.Center });
             if (m.Pinned) head.Children.Add(new TextBlock { Text = "ЗАКРЕПЛЕНО", Foreground = Brush(UiTokens.AccentBright) });
             card.Children.Add(head); card.Children.Add(new TextBlock { Text = m.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MessageHighlight) });
+            if (m.Channel == "direct")
+            {
+                card.Children.Add(new TextBlock { Text = "ЛИЧНОЕ СООБЩЕНИЕ", Foreground = Brush(UiTokens.AccentBright), FontSize = 10 });
+                panel.Children.Add(card);
+                continue;
+            }
             var reactions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
             foreach (var emoji in new[] { "👍", "❤️", "😂", "🎉", "👀", "🙏" })
             {
@@ -2220,6 +2283,7 @@ public sealed class MainWindow : Window
     private StackPanel? FindMessagesPanel() => body.Children.OfType<StackPanel>().FirstOrDefault(s => s.Margin.Top == 14);
     private async Task SearchMessages(string query)
     {
+        if (activeDirectDialogId is not null) { status.Text = "Поиск пока доступен только в каналах Nexus."; return; }
         query = query.Trim();
         if (query.Length is > 0 and < 2) { status.Text = "Поиск Nexus требует от 2 до 100 символов."; return; }
         if (query.Length > 100) { status.Text = "Поиск Nexus ограничен 100 символами."; return; }

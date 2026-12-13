@@ -347,6 +347,118 @@ internal static class CommunityEndpoints
             cmd.Parameters.AddWithValue(actor.Value.Id); cmd.Parameters.AddWithValue(astatId);
             return await cmd.ExecuteScalarAsync(ct) is null ? Results.NotFound() : Results.NoContent();
         });
+        app.MapGet("/community/dialogs", async (HttpContext ctx, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
+            ctx.Response.Headers.CacheControl = "no-store";
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            await using var cmd = db.CreateCommand("""
+                SELECT d.id,peer.name,peer.public_id,peer.role,m.id,m.body,m.created_at
+                FROM astatradon.community_dialogs d
+                JOIN astatradon.accounts peer ON peer.id=CASE WHEN d.participant_low=$1 THEN d.participant_high ELSE d.participant_low END
+                LEFT JOIN LATERAL (SELECT id,body,created_at FROM astatradon.community_direct_messages WHERE dialog=d.id ORDER BY id DESC LIMIT 1) m ON true
+                WHERE (d.participant_low=$1 OR d.participant_high=$1) AND peer.confirmed AND peer.deleted_at IS NULL
+                  AND NOT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE (b.blocker=$1 AND b.blocked=peer.id) OR (b.blocker=peer.id AND b.blocked=$1))
+                ORDER BY COALESCE(m.created_at,d.created_at) DESC,d.id DESC LIMIT 100
+                """);
+            cmd.Parameters.AddWithValue(actor.Value.Id);
+            await using var rd = await cmd.ExecuteReaderAsync(ct);
+            var rows = new List<object>();
+            while (await rd.ReadAsync(ct)) rows.Add(new
+            {
+                id = rd.GetInt64(0), username = rd.GetString(1), astatId = rd.GetInt64(2), role = rd.GetString(3),
+                lastMessageId = rd.IsDBNull(4) ? (long?)null : rd.GetInt64(4),
+                lastMessage = rd.IsDBNull(5) ? null : rd.GetString(5),
+                lastMessageAt = rd.IsDBNull(6) ? (DateTime?)null : rd.GetDateTime(6)
+            });
+            return Results.Ok(rows);
+        });
+        app.MapPost("/community/dialogs", async (HttpContext ctx, DirectDialogRequest request, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
+            ctx.Response.Headers.CacheControl = "no-store";
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            if (request.RecipientAstatId <= 0 || request.RecipientAstatId > 9_999_999_999_999_999) return Results.BadRequest();
+            await using var target = db.CreateCommand("SELECT id FROM astatradon.accounts WHERE public_id=$1 AND confirmed AND deleted_at IS NULL");
+            target.Parameters.AddWithValue(request.RecipientAstatId);
+            var recipient = await target.ExecuteScalarAsync(ct);
+            if (recipient is not Guid recipientId) return Results.NotFound();
+            if (recipientId == actor.Value.Id) return Results.BadRequest(new { message = "Нельзя открыть диалог с собственным аккаунтом." });
+            await using var blocked = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks WHERE (blocker=$1 AND blocked=$2) OR (blocker=$2 AND blocked=$1))");
+            blocked.Parameters.AddWithValue(actor.Value.Id); blocked.Parameters.AddWithValue(recipientId);
+            if ((bool)(await blocked.ExecuteScalarAsync(ct) ?? false)) return Results.NotFound();
+            await using var create = db.CreateCommand("""
+                INSERT INTO astatradon.community_dialogs(participant_low,participant_high)
+                VALUES(LEAST($1::uuid,$2::uuid),GREATEST($1::uuid,$2::uuid))
+                ON CONFLICT(participant_low,participant_high) DO UPDATE SET participant_low=EXCLUDED.participant_low
+                RETURNING id
+                """);
+            create.Parameters.AddWithValue(actor.Value.Id); create.Parameters.AddWithValue(recipientId);
+            var dialogId = (long)(await create.ExecuteScalarAsync(ct))!;
+            return Results.Ok(new { id = dialogId });
+        });
+        app.MapGet("/community/dialogs/{id:long}/messages", async (HttpContext ctx, long id, long? before, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
+            ctx.Response.Headers.CacheControl = "no-store";
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            if (id <= 0 || before is <= 0) return Results.BadRequest();
+            await using (var access = db.CreateCommand("""
+                SELECT EXISTS(SELECT 1 FROM astatradon.community_dialogs d
+                    WHERE d.id=$1 AND (d.participant_low=$2 OR d.participant_high=$2)
+                      AND NOT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE
+                        (b.blocker=$2 AND b.blocked=CASE WHEN d.participant_low=$2 THEN d.participant_high ELSE d.participant_low END) OR
+                        (b.blocked=$2 AND b.blocker=CASE WHEN d.participant_low=$2 THEN d.participant_high ELSE d.participant_low END)))
+                """))
+            {
+                access.Parameters.AddWithValue(id); access.Parameters.AddWithValue(actor.Value.Id);
+                if ((bool)(await access.ExecuteScalarAsync(ct) ?? false) is false) return Results.NotFound();
+            }
+            await using var cmd = db.CreateCommand("""
+                SELECT m.id,m.body,m.created_at,m.author=a.id,a.name,a.public_id,a.role
+                FROM astatradon.community_direct_messages m
+                JOIN astatradon.community_dialogs d ON d.id=m.dialog
+                JOIN astatradon.accounts a ON a.id=m.author
+                WHERE d.id=$1 AND (d.participant_low=$2 OR d.participant_high=$2)
+                  AND ($3::bigint IS NULL OR m.id<$3)
+                  AND NOT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE
+                    (b.blocker=$2 AND b.blocked=CASE WHEN d.participant_low=$2 THEN d.participant_high ELSE d.participant_low END) OR
+                    (b.blocked=$2 AND b.blocker=CASE WHEN d.participant_low=$2 THEN d.participant_high ELSE d.participant_low END))
+                ORDER BY m.id DESC LIMIT 100
+                """);
+            cmd.Parameters.AddWithValue(id); cmd.Parameters.AddWithValue(actor.Value.Id); cmd.Parameters.AddWithValue((object?)before ?? DBNull.Value);
+            await using var rd = await cmd.ExecuteReaderAsync(ct);
+            var rows = new List<object>();
+            while (await rd.ReadAsync(ct)) rows.Add(new { id = rd.GetInt64(0), body = rd.GetString(1), createdAt = rd.GetDateTime(2), own = rd.GetBoolean(3), author = rd.GetString(4), astatId = rd.GetInt64(5), role = rd.GetString(6) });
+            return Results.Ok(rows);
+        });
+        app.MapPost("/community/dialogs/{id:long}/messages", async (HttpContext ctx, long id, DirectMessageRequest request, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            var actor = await Actor(db, ctx, ct); if (actor is null) return Results.Unauthorized();
+            ctx.Response.Headers.CacheControl = "no-store";
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            if (id <= 0 || request.Body is null || request.Body.Trim().Length is < 1 or > 4000 || request.Body.Any(c => char.IsControl(c) && c is not '\n' and not '\r' and not '\t')) return Results.BadRequest();
+            await using (var mute = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.moderation_state WHERE account=$1 AND muted_until>now())"))
+            { mute.Parameters.AddWithValue(actor.Value.Id); if ((bool)(await mute.ExecuteScalarAsync(ct) ?? false)) return Results.StatusCode(423); }
+            await using var insert = db.CreateCommand("""
+                INSERT INTO astatradon.community_direct_messages(dialog,author,body)
+                SELECT d.id,$2,$3 FROM astatradon.community_dialogs d
+                WHERE d.id=$1 AND (d.participant_low=$2 OR d.participant_high=$2)
+                  AND NOT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE
+                    (b.blocker=$2 AND b.blocked=CASE WHEN d.participant_low=$2 THEN d.participant_high ELSE d.participant_low END) OR
+                    (b.blocked=$2 AND b.blocker=CASE WHEN d.participant_low=$2 THEN d.participant_high ELSE d.participant_low END))
+                RETURNING id,created_at
+                """);
+            insert.Parameters.AddWithValue(id); insert.Parameters.AddWithValue(actor.Value.Id); insert.Parameters.AddWithValue(request.Body.Trim());
+            await using var rd = await insert.ExecuteReaderAsync(ct);
+            if (!await rd.ReadAsync(ct)) return Results.NotFound();
+            var messageId = rd.GetInt64(0); var createdAt = rd.GetDateTime(1);
+            return Results.Created($"/community/dialogs/{id}/messages/{messageId}", new { id = messageId, createdAt });
+        });
         app.MapGet("/community/channels/{channel}/messages", async (HttpContext ctx, string channel, long? before, string? roleFilter, CancellationToken ct) =>
         {
             if (db is null) return Results.StatusCode(503);
@@ -1201,6 +1313,8 @@ internal static class CommunityEndpoints
     }
 }
 internal sealed record MessageRequest(string? Body,long? ReplyTo=null);
+internal sealed record DirectDialogRequest(long RecipientAstatId);
+internal sealed record DirectMessageRequest(string? Body);
 internal sealed record PinRequest(bool Pinned);
 internal sealed record MessageReactionRequest(string Emoji);
 internal sealed record ReportRequest(string? Reason);

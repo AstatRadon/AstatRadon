@@ -1,3 +1,10 @@
+## Nexus personal messaging · 2026-12-13
+
+- Added additive PostgreSQL storage and authenticated API routes for idempotent one-to-one dialogs, bounded message history, and sending. Reads and writes require participant membership; either-direction user blocks hide the dialog and deny history/send. Responses use `no-store`; control characters and bodies over 4,000 characters are rejected. No existing records are rewritten.
+- Added Desktop API/UI support and a responsive Workspace UI that appears only when the shared API supports direct dialogs. Both clients use the same backend records; private content is rendered as text and channel-only actions are suppressed.
+- Added Website regressions and isolated API integration assertions for self-dialog rejection, duplicate creation, participant delivery, outsider IDOR denial, reciprocal blocking, body bounds, and cache policy. The database-degraded ServerChecks pass for all new routes. Server and Desktop Release builds completed with zero warnings/errors; all 39 Website regressions passed.
+- Full PostgreSQL integration could not run in this worktree because `.tools/services/local-pg.xml` is absent. No production database/API was used or changed; no UI was opened. Deploying the paired API/UI remains gated until isolated DB integration, release recovery/preflight, and the required owner release approval.
+
 ## Desktop global-search bound · 2026-12-13
 
 - The global search form now caps terms at 100 characters and reports the supported 2–100 range. This matches the limits of the authenticated Forum and Nexus search APIs, avoiding predictable partial-result errors on overlong input.
