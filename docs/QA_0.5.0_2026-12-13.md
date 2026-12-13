@@ -104,3 +104,10 @@
 - GitHub Actions Quality run #393 passed Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for checkpoint commit `bc2f8a7`.
 - This display safeguard is local and not published to production.
 - Built and verified paired Desktop, Website, and Linux API preparation candidates; checksums and entry counts are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`. No production content or release metadata changed.
+
+## Candidate UI and CI verification · 2026-12-13
+
+- Opened matched Desktop candidate `roadmap-category-fallback-20261213r1` on the 24-inch secondary display. Gateway and guest transition succeeded; localized navigation, the Arsenal tool catalog, guest session gate, and footer rendered. No credentials or data were submitted.
+- The UI automation could not bind the Roadmap navigation item because it was outside the captured control bounds. Roadmap fallback remains covered by the local Desktop Smoke regression.
+- GitHub Actions Quality run #396 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions for `9aabfa2`.
+- No production site/API/VPS/database/release metadata was changed; the VPS memory deployment guard remains in effect.

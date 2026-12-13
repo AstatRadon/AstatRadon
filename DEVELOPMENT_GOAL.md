@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Candidate UI and CI verification · 2026-12-13
+
+- Opened the matched `roadmap-category-fallback-20261213r1` Desktop candidate on the 24-inch secondary display. The Gateway loaded, guest access opened the main application, and the localized navigation, Arsenal catalog, session gate, and footer rendered. No account credentials or changes were submitted. The focused Roadmap interaction was not completed in this pass because the desktop automation could not bind the off-screen navigation control; existing Smoke tests cover Roadmap fallback behavior.
+- GitHub Actions Quality run #396 passed the Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for `9aabfa2`.
+- No production website, API, database, release catalog, or VPS files changed. Publishing remains blocked by the documented VPS memory guard.
+
 ## Roadmap category contract and legacy display · 2026-12-13
 
 - Added one nine-value category catalog shared by API validation, the Owner Control Center form, and Russian Desktop labels. API writes now reject new unsupported values; legacy stored values remain unchanged and visible in the Owner editor.
