@@ -853,3 +853,12 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Release solution build passed with 0 warnings and 0 errors; ServerChecks, Desktop Smoke (141 checks), startup manifest and third-party notice checks passed; all 44 Website/Control Center regressions passed.
 - Public read-only preflight passed all 19 routes; both health endpoints are ready and the live API/Website manifests match. No production publishing or API restart occurred.
 - The second display is active, but window resize acceptance remains open because the UI capture failed. Remaining gates are TPM validation, spoken Narrator confirmation, independent MFA key recovery, VPS RAM >=352 MiB before API rollout/restart, and final owner acceptance.
+
+## Desktop window restore fix and dual-display verification · 2026-12-13
+
+- Fixed Startup so it no longer forces the Desktop window maximized on every launch; the saved, work-area-clamped size can be used. Added a Desktop Smoke regression check for the launcher behavior.
+- On DISPLAY2 (24-inch, 1920×1080; 1920×1040 work area), the local guest Desktop rendered the Arsenal workspace and accessibility tree. Keyboard resizing succeeded and stayed within the work area. Mouse drag remained inconclusive. The test window was returned to 1920×1040.
+- Release solution build passed with 0 warnings/errors; Desktop Smoke passed with the new assertion; release bundle verification passed. Desktop archive SHA-256 `048038AFC56F4297DE3F3A650F1B3BEDF0F452C75C4FE11D441851A9F0AB623F`; paired Website candidate SHA-256 `49D7761F0BF8F64B8709CC233158DCAF2494404100FE77309DD23C470F8698F2`; server preparation SHA-256 `563C2BA964E14629E9307F3DC717F5EF3F16C8F9BE9B177D0028057EB0785794`.
+- GitHub Actions Quality run #365 passed for commit `1d7b6d52241db6fbdc75e2cde969fecb65b2fbe9`. Changes and QA evidence are pushed to the overhaul branch.
+- No production website, API, database, release catalog, or account data changed. Do not publish the paired download candidate while the live API catalog is still on the previous package and VPS memory remains below the 352 MiB rollout/restart guard.
+- Interactive resize acceptance is closed for keyboard operation; mouse drag remains unverified. TPM-backed validation, spoken Narrator confirmation, independent MFA key recovery, VPS capacity, and final owner acceptance remain open.
