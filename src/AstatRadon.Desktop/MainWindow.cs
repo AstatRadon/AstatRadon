@@ -2996,15 +2996,26 @@ public sealed class MainWindow : Window
                     var picker = new FileOpenPicker(); picker.FileTypeFilter.Add("*"); InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                     var file = await picker.PickSingleFileAsync(); if (file is null) return;
                     runToken.ThrowIfCancellationRequested();
-                    var fileInfo = new FileInfo(file.Path); if (fileInfo.Length > 100L * 1024 * 1024) throw new InvalidDataException("Для локального анализа поддерживаются файлы до 100 МиБ.");
-                    var data = await File.ReadAllBytesAsync(file.Path); var hash = Convert.ToHexString(SHA256.HashData(data));
-                    output.Text = entry.Item2 switch
+                    var fileInfo = new FileInfo(file.Path); const long maxAnalysisBytes = 100L * 1024 * 1024;
+                    if (fileInfo.Length > maxAnalysisBytes) throw new InvalidDataException("Для локального анализа поддерживаются файлы до 100 МиБ.");
+                    if (entry.Item2 == "file.exif" && fileInfo.Length > 20L * 1024 * 1024) throw new InvalidDataException("Для анализа EXIF поддерживаются JPEG размером до 20 МиБ.");
+                    if (entry.Item2 == "file.hash")
                     {
-                        "file.hash" => $"Файл: {file.Name}\nРазмер: {fileInfo.Length:N0} байт\nSHA-256: {hash}",
-                        "file.signature" => InspectSignature(file.Name, data),
-                        "file.exif" => InspectJpegExif(file.Name, data),
-                        _ => $"Имя: {file.Name}\nРасширение: {fileInfo.Extension}\nРазмер: {fileInfo.Length:N0} байт\nСоздан: {fileInfo.CreationTimeUtc:O}\nИзменён: {fileInfo.LastWriteTimeUtc:O}\nSHA-256: {hash}"
-                    };
+                        await using var hashStream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                        if (hashStream.Length > maxAnalysisBytes) throw new InvalidDataException("Для локального анализа поддерживаются файлы до 100 МиБ.");
+                        var hash = Convert.ToHexString(await SHA256.HashDataAsync(hashStream, runToken));
+                        output.Text = $"Файл: {file.Name}\nРазмер: {hashStream.Length:N0} байт\nSHA-256: {hash}";
+                    }
+                    else
+                    {
+                        var data = await File.ReadAllBytesAsync(file.Path, runToken);
+                        output.Text = entry.Item2 switch
+                        {
+                            "file.signature" => InspectSignature(file.Name, data),
+                            "file.exif" => InspectJpegExif(file.Name, data),
+                            _ => $"Имя: {file.Name}\nРасширение: {fileInfo.Extension}\nРазмер: {fileInfo.Length:N0} байт\nСоздан: {fileInfo.CreationTimeUtc:O}\nИзменён: {fileInfo.LastWriteTimeUtc:O}\nSHA-256: {Convert.ToHexString(SHA256.HashData(data))}"
+                        };
+                    }
                 }
                 else if (entry.Item2 == "logs.file")
                 {

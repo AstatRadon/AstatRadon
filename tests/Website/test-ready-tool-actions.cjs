@@ -70,7 +70,11 @@ assert.match(workspace, /function extractLocalIocs\(text\).*text\.length>1048576
 const helperStart = workspace.indexOf('function transformUrlComponent(');
 assert.ok(helperStart >= 0 && runStart > helperStart, 'Local URL and IOC helpers should be present');
 const helpersSource = workspace.slice(helperStart, runStart);
-const helpers = vm.runInNewContext(`(()=>{${helpersSource};return {transformUrlComponent,extractLocalIocs}})()`);
+const batchHelperStart = workspace.indexOf('function validateLocalFileBatch(');
+const batchHelperEnd = workspace.indexOf('function inspectJpegExif(', batchHelperStart);
+assert.ok(batchHelperStart >= 0 && batchHelperEnd > batchHelperStart, 'Local file limits should be isolated in a testable helper');
+const batchHelperSource = workspace.slice(batchHelperStart, batchHelperEnd);
+const helpers = vm.runInNewContext(`(()=>{${helpersSource};${batchHelperSource};return {transformUrlComponent,extractLocalIocs,validateLocalFileBatch}})()`);
 assert.equal(helpers.transformUrlComponent('hello world', 'encode'), 'hello%20world');
 assert.equal(helpers.transformUrlComponent('hello%20world', 'decode'), 'hello world');
 assert.throws(() => helpers.transformUrlComponent('x'.repeat(1048577), 'encode'), /1 МиБ/);
@@ -79,6 +83,19 @@ const iocs = JSON.parse(JSON.stringify(helpers.extractLocalIocs(
 )));
 assert.deepEqual(iocs.map(({ type }) => type), ['domain', 'ip', 'hash', 'url']);
 assert.throws(() => helpers.extractLocalIocs('x'.repeat(1048577)), /1 МиБ/);
+assert.equal(helpers.validateLocalFileBatch([{ size: 100 * 1024 * 1024 }, { size: 100 * 1024 * 1024 }]), true,
+  'Local file analysis should accept batches within the documented 100 MiB per-file and 200 MiB total limits');
+assert.throws(() => helpers.validateLocalFileBatch([]), /Выберите файл/);
+assert.throws(() => helpers.validateLocalFileBatch(Array.from({ length: 21 }, () => ({ size: 1 }))), /не более 20 файлов/);
+assert.throws(() => helpers.validateLocalFileBatch([{ size: 100 * 1024 * 1024 + 1 }]), /100 МиБ/);
+assert.throws(() => helpers.validateLocalFileBatch(Array.from({ length: 3 }, () => ({ size: 70 * 1024 * 1024 }))), /200 МиБ/);
+const exifStart = workspace.indexOf('function inspectJpegExif(');
+const exifEnd = workspace.indexOf('function readExifTiff(', exifStart);
+const exifImplementation = workspace.slice(exifStart, exifEnd);
+assert.ok(exifStart >= 0 && exifEnd > exifStart && exifImplementation.indexOf('file.size>20*1024*1024') < exifImplementation.indexOf('file.arrayBuffer()'),
+  'EXIF size limit must be checked before allocating the file buffer');
+assert.match(execution, /validateLocalFileBatch\(files\).*f\.arrayBuffer\(\)/,
+  'Multi-file forensic checks must enforce aggregate bounds before reading file contents');
 assert.match(html, /workspace\.js\?v=[\w-]+/, 'Workspace script URL should be versioned for browser cache refresh');
 const dialogStart = workspace.indexOf('function toolDialog(');
 const dialogEnd = workspace.indexOf('function inspectJpegExif(', dialogStart);
