@@ -26,7 +26,7 @@ $apiLog = Join-Path ([IO.Path]::GetTempPath()) "astat-closed-channels-$suffix.lo
 $apiError = Join-Path ([IO.Path]::GetTempPath()) "astat-closed-channels-$suffix.err.log"
 
 function Invoke-Sql([string]$Sql) {
-    $result = & $psql -X -w -h $env:PGHOST -p $env:PGPORT -U $env:PGUSER -d $env:PGDATABASE -v ON_ERROR_STOP=1 -At -c $Sql
+    $result = & $psql -X -q -w -h $env:PGHOST -p $env:PGPORT -U $env:PGUSER -d $env:PGDATABASE -v ON_ERROR_STOP=1 -At -c $Sql
     if ($LASTEXITCODE -ne 0) { throw 'Isolated PostgreSQL fixture operation failed.' }
     return [string]$result
 }
@@ -127,7 +127,7 @@ finally {
     if ($null -ne $script:http) { $script:http.Dispose(); $handler.Dispose() }
     if ($null -ne $apiProcess -and -not $apiProcess.HasExited) { $apiProcess.Kill(); $apiProcess.WaitForExit() }
     try {
-        Invoke-Sql "UPDATE astatradon.chat_channels SET is_closed=false WHERE slug='general'; DELETE FROM astatradon.accounts WHERE id IN ('$ownerId','$memberId','$outsiderId')" | Out-Null
+        Invoke-Sql "UPDATE astatradon.chat_channels SET is_closed=false WHERE slug='general'; DELETE FROM astatradon.admin_audit WHERE actor IN ('$ownerId','$memberId','$outsiderId') OR target IN ('$ownerId','$memberId','$outsiderId'); DELETE FROM astatradon.chat_reports WHERE reporter IN ('$ownerId','$memberId','$outsiderId') OR message IN (SELECT id FROM astatradon.chat_messages WHERE author IN ('$ownerId','$memberId','$outsiderId')); DELETE FROM astatradon.chat_messages WHERE author IN ('$ownerId','$memberId','$outsiderId'); DELETE FROM astatradon.chat_channel_members WHERE account IN ('$ownerId','$memberId','$outsiderId'); DELETE FROM astatradon.accounts WHERE id IN ('$ownerId','$memberId','$outsiderId')" | Out-Null
     } catch { Write-Warning 'Fixture cleanup ran against an ephemeral CI database that will be discarded.' }
     Remove-Item Env:OwnerBootstrap__AccountId -ErrorAction SilentlyContinue
 }
