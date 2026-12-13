@@ -183,3 +183,8 @@
 
 - Fresh fingerprint-pinned SSH read: `MemAvailable=162,852 kB` (~159 MiB), no swap, root filesystem has 2,259,628,032 bytes free; API/Nginx/PostgreSQL are active and API `NRestarts=0`, `MemoryCurrent=200,679,424` bytes. The 352 MiB deployment/restart threshold is still unmet; no production state was changed.
 - Fresh `Test-PublicSiteRelease.ps1` passed all 19 route/health/catalog checks. The current public Website/API manifests still match the old package (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). New paired candidates remain unpublished to preserve that parity.
+
+## Packaged Desktop Gateway on both displays · 2026-12-13 06:45 UTC
+
+- Launched the exact packaged Desktop candidate `20261213-notes-ru-r1`. On DISPLAY1 and DISPLAY2 (both 1920×1080), the unfilled Gateway remained within each monitor's work area.
+- On DISPLAY2, visually and through UI Automation verified the Login, Registration, and Recovery modes. Registration exposed username, email, password, password confirmation, strength guidance, terms/privacy acceptance, and the submit control; Recovery exposed email and its send control. Returned to the empty Login form. No credentials were typed and no form was submitted.

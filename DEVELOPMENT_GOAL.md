@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Packaged Gateway UI verified · 2026-12-13 06:45 UTC
+
+- Opened the matched `20261213-notes-ru-r1` packaged Desktop on both 1920×1080 displays. The empty login page fit each work area. On the secondary display, Login, Registration, and Recovery modes exposed their expected fields and controls; no credentials were entered and no forms were submitted.
+- Remaining acceptance barriers are external: VPS memory below 352 MiB, absent TPM hardware, independent production MFA-key recovery, spoken Narrator confirmation, and final owner acceptance.
+
 ## VPS release gate rechecked · 2026-12-13 06:38 UTC
 
 - Fingerprint-pinned, read-only VPS sample still shows only 159 MiB available RAM (no swap), below the 352 MiB restart/deploy guard; API, Nginx, and PostgreSQL are active with zero API restarts. Public 19-route preflight and current Website/API catalog parity pass.
