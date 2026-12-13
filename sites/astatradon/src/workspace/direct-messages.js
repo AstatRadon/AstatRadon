@@ -95,7 +95,7 @@ async function openDirectDialog(id) {
 function renderDirectMessages(rows) {
     const root = $('#messages');
     root.replaceChildren();
-    for (const message of rows) {
+    for (const message of rows.slice().reverse()) {
         const card = document.createElement('article');
         card.className = 'message direct-message';
         const head = document.createElement('div');

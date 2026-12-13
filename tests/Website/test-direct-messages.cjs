@@ -38,8 +38,10 @@ assert.match(desktop, /SendDirectMessageAsync\(dialogId/, 'Desktop UI must send 
 
 assert.match(html, /id="direct-section"/, 'Workspace should provide a distinct personal-dialog section');
 assert.match(html, /id="direct-recipient"/, 'Workspace should allow recipient ASTAT ID entry');
+assert.match(html, /direct-messages\.js\?v=20261214-chronological-r1/, 'Workspace must use the cache-busted chronological direct-message renderer');
 assert.match(web, /api\('\/community\/dialogs'/, 'Workspace should negotiate dialog support with the authenticated API');
 assert.match(web, /textContent = message\.body/, 'Private message bodies must be rendered as text');
+assert.match(web, /for\s*\(const message of rows\.slice\(\)\.reverse\(\)\)/, 'Private history returned newest-first by the API must render chronologically');
 assert.match(web, /currentDirectDialogId !== null/, 'Workspace should switch composer/history behavior for private dialogs');
 assert.match(web, /chatStreamController\?\.abort\(\)/, 'Opening a direct dialog should stop the public-channel event stream');
 assert.match(css, /@media\(max-width:800px\)/, 'Personal dialog controls need a narrow-screen layout');
