@@ -186,6 +186,8 @@ assert.match(releaseClient, /МиБ/, 'release sizes should use Russian unit lab
 const roadmapClient = fs.readFileSync(path.join(root, 'roadmap/roadmap.js'), 'utf8');
 assert.match(roadmapClient, /heading\.textContent=tr\(status\)/, 'roadmap statuses should be localized without changing filter keys');
 assert.match(roadmapClient, /roadmapCategory\(item\.category\)/, 'public roadmap should label unsupported legacy categories without exposing raw labels');
+const roadmapPage = fs.readFileSync(path.join(root, 'roadmap/index.html'), 'utf8');
+assert.match(roadmapPage, /roadmap\.js\?v=[A-Za-z0-9._-]+/, 'public roadmap script uses a versioned cache key');
 const controlPage = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
 const roadmapControlClient = fs.readFileSync(path.join(root, 'control/control.js'), 'utf8');
 for (const category of ['Platform', 'Desktop', 'Website', 'API', 'Security', 'Community', 'Academy', 'Infrastructure', 'Other']) {
@@ -194,6 +196,7 @@ for (const category of ['Platform', 'Desktop', 'Website', 'API', 'Security', 'Co
 assert.match(roadmapControlClient, /displayRoadmapCategory\(item\.category\)/, 'Control Center should localize supported roadmap categories');
 const homeClient = fs.readFileSync(path.join(root, 'site.js'), 'utf8');
 assert.match(homeClient, /roadmapCategory\(item\.category\)/, 'homepage roadmap preview should label unsupported legacy categories');
+assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /site\.js\?v=[A-Za-z0-9._-]+/, 'homepage script uses a versioned cache key');
 assert.match(homeClient, /\$\{tr\(item\.category\)\}/, 'homepage news categories should use Russian display labels');
 assert.match(homeClient, /\$\{tr\(item\.status\)\} · \$\{roadmapCategory\(item\.category\)\} · \$\{tr\(item\.priority\)\}/,
   'homepage roadmap metadata should localize status, category, and priority');
