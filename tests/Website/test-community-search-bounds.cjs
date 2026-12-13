@@ -12,7 +12,7 @@ const forum = fs.readFileSync(path.join(root, 'sites/astatradon/src/forum/forum.
 const community = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/CommunityEndpoints.cs'), 'utf8');
 
 assert.match(workspaceHtml, /<input id="search" maxlength="100" placeholder="Поиск сообщений \(2–100 символов\)">/);
-assert.match(workspaceHtml, /workspace\.js\?v=20261213-community-search-bounds-r1/);
+assert.match(workspaceHtml, /workspace\.js\?v=20261213-closed-channels-r1/);
 assert.match(workspace, /q\.length<2\|\|q\.length>100/);
 assert.equal(apiWorkspaceHtml, workspaceHtml, 'API-served Workspace HTML must match the canonical Website source');
 assert.equal(apiWorkspace, workspace, 'API-served Workspace script must match the canonical Website source');

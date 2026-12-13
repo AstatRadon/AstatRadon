@@ -225,6 +225,8 @@ $probe$;
         'account/admin/academy/catalog',
         "account/admin/academy/progression/$fixtureId",
         'account/admin/audit',
+        'account/admin/community/channels',
+        "account/admin/community/channels/general/members",
         'account/admin/community/reports',
         'account/admin/forum/reports',
         'account/admin/history?userName=fixture',
@@ -269,6 +271,8 @@ $probe$;
         @{method='Put';route='account/admin/news/1';body='{"title":"Fixture","summary":"Probe","body":"Probe","category":"Announcement"}'},
         @{method='Delete';route='account/admin/news/1'},
         @{method='Put';route='account/admin/community/channels/general';body='{"postMode":"all","allowedRoles":["Member"]}'},
+        @{method='Put';route='account/admin/community/channels/general/members/1';body='{}'},
+        @{method='Delete';route='account/admin/community/channels/general/members/1';body=''},
         @{method='Put';route='account/admin/community/reports/1';body='{"reason":"authorization probe"}'},
         @{method='Put';route='account/admin/support/tickets/1';body='{"status":"Resolved","priority":"Normal"}'},
         @{method='Post';route="account/admin/achievements/$fixtureId";body='{"code":"bug_hunter","reason":"authorization probe"}'}
@@ -1065,6 +1069,29 @@ $probe$;
     $created=Invoke-RestMethod ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $payload
     if(!$created.id){throw 'Nexus message create returned no id.'}
     Write-Output 'PASS Nexus message create'
+
+    Invoke-Sql "UPDATE astatradon.chat_channels SET is_closed=true WHERE slug='general'; INSERT INTO astatradon.chat_channel_members(channel,account,granted_by) VALUES('general','$fixtureId','$fixtureId') ON CONFLICT(channel,account) DO NOTHING"
+    try{
+        $closedMemberChannels=Invoke-RestMethod ($base+'community/channels') -SkipCertificateCheck -Headers $headers
+        if(!(@($closedMemberChannels)|Where-Object {$_.slug -eq 'general' -and $_.isClosed})){throw 'An invited account could not discover its closed channel.'}
+        $closedOutsiderChannels=Invoke-RestMethod ($base+'community/channels') -SkipCertificateCheck -Headers $otherHeaders
+        if(@($closedOutsiderChannels|Where-Object {$_.slug -eq 'general'}).Count -ne 0){throw 'A non-member discovered a closed channel.'}
+        $closedMemberHistory=Invoke-RestMethod ($base+'community/channels/general/messages?roleFilter=all') -SkipCertificateCheck -Headers $headers
+        if(!(@($closedMemberHistory)|Where-Object {$_.id -eq $created.id -and $_.body -eq $messageText})){throw 'A closed-channel member could not read channel history.'}
+        Assert-Status (Invoke-WebRequest ($base+'community/channels/general/messages') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck) 403 'Closed-channel history denied to non-member'
+        Assert-Status (Invoke-WebRequest ($base+'community/channels/general/events') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck) 403 'Closed-channel event stream denied to non-member'
+        $closedSend=Invoke-WebRequest ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body='Closed channel outsider probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+        Assert-Status $closedSend 403 'Closed-channel send denied to non-member'
+        $closedSearch=Invoke-RestMethod ($base+'community/search?q='+[uri]::EscapeDataString($messageText)+'&channel=general') -SkipCertificateCheck -Headers $otherHeaders
+        if(@($closedSearch|Where-Object {$_.id -eq $created.id}).Count -ne 0){throw 'A closed-channel outsider found a message through search.'}
+        $closedMemberSearch=Invoke-RestMethod ($base+'community/search?q='+[uri]::EscapeDataString($messageText)+'&channel=general') -SkipCertificateCheck -Headers $headers
+        if(!(@($closedMemberSearch)|Where-Object {$_.id -eq $created.id})){throw 'A closed-channel member could not search channel messages.'}
+        Invoke-Sql "DELETE FROM astatradon.chat_channel_members WHERE channel='general' AND account='$fixtureId'"
+        Assert-Status (Invoke-WebRequest ($base+'community/channels/general/messages') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 403 'Removed closed-channel member loses history access immediately'
+        Write-Output 'PASS Nexus closed-channel discovery, history, events, sends, search, membership removal, and immediate revocation'
+    } finally {
+        Invoke-Sql "DELETE FROM astatradon.chat_channel_members WHERE channel='general' AND account='$fixtureId'; UPDATE astatradon.chat_channels SET is_closed=false WHERE slug='general'"
+    }
 
     $invalidReaction=Invoke-WebRequest ($base+'community/messages/'+$created.id+'/reactions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{emoji='💣'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $invalidReaction 400 'Nexus reaction allowlist'

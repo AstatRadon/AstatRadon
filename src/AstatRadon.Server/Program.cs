@@ -394,8 +394,17 @@ if (args.Contains("--migrate"))
         CREATE TABLE IF NOT EXISTS astatradon.chat_channels (
             slug text PRIMARY KEY, title text NOT NULL, access_role text NOT NULL DEFAULT 'Member',
             post_mode text NOT NULL DEFAULT 'Everyone' CHECK (post_mode IN ('Everyone','Admin','Moderator','Selected')),
-            allowed_roles text[] NOT NULL DEFAULT ARRAY[]::text[], created_at timestamptz NOT NULL DEFAULT now());
+            allowed_roles text[] NOT NULL DEFAULT ARRAY[]::text[],
+            is_closed boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now());
         ALTER TABLE astatradon.chat_channels ADD COLUMN IF NOT EXISTS allowed_roles text[] NOT NULL DEFAULT ARRAY[]::text[];
+        ALTER TABLE astatradon.chat_channels ADD COLUMN IF NOT EXISTS is_closed boolean NOT NULL DEFAULT false;
+        CREATE TABLE IF NOT EXISTS astatradon.chat_channel_members (
+            channel text NOT NULL REFERENCES astatradon.chat_channels(slug) ON DELETE CASCADE,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            granted_by uuid NOT NULL REFERENCES astatradon.accounts(id),
+            granted_at timestamptz NOT NULL DEFAULT now(),
+            PRIMARY KEY(channel,account));
+        CREATE INDEX IF NOT EXISTS chat_channel_members_account ON astatradon.chat_channel_members(account,channel);
         INSERT INTO astatradon.chat_channels(slug,title,access_role,post_mode) VALUES
             ('general','General','Member','Everyone'),('osint','OSINT','Member','Everyone'),
             ('cybersecurity','Cybersecurity','Member','Everyone'),('development','Development','Member','Everyone'),
@@ -1121,7 +1130,7 @@ async Task<(string Name, string Status, string Message)[]> CollectPublicHealthAs
         {
             await using var command = db.CreateCommand("SELECT 1");
             await command.ExecuteScalarAsync(ct);
-            await using var schema = db.CreateCommand("SELECT to_regclass('astatradon.accounts') IS NOT NULL AND to_regclass('astatradon.sessions') IS NOT NULL, to_regclass('astatradon.chat_channels') IS NOT NULL AND to_regclass('astatradon.chat_messages') IS NOT NULL");
+            await using var schema = db.CreateCommand("SELECT to_regclass('astatradon.accounts') IS NOT NULL AND to_regclass('astatradon.sessions') IS NOT NULL, to_regclass('astatradon.chat_channels') IS NOT NULL AND to_regclass('astatradon.chat_messages') IS NOT NULL AND to_regclass('astatradon.chat_channel_members') IS NOT NULL");
             await using var reader = await schema.ExecuteReaderAsync(ct);
             if (await reader.ReadAsync(ct))
             {

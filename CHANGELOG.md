@@ -1,4 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
+
+## 0.5.0 — Closed Nexus channels
+
+- Added additive PostgreSQL state for closed channels and explicit member grants. Server authorization now checks membership for channel discovery, history, live events, message mutations, and search; revoking membership takes effect on the next request/event check.
+- Added permission-checked, audited Control Center controls for closing channels and adding or removing members by ASTAT ID. Administrative channel and member lists use `no-store` responses. Desktop and Workspace label closed channels.
+- Existing channels remain open after migration.
 ## 0.5.0 — Russian investigation labels
 
 - Local investigation record prefixes, types, statuses, and priorities now use Russian display labels in the Desktop list, relationship graph, overview, search results, delete confirmations, and exported text reports. Existing SQLite keys and titles remain unchanged.

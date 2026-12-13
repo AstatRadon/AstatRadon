@@ -706,6 +706,9 @@ Check(communityClientSource.Contains("ToggleMessageReactionAsync", StringCompari
       mainWindowSource.Contains("m.Reactions?.FirstOrDefault", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (nexusSearchActive) await SearchMessages(nexusSearchQuery)", StringComparison.Ordinal),
     "Nexus reactions are authenticated, channel-authorized, deduplicated, aggregated, and displayed in Desktop");
+Check(communityClientSource.Contains("bool IsClosed = false", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("c.IsClosed ? $\"🔒 {c.Title}\" : c.Title", StringComparison.Ordinal),
+    "Desktop identifies closed Nexus channels supplied by the shared API");
 Check(RoleCatalog.RussianName("CoOwner") == "Совладелец" &&
       RoleCatalog.RussianName("SuperAdministrator") == "Суперадминистратор" &&
       RoleCatalog.RussianName("SecurityOfficer") == "Специалист безопасности" &&

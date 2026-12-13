@@ -831,6 +831,29 @@ internal static class ServerChecks
             throw new InvalidOperationException($"Nexus reaction mutation without a database returned {reactionUnavailable.StatusCode}");
         Console.WriteLine("PASS Nexus reaction mutation fails closed when the database is unavailable");
 
+        foreach (var route in new (HttpMethod Method, string Path, string Body)[]
+        {
+            (HttpMethod.Get, "/community/channels", ""),
+            (HttpMethod.Get, "/community/channels/general/messages", ""),
+            (HttpMethod.Get, "/community/channels/general/events", ""),
+            (HttpMethod.Post, "/community/channels/general/messages", "{\"body\":\"probe\"}"),
+            (HttpMethod.Get, "/community/search?q=probe", ""),
+            (HttpMethod.Get, "/account/admin/community/channels", ""),
+            (HttpMethod.Get, "/account/admin/community/channels/general/members", ""),
+            (HttpMethod.Put, "/account/admin/community/channels/general/members/1", "{}"),
+            (HttpMethod.Delete, "/account/admin/community/channels/general/members/1", ""),
+            (HttpMethod.Put, "/account/admin/community/channels/general", "{\"postMode\":\"Everyone\",\"allowedRoles\":[],\"isClosed\":true}")
+        })
+        {
+            using var request = new HttpRequestMessage(route.Method, route.Path);
+            if (route.Body.Length > 0)
+                request.Content = new StringContent(route.Body, System.Text.Encoding.UTF8, "application/json");
+            using var unavailable = await http.SendAsync(request);
+            if (unavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"Closed-channel route {route.Method} {route.Path} without a database returned {unavailable.StatusCode}");
+        }
+        Console.WriteLine("PASS Nexus channel reads, events, sends, search, and closed-membership administration fail closed without PostgreSQL");
+
         foreach (var route in new (HttpMethod Method, string Path)[]
         {
             (HttpMethod.Get, "/community/blocks"),

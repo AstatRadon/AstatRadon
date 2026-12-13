@@ -228,7 +228,7 @@ public sealed class CommunityApiClient(AccountClient account)
     }
 }
 
-public sealed record ChannelDto(string Slug, string Title, string PostMode);
+public sealed record ChannelDto(string Slug, string Title, string PostMode, bool IsClosed = false);
 public sealed record DirectDialogDto(long Id, string Username, long AstatId, string Role, long? LastMessageId, string? LastMessage, DateTimeOffset? LastMessageAt);
 public sealed record DirectDialogOpenedDto(long Id);
 public sealed record DirectMessageDto(long Id, string Body, DateTimeOffset CreatedAt, bool Own, string Author, long AstatId, string Role);

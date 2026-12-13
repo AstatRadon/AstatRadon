@@ -2085,7 +2085,7 @@ public sealed class MainWindow : Window
         try
         {
             var channels = await api.GetChannelsAsync(); box.Items.Clear();
-            foreach (var c in channels) box.Items.Add(new ComboBoxItem { Content = c.Title, Tag = c.Slug });
+            foreach (var c in channels) box.Items.Add(new ComboBoxItem { Content = c.IsClosed ? $"🔒 {c.Title}" : c.Title, Tag = c.Slug });
             var index = channels.ToList().FindIndex(c => c.Slug == channel); box.SelectedIndex = Math.Max(0, index);
             box.SelectionChanged += (_, _) => _ = Run(async () => { activeDirectDialogId = null; channel = (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "general"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); messages.Children.Clear(); await LoadMessages(false); StartNexusEventStream(); });
             await LoadMessages(false);
