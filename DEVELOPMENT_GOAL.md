@@ -1,3 +1,9 @@
+## Bounded protected local files · 2026-12-13
+
+- Added bounded streaming reads for the DPAPI-protected Device Trust credential and one-use login handoff (1 MiB maximum). Oversized Device Trust data is discarded, and the one-use claim cleanup still removes oversized handoffs.
+- Desktop remembered-session reads now use the same 1 MiB ceiling and remove oversized files before returning to sign-in. Installation identifiers are limited to 64 bytes and repaired when malformed or oversized.
+- Windows `AstatRadon.Smoke` passed, including new oversized install-ID, credential, and session regressions; `git diff --check` passed. Website source was unaffected. No production service, account, database, or release metadata changed.
+
 ## Nexus personal messaging · 2026-12-13
 
 - Added additive PostgreSQL storage and authenticated API routes for idempotent one-to-one dialogs, bounded message history, and sending. Reads and writes require participant membership; either-direction user blocks hide the dialog and deny history/send. Responses use `no-store`; control characters and bodies over 4,000 characters are rejected. No existing records are rewritten.

@@ -14,6 +14,7 @@ public static class LoginHandoff
         "AstatRadon", "login-handoff.dat");
     private static readonly string ClaimPath = PathName + ".claim";
     private static readonly TimeSpan MaximumAge = TimeSpan.FromMinutes(2);
+    private const int MaximumHandoffFileBytes = 1024 * 1024;
 
     public static async Task WriteAsync(SessionResponse session, CancellationToken cancellationToken = default)
     {
@@ -45,7 +46,7 @@ public static class LoginHandoff
             // Rename is atomic on the same volume; only one Desktop process can claim this handoff.
             try { File.Move(PathName, ClaimPath, overwrite: false); ownsClaim = true; }
             catch (IOException) { return null; }
-            protectedData = await File.ReadAllBytesAsync(ClaimPath, cancellationToken);
+            protectedData = await BoundedFileReader.ReadAllBytesAsync(ClaimPath, MaximumHandoffFileBytes, cancellationToken);
             try { File.Delete(ClaimPath); } catch (IOException) { }
             byte[] plain = ProtectedData.Unprotect(protectedData, null, DataProtectionScope.CurrentUser);
             try
@@ -59,7 +60,7 @@ public static class LoginHandoff
             }
             finally { CryptographicOperations.ZeroMemory(plain); }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or CryptographicException or JsonException)
         {
             if (ownsClaim)
             {

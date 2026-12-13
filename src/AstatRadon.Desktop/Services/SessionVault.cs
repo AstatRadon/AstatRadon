@@ -10,6 +10,7 @@ namespace AstatRadon.Desktop.Services;
 [SupportedOSPlatform("windows")]
 public sealed class SessionVault
 {
+	private const int MaximumSessionFileBytes = 1024 * 1024;
 	private readonly string path;
 	private readonly string temporaryPath;
 
@@ -59,7 +60,13 @@ public sealed class SessionVault
 		{
 			return null;
 		}
-		byte[] protectedBytes = await File.ReadAllBytesAsync(path);
+		byte[] protectedBytes;
+		try { protectedBytes = await ReadBoundedAsync(path, MaximumSessionFileBytes); }
+		catch (InvalidDataException)
+		{
+			File.Delete(path);
+			return null;
+		}
 		byte[] array;
 		try { array = ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.CurrentUser); }
 		finally { CryptographicOperations.ZeroMemory(protectedBytes); }
@@ -71,5 +78,22 @@ public sealed class SessionVault
 		{
 			CryptographicOperations.ZeroMemory(array);
 		}
+	}
+
+	private static async Task<byte[]> ReadBoundedAsync(string filePath, int maximumBytes)
+	{
+		await using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096,
+			FileOptions.Asynchronous | FileOptions.SequentialScan);
+		using var buffer = new MemoryStream((int)Math.Min(stream.Length, maximumBytes));
+		var chunk = new byte[4096];
+		while (true)
+		{
+			int count = await stream.ReadAsync(chunk.AsMemory(0, Math.Min(chunk.Length, maximumBytes + 1 - (int)buffer.Length)));
+			if (count == 0) break;
+			if (buffer.Length + count > maximumBytes)
+				throw new InvalidDataException($"Protected session exceeds the {maximumBytes}-byte limit.");
+			buffer.Write(chunk, 0, count);
+		}
+		return buffer.ToArray();
 	}
 }

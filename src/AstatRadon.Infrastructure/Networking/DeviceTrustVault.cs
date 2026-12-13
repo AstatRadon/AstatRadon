@@ -14,6 +14,8 @@ public sealed class DeviceTrustVault
     private readonly string credentialPath;
     private readonly string installIdPath;
     private const string TpmKeyPrefix = "AstatRadon-Tpm-";
+    private const int MaximumCredentialFileBytes = 1024 * 1024;
+    private const int MaximumInstallIdFileBytes = 64;
 
     public DeviceTrustVault(string? storageDirectory = null)
     {
@@ -25,8 +27,20 @@ public sealed class DeviceTrustVault
     public async Task<string> GetInstallIdAsync(CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(root);
-        if (File.Exists(installIdPath) && Guid.TryParseExact(await File.ReadAllTextAsync(installIdPath, cancellationToken), "N", out var existing))
-            return existing.ToString("N");
+        if (File.Exists(installIdPath))
+        {
+            try
+            {
+                byte[] contents = await BoundedFileReader.ReadAllBytesAsync(installIdPath, MaximumInstallIdFileBytes, cancellationToken);
+                try
+                {
+                    if (Guid.TryParseExact(Encoding.UTF8.GetString(contents), "N", out var existing))
+                        return existing.ToString("N");
+                }
+                finally { CryptographicOperations.ZeroMemory(contents); }
+            }
+            catch (InvalidDataException) { }
+        }
         var installId = Guid.NewGuid().ToString("N");
         var temporary = installIdPath + ".tmp";
         await File.WriteAllTextAsync(temporary, installId, cancellationToken);
@@ -152,7 +166,9 @@ public sealed class DeviceTrustVault
     public async Task<DeviceCredential?> LoadAsync(CancellationToken cancellationToken = default)
     {
         if (!File.Exists(credentialPath)) return null;
-        byte[] protectedBytes = await File.ReadAllBytesAsync(credentialPath, cancellationToken);
+        byte[] protectedBytes;
+        try { protectedBytes = await BoundedFileReader.ReadAllBytesAsync(credentialPath, MaximumCredentialFileBytes, cancellationToken); }
+        catch (InvalidDataException) { Delete(); return null; }
         byte[] plain;
         try { plain = ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.CurrentUser); }
         catch (CryptographicException) { Delete(); return null; }
@@ -176,13 +192,13 @@ public sealed class DeviceTrustVault
         byte[]? plain = null;
         try
         {
-            protectedBytes = File.ReadAllBytes(credentialPath);
+            protectedBytes = BoundedFileReader.ReadAllBytes(credentialPath, MaximumCredentialFileBytes);
             plain = ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.CurrentUser);
             var credential = JsonSerializer.Deserialize<DeviceCredential>(plain);
             if (credential is { TpmProtected: true, TpmKeyName: { } keyName } && keyName.StartsWith(TpmKeyPrefix, StringComparison.Ordinal))
                 TryDeleteTpmKey(keyName);
         }
-        catch (Exception ex) when (ex is IOException or CryptographicException or JsonException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or CryptographicException or JsonException or UnauthorizedAccessException) { }
         finally
         {
             if (protectedBytes is not null) CryptographicOperations.ZeroMemory(protectedBytes);

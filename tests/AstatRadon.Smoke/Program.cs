@@ -513,6 +513,17 @@ if (OperatingSystem.IsWindows())
 
         fixtureVault.Delete();
         Check(await fixtureVault.LoadAsync() is null, "Device Trust revoke removes the protected local credential");
+
+        string installIdPath = Path.Combine(fixtureDirectory, "install-id.txt");
+        await File.WriteAllBytesAsync(installIdPath, new byte[65]);
+        string repairedInstallId = await fixtureVault.GetInstallIdAsync();
+        Check(Guid.TryParseExact(repairedInstallId, "N", out _) && new FileInfo(installIdPath).Length == 32,
+            "Device Trust replaces an oversized local install identifier without reading it unbounded");
+
+        string credentialPath = Path.Combine(fixtureDirectory, "device-trust.dat");
+        await File.WriteAllBytesAsync(credentialPath, new byte[1024 * 1024 + 1]);
+        Check(await fixtureVault.LoadAsync() is null && !File.Exists(credentialPath),
+            "Device Trust discards an oversized protected credential before decryption");
     }
     finally
     {
@@ -565,6 +576,10 @@ if (OperatingSystem.IsWindows())
             "Remembered Desktop sessions remain DPAPI-protected on disk");
         var restoredSession = await protectedVault.LoadAsync();
         Check(restoredSession == savedSession, "SessionVault can restore a current-user protected session during the active application flow");
+
+        await File.WriteAllBytesAsync(sessionFile, new byte[1024 * 1024 + 1]);
+        Check(await protectedVault.LoadAsync() is null && !File.Exists(sessionFile),
+            "SessionVault discards an oversized protected session before decryption");
 
         byte[] temporaryPlaintext = JsonSerializer.SerializeToUtf8Bytes(savedSession);
         byte[] temporaryProtected = ProtectedData.Protect(temporaryPlaintext, null, DataProtectionScope.CurrentUser);
@@ -846,6 +861,9 @@ Check(launcherGatewaySource.Contains("LoginHandoff.WriteAsync", StringComparison
       handoffSource.Contains("ProtectedData.Protect", StringComparison.Ordinal) &&
       handoffSource.Contains("ProtectedData.Unprotect", StringComparison.Ordinal) &&
       handoffSource.Contains("MaximumAge", StringComparison.Ordinal) &&
+      handoffSource.Contains("MaximumHandoffFileBytes = 1024 * 1024", StringComparison.Ordinal) &&
+      handoffSource.Contains("BoundedFileReader.ReadAllBytesAsync(ClaimPath", StringComparison.Ordinal) &&
+      handoffSource.Contains("ex is IOException or InvalidDataException", StringComparison.Ordinal) &&
       handoffSource.Contains("File.Move(PathName, ClaimPath, overwrite: false)", StringComparison.Ordinal) &&
       handoffSource.IndexOf("File.Delete(ClaimPath)", StringComparison.Ordinal) < handoffSource.IndexOf("ProtectedData.Unprotect", StringComparison.Ordinal),
     "Gateway transfers one short-lived DPAPI session that Desktop consumes once");

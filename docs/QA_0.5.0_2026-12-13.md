@@ -1,5 +1,11 @@
 # QA 0.5.0 — Desktop, release packages, and public site — 2026-12-13
 
+## Bounded protected local files
+
+- Windows `dotnet run --no-restore --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release` passed. Added runtime coverage proving oversized Device Trust installation IDs are repaired, oversized protected credentials are removed before DPAPI decryption, and oversized remembered sessions are removed before decryption. Normal Device Trust and session save/load round-trips also passed.
+- Device Trust and Login Handoff use bounded streaming reads with a 1 MiB cap; install IDs use a 64-byte cap. One-use handoff cleanup removes a claimed file even when the size bound rejects it.
+- `git diff --check` passed. Website source was not affected; no production Website/API, VPS, account, database, or release catalog was changed.
+
 ## VPS capacity update · 2026-12-13 15:13 UTC
 
 - Fingerprint-pinned, read-only SSH reports `MemTotal=1,894,020 kB`, `MemAvailable=1,356,280 kB` (~1.29 GiB), no swap, and 42,570,252,288 bytes available on `/` (~39.7 GiB). The 352 MiB RAM and 1 GiB disk deployment preflight thresholds are met.
