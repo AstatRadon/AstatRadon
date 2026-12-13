@@ -10,7 +10,7 @@
 
 ## Candidate UI and CI verification · 2026-12-13
 
-- Opened matched Desktop candidate `roadmap-category-fallback-20261213r1` on the 24-inch secondary display. Gateway and guest transition succeeded; localized navigation, Arsenal catalog, session gate, and footer rendered. No credentials or data were submitted. Desktop Roadmap interaction was inconclusive because the automation could not bind its off-screen control; Smoke regression covers the fallback.
+- Opened matched Desktop candidate `roadmap-category-fallback-20261213r1` on the 24-inch secondary display. Gateway and guest transition succeeded; localized navigation, Arsenal catalog, session gate, and footer rendered. No credentials or data were submitted. On the secondary-display candidate, opened Roadmap in guest mode and confirmed the live record renders «Неизвестная категория» with its existing status and priority. No login or data change.
 ## Roadmap category contract and legacy display · 2026-12-13
 
 - Added one nine-value category catalog shared by API validation, the Owner Control Center form, and Russian Desktop labels. API writes now reject new unsupported values; legacy stored values remain unchanged and visible in the Owner editor.

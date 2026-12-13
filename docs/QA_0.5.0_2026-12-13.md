@@ -108,7 +108,7 @@
 ## Candidate UI and CI verification · 2026-12-13
 
 - Opened matched Desktop candidate `roadmap-category-fallback-20261213r1` on the 24-inch secondary display. Gateway and guest transition succeeded; localized navigation, the Arsenal tool catalog, guest session gate, and footer rendered. No credentials or data were submitted.
-- The UI automation could not bind the Roadmap navigation item because it was outside the captured control bounds. Roadmap fallback remains covered by the local Desktop Smoke regression.
+- Follow-up on the 24-inch secondary display opened Desktop Roadmap in guest mode and confirmed the live `Tipes` record displays «Неизвестная категория» while preserving its existing status and priority. No login or data change occurred; Smoke regression also covers the fallback.
 - GitHub Actions Quality run #396 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions for `9aabfa2`.
 - No production site/API/VPS/database/release metadata was changed; the VPS memory deployment guard remains in effect.
 
