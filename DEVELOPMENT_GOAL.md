@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Latest matched candidate · 2026-12-13 · Desktop local-record labels
+
+- Desktop, Website-download, and server-preparation candidates now match. Archive hashes, bundle counts, passing checks, and publication boundary are recorded in `docs/QA_0.5.0_2026-12-13.md`.
+- Website candidate includes the exact new Desktop archive in 12 reconstructable download chunks. `Test-ReleaseBundle.ps1` verified all 821 Desktop entries, all 398 API and 74 Website files, licenses, and the no-secret/no-PDB conditions.
+- Source and candidates are pushed/available on the working branch; do not switch production site/API pointers or public release metadata until the 352 MiB VPS capacity guard and remaining owner acceptance gates are met. TPM hardware test, independently restorable MFA key, Narrator speech confirmation, and final release acceptance remain open.
+
 ## Static Website publication · 2026-12-13
 
 - Published the Roadmap legacy-category display safeguard as a static-only update at `/srv/astatradon/releases/site-20261213-roadmap-category-fallback-r1/root`. `/srv/astatradon/current` now points there; rollback link `/srv/astatradon/current.rollback-roadmap-category-fallback-20261213r1` targets `/srv/astatradon/releases/site-20261212-support-file-only-r1/root`.

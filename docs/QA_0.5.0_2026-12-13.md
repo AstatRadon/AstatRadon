@@ -170,3 +170,11 @@
 - GitHub Actions Quality run #404 passed for the source commit above.
 - UI review across both displays remains in guest mode. The primary-display investigation page exposes the localized controls and local-only/data-protection notice; no account login or local-note change occurred. Other open test windows remained untouched.
 - The change is Desktop-only. Website source and API contracts are unchanged, so there is no corresponding website/API candidate to publish. The production API deployment guard remains closed while available VPS memory is below 352 MiB; no production service or public release metadata changed.
+
+## Matched Desktop, Website, and API preparation · 2026-12-13
+
+- Rebuilt the self-contained Windows x64 Desktop package from `adefbd588073999f48c5230f913bbbfa93890d44`: `artifacts/AstatRadon-0.5.0-20261213-notes-ru-r1-win-x64.zip`, 149,565,264 bytes, SHA-256 `4518fff7fc10417368541c35255c2e466136c72c979814a9d47b2a8bf66110a0`.
+- Built a Website candidate whose 12 download chunks reconstruct that exact Desktop archive: `artifacts/AstatRadon-Website-0.5.0-20261213-notes-ru-r1-candidate.zip`, 148,880,540 bytes, SHA-256 `814c89d8e4c98c11b1ea3bb7eb27c0bce32d27d2c8ec7acff50c38839cd4e4ea`.
+- Prepared the matched API/Website/NGINX bundle: `artifacts/AstatRadon-Server-Release-0.5.0-20261213-notes-ru-r1-preparation.zip`, 208,913,690 bytes, SHA-256 `ab856521537e8470de596dfb12e8fbc8f8bfb04c67107406eb4c0ad0562682a3`.
+- `Test-ReleaseBundle.ps1` passed: 821 Desktop entries, 37 Desktop packages, 40 Desktop license/notice files, 12 exact Desktop chunks, 398 API files, 74 Website files, 8 server packages and 9 server license/notice files. The manifest says `secretsIncluded=false`; no PDBs were present.
+- Website/Control Center regression suite (45 scripts), ServerChecks, Desktop Smoke, StartupManifest and ThirdPartyNotices passed; GitHub Quality run #404 passed for the source commit. The website candidate carries the new Desktop archive but remains local because production API release-catalog parity would change until the matching API rollout; the VPS RAM and other release gates remain open. No production service, database, release catalog, or website was modified.
