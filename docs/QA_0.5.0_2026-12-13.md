@@ -80,6 +80,6 @@
 
 ## Accessibility follow-up · 2026-12-13
 
-- On the current Desktop guest Academy, started Windows Narrator. With Tab, the visible focus ring moved from the CTF answer field to Overview, then to Arsenal; Arsenal's tooltip appeared. The UI Automation tree continued reporting the original answer field as focused, so focus reporting was inconsistent.
+- On the current Desktop guest Academy, started Windows Narrator. With Tab, the visible focus ring moved from the CTF answer field to Overview, then to Arsenal; Arsenal's tooltip appeared. The automation tree continued reporting the original answer field, while a later capture bound to a different app window showed its sign-in control. Two same-titled Desktop windows were open, so the capture/window binding did not stay aligned and this pass cannot attribute the focus discrepancy to the app.
 - This confirms only two keyboard navigation stops. Spoken output was not independently confirmed, and complete keyboard/screen-reader acceptance remains open. No answer, login, profile, or progress was submitted or changed.
 - GitHub Actions Quality run #385 passed all checks for `788b2697f9d7f887ba926f9882d52f0f29eefe65`.
