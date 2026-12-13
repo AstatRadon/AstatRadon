@@ -8,7 +8,7 @@
 
 ## 0.5.0 — Bounded local file analysis
 
-- Desktop file hashing and signature inspection stream SHA-256 without loading whole files into memory; signature checks read only the file prefix. EXIF rejects files over 20 MiB before allocation, and selected-file/log reads enforce their limits throughout streaming to handle files that change after selection.
+- Desktop file hashing and signature inspection stream SHA-256 without loading whole files into memory; signature checks read only the file prefix. EXIF rejects files over 20 MiB before allocation, and selected-file/log reads enforce their limits throughout streaming to handle files that change after selection. Log summaries avoid allocating arrays of lines or all regex matches.
 - Workspace forensic tools validate file count and total/per-file size before reading; selected files remain local.
 - Release verification now rejects Linux API bundles that omit the self-contained .NET runtime.
 

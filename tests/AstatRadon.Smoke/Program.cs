@@ -54,6 +54,8 @@ Check(localFileHashPosition >= 0 && localFileExifLimitPosition >= 0 && localFile
       startupWindowSource.Contains("ReadLocalFileBoundedAsync(file.Path, 5L * 1024 * 1024, runToken)", StringComparison.Ordinal) &&
       startupWindowSource.Contains("InspectLocalFileSignatureAsync(file.Name, file.Path", StringComparison.Ordinal) &&
       startupWindowSource.Contains("CountLogLines(text)", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("match = match.NextMatch()", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("Regex.Matches(source, pattern", StringComparison.Ordinal) &&
       !startupWindowSource.Contains("text.Split('\\n')", StringComparison.Ordinal),
     "Desktop local file hashing, signature, EXIF, and log analysis enforce streaming size bounds");
 

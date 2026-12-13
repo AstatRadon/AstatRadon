@@ -2,7 +2,7 @@
 
 - Added bounded streaming reads for the DPAPI-protected Device Trust credential and one-use login handoff (1 MiB maximum). Oversized Device Trust data is discarded, and the one-use claim cleanup still removes oversized handoffs.
 - Desktop remembered-session reads now use the same 1 MiB ceiling and remove oversized files before returning to sign-in. Installation identifiers are limited to 64 bytes and repaired when malformed or oversized.
-- Local file hash, signature, EXIF, metadata, and log inspection enforce file-size ceilings while streaming, so a selected file cannot bypass the limit by changing during the read. Hash and metadata inspection use bounded streaming SHA-256, signature inspection reads only the prefix before hashing, and log line counts avoid per-line string allocations.
+- Local file hash, signature, EXIF, metadata, and log inspection enforce file-size ceilings while streaming, so a selected file cannot bypass the limit by changing during the read. Hash and metadata inspection use bounded streaming SHA-256, signature inspection reads only the prefix before hashing, and log summaries avoid per-line string and retained match allocations.
 - Windows `AstatRadon.Smoke` passed, including new oversized install-ID, credential, and session regressions; `git diff --check` passed. Website source was unaffected. Production services and user data were unchanged.
 
 ## Nexus personal messaging · 2026-12-13

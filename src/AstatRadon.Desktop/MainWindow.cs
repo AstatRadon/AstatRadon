@@ -3035,7 +3035,13 @@ public sealed class MainWindow : Window
                     try { text = Encoding.UTF8.GetString(logBytes); }
                     finally { CryptographicOperations.ZeroMemory(logBytes); }
                     var (lineCount, blankLineCount) = CountLogLines(text);
-                    static int Count(string source, string pattern) => Regex.Matches(source, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250)).Count;
+                    static int Count(string source, string pattern)
+                    {
+                        var expression = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
+                        int count = 0;
+                        for (var match = expression.Match(source); match.Success; match = match.NextMatch()) count++;
+                        return count;
+                    }
                     output.Text = $"Локальный журнал: {file.Name}\nСтрок: {lineCount:N0}\nРазмер: {logByteCount:N0} байт\nCritical/Fatal: {Count(text, @"\b(critical|fatal|emergency|alert)\b")}\nErrors: {Count(text, @"\b(error|err|failed|failure)\b")}\nWarnings: {Count(text, @"\b(warn|warning)\b")}\nПустых строк: {blankLineCount:N0}\nАнализ выполнялся локально. Содержимое и отдельные строки не показаны и не отправлены.";
                 }
                 else if (entry.Item2 == "cve.search")
