@@ -8,6 +8,7 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 
 ## Current verified state
 
+- Added a strict trusted-device IP regression gate covering both challenge issuance and session creation, including IPv4-mapped IPv6 and invalid inputs. The full Release ServerChecks suite passed; this did not require a public Website, API, or database change.
 - GitHub Quality run #607 passed for the Windows Security audit cancellation change, including the Release build, NuGet advisory check, server security checks, Desktop Smoke, legal release gate, Website regressions, and PostgreSQL community authorization integration. The local isolated Release build also passed with 0 warnings/errors. This Desktop-only update changes no Website assets or production state.
 - A local Desktop QA archive exists, but it is not the public download and has not been paired with a publishable Website candidate.
 - The read-only public preflight passed 17 non-legal routes and health/release-manifest checks. `/terms/` and `/privacy/` return 404; local legal copy is explicitly unapproved, so the release builder correctly refuses publication.

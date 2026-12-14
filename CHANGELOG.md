@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Trusted-device strict IP checks
+
+- Centralized strict trusted-device IP comparison and added regression coverage for challenge issuance and login. IPv4-mapped IPv6 addresses normalize to IPv4, while invalid or missing addresses fail closed. The full ServerChecks suite passed.
+
 ## 0.5.0 — Arsenal cancellation reaches Windows Security audit
 
 - The Windows Defender and Firewall read-only audit now receives the Arsenal run cancellation token. Cancelling the tool terminates its PowerShell child process, verifies exit within two seconds, and clears cancelled output; if the child does not exit, the UI reports that failure. The independent 10-second timeout remains.

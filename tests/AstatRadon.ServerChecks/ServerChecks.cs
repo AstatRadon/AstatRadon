@@ -272,6 +272,31 @@ internal static class ServerChecks
             !trustEnrollSource.Contains("request.TotpCode", StringComparison.Ordinal) || !trustEnrollSource.Contains("request.TotpCode?.Length>64", StringComparison.Ordinal) || !trustEnrollSource.Contains("last_totp_step<$1", StringComparison.Ordinal))
             throw new InvalidOperationException("Trusted-device enrollment must verify password, enforce enabled MFA with replay protection or a one-use recovery code, then create the trusted device.");
         Console.WriteLine("PASS trusted-device enrollment re-authenticates with MFA when enabled and consumes factors atomically before saving the device");
+        var trustChallengeStart = programSource.IndexOf("app.MapPost(\"/auth/device/challenge\"", StringComparison.Ordinal);
+        var trustChallengeEnd = programSource.IndexOf("app.MapPost(\"/auth/device/login\"", trustChallengeStart, StringComparison.Ordinal);
+        var trustLoginEnd = programSource.IndexOf("app.MapPost(\"/account/revoke-all\"", trustChallengeEnd, StringComparison.Ordinal);
+        if (trustChallengeStart < 0 || trustChallengeEnd <= trustChallengeStart || trustLoginEnd <= trustChallengeEnd)
+            throw new InvalidOperationException("Trusted-device challenge and login routes were not found for strict-IP checks.");
+        var trustChallengeSource = programSource[trustChallengeStart..trustChallengeEnd];
+        var trustLoginSource = programSource[trustChallengeEnd..trustLoginEnd];
+        if (!trustChallengeSource.Contains("strict&&!TrustedDeviceIp.SameIp(boundIp,remoteIp)", StringComparison.Ordinal) ||
+            !trustLoginSource.Contains("strict&&!TrustedDeviceIp.SameIp(boundIp,remoteIp)", StringComparison.Ordinal))
+            throw new InvalidOperationException("Strict trusted-device IP binding must be checked before challenge issuance and session creation.");
+        var trustIpPolicy = typeof(Program).Assembly.GetType("AstatRadon.Server.Security.TrustedDeviceIp", throwOnError: true)!;
+        var sameIp = trustIpPolicy.GetMethod("SameIp", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            ?? throw new InvalidOperationException("Trusted-device IP comparison was not found.");
+        foreach (var (left, right, expected) in new (string? Left, string? Right, bool Expected)[]
+        {
+            ("192.0.2.7", "192.0.2.7", true),
+            ("192.0.2.7", "192.0.2.8", false),
+            ("::ffff:192.0.2.7", "192.0.2.7", true),
+            ("2001:db8::7", "2001:db8::7", true),
+            ("not-an-ip", "192.0.2.7", false),
+            (null, "192.0.2.7", false)
+        })
+            if (sameIp.Invoke(null, [left, right]) is not bool actual || actual != expected)
+                throw new InvalidOperationException($"Trusted-device IP comparison mismatch for '{left}' and '{right}'.");
+        Console.WriteLine("PASS strict trusted-device IP is checked on challenge and login, with mapped IPv4 normalization and fail-closed invalid inputs");
         var communitySource = File.ReadAllText(Path.Combine(serverSource, "CommunityEndpoints.cs"));
         var profileRouteStart = communitySource.IndexOf("app.MapPut(\"/account/profile\"", StringComparison.Ordinal);
         var profileRouteEnd = communitySource.IndexOf("app.MapGet(\"/profiles/{username}\"", profileRouteStart, StringComparison.Ordinal);

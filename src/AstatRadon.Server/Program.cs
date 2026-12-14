@@ -1690,7 +1690,7 @@ app.MapPost("/auth/device/challenge",async(HttpContext ctx,DeviceTrustChallengeR
         return Results.Unauthorized();
     }
     var remoteIp=ctx.Connection.RemoteIpAddress?.ToString();
-    if(strict&&!SameIp(boundIp,remoteIp)){await transaction.RollbackAsync(ct);return Results.Json(new{code="trusted_ip_changed",message="Требуется обычный вход: адрес сети изменился."},statusCode:401);}
+    if(strict&&!TrustedDeviceIp.SameIp(boundIp,remoteIp)){await transaction.RollbackAsync(ct);return Results.Json(new{code="trusted_ip_changed",message="Требуется обычный вход: адрес сети изменился."},statusCode:401);}
     if(installHash is null||!Guid.TryParseExact(request.InstallationId,"N",out _)||!CryptographicOperations.FixedTimeEquals(installHash,Digest(request.InstallationId!))){await transaction.RollbackAsync(ct);return Results.Json(new{code="installation_changed",message="Установка изменилась. Выполните обычный вход."},statusCode:401);}
     if(sidHash is not null&&(request.SidPseudonym?.Length!=43||!CryptographicOperations.FixedTimeEquals(sidHash,Digest(request.SidPseudonym)))){await transaction.RollbackAsync(ct);return Results.Json(new{code="device_context_changed",message="Системный профиль изменился. Выполните обычный вход."},statusCode:401);}
     var challengeId=Guid.NewGuid();var nonce=RandomNumberGenerator.GetBytes(32);
@@ -1716,7 +1716,7 @@ app.MapPost("/auth/device/login",async(HttpContext ctx,DeviceTrustLoginRequest r
         }else await transaction.RollbackAsync(ct);
         return Results.Unauthorized();
     }
-    var remoteIp=ctx.Connection.RemoteIpAddress?.ToString();if(strict&&!SameIp(boundIp,remoteIp)){await transaction.RollbackAsync(ct);return Results.Json(new{code="trusted_ip_changed",message="Требуется обычный вход: адрес сети изменился."},statusCode:401);}
+    var remoteIp=ctx.Connection.RemoteIpAddress?.ToString();if(strict&&!TrustedDeviceIp.SameIp(boundIp,remoteIp)){await transaction.RollbackAsync(ct);return Results.Json(new{code="trusted_ip_changed",message="Требуется обычный вход: адрес сети изменился."},statusCode:401);}
     if(installHash is null||!Guid.TryParseExact(request.InstallationId,"N",out _)||!CryptographicOperations.FixedTimeEquals(installHash,Digest(request.InstallationId!))){await transaction.RollbackAsync(ct);return Results.Json(new{code="installation_changed",message="Установка изменилась. Выполните обычный вход."},statusCode:401);}
     if(sidHash is not null&&(request.SidPseudonym?.Length!=43||!CryptographicOperations.FixedTimeEquals(sidHash,Digest(request.SidPseudonym)))){await transaction.RollbackAsync(ct);return Results.Json(new{code="device_context_changed",message="Системный профиль изменился. Выполните обычный вход."},statusCode:401);}
     byte[] nonce;await using(var read=new NpgsqlCommand("SELECT challenge FROM astatradon.device_trust_challenges WHERE id=$1 AND account=$2 AND device=$3 AND purpose='login' AND expires_at>now() AND consumed_at IS NULL FOR UPDATE",connection,transaction)){Add(read,request.ChallengeId,account.Value,request.DeviceId);var value=await read.ExecuteScalarAsync(ct);if(value is not byte[] bytes){await transaction.RollbackAsync(ct);return Results.Unauthorized();}nonce=bytes;}
@@ -2665,11 +2665,6 @@ static string CleanDeviceLabel(string? value,int limit)
 {
     var clean=new string((value??"").Where(c=>!char.IsControl(c)).Take(limit).ToArray()).Trim();
     return string.IsNullOrWhiteSpace(clean)?"Unknown":clean;
-}
-static bool SameIp(string? left,string? right)
-{
-    if(!IPAddress.TryParse(left,out var a)||!IPAddress.TryParse(right,out var b))return false;
-    if(a.IsIPv4MappedToIPv6)a=a.MapToIPv4();if(b.IsIPv4MappedToIPv6)b=b.MapToIPv4();return a.Equals(b);
 }
 static byte[] Digest(string token) => SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token));
 static string? NormalizeRecoveryCode(string? code)

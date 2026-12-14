@@ -1,5 +1,10 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-14 · Trusted-device strict IP checks
+
+- Centralized IP comparison used by both Device Trust challenge issuance and login. Strict mode denies mismatches before issuing a challenge or session; IPv4-mapped IPv6 values compare consistently, and missing or malformed addresses fail closed.
+- ServerChecks now asserts both endpoint guards and exercises matching, changed, mapped IPv4, IPv6, malformed, and missing address cases. The full Release ServerChecks suite passed. No public service or account data changed.
+
 ## 2026-12-14 · Windows Security audit cancellation
 
 - Arsenal's Defender/Firewall read-only check now links the user's cancel action to the PowerShell child process, kills the process tree when cancelled, requires exit within two seconds, and clears cancelled output. Failure to stop the child is reported separately. The independent 10-second timeout remains fail-closed. The full Release solution build and Desktop Smoke passed; no system security configuration is changed.
