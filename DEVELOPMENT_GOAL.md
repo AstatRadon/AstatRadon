@@ -8,12 +8,19 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 
 ## Current verified state
 
-- Added a strict trusted-device IP regression gate covering both challenge issuance and session creation, including IPv4-mapped IPv6 and invalid inputs. The full Release ServerChecks suite passed; this did not require a public Website, API, or database change.
-- GitHub Quality run #607 passed for the Windows Security audit cancellation change, including the Release build, NuGet advisory check, server security checks, Desktop Smoke, legal release gate, Website regressions, and PostgreSQL community authorization integration. The local isolated Release build also passed with 0 warnings/errors. This Desktop-only update changes no Website assets or production state.
-- A local Desktop QA archive exists, but it is not the public download and has not been paired with a publishable Website candidate.
+- The current source includes a strict trusted-device IP regression gate covering both challenge issuance and session creation, including IPv4-mapped IPv6 and invalid inputs. Release ServerChecks and Desktop Smoke pass.
+- GitHub Quality run #611 (`49332935476`) passed for current HEAD `5fd60ec9b7ec4e12db91d7ccf1e9de0c17094baf`, including Windows Release/regression checks and PostgreSQL community authorization integration.
+- The current-head comprehensive `scripts/Test-CommunityApi.ps1` run passed against a fresh PostgreSQL 16 cluster bound to loopback on port 55432. It covered database migrations and authorization matrices, authentication/session rotation, MFA and recovery, strict trusted-device/IP checks, community/Nexus, Forum, Dispatch, Support and attachments, Academy/CTF/XP, achievements, profile privacy/uploads, rate limits, and bounded public intelligence routes. The isolated test database was stopped after the run. No production service or account was used.
+- The full Release solution build passed with 0 warnings/errors using an isolated output directory because QA Desktop windows lock normal build outputs. The local QA archive is not the public download and has not been paired with a publishable Website candidate.
 - The read-only public preflight passed 17 non-legal routes and health/release-manifest checks. `/terms/` and `/privacy/` return 404; local legal copy is explicitly unapproved, so the release builder correctly refuses publication.
 - Recent work also verified the Windows Release build, Desktop Smoke, Website regressions, startup manifest, third-party notices, and dependency audit. These checks cover only their stated scope and do not establish full product acceptance.
 - Production Website and API were not changed by the latest QA/documentation update.
+
+## Comprehensive API suite on current HEAD · 2026-12-14
+
+- Ran the current `scripts/Test-CommunityApi.ps1` against a newly initialized, local-only PostgreSQL 16 test cluster on `127.0.0.1:55432`; the suite exited successfully. It verified additive migrations, migration constraints, all declared route classifications and auth denial matrices, RBAC and custom-role hierarchy, password reset and session revocation, MFA encryption/recovery/replay behavior, strict trusted-device binding and IP checks, closed-channel and direct-message privacy, reports, support attachments and ratings, Academy/CTF/XP, all 64 achievements, profile privacy/image validation, throttling, and external-intelligence response contracts.
+- The older test cluster was PostgreSQL 18 data and the available local server binary was PostgreSQL 16, so it was left untouched. A separate fresh test directory was used and its database process was cleanly stopped after the run. No production database, account, API, or Website was used or changed.
+- GitHub Quality run #611 (`49332935476`) also passed for the current HEAD. This evidence closes the current-head comprehensive API regression run; it does not close legal, TPM, independent production MFA-key recovery, Narrator speech, full desktop acceptance, or paired-release approval gates.
 
 ## Acceptance work still open
 
