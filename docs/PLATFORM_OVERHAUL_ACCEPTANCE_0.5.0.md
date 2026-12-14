@@ -1,6 +1,6 @@
 # AstatRadon 0.5.0 specification acceptance matrix
 
-Updated: 2026-12-14
+Updated: 2026-12-15
 Source of requirements: the user-provided 31-section `ASTATRADON — GLOBAL DEVELOPMENT TASK`, Version 0.5.0 — Platform Overhaul.
 
 This matrix prevents implementation notes or narrow tests from being mistaken for full acceptance. “Implemented” means the feature exists in the source; it does not imply every role, screen size, device, and production path has been accepted. The overall objective remains open.
@@ -33,7 +33,7 @@ This matrix prevents implementation notes or narrow tests from being mistaken fo
 | 24 | Remove unnecessary public development/recovery disclosures | Verified for current public text | `tests/Website/test-public-development-disclosure.cjs` scans Website source, the preserved deployment snapshot when present in the checkout, public release materials, and Desktop public-facing text. The focused local run passes across 433 files. A read-only live `/api/releases` check returned only product-facing notes for 0.5.0 and 0.4.83. Required licenses, attribution, Git history, and internal recovery documentation remain preserved. Re-run the check when public copy changes. |
 | 25 | Server architecture and synchronization | Implemented; end-to-end parity audit ongoing | PostgreSQL-backed Community features, manifests, migrations, and API/Website synchronization have integration and live preflight evidence; complete Desktop/Web feature and role parity remains open. |
 | 26 | Information security | Implemented controls; comprehensive audit ongoing | SQL parameterization, auth/role/ownership probes, image limits, SSRF/release URL policy, security headers, TLS policy, and dependency checks have evidence; no claim is made that every threat category is closed. |
-| 27 | Performance | Partially verified | Request limits, paging, indexes, cancellation, local processing, and responsive rendering exist; full startup, memory, CPU, long-list, and network profiling remains open. |
+| 27 | Performance | Initial passive baseline captured | Request limits, paging, indexes, cancellation, local processing, and responsive rendering exist. A single 15-second idle process sample and current package-size measurement are recorded below; startup latency, repeated/load-state memory and CPU, long-list, and network profiling remain open. |
 | 28 | Testing | Broad automated coverage; full acceptance incomplete | Release build, ServerChecks, Desktop Smoke, Website regressions, and PostgreSQL community integration have passed current CI. TPM runtime, spoken Narrator, and some manual user/viewport flows remain unverified. |
 | 29 | Build and release preparation | Candidate preparation complete; release gates open | Portable Windows x64 candidate and integrity verification are recorded in `DEVELOPMENT_GOAL.md`; paired current-source release, signing/installer availability, final changelog/rollback review, and owner release acceptance remain open. |
 | 30 | Completion criteria | Not yet met | This matrix records explicit open gates: TPM-capable hardware, independent recovery of the production MFA encryption key, spoken Narrator confirmation, approved Terms/Privacy publication, exhaustive acceptance, and final owner approval. |
@@ -50,6 +50,8 @@ This matrix prevents implementation notes or narrow tests from being mistaken fo
 ## Latest focused check
 
 On 2026-12-15 the current isolated Desktop QA package was observed on the secondary display at 1906×1033 (screenshot origin X=1927), occupying the full 24-inch display. A narrow, 519-pixel window visible at the same time belongs to a separate older `monitor-qa-20261214` process overlaid on the right; it is not the current package and is not evidence that the current minimum-width behavior regressed. No UI input or account action was made.
+
+A passive performance baseline was captured on 2026-12-15 from the isolated package while idle on Arsenal: the ZIP archive is 142.7 MiB, the expanded package is 348.2 MiB, process private memory is 100.7 MiB, and working set is 171.8 MiB. The process accumulated 0 CPU seconds over one 15-second sample. This is a one-time idle observation, not startup, sustained-load, or long-list performance evidence; the app, account, and stored data were not changed.
 
 The read-only public preflight on 2026-12-15 returned HTTP 200 for all 13 nonlegal website routes, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; both health endpoints report `ready`, and the API catalog still matches the Website manifest at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. The only failures were `/terms/` and `/privacy/` (HTTP 404). No production files or data changed. Approved legal copy is still required before those routes or the paired release can be published.
 
