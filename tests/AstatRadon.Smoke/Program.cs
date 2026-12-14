@@ -199,6 +199,8 @@ Check(diagnosticAppSource.Contains("RecordDiagnosticStage(string stage)", String
       diagnosticAppSource.Contains("diagnostics.log", StringComparison.Ordinal) &&
       diagnosticAppSource.Contains("c is >= 'a' and <= 'z'", StringComparison.Ordinal) &&
       diagnosticAppSource.Contains("or ':' or '-' or '_'", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("crashes.log", StringComparison.Ordinal) &&
       progressionMainWindowSource.Contains("page:render-start", StringComparison.Ordinal) &&
       progressionMainWindowSource.Contains("page:content-built", StringComparison.Ordinal) &&
       progressionMainWindowSource.Contains("auth:desktop-success", StringComparison.Ordinal),
@@ -237,6 +239,20 @@ try
           !logged.Contains("exception-secret-canary", StringComparison.Ordinal) &&
           !logged.Contains("formatted-secret-canary", StringComparison.Ordinal),
         "Safe diagnostics record exception stack traces without exception messages or formatted user input");
+
+    var crashLog = Path.Combine(diagnosticDirectory, "crashes.log");
+    var firstEntry = new string('a', BoundedDiagnosticFile.MaximumBytes / 2);
+    var secondEntry = new string('b', BoundedDiagnosticFile.MaximumBytes / 2);
+    var thirdEntry = new string('c', BoundedDiagnosticFile.MaximumBytes / 2);
+    BoundedDiagnosticFile.Append(crashLog, firstEntry);
+    BoundedDiagnosticFile.Append(crashLog, secondEntry);
+    BoundedDiagnosticFile.Append(crashLog, thirdEntry);
+    var currentCrashLog = await File.ReadAllTextAsync(crashLog);
+    var previousCrashLog = await File.ReadAllTextAsync(crashLog + ".1");
+    Check(new FileInfo(crashLog).Length <= BoundedDiagnosticFile.MaximumBytes &&
+          new FileInfo(crashLog + ".1").Length <= BoundedDiagnosticFile.MaximumBytes &&
+          currentCrashLog == thirdEntry && previousCrashLog == secondEntry,
+        "Crash diagnostics rotate at a fixed size and retain only the latest two bounded segments");
 }
 finally
 {

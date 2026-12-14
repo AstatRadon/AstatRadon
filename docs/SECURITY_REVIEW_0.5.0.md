@@ -286,3 +286,8 @@ Found that oversized imported maps could be saved beyond the app's load-time bou
 
 - The static Website change is live with a fresh cache key; the served HTML, storage module, and map UI script match the tested hashes. A root-only backup and rollback target were verified, and the complete public route, security-header, health, and release-parity preflight passed.
 - This verifies the deployed static recovery safeguard and existing browser-storage regressions. It is not a production penetration test, does not verify every browser storage implementation, and does not close the wider 0.5.0 security or release review.
+
+## 2026-12-14 · Bounded Desktop crash diagnostics
+
+- Crash logs previously appended indefinitely. They now rotate at 128,000 bytes under a process-wide lock, retaining at most two bounded segments. Exception messages and formatted user input remain excluded.
+- Desktop Smoke verifies the rotation and retention bounds. This limits local diagnostic-file growth; it is not a broader review of all local data stores or crash-dump behavior.

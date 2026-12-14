@@ -78,7 +78,7 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
             Directory.CreateDirectory(DataDirectory);
             var stack = exception?.StackTrace;
             if (stack?.Length > 12000) stack = stack[..12000] + " [truncated]";
-            File.AppendAllText(Path.Combine(DataDirectory, "crashes.log"),
+            BoundedDiagnosticFile.Append(Path.Combine(DataDirectory, "crashes.log"),
                 $"{DateTimeOffset.UtcNow:O} Exception={exception?.GetType().FullName ?? "unknown"}{Environment.NewLine}{stack}{Environment.NewLine}");
         }
         catch { }

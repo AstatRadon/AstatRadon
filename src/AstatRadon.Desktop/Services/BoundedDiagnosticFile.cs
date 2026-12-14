@@ -1,0 +1,30 @@
+using System.Text;
+
+namespace AstatRadon.Desktop.Services;
+
+public static class BoundedDiagnosticFile
+{
+    public const int MaximumBytes = 128_000;
+    private static readonly object Gate = new();
+
+    public static void Append(string path, string entry)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(entry);
+        var entryBytes = Encoding.UTF8.GetByteCount(entry);
+        if (entryBytes > MaximumBytes)
+            throw new ArgumentOutOfRangeException(nameof(entry), "Diagnostic entries must fit within the log size limit.");
+
+        lock (Gate)
+        {
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+
+            var currentBytes = File.Exists(path) ? new FileInfo(path).Length : 0;
+            if (currentBytes > MaximumBytes - entryBytes)
+                File.Move(path, path + ".1", overwrite: true);
+
+            File.AppendAllText(path, entry, Encoding.UTF8);
+        }
+    }
+}

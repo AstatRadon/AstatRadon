@@ -27,6 +27,11 @@
 - The 0.5.0 release remains gated on TPM-backed runtime acceptance, independent recovery of the production MFA encryption key, spoken Narrator confirmation, and final owner acceptance.
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Bounded Desktop crash diagnostics · 2026-12-14
+
+- Closed an unbounded local log-growth path: crash diagnostics now use a synchronized 128,000-byte rotation limit and retain only two segments. Smoke coverage passed.
+- Website/API assets were unaffected. The source change is local until GitHub CI passes; it will be included in the next verified Desktop package refresh.
+
 ## Intelligence Map storage recovery · 2026-12-14
 
 - Fixed a data-loss path for oversized or damaged local maps: bounded transactional saves preserve the previous map on validation, quota, or storage-read failures. Explicit restore/export paths preserve recoverability.

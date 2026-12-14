@@ -2658,3 +2658,8 @@ The Intelligence Map now validates entity/link counts and a 1 MB serialized-stor
 - GitHub Quality CI #497 passed all PostgreSQL, Release build, server security, Desktop Smoke, and Website/Control Center checks.
 - Published the map recovery change as a static-only root with a verified root-only backup and rollback target. The 17-route public preflight passed; live Intelligence HTML and both scripts matched the tested hashes, health remained `ready`, and API/Website package metadata remained identical.
 - No API, PostgreSQL, account data, Nginx configuration, release metadata, or Desktop package changed; API restart count remained 0. External and final 0.5.0 acceptance gates remain open. Deployment evidence is in `docs/SITE_DEPLOYMENT.md`.
+
+## Bounded Desktop crash diagnostics · 2026-12-14
+
+- Crash callbacks now append through a synchronized 128,000-byte bounded writer, retaining at most the current and previous segment. Exception messages remain excluded; stack traces stay capped at 12,000 characters.
+- Desktop Smoke passed, including a rotation regression that checks the two segment size bounds and confirms the newest entries are retained. The change is Desktop-only; Website and API sources and production remain unchanged.
