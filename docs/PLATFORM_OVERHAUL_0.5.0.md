@@ -1,3 +1,8 @@
+## Intelligence graph mobile fit · 2026-12-14
+
+- Removed the graph SVG's fixed 700 px minimum width and added a cache key to its stylesheet link. At 375, 500, and 768 CSS pixels, a headless browser confirmed that the document and body stay at the viewport width and no element extends beyond it.
+- Added a Website regression for the responsive graph rule. All Website and Website-tool regressions passed locally; full CI and the static-only production update are the next gates. No API, account data, database, or release catalog was changed.
+
 ## Guest-mode Investigations and Settings visual pass · 2026-12-14
 
 - On the isolated `portable-community-0-5-0-registration-layout-final-20261214` Desktop package, inspected the 1920×1080 Guest Arsenal, Investigations, and Settings views. The local-only notice clearly says investigations and new Evidence Vault copies are stored on-device and identifies DPAPI's same-Windows-profile recovery boundary.
