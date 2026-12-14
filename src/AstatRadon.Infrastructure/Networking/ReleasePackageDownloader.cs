@@ -23,17 +23,25 @@ public sealed class ReleasePackageDownloader
     private const long MaximumPackageBytes = 4L * 1024 * 1024 * 1024;
     private const int MaximumParts = 128;
     private const long MaximumManifestBytes = 128 * 1024;
+    private static readonly TimeSpan DefaultReadTimeout = TimeSpan.FromSeconds(30);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
     private readonly HttpClient client;
+    private readonly TimeSpan readTimeout;
 
-    public ReleasePackageDownloader(HttpClient client) => this.client = client;
+    public ReleasePackageDownloader(HttpClient client, TimeSpan? readTimeout = null)
+    {
+        this.client = client ?? throw new ArgumentNullException(nameof(client));
+        this.readTimeout = readTimeout ?? DefaultReadTimeout;
+        if (this.readTimeout <= TimeSpan.Zero || this.readTimeout == Timeout.InfiniteTimeSpan)
+            throw new ArgumentOutOfRangeException(nameof(readTimeout), "The release response read timeout must be finite and positive.");
+    }
 
     public async Task<ReleasePackageManifest> GetManifestAsync(Uri downloadRoot, CancellationToken cancellationToken = default)
     {
         ValidateDownloadRoot(downloadRoot);
         var uri = new Uri(downloadRoot, "release.json");
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var response = await SendWithTimeoutAsync(request, cancellationToken);
         EnsureSameOriginResponse(response, uri);
         if (response.StatusCode != HttpStatusCode.OK)
             throw new HttpRequestException($"Сервер релизов вернул HTTP {(int)response.StatusCode}.");
@@ -45,7 +53,7 @@ public sealed class ReleasePackageDownloader
         var buffer = new byte[8192];
         while (true)
         {
-            var count = await stream.ReadAsync(buffer, cancellationToken);
+            var count = await ReadWithTimeoutAsync(stream, buffer, cancellationToken);
             if (count == 0) break;
             if (boundedManifest.Length + count > MaximumManifestBytes)
                 throw new InvalidDataException("Манифест релиза превышает допустимый размер.");
@@ -86,7 +94,7 @@ public sealed class ReleasePackageDownloader
                     var part = manifest.Parts[index];
                     var uri = new Uri(downloadRoot, part);
                     using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-                    using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                    using var response = await SendWithTimeoutAsync(request, cancellationToken);
                     EnsureSameOriginResponse(response, uri);
                     if (response.StatusCode != HttpStatusCode.OK)
                         throw new HttpRequestException($"Часть {index + 1} не загружена: HTTP {(int)response.StatusCode}.");
@@ -97,7 +105,7 @@ public sealed class ReleasePackageDownloader
                     var buffer = new byte[128 * 1024];
                     while (true)
                     {
-                        var count = await input.ReadAsync(buffer, cancellationToken);
+                        var count = await ReadWithTimeoutAsync(input, buffer, cancellationToken);
                         if (count == 0) break;
                         received = checked(received + count);
                         if (received > manifest.Size) throw new InvalidDataException("Загруженный файл превышает размер из манифеста.");
@@ -124,6 +132,34 @@ public sealed class ReleasePackageDownloader
         finally
         {
             if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendWithTimeoutAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(readTimeout);
+        try
+        {
+            return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Сервер релизов не прислал заголовки ответа за {readTimeout.TotalSeconds:0} секунд.", ex);
+        }
+    }
+
+    private async Task<int> ReadWithTimeoutAsync(Stream stream, Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(readTimeout);
+        try
+        {
+            return await stream.ReadAsync(buffer, timeout.Token);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Сервер релизов не передавал данные {readTimeout.TotalSeconds:0} секунд.", ex);
         }
     }
 

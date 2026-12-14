@@ -1764,3 +1764,7 @@ The global-search dialog now moves keyboard focus to its query field when it ope
 ### Global search Enter shortcut · 2026-12-14
 
 The Desktop global-search field now runs the same validated search action when Enter is pressed, while keeping the explicit button available. The key event is handled to prevent unintended form behavior. The full Release solution build passed with 0 warnings and 0 errors; Desktop Smoke passed with checks for initial focus, accessible name, and Enter activation. Desktop-only source; no public-site or release-package files changed.
+
+### Release download inactivity timeout · 2026-12-14
+
+The release package downloader now limits the wait for response headers and each individual body read to 30 seconds by default. The read timer resets whenever bytes arrive, so large packages may take longer overall while stalled connections fail promptly. Cancellation remains distinct, and partial `.download` files are deleted on timeout. Desktop Smoke passed the new stalled-stream cleanup regression and the full existing suite; no production site, API, or release catalog changed.
