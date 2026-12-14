@@ -1785,6 +1785,10 @@ Desktop Releases channel labels now use Russian display names in the introductor
 
 Homepage contact links now reject invalid, non-HTTPS, credential-bearing, overlong, or raw-whitespace URLs. GitHub links must use `github.com` and identify a repository. Accepted external links display their canonical hostname. All 42 Website/Control Center regression scripts passed; GitHub Quality CI #483 passed; static Website publication and live preflight succeeded with a root-only backup and rollback target. No API, database, account, release-catalog, or Desktop-package state changed.
 
+### Intelligence map link transparency · 2026-12-14
+
+Geolocation popups now show the canonical hostname for each validated HTTPS reference, alongside the source label. All 50 Website and Website-tool regressions passed, GitHub Quality CI #486 passed, and the static Website was published with a verified root-only backup and rollback pointer. Live route, health, security-header, and release-catalog preflight succeeded; API restart count stayed at zero.
+
 Published the Intelligence IOC destination disclosure update (2026-12-14). Provider references now use the shared bounded HTTPS validator and visibly show the destination host; all 48 Website/Control Center regressions and the 20-route live preflight passed. Backup, rollback, and asset hashes are in docs/SITE_DEPLOYMENT.md.
 
 Published Forum Markdown link hardening (2026-12-14). Unsafe or credential-bearing URLs remain inert; valid HTTPS links show their canonical host. All 49 web regressions and the live preflight passed. Backup, rollback, and hashes are recorded in docs/SITE_DEPLOYMENT.md.

@@ -737,3 +737,11 @@ API можно остановить командой `systemctl disable --now as
 - Homepage official-contact links now reject malformed, non-HTTPS, credential-bearing, overlong, or raw-whitespace URLs; GitHub contacts must point to a repository on `github.com`. Accepted links show the canonical hostname.
 - All 42 Website/Control Center regression scripts passed, including URL and hostname-disclosure cases. `nginx -t` passed before and after the atomic switch. The public route preflight passed all 17 URLs, health checks (`ready`), security headers, and API/Website package parity. Live homepage and versioned script responses contain the new validator and cache key.
 - API, PostgreSQL, account data, Nginx configuration, release catalog, and Desktop package were unchanged; API restart count remained 0. GitHub Quality CI #483 (`49205287358`) passed. This static update does not close the paired 0.5.0 release gates.
+
+## Intelligence map reference destination disclosure · 2026-12-14
+
+- Published static Website root `/srv/astatradon/releases/site-20261214-geo-reference-host-r1/root`; `/srv/astatradon/current.rollback-geo-reference-host-20261214r1` targets `/srv/astatradon/releases/site-20261214-official-contact-host-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-geo-reference-host-20261214r1` is mode 700 and its SHA-256 manifest passed after publication. Intelligence page SHA-256: `60e21641369fdc6bb19c10a5fddac9ae50732f2e70fb3745625eeafe170922de`; map script SHA-256: `55331e278ebe97be9fdd96e056f453386c2f1efacdd679a77d1e4aa3a05823d0`.
+- The geolocation popup now displays the validated reference hostname next to its source name. `tests/Website/test-intel-routing.cjs` protects the label and the refreshed script cache key.
+- All 50 Website and Website-tool regressions passed. GitHub Quality CI #486 (`49206564030`) passed. `nginx -t`, all 17 public route checks, ready health endpoints, security headers, API/Website release catalog parity, and live Intelligence page/script checks passed.
+- API, PostgreSQL, account data, Nginx configuration, release metadata, and Desktop package were unchanged; API restart count remained 0. This static Website improvement does not close the paired 0.5.0 release gates.

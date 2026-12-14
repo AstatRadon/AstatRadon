@@ -2622,3 +2622,7 @@ Forum links are bounded, credential-free HTTPS URLs; rejected links remain inert
 ### Official contact destination disclosure · 2026-12-14
 
 The homepage validates official Website/GitHub contact URLs against HTTPS, bounds, whitespace, and credential checks; GitHub links must identify a repository on `github.com`. External links show their canonical destination hostname. All 42 Website regressions and GitHub Quality CI #483 passed. The static site was published with a verified root-only backup and rollback pointer; all 17 public preflight routes, health/security checks, and package-catalog parity passed. API, PostgreSQL, account records, Nginx configuration, release metadata, and the Desktop package were untouched. Broader security and paired-release acceptance remain open.
+
+### Intelligence map reference destination disclosure · 2026-12-14
+
+Map popups now show the canonical hostname of the already-validated HTTPS geolocation reference, so the destination is visible before a user follows it. All 50 Website/Website-tool regressions and GitHub Quality CI #486 passed. The static production update has a verified root-only backup, rollback target, 17-route public preflight, ready health endpoints, and matching API/Website package metadata. No API or database state changed; broader security and paired-release gates remain open.
