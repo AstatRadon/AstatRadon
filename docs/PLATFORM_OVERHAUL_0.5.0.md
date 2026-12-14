@@ -2552,3 +2552,8 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - GitHub Quality run #449 passed both Windows Release/regression and PostgreSQL authorization integration jobs. VPS services remain active; API health is ready, Workspace assets return 200, and anonymous direct-dialog access returns 401.
 - Removed rollout-specific staging files and helper scripts and dropped the isolated migration clone after checking it had no active sessions. The active release, rollback release, production database, and verified backup remain intact.
 - This confirms only the direct-messages rollout; all six broader overhaul checklist items and final acceptance remain open.
+
+## Trusted-device PostgreSQL integration coverage · 2026-12-14
+
+- Extended the isolated closed-channel integration harness with end-to-end Device Trust cases: mismatched installation ID denial, a valid P-256 challenge/login, one-use challenge rejection, trust-token rotation, old-token replay revocation, and removal of the device session. Fixtures use only the disposable integration database and are removed with the fixture account.
+- Local PowerShell parsing and a P-256 signature round-trip passed. This machine has no loopback PostgreSQL client or Docker, so live API/database execution is delegated to the isolated GitHub integration job; no production call or deployment was made.

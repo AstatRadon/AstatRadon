@@ -22,6 +22,7 @@ $outsiderName = "closedoutsider_$suffix"
 $ownerToken = $null; $memberToken = $null; $outsiderToken = $null
 $ownerPublicId = 0L; $memberPublicId = 0L; $outsiderPublicId = 0L
 $apiProcess = $null
+$deviceKey = $null
 $apiLog = Join-Path ([IO.Path]::GetTempPath()) "astat-closed-channels-$suffix.log"
 $apiError = Join-Path ([IO.Path]::GetTempPath()) "astat-closed-channels-$suffix.err.log"
 
@@ -115,6 +116,43 @@ try {
     Assert-Status (Invoke-Api $memberToken 'POST' "community/dialogs/$dialogId/messages" @{ body = 'unblocked probe' }) 201 'Direct messaging resumes after unblock'
     Write-Output 'PASS direct-message participant access, idempotency, privacy, bounds, and reciprocal blocking'
 
+    # Exercise trusted-device authentication end to end using only the ephemeral
+    # integration database. The fixture key is generated in-process and never
+    # leaves this test except for its public SPKI value.
+    $deviceId = [Guid]::NewGuid().ToString()
+    $deviceToken = New-TestToken
+    $installationId = [Guid]::NewGuid().ToString('N')
+    $deviceKey = [Security.Cryptography.ECDsa]::Create()
+    $deviceKey.GenerateKey([Security.Cryptography.ECCurve]::CreateFromValue('1.2.840.10045.3.1.7'))
+    $publicKey = [Convert]::ToHexString($deviceKey.ExportSubjectPublicKeyInfo())
+    $deviceTokenHash = Get-TokenDigest $deviceToken
+    $installationHash = Get-TokenDigest $installationId
+    Invoke-Sql "INSERT INTO astatradon.trusted_devices(id,account,name,os,app_version,public_key,expires_at,trust_token_hash,installation_id_hash,strict_ip) VALUES('$deviceId','$memberId','integration device','Windows','test',decode('$publicKey','hex'),now()+interval '90 days',decode('$deviceTokenHash','hex'),decode('$installationHash','hex'),false)" | Out-Null
+
+    $changedInstallation = [Guid]::NewGuid().ToString('N')
+    $changedContext = Invoke-Api '' 'POST' 'auth/device/challenge' @{ deviceId = $deviceId; trustToken = $deviceToken; installationId = $changedInstallation }
+    Assert-Status $changedContext 401 'Trusted-device login rejects changed installation identifier'
+
+    $deviceChallengeResponse = Invoke-Api '' 'POST' 'auth/device/challenge' @{ deviceId = $deviceId; trustToken = $deviceToken; installationId = $installationId }
+    Assert-Status $deviceChallengeResponse 200 'Trusted-device challenge issued'
+    $deviceChallenge = $deviceChallengeResponse.Content | ConvertFrom-Json
+    $challengeIdText = [Guid]::Parse([string]$deviceChallenge.challengeId).ToString('N')
+    $signedPayload = [Text.Encoding]::UTF8.GetBytes("${challengeIdText}:$($deviceChallenge.challenge)")
+    $deviceSignature = [Convert]::ToBase64String($deviceKey.SignData($signedPayload,[Security.Cryptography.HashAlgorithmName]::SHA256))
+    $deviceLogin = Invoke-Api '' 'POST' 'auth/device/login' @{ challengeId = $deviceChallenge.challengeId; deviceId = $deviceId; trustToken = $deviceToken; signature = $deviceSignature; installationId = $installationId }
+    Assert-Status $deviceLogin 200 'Trusted-device P-256 login succeeds'
+    $deviceSession = $deviceLogin.Content | ConvertFrom-Json
+    if ([string]::IsNullOrWhiteSpace($deviceSession.accessToken) -or [string]::IsNullOrWhiteSpace($deviceSession.refreshToken) -or $deviceSession.trustToken -eq $deviceToken) { throw 'Trusted-device login did not issue a session and rotate its trust token.' }
+
+    $reusedChallenge = Invoke-Api '' 'POST' 'auth/device/login' @{ challengeId = $deviceChallenge.challengeId; deviceId = $deviceId; trustToken = $deviceSession.trustToken; signature = $deviceSignature; installationId = $installationId }
+    Assert-Status $reusedChallenge 401 'Consumed trusted-device challenge cannot be replayed'
+    $replayedToken = Invoke-Api '' 'POST' 'auth/device/challenge' @{ deviceId = $deviceId; trustToken = $deviceToken; installationId = $installationId }
+    Assert-Status $replayedToken 401 'Reused previous trusted-device token rejected'
+    $deviceState = Invoke-Sql "SELECT (revoked_at IS NOT NULL)::text || ':' || (trust_token_hash IS NULL)::text || ':' || (SELECT count(*) FROM astatradon.sessions WHERE device_hash=decode('$(Get-TokenDigest $deviceId.Replace('-','').ToLowerInvariant())','hex')) FROM astatradon.trusted_devices WHERE id='$deviceId'"
+    if ($deviceState -ne 'true:true:0') { throw 'Replaying a rotated trusted-device token did not revoke the device and remove its session.' }
+    Write-Output 'PASS trusted-device challenge use, installation binding, token rotation, replay detection, revocation, and session invalidation'
+    $deviceKey.Dispose(); $deviceKey = $null
+
     $memberChannels = Invoke-Api $memberToken 'GET' 'community/channels'
     Assert-Status $memberChannels 200 'Member channel catalog before closure'
     if (-not (@(($memberChannels.Content | ConvertFrom-Json) | Where-Object slug -eq 'general'))) { throw 'Open General channel was not discoverable.' }
@@ -159,6 +197,7 @@ try {
     Write-Output 'PASS revoked membership blocks discovery, history, sends, edits, deletes, reactions, and reports'
 }
 finally {
+    if ($null -ne $deviceKey) { $deviceKey.Dispose() }
     if ($null -ne $script:http) { $script:http.Dispose(); $handler.Dispose() }
     if ($null -ne $apiProcess -and -not $apiProcess.HasExited) { $apiProcess.Kill(); $apiProcess.WaitForExit() }
     try {
