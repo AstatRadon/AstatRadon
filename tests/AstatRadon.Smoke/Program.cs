@@ -1446,8 +1446,9 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
 Check(mainWindowSource.Contains("private void OverviewCard(string title, string description)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("private static void ArrangeOverviewCards(Grid grid, double width)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("OverviewCardLayoutPolicy.GetColumnCount(width)", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Grid.SetRow(card, index / columns);", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Grid.SetColumn(card, index % columns);", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("OverviewCardLayoutPolicy.GetGridPosition(index, columns)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Grid.SetRow(card, row);", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Grid.SetColumn(card, column);", StringComparison.Ordinal) &&
       mainWindowSource.Contains("overviewCardsGrid.SizeChanged", StringComparison.Ordinal) &&
       mainWindowSource.Contains("OverviewCard(\"Последние новости\"", StringComparison.Ordinal),
     "Dashboard widgets use a responsive 1/2/3-column layout and recalculate after window resizing");
@@ -1461,6 +1462,11 @@ Check(OverviewCardLayoutPolicy.GetColumnCount(0) == 1 &&
       OverviewCardLayoutPolicy.GetColumnCount(1119.99) == 2 &&
       OverviewCardLayoutPolicy.GetColumnCount(1120) == 3,
     "Dashboard column policy switches at the exact 640 and 1120 DIP breakpoints");
+Check(OverviewCardLayoutPolicy.GetGridPosition(0, 1) == (0, 0) &&
+      OverviewCardLayoutPolicy.GetGridPosition(8, 1) == (8, 0) &&
+      OverviewCardLayoutPolicy.GetGridPosition(5, 2) == (2, 1) &&
+      OverviewCardLayoutPolicy.GetGridPosition(8, 3) == (2, 2),
+    "Dashboard card indexes map to the expected grid row and column in one-, two-, and three-column layouts");
 Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Интеллектуальная платформа AstatRadon", StringComparison.Ordinal) &&
       mainWindowSource.Contains("LocalizeCardTitle(title)", StringComparison.Ordinal) &&

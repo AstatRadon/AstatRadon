@@ -5302,8 +5302,9 @@ try {
         for (var index = 0; index < cards; index++)
         {
             var card = (FrameworkElement)grid.Children[index];
-            Grid.SetRow(card, index / columns);
-            Grid.SetColumn(card, index % columns);
+            var (row, column) = OverviewCardLayoutPolicy.GetGridPosition(index, columns);
+            Grid.SetRow(card, row);
+            Grid.SetColumn(card, column);
         }
     }
 

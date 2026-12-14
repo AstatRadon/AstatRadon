@@ -13,4 +13,14 @@ public static class OverviewCardLayoutPolicy
 
         return width >= ThreeColumnBreakpoint ? 3 : width >= TwoColumnBreakpoint ? 2 : 1;
     }
+
+    public static (int Row, int Column) GetGridPosition(int index, int columnCount)
+    {
+        if (index < 0)
+            throw new ArgumentOutOfRangeException(nameof(index));
+        if (columnCount < 1)
+            throw new ArgumentOutOfRangeException(nameof(columnCount));
+
+        return (index / columnCount, index % columnCount);
+    }
 }
