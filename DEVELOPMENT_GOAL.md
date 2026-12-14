@@ -1295,3 +1295,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - The Website Evidence Vault's PBKDF2 input bytes, decrypted/encrypted plaintext buffers, temporary metadata, and the password field are now cleared after use, including failed decrypts and size mismatches. The dialog prevents accidental closure while an operation is running. Added tests for buffer wiping, input-size integrity, UI cleanup, and exact API-served asset parity.
 - API Release build passed with zero warnings/errors; all 46 Website regressions passed locally. Website/API mirrors are synchronized. GitHub CI and live static-site publication with a verified backup and rollback target are pending. The change does not alter account data, API behavior, or release metadata.
+
+## Desktop settings localization and QA release candidate · 2026-12-14
+
+- Localized the URLhaus and ThreatFox API key field names in Russian and added Smoke coverage. Smoke passed; the isolated Desktop Release build completed with zero warnings and errors.
+- Created the QA-only portable archive `artifacts/AstatRadon-0.5.0-settings-localization-qa-20261214-win-x64.zip` (149,586,610 bytes; SHA-256 `A5CC1F8E4BE3C2D400BFC599FF9F012871695DBADF97F58685F3AA017F1BAF1C`).
+- GitHub Quality run #601 (`49319666662`) passed the Windows Release/regression and PostgreSQL community authorization integration jobs.
+- The Website release-candidate builder refused to create a public candidate because Terms and Privacy pages are not approved. Production Website/API remain unchanged, and the QA archive is not the published download. Legal approval, release acceptance, hardware-specific TPM, independent MFA key recovery, and Narrator speech remain open.

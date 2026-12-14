@@ -2971,3 +2971,11 @@ The read-only public-site preflight now continues through every route and aggreg
 - Localized the URLhaus and ThreatFox API-key field headers as «ключ API» so the Windows screen-reader names match the Russian interface. Added a Desktop Smoke regression for both names.
 - Desktop Smoke passed with the new regression. Release build passed with 0 warnings and 0 errors using an isolated output directory because the open QA executable locks the normal output. GitHub Quality run #600 (`49318340560`) passed both Windows release/regression and PostgreSQL community authorization jobs for the preceding QA documentation commit; CI for this change is pending.
 - Desktop-only change; no website asset, production service, or user data changed. Full 0.5.0 acceptance remains open.
+
+## Settings credential labels · 2026-12-14
+
+- Localized the URLhaus and ThreatFox API key field headers in Russian and added a Desktop Smoke regression for both labels. Smoke passed, and the isolated Desktop Release build completed with zero warnings and errors.
+- Built `artifacts/AstatRadon-0.5.0-settings-localization-qa-20261214-win-x64.zip` (149,586,610 bytes; SHA-256 `A5CC1F8E4BE3C2D400BFC599FF9F012871695DBADF97F58685F3AA017F1BAF1C`).
+- GitHub Quality run #601 (`49319666662`) passed Windows Release/regression checks, NuGet advisory scan, ServerChecks, Desktop Smoke, public legal release guard, Website/Control Center regressions, and PostgreSQL community authorization integration.
+- Building the paired public Website candidate was stopped by its required approved-copy guard: `/terms/` and `/privacy/` source pages remain explicitly unapproved drafts. The production Website and API were not changed. The new archive is therefore a local QA artifact and is not the public download.
+- A visual resize attempt in the open guest Settings window did not change its bounds; it does not add evidence for the 24-inch-display or multi-DPI acceptance gate. No login, credential entry, server mutation, or data change occurred.
