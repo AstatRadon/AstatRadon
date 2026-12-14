@@ -1781,6 +1781,10 @@ Desktop now refuses HTTPS download URLs containing embedded credentials and labe
 
 Desktop Releases channel labels now use Russian display names in the introductory card while retaining the Stable/Beta/Alpha values for API and persisted settings. The added localization guard passed in the full Desktop Smoke suite (exit 0).
 
+### Official contact link transparency · 2026-12-14
+
+Homepage contact links now reject invalid, non-HTTPS, credential-bearing, overlong, or raw-whitespace URLs. GitHub links must use `github.com` and identify a repository. Accepted external links display their canonical hostname. All 42 Website/Control Center regression scripts passed; GitHub Quality CI #483 passed; static Website publication and live preflight succeeded with a root-only backup and rollback target. No API, database, account, release-catalog, or Desktop-package state changed.
+
 Published the Intelligence IOC destination disclosure update (2026-12-14). Provider references now use the shared bounded HTTPS validator and visibly show the destination host; all 48 Website/Control Center regressions and the 20-route live preflight passed. Backup, rollback, and asset hashes are in docs/SITE_DEPLOYMENT.md.
 
 Published Forum Markdown link hardening (2026-12-14). Unsafe or credential-bearing URLs remain inert; valid HTTPS links show their canonical host. All 49 web regressions and the live preflight passed. Backup, rollback, and hashes are recorded in docs/SITE_DEPLOYMENT.md.

@@ -2618,3 +2618,7 @@ IOC reference links use the shared HTTPS validator and display the destination h
 ### Forum Markdown link validation · 2026-12-14
 
 Forum links are bounded, credential-free HTTPS URLs; rejected links remain inert, and accepted links display their canonical hostname. All 49 Website/Control Center regressions and the 20-route live preflight passed. Backup and rollback details are in docs/SITE_DEPLOYMENT.md. This does not close the paired 0.5.0 release gates.
+
+### Official contact destination disclosure · 2026-12-14
+
+The homepage validates official Website/GitHub contact URLs against HTTPS, bounds, whitespace, and credential checks; GitHub links must identify a repository on `github.com`. External links show their canonical destination hostname. All 42 Website regressions and GitHub Quality CI #483 passed. The static site was published with a verified root-only backup and rollback pointer; all 17 public preflight routes, health/security checks, and package-catalog parity passed. API, PostgreSQL, account records, Nginx configuration, release metadata, and the Desktop package were untouched. Broader security and paired-release acceptance remain open.
