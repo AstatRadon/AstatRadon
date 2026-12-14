@@ -16,6 +16,8 @@ function collectTextFiles(relativeDirectory) {
 }
 
 collectTextFiles('sites/astatradon/src');
+collectTextFiles('sites/astatradon/dist');
+collectTextFiles('website');
 collectTextFiles('src/AstatRadon.Desktop');
 collectTextFiles('src/AstatRadon.Startup');
 
@@ -30,4 +32,4 @@ for (const relativePath of publicTextFiles) {
   assert.doesNotMatch(contents, developmentDisclosure, `${relativePath} must not expose internal development or recovery history`);
 }
 
-console.log(`PASS ${publicTextFiles.length} public text sources across Website and Desktop exclude internal development and recovery disclosures`);
+console.log(`PASS ${publicTextFiles.length} public text sources across Website source, deployment snapshot, release materials, and Desktop exclude internal development and recovery disclosures`);
