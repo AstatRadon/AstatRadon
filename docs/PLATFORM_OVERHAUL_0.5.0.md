@@ -3004,3 +3004,10 @@ The read-only public-site preflight now continues through every route and aggreg
 - Built QA-only portable archive `artifacts/AstatRadon-0.5.0-validation-20261214r1-win-x64.zip` (149,586,829 bytes; SHA-256 `39F9255C29E6BB52F3AC2BC0F745DD7314EEE1431261C3C5BD3B4439BA871805`). Startup manifest and third-party notice checks passed; the archive contains no PDB files and is not published as the public download.
 - GitHub Quality run #610 passed both PostgreSQL authorization integration and Windows Release/regression jobs. Live read-only preflight confirmed all 17 nonlegal routes and both health checks ready, and Website/API release metadata match. `/terms/` and `/privacy/` still return 404 because local drafts are unapproved.
 - The public release remains gated on owner-approved Terms/Privacy copy, TPM runtime validation, independent MFA key recovery, Narrator speech, broader acceptance, and final owner approval. No production Website/API state changed.
+
+## Desktop Overview responsive card layout · 2026-12-14
+
+- Replaced the Overview's single-column dashboard cards with an adaptive grid: one column below 640 px, two columns at 640–1119 px, and three columns at 1120 px and above. The grid recalculates from the available content width when the window resizes; non-Overview cards keep their existing layout.
+- Added a Desktop Smoke regression for the grid thresholds, row/column assignment, resize handler, and widget wiring. Release Desktop build completed with 0 warnings and 0 errors; the full Desktop Smoke suite passed.
+- Visually checked the current-source guest Overview on the secondary 1904×1032 QA monitor. It displayed three readable columns; the YouTube display was left untouched. No sign-in or server-side mutation was performed.
+- This is a Desktop-only source change. No Website/API deployment, production service, or user data changed. Full 0.5.0 acceptance gates remain open.

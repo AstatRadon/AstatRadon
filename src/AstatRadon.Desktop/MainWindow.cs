@@ -159,6 +159,7 @@ public sealed class MainWindow : Window
     private long? activeDirectDialogId;
     private readonly RenderGeneration renderGeneration = new();
     private Border? overviewLoadingPlaceholder;
+    private Grid? overviewCardsGrid;
     private long? replyId;
     private string? requestedProfile;
     private DispatcherQueueTimer? refreshTimer;
@@ -478,6 +479,7 @@ public sealed class MainWindow : Window
         lastRenderedPage = page;
         lastRenderedGatewayScreen = gatewayScreen;
         body.Children.Clear();
+        overviewCardsGrid = null;
         App.RecordDiagnosticStage("page:body-cleared");
         overviewLoadingPlaceholder = null;
         if (gatewayScreen)
@@ -1157,6 +1159,7 @@ public sealed class MainWindow : Window
         }));
         actions.Children.Add(secondaryActions);
         body.Children.Add(actions);
+
         body.Children.Add(list);
 
         async Task Refresh()
@@ -1752,6 +1755,11 @@ public sealed class MainWindow : Window
         actions.Children.Add(Button("Настроить виджеты", () => _ = ConfigureOverviewWidgetsAsync(visibleWidgets)));
         body.Children.Add(actions);
 
+        overviewCardsGrid = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch };
+        overviewCardsGrid.SizeChanged += (_, args) => ArrangeOverviewCards(overviewCardsGrid, args.NewSize.Width);
+        body.Children.Add(overviewCardsGrid);
+        ArrangeOverviewCards(overviewCardsGrid, bodyScrollViewer?.ViewportWidth ?? 0);
+
         List<Note>? localNotes = null;
         if (visibleWidgets.Contains("local-investigations") || visibleWidgets.Contains("active-cases"))
         {
@@ -1763,11 +1771,11 @@ public sealed class MainWindow : Window
             if (!IsCurrentOverviewRender(generation)) return;
         }
         if (visibleWidgets.Contains("local-investigations"))
-            Card("Локальные расследования", localNotes is null ? "Локальное хранилище сейчас недоступно." : localNotes.Count == 0 ? "Кейсов и заметок пока нет." : $"Локальных записей: {localNotes.Count}. Их содержимое не синхронизируется с сервером.");
+            OverviewCard("Локальные расследования", localNotes is null ? "Локальное хранилище сейчас недоступно." : localNotes.Count == 0 ? "Кейсов и заметок пока нет." : $"Локальных записей: {localNotes.Count}. Их содержимое не синхронизируется с сервером.");
         if (visibleWidgets.Contains("active-cases"))
         {
             var activeCases = localNotes?.Where(note => note.Kind == "Case" && note.Status != "Closed").OrderByDescending(note => note.UpdatedAt).Take(3).ToArray();
-            Card("Активные расследования", activeCases is null ? "Локальное хранилище сейчас недоступно." : activeCases.Length == 0 ? "Активных кейсов пока нет." : string.Join("\n", activeCases.Select(note => $"{LocalNoteDisplayText.Title(note.Title)} · {LocalNoteDisplayText.Status(note.Status)}")));
+            OverviewCard("Активные расследования", activeCases is null ? "Локальное хранилище сейчас недоступно." : activeCases.Length == 0 ? "Активных кейсов пока нет." : string.Join("\n", activeCases.Select(note => $"{LocalNoteDisplayText.Title(note.Title)} · {LocalNoteDisplayText.Status(note.Status)}")));
         }
         if (visibleWidgets.Contains("recent-tools") || visibleWidgets.Contains("favorite-tools"))
         {
@@ -1781,22 +1789,22 @@ public sealed class MainWindow : Window
             catch { /* Preserve the rest of the Overview if local preferences cannot be read. */ }
             if (!IsCurrentOverviewRender(generation)) return;
             if (visibleWidgets.Contains("recent-tools"))
-                Card("Недавние инструменты", recentTools is null ? "Локальные настройки Arsenal сейчас недоступны." : recentTools.Count == 0 ? "История запусков пуста или отключена в настройках." : string.Join("\n", recentTools));
+                OverviewCard("Недавние инструменты", recentTools is null ? "Локальные настройки Arsenal сейчас недоступны." : recentTools.Count == 0 ? "История запусков пуста или отключена в настройках." : string.Join("\n", recentTools));
             if (visibleWidgets.Contains("favorite-tools"))
-                Card("Избранные инструменты", favoriteTools is null ? "Локальные настройки Arsenal сейчас недоступны." : favoriteTools.Count == 0 ? "Избранные инструменты пока не выбраны." : string.Join("\n", favoriteTools));
+                OverviewCard("Избранные инструменты", favoriteTools is null ? "Локальные настройки Arsenal сейчас недоступны." : favoriteTools.Count == 0 ? "Избранные инструменты пока не выбраны." : string.Join("\n", favoriteTools));
         }
 
         if (!vm.HasProfileAccount)
         {
-            if (visibleWidgets.Contains("account")) Card("Аккаунт", "Подключите аккаунт через Gateway для сообщества, прогресса и уведомлений.");
-            if (visibleWidgets.Contains("notifications")) Card("Уведомления о входах", "Войдите в аккаунт, чтобы просматривать уведомления безопасности.");
+            if (visibleWidgets.Contains("account")) OverviewCard("Аккаунт", "Подключите аккаунт через Gateway для сообщества, прогресса и уведомлений.");
+            if (visibleWidgets.Contains("notifications")) OverviewCard("Уведомления о входах", "Войдите в аккаунт, чтобы просматривать уведомления безопасности.");
             if (visibleWidgets.Contains("updates"))
             {
                 var updateSummary = await GetOverviewUpdateSummaryAsync();
                 if (!IsCurrentOverviewRender(generation)) return;
-                Card("Обновления", updateSummary);
+                OverviewCard("Обновления", updateSummary);
             }
-            if (visibleWidgets.Contains("api-status")) Card("Состояние API", status.Text);
+            if (visibleWidgets.Contains("api-status")) OverviewCard("Состояние API", status.Text);
             return;
         }
 
@@ -1808,10 +1816,10 @@ public sealed class MainWindow : Window
             if (!IsCurrentOverviewRender(generation)) return;
             if (visibleWidgets.Contains("rank"))
             {
-                Card("ASTAT Rank", $"{LocalizeRank(progress.Rank)} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
+                OverviewCard("ASTAT Rank", $"{LocalizeRank(progress.Rank)} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
             }
             var recentAwards = progress.Achievements.Take(3).ToArray();
-            if (visibleWidgets.Contains("achievements")) Card("Последние достижения", recentAwards.Length == 0 ? "Подтверждённых достижений пока нет." : string.Join("\n", recentAwards.Select(x => AchievementDisplayText.Title(x.Title))));
+            if (visibleWidgets.Contains("achievements")) OverviewCard("Последние достижения", recentAwards.Length == 0 ? "Подтверждённых достижений пока нет." : string.Join("\n", recentAwards.Select(x => AchievementDisplayText.Title(x.Title))));
         }
         catch (Exception ex)
         {
@@ -1821,7 +1829,7 @@ public sealed class MainWindow : Window
                 : ex.GetType().Name + "-" + ex.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture);
             App.RecordDiagnosticStage("overview:progress-failed-" + failureCode);
             if (visibleWidgets.Contains("rank") || visibleWidgets.Contains("achievements"))
-                Card("Прогресс аккаунта", ex is AccountApiException
+                OverviewCard("Прогресс аккаунта", ex is AccountApiException
                     ? "Сервер временно не предоставил данные прогресса. Обновите обзор позднее."
                     : "Не удалось обработать данные прогресса. Повторите загрузку обзора.");
         }
@@ -1830,16 +1838,16 @@ public sealed class MainWindow : Window
         {
             var news = (await api.GetNewsAsync()).Take(3).ToArray();
             if (!IsCurrentOverviewRender(generation)) return;
-            Card("Последние новости", news.Length == 0 ? "Опубликованных новостей пока нет." : string.Join("\n", news.Select(x => $"{x.Title} · {x.CreatedAt.ToLocalTime():d}")));
+            OverviewCard("Последние новости", news.Length == 0 ? "Опубликованных новостей пока нет." : string.Join("\n", news.Select(x => $"{x.Title} · {x.CreatedAt.ToLocalTime():d}")));
         }
-        catch { if (!IsCurrentOverviewRender(generation)) return; Card("Последние новости", "Новости временно недоступны."); }
+        catch { if (!IsCurrentOverviewRender(generation)) return; OverviewCard("Последние новости", "Новости временно недоступны."); }
         if (visibleWidgets.Contains("forum")) try
         {
             var topics = (await api.GetForumTopicsAsync()).Take(3).ToArray();
             if (!IsCurrentOverviewRender(generation)) return;
-            Card("Последние темы форума", topics.Length == 0 ? "Тем форума пока нет." : string.Join("\n", topics.Select(x => $"{x.Title} · {x.Replies} ответов")));
+            OverviewCard("Последние темы форума", topics.Length == 0 ? "Тем форума пока нет." : string.Join("\n", topics.Select(x => $"{x.Title} · {x.Replies} ответов")));
         }
-        catch { if (!IsCurrentOverviewRender(generation)) return; Card("Последние темы форума", "Форум временно недоступен."); }
+        catch { if (!IsCurrentOverviewRender(generation)) return; OverviewCard("Последние темы форума", "Форум временно недоступен."); }
         await RefreshLoginNotificationsAsync();
         if (!IsCurrentOverviewRender(generation)) return;
         if (visibleWidgets.Contains("notifications"))
@@ -1847,16 +1855,16 @@ public sealed class MainWindow : Window
             var summary = securityNotificationsEnabled
                 ? unreadLoginCount == 0 ? "Непросмотренных успешных входов нет." : $"Непросмотренных успешных входов: {unreadLoginCount}."
                 : "Автообновление отключено. Историю входов можно открыть вручную.";
-            Card("Уведомления о входах", summary);
+            OverviewCard("Уведомления о входах", summary);
             body.Children.Add(Button("Открыть историю входов", async () => await ShowLoginHistoryAsync()));
         }
         if (visibleWidgets.Contains("updates"))
         {
             var updateSummary = await GetOverviewUpdateSummaryAsync();
             if (!IsCurrentOverviewRender(generation)) return;
-            Card("Обновления", updateSummary);
+            OverviewCard("Обновления", updateSummary);
         }
-        if (visibleWidgets.Contains("api-status")) Card("Состояние API", status.Text);
+        if (visibleWidgets.Contains("api-status")) OverviewCard("Состояние API", status.Text);
         App.RecordDiagnosticStage("overview:load-complete");
     }
 
@@ -5265,21 +5273,57 @@ try {
         catch(Exception ex){status.Text="Загрузка вложения: "+Explain(ex);}
     }
 
-    private void Card(string title, string description)
+    private void OverviewCard(string title, string description)
+    {
+        var card = CreateCard(title, description, new Thickness(5));
+        if (overviewCardsGrid is null)
+        {
+            body.Children.Add(card);
+            return;
+        }
+
+        overviewCardsGrid.Children.Add(card);
+        ArrangeOverviewCards(overviewCardsGrid, overviewCardsGrid.ActualWidth);
+    }
+
+    private static void ArrangeOverviewCards(Grid grid, double width)
+    {
+        var columns = width >= 1120 ? 3 : width >= 640 ? 2 : 1;
+        grid.ColumnDefinitions.Clear();
+        grid.RowDefinitions.Clear();
+        for (var column = 0; column < columns; column++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var cards = grid.Children.Count;
+        var rows = (cards + columns - 1) / columns;
+        for (var row = 0; row < rows; row++)
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        for (var index = 0; index < cards; index++)
+        {
+            var card = (FrameworkElement)grid.Children[index];
+            Grid.SetRow(card, index / columns);
+            Grid.SetColumn(card, index % columns);
+        }
+    }
+
+    private void Card(string title, string description) => body.Children.Add(CreateCard(title, description, new Thickness(0, 5, 0, 8)));
+
+    private Border CreateCard(string title, string description, Thickness margin)
     {
         var content = new StackPanel { Spacing = 7 };
         content.Children.Add(new TextBlock { Text = LocalizeCardTitle(title), FontSize = 17, Foreground = Brush(UiTokens.Accent) });
         content.Children.Add(new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
-        body.Children.Add(new Border
+        return new Border
         {
             Background = Brush(UiTokens.Card),
             BorderBrush = Brush(UiTokens.CardBorder),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(9),
             Padding = new Thickness(16),
-            Margin = new Thickness(0, 5, 0, 8),
+            Margin = margin,
             Child = content
-        });
+        };
     }
     private static string LocalizeReleaseChannel(string channel) => channel switch
     {

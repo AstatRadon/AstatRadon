@@ -16,6 +16,7 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 - A fresh read-only public preflight on 2026-12-14 again confirmed the home page and 17 required non-legal routes, both health endpoints (`ready`), security headers, and exact API/catalog-to-download-manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). It exits with only the known `/terms/` and `/privacy/` HTTP 404s; no site/API content or release metadata was changed.
 - Recent work also verified the Windows Release build, Desktop Smoke, Website regressions, startup manifest, third-party notices, and dependency audit. These checks cover only their stated scope and do not establish full product acceptance.
 - Production Website and API were not changed by the latest QA/documentation update.
+- Improved Desktop Overview density: dashboard cards now reflow to one column below 640 px, two columns at 640–1119 px, and three columns at 1120 px or wider; the grid recalculates when the window changes size. The isolated Release build and Desktop Smoke passed, and the current guest Overview was visually checked on the secondary 1904×1032 QA monitor. No sign-in, production request with a mutation, Website/API deployment, or user-data change occurred. See the latest entry in `docs/PLATFORM_OVERHAUL_0.5.0.md`.
 
 ## Comprehensive API suite on current HEAD · 2026-12-14
 
