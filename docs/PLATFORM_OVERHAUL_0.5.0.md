@@ -1,8 +1,9 @@
 ## Secondary display regression check · 2026-12-14
 
 - On the isolated guest Desktop package, the Overview, local Investigations, Academy course list, and lesson view rendered at 1900×1042. Navigation and lesson opening worked; no lesson answer or progress was submitted.
+- Settings clearly gated synchronized features behind sign-in. The Updates page displayed Desktop 0.5.0 on the Stable channel and explained that downloads are checked against the HTTPS manifest while automatic installation stays disabled until package signing is available.
 - A sign-in attempt with the user-provided QA account was rejected with the Gateway message to check credentials and email confirmation. No verification email was requested, and no password or email-confirmation setting was changed. This does not replace the earlier successful sign-in check for the separate QA account documented below.
-- GitHub Actions Quality run #561 (`49268575150`) passed for the preceding QA checkpoint. This visual QA note changes documentation only; Website/API production assets and data were not changed. TPM hardware execution, independent production MFA-key recovery, spoken Narrator output, and final owner acceptance remain open gates.
+- GitHub Actions Quality runs #561 (`49268575150`) and #562 (`49269699812`) passed for the QA checkpoints. This visual QA note changes documentation only; Website/API production assets and data were not changed. TPM hardware execution, independent production MFA-key recovery, spoken Narrator output, and final owner acceptance remain open gates.
 
 ## Gateway initial keyboard focus · 2026-12-14
 
