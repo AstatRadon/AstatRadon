@@ -18,7 +18,7 @@ assert.equal(apiWorkspaceHtml, workspaceHtml, 'API-served Workspace HTML must ma
 assert.equal(apiWorkspace, workspace, 'API-served Workspace script must match the canonical Website source');
 
 assert.match(forumHtml, /<input id="search" maxlength="100" placeholder="Поиск по темам \(до 100 символов\)">/);
-assert.match(forumHtml, /forum\.js\?v=20261214-safe-link-host-r1/);
+assert.match(forumHtml, /forum\.js\?v=20261214-profile-preview-localization-r1/);
 assert.match(forum, /search\.length>100/);
 assert.match(community, /query\?\.Length>100/);
 assert.match(community, /q\.Trim\(\)\.Length is <2 or >100/);
