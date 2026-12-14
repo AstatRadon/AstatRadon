@@ -2674,4 +2674,5 @@ The Intelligence Map now validates entity/link counts and a 1 MB serialized-stor
 ## Workspace local preference resilience · 2026-12-14
 
 - Arsenal favorites and recent tools now read and write through a guarded helper with 16 KiB, item-count, and field-length bounds. Malformed or oversized saved values are preserved and reported on mutation; storage denial or quota errors do not prevent Workspace initialization.
-- Website/Control Center regressions pass locally, including API-mirror parity and malformed/oversized/unavailable/quota storage cases. CI and static publication preflight are pending.
+- Website/Control Center regressions pass locally, including API-mirror parity and malformed/oversized/unavailable/quota storage cases. GitHub Quality run #505 passed Windows Release/regression and PostgreSQL authorization integration. The static Workspace update is published; all 17 routes and health endpoints pass, live asset hashes match, the root-only backup and rollback target are verified, and API restart count remains 0. See `docs/SITE_DEPLOYMENT.md`.
+- The overall 0.5.0 release remains gated on hardware TPM verification, independent MFA key recovery, accessibility confirmation, and final owner acceptance.

@@ -778,3 +778,11 @@ API можно остановить командой `systemctl disable --now as
 - The live Intelligence HTML, `map.js`, and `map-storage.js` match the tested candidate: `148945500FB875AC6B88C623926C37A4E5D09190308B96671FB1DDFF5730CA1D`, `C757B58DE2C5C11B0A1F04188B423FADC957FD32540EF6A479296A94E1E0BB98`, and `9E2E38D668C6EDEBED414CE0CF3561593889EF99521AF297B83F09B68821EB28` respectively.
 - All 50 Website and Website-tool regressions passed locally. GitHub Quality CI #497 passed the PostgreSQL authorization integration and Windows Release, ServerChecks, Desktop Smoke, and Website/Control Center jobs. `nginx -t`, all 17 public route checks, ready health endpoints, response security headers, and API/Website package parity passed after publication.
 - API restart count remained 0. API, PostgreSQL, account data, Nginx configuration, release catalog, and Desktop package were unchanged. This static update does not close the overall 0.5.0 acceptance gates.
+
+## Workspace preference storage guard · 2026-12-14
+
+- Published static root `/srv/astatradon/releases/site-20261214-workspace-safe-preferences-r1/root`; `/srv/astatradon/current` resolves there. Rollback link `/srv/astatradon/current.rollback-workspace-safe-preferences-20261214r1` points to `/srv/astatradon/releases/site-20261214-safe-map-storage-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-workspace-safe-preferences-20261214r1` contains the previous Workspace HTML/JavaScript and active-root pointer. All three entries passed `sha256sum -c SHA256SUMS` after deployment.
+- Published SHA-256: Workspace HTML `7be675ac191871c3cb5ce09d6a28e2504210dbe155b21970951a32aaa114dfab`; `workspace.js` `4ee751685d982a617edb719c56792174d7b1945afb3375961b078e68d7d0b0ae`; `preferences.js` `5c42fd1d6f26022e6e330086de8bad39df597569621225cb60bef574728bce97`.
+- Post-deployment preflight passed all 17 public page routes, API and service health, release metadata parity, and direct live asset hash checks. Nginx, API, and PostgreSQL are active; API restart count is 0. `nginx -t` passed before the switch.
+- GitHub Quality run #505 (`49218219906`) passed the Windows Release/regression and PostgreSQL community authorization integration jobs. This static update did not change account data, PostgreSQL, API package, or Desktop release. The overall 0.5.0 acceptance gates remain open.

@@ -303,3 +303,4 @@ Found that oversized imported maps could be saved beyond the app's load-time bou
 
 - Favorites and recent-tool history now use a bounded parser/writer. Invalid and oversized values are left unchanged; storage access and quota exceptions fail without breaking Workspace page initialization. Favorite list count, recent history, labels, and serialized bytes are capped.
 - Targeted Website regressions pass locally and verify the API-served mirror. This protects only these two preference keys; other browser storage features have their own bounds and are reviewed separately.
+- GitHub Quality run #505 passed Windows Release/regression and PostgreSQL authorization integration. Static Workspace assets were deployed after backup and preflight; live hashes, all 17 routes, and ready health endpoints were verified. API restart count stayed 0. Deployment evidence is in `docs/SITE_DEPLOYMENT.md`.

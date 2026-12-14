@@ -1088,5 +1088,6 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 ## Workspace local preference resilience · 2026-12-14
 
 - Guarded Arsenal favorites and recent tools against malformed, oversized, unavailable, and quota-limited `localStorage`. Broken preference data stays untouched; the Workspace remains usable and shows a localized save error.
-- Added byte/item/field bounds, browser regressions for preserve-on-failure behavior, and exact parity checks for the API-served Workspace assets. All 43 Website/Control Center regression scripts passed locally; full CI is pending.
-- Production Website remains unchanged until CI and the required root-only recovery snapshot/preflight complete.
+- Added byte/item/field bounds, browser regressions for preserve-on-failure behavior, and exact parity checks for the API-served Workspace assets. All 43 Website/Control Center regression scripts passed locally. GitHub Quality run #505 passed Windows Release/regression and PostgreSQL community authorization integration.
+- Published static Website root `/srv/astatradon/releases/site-20261214-workspace-safe-preferences-r1/root`. All 17 public routes and ready health endpoints pass; live HTML, `workspace.js`, and `preferences.js` match tested SHA-256 hashes. The root-only backup manifest and rollback target are verified; Nginx/API/PostgreSQL are active and API restart count is 0.
+- This static Workspace improvement is complete. It does not complete or release 0.5.0; hardware TPM, independent MFA key recovery, accessibility, and final owner acceptance gates remain open.
