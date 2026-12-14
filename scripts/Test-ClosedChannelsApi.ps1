@@ -23,6 +23,7 @@ $outsiderName = "closedoutsider_$suffix"
 $mfaName = "closedmfa_$suffix"
 $ownerToken = $null; $memberToken = $null; $outsiderToken = $null
 $mfaToken = $null
+$mfaSessionFamilies = @()
 $ownerPublicId = 0L; $memberPublicId = 0L; $outsiderPublicId = 0L
 $mfaPublicId = 0L
 $apiProcess = $null
@@ -250,7 +251,20 @@ try {
     $mfaStatus = Invoke-Api $recoverySession.accessToken 'GET' 'account/mfa/status'
     Assert-Status $mfaStatus 200 'MFA status is available to the authenticated fixture'
     if (-not (($mfaStatus.Content | ConvertFrom-Json).enabled) -or ($mfaStatus.Content | ConvertFrom-Json).recoveryCodesRemaining -ne 9) { throw 'MFA state did not retain nine unused recovery codes after a one-time recovery login.' }
-    Write-Output 'PASS MFA password re-authentication, TOTP enrollment, second-factor login, replay rejection, and one-use recovery code'
+    $mfaSessionFamilies = @((Invoke-Sql "SELECT family FROM astatradon.sessions WHERE account='$mfaId'") | ForEach-Object {
+        $family = [Guid]::Empty
+        if (-not [Guid]::TryParse([string]$_, [ref]$family)) { throw 'MFA fixture returned an invalid session family.' }
+        $family.ToString()
+    })
+    Assert-Status (Invoke-Api $recoverySession.accessToken 'POST' 'account/mfa/disable' @{ password = 'Incorrect-Password!'; code = $recoveryCodes[1] }) 401 'MFA disable rejects an incorrect password'
+    Assert-Status (Invoke-Api $recoverySession.accessToken 'POST' 'account/mfa/disable' @{ password = $mfaPassword; code = $recoveryCodes[1] }) 204 'MFA disable requires password and consumes a recovery code'
+    Assert-Status (Invoke-Api $recoverySession.accessToken 'GET' 'account/mfa/status') 401 'MFA disable revokes every prior session'
+    $passwordOnlyLogin = Invoke-Api '' 'POST' 'auth/login' $mfaLoginRequest
+    Assert-Status $passwordOnlyLogin 200 'Password-only login works after MFA is disabled'
+    $disabledMfaStatus = Invoke-Api (($passwordOnlyLogin.Content | ConvertFrom-Json).accessToken) 'GET' 'account/mfa/status'
+    Assert-Status $disabledMfaStatus 200 'Disabled MFA status is available after reauthentication'
+    if (($disabledMfaStatus.Content | ConvertFrom-Json).enabled) { throw 'MFA remained enabled after the authenticated disable flow.' }
+    Write-Output 'PASS MFA password re-authentication, TOTP enrollment/login, replay rejection, recovery-code single-use, disable, and session revocation'
 
     $memberChannels = Invoke-Api $memberToken 'GET' 'community/channels'
     Assert-Status $memberChannels 200 'Member channel catalog before closure'
@@ -300,7 +314,8 @@ finally {
     if ($null -ne $script:http) { $script:http.Dispose(); $handler.Dispose() }
     if ($null -ne $apiProcess -and -not $apiProcess.HasExited) { $apiProcess.Kill(); $apiProcess.WaitForExit() }
     try {
-        Invoke-Sql "UPDATE astatradon.chat_channels SET is_closed=false WHERE slug='general'; DELETE FROM astatradon.admin_audit WHERE actor IN ('$ownerId','$memberId','$outsiderId','$mfaId') OR target IN ('$ownerId','$memberId','$outsiderId','$mfaId'); DELETE FROM astatradon.chat_reports WHERE reporter IN ('$ownerId','$memberId','$outsiderId','$mfaId') OR message IN (SELECT id FROM astatradon.chat_messages WHERE author IN ('$ownerId','$memberId','$outsiderId','$mfaId')); DELETE FROM astatradon.chat_messages WHERE author IN ('$ownerId','$memberId','$outsiderId','$mfaId'); DELETE FROM astatradon.chat_channel_members WHERE account IN ('$ownerId','$memberId','$outsiderId','$mfaId'); DELETE FROM astatradon.session_refresh_history WHERE family IN (SELECT family FROM astatradon.sessions WHERE account IN ('$ownerId','$memberId','$outsiderId','$mfaId')); DELETE FROM astatradon.accounts WHERE id IN ('$ownerId','$memberId','$outsiderId','$mfaId')" | Out-Null
+        $mfaFamilySql = if ($mfaSessionFamilies.Count -gt 0) { "family IN ('$($mfaSessionFamilies -join "','")') OR " } else { '' }
+        Invoke-Sql "UPDATE astatradon.chat_channels SET is_closed=false WHERE slug='general'; DELETE FROM astatradon.admin_audit WHERE actor IN ('$ownerId','$memberId','$outsiderId','$mfaId') OR target IN ('$ownerId','$memberId','$outsiderId','$mfaId'); DELETE FROM astatradon.chat_reports WHERE reporter IN ('$ownerId','$memberId','$outsiderId','$mfaId') OR message IN (SELECT id FROM astatradon.chat_messages WHERE author IN ('$ownerId','$memberId','$outsiderId','$mfaId')); DELETE FROM astatradon.chat_messages WHERE author IN ('$ownerId','$memberId','$outsiderId','$mfaId'); DELETE FROM astatradon.chat_channel_members WHERE account IN ('$ownerId','$memberId','$outsiderId','$mfaId'); DELETE FROM astatradon.session_refresh_history WHERE $mfaFamilySql family IN (SELECT family FROM astatradon.sessions WHERE account IN ('$ownerId','$memberId','$outsiderId','$mfaId')); DELETE FROM astatradon.accounts WHERE id IN ('$ownerId','$memberId','$outsiderId','$mfaId')" | Out-Null
     } catch { Write-Warning 'Fixture cleanup ran against an ephemeral CI database that will be discarded.' }
     Remove-Item Env:OwnerBootstrap__AccountId -ErrorAction SilentlyContinue
 }
