@@ -2718,3 +2718,8 @@ The read-only public-site preflight now continues through every route and aggreg
 - Added a separately localized, sign-in-gated Security page to the Account navigation and account menu. The page consolidates login history, trusted devices, active sessions, and security notification preferences using the existing authenticated API flows.
 - Security actions re-render their current page after a successful change. The general Settings page and its security categories remain available.
 - Desktop Smoke passed with the new route/navigation assertions; the Desktop Release build completed with zero warnings and errors, and `git diff --check` passed. Visual QA and GitHub CI remain pending. No Website/API production state or account data changed.
+
+## Gateway keyboard focus report mismatch · 2026-12-14
+
+- Rechecked the current isolated Desktop QA build with empty credentials. The initial focused-control report identifies Email. After pressing Tab, the visible focus outline moves to Password, but the UI Automation snapshot still reports Email; after another Tab, the outline moves to “Показать пароль”, while the snapshot continues to report Email. The visual tab order advances, and no credentials were entered or submitted.
+- This confirms a stale/mismatched focused-element report in the Windows UI Automation path for this screen. It does not establish whether Narrator's spoken output is also stale; spoken Narrator output remains unverified. No speculative focus-order code change was made.

@@ -1124,3 +1124,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Updated security actions to refresh the page they were launched from, so actions from the new Security destination do not unexpectedly return to general Settings. The existing Settings categories remain available.
 - Desktop Smoke passed with new assertions for the dedicated localized/authenticated route, account-menu link, grouped security content, and navigation contract. The Release build completed with 0 warnings and 0 errors. `git diff --check` passed.
 - This change affects Desktop only. No Website/API production state, account data, database, or running service was touched.
+
+## Gateway keyboard focus recheck · 2026-12-14
+
+- Rechecked the current isolated Desktop QA build with blank credentials. Pressing Tab moves the visible outline from Email to Password and then to “Показать пароль”; the UI Automation snapshot continues to report Email as focused after both transitions. No account data was entered or submitted.
+- Recorded the focus-report mismatch in `docs/PLATFORM_OVERHAUL_0.5.0.md`. The evidence is from the Windows UI Automation snapshot and does not prove what Narrator speaks. Narrator output remains unverified; no speculative focus workaround was made.
