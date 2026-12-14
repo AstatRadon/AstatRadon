@@ -3033,3 +3033,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - Academy browser progress now uses a bounded parser and validates the stored shape before reading it. Corrupt, oversized, or unavailable local storage enters a read-only fallback, shows a Russian status message, and never overwrites the original key automatically. Save failures disable subsequent writes in that session.
 - Added regression coverage for valid and empty progress, malformed/oversized entries, storage read failures, quota/write failures, and script load order. The focused test and JavaScript syntax checks pass; the full Website and Control Center regression set passed all 56 scripts.
 - No production data was changed during local verification. Public Website deployment and GitHub CI for this commit are pending.
+
+## Academy local-progress preservation deployment · 2026-12-14
+
+The Academy now validates local browser progress before using it. Corrupt, oversized, and inaccessible records are handled in a read-only fallback; the page displays a warning and does not overwrite the original data. The focused regression covers valid/empty values, malformed and oversized records, read errors, write/quota errors, and script load order.
+
+The static Website update changed only Academy HTML and the two Academy JavaScript files. The immutable deployment root, mode-700 backup, rollback target, three published SHA-256 values, route preflight, and CI run #647 are recorded in `docs/SITE_DEPLOYMENT.md`. All 56 Website/Control Center regression scripts and both CI jobs passed. The legal routes remain unavailable (HTTP 404), so the paired full 0.5.0 release remains gated.
