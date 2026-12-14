@@ -2728,7 +2728,7 @@ The read-only public-site preflight now continues through every route and aggreg
 
 - Read-only inspection of the live `/academy/ctf.json` confirmed the hard authentication-pattern exercise's always-visible hint stated its answer, `password-spray`.
 - Reworded the canonical Website challenge catalog and legacy API/static mirror to direct learners to compare unique-account and fingerprint counts without naming the classification. Added a regression assertion that the answer cannot appear in the hint and retained the five-tier, server-owned answer checks.
-- Verification: full Release solution build (0 warnings/errors), ServerChecks, Desktop Smoke, and all 54 Website/Control Center regression scripts passed. The live Website/API and current public catalog/package were not changed; the shared paired-release gate remains in force.
+- Verification: full Release solution build (0 warnings/errors), ServerChecks, Desktop Smoke, and all 54 Website/Control Center regression scripts passed. The correction was initially local; its subsequent static-only production publication is recorded below. API and database state were not changed.
 
 ## Current Desktop QA package mismatch · 2026-12-14
 
@@ -2740,3 +2740,10 @@ The read-only public-site preflight now continues through every route and aggreg
 - Built and launched the isolated `ctf-hint-qa-20261214` package. The visible current-source sidebar contains the dedicated “Рейтинг пользователей” and “Безопасность” destinations. The Academy's hard authentication-pattern hint directs learners to compare unique-account and fingerprint counts without giving away the classification.
 - The user-provided QA account authenticated successfully against the production Gateway. It displayed “Admins” / Administrator, matching the privileged QA identity recorded in the earlier multi-display verification. No administration page, account-setting action, or CTF answer was submitted; the session was signed out after the check. Member-level acceptance requires a separate least-privilege fixture.
 - GitHub Quality run #540 for `c6d34cf` completed successfully. UI QA used the isolated package and did not publish or modify production Website/API assets or account data. This verifies the listed visible flows, not complete Desktop acceptance; legal, hardware TPM, independent MFA key recovery, Narrator speech, wider cross-component review, and owner acceptance remain open.
+
+## Static Website CTF hint correction · 2026-12-14
+
+- Following successful Quality CI #540, published only `/academy/ctf.json` in an immutable static root. `/srv/astatradon/releases/site-20261214-ctf-hint-r1/root` is active; a recursive comparison confirmed its only content difference from the previous root is `academy/ctf.json`.
+- Root-only snapshot `/srv/astatradon/backups/site-ctf-hint-20261214r1` (mode 700) preserves the prior catalog and exact root target; both entries passed `sha256sum -c SHA256SUMS`. Rollback symlink `/srv/astatradon/current.rollback-ctf-hint-20261214r1` points to the previous immutable root `/srv/astatradon/releases/site-20261214-workspace-safe-preferences-r1/root`.
+- `nginx -t` passed before and after the atomic switch. The live catalog returned HTTP 200, `application/json`, exact SHA-256 `ABEEE92F3746114B296CD96EFECA54D901A39BEB90E64FC56CB63EE8837EF19B`, and the corrected answer-free hint. All 17 public route checks, ready health endpoints, response security headers, API/Website release catalog parity, and service checks passed. API restart count remained zero.
+- No API binary, PostgreSQL/account data, release metadata, Nginx configuration, or Desktop package changed. Public `/terms/` and `/privacy/` still return HTTP 404; this remains a blocker for the paired 0.5.0 release. The static fix does not close the overall acceptance gates.

@@ -1133,7 +1133,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 ## CTF hint quality follow-up · 2026-12-14
 
 - Live `/academy/ctf.json` confirmed the hard authentication-pattern challenge's visible hint disclosed `password-spray`, its expected answer. Reworded it to direct learners to compare unique account and fingerprint counts without naming the classification; kept the canonical Website catalog and legacy mirror identical.
-- Strengthened `test-ctf-five-tiers.cjs` to require evidence-focused wording and forbid the answer in the hint. The full Release solution build passed with 0 warnings/errors, ServerChecks and Desktop Smoke passed, and all 54 Website/Control Center scripts passed. This update is local/development-only; public site and API were not changed while the paired release gate remains open.
+- Strengthened `test-ctf-five-tiers.cjs` to require evidence-focused wording and forbid the answer in the hint. The full Release solution build passed with 0 warnings/errors, ServerChecks and Desktop Smoke passed, and all 54 Website/Control Center scripts passed. The source change was initially local; its subsequent static-only production publication is recorded below. API and database state were not changed.
 
 ## Current Desktop QA build mismatch · 2026-12-14
 
@@ -1145,3 +1145,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Built and launched the isolated `ctf-hint-qa-20261214` package. Visual and UI Automation review confirmed the current sidebar includes the dedicated “Рейтинг пользователей” and “Безопасность” pages, and the Academy challenge hint now asks learners to compare unique account and fingerprint counts without disclosing the classification.
 - Signed in with the user-provided QA account to verify the production Gateway flow; authentication succeeded. The app displayed “Admins” / Administrator, matching the privileged QA identity recorded in the earlier multi-display verification. I treated it as a privileged test account, did not open administration pages or submit challenge answers, and signed out. Member-level acceptance requires a separate least-privilege fixture.
 - The package reports Desktop version 0.5.0 and Beta 0.5.0 in the catalog. GitHub Quality run #540 for `c6d34cf` completed successfully. This was isolated UI QA only; no production Website/API assets, account settings, or data were changed. Paired 0.5.0 release gates remain open.
+
+## Static Website CTF hint correction · 2026-12-14
+
+- Published the corrected `/academy/ctf.json` as a static-only site root after CI #540 passed. The immutable new root differs from its predecessor only at that file. Root-only backup `/srv/astatradon/backups/site-ctf-hint-20261214r1` and its SHA-256 manifest verify; rollback points to `/srv/astatradon/releases/site-20261214-workspace-safe-preferences-r1/root`.
+- The live catalog returns HTTP 200 and exactly matches source SHA-256 `ABEEE92F3746114B296CD96EFECA54D901A39BEB90E64FC56CB63EE8837EF19B`; the answer is no longer present in the hint. All 17 public route checks, API health, service health, release-catalog parity, and `nginx -t` passed. API restart count remained 0; API, PostgreSQL, account data, Nginx configuration, release catalog, and Desktop package were unchanged.
+- `/terms/` and `/privacy/` still return 404, so the complete paired 0.5.0 release remains gated. The static CTF correction does not close that gate.
