@@ -1395,3 +1395,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - The complete Desktop Smoke suite passed, including dashboard achievement display mapping, Gateway, guest authorization, session cleanup, DPI/work-area clamping, and accessibility declarations. The current-source package opened to Gateway, confirmed the HTTPS platform connection, and displayed the Russian Arsenal catalog in guest mode on the QA display.
 - An earlier Overview screenshot showed English achievement titles, but its source executable predates the achievement localization commit. That observation is not evidence of a current-source defect. Dashboard runtime rendering remains unverified because the available test account resolves to an Administrator role; no administration page or operation was accessed, and the session was signed out.
 - This is a local QA package only. The public Website/API release remains gated; no production Website/API, account, database, or release catalog was changed.
+
+## Support category localization · 2026-12-14
+
+- Localized the six canonical support ticket categories in Desktop ticket cards while preserving the English API keys; added reverse mapping for localized values.
+- Extended Desktop Smoke assertions for the mapping and UI wiring. The full Desktop Smoke suite passed, and `git diff --check` reported no whitespace errors.
+- This Desktop-only change does not alter Website/API behavior or production data. The separate Website/API release gates remain open.

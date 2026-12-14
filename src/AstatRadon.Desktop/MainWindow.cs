@@ -5169,7 +5169,7 @@ try {
                 var card = new StackPanel { Background = Brush(UiTokens.Surface), Padding = new Thickness(14), Spacing = 6, Margin = new Thickness(0, 5, 0, 5) };
                 card.Children.Add(new TextBlock { Text = $"#{ticket.Id}  •  {CommunityDisplayText.TicketStatus(ticket.Status)}  •  {CommunityDisplayText.TicketPriority(ticket.Priority)}", Foreground = Brush(UiTokens.AccentBright) });
                 card.Children.Add(new TextBlock { Text = ticket.Subject, FontSize = 18, Foreground = Brush(UiTokens.TextHigh) });
-                card.Children.Add(new TextBlock { Text = $"{ticket.Category} · обновлено {ticket.UpdatedAt.ToLocalTime():g} · сообщений {ticket.Messages}", Foreground = Brush(UiTokens.TextMuted) });
+                card.Children.Add(new TextBlock { Text = $"{CommunityDisplayText.TicketCategory(ticket.Category)} · обновлено {ticket.UpdatedAt.ToLocalTime():g} · сообщений {ticket.Messages}", Foreground = Brush(UiTokens.TextMuted) });
                 if(vm.CanManageSupport)card.Children.Add(new TextBlock{Text=ticket.Assignee is null?"Ответственный: не назначен":"Ответственный: "+ticket.Assignee,Foreground=Brush(UiTokens.TextMuted)});
                 card.Children.Add(Button("Открыть переписку", async () => await OpenSupportTicketAsync(ticket)));
                 body.Children.Add(card);

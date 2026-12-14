@@ -29,6 +29,12 @@ public static class CommunityDisplayText
         ["Resolved"] = "Решено", ["Closed"] = "Закрыто"
     };
 
+    private static readonly IReadOnlyDictionary<string, string> TicketCategories = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Technical"] = "Техническая проблема", ["Account"] = "Аккаунт", ["Security"] = "Безопасность",
+        ["Suggestion"] = "Предложение", ["Report"] = "Жалоба", ["Appeal"] = "Обжалование блокировки"
+    };
+
     private static readonly IReadOnlyDictionary<string, string> TicketPriorities = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Low"] = "Низкий", ["Normal"] = "Обычный", ["High"] = "Высокий", ["Urgent"] = "Срочный"
@@ -42,12 +48,14 @@ public static class CommunityDisplayText
     public static string NewsCategory(string value) => Translate(NewsCategories, value);
     public static string ForumCategory(string value) => Translate(ForumCategories, value);
     public static string TicketStatus(string value) => Translate(TicketStatuses, value);
+    public static string TicketCategory(string value) => Translate(TicketCategories, value);
     public static string TicketPriority(string value) => Translate(TicketPriorities, value);
     public static string Severity(string value) => Translate(Severities, value);
 
     public static string NewsCategoryValue(string displayValue) => Reverse(NewsCategories, displayValue);
     public static string ForumCategoryValue(string displayValue) => Reverse(ForumCategories, displayValue);
     public static string TicketStatusValue(string displayValue) => Reverse(TicketStatuses, displayValue);
+    public static string TicketCategoryValue(string displayValue) => Reverse(TicketCategories, displayValue);
     public static string TicketPriorityValue(string displayValue) => Reverse(TicketPriorities, displayValue);
 
     private static string Translate(IReadOnlyDictionary<string, string> values, string value) =>

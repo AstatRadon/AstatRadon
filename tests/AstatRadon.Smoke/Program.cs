@@ -943,12 +943,16 @@ Check(CommunityDisplayText.NewsCategory("Security Advisory") == "Предупр�
       CommunityDisplayText.ForumCategoryValue("Красная команда") == "Red Team" &&
       CommunityDisplayText.TicketStatus("Waiting for User") == "Ожидает ответа" &&
       CommunityDisplayText.TicketStatusValue("Решено") == "Resolved" &&
+      CommunityDisplayText.TicketCategory("Technical") == "Техническая проблема" &&
+      CommunityDisplayText.TicketCategory("Appeal") == "Обжалование блокировки" &&
+      CommunityDisplayText.TicketCategoryValue("Безопасность") == "Security" &&
       CommunityDisplayText.TicketPriority("Urgent") == "Срочный" &&
       CommunityDisplayText.Severity("Critical") == "Критический" &&
       CommunityDisplayText.NewsCategory("future-category") == "future-category" &&
       mainWindowSource.Contains("CommunityDisplayText.NewsCategory(n.Category)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("CommunityDisplayText.ForumCategory(topic.Category)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("CommunityDisplayText.TicketStatus(ticket.Status)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.TicketCategory(ticket.Category)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("CommunityDisplayText.TicketPriority(ticket.Priority)", StringComparison.Ordinal),
     "Desktop Community filters and content use Russian labels while retaining backend category, status, and priority values");
 Check(mainWindowSource.Contains("Content = RoleCatalog.RussianName(value), Tag = value", StringComparison.Ordinal) &&
