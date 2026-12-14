@@ -1,3 +1,9 @@
+## Current-source Desktop candidate · 2026-12-14
+
+- Built the self-contained Windows x64 Desktop package from current source commit `eef4cae3f1c6853a65a39b975a743a140293bd4d`: `artifacts/AstatRadon-0.5.0-overhaul-refresh-20261214-r1-win-x64.zip` (149,588,889 bytes; SHA-256 `D2720EFC3A63B4477A19506D63B13A829B5C87F2B73B0E46803732F2EF7F54E1`).
+- The archive contains 818 entries, no PDB files, and a 543-row Desktop SHA-256 manifest; every manifest entry matched the archived file. The Release build and Desktop Smoke were also covered by passing GitHub Quality run #667 (`49408392387`).
+- This is a local Desktop candidate, not a matched release set. The Website candidate builder correctly refuses to package unapproved Terms and Privacy pages. No Website/API production assets, services, data, or release metadata changed.
+
 ## VPS capacity and public-site preflight recheck · 2026-12-14
 
 - Fingerprint-pinned SSH was read-only. Host RAM: 1,894,020 kB total, 1,169,936 kB available (~1.12 GiB), no swap; root filesystem free: 40,895,299,584 bytes. API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=188,555,264` bytes. Available RAM exceeds the documented 352 MiB API deployment/restart guard.
