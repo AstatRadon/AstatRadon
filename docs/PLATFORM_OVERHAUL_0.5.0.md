@@ -2787,3 +2787,10 @@ The read-only public-site preflight now continues through every route and aggreg
 - Visual verification on the secondary 1920×1080 display confirmed the local categories and backup controls are present while the four account-security categories are gated. No settings were changed, no backup was imported, and no server/account data was modified.
 - Isolated QA ZIP: 149,583,795 bytes; SHA-256 `92D71E94D37DB8C4C7E6DC5859AF56DA61DC9130A1AB453CBE789BA9C7B3CC77`. This QA package is not published as a release.
 - No Website source changed. Public release remains blocked on the approved Terms and Privacy pages described above; this Desktop-only update is being synchronized to GitHub without changing production Website/API assets.
+
+## Cross-component P0 review · local Evidence Vault and public disclosures · 2026-12-14
+
+- Re-read the canonical Website Evidence Vault implementation and UI. It derives AES-256-GCM keys with PBKDF2-SHA-256 (210,000 iterations), uses fresh random 128-bit salts and 96-bit IVs, authenticates the ciphertext, encrypts the original filename/type, caps source files at 20 MiB, and never uploads or persists the source file. Wrong passphrases and modified ciphertext fail closed; decrypted names strip path separators and control characters.
+- `node tests/Website/test-evidence-vault.cjs` passed, including round-trip bytes/metadata, filename privacy, wrong-passphrase rejection, tamper rejection, and minimum phrase length. Both Website and API-served Evidence Vault scripts pass Node syntax checks and their SHA-256 files match byte-for-byte.
+- `node tests/Website/test-public-development-disclosure.cjs` passed over 339 Website/Desktop public text sources and the public changelog. Search found only an intended user-facing local-map recovery export label; no developer-tool or source-reconstruction disclosure was found.
+- This closes only the reviewed local Evidence Vault and public-disclosure slice of the broader P0 review. No source, production Website/API, database, or user data was changed in this audit pass; the full cross-component review and 0.5.0 acceptance gates remain open.
