@@ -10,6 +10,16 @@ if ($BaseUri.Scheme -ne 'https') {
 }
 
 $origin = $BaseUri.GetLeftPart([UriPartial]::Authority).TrimEnd('/')
+$legalVersionSource = Get-Content -Raw (Join-Path $PSScriptRoot '..\src\AstatRadon.Core\Models\RegisterRequest.cs')
+$legalVersionPattern = 'public const string (Terms|Privacy) = "([^"]+)";'
+$legalVersions = @{}
+foreach ($match in [regex]::Matches($legalVersionSource, $legalVersionPattern)) {
+    $legalVersions[$match.Groups[1].Value] = $match.Groups[2].Value
+}
+if (-not $legalVersions.ContainsKey('Terms') -or -not $legalVersions.ContainsKey('Privacy')) {
+    throw 'Could not read the required Terms and Privacy versions from the registration contract.'
+}
+
 $routes = @(
     '/', '/tools/', '/intelligence/', '/forum/', '/academy/', '/profile/',
     '/achievements/', '/workspace/', '/roadmap/', '/releases/', '/status/',
@@ -23,6 +33,18 @@ foreach ($route in $routes) {
         throw "Public route $route returned HTTP $($response.StatusCode)."
     }
     Write-Output "PASS HTTP 200 $route"
+
+    if ($route -in @('/terms/', '/privacy/')) {
+        $documentName = if ($route -eq '/terms/') { 'Terms' } else { 'Privacy' }
+        $expectedVersion = [regex]::Escape([string]$legalVersions[$documentName])
+        if ($response.Content -notmatch "Версия\s+$expectedVersion(?:\s|<)") {
+            throw "Public legal route $route does not display the registration version '$($legalVersions[$documentName])'."
+        }
+        if ($response.Content -match '(?i)черновик|не\s+утвержд[её]н|не\s+действует') {
+            throw "Public legal route $route is still marked as a draft or non-operative."
+        }
+        Write-Output "PASS approved version $route ($($legalVersions[$documentName]))"
+    }
 
     if ($route -in @('/', '/control/', '/terms/', '/privacy/', '/health', '/api/health')) {
         if ([string]::IsNullOrWhiteSpace([string]$response.Headers['Strict-Transport-Security'])) {

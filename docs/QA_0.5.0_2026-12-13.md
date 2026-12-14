@@ -301,3 +301,10 @@ Built from source commit `58e7c225ea2c010d384aae2e71a3c1eb057ec173`. GitHub Qual
 - The existing read-only preflight passed its 17 configured URL checks (the older “19” count included the two additional `ready` status lines) and verified live API/Website release-catalog parity: 149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - A separate read-only probe found both `/terms/` and `/privacy/` return HTTP 404. These routes are linked by the new Desktop registration candidate, while the corresponding source pages are explicitly unapproved legal drafts. No draft was published.
 - Strengthened the preflight to require both legal routes and their security headers; it now fails closed at `/terms/` HTTP 404. `tests/Website/test-public-release-legal-route-gate.cjs` and `git diff --check` pass. Completing this release gate requires owner-approved legal text and publication of the paired pages; no account, release data, Website content, API service, or database changed in this pass.
+
+## Legal release-gate verification · 2026-12-14
+
+- Strengthened `scripts/Test-PublicSiteRelease.ps1` again: when routes exist, it reads the Terms/Privacy versions accepted by the registration API, requires those exact visible versions, rejects unapproved/non-operative wording, and checks security headers.
+- PowerShell parsing passed, the new release-gate regression passed, and all 54 Website/Control Center tool regression scripts passed locally. A fresh public preflight now intentionally stops at `/terms/` HTTP 404, correctly blocking release acceptance until owner-approved pages are available.
+- GitHub Quality run #514 passed both PostgreSQL authorization integration and Windows Release build, server security, Desktop Smoke, and Website/Control Center regressions for the initial fail-closed route guard. The stricter legal-version/content checks are in the next pushed checkpoint.
+- No production page, account, API, database, or release metadata changed.

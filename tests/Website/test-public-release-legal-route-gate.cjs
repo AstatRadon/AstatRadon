@@ -15,5 +15,11 @@ assert.match(source, /if\s*\(\[int\]\$response\.StatusCode\s*-ne\s*200\)/,
   'preflight must fail when a required route is unavailable');
 assert.match(source, /@\([^\r\n]*'\/terms\/'[^\r\n]*'\/privacy\/'[^\r\n]*\)/,
   'legal pages must be included in the security-header checks');
+assert.match(source, /legalVersionSource\s*=\s*Get-Content\s+-Raw/,
+  'preflight must read the versions accepted by the registration contract');
+assert.match(source, /approved version/,
+  'preflight must verify the published legal-document versions');
+assert.match(source, /не\\s\+утвержд\[её\]н\|не\\s\+действует/,
+  'preflight must reject unapproved or non-operative legal drafts');
 
 console.log('Public release legal-route gate checks passed.');
