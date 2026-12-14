@@ -3121,3 +3121,9 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - GitHub Actions Quality run #688 (`49419218792`, push) and run #689 (`49419225787`, pull request) both completed successfully for commit `56277e208bfc4695877009bcd098a0e7c801bc3a`.
 - This confirms the repository's configured automated checks for the current documentation-only acceptance-matrix update. It does not close the open hardware, legal, key-recovery, accessibility, or owner-acceptance gates in `docs/PLATFORM_OVERHAUL_ACCEPTANCE_0.5.0.md`.
 
+## Desktop test-account sign-in and sign-out · 2026-12-15
+
+- On the isolated current 0.5.0 QA package, the owner-designated test account authenticated against the configured official API. The application loaded its authenticated Overview, displayed the server-provided `Admins · Администратор` role, and showed the expected progression/news/forum widgets. No MFA challenge was configured for this test account.
+- Signed out through the account menu and confirmed Gateway returned with blank email and password fields. No profile, content, settings, or other account data was changed; the expected sign-in/sign-out session and audit events were generated. No credentials are recorded here.
+- This verifies one valid Desktop login/logout path only. Registration, recovery, MFA failure paths, broader role acceptance, and the legal release gate remain open.
+
