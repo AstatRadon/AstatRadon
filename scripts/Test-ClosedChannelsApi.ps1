@@ -34,7 +34,7 @@ $apiError = Join-Path ([IO.Path]::GetTempPath()) "astat-closed-channels-$suffix.
 function Invoke-Sql([string]$Sql) {
     $result = & $psql -X -q -w -h $env:PGHOST -p $env:PGPORT -U $env:PGUSER -d $env:PGDATABASE -v ON_ERROR_STOP=1 -At -c $Sql
     if ($LASTEXITCODE -ne 0) { throw 'Isolated PostgreSQL fixture operation failed.' }
-    return [string]$result
+    return $result
 }
 function New-TestToken {
     return [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_')
