@@ -3021,3 +3021,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - The QA display confirmed 3 columns at 1904×1032 and 2 columns after reducing the content width. Window-control input did not reliably reach the smaller width needed for visual one-column verification, so only the policy test establishes that breakpoint. Full resize/DPI acceptance remains open.
 - GitHub Quality run #643 (`49372861094`) passed for source commit `ace48fba7f6cf18a0d03d5a8080b82abe4d5ce44`, including Windows Release/security/Smoke/Website regression checks and Linux PostgreSQL authorization integration.
 - Desktop-only; Website/API, production services, and user data were not changed.
+
+## Overview layout invalid-width fallback · 2026-12-14
+
+- The tested Overview column policy now treats negative, `NaN`, and positive or negative infinite widths as invalid and chooses the compact one-column fallback. Valid breakpoint behavior at 640 and 1120 DIP is unchanged.
+- Desktop Smoke passed with the new invalid-width cases. The Desktop Release build completed in isolated output with 0 warnings and 0 errors.
+- The QA executable matching this source was not available on the secondary monitor for a one-column visual check. That visual acceptance remains open. This Desktop-only change does not alter Website source, production services, or user data; GitHub CI is pending.

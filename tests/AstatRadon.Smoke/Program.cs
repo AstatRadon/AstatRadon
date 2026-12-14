@@ -1452,6 +1452,10 @@ Check(mainWindowSource.Contains("private void OverviewCard(string title, string 
       mainWindowSource.Contains("OverviewCard(\"Последние новости\"", StringComparison.Ordinal),
     "Dashboard widgets use a responsive 1/2/3-column layout and recalculate after window resizing");
 Check(OverviewCardLayoutPolicy.GetColumnCount(0) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(-1) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(double.NaN) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(double.NegativeInfinity) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(double.PositiveInfinity) == 1 &&
       OverviewCardLayoutPolicy.GetColumnCount(639.99) == 1 &&
       OverviewCardLayoutPolicy.GetColumnCount(640) == 2 &&
       OverviewCardLayoutPolicy.GetColumnCount(1119.99) == 2 &&
