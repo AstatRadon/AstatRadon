@@ -1163,7 +1163,15 @@ Check(ShellLayoutPolicy.ShouldShowContextPane(1280, gatewayScreen: false) &&
       !ShellLayoutPolicy.ShouldShowContextPane(double.NaN, gatewayScreen: false) &&
       !ShellLayoutPolicy.ShouldShowContextPane(double.PositiveInfinity, gatewayScreen: false),
     "Desktop context pane layout follows the exact responsive breakpoint and safely handles gateway and non-finite widths");
+Check(ShellLayoutPolicy.MinimumWindowWidthDip == 760 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(1) == 760 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(1.5) == 1140 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(double.NaN) == 760 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(0) == 760,
+    "Desktop minimum window width is DPI-aware and handles invalid display scales safely");
 Check(mainWindowSource.Contains("ShellLayoutPolicy.ShouldShowContextPane(windowWidth, gatewayScreen)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ApplyMinimumWindowWidth()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("presenter.PreferredMinimumWidth = ShellLayoutPolicy.ResolveMinimumWidthPixels(scale)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ApplyResponsiveShellLayout(root.ActualWidth)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("root.SizeChanged += (_, args) => ApplyResponsiveShellLayout(args.NewSize.Width)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var gatewayScreen = !vm.HasProfileAccount && !guestMode;", StringComparison.Ordinal) &&
@@ -1176,6 +1184,7 @@ Check(mainWindowSource.Contains("AppWindow.Changed += (_, args)", StringComparis
       mainWindowSource.Contains("TimeSpan.FromMilliseconds(700)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ui:window-width-dip", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ui:window-height-dip", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (widthDip < ShellLayoutPolicy.MinimumWindowWidthDip || heightDip < 480) return;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RasterizationScale", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ui:remember-window-size", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AddWindowSizePreferenceAsync", StringComparison.Ordinal),

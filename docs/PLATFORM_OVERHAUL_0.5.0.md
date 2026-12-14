@@ -3092,3 +3092,9 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - On the isolated Guest QA app at 1904×1032, the «Анализ текста» card accepted the fixture `alpha beta alpha` and returned 16 code points, 3 words, and word frequencies `alpha: 2`, `beta: 1`. The card and result were exposed through UI Automation; its availability and description identify local processing.
 - The QA window was returned to Settings. The fixture was not saved or sent over the network, history was off, and no account, case, or other user data changed. This verifies one local Arsenal path only; the wider tool and role audit remains open.
 
+## Desktop minimum resize width · 2026-12-14
+
+- Set a 760-DIP minimum for the live Desktop shell through `OverlappedPresenter.PreferredMinimumWidth`, scaling the value for the active display and refreshing it on XAML scale changes and window moves. Saved sizes below that threshold are rejected and not persisted.
+- Added policy and wiring coverage; the full Desktop Smoke suite and isolated Release build passed. A current-source guest QA window stopped at roughly 956 physical pixels on the scaled display, and the Arsenal header stayed visible. The test copy was returned to full size and closed.
+- Desktop-only; no Website/API asset, service, account, database, or production setting was changed. Broader release acceptance remains open.
+

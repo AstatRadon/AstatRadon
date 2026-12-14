@@ -224,7 +224,7 @@ public sealed class MainWindow : Window
                 if (!double.IsFinite(scale) || scale <= 0) scale = 1d;
                 var widthDip = (int)Math.Round(AppWindow.Size.Width / scale);
                 var heightDip = (int)Math.Round(AppWindow.Size.Height / scale);
-                if (widthDip < 640 || heightDip < 480) return;
+                if (widthDip < ShellLayoutPolicy.MinimumWindowWidthDip || heightDip < 480) return;
                 var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
                 await localStore.SetSettingAsync("ui:window-width-dip", widthDip.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 await localStore.SetSettingAsync("ui:window-height-dip", heightDip.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -233,6 +233,8 @@ public sealed class MainWindow : Window
         };
         AppWindow.Changed += (_, args) =>
         {
+            if (args.DidPositionChange)
+                DispatcherQueue.TryEnqueue(ApplyMinimumWindowWidth);
             if (!windowSizeSettingsLoaded || !rememberWindowSize || !args.DidSizeChange || windowSizeSaveTimer is null) return;
             windowSizeSaveTimer.Stop();
             windowSizeSaveTimer.Start();
@@ -355,7 +357,15 @@ public sealed class MainWindow : Window
         Grid.SetColumn(context, 2); Grid.SetRow(context, 0); root.Children.Add(context);
         Grid.SetColumn(status, 1); Grid.SetRow(status, 1); root.Children.Add(status);
         Grid.SetColumn(toast, 1); Grid.SetRow(toast, 0); root.Children.Add(toast);
-        Content = root; RenderPage();
+        Content = root;
+        ApplyMinimumWindowWidth();
+        root.Loaded += (_, _) =>
+        {
+            ApplyMinimumWindowWidth();
+            if (root.XamlRoot is { } xamlRoot)
+                xamlRoot.Changed += (_, _) => ApplyMinimumWindowWidth();
+        };
+        RenderPage();
         toastTimer = DispatcherQueue.CreateTimer(); toastTimer.Interval = TimeSpan.FromSeconds(6);
         toastTimer.Tick += (_, _) => { toast.Visibility = Visibility.Collapsed; toastTimer.Stop(); };
         refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += (_, _) => _ = Run(async () => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); if (vm.HasProfileAccount && securityNotificationsEnabled) await RefreshLoginNotificationsAsync(); }); refreshTimer.Start();
@@ -376,7 +386,7 @@ public sealed class MainWindow : Window
                 var savedHeight = await localStore.GetSettingAsync("ui:window-height-dip");
                 if (int.TryParse(savedWidth, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var savedWidthDip) &&
                     int.TryParse(savedHeight, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var savedHeightDip) &&
-                    savedWidthDip >= 640 && savedHeightDip >= 480)
+                    savedWidthDip >= ShellLayoutPolicy.MinimumWindowWidthDip && savedHeightDip >= 480)
                 {
                     widthDip = savedWidthDip;
                     heightDip = savedHeightDip;
@@ -5427,6 +5437,13 @@ try {
         var showContext = ShellLayoutPolicy.ShouldShowContextPane(windowWidth, gatewayScreen);
         shellContextColumn.Width = new GridLength(showContext ? 236 : 0);
         shellContext.Visibility = showContext ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ApplyMinimumWindowWidth()
+    {
+        if (AppWindow.Presenter is not OverlappedPresenter presenter) return;
+        var scale = Content?.XamlRoot?.RasterizationScale ?? 1d;
+        presenter.PreferredMinimumWidth = ShellLayoutPolicy.ResolveMinimumWidthPixels(scale);
     }
 
     private static bool IsAdminNavigationItem(string item) => AdminNavigationPolicy.IsAdministrativeItem(item);
