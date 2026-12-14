@@ -131,7 +131,6 @@ Check(ToolPackageStore.IsPublicAddress(IPAddress.Parse("8.8.8.8")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("fe80::1")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("2001:db8::1")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("2002:7f00:1::1")) &&
-      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("5f00::1")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("3fff::1")),
     "Imported tool URL host checks allow public IPv4/IPv6 and reject local, reserved, and documentation ranges");
 

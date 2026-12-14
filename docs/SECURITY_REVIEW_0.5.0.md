@@ -1,11 +1,15 @@
 # Targeted security review · 0.5.0 local candidate
 
-## 2026-12-14 · IPv6 SRv6 range denied by Desktop tool downloader
+## 2026-12-14 · Redirects disabled for Desktop public-feed lookups
 
-- The imported tool package downloader's IPv6 global-unicast check did not exclude `5f00::/16`, an SRv6 SID range that IANA marks as not globally reachable. A crafted package URL could therefore pass the address-policy check for a destination that should not be considered public.
-- Updated the connection-time address filter to reject `5f00::/16` and added Desktop Smoke coverage for `5f00::1`.
-- Verification: `dotnet run --project tests/AstatRadon.Smoke -c Release` and `dotnet build AstatRadon.sln -c Release --no-restore` passed; build reported 0 warnings and 0 errors; `git diff --check` passed.
-- Registry basis: [IANA IPv6 Special-Purpose Address Registry](https://www.iana.org/assignments/iana-ipv6-special-registry/iana-ipv6-special-registry.xhtml), accessed 2026-12-14. This is a focused address-filter fix, not an exhaustive SSRF assessment. No production service, host, or user data was changed.
+- Desktop lookups for Certificate Transparency, CISA KEV, and NVD use fixed HTTPS provider URLs, but their default `HttpClientHandler` followed redirects. A provider response could therefore send the client to a different host. These read-only requests now disable automatic redirects and cookies, matching the existing redirect policy used by other provider clients.
+- Verification: full Release build and Desktop Smoke checks passed; this change does not add a provider integration test, so live redirect behavior remains unverified. No production service, host, or user data was changed.
+
+## 2026-12-14 · Correction to IPv6 SRv6 review note
+
+- The preceding review incorrectly described `5f00::/16` as an accepted destination. `ToolPackageStore.IsPublicAddress` already allows only `2000::/3` IPv6 destinations, so `5f00::/16` was rejected before the redundant condition was added. The reported SSRF gap was not present.
+- Removed the redundant condition and its non-regression test. No security defect or fix is claimed for this range. The previous commit remains in branch history; this correction supersedes its inaccurate description.
+- Evidence: the existing `/3` prefix check in `ToolPackageStore.IsPublicAddress` rejects `5f00::/16` independently. No production service, host, or user data was changed.
 
 ## 2026-12-13 · IANA IPv4 special-purpose RDAP filtering
 
