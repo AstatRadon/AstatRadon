@@ -1,3 +1,9 @@
+## VPS capacity and public-site preflight recheck · 2026-12-14
+
+- Fingerprint-pinned SSH was read-only. Host RAM: 1,894,020 kB total, 1,169,936 kB available (~1.12 GiB), no swap; root filesystem free: 40,895,299,584 bytes. API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=188,555,264` bytes. Available RAM exceeds the documented 352 MiB API deployment/restart guard.
+- The public preflight returned HTTP 200 for all 13 nonlegal page routes, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`. Both health endpoints are `ready`; the API catalog and Website download manifest match exactly at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- `/terms/` and `/privacy/` still return HTTP 404. Their source copy remains unapproved, so the complete paired 0.5.0 release remains gated. This recheck changed no production file, service, database, account, or release metadata.
+
 ## Public-site preflight blocked by unpublished legal pages · 2026-12-14
 
 - The read-only `scripts/Test-PublicSiteRelease.ps1` run returned HTTP 200 for `/`, `/tools/`, `/intelligence/`, `/forum/`, `/academy/`, `/profile/`, `/achievements/`, `/workspace/`, `/roadmap/`, `/releases/`, `/status/`, `/support/`, and `/control/`. It stopped at `/terms/`, which returned HTTP 404; later checks in that script were not reached in this run.
