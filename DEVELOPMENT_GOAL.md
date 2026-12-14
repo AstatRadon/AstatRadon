@@ -50,6 +50,7 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 ## Acceptance work still open
 
 - Obtain owner-approved Terms and Privacy content, publish both routes, and pass the shared legal release gate.
+- Prepared a code-backed internal review memo at [docs/LEGAL_REVIEW_FACTS_0.5.0.md](docs/LEGAL_REVIEW_FACTS_0.5.0.md) with observed data categories, disclosures, retention behavior, and decisions requiring the owner/legal reviewer. It does not approve or publish the draft legal pages.
 - Verify Device Trust on TPM-equipped hardware and independently recover the production MFA encryption key without exposing it in logs or chat.
 - Confirm spoken output with Narrator, and complete remaining keyboard, resize/DPI, multi-display, and user-flow acceptance.
 - Finish the full Desktop/Website/API feature and role audit against the attached specification; verify every available action and ensure results are real and safely bounded.
