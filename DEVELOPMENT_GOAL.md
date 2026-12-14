@@ -11,6 +11,7 @@
 
 - NuGet vulnerability audit passed across all 8 solution projects, including transitive dependencies. Read-only public preflight passed every non-legal website route, readiness endpoint, and API/Website release catalog parity check.
 - The only public preflight failures remain `/terms/` and `/privacy/` (HTTP 404). Local pages are explicit legal drafts with unresolved owner details, so they remain unpublished pending approved copy.
+- All 46 Website regression scripts passed locally, including the legal publication guard and UI/security regression coverage.
 
 ## Gateway initial keyboard focus · 2026-12-14
 
