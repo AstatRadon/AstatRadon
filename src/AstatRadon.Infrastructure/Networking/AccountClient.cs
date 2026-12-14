@@ -36,9 +36,9 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? result) || result is null || result.Scheme != Uri.UriSchemeHttps ||
 			!string.IsNullOrEmpty(result.UserInfo) || !string.IsNullOrEmpty(result.Query) || !string.IsNullOrEmpty(result.Fragment) ||
 			!(result.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) ||
-			  result.IdnHost.EndsWith(".astatradon.online", StringComparison.OrdinalIgnoreCase) || result.IsLoopback))
+			  result.IdnHost.Equals("api.astatradon.online", StringComparison.OrdinalIgnoreCase) || result.IsLoopback))
 		{
-			throw new ArgumentException("Разрешён только HTTPS astatradon.online, его поддомен или localhost для разработки.");
+			throw new ArgumentException("Разрешены только HTTPS astatradon.online, api.astatradon.online или localhost для разработки.");
 		}
 		apiBaseAddress = new Uri(result.AbsoluteUri.TrimEnd('/') + "/");
 	}

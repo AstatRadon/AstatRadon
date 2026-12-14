@@ -1,5 +1,10 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-14 · Desktop API origin allowlist
+
+- Desktop authentication previously accepted any HTTPS subdomain under `astatradon.online` as an API origin. The Gateway sends credentials to that configured origin, so the broad suffix check trusted more hosts than the product uses. The client now accepts only `astatradon.online`, `api.astatradon.online`, or HTTPS loopback for local development; other subdomains, URL credentials, query strings, and fragments are rejected.
+- Desktop Smoke passed with both approved production hosts and a rejected unexpected subdomain. The complete Release solution build completed with 0 warnings and 0 errors. This is a targeted configuration-hardening check, not a penetration test; no public service or account data changed.
+
 ## 2026-12-14 · Redirects disabled for Desktop public-feed lookups
 
 - Desktop lookups for Certificate Transparency, CISA KEV, and NVD use fixed HTTPS provider URLs, but their default `HttpClientHandler` followed redirects. A provider response could therefore send the client to a different host. These read-only requests now disable automatic redirects and cookies, matching the existing redirect policy used by other provider clients.

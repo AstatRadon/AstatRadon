@@ -336,6 +336,7 @@ using (var apiAddressHttp = new HttpClient())
     apiAddressClient.Configure("https://localhost/");
     var rejectedApiAddresses = new[]
     {
+        "https://unexpected.astatradon.online/",
         "https://astatradon.online.evil.example/",
         "https://evil-astatradon.online/",
         "https://example.com/",
@@ -351,7 +352,7 @@ using (var apiAddressHttp = new HttpClient())
         catch (ArgumentException) { }
     }
     Check(allUntrustedAddressesRejected,
-        "Account API client accepts only the official HTTPS host tree or loopback and rejects URL credentials, query, and fragments");
+        "Account API client accepts only the approved HTTPS API hosts or loopback and rejects other subdomains, URL credentials, query, and fragments");
 }
 
 var catalogRequestMatched = false;
