@@ -2874,3 +2874,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - Post-publication `scripts/Test-PublicSiteRelease.ps1` verified all 13 public site pages and four health/release routes returned HTTP 200; both health endpoints reported `ready`. The API/Website release catalog parity check passed at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - The only preflight failures are `/terms/` and `/privacy/`, both HTTP 404; the approved legal copy and route publication gate remain open.
 - `Get-Tpm` reports `TpmPresent=False`, `TpmReady=False` on this Windows machine. Device Trust has a non-exportable TPM-provider path and a documented DPAPI CurrentUser fallback; its automated fallback checks pass, but hardware-key runtime verification requires a TPM-equipped test device. No account data or system settings were changed.
+
+## Desktop update-screen acceptance · 2026-12-14
+
+- Captured the isolated portable 0.5.0 guest QA window on the secondary display by its exact process-backed window identity; the primary 32-inch screen was left untouched. No sign-in was attempted.
+- The update screen reports Desktop 0.5.0 on Stable, while the public catalog contains only a 0.5.0 Beta package. The app correctly disables download because the selected channel differs, and clearly reports that no Stable versions are available after checking. The UI also states that publisher signature verification is unavailable and automatic installation is disabled.
+- This validates safe channel-mismatch handling and truthful installer limitations on the current package. It does not validate signed-package installation or authenticated account flows.
