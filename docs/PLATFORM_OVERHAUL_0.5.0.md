@@ -2985,3 +2985,8 @@ The read-only public-site preflight now continues through every route and aggreg
 - `tests/Test-StartupManifest.ps1` passed: the manifest accepts an omitted optional Server component and rejects a missing required Desktop component.
 - `tests/Test-ThirdPartyNotices.ps1` passed: license expressions/files, notices, project URLs, and copyright are included; a NuGet package declaring a missing license file is rejected.
 - These checks support the local 0.5.0 QA package only. The paired public Website candidate remains blocked by unapproved Terms and Privacy copy; no production state changed.
+
+## Public release preflight recheck · 2026-12-14
+
+- `scripts/Test-PublicSiteRelease.ps1` passed the 17 non-legal public routes, including `/health` and `/api/health` (`ready`). The Website download manifest and API release catalog match at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- The only failures are `/terms/` and `/privacy/` returning HTTP 404. Their local content is explicitly marked unapproved, so no attempt was made to publish it. The freshly built Desktop QA archive is not the public package; production state was read-only.

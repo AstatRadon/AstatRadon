@@ -1308,3 +1308,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - The startup-manifest test passed: an optional Server directory may be omitted, while a missing required Desktop directory fails clearly.
 - The third-party-notice test passed: NuGet license expressions/files, notices, project URLs, and copyright are carried into packages, while missing declared license files are rejected.
 - No production change was made; public Website candidate creation remains gated on owner-approved legal copy.
+
+## Public preflight after QA archive build · 2026-12-14
+
+- Read-only release preflight passed all 17 non-legal routes; both health endpoints are ready. Website and API release metadata match at 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- The only failing routes are `/terms/` and `/privacy/` (404), because local legal copy remains unapproved. Production was not changed; the new Desktop archive is QA-only.
