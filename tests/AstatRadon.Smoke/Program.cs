@@ -896,11 +896,14 @@ Check(RoleCatalog.RussianName("CoOwner") == "Совладелец" &&
     "Desktop role labels translate built-in roles and preserve unknown server values");
 Check(AchievementDisplayText.Title("First Trace") == "Первый след" &&
       AchievementDisplayText.Title("Winter Learner") == "Зимний ученик" &&
+      AchievementDisplayText.Title("Launch Cohort") == "Первая сотня аккаунтов" &&
+      AchievementDisplayText.Title("First Week") == "Первая неделя" &&
       AchievementDisplayText.Title("unknown-title") == "unknown-title" &&
       AchievementDisplayText.Rarity("Legendary") == "Легендарная" &&
       AchievementDisplayText.Rarity("Hidden") == "Скрытая" &&
       AchievementDisplayText.Rarity("future-rarity") == "future-rarity" &&
       mainWindowSource.Contains("AchievementDisplayText.Title(badge.Title)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("recentAwards.Select(x => AchievementDisplayText.Title(x.Title))", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AchievementDisplayText.Rarity(badge.Rarity)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RoleCatalog.RussianName(m.Role)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RoleCatalog.RussianName(profile.Role)", StringComparison.Ordinal),

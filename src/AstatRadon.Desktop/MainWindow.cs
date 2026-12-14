@@ -1811,7 +1811,7 @@ public sealed class MainWindow : Window
                 Card("ASTAT Rank", $"{LocalizeRank(progress.Rank)} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
             }
             var recentAwards = progress.Achievements.Take(3).ToArray();
-            if (visibleWidgets.Contains("achievements")) Card("Последние достижения", recentAwards.Length == 0 ? "Подтверждённых достижений пока нет." : string.Join("\n", recentAwards.Select(x => x.Title)));
+            if (visibleWidgets.Contains("achievements")) Card("Последние достижения", recentAwards.Length == 0 ? "Подтверждённых достижений пока нет." : string.Join("\n", recentAwards.Select(x => AchievementDisplayText.Title(x.Title))));
         }
         catch (Exception ex)
         {
