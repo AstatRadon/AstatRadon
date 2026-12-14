@@ -1,3 +1,10 @@
+## Evidence Vault hardening published · 2026-12-14
+
+- Published immutable Website root `/srv/astatradon/releases/site-20261214-evidence-vault-buffer-wipe-r1/root`; `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-evidence-vault-buffer-wipe-20261214r1` targets `/srv/astatradon/releases/site-20261214-support-login-guard-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-evidence-vault-buffer-wipe-20261214r1` passed SHA-256 verification before and after the switch. The release differs from its predecessor only in `workspace/index.html`, `workspace/evidence-vault.js`, and `workspace/evidence-vault-ui.js`. Live hashes match source: HTML `B01171ED769C81899AACA2F349BF49B9CB9D5BCC1F7BF63A183E55010712535B`, JS `F8B64D991EDE1C716990A4BCF3773DA659C5E3EDAF437E2BD40E57802F084023`, UI `8A4722295F934C40FC81FB4AF4FB1BC6ABB032FE54F0CBBD233A33C4EC777B19`.
+- GitHub Quality run #596 (`49313770767`) passed Windows Release/regressions and PostgreSQL community authorization integration. Public preflight passed all 17 nonlegal routes; `/health` and `/api/health` report `ready`, CSP/HSTS are present, Nginx/API/PostgreSQL are active, and API restart count is 0. `/terms/` and `/privacy/` remain HTTP 404 pending approved legal copy. No API binary, database, account data, or release metadata changed.
+- Local API Release build and all 46 Website regressions passed. Broader 0.5.0 acceptance remains open, including legal approval, TPM runtime, independent MFA key recovery, spoken Narrator output, wider UI/role acceptance, and final owner release acceptance.
+
 ## Gateway focus verified with Windows UI Automation · 2026-12-14
 
 - Rechecked the current isolated Desktop 0.5.0.0 executable (SHA-256 `5AF204DA21CAC12AE4CB18FCE9893B978E98305BB5D124FC530E1D4F3F85CE51`) on DISPLAY2, the 24-inch secondary monitor. The visible keyboard sequence and Windows `AutomationElement.FocusedElement` agreed: Email → Password → «Показать пароль» → «Войти»; each queried control reported `HasKeyboardFocus=true`.
