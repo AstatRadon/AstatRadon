@@ -3104,3 +3104,9 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - GitHub Actions Quality run #663 (`49404251914`) passed for source commit `b827da11e7e4665ebb9929b3f647126d076cf195`. Windows Release build and regression checks and PostgreSQL community authorization integration both succeeded.
 - This verifies the listed automated checks only. Legal approval, TPM hardware validation, independent MFA key recovery, spoken Narrator output, broader acceptance, and final release approval remain open.
 
+## Multi-display and local Arsenal spot check · 2026-12-14
+
+- On the isolated current 0.5.0 QA package, moved the selected window to the adjacent display with the Windows display-move shortcut. The available capture changed from 960×1032 to 1904×1032; the window remained responsive and the wide Arsenal layout rendered.
+- Navigated from Overview to Arsenal using its visible UI Automation button. The accessibility tree and screenshot agreed on the page and controls. The local text-analysis tool returned the expected result for `alpha beta alpha`: 16 code points, 3 words, and frequencies `alpha: 2`, `beta: 1`.
+- Cleared the fixture input and returned the QA app to Overview. No credentials were entered, no network tool was run, and no user or production data was changed. This does not verify Narrator speech or all DPI scales and display configurations.
+
