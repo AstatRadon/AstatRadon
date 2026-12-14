@@ -2706,3 +2706,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - On the isolated QA Desktop build, verified the Profile page remains gated while signed out and displays no account data. The guest session stays local.
 - Ran the SHA-256 tool with the non-sensitive fixture `astatradon-qa`; the app returned `5A578F51EE015976EA6CD01AC7E8B10445EE322D2F60718D6EB5E66FB6A84B0B`, matching an independent SHA-256 calculation. No external service was called and no account or production state changed.
 - This is a narrow manual UI check, not full Desktop acceptance. Hardware TPM, independent MFA-key recovery, Narrator speech, remaining user flows, legal approval, and owner acceptance remain open.
+
+### Dedicated Desktop user leaderboard · 2026-12-14
+
+- Added the separate, authenticated “Рейтинг пользователей” navigation item required by the specification. It exposes the existing server-backed overall/current-season and direction filters, signed-in user's progression, and XP history. Achievement navigation now opens only achievement content.
+- Updated the Russian desktop resource catalog and added Smoke assertions for the localized route and account gate. Desktop Smoke passed; the Release build completed with zero warnings and errors.
+- This Desktop-only change is on the development branch. No website/API production asset, account data, database, or running service was changed; the paired 0.5.0 release gates remain open.

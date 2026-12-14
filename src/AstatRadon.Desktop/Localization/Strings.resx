@@ -14,6 +14,7 @@
   <data name="Navigation.Identity" xml:space="preserve"><value>Профиль</value></data>
   <data name="Navigation.Academy" xml:space="preserve"><value>Академия</value></data>
   <data name="Navigation.Achievements" xml:space="preserve"><value>Достижения</value></data>
+  <data name="Navigation.Leaderboard" xml:space="preserve"><value>Рейтинг пользователей</value></data>
   <data name="Navigation.Releases" xml:space="preserve"><value>Обновления</value></data>
   <data name="Navigation.Roadmap" xml:space="preserve"><value>Дорожная карта</value></data>
   <data name="Navigation.System Status" xml:space="preserve"><value>Состояние системы</value></data>

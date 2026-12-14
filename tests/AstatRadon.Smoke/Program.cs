@@ -744,7 +744,7 @@ var requiredDesktopTextKeys = new[]
 {
     "Navigation.Workspace", "Navigation.Arsenal", "Navigation.Investigations", "Navigation.Intelligence Map",
     "Navigation.Nexus", "Navigation.Forum", "Navigation.Dispatch", "Navigation.Identity", "Navigation.Academy",
-    "Navigation.Achievements", "Navigation.Releases", "Navigation.Roadmap", "Navigation.System Status",
+    "Navigation.Achievements", "Navigation.Leaderboard", "Navigation.Releases", "Navigation.Roadmap", "Navigation.System Status",
     "Navigation.Plans", "Navigation.Support", "Navigation.GitHub", "Navigation.Settings", "Navigation.Moderation",
     "Navigation.Admin Overview", "Navigation.Users", "Navigation.Roles & Permissions", "Navigation.Professional Statuses",
     "Navigation.Audit Logs", "Navigation.Platform Admin", "NavigationGroup.Workspace", "NavigationGroup.Community",
@@ -1390,7 +1390,7 @@ var guardedAsyncRoutes = new[]
     "BuildForumAsync", "BuildDispatchAsync", "BuildIdentityAsync", "BuildArsenalPageAsync",
     "BuildSettingsAsync", "BuildModerationAsync", "BuildAdminOverviewAsync", "BuildAdminUsersAsync",
     "BuildAdminRolesAsync", "BuildProfessionalStatusesAsync", "BuildAdminAuditAsync", "BuildInvestigationsAsync",
-    "BuildIntelligenceMapAsync", "BuildAcademyAsync", "BuildAchievementsAsync", "BuildReleasesAsync",
+    "BuildIntelligenceMapAsync", "BuildAcademyAsync", "BuildAchievementsAsync", "BuildRankAsync", "BuildReleasesAsync",
     "BuildRoadmapAsync", "BuildSystemStatusAsync", "BuildSupportAsync", "BuildGitHubAsync", "BuildOverviewAsync"
 };
 Check(guardedAsyncRoutes.All(builder => builder == "BuildOverviewAsync"
@@ -1399,6 +1399,10 @@ Check(guardedAsyncRoutes.All(builder => builder == "BuildOverviewAsync"
             ? mainWindowSource.Contains("_ = Run(() => BuildIdentityAsync(currentGeneration));", StringComparison.Ordinal)
         : mainWindowSource.Contains($"_ = Run({builder});", StringComparison.Ordinal)),
     "Async page builders route through the guarded UI error handler");
+Check(mainWindowSource.Contains("NavigationGroup.Development\", [\"Academy\", \"Achievements\", \"Leaderboard\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Leaderboard\": if (RequireAccount()) _ = Run(BuildRankAsync); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Navigation.Leaderboard", StringComparison.Ordinal),
+    "User leaderboard has a dedicated localized, authenticated Desktop navigation page");
 Check(mainWindowSource.Contains("private bool IsCurrentOverviewRender(int generation)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (!IsCurrentOverviewRender(generation)) return;", StringComparison.Ordinal),
     "Overview stops applying delayed results after navigation changes the rendered page");

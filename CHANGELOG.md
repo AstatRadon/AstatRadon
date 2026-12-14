@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Dedicated user leaderboard navigation
+
+- Added a standalone, sign-in-gated Desktop page for user rankings. Period, current-season, and direction filters, personal rank progress, and XP history remain available; the achievements page now focuses on achievement progress.
+- Desktop Release build completed with zero warnings and errors; the Desktop Smoke suite passed.
+
 ## 0.5.0 — Direct message authorship
 
 - Corrected the `own` marker in private-message history so each participant sees authorship relative to their own account.

@@ -121,7 +121,7 @@ public sealed class MainWindow : Window
     [
         ("NavigationGroup.Workspace", ["Workspace", "Arsenal", "Investigations", "Intelligence Map"]),
         ("NavigationGroup.Community", ["Nexus", "Forum", "Dispatch"]),
-        ("NavigationGroup.Development", ["Academy", "Achievements"]),
+        ("NavigationGroup.Development", ["Academy", "Achievements", "Leaderboard"]),
         ("NavigationGroup.Account", ["Identity", "Plans", "Support"]),
         ("NavigationGroup.System", ["Releases", "GitHub", "Roadmap", "System Status", "Settings"]),
         ("NavigationGroup.Admin", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Moderation", "Audit Logs", "Platform Admin"])
@@ -508,6 +508,7 @@ public sealed class MainWindow : Window
             case "Intelligence Map": _ = Run(BuildIntelligenceMapAsync); break;
             case "Academy": _ = Run(BuildAcademyAsync); break;
             case "Achievements": if (RequireAccount()) _ = Run(BuildAchievementsAsync); break;
+            case "Leaderboard": if (RequireAccount()) _ = Run(BuildRankAsync); break;
             case "Releases": _ = Run(BuildReleasesAsync); break;
             case "Roadmap": _ = Run(BuildRoadmapAsync); break;
             case "System Status": _ = Run(BuildSystemStatusAsync); break;
@@ -5013,7 +5014,7 @@ try {
         body.Children.Add(actions); body.Children.Add(finish); body.Children.Add(result);
     }
 
-    private async Task BuildAchievementsAsync()
+    private async Task BuildRankAsync()
     {
         try
         {
@@ -5044,6 +5045,15 @@ try {
             await LoadLeaderboardAsync();
             try { var history = await api.GetProgressionHistoryAsync(); Card("История XP", history.Count == 0 ? "Подтверждённых начислений пока нет." : string.Join("\n", history.Select(x => $"+{x.Xp} XP · {ProgressionSourceDisplayText(x.Source)} · {x.CreatedAt.ToLocalTime():g}"))); }
             catch (Exception ex) { Card("История XP", "История временно недоступна. Проверьте соединение и повторите загрузку. " + Safe(ex.Message)); }
+        }
+        catch (Exception ex) { Card("Данные рейтинга недоступны", Explain(ex)); }
+    }
+
+    private async Task BuildAchievementsAsync()
+    {
+        try
+        {
+            var progress = await api.GetProgressionAsync();
             if (progress.AchievementProgress is { Count: > 0 } achievementProgress)
             {
                 var earnedCount = achievementProgress.Count(item => item.EarnedAt is not null);
@@ -5344,7 +5354,7 @@ try {
     {
         "Workspace" => "⌂", "Arsenal" => "⌘", "Investigations" => "◎", "Intelligence Map" => "◇",
         "Nexus" => "◉", "Forum" => "▤", "Dispatch" => "▣", "Identity" => "◌",
-        "Academy" => "⌂", "Achievements" => "⬡", "Releases" => "↓", "Plans" => "◈",
+        "Academy" => "⌂", "Achievements" => "⬡", "Leaderboard" => "♜", "Releases" => "↓", "Plans" => "◈",
         "Support" => "✉", "GitHub" => "⌘", "Roadmap" => "↗", "System Status" => "●",
         "Settings" => "⚙", "Moderation" => "⚑", "Admin Overview" => "▦", "Users" => "◉", "Roles & Permissions" => "♙", "Professional Statuses" => "◇", "Audit Logs" => "≡", "Platform Admin" => "⚙", _ => "•"
     };
@@ -5362,6 +5372,7 @@ try {
         "Identity" => DesktopText.Get("Navigation.Identity"),
         "Academy" => DesktopText.Get("Navigation.Academy"),
         "Achievements" => DesktopText.Get("Navigation.Achievements"),
+        "Leaderboard" => DesktopText.Get("Navigation.Leaderboard"),
         "Releases" => DesktopText.Get("Navigation.Releases"),
         "Roadmap" => DesktopText.Get("Navigation.Roadmap"),
         "System Status" => DesktopText.Get("Navigation.System Status"),
