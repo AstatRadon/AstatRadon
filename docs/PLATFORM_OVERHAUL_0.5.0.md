@@ -2652,3 +2652,9 @@ The legacy Case Manager and Research Notes tools now cap individual entries at 2
 ### Intelligence map local storage integrity · 2026-12-14
 
 The Intelligence Map now validates entity/link counts and a 1 MB serialized-storage ceiling before every mutation. Saves are transactional: the in-memory map advances only after `localStorage.setItem` succeeds. Invalid or over-limit stored data remains untouched and enters a read-only recovery state; importing a validated backup or clearing data requires the existing explicit confirmation. Count, byte, damaged-store, restore, and browser quota regressions pass. The local map now loads its storage module before UI actions. Production publication awaits CI, the verified static-site backup, and live preflight; this is not final 0.5.0 acceptance.
+
+### Intelligence Map storage integrity · published · 2026-12-14
+
+- GitHub Quality CI #497 passed all PostgreSQL, Release build, server security, Desktop Smoke, and Website/Control Center checks.
+- Published the map recovery change as a static-only root with a verified root-only backup and rollback target. The 17-route public preflight passed; live Intelligence HTML and both scripts matched the tested hashes, health remained `ready`, and API/Website package metadata remained identical.
+- No API, PostgreSQL, account data, Nginx configuration, release metadata, or Desktop package changed; API restart count remained 0. External and final 0.5.0 acceptance gates remain open. Deployment evidence is in `docs/SITE_DEPLOYMENT.md`.

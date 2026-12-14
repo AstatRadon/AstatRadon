@@ -281,3 +281,8 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 ## 2026-12-14 · Intelligence Map storage integrity
 
 Found that oversized imported maps could be saved beyond the app's load-time bounds. After reload, the app displayed an empty fallback, and a subsequent edit could overwrite the visible map. Added 500-entity, 1,500-link, and 1 MB serialized limits at the shared storage boundary. Failed/invalid loads preserve the raw stored value and block ordinary writes; confirmed restore/clear can recover. UI writes now construct candidates and commit them only after the browser storage write succeeds. Regression suite covers count/byte overflow, corrupted stored state, explicit recovery, and quota failure with prior-data preservation.
+
+## 2026-12-14 · Intelligence Map storage integrity publication
+
+- The static Website change is live with a fresh cache key; the served HTML, storage module, and map UI script match the tested hashes. A root-only backup and rollback target were verified, and the complete public route, security-header, health, and release-parity preflight passed.
+- This verifies the deployed static recovery safeguard and existing browser-storage regressions. It is not a production penetration test, does not verify every browser storage implementation, and does not close the wider 0.5.0 security or release review.

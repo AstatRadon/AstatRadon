@@ -27,6 +27,12 @@
 - The 0.5.0 release remains gated on TPM-backed runtime acceptance, independent recovery of the production MFA encryption key, spoken Narrator confirmation, and final owner acceptance.
 # AstatRadon 0.5.0 — Complete Platform Overhaul
 
+## Intelligence Map storage recovery · 2026-12-14
+
+- Fixed a data-loss path for oversized or damaged local maps: bounded transactional saves preserve the previous map on validation, quota, or storage-read failures. Explicit restore/export paths preserve recoverability.
+- GitHub Quality CI #497 passed all jobs. The static Website update is published with verified hashes, root-only backup and rollback target; all 17 public routes, health, headers, and release catalog parity passed. API restart count stayed 0.
+- Continue the cross-component security and localization review. Full paired-release acceptance still needs TPM-backed hardware verification, independent MFA-key recovery, spoken Narrator confirmation, and final owner acceptance.
+
 ## Support attachment integrity · 2026-12-14
 
 - Desktop ticket attachment downloads are streamed with a 128 KiB ceiling, require a single valid SHA-256 response header, and verify content in constant time before persistence. Empty, oversized, or changed responses fail closed; transient buffers are zeroed.
