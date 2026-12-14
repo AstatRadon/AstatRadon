@@ -1139,3 +1139,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - The running `artifacts/monitor-qa-20261214` window's sidebar omits the current-source `Рейтинг пользователей` and `Безопасность` destinations. Current-source Desktop Smoke checks both routes, but the live screenshot is from a stale QA artifact and cannot serve as visual acceptance of the latest branch. Rebuild and visually recheck a fresh isolated QA package before closing Desktop acceptance.
 - The stale session remained in guest mode; no lesson answers or account data were submitted.
+
+## Fresh Desktop QA package · 2026-12-14
+
+- Built and launched the isolated `ctf-hint-qa-20261214` package. Visual and UI Automation review confirmed the current sidebar includes the dedicated “Рейтинг пользователей” and “Безопасность” pages, and the Academy challenge hint now asks learners to compare unique account and fingerprint counts without disclosing the classification.
+- Signed in with the user-provided QA account to verify the production Gateway flow; authentication succeeded. The app displayed the profile name “Admins” and Administrator role, which does not match the expected ordinary test-account identity. I did not open administration pages or submit challenge answers, and then signed out. Investigate this account-to-profile/role mapping before using this account for member-level acceptance.
+- The package reports Desktop version 0.5.0 and Beta 0.5.0 in the catalog. GitHub Quality run #540 for `c6d34cf` completed successfully. This was isolated UI QA only; no production Website/API assets, account settings, or data were changed. Paired 0.5.0 release gates remain open.

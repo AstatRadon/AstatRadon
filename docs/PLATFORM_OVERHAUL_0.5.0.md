@@ -2734,3 +2734,9 @@ The read-only public-site preflight now continues through every route and aggreg
 
 - The running `artifacts/monitor-qa-20261214` window showed a sidebar without the current-source “Рейтинг пользователей” and “Безопасность” items. The current-source Smoke suite covers both destinations, so this visible window is an older QA build and does not prove visual acceptance of the latest source.
 - Rebuild and visually inspect a fresh isolated QA package before marking the Desktop UI gate complete. The open window remained signed out in guest mode; no lesson answer or account mutation was submitted.
+
+## Fresh Desktop QA package and Gateway sign-in · 2026-12-14
+
+- Built and launched the isolated `ctf-hint-qa-20261214` package. The visible current-source sidebar contains the dedicated “Рейтинг пользователей” and “Безопасность” destinations. The Academy's hard authentication-pattern hint directs learners to compare unique-account and fingerprint counts without giving away the classification.
+- The user-provided QA account authenticated successfully against the production Gateway. The app displayed the profile name “Admins” with the Administrator role, which is unexpected for the stated test account. No administration page, account-setting action, or CTF answer was submitted; the session was signed out after the check. Investigate identity/role mapping before member-level acceptance.
+- GitHub Quality run #540 for `c6d34cf` completed successfully. UI QA used the isolated package and did not publish or modify production Website/API assets or account data. This verifies the listed visible flows, not complete Desktop acceptance; legal, hardware TPM, independent MFA key recovery, Narrator speech, wider cross-component review, and owner acceptance remain open.
