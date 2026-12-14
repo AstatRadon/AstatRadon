@@ -3034,6 +3034,12 @@ The read-only public-site preflight now continues through every route and aggreg
 - GitHub Quality run #651 (`49383850546`) passed the Windows Release/security/Smoke/legal-gate/Website regression job and Linux PostgreSQL authorization integration.
 - This is a Desktop-only fix; no Website/API asset, production service, account, or user data changed. Full resize/DPI and broader owner acceptance remain open.
 
+## Portable Desktop QA candidate · 2026-12-14
+
+- Built a fresh self-contained Windows x64 portable archive from the responsive Overview source: `artifacts/AstatRadon-0.5.0-win-x64-overview-actions-20261214r1.zip` (149,587,024 bytes; SHA-256 `FEEB228CE0760C5A232E2DDC4CC33A2F0DC02659C440C5182A6524DB48712FC0`).
+- The archive contains 821 entries, no PDB symbols, the startup launcher, README, and third-party notices for 37 NuGet packages. Verified all 543 Desktop files listed in its startup hash manifest against the packaged files. Desktop assembly version is 0.5.0.0.
+- This is a local QA candidate only, not a public release. The matched Website/API release bundle remains blocked by the approved Terms/Privacy publication gate; no production site, API, database, or user data changed.
+
 ## Overview layout invalid-width fallback · 2026-12-14
 
 - The tested Overview column policy now treats negative, `NaN`, and positive or negative infinite widths as invalid and chooses the compact one-column fallback. Valid breakpoint behavior at 640 and 1120 DIP is unchanged.
