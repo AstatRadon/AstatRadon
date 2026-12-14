@@ -1497,3 +1497,9 @@ A static Website update published accessible in-app confirmation before deleting
 - The updated read-only preflight now attempts every route and aggregates issues. On this run, 13 primary pages, `/health`, `/api/health`, `/api/releases`, and `/download/release.json` returned HTTP 200; both health responses were `ready`, and the API catalog matched the Website Beta manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
 - Current blocker: `/terms/` and `/privacy/` both return HTTP 404. This supersedes older all-routes-passed snapshots above. No production state was changed. Do not publish a release until owner-approved legal documents are available and pass the version/approval gate.
 - The diagnostic change and regression were pushed in commit `66b0016764d1ccd12a068af005f7197c7b79c2b9`; GitHub Quality run #533 passed both workflow jobs.
+
+## VPS read-only status check · 2026-12-14
+
+- Fingerprint-pinned SSH confirmed the host is reachable and the active API, Nginx, and PostgreSQL services are healthy. Host memory: 1,894,020 kB total, 1,205,540 kB available (~1.15 GiB); free root-disk space: 41,950,396,416 bytes. API restart count is zero.
+- The active API process has `Security__TotpEncryptionKey` configured. The secret value was not read or printed. This confirms service configuration only; it does not verify that the encrypted backup can be recovered independently of the current Windows profile.
+- Read-only observation only: no files, services, accounts, databases, release metadata, or production settings were changed.

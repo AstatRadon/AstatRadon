@@ -2815,3 +2815,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - Reviewed the server's `--migrate` SQL block and its versioned XP/CTF changes. It adds tables/columns and replaces named constraints; it contains no table/column/schema/database drop or `TRUNCATE`. The CTF constraint replacement is guarded by a migration marker inside a transaction; the XP correction is also gated by its one-time marker. Legacy Analyst assignments are migrated into the separate professional-status field and audited before the administrative role becomes Member.
 - Added a ServerChecks guard that fails if the migration block introduces `DROP TABLE/COLUMN/SCHEMA/DATABASE` or `TRUNCATE`. `dotnet run --project tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj -c Release --no-restore` passed all 64 checks (exit code 0), including the new guard; `git diff --check` passed.
 - This is a source review and automated invariant, not a new production migration run or data-restore demonstration. No database or user data was changed; the broader security audit and release gates remain open.
+
+## Production capacity and key-presence recheck · 2026-12-14
+
+- A fresh fingerprint-pinned, read-only SSH check found 1,205,540 kB available RAM (~1.15 GiB), 41,950,396,416 bytes free on `/`, API/Nginx/PostgreSQL active, and API restart count zero. The deployment capacity guard (352 MiB) is currently satisfied.
+- The API process has the TOTP encryption setting; its value was not inspected. Independent recovery of the production key remains unverified, so this does not close the MFA recovery gate.
+- No production state changed. GitHub Quality run #557 for commit `666a255556166fa62b6e3a08cf5de8f90f01f8c1` is still running; Release build had begun and subsequent CI jobs were pending at the time checked.
