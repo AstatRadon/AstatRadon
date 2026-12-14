@@ -1,3 +1,9 @@
+## Public-site preflight blocked by unpublished legal pages · 2026-12-14
+
+- The read-only `scripts/Test-PublicSiteRelease.ps1` run returned HTTP 200 for `/`, `/tools/`, `/intelligence/`, `/forum/`, `/academy/`, `/profile/`, `/achievements/`, `/workspace/`, `/roadmap/`, `/releases/`, `/status/`, `/support/`, and `/control/`. It stopped at `/terms/`, which returned HTTP 404; later checks in that script were not reached in this run.
+- The canonical `/terms/` and `/privacy/` source pages are explicitly labeled `ЧЕРНОВИК — НЕ УТВЕРЖДЁН И НЕ ДЕЙСТВУЕТ`. They remain unpublished pending owner approval; the public-site release guard correctly prevents treating the paired candidate as publish-ready.
+- This was read-only. No Website, API, database, or VPS changes were made.
+
 ## Paired candidate refresh: Desktop public-feed redirect policy · 2026-12-14
 
 - Desktop now uses a shared handler that blocks redirects and cookie persistence for the fixed Certificate Transparency, CISA KEV, and NVD provider URLs. The focused smoke regression verifies the handler policy and all three call sites.
