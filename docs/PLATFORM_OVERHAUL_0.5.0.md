@@ -2604,3 +2604,7 @@ Workspace local-investigation tool dialogs now have programmatically associated 
 ### Workspace tool-dialog accessibility deployment · 2026-12-14
 
 The accessible dialog naming, purpose description, and focus placement are live on the public Website. The static deployment passed the 17-route release check, health/security/catalog checks, and live asset hash verification; CI #475 passed. It did not publish a paired Desktop/API release. See docs/SITE_DEPLOYMENT.md for backup and rollback details.
+
+### Release download source visibility · 2026-12-14
+
+Desktop now refuses HTTPS download URLs containing embedded credentials and labels the external download button with the canonical IDN host. This helps users see which site the browser will open while preserving manual installation and SHA-256 verification; it does not claim publisher-signature verification. The full Release solution build completed with zero warnings and zero errors, and the Desktop Smoke suite passed, including the Release-flow regression. This is a Desktop-only source change; the live Website and API were not changed because no Website/API asset or contract needed modification. Production release remains gated on TPM, independent MFA-key recovery, Narrator acceptance, and owner acceptance.

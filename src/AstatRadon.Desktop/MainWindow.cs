@@ -620,10 +620,10 @@ public sealed class MainWindow : Window
                 var date = "дата не указана";
                 if (release.TryGetProperty("publishedAt", out var published) && published.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(published.GetString(), out var parsed)) date = parsed.ToLocalTime().ToString("g");
                 Card($"{LocalizeReleaseChannel(channel)} · {version} · {title}", $"{notes}\nWindows · {minOs} · {size}\nОпубликовано: {date}\nSHA-256: {hash}");
-                if (release.TryGetProperty("downloadUrl", out var download) && download.ValueKind == JsonValueKind.String && Uri.TryCreate(download.GetString(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+                if (release.TryGetProperty("downloadUrl", out var download) && download.ValueKind == JsonValueKind.String && Uri.TryCreate(download.GetString(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo))
                 {
                     var releaseUri = uri;
-                    body.Children.Add(Button("Скачать выпуск", async () => await Windows.System.Launcher.LaunchUriAsync(releaseUri)));
+                    body.Children.Add(Button($"Открыть источник загрузки · {releaseUri.IdnHost}", async () => await Windows.System.Launcher.LaunchUriAsync(releaseUri)));
                 }
                 body.Children.Add(Button("Проверить SHA-256 загруженного файла", async () =>
                 {
