@@ -1245,3 +1245,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Fresh fingerprint-pinned SSH found the approved five staging-copy paths already absent, active API/Nginx/PostgreSQL services, 1,205,892 kB available memory (~1.15 GiB), no swap, and 41,499,045,888 bytes free on `/`. Active API and Website symlinks point at the 2026-12-14 releases. No cleanup or production mutation was needed.
 - Read-only public preflight passed 17/19 routes; both health endpoints are ready, and the API/Website Beta 0.5.0 catalog agrees at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - `/terms/` and `/privacy/` remain HTTP 404. Their local versions are unapproved drafts, so legal publication remains blocked. No credentials or key material were recorded, and no production state changed.
+
+## CI verification · 2026-12-14
+
+- GitHub Actions Quality run #590 (`49304638905`) passed for commit `84c37b4d73b3bd52ad7b5afce444afe19c20a2c5`: PostgreSQL community authorization integration, Windows Release build, NuGet advisory scan, ServerChecks, Desktop Smoke, legal release guard, and Website/Control Center regressions.
+- The run verifies the documented source checkpoint; it does not close the unapproved legal-page, TPM hardware, independent MFA-key recovery, Narrator speech, or final owner-acceptance gates.
