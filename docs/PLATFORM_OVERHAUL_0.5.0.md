@@ -3127,3 +3127,9 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - Signed out through the account menu and confirmed Gateway returned with blank email and password fields. No profile, content, settings, or other account data was changed; the expected sign-in/sign-out session and audit events were generated. No credentials are recorded here.
 - This verifies one valid Desktop login/logout path only. Registration, recovery, MFA failure paths, broader role acceptance, and the legal release gate remain open.
 
+
+## Guest access boundary visual check · 2026-12-15
+
+- On the isolated current-source Desktop QA package, the unauthenticated Nexus route displayed “Нужен аккаунт ASTAT” and offered to open Gateway. The local Investigations page remained available and disclosed that cases stay on-device, new Evidence Vault copies are DPAPI-protected and scoped to the current Windows profile, and those files need separate backup from SQLite.
+- Checked on the secondary QA display at 1906×1033. No case, note, or evidence was created; no credentials were entered; no account or production data was changed. Navigation changed only within the local QA app.
+- This confirms two guest-mode route boundaries and the local-data disclosure. It does not replace authenticated Community flows, broad feature/role/viewport acceptance, or the remaining TPM, MFA-key recovery, Narrator, legal, and release gates.

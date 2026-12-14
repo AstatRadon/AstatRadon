@@ -1440,3 +1440,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Added DPI-scale and invalid-scale policy assertions plus source-wiring checks to Desktop Smoke. The full Smoke suite passed. The Release Desktop build passed with zero warnings and errors in an isolated output directory because a separate existing QA instance held the normal build output open.
 - On the current-source QA copy, Windows stopped resizing at approximately 956 physical pixels on the scaled display (about 760 DIP). The guest Arsenal header and controls remained in bounds; vertical navigation scrolled, and context remained hidden at that width. The test copy was returned to full size and closed. No account or production data changed.
 - This closes only the minimum-width resize case. Broader DPI, monitor migration, keyboard, Narrator, feature/role, and full 0.5.0 release acceptance remain open. No Website/API files or production services were changed.
+
+## Guest access boundary visual check · 2026-12-15
+
+- On the isolated current-source Desktop QA package, the unauthenticated Nexus route displayed “Нужен аккаунт ASTAT” and offered to open Gateway. The local Investigations page remained available and disclosed that cases stay on-device, new Evidence Vault copies are DPAPI-protected and scoped to the current Windows profile, and those files need separate backup from SQLite.
+- Checked on the secondary QA display at 1906×1033. No case, note, or evidence was created; no credentials were entered; no account or production data was changed. Navigation changed only within the local QA app.
+- This confirms two guest-mode route boundaries and the local-data disclosure. It does not replace authenticated Community flows, broad feature/role/viewport acceptance, or the remaining TPM, MFA-key recovery, Narrator, legal, and release gates.
