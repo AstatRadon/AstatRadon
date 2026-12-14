@@ -2801,3 +2801,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - Reviewed the launch gates and representative handler paths: sensitive network checks require a fresh per-run authorization checkbox, local file analysis is bounded, external public lookups are separated from local processing, failures clear stale results and use the safe localized error mapper, and the shared public-feed client disables redirects and cookies.
 - `dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release --no-restore` passed all 164 checks (exit code 0), including Arsenal failure handling, 15-category catalog wiring, consent for imported WSL tools, and archive path safety.
 - This audit confirms catalog-to-handler wiring and the covered safety paths; it is not a live network acceptance test for every external provider, nor a complete cross-component audit. No application, Website, production API, database, or user data changed in this pass. Remaining overhaul and release gates stay open.
+
+## Website regression sweep · 2026-12-14
+
+- Ran every `tests/Website/*.cjs` check from the current branch: all 45 scripts passed with exit code 0. Coverage includes ready-tool actions, legal publication gates, auth/session revocation, community access, support flows, localization, responsive layout, accessibility, CSP/proxy headers, and safe DOM handling.
+- The release-legal-route test passing means the guard correctly recognizes that unapproved draft legal pages must not be published; it does not mean the Terms/Privacy publication gate is satisfied.
+- This source-level sweep did not access the production site or exercise authenticated browser flows. No source, production Website/API, database, or user data changed during the sweep; broader end-to-end and release acceptance remain open.
