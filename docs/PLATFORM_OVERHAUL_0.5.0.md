@@ -2995,3 +2995,10 @@ The read-only public-site preflight now continues through every route and aggreg
 
 - Connected Arsenal's per-run cancellation token to the read-only Defender/Firewall PowerShell check. User cancellation now terminates the child process, requires its exit within two seconds, and clears cancelled output; the existing 10-second timeout and no-configuration-change behavior remain. Failure to stop the child is reported explicitly.
 - Added Desktop Smoke assertions for the cancellation handoff and process termination. The full Release solution build passed with 0 warnings/errors, and Desktop Smoke completed successfully. This is Desktop-only; Website assets and production services are unchanged.
+
+## Fresh multi-surface validation · 2026-12-14
+
+- The complete ServerChecks suite passed, including strict trusted-device IP checks. Desktop Smoke passed, and all 46 Website/Control Center regression scripts passed.
+- The full Release solution build passed with zero warnings and errors in an isolated output directory because an already-running QA Desktop process held the default output files open. No QA window was closed.
+- A read-only UI Automation probe against an older Gateway process returned no accessibility state; it does not verify Narrator speech or current-source visual acceptance. No credentials, account changes, or production changes were made.
+- The public release remains gated on owner-approved Terms/Privacy copy, TPM runtime validation, independent MFA key recovery, Narrator speech, broader acceptance, and final owner approval.

@@ -1343,3 +1343,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - Read-only release preflight passed all 17 non-legal routes; both health endpoints are ready. Website and API release metadata match at 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - The only failing routes are `/terms/` and `/privacy/` (404), because local legal copy remains unapproved. Production was not changed; the new Desktop archive is QA-only.
+
+## Fresh multi-surface validation · 2026-12-14
+
+- The complete ServerChecks suite passed, including fail-closed database-degraded behavior and strict trusted-device IP normalization. Desktop Smoke passed, including accessibility, multi-monitor work-area, security, and local-data regression checks. All 46 Website/Control Center regression scripts passed.
+- The full Release solution build passed with 0 warnings and 0 errors using an isolated output directory. The standard output directory was locked by an already-running QA Desktop process; the isolated build avoided closing or disturbing any QA window.
+- A read-only UI Automation probe against an older Gateway process reported accessibility state unavailable. This does not resolve Narrator speech or establish current-source visual acceptance. No credentials were entered and no account, server, or production Website data changed.
+- Public release gates remain open for owner-approved Terms/Privacy copy, TPM hardware validation, independent MFA key recovery, Narrator speech, broader acceptance, and final owner approval.
