@@ -1,7 +1,9 @@
 ## Intelligence graph mobile fit · 2026-12-14
 
 - Removed the graph SVG's fixed 700 px minimum width and added a cache key to its stylesheet link. At 375, 500, and 768 CSS pixels, a headless browser confirmed that the document and body stay at the viewport width and no element extends beyond it.
-- Added a Website regression for the responsive graph rule. All Website and Website-tool regressions passed locally; full CI and the static-only production update are the next gates. No API, account data, database, or release catalog was changed.
+- Added a Website regression for the responsive graph rule. All Website and Website-tool regressions passed locally; GitHub Quality run #655 (`49388334996`) passed for commit `bc6285adb3a9dc31efbddafcd71a2e9270200727`.
+- Published static root `/srv/astatradon/releases/site-20261214-intelligence-graph-responsive-r1/root`; rollback `/srv/astatradon/current.rollback-intelligence-graph-responsive-20261214r1` points to the exact previous root. A mode-700 backup at `/srv/astatradon/backups/site-intelligence-graph-responsive-20261214r1` preserves both old files and the root pointer; its SHA-256 manifest verifies. Recursive comparison confirms exactly `intelligence/index.html` and `intelligence/map.css` changed.
+- Public HTML and cache-versioned CSS hashes match the prepared source, `/intelligence/` returns 200, CSP/HSTS are present, API health is `ready`, and API/Nginx/PostgreSQL are active with API restart count 0. No API, account data, database, or release catalog was changed.
 
 ## Guest-mode Investigations and Settings visual pass · 2026-12-14
 

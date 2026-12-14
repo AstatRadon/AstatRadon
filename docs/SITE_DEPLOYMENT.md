@@ -1,3 +1,10 @@
+## Intelligence graph mobile fit · 2026-12-14
+
+- Published immutable Website root `/srv/astatradon/releases/site-20261214-intelligence-graph-responsive-r1/root`; `/srv/astatradon/current` points to it. Rollback `/srv/astatradon/current.rollback-intelligence-graph-responsive-20261214r1` preserves `/srv/astatradon/releases/site-20261214-academy-progress-preserve-20261214r1/root`.
+- Root-only mode-700 backup `/srv/astatradon/backups/site-intelligence-graph-responsive-20261214r1` contains the exact previous Intelligence HTML/CSS and previous root pointer; all entries pass `sha256sum -c SHA256SUMS`. Recursive comparison confirms exactly two changed files: `intelligence/index.html` and `intelligence/map.css`.
+- Live SHA-256 matches source: HTML `E3550559EF7F9644EA1C09F8B4628F9B354818E3AA646763C638478D31FC5510`, CSS `CCBCC62140BB10C1EF615CCA9073A4F58BEFBF5909D0503759C6EAF3823BC994`. Headless Chrome at 375/500/768 CSS px shows no overflowing elements or document width growth. All Website/Website-tool regressions passed locally; GitHub Quality run #655 (`49388334996`) passed all Windows Release/regression and PostgreSQL integration checks.
+- `nginx -t` passed before/after the atomic switch. Live Intelligence page and cache-versioned stylesheet return 200 and match source hashes; CSP/HSTS remain present. API health is `ready`; Nginx/API/PostgreSQL are active and API restart count is 0. No API, PostgreSQL, account data, release catalog, or Desktop package changed; full 0.5.0 acceptance remains open.
+
 ## Roadmap Control Center localization · 2026-12-14
 
 - Published static root `/srv/astatradon/releases/site-20261214-control-roadmap-localization-r1/root`; active `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-control-roadmap-localization-20261214r1` targets `/srv/astatradon/releases/site-20261214-forum-profile-preview-localization-r1/root`.
