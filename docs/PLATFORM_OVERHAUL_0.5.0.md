@@ -2547,3 +2547,8 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 - Published the static Website to `/srv/astatradon/releases/site-20261213-community-search-bounds-r1/root`. The full previous site remains reachable at rollback link `/srv/astatradon/current.rollback-community-search-bounds-20261213r1`, and the four changed-file predecessors are checksum-verified in root-only snapshot `/srv/astatradon/backups/site-community-search-bounds-20261213r1`.
 - Public preflight passed all 19 configured routes, health checks, security headers, and API/Website release catalog parity. Live changed HTML/JavaScript hashes matched staged bytes; API health remained `ready`. No API deployment, database, account data, Nginx config, or service restart occurred. Latest VPS sample: 1,280,356 kB MemAvailable; API restart count `0`.
 - No UI was opened during this update; the user's 32-inch YouTube display remained untouched.
+## Direct messages post-deployment checks · 2026-12-14
+
+- GitHub Quality run #449 passed both Windows Release/regression and PostgreSQL authorization integration jobs. VPS services remain active; API health is ready, Workspace assets return 200, and anonymous direct-dialog access returns 401.
+- Removed rollout-specific staging files and helper scripts and dropped the isolated migration clone after checking it had no active sessions. The active release, rollback release, production database, and verified backup remain intact.
+- This confirms only the direct-messages rollout; all six broader overhaul checklist items and final acceptance remain open.
