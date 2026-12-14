@@ -270,3 +270,12 @@ Built from source commit `58e7c225ea2c010d384aae2e71a3c1eb057ec173`. GitHub Qual
 - Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-file-safety-20261213-candidate.zip`; 148,892,327 bytes; SHA-256 `B65A7526CFED46CFC854BE2BAC62A93E7ED5DC10B1288D8D14F91E65789CB85B`.
 - Self-contained Linux API/server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-file-safety-20261213-preparation.zip`; 208,980,922 bytes; SHA-256 `FC89DB251616A6CF55E809580AFA53E1567C32CCDA186B90BCBD98AE3988C7D0`. API assembly SHA-256 `863A2535960EE8B64E83CD1FAC577854017E2B2C2F5E450129FDBA2764CF6E01`.
 - Production Website, API, database, and release catalog remain unchanged. Required runtime/owner acceptance gates remain in force.
+
+## Matched 0.5.0 overhaul candidate · 2026-12-14
+
+- Built a matched Windows x64 Desktop package, Website download candidate, and self-contained Linux x64 API/server preparation from the current source. `Test-ReleaseBundle.ps1` passed: 821 Desktop entries, 37 Desktop packages, 40 license/notice files, 12 Website chunks reconstructing the exact Desktop archive, 407 API files and 78 Website files matching the server manifest, 9 API packages and 11 license/notice files; no PDBs or secrets.
+- Desktop package: `artifacts/AstatRadon-0.5.0-overhaul-20261214-r1-win-x64.zip`, 149,580,383 bytes; SHA-256 `AED759C4298044A28F4B33F363D778A8BB41662F4FBDA35389B52F84DD83F674`.
+- Website candidate: `artifacts/candidates/overhaul-20261214-r1/AstatRadon-Website-0.5.0-overhaul-20261214-r1-candidate.zip`, 148,903,547 bytes; SHA-256 `1FB0C9929FC89481646A596F907DF292D9DF3800B47D4BFB2177B140E05AB6E8`.
+- Linux API/server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261214-r1-preparation.zip`, 208,997,213 bytes; SHA-256 `784BBED99A67DE0B1D5DCF921D84256E11F138E0EB5DE272DCB6181C0E11A0D1`.
+- Launched this exact portable package. The startup screen transitioned into ASTAT Gateway; the sign-in fields and controls were present. No credentials were entered during this package check. The window was closed afterward.
+- These are local preparation candidates. No production API, Website release catalog, or deployment was changed. TPM hardware validation, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance remain open.
