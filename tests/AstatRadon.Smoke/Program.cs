@@ -1400,6 +1400,33 @@ Check(mainWindowSource.Contains("output.Text = \"\";", StringComparison.Ordinal)
       mainWindowSource.Contains("ToolExecutionErrorDisplayText.Describe(ex)", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Ошибка: \" + ex.GetType().Name", StringComparison.Ordinal),
     "Arsenal clears stale results before reruns and presents failures through the safe localized error mapper");
+var arsenalCatalogStart = mainWindowSource.IndexOf("var catalog = new Dictionary", StringComparison.Ordinal);
+var arsenalCatalogEnd = arsenalCatalogStart < 0 ? -1 : mainWindowSource.IndexOf("var legacyToolLabels", arsenalCatalogStart, StringComparison.Ordinal);
+var arsenalDispatcherStart = mainWindowSource.IndexOf("runSelectedToolAsync = async", StringComparison.Ordinal);
+var arsenalDispatcherEnd = arsenalDispatcherStart < 0 ? -1 : mainWindowSource.IndexOf("historyButton = Button(\"\", async () =>", arsenalDispatcherStart, StringComparison.Ordinal);
+var arsenalCatalog = arsenalCatalogStart >= 0 && arsenalCatalogEnd > arsenalCatalogStart
+    ? mainWindowSource[arsenalCatalogStart..arsenalCatalogEnd]
+    : string.Empty;
+var arsenalDispatcher = arsenalDispatcherStart >= 0 && arsenalDispatcherEnd > arsenalDispatcherStart
+    ? mainWindowSource[arsenalDispatcherStart..arsenalDispatcherEnd]
+    : string.Empty;
+var catalogToolMatches = System.Text.RegularExpressions.Regex.Matches(
+    arsenalCatalog, "\\(\"[^\"\\r\\n]*\",\\s*\"([a-z0-9.]+)\",\\s*\"[^\"\\r\\n]*\"\\)");
+var catalogToolIds = catalogToolMatches.Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+var implementedToolIds = new HashSet<string>(StringComparer.Ordinal);
+foreach (System.Text.RegularExpressions.Match conditional in System.Text.RegularExpressions.Regex.Matches(
+             arsenalDispatcher, "entry\\.Item2\\s*(?:==|is)\\s*([^;\\r\\n\\)]+)"))
+    foreach (System.Text.RegularExpressions.Match id in System.Text.RegularExpressions.Regex.Matches(
+                 conditional.Groups[1].Value, "\"([a-z0-9.]+)\""))
+        implementedToolIds.Add(id.Groups[1].Value);
+var sharedToolEngine = await File.ReadAllTextAsync(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Core", "Tools", "ToolEngine.cs"));
+foreach (System.Text.RegularExpressions.Match id in System.Text.RegularExpressions.Regex.Matches(
+             sharedToolEngine, "(?m)^\\s*\"([a-z0-9.]+)\"\\s*=>"))
+    implementedToolIds.Add(id.Groups[1].Value);
+var unhandledCatalogTools = catalogToolIds.Except(implementedToolIds, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+Check(catalogToolMatches.Count > 0 && catalogToolIds.Count > 0 && unhandledCatalogTools.Length == 0,
+    "Every Arsenal catalog operation has a Desktop dispatcher or shared local-tool implementation");
 Check(mainWindowSource.Contains("BuildImportedLinuxToolsSectionAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Импортированные Linux-инструменты · WSL", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Запускайте только код из источника, которому доверяете.", StringComparison.Ordinal) &&
