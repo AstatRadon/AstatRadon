@@ -3074,5 +3074,11 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 
 - Added accessible zoom controls, cursor-anchored Ctrl+wheel zoom, keyboard shortcuts, bounded drag panning, and responsive graph layout that preserves 13 px labels. The graph remains local-first; test fixtures stayed in an isolated browser profile.
 - The dedicated headless browser check passed at 375, 500, and 768 CSS px with nine fixture entities, no horizontal overflow, and 13 px text. Zoom in/out, Ctrl+wheel, reset, drag pan, and click suppression after dragging passed. All 57 Website and Control Center regression scripts passed locally.
-- Production deployment and hosted CI for this change are pending; the prior responsive-fit deployment remains active. No API, account data, database, or release catalog was changed.
+- The isolated browser profile contains the only test fixture data. No API, account data, database, or release catalog was changed.
+
+## Intelligence graph zoom and pan deployment · 2026-12-14
+
+- Published immutable static root `/srv/astatradon/releases/site-20261214-intelligence-graph-zoom-r1/root`; `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-intelligence-graph-zoom-20261214r1` points to the prior responsive graph root. Root-only backup `/srv/astatradon/backups/site-intelligence-graph-zoom-20261214r1` preserves the old page, CSS, map script, and active-root pointer; all backup manifest hashes verify.
+- The new root differs from its predecessor in exactly four Intelligence assets: `index.html`, `map.css`, `map.js`, and `graph-viewport.js`. Live SHA-256 values match those built from commit `f9047c453f4e1c14d42a7fd345bd3a9a355824f4`; the page and all three versioned assets return HTTP 200.
+- Nginx syntax passes after the atomic switch; CSP and HSTS remain present. API health is `ready`; Nginx/API/PostgreSQL are active and API restart count remains 0. GitHub Quality run #657 (`49393653476`) passed both Windows release/regression and PostgreSQL authorization integration jobs. No API, PostgreSQL, account data, or release catalog changed.
 
