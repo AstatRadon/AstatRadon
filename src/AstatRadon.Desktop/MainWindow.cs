@@ -1926,7 +1926,7 @@ public sealed class MainWindow : Window
         var state = new TextBlock { Text = "Поиск охватывает доступные разделы, темы, сообщения, новости, курсы и локальные заметки.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap };
         var hitsPanel = new StackPanel { Spacing = 8 };
         ContentDialog dialog = null!;
-        var runSearch = Button("Найти", async () =>
+        async Task SearchAsync()
         {
             var term = query.Text.Trim();
             hitsPanel.Children.Clear();
@@ -2030,7 +2030,14 @@ public sealed class MainWindow : Window
             state.Text = hits.Count == 0
                 ? "Совпадений не найдено." + (failures.Count == 0 ? "" : " Недоступны: " + string.Join(", ", failures) + ".")
                 : $"Результатов: {hits.Count}. Источники с ошибкой: {(failures.Count == 0 ? "нет" : string.Join(", ", failures))}.";
-        });
+        }
+        var runSearch = Button("Найти", SearchAsync);
+        query.KeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Enter) return;
+            args.Handled = true;
+            _ = Run(SearchAsync);
+        };
         var searchHeader = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         searchHeader.Children.Add(query); searchHeader.Children.Add(runSearch);
         var content = new StackPanel { Spacing = 10 };

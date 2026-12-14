@@ -2581,3 +2581,7 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 ## Desktop global search accessibility · 2026-12-14
 
 The global-search dialog now moves keyboard focus to its query field when it opens, and the field exposes a descriptive Automation name to screen readers. Desktop Smoke asserts both behaviors alongside the existing source coverage checks for visible routes and real authorized API/local sources. `dotnet build AstatRadon.sln -c Release --no-restore` passed with 0 warnings and 0 errors; the Desktop Smoke suite passed. This Desktop-only change does not alter the published static Website or paired 0.5.0 package; the latter remains gated by the open acceptance checklist.
+
+### Global search Enter shortcut · 2026-12-14
+
+The Desktop global-search field now runs the same validated search action when Enter is pressed, while keeping the explicit button available. The key event is handled to prevent unintended form behavior. The full Release solution build passed with 0 warnings and 0 errors; Desktop Smoke passed with checks for initial focus, accessible name, and Enter activation. Desktop-only source; no public-site or release-package files changed.
