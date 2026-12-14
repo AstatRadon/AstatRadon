@@ -10,6 +10,11 @@
 - GitHub Actions Quality run #544 (`49254603500`) passed both Windows release build/regression checks and PostgreSQL community authorization integration for commit `02d4715b3f52553947fa3950d805de5dd22feb9b`.
 - The run verifies the committed source and automated checks; it does not verify Narrator speech or close the remaining 0.5.0 release gates.
 
+## Gateway and guest visual regression recheck · 2026-12-14
+
+- On the isolated test package, visual QA confirmed the initial email focus, Tab movement to Password, and Guest navigation into the local Arsenal without signing in or submitting data.
+- After Tab, the visible focus outline is on Password while the UI Automation snapshot still reports Email. This is a repeatable accessibility-provider/focus-report mismatch; spoken Narrator output remains unverified. No production service, account, or user data was touched.
+
 ## Desktop visual and sign-in acceptance · 2026-12-14
 
 - Built a fresh isolated Desktop + Startup pair from the current source, generated its Startup integrity manifest, and launched it without using the older workspace payload. Startup verified the packaged Desktop files, and the HTTPS `/health` probe reported connected.

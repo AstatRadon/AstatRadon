@@ -10,6 +10,11 @@
 - GitHub Actions Quality run #544 (`49254603500`) passed both Windows release build/regression checks and PostgreSQL community authorization integration for commit `02d4715b3f52553947fa3950d805de5dd22feb9b`.
 - The run verifies the committed source and automated checks; it does not verify Narrator speech or close the remaining 0.5.0 release gates.
 
+## Gateway and guest visual regression recheck · 2026-12-14
+
+- On the isolated test package, visual QA confirmed the initial email focus, Tab movement to Password, and Guest navigation into the local Arsenal without signing in or submitting data.
+- After Tab, the visible focus outline is on Password while the UI Automation snapshot still reports Email. This is a repeatable accessibility-provider/focus-report mismatch; spoken Narrator output remains unverified. No production service, account, or user data was touched.
+
 ## Bounded protected local files · 2026-12-13
 
 - Added bounded streaming reads for the DPAPI-protected Device Trust credential and one-use login handoff (1 MiB maximum). Oversized Device Trust data is discarded, and the one-use claim cleanup still removes oversized handoffs.
