@@ -1,3 +1,10 @@
+# Workspace role localization · 2026-12-14
+
+- Published static root `/srv/astatradon/releases/site-20261214-workspace-role-localization-r1/root`; `/srv/astatradon/current` resolves there. Rollback link `/srv/astatradon/current.rollback-workspace-role-localization-20261214r1` targets `/srv/astatradon/releases/site-20261214-ctf-hint-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-workspace-role-localization-20261214r1` has mode 700 and its SHA-256 manifest verified before and after the switch. Live Workspace HTML SHA-256 is `368DA6D5DE3DC522DDA85B013F8AE5DF1132AB902F044618F174AB3EEEE27D41`; the script SHA-256 is `970C9B7B6039E03DFA2F0D7459FA77B17098EB22DE666A46922A1B11626B3A44`.
+- The shared Russian role map now labels the signed-in identity, message badges and search results while retaining original role values for API requests and checks. All 45 Website regressions passed locally; Quality run #564 (`49272277692`) passed the Windows Release/regression and isolated PostgreSQL authorization integration jobs.
+- `nginx -t` passed before and after the atomic switch. All 17 configured non-legal public routes returned HTTP 200; Workspace HSTS/CSP headers and exact live script hash passed, both health endpoints reported `ready`, and API restart count remained 0. `/terms/` and `/privacy/` remain unpublished drafts; this static-only update did not change the API binary, PostgreSQL, account data, Nginx configuration, release catalog, or Desktop package. Full 0.5.0 acceptance remains open.
+
 # Direct messages Workspace deployment · 2026-12-14
 
 - Published the API at `/opt/astatradon/releases/api-20261214-direct-messages-r1` and static Workspace at `/srv/astatradon/releases/site-20261214-direct-messages-r1/root`. Rollback targets remain `/opt/astatradon/releases/api-0.5.0-cve-count-robustness-20261209r1` and `/srv/astatradon/releases/site-20261213-community-search-bounds-r1/root`.
