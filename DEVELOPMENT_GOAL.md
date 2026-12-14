@@ -1085,3 +1085,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Moved the byte-bounded rotating writer into Core and applied it to Desktop crash/breadcrumb/event logs plus Startup Gateway and inspection diagnostics. Source scan confirms the only remaining `AppendAllText` call is inside that shared bounded writer.
 - Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL authorization integration passed in GitHub Quality run #503 for `f220fb7f24b1fe1965761dabffc19523ee351e1d`. The Startup Release build also passed locally with 0 warnings and 0 errors.
 - No Website assets or production services/data were changed; the remaining production and hardware acceptance gates remain documented below.
+## Workspace local preference resilience · 2026-12-14
+
+- Guarded Arsenal favorites and recent tools against malformed, oversized, unavailable, and quota-limited `localStorage`. Broken preference data stays untouched; the Workspace remains usable and shows a localized save error.
+- Added byte/item/field bounds, browser regressions for preserve-on-failure behavior, and exact parity checks for the API-served Workspace assets. All 43 Website/Control Center regression scripts passed locally; full CI is pending.
+- Production Website remains unchanged until CI and the required root-only recovery snapshot/preflight complete.

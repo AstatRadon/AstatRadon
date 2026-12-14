@@ -140,7 +140,7 @@ async function main() {
   const html = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/workspace/index.html'), 'utf8');
   assert.equal(fs.readFileSync(path.join(serverWorkspaceRoot, 'index.html'), 'utf8'), html,
     'API-served Workspace HTML should match canonical Website source');
-  assert.match(html, /workspace\.js\?v=20261214-local-record-bounds-r1/, 'Workspace script cache key should change with the file analysis limits');
+  assert.match(html, /workspace\.js\?v=20261214-safe-local-preferences-r1/, 'Workspace script cache key should change with the file analysis limits');
   assert.match(html, /investigation-tools-ui\.js\?v=20261214-modal-accessibility-r1/, 'Workspace should load the accessible tool dialog');
   assert.ok(html.indexOf('src="investigation-tools.js') < html.indexOf('src="workspace.js'), 'local data store should load before catalog actions');
   assert.match(html, /src="investigation-tools-ui\.js[^>]+defer>/, 'investigation UI wrapper should load after the Workspace tools');

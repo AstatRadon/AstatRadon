@@ -2671,3 +2671,7 @@ The Intelligence Map now validates entity/link counts and a 1 MB serialized-stor
 
 - Moved the bounded writer into Core and applied it to Desktop crash/breadcrumb/event logs and Startup Gateway/inspection logs. GitHub Quality run #503 passed Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL authorization integration.
 - The standalone Startup Release build passed with zero warnings and errors. The source change affects no Website asset, production service, or user data.
+## Workspace local preference resilience · 2026-12-14
+
+- Arsenal favorites and recent tools now read and write through a guarded helper with 16 KiB, item-count, and field-length bounds. Malformed or oversized saved values are preserved and reported on mutation; storage denial or quota errors do not prevent Workspace initialization.
+- Website/Control Center regressions pass locally, including API-mirror parity and malformed/oversized/unavailable/quota storage cases. CI and static publication preflight are pending.

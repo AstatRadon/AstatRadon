@@ -299,3 +299,7 @@ Found that oversized imported maps could be saved beyond the app's load-time bou
 
 - All persistent application diagnostic append paths now use the shared byte-bounded writer. Source search found no remaining append path outside that helper. GitHub Quality run #503 passed the Windows Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL authorization integration.
 - This closes the reviewed diagnostic log-growth paths; it is not a claim that all application storage or total disk use is bounded.
+## Workspace browser preference storage · 2026-12-14
+
+- Favorites and recent-tool history now use a bounded parser/writer. Invalid and oversized values are left unchanged; storage access and quota exceptions fail without breaking Workspace page initialization. Favorite list count, recent history, labels, and serialized bytes are capped.
+- Targeted Website regressions pass locally and verify the API-served mirror. This protects only these two preference keys; other browser storage features have their own bounds and are reviewed separately.
