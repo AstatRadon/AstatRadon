@@ -1233,3 +1233,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Used Windows Snap on the isolated current-source guest Settings QA window (window ID `6948318`) on the secondary QA display to inspect the approximately half-width layout. At this width the context pane is removed, navigation remains scrollable, and Overview cards plus Arsenal category/tool cards wrap without horizontal scrolling or clipped content. Both pages navigated successfully in guest mode.
 - Restored the window to maximized and returned it to Settings. The local “remember window size” preference is enabled again. No tool was run, no credentials or user data were entered, and no server/API request or setting change was made beyond temporarily toggling and restoring the test preference.
 - This confirms narrow-width visual behavior for Overview and Arsenal only. Other pages, DPI scales, and accessibility announcements remain outside this check; release acceptance remains open.
+
+## Gateway screen and route-authorization recheck · 2026-12-14
+
+- On the available QA display, the isolated Gateway registration screen rendered correctly. Switched to the sign-in view and moved keyboard focus from Email toward Password; the app displayed its Caps Lock warning. The UI Automation snapshot returned no focused element/tree for this window, so this does not verify Narrator speech or resolve the previously observed accessibility-provider mismatch. No credentials were entered and no form was submitted.
+- `scripts/Test-CommunityRouteInventory.ps1` passed: all 81 Community and 67 Program.cs method/path routes map one-to-one to explicit authorization probes. This is source-level classification coverage; the latest PostgreSQL integration evidence remains the GitHub Quality runs already recorded above.
+- The Gateway window was left on the blank sign-in screen. No Website/API production assets, server state, account data, or local user data changed.
