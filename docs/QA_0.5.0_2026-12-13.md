@@ -295,3 +295,8 @@ Built from source commit `58e7c225ea2c010d384aae2e71a3c1eb057ec173`. GitHub Qual
 - These legal drafts are not published to the live website. The existing production Website/API/catalog remain unchanged pending owner review and legal approval; the broader 0.5.0 acceptance gates remain open.
 - Commit `b243f1ff11a6f62645b3423324237ac39d40383c` is pushed to the working GitHub branch; Quality run #511 passed both Windows release/regression and PostgreSQL community authorization jobs.
 - Refreshed matched local candidates from that commit: Desktop `artifacts/candidates/AstatRadon-0.5.0-overhaul-20261214-r2-win-x64.zip` (149,582,225 bytes; SHA-256 `98290D7D62C92A25703C469758DEFC9C9500B8CECA17F8CC3D0CC3F099B307D9`); Website `artifacts/candidates/site-overhaul-20261214-r2/AstatRadon-Website-0.5.0-overhaul-20261214-r2-candidate.zip` (148,911,404 bytes; SHA-256 `1B3412F7941851B1AFCF19135CE5A658628D3BBD2CE4544F9B2BD10F2BCA55A3`); Linux API preparation `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261214-r2-preparation.zip` (209,005,755 bytes; SHA-256 `8A328CACE56223C3A961E9DF6FB4DCA94C3A62502A9E7573FD30FB0BCB51A02D`). Cross-bundle verification passed with 821 Desktop entries, 407 API files, 80 Website files, and no PDBs/secrets.
+
+## Live Website/API preflight · 2026-12-14
+
+- Fresh read-only `scripts/Test-PublicSiteRelease.ps1` passed all 19 configured Website/API routes, both health checks (`ready`), and live API/Website release catalog parity: 149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- The preflight changed no account, release data, Website content, API service, or database. No Website publication was needed because no public source changed.
