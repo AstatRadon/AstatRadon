@@ -3116,3 +3116,8 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - Navigated from Overview to Arsenal using its visible UI Automation button. The accessibility tree and screenshot agreed on the page and controls. The local text-analysis tool returned the expected result for `alpha beta alpha`: 16 code points, 3 words, and frequencies `alpha: 2`, `beta: 1`.
 - Cleared the fixture input and returned the QA app to Overview. No credentials were entered, no network tool was run, and no user or production data was changed. This does not verify Narrator speech or all DPI scales and display configurations.
 
+## Latest acceptance-matrix commit CI · 2026-12-15
+
+- GitHub Actions Quality run #688 (`49419218792`, push) and run #689 (`49419225787`, pull request) both completed successfully for commit `56277e208bfc4695877009bcd098a0e7c801bc3a`.
+- This confirms the repository's configured automated checks for the current documentation-only acceptance-matrix update. It does not close the open hardware, legal, key-recovery, accessibility, or owner-acceptance gates in `docs/PLATFORM_OVERHAUL_ACCEPTANCE_0.5.0.md`.
+
