@@ -2723,3 +2723,14 @@ The read-only public-site preflight now continues through every route and aggreg
 
 - Rechecked the current isolated Desktop QA build with empty credentials. The initial focused-control report identifies Email. After pressing Tab, the visible focus outline moves to Password, but the UI Automation snapshot still reports Email; after another Tab, the outline moves to “Показать пароль”, while the snapshot continues to report Email. The visual tab order advances, and no credentials were entered or submitted.
 - This confirms a stale/mismatched focused-element report in the Windows UI Automation path for this screen. It does not establish whether Narrator's spoken output is also stale; spoken Narrator output remains unverified. No speculative focus-order code change was made.
+
+## CTF answer-leaking hint correction · 2026-12-14
+
+- Read-only inspection of the live `/academy/ctf.json` confirmed the hard authentication-pattern exercise's always-visible hint stated its answer, `password-spray`.
+- Reworded the canonical Website challenge catalog and legacy API/static mirror to direct learners to compare unique-account and fingerprint counts without naming the classification. Added a regression assertion that the answer cannot appear in the hint and retained the five-tier, server-owned answer checks.
+- Verification: full Release solution build (0 warnings/errors), ServerChecks, Desktop Smoke, and all 54 Website/Control Center regression scripts passed. The live Website/API and current public catalog/package were not changed; the shared paired-release gate remains in force.
+
+## Current Desktop QA package mismatch · 2026-12-14
+
+- The running `artifacts/monitor-qa-20261214` window showed a sidebar without the current-source “Рейтинг пользователей” and “Безопасность” items. The current-source Smoke suite covers both destinations, so this visible window is an older QA build and does not prove visual acceptance of the latest source.
+- Rebuild and visually inspect a fresh isolated QA package before marking the Desktop UI gate complete. The open window remained signed out in guest mode; no lesson answer or account mutation was submitted.

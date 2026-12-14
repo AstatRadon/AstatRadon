@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — CTF подсказка без раскрытия ответа
+
+- Подсказка к упражнению по классификации попыток входа направляет ученика сравнить отпечатки и аккаунты, не подсказывая готовую классификацию. Каталог Desktop и Website остаётся синхронным.
+- Добавлена проверка, запрещающая возвращать ответ в тексте подсказки; все 54 Website/Control Center регрессионные проверки, ServerChecks, Desktop Smoke и Release-сборка прошли.
+
 ## 0.5.0 — Dedicated account security page
 
 - Added a standalone, sign-in-gated Security page in the account navigation. It brings login history, trusted-device management, active sessions, and security-notification controls together; actions keep the user on the Security page.

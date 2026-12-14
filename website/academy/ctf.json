@@ -33,7 +33,7 @@
     "xp": 500,
     "prompt": "Определи тип паттерна в учебной телеметрии. Во всех пяти строках указан один и тот же синтетический отпечаток попытки пароля; сам пароль не хранится. Введи классификацию: credential-stuffing, brute-force или password-spray.",
     "artifact": "source=203.0.113.8 user=account-01 credential_fingerprint=LAB-REUSED-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-02 credential_fingerprint=LAB-REUSED-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-03 credential_fingerprint=LAB-REUSED-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-04 credential_fingerprint=LAB-REUSED-01 result=AUTH-FAIL\nsource=203.0.113.8 user=account-05 credential_fingerprint=LAB-REUSED-01 result=AUTH-FAIL",
-    "hint": "Один отпечаток LAB-REUSED-01 повторяется в попытках к пяти аккаунтам. Много аккаунтов и одна повторяющаяся парольная попытка — это password-spray."
+    "hint": "Сопоставь число уникальных учётных записей с числом уникальных отпечатков: один отпечаток встречается у разных пользователей."
   },
   {
     "id": "lab-auth-timeline",

@@ -1129,3 +1129,13 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - Rechecked the current isolated Desktop QA build with blank credentials. Pressing Tab moves the visible outline from Email to Password and then to “Показать пароль”; the UI Automation snapshot continues to report Email as focused after both transitions. No account data was entered or submitted.
 - Recorded the focus-report mismatch in `docs/PLATFORM_OVERHAUL_0.5.0.md`. The evidence is from the Windows UI Automation snapshot and does not prove what Narrator speaks. Narrator output remains unverified; no speculative focus workaround was made.
+
+## CTF hint quality follow-up · 2026-12-14
+
+- Live `/academy/ctf.json` confirmed the hard authentication-pattern challenge's visible hint disclosed `password-spray`, its expected answer. Reworded it to direct learners to compare unique account and fingerprint counts without naming the classification; kept the canonical Website catalog and legacy mirror identical.
+- Strengthened `test-ctf-five-tiers.cjs` to require evidence-focused wording and forbid the answer in the hint. The full Release solution build passed with 0 warnings/errors, ServerChecks and Desktop Smoke passed, and all 54 Website/Control Center scripts passed. This update is local/development-only; public site and API were not changed while the paired release gate remains open.
+
+## Current Desktop QA build mismatch · 2026-12-14
+
+- The running `artifacts/monitor-qa-20261214` window's sidebar omits the current-source `Рейтинг пользователей` and `Безопасность` destinations. Current-source Desktop Smoke checks both routes, but the live screenshot is from a stale QA artifact and cannot serve as visual acceptance of the latest branch. Rebuild and visually recheck a fresh isolated QA package before closing Desktop acceptance.
+- The stale session remained in guest mode; no lesson answers or account data were submitted.

@@ -33,7 +33,8 @@ const credentialFingerprints = authAttempts.map(line => line.match(/\bcredential
 assert.deepEqual(new Set(credentialFingerprints), new Set(['LAB-REUSED-01']), 'every simulated account must have the same explicit synthetic credential fingerprint');
 assert.ok(authAttempts.every(line => /\buser=account-\d{2}\b/.test(line) && /\bresult=AUTH-FAIL\b/.test(line)), 'the repeated credential fingerprint must span distinct failed accounts');
 assert.match(passwordSpray.prompt, /синтетический отпечаток/i, 'the lab must identify its credential marker as synthetic');
-assert.match(passwordSpray.hint, /LAB-REUSED-01/, 'the hint must point to the evidence that supports password-spray classification');
+assert.match(passwordSpray.hint, /уникальных отпечатков/i, 'the hint must guide the learner to compare evidence across attempts');
+assert.doesNotMatch(passwordSpray.hint, /password-spray/i, 'the hint must not reveal the classification');
 assert.match(endpoints, /\["lab-auth-pattern"\]=\("password-spray","Hard",500\)/, 'the server-owned answer remains password-spray');
 for (const [tier, label] of [['Beginner', 'Начальный'], ['Easy', 'Лёгкий'], ['Medium', 'Средний'], ['Hard', 'Сложный'], ['Expert', 'Экспертный']]) {
   assert.ok(academyUi.includes(`${tier}:'${label}'`), `Website CTF cards should show the ${label} tier`);
