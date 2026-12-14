@@ -2846,3 +2846,10 @@ The read-only public-site preflight now continues through every route and aggreg
 
 - Follow-up selected the isolated guest QA window `2098122`; one capture aligned its Settings accessibility tree and screenshot. A second same-titled window `722174` still produced swapped screen/tree content, confirming the multi-window capture ambiguity.
 - Tried to close only the guest QA window through its title-bar control. The window remained in the process inventory; keyboard close then failed because the UI helper could not identify the foreground process. The three isolated QA windows remain open, and no account or local records were changed. Do not treat this as full UI acceptance.
+
+# Workspace role localization · 2026-12-14
+
+- Localized server-provided role names in the signed-in Workspace identity, Community message badges, and Community search results through the existing shared Russian role map. Unknown role labels remain visible as received; API role values, CSS capability checks, and message/search filters are unchanged.
+- Refreshed the Workspace script cache key and synchronized the API-served Workspace copy through the existing MSBuild asset-sync target.
+- The canonical and Website localization checks passed; all 45 `tests/Website/*.cjs` regressions passed. The API Release build passed with zero warnings and zero errors. GitHub CI and the static production deployment are pending.
+- This closes only the reviewed Workspace role-label localization gap, not the specification's full localization audit or paired 0.5.0 acceptance gates.

@@ -77,6 +77,10 @@ const profileClient = fs.readFileSync(path.join(root, 'src/profile/profile.js'),
 assert.match(profileClient, /window\.astatRole\?\.\(p\.role\)/, 'public profile role labels should use the shared locale');
 assert.match(profileClient, /window\.astatText\?\.\(p\.rank\)/, 'public profile rank labels should use the shared locale');
 const workspaceClient = fs.readFileSync(path.join(root, 'src/workspace/workspace.js'), 'utf8');
+assert.match(workspaceClient, /function displayRole\(role\)\{return window\.astatRole\?\.\(role\)\|\|role\}/, 'Workspace role labels should use the shared Russian locale while preserving unknown role values');
+assert.match(workspaceClient, /role\.textContent=displayRole\(m\.role\)/, 'community message roles should be localized for display');
+assert.match(workspaceClient, /\$\('#identity-name'\),`\$\{currentUser\} · \$\{displayRole\(currentRole\)\}`/, 'signed-in identity should display a localized role');
+assert.match(workspaceClient, /\$\{displayRole\(m\.role\)\} · \$\{m\.channel\}/, 'community search results should display localized roles');
 assert.match(workspaceClient, /'API Required':'Требуется API'/, 'workspace catalog should localize API-gated tool status');
 assert.match(workspaceClient, /'Coming Soon':'Скоро'/, 'workspace catalog should localize unavailable tool status');
 assert.match(workspaceClient, /const effectiveStatus=status==='Ready'&&!hasWorkspaceToolAction\(tool\)\?'Coming Soon':status;/, 'workspace catalog should downgrade unavailable placeholder tools');

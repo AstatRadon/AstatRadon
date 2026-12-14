@@ -220,6 +220,16 @@ assert.match(homeClient, /stateLabels=\{ready:"Готов",api_required:"Тре�
 const workspaceClient = fs.readFileSync(path.join(root, 'workspace/workspace.js'), 'utf8');
 assert.match(workspaceClient, /window\.astatText\?\.\(n\.category\)\?\?n\.category/,
   'Workspace news should localize server-provided category labels');
+assert.match(workspaceClient, /function displayRole\(role\)\{return window\.astatRole\?\.\(role\)\|\|role\}/,
+  'Workspace role labels should use the shared Russian locale while preserving unknown role values');
+assert.match(workspaceClient, /role\.textContent=displayRole\(m\.role\)/,
+  'community message roles should be localized for display');
+assert.match(workspaceClient, /\$\('#identity-name'\),`\$\{currentUser\} · \$\{displayRole\(currentRole\)\}`/,
+  'signed-in identity should display a localized role');
+assert.match(workspaceClient, /\$\{displayRole\(m\.role\)\} · \$\{m\.channel\}/,
+  'community search results should display localized roles');
+assert.match(fs.readFileSync(path.join(root, 'workspace/index.html'), 'utf8'), /workspace\.js\?v=20261214-role-localization-r1/,
+  'Workspace localization update should use a fresh script cache key');
 const controlClient = fs.readFileSync(path.join(root, 'control/control.js'), 'utf8');
 assert.match(controlClient, /const displaySupportLabel\s*=\s*\(value\)\s*=>\s*window\.astatText\?\.\(value\)\s*\?\?\s*value/,
   'support queue uses the shared Russian label map');
