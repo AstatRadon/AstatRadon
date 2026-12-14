@@ -1,5 +1,11 @@
 # QA 0.5.0 — Desktop, release packages, and public site — 2026-12-13
 
+## Imported Linux-tool archive link rejection · 2026-12-14
+
+- Added a Desktop Smoke fixture that creates a ZIP entry with Unix symbolic-link attributes and verifies import rejects it before adding any package to the local catalog. The existing traversal fixture remains in the same check.
+- `dotnet run --project tests/AstatRadon.Smoke -c Release` passed, including traversal and symlink rejection. `dotnet build AstatRadon.sln -c Release --no-restore` passed with 0 warnings and 0 errors.
+- This is regression coverage for existing archive validation; no Website source, production service, user data, or release package changed.
+
 ## Release legal-route gate CI · 2026-12-14
 
 - GitHub Actions Quality run #516 (`49228359343`) completed successfully for commit `a3c432412ac49df6cab986bda6253cd098940f46`; both the Windows Release/regression job and isolated PostgreSQL authorization job passed.

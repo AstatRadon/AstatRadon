@@ -162,9 +162,21 @@ try
     var traversalRejected = false;
     try { await packageStore.ImportFileAsync(traversalArchivePath); }
     catch (InvalidDataException) { traversalRejected = true; }
+
+    var symlinkArchivePath = Path.Combine(importedPackageFixture, "symlink.zip");
+    using (var archive = ZipFile.Open(symlinkArchivePath, ZipArchiveMode.Create))
+    {
+        var symlink = archive.CreateEntry("scripts/linked.py");
+        symlink.ExternalAttributes = unchecked((int)(0xA000u << 16));
+        await using var writer = new StreamWriter(symlink.Open());
+        await writer.WriteAsync("print('must not follow a link')");
+    }
+    var symlinkRejected = false;
+    try { await packageStore.ImportFileAsync(symlinkArchivePath); }
+    catch (InvalidDataException) { symlinkRejected = true; }
     await packageStore.RemoveAsync(package);
-    Check(traversalRejected && !(await packageStore.LoadAsync()).Any(),
-        "Imported Linux ZIP rejects traversal paths and package removal clears only its local catalog entry");
+    Check(traversalRejected && symlinkRejected && !(await packageStore.LoadAsync()).Any(),
+        "Imported Linux ZIP rejects traversal paths and symbolic links, and package removal clears only its local catalog entry");
 }
 finally
 {
