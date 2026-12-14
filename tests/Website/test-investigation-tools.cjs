@@ -70,6 +70,20 @@ async function main() {
   assert.equal(data.links.length, 0, 'removing an entity should remove only linked edges');
   assert.equal(data.events.length, 1);
 
+  for (let index = 0; index < store.limits.cases; index++) {
+    store.upsertCase({ title: `Preserved case ${index}` });
+  }
+  const beforeOverflowImport = values.get('astat.local.investigations.v1');
+  const overflowCase = {
+    id: 'f0000000-0000-4000-8000-000000000001', title: 'Imported overflow', status: 'open', summary: '',
+    createdAt: '2026-12-14T00:00:00.000Z', updatedAt: '2026-12-14T00:00:00.000Z',
+  };
+  assert.throws(() => store.mergeBackup({ version: 1, cases: [overflowCase], notes: [], entities: [], links: [], events: [] }),
+    /Импорт превысит допустимое количество локальных записей/,
+    'merging an additional case beyond the local count limit should be rejected');
+  assert.equal(values.get('astat.local.investigations.v1'), beforeOverflowImport,
+    'a rejected over-limit merge must leave all previously saved local records byte-for-byte unchanged');
+
   const ui = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/workspace/investigation-tools-ui.js'), 'utf8');
   for (const name of ['Entity Manager', 'Timeline Builder', 'Link Graph']) assert.match(ui, new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `${name} should be wired into Workspace`);
   assert.match(ui, /function localDialog\(title, description\)/, 'Workspace tools should use the shared native dialog');
