@@ -113,6 +113,43 @@ async function main() {
   assert.ok(html.indexOf('src="investigation-tools.js') < html.indexOf('src="workspace.js'), 'local data store should load before catalog actions');
   assert.match(html, /src="investigation-tools-ui\.js[^>]+defer>/, 'investigation UI wrapper should load after the Workspace tools');
   assert.doesNotMatch(fs.readFileSync(source, 'utf8'), /\bfetch\s*\(/, 'investigation record storage must not make network requests');
+  const deletionDialogSource = ui.match(/(let deletionDialogSequence = 0;[\s\S]*?)\n  function renderCaseManager\(/);
+  assert.ok(deletionDialogSource, 'deletion confirmation implementation should be available for behavioral checks');
+  class DialogElement {
+    constructor(tag) { this.tagName = tag; this.children = []; this.attributes = new Map(); this.listeners = new Map(); this.style = {}; this.open = false; this.removed = false; }
+    append(...items) { this.children.push(...items); }
+    setAttribute(name, value) { this.attributes.set(name, value); }
+    addEventListener(name, listener) { this.listeners.set(name, listener); }
+    showModal() { this.open = true; }
+    focus() { document.activeElement = this; }
+    close(value = '') { this.returnValue = value; this.open = false; this.listeners.get('close')?.(); }
+    remove() { this.removed = true; document.body.children = document.body.children.filter(item => item !== this); }
+  }
+  const document = { body: { children: [], append(item) { this.children.push(item); } }, activeElement: null, createElement(tag) { return new DialogElement(tag); } };
+  const make = (tag, text, className) => { const element = document.createElement(tag); if (text !== undefined) element.textContent = text; if (className) element.className = className; return element; };
+  const actionButton = (label, action, className = 'secondary') => { const button = make('button', label, className); button.type = 'button'; button.onclick = action; return button; };
+  const getConfirm = new Function('document', 'make', 'actionButton', `${deletionDialogSource[1]}; return confirmLocalDeletion;`);
+  const confirmLocalDeletion = getConfirm(document, make, actionButton);
+  const cancelled = confirmLocalDeletion('Удалить локальную запись?');
+  const cancelDialog = document.body.children.at(-1), cancelActions = cancelDialog.children[2];
+  assert.equal(document.activeElement, cancelActions.children[0], 'Cancel should receive initial keyboard focus');
+  assert.equal(cancelDialog.attributes.get('aria-labelledby'), cancelDialog.children[0].id, 'dialog title should be programmatically named');
+  assert.equal(cancelDialog.attributes.get('aria-describedby'), cancelDialog.children[1].id, 'dialog description should be programmatically associated');
+  cancelActions.children[0].onclick();
+  assert.equal(await cancelled, false, 'Cancel must deny deletion');
+  assert.equal(cancelDialog.removed, true, 'cancelled dialog should be removed');
+  const confirmed = confirmLocalDeletion('Удалить локальную запись?');
+  const confirmDialog = document.body.children.at(-1);
+  confirmDialog.children[2].children[1].onclick();
+  assert.equal(await confirmed, true, 'explicit Delete must authorize deletion');
+  const escaped = confirmLocalDeletion('Удалить локальную запись?');
+  const escapeDialog = document.body.children.at(-1);
+  escapeDialog.close();
+  assert.equal(await escaped, false, 'native Escape close must deny deletion');
+  const outsideClick = confirmLocalDeletion('Удалить локальную запись?');
+  const outsideDialog = document.body.children.at(-1);
+  outsideDialog.listeners.get('click')({ target: outsideDialog });
+  assert.equal(await outsideClick, false, 'outside click must deny deletion');
   console.log('PASS Workspace cases, notes, entities, links, timeline, cascades, and non-destructive backup merge');
 }
 
