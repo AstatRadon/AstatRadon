@@ -152,7 +152,12 @@ assert.match(roadmapClient, /heading\.textContent=tr\(status\)/, 'roadmap status
 const academyClient = fs.readFileSync(path.join(root, 'src/academy/academy.js'), 'utf8');
 assert.match(academyClient, /astatText\?\.\(c\.title\)/, 'CTF titles should be localized at render time');
 assert.match(academyClient, /astatText\?\.\(c\.difficulty\)/, 'composed CTF difficulty labels should be localized before rendering');
+assert.match(academyClient, /ctfDifficultyLabels\[c\.difficulty\]\?\?window\.astatText/, 'CTF-specific difficulty labels should take precedence over generic translations');
 assert.match(academyClient, /courseLevelLabel\(c\.level\)/, 'course levels should be localized in the catalog and lesson header');
+assert.match(academyClient, /astatText\?\.\(progression\.rank\)/, 'Academy progression rank should use the shared Russian locale');
+assert.match(academyClient, /astatText\?\.\(row\.rank\)/, 'Academy leaderboard ranks should use the shared Russian locale');
+assert.match(academyClient, /astatText\?\.\(data\.rank\)/, 'CTF completion feedback should localize the server rank');
+assert.equal(window.astatText('Recruit'), 'Новобранец', 'server rank keys should render as Russian labels');
 const courses = JSON.parse(fs.readFileSync(path.join(root, 'src/academy/courses.json'), 'utf8'));
 const ctf = JSON.parse(fs.readFileSync(path.join(root, 'src/academy/ctf.json'), 'utf8'));
 for (const course of courses) assert.notEqual(window.astatText(course.title), course.title, `course title needs a Russian label: ${course.title}`);
