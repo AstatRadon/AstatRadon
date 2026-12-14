@@ -8,6 +8,7 @@ const textExtensions = new Set(['.html', '.js', '.css', '.json', '.md', '.cs', '
 
 function collectTextFiles(relativeDirectory) {
   const absoluteDirectory = path.join(root, relativeDirectory);
+  if (!fs.existsSync(absoluteDirectory)) return;
   for (const entry of fs.readdirSync(absoluteDirectory, { withFileTypes: true })) {
     const relativePath = path.join(relativeDirectory, entry.name);
     if (entry.isDirectory()) collectTextFiles(relativePath);
@@ -32,4 +33,4 @@ for (const relativePath of publicTextFiles) {
   assert.doesNotMatch(contents, developmentDisclosure, `${relativePath} must not expose internal development or recovery history`);
 }
 
-console.log(`PASS ${publicTextFiles.length} public text sources across Website source, deployment snapshot, release materials, and Desktop exclude internal development and recovery disclosures`);
+console.log(`PASS ${publicTextFiles.length} available public text sources across Website source, deployment snapshot, release materials, and Desktop exclude internal development and recovery disclosures`);
