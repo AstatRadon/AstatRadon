@@ -72,6 +72,12 @@ async function main() {
 
   const ui = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/workspace/investigation-tools-ui.js'), 'utf8');
   for (const name of ['Entity Manager', 'Timeline Builder', 'Link Graph']) assert.match(ui, new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `${name} should be wired into Workspace`);
+  assert.match(ui, /function confirmLocalDeletion\(message\)/, 'Local record deletion should use an in-app confirmation dialog');
+  assert.match(ui, /aria-labelledby/, 'Deletion dialog should have an accessible title');
+  assert.match(ui, /aria-describedby/, 'Deletion dialog should describe the action');
+  assert.doesNotMatch(ui, /\bconfirm\(/, 'Local record deletion should not use browser-native confirmation');
+  for (const action of ['removeCase', 'removeNote', 'removeEntity', 'removeEvent', 'removeLink'])
+    assert.match(ui, new RegExp(`await confirmLocalDeletion\\([\\s\\S]{0,180}?${action}`), `${action} should wait for explicit confirmation`);
   assert.match(ui, /экспорт локальной копии/i);
   assert.match(ui, /Объединить копию/);
   assert.match(ui, /svg\.setAttribute\('viewBox'/, 'Link Graph should render a vector graph');
@@ -97,11 +103,13 @@ async function main() {
   assert.equal(serverWorkspace, workspace, 'API-served tool catalog should match canonical Website source');
   for (const name of ['Link Graph', 'Timeline Builder', 'Entity Manager']) assert.match(serverWorkspace, new RegExp(`\\['${name}',[^\\]]*,'Ready'\\]`), `API-served ${name} should be enabled in the catalog`);
   for (const asset of ['investigation-tools.js', 'investigation-tools-ui.js']) assert.ok(fs.existsSync(path.join(serverWorkspaceRoot, asset)), `API-served Workspace should include ${asset}`);
+  assert.equal(fs.readFileSync(path.join(serverWorkspaceRoot, 'investigation-tools-ui.js'), 'utf8'), ui, 'API-served deletion dialog should match the Website source');
   assert.ok(fs.existsSync(path.resolve(serverWorkspaceRoot, '../localization/ru-RU.js')), 'API-served Russian localization bundle should exist');
   const html = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/workspace/index.html'), 'utf8');
   assert.equal(fs.readFileSync(path.join(serverWorkspaceRoot, 'index.html'), 'utf8'), html,
     'API-served Workspace HTML should match canonical Website source');
   assert.match(html, /workspace\.js\?v=20261213-file-safety-r1/, 'Workspace script cache key should change with the file analysis limits');
+  assert.match(html, /investigation-tools-ui\.js\?v=20261214-confirm-dialog-r1/, 'Workspace should load the updated deletion dialog');
   assert.ok(html.indexOf('src="investigation-tools.js') < html.indexOf('src="workspace.js'), 'local data store should load before catalog actions');
   assert.match(html, /src="investigation-tools-ui\.js[^>]+defer>/, 'investigation UI wrapper should load after the Workspace tools');
   assert.doesNotMatch(fs.readFileSync(source, 'utf8'), /\bfetch\s*\(/, 'investigation record storage must not make network requests');
