@@ -1,3 +1,10 @@
+# Academy course-level localization · 2026-12-14
+
+- Published static root `/srv/astatradon/releases/site-20261214-academy-levels-ru-r1/root`; active `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-academy-levels-ru-20261214r1` targets `/srv/astatradon/releases/site-20261214-workspace-role-localization-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-academy-levels-ru-20261214r1` preserves the old Academy HTML/script and current-root pointer; all entries passed `sha256sum -c SHA256SUMS`. The immutable release differs from the previous site root only in `academy/index.html` and `academy/academy.js`.
+- Local checksums match live responses: Academy script `A012CC7C0B53065A81D9E572DC3F47979F0688C298BC48962D5C979105AD1A4D`, HTML `B9CEE84CA73B14771AB492CA52DEC45DEE8C05DB0F8E0B41AA9314015049ED6F`. All 45 Website regression scripts passed; GitHub Quality run #566 passed Windows Release/regressions and PostgreSQL community integration. `nginx -t` passed before and after the atomic switch; `/health` stayed `ready`. No API restart or account/database/release-catalog change occurred.
+- Academy now renders `INTRO` and `SANDBOX` as Russian display labels while preserving stored course values. Broader overhaul, legal publication, and visual/end-to-end acceptance remain open.
+
 # Workspace role localization · 2026-12-14
 
 - Published static root `/srv/astatradon/releases/site-20261214-workspace-role-localization-r1/root`; `/srv/astatradon/current` resolves there. Rollback link `/srv/astatradon/current.rollback-workspace-role-localization-20261214r1` targets `/srv/astatradon/releases/site-20261214-ctf-hint-r1/root`.

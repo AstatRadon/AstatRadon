@@ -2854,3 +2854,10 @@ The read-only public-site preflight now continues through every route and aggreg
 - The canonical and Website localization checks passed; all 45 `tests/Website/*.cjs` regressions passed. The API Release build passed with zero warnings and zero errors. GitHub Quality run #564 (`49272277692`) passed both Windows Release/regression and PostgreSQL community integration jobs.
 - Published the static Workspace update after verifying a mode-700 root-only backup and its manifest. The active root is `/srv/astatradon/releases/site-20261214-workspace-role-localization-r1/root`; rollback targets the immediately prior `site-20261214-ctf-hint-r1` root. Live page/script hashes and all 17 configured non-legal public routes passed; both health endpoints remained `ready`, and API restart count stayed zero.
 - This closes only the reviewed Workspace role-label localization gap, not the specification's full localization audit or paired 0.5.0 acceptance gates.
+
+## Academy course-level localization · 2026-12-14
+
+- Academy course cards and lesson headers now translate the display-only `INTRO` and `SANDBOX` prefixes into Russian. The catalog values and course identifiers remain unchanged.
+- Added regression assertions to the canonical localization check and Website CI. All 45 Website regression scripts passed locally. GitHub Quality run #566 (`49274973852`) passed Windows Release/regressions and PostgreSQL community integration.
+- Published `/srv/astatradon/releases/site-20261214-academy-levels-ru-r1/root` after verifying a mode-700 backup and manifest. The only changes from the previous immutable root are `academy/index.html` and `academy/academy.js`; their live SHA-256 values match the local files. `nginx -t` passed before/after, `/health` remained `ready`, and API restart count was unaffected.
+- This closes one narrow Academy localization gap; full platform localization and 0.5.0 acceptance remain open.
