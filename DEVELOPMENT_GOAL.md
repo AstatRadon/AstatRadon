@@ -1227,3 +1227,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - GitHub Actions Quality run `49300995056` passed for commit `ed3c31177ea4033dc0a1fbafffa8e6065133307d`: Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, legal release guard, Website/Control Center regressions, and PostgreSQL community authorization integration all succeeded.
 - This confirms the compressed Control Center asset parity fix and regression coverage. It does not close external 0.5.0 acceptance gates; no production site, API, database, release catalog, or user data was changed.
+
+## Secondary-display narrow-window acceptance · 2026-12-14
+
+- Used Windows Snap on the isolated current-source guest Settings QA window (window ID `6948318`) on the secondary QA display to inspect the approximately half-width layout. At this width the context pane is removed, navigation remains scrollable, and Overview cards plus Arsenal category/tool cards wrap without horizontal scrolling or clipped content. Both pages navigated successfully in guest mode.
+- Restored the window to maximized and returned it to Settings. The local “remember window size” preference is enabled again. No tool was run, no credentials or user data were entered, and no server/API request or setting change was made beyond temporarily toggling and restoring the test preference.
+- This confirms narrow-width visual behavior for Overview and Arsenal only. Other pages, DPI scales, and accessibility announcements remain outside this check; release acceptance remains open.
