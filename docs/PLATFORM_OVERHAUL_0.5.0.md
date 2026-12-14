@@ -5,6 +5,11 @@
 - Visual QA showed the initial outline on Email and advanced it to Password with Tab. UI Automation continued to report Email after Tab; this may be an automation-provider mismatch and is not proof of Narrator speech. Narrator output remains unverified.
 - This is a Desktop-only source change. No Website/API production assets, database, account data, or service were changed. Paired 0.5.0 release acceptance remains gated.
 
+## Gateway focus GitHub CI · 2026-12-14
+
+- GitHub Actions Quality run #544 (`49254603500`) passed both Windows release build/regression checks and PostgreSQL community authorization integration for commit `02d4715b3f52553947fa3950d805de5dd22feb9b`.
+- The run verifies the committed source and automated checks; it does not verify Narrator speech or close the remaining 0.5.0 release gates.
+
 ## Desktop visual and sign-in acceptance · 2026-12-14
 
 - Built a fresh isolated Desktop + Startup pair from the current source, generated its Startup integrity manifest, and launched it without using the older workspace payload. Startup verified the packaged Desktop files, and the HTTPS `/health` probe reported connected.
