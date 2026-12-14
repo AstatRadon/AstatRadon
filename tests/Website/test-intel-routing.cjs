@@ -32,6 +32,8 @@ const safeReferenceSource = map.match(/^function safeExternalHttpsUrl\(value\)\s
 assert.ok(safeReferenceSource, 'map references from external feeds must pass through an HTTPS URL parser');
 assert.ok(map.includes('const reference = safeExternalHttpsUrl(geo.reference);'),
   'the map must store only a validated external reference URL');
+assert.match(map, /Геоданные: \$\{record\.source\} · \$\{new URL\(record\.reference\)\.hostname\}/,
+  'geolocation popup links must disclose the validated reference hostname');
 assert.match(mapHtml, /map\.js\?v=[A-Za-z0-9._-]+/, 'the map page must request a cache-versioned sanitizer script');
 const urlContext = { URL };
 require('node:vm').runInNewContext(`${safeReferenceSource}; globalThis.safeExternalHttpsUrl=safeExternalHttpsUrl;`, urlContext);

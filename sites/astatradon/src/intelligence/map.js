@@ -139,7 +139,7 @@ function drawGeoObservations(rows, feedName) {
       geoDetail.replaceChildren();
       const summary = document.createElement('strong'); summary.textContent = record.name;
       const note = document.createElement('span'); note.textContent = record.countryName ? ` · запись RDAP страны регистрации: ${record.countryName} · точка Natural Earth показывает страну реестра, не точное физическое положение узла или оператора угроз.` : ` ${record.type} · источник индикатора: ${record.feedName} · точка относится к сетевой инфраструктуре, не к местонахождению оператора угроз.`;
-      const link = document.createElement('a'); link.href = record.reference; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = ` Геоданные: ${record.source}`;
+      const link = document.createElement('a'); link.href = record.reference; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = ` Геоданные: ${record.source} · ${new URL(record.reference).hostname}`;
       geoDetail.append(summary, note, link);
     };
     geoMarkers.append(marker);
