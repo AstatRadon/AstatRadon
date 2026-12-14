@@ -1,3 +1,9 @@
+## Gateway focus verified with Windows UI Automation · 2026-12-14
+
+- Rechecked the current isolated Desktop 0.5.0.0 executable (SHA-256 `5AF204DA21CAC12AE4CB18FCE9893B978E98305BB5D124FC530E1D4F3F85CE51`) on DISPLAY2, the 24-inch secondary monitor. The visible keyboard sequence and Windows `AutomationElement.FocusedElement` agreed: Email → Password → «Показать пароль» → «Войти»; each queried control reported `HasKeyboardFocus=true`.
+- The earlier Email-after-Tab mismatch came from the `sky` screen snapshot's stale focused-element text, not the Windows UI Automation focus provider. Registration exposed username, email, password, confirmation, and both consent controls; Recovery exposed email and its send action. No credentials were entered, no form was submitted, and no account or production data changed.
+- Narrator speech remains unverified. This supersedes prior notes attributing the focus discrepancy to the Windows accessibility provider; TPM runtime, independent MFA-key recovery, approved legal text, broader cross-component audit, and final owner acceptance remain open.
+
 ## Secondary display regression check · 2026-12-14
 
 - On the isolated guest Desktop package, the Overview, local Investigations, Academy course list, and lesson view rendered at 1900×1042. Navigation and lesson opening worked; no lesson answer or progress was submitted.

@@ -1,3 +1,9 @@
+## Gateway focus verified with Windows UI Automation · 2026-12-14
+
+- Rechecked the current isolated Desktop 0.5.0.0 executable (SHA-256 `5AF204DA21CAC12AE4CB18FCE9893B978E98305BB5D124FC530E1D4F3F85CE51`) on DISPLAY2, the 24-inch secondary monitor. The visible keyboard sequence and Windows `AutomationElement.FocusedElement` agreed: Email → Password → «Показать пароль» → «Войти»; each queried control reported `HasKeyboardFocus=true`.
+- The earlier Email-after-Tab mismatch came from the `sky` screen snapshot's stale focused-element text, not the Windows UI Automation focus provider. Registration exposed username, email, password, confirmation, and both consent controls; Recovery exposed email and its send action. No credentials were entered, no form was submitted, and no account or production data changed.
+- Narrator speech was not independently heard or verified and remains open. This corrects the previous accessibility-provider diagnosis; broader UI, TPM, independent MFA-key recovery, legal approval, and final owner acceptance gates remain open.
+
 ## Achievement catalog verification · 2026-12-14
 
 - Re-ran the existing local ServerChecks suite in Release mode with its database-unavailable test configuration. It passed and reported 64 unique achievement definitions, with complete metadata and Russian titles for all 64. Corrected two historical documentation counts that said 62.
