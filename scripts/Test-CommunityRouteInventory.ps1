@@ -52,11 +52,40 @@ foreach ($declaration in $declarations) {
         throw "Community route $($declaration.Groups[1].Value) $($declaration.Groups[2].Value) has $($matches.Count) explicit classification probes; expected exactly one."
     }
     [void]$communityProbes.Remove($matches[0])
+    [void]$probes.Remove($matches[0])
 }
 
-if ($communityProbes.Count -gt 0) {
-    $unmatched = $communityProbes | ForEach-Object { "$($_.Method) $($_.Path)" }
-    throw "Route probes do not map to a Community endpoint: $($unmatched -join ', ')."
+$programSource = Get-Content (Join-Path $root 'src/AstatRadon.Server/Program.cs') -Raw
+$programDeclarations = [System.Collections.Generic.List[object]]::new()
+foreach ($match in [regex]::Matches($programSource, 'app\.Map(Get|Post|Put|Patch|Delete)\("([^"]+)"')) {
+    $programDeclarations.Add([pscustomobject]@{ Method = $match.Groups[1].Value; Template = $match.Groups[2].Value })
+}
+foreach ($match in [regex]::Matches($programSource, 'app\.MapMethods\("([^"]+)"\s*,\s*\[([^\]]+)\]')) {
+    foreach ($method in [regex]::Matches($match.Groups[2].Value, '"(GET|POST|PUT|PATCH|DELETE)"')) {
+        $verb = $method.Groups[1].Value
+        $programDeclarations.Add([pscustomobject]@{ Method = $verb.Substring(0, 1) + $verb.Substring(1).ToLowerInvariant(); Template = $match.Groups[1].Value })
+    }
+}
+if ($programDeclarations.Count -ne 67) { throw "Program endpoint inventory contains $($programDeclarations.Count) method/path routes; review route classification." }
+
+foreach ($declaration in $programDeclarations) {
+    $parts = foreach ($part in $declaration.Template.Trim('/').Split('/')) {
+        if ($part -match '^\{[^}:]+:long\}$') { '\d+' }
+        elseif ($part -match '^\{[^}:]+:guid\}$') { '[0-9a-fA-F-]{36}' }
+        elseif ($part -match '^\{[^}]+\}$') { '[^/]+' }
+        else { [regex]::Escape($part) }
+    }
+    $pattern = '^/' + ($parts -join '/') + '$'
+    $matches = @($probes | Where-Object { $_.Method -ieq $declaration.Method -and $_.Path -match $pattern })
+    if ($matches.Count -ne 1) {
+        throw "Program route $($declaration.Method) $($declaration.Template) has $($matches.Count) explicit classification probes; expected exactly one."
+    }
+    [void]$probes.Remove($matches[0])
 }
 
-Write-Output "PASS all $($declarations.Count) Community endpoint declarations map one-to-one to explicit authorization probes."
+if ($probes.Count -gt 0) {
+    $unmatched = $probes | ForEach-Object { "$($_.Method) $($_.Path)" }
+    throw "Route probes do not map to a Program or Community endpoint: $($unmatched -join ', ')."
+}
+
+Write-Output "PASS all $($declarations.Count) Community and $($programDeclarations.Count) Program method/path routes map one-to-one to explicit authorization probes."

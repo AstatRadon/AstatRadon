@@ -57,7 +57,7 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -keyout "$RUNNER_TEMP/astat-test.key" -out "$RUNNER_TEMP/astat-test.crt" -days 1 -subj '/CN=127.0.0.1'
           openssl pkcs12 -export -out "$RUNNER_TEMP/astat-test.pfx" -inkey "$RUNNER_TEMP/astat-test.key" -in "$RUNNER_TEMP/astat-test.crt" -passout pass:astat-test-only
 
-      - name: Verify Community authorization route inventory
+      - name: Verify API authorization route inventories
         shell: pwsh
         run: ./scripts/Test-CommunityRouteInventory.ps1
 

@@ -2,7 +2,7 @@
 
 - The general Community API integration matrix still expected 73 endpoint declarations after eight routes had been added (four private-dialog routes and four closed-channel membership administration routes). The dedicated CI integration covers direct-message behavior, but the full matrix's route-count guard had not been refreshed.
 - Added four explicit anonymous-denial probes for listing/creating dialogs and reading/sending dialog messages; updated the source inventory guard to 81 declarations. Extracted the one-to-one route-to-probe check into a standalone PowerShell verifier and added it to GitHub Quality before the PostgreSQL authorization job, so route inventory validation runs independently of the full local integration harness.
-- The standalone verifier passed: all 81 endpoint declarations matched exactly one explicit authorization/public probe. PowerShell parser validation passed; the four direct-dialog probes are present.
+- The standalone verifier now covers both API route files: all 81 `CommunityEndpoints.cs` routes and all 67 method/path declarations in `Program.cs` map exactly once to an explicit authorization/public probe. PowerShell parser validation passed; the four direct-dialog probes are present.
 - Release solution build passed with 0 warnings and 0 errors; `AstatRadon.ServerChecks` and Desktop Smoke both exited successfully. This was a local source/test correction; no production API, database, or Website was changed.
 
 ## Community direct messages rollout · 2026-12-14
