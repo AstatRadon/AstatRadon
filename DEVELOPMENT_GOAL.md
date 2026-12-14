@@ -1201,3 +1201,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - The bounded local file signature inspector returned English display names for PNG, JPEG, GIF, PDF, ZIP, Windows PE, ELF, and RAR files. Replaced these with Russian names while retaining the standard format abbreviations and existing byte-signature detection behavior.
 - Added a Desktop Smoke regression check that covers every supported display label and forbids the known English strings. Release Smoke passed (167 checks, exit code 0); `git diff --check` passed. This is Desktop-only; Website and production data were unaffected.
+## Desktop QA artifact freshness · 2026-12-14
+
+- GitHub Actions Quality run `49295919145` passed both Windows release/regression and PostgreSQL community authorization jobs for commit `a2d71623f8bb8291dfc8d231eb255cee530f9e53`.
+- A guest-mode visual spot check was made against the already-open `artifacts/monitor-qa-20261214` executable (SHA-256 `B1F1E38D45589CE3C6DA846B658C1A2381AD116E84B89C631630AF6D19EC13B8`, file timestamp 2026-12-14 07:54 UTC). It showed the Settings sign-in gate, but that binary predates the current source checkout and is not valid evidence against the current guest Settings implementation. Current source Smoke guard and CI pass verify that local Settings remain available to guests; fresh packaged visual confirmation is still pending. No login, network tool, preference change, or account data mutation occurred.
+- This Desktop-only verification note does not change Website assets. The paired production release remains gated; no main-site deployment was made.
