@@ -9,6 +9,7 @@ const script = fs.readFileSync(path.join(root, 'releases/releases.js'), 'utf8');
 const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
 const controlScript = fs.readFileSync(path.join(root, 'control/control.js'), 'utf8');
 const releaseScript = script;
+const controlApiScript = fs.readFileSync(path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot/control/control.js'), 'utf8');
 const serverEndpoints = fs.readFileSync(path.resolve(__dirname, '../../src/AstatRadon.Server/CommunityEndpoints.cs'), 'utf8');
 assert.match(html, /<option>Alpha<\/option>/, 'public release filter must expose the Alpha channel supported by the API');
 const safeReleaseUrlSource = controlScript.match(/^function safeReleaseDownloadUrl\(value\)\{.*\}$/m)?.[0];
@@ -31,6 +32,10 @@ assert.deepEqual(JSON.parse(JSON.stringify(publicUrlContext.safeReleaseDownloadU
 assert.deepEqual(JSON.parse(JSON.stringify(publicUrlContext.safeReleaseDownloadUrl('https://downloads.example:8443/app.zip'))), { href: 'https://downloads.example:8443/app.zip', host: 'downloads.example:8443', external: true });
 assert.match(releaseScript, /Ссылка на загрузку отсутствует или небезопасна/,'unsafe public release URLs must render as disabled text');
 assert.match(controlScript, /Ссылка недоступна/,'unsafe stored release URLs must render as disabled text instead of a link');
+assert.match(controlScript, /link\.textContent='Скачать · '\+new URL\(safeUrl,location\.origin\)\.host/, 'owner release downloads must disclose the validated destination host');
+assert.equal(controlApiScript, controlScript, 'the API-served Control Center client must match the Website source byte-for-byte');
+assert.match(html, /releases\.js\?v=20261214-download-host-r1/, 'public Releases script must have a fresh cache key');
+assert.match(controlHtml, /control\.js\?v=20261214-release-host-r1/, 'Control Center script must have a fresh cache key');
 assert.match(controlHtml, /<form id="release-form"[^>]*>[\s\S]*?<input name="id" type="hidden"[\s\S]*?<button id="release-submit"[^>]*>[\s\S]*?<button id="release-cancel" type="button"/, 'owner release editor must support selecting and cancelling edits');
 assert.match(controlScript, /api\(id\?`\/account\/admin\/releases\/\$\{encodeURIComponent\(id\)\}`:'\/account\/admin\/releases',{method:id\?'PUT':'POST'/, 'release editor must update the selected row and keep create behavior');
 assert.match(controlScript, /edit\.disabled=!!r\.withdrawnAt/, 'withdrawn releases must not offer active edit controls');

@@ -2634,3 +2634,7 @@ The public Releases page independently validates API-provided package URLs. Same
 ### Release download destination validation · 2026-12-14
 
 The Releases page now independently validates API-provided download URLs: same-origin links must remain under `/download/`; external links require HTTPS, reject credentials, and display the complete host. Unsafe URLs are disabled. The page script cache key was refreshed. All 50 Website and Website-tool regressions passed locally and GitHub Quality CI #488 passed all PostgreSQL, Windows Release, server security, Desktop Smoke, and website jobs. The static production update was published with a verified root-only backup and rollback target; all 17 public routes, ready health endpoints, security headers, API/Website package parity, and live asset hashes passed. No API, database, account, release metadata, or Desktop package changed; API restart count remained zero. Broader security and paired 0.5.0 acceptance gates remain open.
+
+## Control Center release destination disclosure · 2026-12-14
+
+The owner-only release list now displays the validated host (including a non-default port) for each download link. The cache key and API-served static mirror were refreshed; raw, gzip and Brotli assets match. All 50 Website and Website-tool regression scripts passed locally. GitHub CI and publication with a verified root-only backup/rollback remain pending. No API binary, database or release metadata changed.
