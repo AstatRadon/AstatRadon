@@ -2696,3 +2696,7 @@ The shared approval check now lives in `scripts/PublicLegalGate.psm1` and is als
 ### Release download origin allowlist · 2026-12-14
 
 The release downloader now accepts only the official HTTPS website `/download/` origin or loopback for local development. Desktop API settings and release-link rendering use exact official host checks. Smoke verifies disallowed subdomains fail before a request is sent; full Release build and Desktop Smoke pass. No Website asset or production state changed; CI for this follow-up is pending.
+
+### Public release preflight complete diagnostics · 2026-12-14
+
+The read-only public-site preflight now continues through every route and aggregates route, security-header, health, and API/Website release-manifest failures into one final report. PowerShell parsing passed. The live check returned HTTP 200 for the 13 primary pages and all three API/manifest endpoints; both health endpoints reported `ready`, and the 0.5.0 package catalog matched the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). It also surfaced both unresolved legal routes: `/terms/` and `/privacy/` return HTTP 404. No production data was changed. The release remains blocked until owner-approved legal documents are published and pass the shared approval gate.

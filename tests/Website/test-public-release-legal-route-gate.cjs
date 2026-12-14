@@ -15,6 +15,10 @@ for (const route of ['/terms/', '/privacy/']) {
 
 assert.match(source, /if\s*\(\[int\]\$response\.StatusCode\s*-ne\s*200\)/,
   'preflight must fail when a required route is unavailable');
+assert.match(source, /\$failures\.Add\(/,
+  'preflight must collect failures so one unavailable route does not hide later results');
+assert.match(source, /Read-only preflight found \$\(\$failures\.Count\) issue\(s\)/,
+  'preflight must summarize all collected failures at the end');
 assert.match(source, /@\([^\r\n]*'\/terms\/'[^\r\n]*'\/privacy\/'[^\r\n]*\)/,
   'legal pages must be included in the security-header checks');
 assert.match(source, /legalVersionSource\s*=\s*Get-Content\s+-Raw/,

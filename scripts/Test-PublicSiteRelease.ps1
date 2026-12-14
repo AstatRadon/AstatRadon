@@ -5,6 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'PublicLegalGate.psm1') -Force
+$failures = [System.Collections.Generic.List[string]]::new()
 
 if ($BaseUri.Scheme -ne 'https') {
     throw 'The public-site preflight requires an HTTPS base URL.'
@@ -29,67 +30,94 @@ $routes = @(
 )
 
 foreach ($route in $routes) {
-    $response = Invoke-WebRequest -Uri ($origin + $route) -TimeoutSec $TimeoutSeconds -SkipHttpErrorCheck
+    try { $response = Invoke-WebRequest -Uri ($origin + $route) -TimeoutSec $TimeoutSeconds -SkipHttpErrorCheck }
+    catch {
+        $failures.Add("Public route $route could not be fetched: $($_.Exception.Message)")
+        continue
+    }
     if ([int]$response.StatusCode -ne 200) {
-        throw "Public route $route returned HTTP $($response.StatusCode)."
+        $failures.Add("Public route $route returned HTTP $($response.StatusCode).")
+        continue
     }
     Write-Output "PASS HTTP 200 $route"
 
     if ($route -in @('/terms/', '/privacy/')) {
         $documentName = if ($route -eq '/terms/') { 'Terms' } else { 'Privacy' }
+        $legalApproved = $true
         try { $null=Assert-ApprovedPublicLegalHtml -Document $documentName -Html $response.Content -ExpectedVersion ([string]$legalVersions[$documentName]) }
-        catch { throw "Public legal route $route is not approved: $($_.Exception.Message)" }
-        Write-Output "PASS approved version $route ($($legalVersions[$documentName]))"
+        catch { $legalApproved = $false; $failures.Add("Public legal route $route is not approved: $($_.Exception.Message)") }
+        if ($legalApproved) { Write-Output "PASS approved version $route ($($legalVersions[$documentName]))" }
     }
 
     if ($route -in @('/', '/control/', '/terms/', '/privacy/', '/health', '/api/health')) {
         if ([string]::IsNullOrWhiteSpace([string]$response.Headers['Strict-Transport-Security'])) {
-            throw "Public route $route is missing Strict-Transport-Security."
+            $failures.Add("Public route $route is missing Strict-Transport-Security.")
         }
         if ([string]::IsNullOrWhiteSpace([string]$response.Headers['Content-Security-Policy'])) {
-            throw "Public route $route is missing Content-Security-Policy."
+            $failures.Add("Public route $route is missing Content-Security-Policy.")
         }
         if ([string]$response.Headers['X-Content-Type-Options'] -notmatch '(?i)nosniff') {
-            throw "Public route $route is missing X-Content-Type-Options: nosniff."
+            $failures.Add("Public route $route is missing X-Content-Type-Options: nosniff.")
         }
     }
 
     if ($route -in @('/health', '/api/health')) {
-        $health = $response.Content | ConvertFrom-Json
-        if ($health.status -ne 'ready') {
-            throw "Public health endpoint $route returned status '$($health.status)'."
+        try {
+            $health = $response.Content | ConvertFrom-Json
+            if ($health.status -ne 'ready') {
+                $failures.Add("Public health endpoint $route returned status '$($health.status)'.")
+            } else {
+                Write-Output "PASS ready $route"
+            }
         }
-        Write-Output "PASS ready $route"
+        catch { $failures.Add("Public health endpoint $route returned invalid JSON: $($_.Exception.Message)") }
     }
 }
 
-$catalogResponse = Invoke-WebRequest -Uri ($origin + '/api/releases') -TimeoutSec $TimeoutSeconds -SkipHttpErrorCheck
-$manifestResponse = Invoke-WebRequest -Uri ($origin + '/download/release.json') -TimeoutSec $TimeoutSeconds -SkipHttpErrorCheck
-$catalog = $catalogResponse.Content | ConvertFrom-Json -AsHashtable
-$manifest = $manifestResponse.Content | ConvertFrom-Json -AsHashtable
-$betaRecords = @($catalog | Where-Object { $_.version -eq '0.5.0' -and $_.channel -eq 'Beta' })
+$catalog = $null
+$manifest = $null
+try {
+    $catalogResponse = Invoke-WebRequest -Uri ($origin + '/api/releases') -TimeoutSec $TimeoutSeconds -SkipHttpErrorCheck
+    if ([int]$catalogResponse.StatusCode -ne 200) { throw "API release catalog returned HTTP $($catalogResponse.StatusCode)." }
+    $catalog = $catalogResponse.Content | ConvertFrom-Json -AsHashtable
+} catch { $failures.Add("Could not validate the API release catalog: $($_.Exception.Message)") }
+try {
+    $manifestResponse = Invoke-WebRequest -Uri ($origin + '/download/release.json') -TimeoutSec $TimeoutSeconds -SkipHttpErrorCheck
+    if ([int]$manifestResponse.StatusCode -ne 200) { throw "Website release manifest returned HTTP $($manifestResponse.StatusCode)." }
+    $manifest = $manifestResponse.Content | ConvertFrom-Json -AsHashtable
+} catch { $failures.Add("Could not validate the Website release manifest: $($_.Exception.Message)") }
 
-if ($betaRecords.Count -ne 1) {
-    throw "Expected exactly one Beta 0.5.0 API release record; found $($betaRecords.Count)."
+if ($null -ne $catalog -and $null -ne $manifest) {
+    try {
+        $betaRecords = @($catalog | Where-Object { $_.version -eq '0.5.0' -and $_.channel -eq 'Beta' })
+        if ($betaRecords.Count -ne 1) {
+            throw "Expected exactly one Beta 0.5.0 API release record; found $($betaRecords.Count)."
+        }
+
+        $release = $betaRecords[0]
+        $catalogHash = ([string]$release.sha256).ToLowerInvariant()
+        $manifestHash = ([string]$manifest.sha256).ToLowerInvariant()
+        if ($release.sizeBytes -ne $manifest.size -or $catalogHash -ne $manifestHash) {
+            throw 'The public API release catalog and Website download manifest do not match.'
+        }
+        if ($manifest.version -ne '0.5.0' -or $manifest.channel -ne 'Beta' -or $manifest.name -ne 'AstatRadon-0.5.0-Beta-win-x64.zip') {
+            throw 'The public Website manifest has an unexpected version, channel, or package name.'
+        }
+        if (@($manifest.parts).Count -ne 12) {
+            throw "Expected 12 bounded Website download chunks; found $(@($manifest.parts).Count)."
+        }
+        for ($index = 0; $index -lt 12; $index++) {
+            if ([string]$manifest.parts[$index] -ne "part-$index.bin") {
+                throw "Website download chunk $index has an unexpected name or order."
+            }
+        }
+        Write-Output "PASS API catalog matches Website manifest: $($manifest.size) bytes, SHA-256 $manifestHash."
+    } catch { $failures.Add("Release catalog and Website manifest validation failed: $($_.Exception.Message)") }
 }
 
-$release = $betaRecords[0]
-$catalogHash = ([string]$release.sha256).ToLowerInvariant()
-$manifestHash = ([string]$manifest.sha256).ToLowerInvariant()
-if ($release.sizeBytes -ne $manifest.size -or $catalogHash -ne $manifestHash) {
-    throw 'The public API release catalog and Website download manifest do not match.'
-}
-if ($manifest.version -ne '0.5.0' -or $manifest.channel -ne 'Beta' -or $manifest.name -ne 'AstatRadon-0.5.0-Beta-win-x64.zip') {
-    throw 'The public Website manifest has an unexpected version, channel, or package name.'
-}
-if (@($manifest.parts).Count -ne 12) {
-    throw "Expected 12 bounded Website download chunks; found $(@($manifest.parts).Count)."
-}
-for ($index = 0; $index -lt 12; $index++) {
-    if ([string]$manifest.parts[$index] -ne "part-$index.bin") {
-        throw "Website download chunk $index has an unexpected name or order."
-    }
+if ($failures.Count -gt 0) {
+    $summary = ($failures | ForEach-Object { "- $_" }) -join [Environment]::NewLine
+    throw "Read-only preflight found $($failures.Count) issue(s):$([Environment]::NewLine)$summary"
 }
 
-Write-Output "PASS API catalog matches Website manifest: $($manifest.size) bytes, SHA-256 $manifestHash."
 Write-Output 'Read-only preflight complete; no account or release data was changed.'
