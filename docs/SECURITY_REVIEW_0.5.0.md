@@ -4,6 +4,7 @@
 
 - The site candidate builder copied draft Terms and Privacy pages into website bundles, while the paired release verifier did not inspect them. A candidate could therefore appear structurally valid while carrying documents explicitly marked as unapproved and non-operative.
 - Candidate generation now stops before creating output unless both public legal pages match their account-registration versions and contain no draft/non-operative marker. The paired bundle verifier enforces the same checks against the actual Website archive. Local negative checks confirmed both paths reject the current draft pages; no public site or API was changed.
+- GitHub Quality run #526 passed the project regression suites for the source commit containing these guards. The archive rejection itself was separately exercised locally against the draft-bearing bundle.
 
 ## 2026-12-14 · Desktop API origin allowlist
 
