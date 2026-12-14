@@ -6,6 +6,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+Import-Module (Join-Path $PSScriptRoot '..\scripts\PublicLegalGate.psm1') -Force
 
 function Get-ZipEntryText($archive, [string]$name) {
     $entry = $archive.GetEntry($name)
@@ -50,13 +51,8 @@ try {
     foreach ($legalPage in @(@{ Path = 'terms/index.html'; Key = 'Terms' }, @{ Path = 'privacy/index.html'; Key = 'Privacy' })) {
         if (!$legalVersions.ContainsKey($legalPage.Key)) { throw "Release registration is missing the $($legalPage.Key) legal version." }
         $legalHtml = Get-ZipEntryText $website $legalPage.Path
-        $expectedVersion = [regex]::Escape([string]$legalVersions[$legalPage.Key])
-        if ($legalHtml -match '(?i)черновик|не\s+утвержд[её]н|не\s+действует|draft') {
-            throw "Website release contains unapproved legal copy: $($legalPage.Path)"
-        }
-        if ($legalHtml -notmatch "Версия\s+$expectedVersion(?:\s|<)") {
-            throw "Website legal version does not match the registration contract: $($legalPage.Path)"
-        }
+        try { $null=Assert-ApprovedPublicLegalHtml -Document $legalPage.Key -Html $legalHtml -ExpectedVersion ([string]$legalVersions[$legalPage.Key]) }
+        catch { throw "Website release contains unapproved or mismatched legal copy at $($legalPage.Path): $($_.Exception.Message)" }
     }
 
     $release = Get-ZipEntryText $website 'download/release.json' | ConvertFrom-Json

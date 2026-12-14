@@ -4,6 +4,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'PublicLegalGate.psm1') -Force
 
 if ($BaseUri.Scheme -ne 'https') {
     throw 'The public-site preflight requires an HTTPS base URL.'
@@ -36,13 +37,8 @@ foreach ($route in $routes) {
 
     if ($route -in @('/terms/', '/privacy/')) {
         $documentName = if ($route -eq '/terms/') { 'Terms' } else { 'Privacy' }
-        $expectedVersion = [regex]::Escape([string]$legalVersions[$documentName])
-        if ($response.Content -notmatch "Версия\s+$expectedVersion(?:\s|<)") {
-            throw "Public legal route $route does not display the registration version '$($legalVersions[$documentName])'."
-        }
-        if ($response.Content -match '(?i)черновик|не\s+утвержд[её]н|не\s+действует') {
-            throw "Public legal route $route is still marked as a draft or non-operative."
-        }
+        try { $null=Assert-ApprovedPublicLegalHtml -Document $documentName -Html $response.Content -ExpectedVersion ([string]$legalVersions[$documentName]) }
+        catch { throw "Public legal route $route is not approved: $($_.Exception.Message)" }
         Write-Output "PASS approved version $route ($($legalVersions[$documentName]))"
     }
 

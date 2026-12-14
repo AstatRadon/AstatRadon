@@ -2684,3 +2684,5 @@ Desktop AccountClient now accepts only the official apex and `api` HTTPS hosts o
 ### Release builder legal approval gate · 2026-12-14
 
 Website candidate generation and paired bundle verification now reject Terms/Privacy pages marked draft or non-operative, and require their document versions to match the registration contract. Local negative checks confirmed the builder stops before creating output and the bundle verifier rejects the current draft-bearing archive. No site or API was deployed. Owner-approved legal copy remains required before a publishable Website candidate can be built.
+
+The shared approval check now lives in `scripts/PublicLegalGate.psm1` and is also used by the public-site preflight. A Windows PowerShell fixture regression covers accepted matching copy and rejection of draft markers, version mismatches, and draft registration versions; it is wired into Quality CI. The fixture passed locally; CI verification for this revision is pending.

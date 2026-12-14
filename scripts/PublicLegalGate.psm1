@@ -1,0 +1,23 @@
+function Assert-ApprovedPublicLegalHtml {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][ValidateSet('Terms', 'Privacy')][string]$Document,
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Html,
+        [Parameter(Mandatory = $true)][string]$ExpectedVersion
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Html) -or [string]::IsNullOrWhiteSpace($ExpectedVersion) -or
+        $ExpectedVersion -match '(?i)draft' -or
+        $Html -match '(?i)черновик|не\s+утвержд[её]н|не\s+действует|draft') {
+        throw "$Document page or registration version is still marked as unapproved."
+    }
+
+    $versionPattern = 'Версия\s+' + [regex]::Escape($ExpectedVersion) + '(?:\s|<)'
+    if ($Html -notmatch $versionPattern) {
+        throw "$Document page does not display its exact registration version."
+    }
+
+    return $true
+}
+
+Export-ModuleMember -Function Assert-ApprovedPublicLegalHtml

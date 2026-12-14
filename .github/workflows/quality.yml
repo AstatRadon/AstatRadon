@@ -115,6 +115,10 @@ jobs:
       - name: Run Desktop smoke checks
         run: dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release --no-build
 
+      - name: Verify public legal release gate
+        shell: pwsh
+        run: ./tests/Test-PublicLegalGate.ps1
+
       - name: Run Website and Control Center regressions
         shell: pwsh
         run: |

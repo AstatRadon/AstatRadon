@@ -1,5 +1,6 @@
 param([ValidatePattern('^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$')][string]$Version='0.4.6',[string]$Archive="artifacts/AstatRadon-$Version-win-x64.zip",[ValidateRange(1,52428800)][int]$ChunkSize=12582912,[ValidatePattern('^[A-Za-z0-9-]+$')][string]$CandidateLabel='',[string]$CandidateRoot='artifacts',[switch]$Force)
 $ErrorActionPreference='Stop'
+Import-Module (Join-Path $PSScriptRoot 'PublicLegalGate.psm1') -Force
 $root=Split-Path $PSScriptRoot
 $artifacts=Join-Path $root 'artifacts'
 $artifactsRoot=(Resolve-Path -LiteralPath $artifacts).Path
@@ -16,10 +17,8 @@ foreach($legalPage in @(@{Name='terms';Key='Terms'},@{Name='privacy';Key='Privac
     $legalPath=Join-Path $source "$($legalPage.Name)/index.html"
     if(!$legalVersions.ContainsKey($legalPage.Key) -or !(Test-Path -LiteralPath $legalPath -PathType Leaf)){throw "Approved $($legalPage.Name) page and registration version are required before building a public candidate."}
     $legalHtml=Get-Content -LiteralPath $legalPath -Raw
-    $expectedVersion=[regex]::Escape([string]$legalVersions[$legalPage.Key])
-    if($legalHtml -match '(?i)черновик|не\s+утвержд[её]н|не\s+действует|draft' -or $legalHtml -notmatch "Версия\s+$expectedVersion(?:\s|<)"){
-        throw "The $($legalPage.Name) page is unapproved or does not match the registration version. A public release candidate was not created."
-    }
+    try { $null=Assert-ApprovedPublicLegalHtml -Document $legalPage.Key -Html $legalHtml -ExpectedVersion ([string]$legalVersions[$legalPage.Key]) }
+    catch { throw "A public release candidate was not created. $($_.Exception.Message)" }
 }
 $candidateSuffix=if([string]::IsNullOrWhiteSpace($CandidateLabel)){''}else{"-$CandidateLabel"}
 $candidateParent=if([IO.Path]::IsPathRooted($CandidateRoot)){[IO.Path]::GetFullPath($CandidateRoot)}else{[IO.Path]::GetFullPath((Join-Path $root $CandidateRoot))}
