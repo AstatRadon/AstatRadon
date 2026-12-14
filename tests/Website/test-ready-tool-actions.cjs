@@ -119,5 +119,7 @@ assert.match(workspace, /ui\.cancel\.onclick=\(\)=>\{if\(ui\.controller\).*contr
 assert.match(workspace, /const controller=ui\.controller=new AbortController\(\)/, 'Every tool run should own an abort controller');
 assert.match(workspace, /readFileArrayBuffer\(f,controller\.signal/, 'File reads should be cancellable and report progress');
 assert.match(workspace, /sharedIntel\([^;]*controller\.signal/, 'Shared API requests should receive the run cancellation signal');
+assert.match(workspace, /function runRegexSafely\(pattern,text,signal=null\)/, 'Regex Worker should accept the run cancellation signal');
+assert.match(execution, /runRegexSafely\(v\.slice\(0,cut\),v\.slice\(cut\+1\),controller\.signal\)/, 'Regex execution should pass its cancellation signal');
 
 console.log(`PASS ${readyTools.length} canonical Ready entries, ${implementedTools.size} real actions, Website/API source parity`);
