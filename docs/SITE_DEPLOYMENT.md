@@ -713,3 +713,11 @@ API можно остановить командой `systemctl disable --now as
 - `nginx -t`, the 17-route public release check, health checks, security headers, API/Website release catalog parity, and a live Workspace cache-key/asset-hash check passed. API restart count remained zero; API, PostgreSQL, account data, Nginx configuration, public release catalog, and Desktop package were unchanged.
 - GitHub Quality CI #475 (`49201485935`) passed PostgreSQL authorization integration and Windows Release/regression (ServerChecks, Desktop Smoke, Website/Control Center regressions).
 - This static Website deployment does not constitute a paired Desktop/API release or close the remaining 0.5.0 release gates.
+
+## Intelligence IOC destination disclosure · 2026-12-14
+
+- Published static Website root `/srv/astatradon/releases/site-20261214-ioc-reference-host-r1/root`; `/srv/astatradon/current.rollback-ioc-reference-host-20261214r1` points to `/srv/astatradon/releases/site-20261214-workspace-modal-accessibility-r1/root`.
+- Root-only backup `/srv/astatradon/backups/site-ioc-reference-host-20261214r1` is mode 700 and its SHA-256 manifest passed before the switch. Prior `intelligence/index.html` and `intelligence/map.js` are retained there. Deployed HTML SHA-256: `2D02EA9F28CE4CB8BDB6F1C791CA43F69C9E9738FC1E7775403C5CF6542897D7`; JavaScript SHA-256: `09A0AA06A72D7A7CABA508C5DB4BB66E0235B64E7026F63E29D16EA1B8281A57`.
+- IOC reference links now pass the shared bounded HTTPS validator (which rejects embedded credentials/control characters and overlong values), open with `noopener noreferrer`, and label the canonical destination hostname. The Intelligence page selects a fresh cache key.
+- All 48 Website/Control Center regressions passed before publication. `nginx -t` passed before and after the atomic switch. The public preflight passed all 20 configured URL checks, both health checks (`ready`), security headers, and API/Website release catalog parity; live `/intelligence/` and versioned `map.js` both returned HTTP 200 and contained the expected cache key, validator, and hostname label.
+- API restart count remained 0; API, PostgreSQL, account data, Nginx configuration, release catalog, and Desktop package were unchanged. This website security/usability correction does not close the overall 0.5.0 release gates.
