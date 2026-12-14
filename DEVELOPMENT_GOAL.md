@@ -1,3 +1,32 @@
+# ASTATRADON 0.5.0 — COMPLETE PLATFORM OVERHAUL
+
+Updated: 2026-12-14
+
+## Active objective
+
+Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.5.0 — Platform Overhaul” while preserving existing data and avoiding unapproved destructive production changes. The specification covers the Desktop app, public Website, API, PostgreSQL/local storage, authentication and roles, user-facing modules, security, accessibility, localization, performance, documentation, release packaging, and verification. The detailed implementation record is in [docs/PLATFORM_OVERHAUL_0.5.0.md](docs/PLATFORM_OVERHAUL_0.5.0.md); the attached specification remains the source of the full requirement list.
+
+## Current verified state
+
+- The latest local QA change is committed and pushed on `codex/astatradon-investigations-layout-20261204`; GitHub Quality run #601 passed its Windows Release/regression and PostgreSQL integration jobs.
+- A local Desktop QA archive exists, but it is not the public download and has not been paired with a publishable Website candidate.
+- The read-only public preflight passed 17 non-legal routes and health/release-manifest checks. `/terms/` and `/privacy/` return 404; local legal copy is explicitly unapproved, so the release builder correctly refuses publication.
+- Recent work also verified the Windows Release build, Desktop Smoke, Website regressions, startup manifest, third-party notices, and dependency audit. These checks cover only their stated scope and do not establish full product acceptance.
+- Production Website and API were not changed by the latest QA/documentation update.
+
+## Acceptance work still open
+
+- Obtain owner-approved Terms and Privacy content, publish both routes, and pass the shared legal release gate.
+- Verify Device Trust on TPM-equipped hardware and independently recover the production MFA encryption key without exposing it in logs or chat.
+- Confirm spoken output with Narrator, and complete remaining keyboard, resize/DPI, multi-display, and user-flow acceptance.
+- Finish the full Desktop/Website/API feature and role audit against the attached specification; verify every available action and ensure results are real and safely bounded.
+- Build and verify the matched Desktop, Website, and API 0.5.0 release set, including hashes, upgrade/rollback instructions, live health and manifest parity.
+- Obtain final owner release acceptance before publishing a paired release or making production API/database changes.
+
+Do not mark this objective complete until each specification requirement has current evidence and all applicable release gates are closed. If a gate depends on owner input or unavailable hardware/infrastructure, keep it open and continue with independent technical work.
+
+---
+
 ## Evidence Vault hardening published · 2026-12-14
 
 - Published immutable Website root `/srv/astatradon/releases/site-20261214-evidence-vault-buffer-wipe-r1/root`; `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-evidence-vault-buffer-wipe-20261214r1` targets `/srv/astatradon/releases/site-20261214-support-login-guard-r1/root`.
