@@ -16,11 +16,15 @@ $suffix = [Guid]::NewGuid().ToString('N').Substring(0, 10)
 $ownerId = [Guid]::NewGuid().ToString()
 $memberId = [Guid]::NewGuid().ToString()
 $outsiderId = [Guid]::NewGuid().ToString()
+$mfaId = [Guid]::NewGuid().ToString()
 $ownerName = "closedowner_$suffix"
 $memberName = "closedmember_$suffix"
 $outsiderName = "closedoutsider_$suffix"
+$mfaName = "closedmfa_$suffix"
 $ownerToken = $null; $memberToken = $null; $outsiderToken = $null
+$mfaToken = $null
 $ownerPublicId = 0L; $memberPublicId = 0L; $outsiderPublicId = 0L
+$mfaPublicId = 0L
 $apiProcess = $null
 $deviceKey = $null
 $apiLog = Join-Path ([IO.Path]::GetTempPath()) "astat-closed-channels-$suffix.log"
@@ -36,6 +40,35 @@ function New-TestToken {
 }
 function Get-TokenDigest([string]$Token) {
     return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($Token)))
+}
+function New-TestPasswordHash([string]$Identity, [string]$Password) {
+    $runtime = & dotnet --list-runtimes | Where-Object { $_ -match '^Microsoft\.AspNetCore\.App\s+10\.' } | Select-Object -Last 1
+    if ($runtime -notmatch '^Microsoft\.AspNetCore\.App\s+([^ ]+)\s+\[(.+)\]$') { throw 'The ASP.NET Core 10 Identity runtime is required for the isolated password fixture.' }
+    $identityAssembly = Join-Path $Matches[2] (Join-Path $Matches[1] 'Microsoft.Extensions.Identity.Core.dll')
+    [Reflection.Assembly]::LoadFrom($identityAssembly) | Out-Null
+    $hasher = [Microsoft.AspNetCore.Identity.PasswordHasher[string]]::new()
+    return $hasher.HashPassword($Identity, $Password)
+}
+function Get-TestTotpStep {
+    return [long][Math]::Floor([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() / 30.0)
+}
+function Get-TestTotpCode([string]$Base32, [long]$Step) {
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+    $secret = [Collections.Generic.List[byte]]::new()
+    $buffer = 0; $bits = 0
+    foreach ($char in $Base32.TrimEnd('=').ToUpperInvariant().ToCharArray()) {
+        $index = $alphabet.IndexOf($char)
+        if ($index -lt 0) { throw 'The isolated API returned an invalid Base32 TOTP secret.' }
+        $buffer = ($buffer -shl 5) -bor $index; $bits += 5
+        if ($bits -ge 8) { $bits -= 8; $secret.Add([byte](($buffer -shr $bits) -band 255)); $buffer = $buffer -band ((1 -shl $bits) - 1) }
+    }
+    $counter = $Step; $message = [byte[]]::new(8)
+    for ($i = 7; $i -ge 0; $i--) { $message[$i] = [byte]($counter -band 255); $counter = [long][Math]::Floor($counter / 256) }
+    $hmac = [Security.Cryptography.HMACSHA1]::new($secret.ToArray())
+    try { $hash = $hmac.ComputeHash($message) } finally { $hmac.Dispose() }
+    $offset = $hash[19] -band 15
+    $binary = (($hash[$offset] -band 127) * 16777216) + ($hash[$offset + 1] * 65536) + ($hash[$offset + 2] * 256) + $hash[$offset + 3]
+    return ('{0:D6}' -f ($binary % 1000000))
 }
 function Assert-Status($Response, [int]$Expected, [string]$Name) {
     if ([int]$Response.StatusCode -ne $Expected) { throw "$Name returned HTTP $($Response.StatusCode), expected $Expected." }
@@ -59,11 +92,15 @@ try {
     dotnet $ServerDll --migrate
     if ($LASTEXITCODE -ne 0) { throw 'Test database migration failed.' }
 
-    $ownerToken = New-TestToken; $memberToken = New-TestToken; $outsiderToken = New-TestToken
+    $ownerToken = New-TestToken; $memberToken = New-TestToken; $outsiderToken = New-TestToken; $mfaToken = New-TestToken
     $ownerPublicId = [long](Invoke-Sql "INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed,role) VALUES('$ownerId','$ownerName','$ownerName@example.test','fixture',true,'Owner') RETURNING public_id")
     $memberPublicId = [long](Invoke-Sql "INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed,role) VALUES('$memberId','$memberName','$memberName@example.test','fixture',true,'Member') RETURNING public_id")
     $outsiderPublicId = [long](Invoke-Sql "INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed,role) VALUES('$outsiderId','$outsiderName','$outsiderName@example.test','fixture',true,'Member') RETURNING public_id")
-    foreach ($fixture in @(@{Id=$ownerId;Token=$ownerToken}, @{Id=$memberId;Token=$memberToken}, @{Id=$outsiderId;Token=$outsiderToken})) {
+    $mfaPublicId = [long](Invoke-Sql "INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed,role) VALUES('$mfaId','$mfaName','$mfaName@example.test','fixture',true,'Member') RETURNING public_id")
+    $mfaPassword = 'Integration-Password-92!'
+    $mfaPasswordHash = New-TestPasswordHash "$mfaName@example.test" $mfaPassword
+    Invoke-Sql "UPDATE astatradon.accounts SET password_hash='$mfaPasswordHash' WHERE id='$mfaId'" | Out-Null
+    foreach ($fixture in @(@{Id=$ownerId;Token=$ownerToken}, @{Id=$memberId;Token=$memberToken}, @{Id=$outsiderId;Token=$outsiderToken}, @{Id=$mfaId;Token=$mfaToken})) {
         $accessHash = Get-TokenDigest $fixture.Token
         $refreshHash = Get-TokenDigest (New-TestToken)
         Invoke-Sql "INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until) VALUES(decode('$accessHash','hex'),decode('$refreshHash','hex'),'$($fixture.Id)',now()+interval '10 minutes',now()+interval '1 day')" | Out-Null
@@ -170,6 +207,51 @@ try {
     Write-Output 'PASS trusted-device installation, IP, SID, expiry, challenge, token rotation, replay, revocation, and session invalidation'
     $deviceKey.Dispose(); $deviceKey = $null
 
+    # Verify the full MFA enrollment and login contract on a fourth isolated
+    # fixture account so revoking its test sessions cannot affect other cases.
+    Assert-Status (Invoke-Api $mfaToken 'POST' 'account/mfa/enroll' @{}) 400 'MFA enrollment requires a password'
+    Assert-Status (Invoke-Api $mfaToken 'POST' 'account/mfa/enroll' @{ password = 'Incorrect-Password!' }) 401 'MFA enrollment rejects an incorrect password'
+    $mfaEnroll = Invoke-Api $mfaToken 'POST' 'account/mfa/enroll' @{ password = $mfaPassword }
+    Assert-Status $mfaEnroll 200 'MFA enrollment accepts the account password'
+    $mfaSecret = [string](($mfaEnroll.Content | ConvertFrom-Json).secret)
+    if ($mfaSecret.Length -ne 32) { throw 'MFA enrollment returned a secret with an unexpected length.' }
+    $currentMfaStep = Get-TestTotpStep
+    $validSteps = @($currentMfaStep - 1, $currentMfaStep, $currentMfaStep + 1)
+    $validCodes = @($validSteps | ForEach-Object { Get-TestTotpCode $mfaSecret $_ })
+    $invalidCode = 0
+    while ($validCodes -contains ('{0:D6}' -f $invalidCode)) { $invalidCode++ }
+    Assert-Status (Invoke-Api $mfaToken 'POST' 'account/mfa/confirm' @{ code = ('{0:D6}' -f $invalidCode) }) 400 'MFA confirmation rejects an incorrect code'
+    $mfaConfirm = $null
+    for ($attempt = 0; $attempt -lt 4; $attempt++) {
+        $candidateCode = Get-TestTotpCode $mfaSecret (Get-TestTotpStep)
+        $mfaConfirm = Invoke-Api $mfaToken 'POST' 'account/mfa/confirm' @{ code = $candidateCode }
+        if ($mfaConfirm.StatusCode -eq 200) { break }
+        if ($mfaConfirm.StatusCode -ne 400) { break }
+        Start-Sleep -Seconds 1
+    }
+    Assert-Status $mfaConfirm 200 'MFA confirmation enables TOTP and creates recovery codes'
+    $recoveryCodes = @((($mfaConfirm.Content | ConvertFrom-Json).recoveryCodes))
+    if ($recoveryCodes.Count -ne 10) { throw 'MFA confirmation did not return ten one-time recovery codes.' }
+
+    $mfaLoginRequest = @{ email = "$mfaName@example.test"; password = $mfaPassword }
+    $missingMfaCode = Invoke-Api '' 'POST' 'auth/login' $mfaLoginRequest
+    Assert-Status $missingMfaCode 401 'MFA login requires a second factor'
+    if (($missingMfaCode.Content | ConvertFrom-Json).code -ne 'totp_required') { throw 'MFA login did not identify the missing second factor.' }
+    Assert-Status (Invoke-Api '' 'POST' 'auth/login' ($mfaLoginRequest + @{ totpCode = ('{0:D6}' -f $invalidCode) })) 401 'MFA login rejects an incorrect TOTP code'
+    $freshTotp = Get-TestTotpCode $mfaSecret ((Get-TestTotpStep) + 1)
+    $validMfaLogin = Invoke-Api '' 'POST' 'auth/login' ($mfaLoginRequest + @{ totpCode = $freshTotp })
+    Assert-Status $validMfaLogin 200 'MFA login accepts a fresh TOTP code'
+    $mfaSession = $validMfaLogin.Content | ConvertFrom-Json
+    Assert-Status (Invoke-Api '' 'POST' 'auth/login' ($mfaLoginRequest + @{ totpCode = $freshTotp })) 401 'MFA login rejects replayed TOTP'
+    $recoveryLogin = Invoke-Api '' 'POST' 'auth/login' ($mfaLoginRequest + @{ totpCode = $recoveryCodes[0] })
+    Assert-Status $recoveryLogin 200 'MFA login accepts a one-time recovery code'
+    $recoverySession = $recoveryLogin.Content | ConvertFrom-Json
+    Assert-Status (Invoke-Api '' 'POST' 'auth/login' ($mfaLoginRequest + @{ totpCode = $recoveryCodes[0] })) 401 'MFA login rejects a reused recovery code'
+    $mfaStatus = Invoke-Api $recoverySession.accessToken 'GET' 'account/mfa/status'
+    Assert-Status $mfaStatus 200 'MFA status is available to the authenticated fixture'
+    if (-not (($mfaStatus.Content | ConvertFrom-Json).enabled) -or ($mfaStatus.Content | ConvertFrom-Json).recoveryCodesRemaining -ne 9) { throw 'MFA state did not retain nine unused recovery codes after a one-time recovery login.' }
+    Write-Output 'PASS MFA password re-authentication, TOTP enrollment, second-factor login, replay rejection, and one-use recovery code'
+
     $memberChannels = Invoke-Api $memberToken 'GET' 'community/channels'
     Assert-Status $memberChannels 200 'Member channel catalog before closure'
     if (-not (@(($memberChannels.Content | ConvertFrom-Json) | Where-Object slug -eq 'general'))) { throw 'Open General channel was not discoverable.' }
@@ -218,7 +300,7 @@ finally {
     if ($null -ne $script:http) { $script:http.Dispose(); $handler.Dispose() }
     if ($null -ne $apiProcess -and -not $apiProcess.HasExited) { $apiProcess.Kill(); $apiProcess.WaitForExit() }
     try {
-        Invoke-Sql "UPDATE astatradon.chat_channels SET is_closed=false WHERE slug='general'; DELETE FROM astatradon.admin_audit WHERE actor IN ('$ownerId','$memberId','$outsiderId') OR target IN ('$ownerId','$memberId','$outsiderId'); DELETE FROM astatradon.chat_reports WHERE reporter IN ('$ownerId','$memberId','$outsiderId') OR message IN (SELECT id FROM astatradon.chat_messages WHERE author IN ('$ownerId','$memberId','$outsiderId')); DELETE FROM astatradon.chat_messages WHERE author IN ('$ownerId','$memberId','$outsiderId'); DELETE FROM astatradon.chat_channel_members WHERE account IN ('$ownerId','$memberId','$outsiderId'); DELETE FROM astatradon.accounts WHERE id IN ('$ownerId','$memberId','$outsiderId')" | Out-Null
+        Invoke-Sql "UPDATE astatradon.chat_channels SET is_closed=false WHERE slug='general'; DELETE FROM astatradon.admin_audit WHERE actor IN ('$ownerId','$memberId','$outsiderId','$mfaId') OR target IN ('$ownerId','$memberId','$outsiderId','$mfaId'); DELETE FROM astatradon.chat_reports WHERE reporter IN ('$ownerId','$memberId','$outsiderId','$mfaId') OR message IN (SELECT id FROM astatradon.chat_messages WHERE author IN ('$ownerId','$memberId','$outsiderId','$mfaId')); DELETE FROM astatradon.chat_messages WHERE author IN ('$ownerId','$memberId','$outsiderId','$mfaId'); DELETE FROM astatradon.chat_channel_members WHERE account IN ('$ownerId','$memberId','$outsiderId','$mfaId'); DELETE FROM astatradon.session_refresh_history WHERE family IN (SELECT family FROM astatradon.sessions WHERE account IN ('$ownerId','$memberId','$outsiderId','$mfaId')); DELETE FROM astatradon.accounts WHERE id IN ('$ownerId','$memberId','$outsiderId','$mfaId')" | Out-Null
     } catch { Write-Warning 'Fixture cleanup ran against an ephemeral CI database that will be discarded.' }
     Remove-Item Env:OwnerBootstrap__AccountId -ErrorAction SilentlyContinue
 }
