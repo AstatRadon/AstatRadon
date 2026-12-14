@@ -2990,3 +2990,8 @@ The read-only public-site preflight now continues through every route and aggreg
 
 - `scripts/Test-PublicSiteRelease.ps1` passed the 17 non-legal public routes, including `/health` and `/api/health` (`ready`). The Website download manifest and API release catalog match at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - The only failures are `/terms/` and `/privacy/` returning HTTP 404. Their local content is explicitly marked unapproved, so no attempt was made to publish it. The freshly built Desktop QA archive is not the public package; production state was read-only.
+
+## Windows Security audit cancellation · 2026-12-14
+
+- Connected Arsenal's per-run cancellation token to the read-only Defender/Firewall PowerShell check. User cancellation now terminates the child process, requires its exit within two seconds, and clears cancelled output; the existing 10-second timeout and no-configuration-change behavior remain. Failure to stop the child is reported explicitly.
+- Added Desktop Smoke assertions for the cancellation handoff and process termination. The full Release solution build passed with 0 warnings/errors, and Desktop Smoke completed successfully. This is Desktop-only; Website assets and production services are unchanged.

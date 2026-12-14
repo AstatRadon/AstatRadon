@@ -1345,6 +1345,12 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       mainWindowSource.Contains("файл не включается в SQLite-резервную копию", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Отменить выполнение", StringComparison.Ordinal) &&
       mainWindowSource.Contains("CancellationTokenSource(TimeSpan.FromMinutes(2))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RunWindowsSecurityAuditAsync(runToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RunWindowsSecurityAuditAsync(CancellationToken cancellationToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CreateLinkedTokenSource(cancellationToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("process.Kill(entireProcessTree: true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("WaitForExitAsync(reapTimeout.Token)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Дочерний процесс проверки не завершился после команды остановки", StringComparison.Ordinal) &&
       mainWindowSource.Contains("arsenal:history-enabled", StringComparison.Ordinal) &&
       mainWindowSource.Contains("История выключена и очищена", StringComparison.Ordinal) &&
       mainWindowSource.Contains("SearchNvdAsync(input.Text, runToken)", StringComparison.Ordinal) &&

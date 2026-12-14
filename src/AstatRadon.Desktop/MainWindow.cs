@@ -3089,7 +3089,7 @@ public sealed class MainWindow : Window
                 else if (entry.Item2 == "urlhaus.lookup")
                     output.Text = await SearchUrlhausAsync(input.Text, runToken);
                 else if (entry.Item2 == "system.security.audit")
-                    output.Text = await RunWindowsSecurityAuditAsync();
+                    output.Text = await RunWindowsSecurityAuditAsync(runToken);
                 else if (entry.Item2 == "profile.lookup")
                     output.Text = await ReadPublicProfileAsync(input.Text, runToken);
                 else if (entry.Item2 == "source.verify")
@@ -3134,7 +3134,7 @@ public sealed class MainWindow : Window
                 }
                 status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
             }
-            catch (OperationCanceledException) { status.Text = "Операция отменена или превысила лимит времени. Незавершённый результат не сохранён."; }
+            catch (OperationCanceledException) { output.Text = ""; status.Text = "Операция отменена или превысила лимит времени. Незавершённый результат не сохранён."; }
             catch (Exception ex)
             {
                 output.Text = "";
@@ -3322,9 +3322,10 @@ public sealed class MainWindow : Window
         _ => throw new ArgumentException("Неизвестный локальный инструмент.")
     };
 
-    private static async Task<string> RunWindowsSecurityAuditAsync()
+    private static async Task<string> RunWindowsSecurityAuditAsync(CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Проверка состояния Windows доступна только в Windows.");
+        cancellationToken.ThrowIfCancellationRequested();
         var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");
         if (!File.Exists(powershell)) throw new FileNotFoundException("Windows PowerShell не найден; состояние защиты не проверено.");
 
@@ -3362,11 +3363,16 @@ try {
         };
         using var process = new Process { StartInfo = start };
         if (!process.Start()) throw new InvalidOperationException("Не удалось запустить локальную проверку Windows Security.");
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
         try { await process.WaitForExitAsync(timeout.Token); }
         catch (OperationCanceledException)
         {
             try { process.Kill(entireProcessTree: true); } catch { }
+            using var reapTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            try { await process.WaitForExitAsync(reapTimeout.Token); }
+            catch (OperationCanceledException) { throw new TimeoutException("Дочерний процесс проверки не завершился после команды остановки; результат не готов."); }
+            if (cancellationToken.IsCancellationRequested) throw new OperationCanceledException(cancellationToken);
             throw new TimeoutException("Проверка Defender и Firewall превысила 10 секунд; результат не готов.");
         }
         var json = await process.StandardOutput.ReadToEndAsync();

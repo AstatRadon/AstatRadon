@@ -8,7 +8,7 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 
 ## Current verified state
 
-- The latest local QA change is committed and pushed on `codex/astatradon-investigations-layout-20261204`; GitHub Quality run #601 passed its Windows Release/regression and PostgreSQL integration jobs.
+- GitHub Quality run #601 passed the preceding Windows Release/regression and PostgreSQL integration checks. The current Desktop source change connects Arsenal cancellation to its Defender/Firewall subprocess; the isolated full Release build passed with 0 warnings/errors and Desktop Smoke passed. This update changes no Website assets or production state.
 - A local Desktop QA archive exists, but it is not the public download and has not been paired with a publishable Website candidate.
 - The read-only public preflight passed 17 non-legal routes and health/release-manifest checks. `/terms/` and `/privacy/` return 404; local legal copy is explicitly unapproved, so the release builder correctly refuses publication.
 - Recent work also verified the Windows Release build, Desktop Smoke, Website regressions, startup manifest, third-party notices, and dependency audit. These checks cover only their stated scope and do not establish full product acceptance.

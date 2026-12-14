@@ -1,5 +1,9 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-14 · Windows Security audit cancellation
+
+- Arsenal's Defender/Firewall read-only check now links the user's cancel action to the PowerShell child process, kills the process tree when cancelled, requires exit within two seconds, and clears cancelled output. Failure to stop the child is reported separately. The independent 10-second timeout remains fail-closed. The full Release solution build and Desktop Smoke passed; no system security configuration is changed.
+
 ## 2026-12-14 · Release-package origin allowlist
 
 - The package downloader accepted any HTTPS `*.astatradon.online` subdomain even though release archives are served from the public apex. It now accepts only `https://astatradon.online/download/` or HTTPS loopback for local development; rejected subdomains are stopped before an HTTP request. Desktop release controls use the canonical public download origin, and server-provided download links are shown only for the official apex.
