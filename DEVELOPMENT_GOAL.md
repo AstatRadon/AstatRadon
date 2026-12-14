@@ -1302,3 +1302,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Created the QA-only portable archive `artifacts/AstatRadon-0.5.0-settings-localization-qa-20261214-win-x64.zip` (149,586,610 bytes; SHA-256 `A5CC1F8E4BE3C2D400BFC599FF9F012871695DBADF97F58685F3AA017F1BAF1C`).
 - GitHub Quality run #601 (`49319666662`) passed the Windows Release/regression and PostgreSQL community authorization integration jobs.
 - The Website release-candidate builder refused to create a public candidate because Terms and Privacy pages are not approved. Production Website/API remain unchanged, and the QA archive is not the published download. Legal approval, release acceptance, hardware-specific TPM, independent MFA key recovery, and Narrator speech remain open.
+
+## Portable package guard checks · 2026-12-14
+
+- The startup-manifest test passed: an optional Server directory may be omitted, while a missing required Desktop directory fails clearly.
+- The third-party-notice test passed: NuGet license expressions/files, notices, project URLs, and copyright are carried into packages, while missing declared license files are rejected.
+- No production change was made; public Website candidate creation remains gated on owner-approved legal copy.

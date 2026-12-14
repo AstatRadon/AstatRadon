@@ -2979,3 +2979,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - GitHub Quality run #601 (`49319666662`) passed Windows Release/regression checks, NuGet advisory scan, ServerChecks, Desktop Smoke, public legal release guard, Website/Control Center regressions, and PostgreSQL community authorization integration.
 - Building the paired public Website candidate was stopped by its required approved-copy guard: `/terms/` and `/privacy/` source pages remain explicitly unapproved drafts. The production Website and API were not changed. The new archive is therefore a local QA artifact and is not the public download.
 - A visual resize attempt in the open guest Settings window did not change its bounds; it does not add evidence for the 24-inch-display or multi-DPI acceptance gate. No login, credential entry, server mutation, or data change occurred.
+
+## Portable package guards · 2026-12-14
+
+- `tests/Test-StartupManifest.ps1` passed: the manifest accepts an omitted optional Server component and rejects a missing required Desktop component.
+- `tests/Test-ThirdPartyNotices.ps1` passed: license expressions/files, notices, project URLs, and copyright are included; a NuGet package declaring a missing license file is rejected.
+- These checks support the local 0.5.0 QA package only. The paired public Website candidate remains blocked by unapproved Terms and Privacy copy; no production state changed.
