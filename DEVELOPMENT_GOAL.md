@@ -1178,3 +1178,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Fresh local verification passed: all 46 Website regression scripts; the complete Desktop Smoke suite (including multi-monitor work-area placement, privacy-preserving local tooling, accessibility wiring, and recovery protections); and ServerChecks in database-degraded mode. A first ServerChecks process ended abnormally after its startup/probe phase; an immediate clean rerun exited 0 and completed the authentication failure-path checks. Treat only the successful rerun as passing evidence.
 - `git diff --check` passed. No source, production Website/API, database, account, or release-catalog changes were made in this verification pass.
 - Full 0.5.0 acceptance remains open: TPM runtime validation, independent MFA key recovery, spoken Narrator confirmation, approval of legal document text/routes, end-to-end owner acceptance, and paired release publication gates. The automated test suite does not satisfy those external acceptance items.
+
+## Public release gate recheck · 2026-12-14
+
+- Fresh read-only public preflight returned HTTP 200 for 17 of 19 required routes, including both `ready` health endpoints; the public API release catalog still matches the Website download manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- `/terms/` and `/privacy/` both returned HTTP 404. The preflight therefore correctly failed with exactly these two issues. Local legal drafts are explicitly unapproved; do not publish them as accepted policy without owner/legal approval. The production Website, API, database, accounts, and release catalog were not changed.
