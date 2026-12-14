@@ -1111,3 +1111,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Closed a direct navigation gap in the attached specification: user rankings now have their own Russian, authenticated Desktop navigation page rather than being nested under Achievements. The rank page keeps the existing server-backed period/direction filters, personal progression, and XP history; Achievements now focuses on awards and progress.
 - Desktop Smoke passed, including new checks for the navigation label, route, and sign-in gate. `dotnet build src/AstatRadon.Desktop/AstatRadon.Desktop.csproj -c Release --no-restore` passed with 0 warnings and 0 errors. `git diff --check` passed.
 - This is Desktop-only; Website and API production state were not touched. Remaining 0.5.0 blockers persist: owner-approved legal copy, TPM device validation, independent MFA encryption-key recovery, audible Narrator verification, full remaining cross-component/visual audit, and final owner acceptance.
+
+## Gateway focus reporting follow-up · 2026-12-14
+
+- Reproduced the previously reported focus mismatch on the isolated Desktop QA build: after clicking the email field and pressing Tab, the visible keyboard focus ring moves to Password, while the Windows UI Automation snapshot still identifies Email as the focused control. No credentials were entered and no sign-in was submitted.
+- The evidence confirms a mismatch between visual focus and the automation provider's reported focus, but does not yet distinguish an app accessibility-peer defect from a Windows/automation bridge defect. No speculative focus workaround was added; implementation diagnosis and independent Narrator verification remain open.
+- The same QA session confirmed the signed-out Profile gate and that the isolated QA build is on the application screen. No Website/API production state or user data changed.
