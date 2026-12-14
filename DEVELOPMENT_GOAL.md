@@ -1266,4 +1266,4 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - The authorized TLS probe now resolves the scope hostname once and connects only to an address from that resolution, while preserving the original hostname for SNI and certificate-name validation. It tries the returned addresses without doing a second DNS lookup.
 - Added an executable loopback test that injects a deterministic resolver and confirms one resolution and a connection to its exact returned address. The full Desktop Smoke run passed, including this regression.
-- Website assets and production services/data were not changed. The previous push passed all CI jobs; CI for this DNS-pinning follow-up is pending. Broad 0.5.0 acceptance remains open.
+- GitHub Quality run #594 (`49311201555`) passed Windows Release, server security, Desktop Smoke, legal gate, Website/Control Center regressions, and PostgreSQL community authorization integration for commit `546a3558553370b5b0dbfec9179efd20af46cf63`. Website assets and production services/data were not changed; broad 0.5.0 acceptance remains open.
