@@ -293,5 +293,5 @@ Found that oversized imported maps could be saved beyond the app's load-time bou
 - Desktop Smoke verifies the rotation and retention bounds. This limits local diagnostic-file growth; it is not a broader review of all local data stores or crash-dump behavior.
 ## Desktop diagnostic log byte bounds · 2026-12-14
 
-- Unified startup breadcrumbs and general warning/error events on the bounded rotating file writer. Each event-log segment is at most 1,000,000 bytes; categories are truncated to 160 characters; rendered state and exception messages remain excluded. Crash diagnostics use a separate 128,000-byte maximum per segment.
+- Unified startup breadcrumbs, Gateway failures, and general warning/error events on a bounded rotating writer shared from Core. Gateway and crash segments are at most 128,000 bytes; each event-log segment is at most 1,000,000 bytes; categories are truncated to 160 characters; rendered state and exception messages remain excluded.
 - Desktop Smoke passed rotation, byte-ceiling, category-truncation, and sensitive-content checks. This closes the reviewed local log-growth paths, not all possible disk use by the application.

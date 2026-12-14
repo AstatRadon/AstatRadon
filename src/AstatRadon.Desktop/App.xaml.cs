@@ -1,5 +1,6 @@
 using System.IO;
 using AstatRadon.Application.Tools;
+using AstatRadon.Core.Diagnostics;
 using AstatRadon.Desktop.Services;
 using AstatRadon.Desktop.ViewModels;
 using AstatRadon.Infrastructure.Networking;

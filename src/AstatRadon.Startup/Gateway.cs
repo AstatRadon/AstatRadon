@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Diagnostics;
 using System.Windows.Forms;
 using System.Net.Http;
+using AstatRadon.Core.Diagnostics;
 using AstatRadon.Core.Models;
 using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
@@ -519,11 +520,13 @@ internal sealed partial class Startup
             string details = exception is AccountApiException api
                 ? " HTTP=" + (int)api.StatusCode
                 : " Exception=" + exception.GetBaseException().GetType().Name;
-            File.AppendAllText(Path.Combine(directory, "gateway.log"),
-                DateTimeOffset.UtcNow.ToString("O") + " " + operation + details + Environment.NewLine);
+            BoundedDiagnosticFile.Append(Path.Combine(directory, "gateway.log"),
+                DateTimeOffset.UtcNow.ToString("O") + " " + operation + details + Environment.NewLine,
+                maximumBytes: 128_000);
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
+        catch (ArgumentOutOfRangeException) { }
     }
 
 }

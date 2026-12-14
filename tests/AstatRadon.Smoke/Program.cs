@@ -1,4 +1,5 @@
 using AstatRadon.Application.Tools;
+using AstatRadon.Core.Diagnostics;
 using AstatRadon.Application.Authentication;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
@@ -205,6 +206,10 @@ Check(diagnosticAppSource.Contains("RecordDiagnosticStage(string stage)", String
       progressionMainWindowSource.Contains("page:content-built", StringComparison.Ordinal) &&
       progressionMainWindowSource.Contains("auth:desktop-success", StringComparison.Ordinal),
     "Desktop crash breadcrumbs use bounded, allow-listed markers without user data");
+var startupGatewaySource = await File.ReadAllTextAsync(Path.Combine(repositoryRoot, "src", "AstatRadon.Startup", "Gateway.cs"));
+Check(startupGatewaySource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
+      startupGatewaySource.Contains("maximumBytes: 128_000", StringComparison.Ordinal),
+    "Startup Gateway failure logging uses the shared bounded writer");
 Check(progressionMainWindowSource.Contains("private static string ProgressionSourceDisplayText", StringComparison.Ordinal) &&
       progressionMainWindowSource.Contains("История временно недоступна. Проверьте соединение", StringComparison.Ordinal) &&
       !progressionMainWindowSource.Contains("Эта функция появится после обновления серверного API", StringComparison.Ordinal),

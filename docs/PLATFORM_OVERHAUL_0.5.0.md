@@ -2665,5 +2665,5 @@ The Intelligence Map now validates entity/link counts and a 1 MB serialized-stor
 - Desktop Smoke passed, including a rotation regression that checks the two segment size bounds and confirms the newest entries are retained. The change is Desktop-only; Website and API sources and production remain unchanged.
 ## All Desktop diagnostic logs bounded · 2026-12-14
 
-- Startup breadcrumbs and the normal warning/error event log now share exact byte-bounded rotation. Event entries cap categories at 160 characters and omit formatted state and exception messages; crash entries remain capped separately.
+- Desktop breadcrumbs, Gateway failures, and the normal warning/error event log now use a shared Core writer with exact byte-bounded rotation. Gateway and crash segments are capped at 128,000 bytes; event-log segments are capped at 1,000,000 bytes, event categories at 160 characters, and formatted state and exception messages are omitted.
 - Windows Desktop Smoke passed, including 6,000 events to exercise rotation and assertions that both retained event-log segments remain within 1,000,000 bytes. Website/API assets were unchanged; no production data or services were touched.

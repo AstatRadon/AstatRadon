@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace AstatRadon.Desktop.Services;
+namespace AstatRadon.Core.Diagnostics;
 
 public static class BoundedDiagnosticFile
 {
