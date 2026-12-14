@@ -1,3 +1,9 @@
+## Arsenal catalog handler coverage · 2026-12-14
+
+- Added a Desktop Smoke invariant that extracts each operation ID from the Arsenal catalog and checks that it has either an explicit Desktop dispatch branch or a shared `ToolEngine` implementation. This protects future catalog additions from appearing launchable without a handler.
+- The complete Desktop Smoke suite passed locally. GitHub Quality run #667 (`49408392387`) passed Windows Release/security/Smoke/Website regressions and PostgreSQL community authorization integration for commit `f51b4d96ff22ea6bf03d4b00a8dc9c8158ee10af`.
+- This test-only change did not modify Website assets, production services, account data, or release packages. The broader 0.5.0 acceptance gates remain open.
+
 ## Intelligence graph mobile fit · 2026-12-14
 
 - Removed the graph SVG's fixed 700 px minimum width and added a cache key to its stylesheet link. At 375, 500, and 768 CSS pixels, a headless browser confirmed that the document and body stay at the viewport width and no element extends beyond it.
