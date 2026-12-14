@@ -1802,3 +1802,5 @@ Production publication completed for the public Releases download destination va
 ### Control Center release destination disclosure · 2026-12-14
 
 Owner release-management links now show the validated destination host, including a non-default port, before opening the download in a new tab. Website and API-served Control Center source and compressed representations were synchronized, and the script cache key was refreshed. All 50 Website and Website-tool regressions passed, including raw/gzip/brotli mirror checks and destination disclosure. GitHub CI and static publication are pending.
+
+Production publication completed: GitHub Quality CI #490 passed; the root-only backup and rollback target were verified; all 17 public route, health, security-header, and API/Website catalog parity checks passed; live HTML/JavaScript and raw/gzip/Brotli mirror checks passed. No API process, database, account data, release metadata, or Desktop package changed. API restart count remained zero. The paired 0.5.0 release gates remain open.

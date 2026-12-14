@@ -2638,3 +2638,7 @@ The Releases page now independently validates API-provided download URLs: same-o
 ## Control Center release destination disclosure · 2026-12-14
 
 The owner-only release list now displays the validated host (including a non-default port) for each download link. The cache key and API-served static mirror were refreshed; raw, gzip and Brotli assets match. All 50 Website and Website-tool regression scripts passed locally. GitHub CI and publication with a verified root-only backup/rollback remain pending. No API binary, database or release metadata changed.
+
+### Control Center release destination disclosure — published · 2026-12-14
+
+GitHub Quality CI #490 passed, and the static Control Center update is live with a verified root-only backup, rollback target, matching raw/gzip/Brotli mirrors, 17-route public preflight, ready health endpoints, security headers, and API/Website release catalog parity. Live HTML and JavaScript responses expose the refreshed cache key and host-label behavior. No API process, PostgreSQL, account data, release metadata, or Desktop package changed; API restart count remained 0. This closes only the publication gate for this static change, not the broader paired 0.5.0 acceptance gates. Deployment hashes and paths are in `docs/SITE_DEPLOYMENT.md`.
