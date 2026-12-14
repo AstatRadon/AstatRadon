@@ -186,7 +186,7 @@ public sealed class ReleasePackageDownloader
     {
         if (!root.IsAbsoluteUri || root.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(root.UserInfo) ||
             !string.IsNullOrEmpty(root.Query) || !string.IsNullOrEmpty(root.Fragment) || !root.AbsolutePath.EndsWith("/download/", StringComparison.OrdinalIgnoreCase) ||
-            !(root.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || root.IdnHost.EndsWith(".astatradon.online", StringComparison.OrdinalIgnoreCase) || root.IsLoopback))
+            !(root.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || root.IsLoopback))
             throw new InvalidOperationException("Пакет можно загружать только из HTTPS-каталога релизов AstatRadon.");
     }
 

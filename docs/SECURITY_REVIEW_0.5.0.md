@@ -1,5 +1,11 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-14 · Release-package origin allowlist
+
+- The package downloader accepted any HTTPS `*.astatradon.online` subdomain even though release archives are served from the public apex. It now accepts only `https://astatradon.online/download/` or HTTPS loopback for local development; rejected subdomains are stopped before an HTTP request. Desktop release controls use the canonical public download origin, and server-provided download links are shown only for the official apex.
+- Desktop API settings and the legacy `/api` normalizer now match the networking boundary (`astatradon.online`, `api.astatradon.online`, or loopback). Smoke checks reject API and unexpected subdomains as package origins; the full Release solution build completed with zero warnings/errors and Desktop Smoke passed. The 54 Website/Control Center regressions and full PostgreSQL CI passed for the preceding legal-gate change; CI for this source update is pending.
+- No public Website asset, production service, or account data changed.
+
 ## 2026-12-14 · Shared public-legal approval gate
 
 - Centralized Terms/Privacy release validation in `scripts/PublicLegalGate.psm1`. Website candidate generation, downloaded-bundle verification, and the live-site preflight now share the same checks for a non-draft registration version, absence of draft/non-operative markers, and an exact version match.

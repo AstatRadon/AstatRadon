@@ -413,7 +413,7 @@ public sealed class MainWindow : Window
                 status.Text = "Сохранённый адрес API astatradon.control обновлён на официальный astatradon.online";
             }
             else if (Uri.TryCreate(vm.ApiUrl, UriKind.Absolute, out configuredApi) &&
-                     (configuredApi.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || configuredApi.IdnHost.EndsWith(".astatradon.online", StringComparison.OrdinalIgnoreCase)) &&
+                     (configuredApi.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || configuredApi.IdnHost.Equals("api.astatradon.online", StringComparison.OrdinalIgnoreCase)) &&
                      configuredApi.AbsolutePath.TrimEnd('/').Equals("/api", StringComparison.OrdinalIgnoreCase))
             {
                 vm.ApiUrl = $"{configuredApi.GetLeftPart(UriPartial.Authority)}/";
@@ -577,9 +577,9 @@ public sealed class MainWindow : Window
             try
             {
                 if (!Uri.TryCreate(vm.ApiUrl, UriKind.Absolute, out var apiUri) || apiUri.Scheme != Uri.UriSchemeHttps ||
-                    !(apiUri.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || apiUri.IdnHost.EndsWith(".astatradon.online", StringComparison.OrdinalIgnoreCase) || apiUri.IsLoopback))
+                    !(apiUri.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || apiUri.IdnHost.Equals("api.astatradon.online", StringComparison.OrdinalIgnoreCase) || apiUri.IsLoopback))
                     throw new InvalidOperationException("Манифест релизов загружается только с официального HTTPS-хоста.");
-                downloadRoot = new Uri(apiUri, "download/");
+                downloadRoot = apiUri.IsLoopback ? new Uri(apiUri, "download/") : new Uri("https://astatradon.online/download/");
                 websitePackage = await ReleaseDownloader.GetManifestAsync(downloadRoot);
             }
             catch (Exception ex) { Card("Манифест загрузки недоступен", Explain(ex)); }
@@ -620,7 +620,7 @@ public sealed class MainWindow : Window
                 var date = "дата не указана";
                 if (release.TryGetProperty("publishedAt", out var published) && published.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(published.GetString(), out var parsed)) date = parsed.ToLocalTime().ToString("g");
                 Card($"{LocalizeReleaseChannel(channel)} · {version} · {title}", $"{notes}\nWindows · {minOs} · {size}\nОпубликовано: {date}\nSHA-256: {hash}");
-                if (release.TryGetProperty("downloadUrl", out var download) && download.ValueKind == JsonValueKind.String && Uri.TryCreate(download.GetString(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo))
+                if (release.TryGetProperty("downloadUrl", out var download) && download.ValueKind == JsonValueKind.String && Uri.TryCreate(download.GetString(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(uri.UserInfo))
                 {
                     var releaseUri = uri;
                     body.Children.Add(Button($"Открыть источник загрузки · {releaseUri.IdnHost}", async () => await Windows.System.Launcher.LaunchUriAsync(releaseUri)));
@@ -1488,10 +1488,10 @@ public sealed class MainWindow : Window
             if(value is null)return;
             try
             {
-                if(!Uri.TryCreate(value.Trim(),UriKind.Absolute,out var parsed)||parsed.Scheme!="https"||!string.IsNullOrEmpty(parsed.UserInfo)||!string.IsNullOrEmpty(parsed.Query)||!string.IsNullOrEmpty(parsed.Fragment)||!(parsed.IdnHost.Equals("astatradon.online",StringComparison.OrdinalIgnoreCase)||parsed.IdnHost.EndsWith(".astatradon.online",StringComparison.OrdinalIgnoreCase)||parsed.IsLoopback))
-                    throw new ArgumentException("Разрешён только HTTPS astatradon.online, его поддомен или localhost для разработки.");
+                if(!Uri.TryCreate(value.Trim(),UriKind.Absolute,out var parsed)||parsed.Scheme!="https"||!string.IsNullOrEmpty(parsed.UserInfo)||!string.IsNullOrEmpty(parsed.Query)||!string.IsNullOrEmpty(parsed.Fragment)||!(parsed.IdnHost.Equals("astatradon.online",StringComparison.OrdinalIgnoreCase)||parsed.IdnHost.Equals("api.astatradon.online",StringComparison.OrdinalIgnoreCase)||parsed.IsLoopback))
+                    throw new ArgumentException("Разрешены только HTTPS astatradon.online, api.astatradon.online или localhost для разработки.");
                 var normalizedApi = value.Trim();
-                if ((parsed.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || parsed.IdnHost.EndsWith(".astatradon.online", StringComparison.OrdinalIgnoreCase)) && parsed.AbsolutePath.TrimEnd('/').Equals("/api", StringComparison.OrdinalIgnoreCase))
+                if ((parsed.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase) || parsed.IdnHost.Equals("api.astatradon.online", StringComparison.OrdinalIgnoreCase)) && parsed.AbsolutePath.TrimEnd('/').Equals("/api", StringComparison.OrdinalIgnoreCase))
                     normalizedApi = parsed.GetLeftPart(UriPartial.Authority) + "/";
                 account.Configure(normalizedApi);vm.ApiUrl=normalizedApi.TrimEnd('/')+"/";
                 await App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>().SetSettingAsync("api",vm.ApiUrl);

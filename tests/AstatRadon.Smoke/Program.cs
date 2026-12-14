@@ -433,6 +433,22 @@ var releaseManifestJson = JsonSerializer.Serialize(new
     parts = new[] { "part-0.bin" }
 });
 var releaseRoot = new Uri("https://astatradon.online/download/");
+var forbiddenReleaseRootRequests = 0;
+using (var forbiddenReleaseHttp = new HttpClient(new DelegateHttpMessageHandler((request, _) =>
+       {
+           forbiddenReleaseRootRequests++;
+           return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { RequestMessage = request });
+       })))
+{
+    var forbiddenReleaseRootsRejected = true;
+    foreach (var root in new[] { "https://api.astatradon.online/download/", "https://unexpected.astatradon.online/download/" })
+    {
+        try { await new ReleasePackageDownloader(forbiddenReleaseHttp).GetManifestAsync(new Uri(root)); forbiddenReleaseRootsRejected = false; }
+        catch (InvalidOperationException) { }
+    }
+    Check(forbiddenReleaseRootsRejected && forbiddenReleaseRootRequests == 0,
+        "Release package downloader rejects API and unexpected subdomains before any network request");
+}
 var releaseHandler = new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
 {
     RequestMessage = request,
@@ -713,6 +729,11 @@ var desktopAppSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "App.xaml.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+Check(mainWindowSource.Contains("new Uri(\"https://astatradon.online/download/\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("uri.IdnHost.Equals(\"astatradon.online\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("apiUri.IdnHost.Equals(\"api.astatradon.online\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("parsed.IdnHost.EndsWith(\".astatradon.online\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+    "Desktop release origins and API settings use the explicit official-host allowlist");
 var desktopTextResources = XDocument.Load(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Localization", "Strings.resx"));
 var desktopTextKeys = desktopTextResources.Root?.Elements("data")
