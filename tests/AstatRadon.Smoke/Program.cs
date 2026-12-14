@@ -1020,6 +1020,13 @@ Check(shellSource.Contains("GetSettingAsync(\"deviceTrustEnabled\") == \"true\""
       mainWindowSource.Contains("RestoreAccountAsync(PromptTrustedDeviceSecondFactorAsync)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("PromptTrustedDeviceSecondFactorAsync", StringComparison.Ordinal),
     "Trusted startup is explicit opt-in, uses DPAPI device proof, and prompts for MFA without storing the entered code");
+var normalizedShellSource = shellSource.Replace("\r\n", "\n", StringComparison.Ordinal);
+Check(normalizedShellSource.Contains("private async Task AuthenticateAndLoadProfileAsync(LoginRequest request)", StringComparison.Ordinal) &&
+      normalizedShellSource.Contains("await account.LoginAsync(request);", StringComparison.Ordinal) &&
+      normalizedShellSource.Contains("account.Restore(null);\n\t\t\tClearAuthenticatedUiState(\"Не удалось загрузить профиль. Войдите снова.\");\n\t\t\tawait vault.SaveAsync(null);", StringComparison.Ordinal) &&
+      normalizedShellSource.Contains("AuthenticateAndLoadProfileAsync(new LoginRequest(Email, password))", StringComparison.Ordinal) &&
+      !normalizedShellSource.Contains("await account.LoginAsync(new LoginRequest(Email, password));\n\t\t\tawait vault.SaveAsync(RememberMe ? account.Session : null);", StringComparison.Ordinal),
+    "A login is cleared from memory and the device vault when profile loading fails after authentication");
 Check(trustVaultSource.Contains("CngProvider.MicrosoftPlatformCryptoProvider", StringComparison.Ordinal) &&
       trustVaultSource.Contains("CngExportPolicies.None", StringComparison.Ordinal) &&
       trustVaultSource.Contains("OpenKey(DeviceCredential credential)", StringComparison.Ordinal) &&

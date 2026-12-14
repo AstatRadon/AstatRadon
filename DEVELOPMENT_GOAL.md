@@ -1183,3 +1183,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - Fresh read-only public preflight returned HTTP 200 for 17 of 19 required routes, including both `ready` health endpoints; the public API release catalog still matches the Website download manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
 - `/terms/` and `/privacy/` both returned HTTP 404. The preflight therefore correctly failed with exactly these two issues. Local legal drafts are explicitly unapproved; do not publish them as accepted policy without owner/legal approval. The production Website, API, database, accounts, and release catalog were not changed.
+
+## Desktop authentication failure-path hardening · 2026-12-14
+
+- Both standard sign-in and restricted-account retry now defer session persistence until profile loading succeeds. If the profile request or local profile setup fails after authentication, the Desktop clears the in-memory session, cached authenticated UI state, and protected session vault before reporting failure.
+- The Desktop Smoke suite passed after adding a regression assertion for this path. This is a local Desktop change only; no production Website/API, account, or release catalog was changed.

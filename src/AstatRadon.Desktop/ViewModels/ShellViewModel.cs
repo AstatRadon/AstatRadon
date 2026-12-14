@@ -1631,9 +1631,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			{
 				throw new ArgumentException("Введите пароль.");
 			}
-			await account.LoginAsync(new LoginRequest(Email, password));
-			await vault.SaveAsync(RememberMe ? account.Session : null);
-			await LoadProfile();
+			await AuthenticateAndLoadProfileAsync(new LoginRequest(Email, password));
 		}, "Проверка пройдена, доступ восстановлен.");
 	}
 
@@ -1914,9 +1912,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			{
 				throw new ArgumentException("Введите пароль.");
 			}
-			await account.LoginAsync(new LoginRequest(Email, password));
-			await vault.SaveAsync(RememberMe ? account.Session : null);
-			await LoadProfile();
+			await AuthenticateAndLoadProfileAsync(new LoginRequest(Email, password));
 		}, "Вход выполнен.");
 	}
 
@@ -1954,6 +1950,22 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 	private Task RefreshProfileAsync()
 	{
 		return AccountAction(LoadProfile);
+	}
+
+	private async Task AuthenticateAndLoadProfileAsync(LoginRequest request)
+	{
+		await account.LoginAsync(request);
+		try
+		{
+			await LoadProfile();
+		}
+		catch
+		{
+			account.Restore(null);
+			ClearAuthenticatedUiState("Не удалось загрузить профиль. Войдите снова.");
+			await vault.SaveAsync(null);
+			throw;
+		}
 	}
 
 	private async Task LoadProfile()
