@@ -2917,3 +2917,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - Built current-source portable candidate `artifacts/AstatRadon-0.5.0-guest-settings-current-20261214-win-x64.zip` (149,585,638 bytes; SHA-256 `EF10ADE7E846FC4B64550B060F2FC28434CF5B02277FA550517B065B1384ACE8`; Desktop executable SHA-256 `5AF204DA21CAC12AE4CB18FCE9893B978E98305BB5D124FC530E1D4F3F85CE51`).
 - Opened that exact isolated package in guest mode and visually inspected Settings. Local accessibility, language, local-data, API-key, backup/import, update-channel, and About sections rendered; Security, trusted devices, sessions, and notifications each showed the expected sign-in gate. No credentials were entered, no settings were saved, and no account or server data was changed.
 - This closes the stale-package uncertainty for guest Settings only. It does not verify authenticated settings or close broader release gates. Desktop-only QA; no Website assets or production services changed.
+
+## Dependency and public preflight recheck · 2026-12-14
+
+- `scripts/Check-NuGetVulnerabilities.ps1` passed against all 8 solution projects, including transitive dependencies.
+- Re-ran the read-only public-site preflight. All other listed website routes, `/health`, `/api/health`, `/api/releases`, and `/download/release.json` returned HTTP 200; both health endpoints reported ready. API release catalog and Website manifest matched at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- Preflight still fails only because `/terms/` and `/privacy/` return HTTP 404. The repository copies are explicitly unapproved drafts and contain owner/legal decisions that are not established in the current evidence. They remain unpublished; production was read-only.

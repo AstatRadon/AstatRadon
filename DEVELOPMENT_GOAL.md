@@ -7,6 +7,11 @@
 - Built and opened the current-source portable candidate `artifacts/AstatRadon-0.5.0-guest-settings-current-20261214-win-x64.zip` (149,585,638 bytes; SHA-256 `EF10ADE7E846FC4B64550B060F2FC28434CF5B02277FA550517B065B1384ACE8`). The Settings screen visibly exposes local preferences, data, API-key, backup, update-channel, and About sections in guest mode; server-backed security, device, session, and notification settings correctly require sign-in.
 - This updates the previous stale-package check from “visual confirmation pending” to fresh runtime evidence. No login, setting save, network operation, production service, or account data mutation occurred. Website source was unaffected; paired release gates remain open.
 
+## Dependency and public preflight recheck · 2026-12-14
+
+- NuGet vulnerability audit passed across all 8 solution projects, including transitive dependencies. Read-only public preflight passed every non-legal website route, readiness endpoint, and API/Website release catalog parity check.
+- The only public preflight failures remain `/terms/` and `/privacy/` (HTTP 404). Local pages are explicit legal drafts with unresolved owner details, so they remain unpublished pending approved copy.
+
 ## Gateway initial keyboard focus · 2026-12-14
 
 - The fresh packaged Desktop showed its email field as focused in the automation snapshot, but no visible focus ring appeared until Tab moved focus to a different control. Set the Gateway email field to receive keyboard focus when loaded, so the first focus is visible and predictable.
