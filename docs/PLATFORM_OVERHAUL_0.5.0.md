@@ -3082,3 +3082,8 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - The new root differs from its predecessor in exactly four Intelligence assets: `index.html`, `map.css`, `map.js`, and `graph-viewport.js`. Live SHA-256 values match those built from commit `f9047c453f4e1c14d42a7fd345bd3a9a355824f4`; the page and all three versioned assets return HTTP 200.
 - Nginx syntax passes after the atomic switch; CSP and HSTS remain present. API health is `ready`; Nginx/API/PostgreSQL are active and API restart count remains 0. GitHub Quality run #657 (`49393653476`) passed both Windows release/regression and PostgreSQL authorization integration jobs. No API, PostgreSQL, account data, or release catalog changed.
 
+## Desktop keyboard navigation spot check · 2026-12-14
+
+- On the isolated Guest QA app at 1904×1032 on the secondary display, Tab moved visible focus to a navigation item and Enter opened Investigations. UI Automation exposed section headings, the local-storage notice, search, and investigation actions. The app was returned to Settings; no records or account data changed.
+- This closes only the tested keyboard route; Narrator speech, broader keyboard coverage, and DPI/resize acceptance remain open.
+
