@@ -1463,3 +1463,8 @@ The paired candidates include the Desktop fix that maps release-catalog HTTP 429
 
 - The read-only `Test-PublicSiteRelease.ps1` check returned HTTP 200 for all 17 configured routes, including public health and control routes. Both health endpoints report `ready`; required HSTS, CSP, and content-type security headers are present on protected checks.
 - The public API catalog and Website manifest still agree on the Beta 0.5.0 archive: 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`, with all 12 expected download chunk names. No account or release data was changed.
+## VPS capacity recheck and public preflight · 2026-12-14
+
+- Fingerprint-pinned read-only SSH reports 1,939,476,480 bytes RAM, 1,321,824,256 bytes available (~1.23 GiB), and 42,264,129,536 bytes free on `/`. API `MemoryCurrent` is 83,951,616 bytes, `NRestarts=0`; API, Nginx, and PostgreSQL are active.
+- The public release preflight passed 17 configured routes, both `ready` health endpoints, required security headers, and API/Website package parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Read-only checks only; no deploy/restart or production data change occurred. Capacity now exceeds the 352 MiB guard, while TPM, independent production MFA-key recovery, screen-reader acceptance, remaining security review, and release acceptance remain open.
