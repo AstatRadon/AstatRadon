@@ -920,7 +920,7 @@ $probe$;
     $secondDeviceIpCount=@($sessionList|Where-Object {$_.deviceName -eq 'Second test device' -and $_.lastIp -eq '192.0.2.5'}).Count
     if($sessionList.Count -ne 2 -or $currentSessionCount -ne 1 -or $secondDeviceCount -ne 1 -or $secondDeviceIpCount -ne 1){throw "Session list mismatch: total=$($sessionList.Count), current=$currentSessionCount, device=$secondDeviceCount, device IP=$secondDeviceIpCount; records=$(ConvertTo-Json -InputObject $sessionList -Compress)."};Write-Output 'PASS account-scoped session listing and device metadata'
     $trustChallenge=Invoke-RestMethod ($base+'account/device-trust/challenges/enroll') -Method Post -SkipCertificateCheck -Headers $headers
-    $keyPair=New-Object Security.Cryptography.ECDsaCng; $keyPair.KeySize=256
+    $keyPair=[Security.Cryptography.ECDsa]::Create([Security.Cryptography.ECCurve]::CreateFromFriendlyName('nistP256'))
     $challengeText=$trustChallenge.challenge.Replace('-','+').Replace('_','/');switch($challengeText.Length%4){2{$challengeText+='=='}3{$challengeText+='='}}
     $challengeBytes=[Convert]::FromBase64String($challengeText);$signature=[Convert]::ToBase64String($keyPair.SignData($challengeBytes,[Security.Cryptography.HashAlgorithmName]::SHA256))
     $spki=[Convert]::ToBase64String($keyPair.ExportSubjectPublicKeyInfo())
@@ -989,7 +989,7 @@ $probe$;
     Assert-Status $revokeAllDevices 204 'Revoke all trusted devices'
     $strictChallenge=Invoke-RestMethod ($base+'account/device-trust/challenges/enroll') -Method Post -SkipCertificateCheck -Headers $headers
     $strictNonceText=$strictChallenge.challenge.Replace('-','+').Replace('_','/');switch($strictNonceText.Length%4){2{$strictNonceText+='=='}3{$strictNonceText+='='}}
-    $strictKey=New-Object Security.Cryptography.ECDsaCng; $strictKey.KeySize=256
+    $strictKey=[Security.Cryptography.ECDsa]::Create([Security.Cryptography.ECCurve]::CreateFromFriendlyName('nistP256'))
     $strictProof=[Convert]::ToBase64String($strictKey.SignData([Convert]::FromBase64String($strictNonceText),[Security.Cryptography.HashAlgorithmName]::SHA256))
     $strictDevice=Invoke-RestMethod ($base+'account/device-trust/enroll') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{challengeId=$strictChallenge.challengeId;password=$fixturePassword;totpCode=$mfaConfirm.recoveryCodes[6];publicKeySpki=[Convert]::ToBase64String($strictKey.ExportSubjectPublicKeyInfo());signature=$strictProof;name='Strict IP test';operatingSystem='Windows test';appVersion='0.5.0';strictIp=$true;sidPseudonym=$sidPseudonym;installationId=$installationId}|ConvertTo-Json -Compress)
     Invoke-Sql "UPDATE astatradon.trusted_devices SET bound_ip='192.0.2.1' WHERE id='$($strictDevice.deviceId)'"

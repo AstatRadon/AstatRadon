@@ -20,13 +20,15 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 
 - Ran the current `scripts/Test-CommunityApi.ps1` against a newly initialized, local-only PostgreSQL 16 test cluster on `127.0.0.1:55432`; the suite exited successfully. It verified additive migrations, migration constraints, all declared route classifications and auth denial matrices, RBAC and custom-role hierarchy, password reset and session revocation, MFA encryption/recovery/replay behavior, strict trusted-device binding and IP checks, closed-channel and direct-message privacy, reports, support attachments and ratings, Academy/CTF/XP, all 64 achievements, profile privacy/image validation, throttling, and external-intelligence response contracts.
 - The older test cluster was PostgreSQL 18 data and the available local server binary was PostgreSQL 16, so it was left untouched. A separate fresh test directory was used and its database process was cleanly stopped after the run. No production database, account, API, or Website was used or changed.
-- GitHub Quality run #611 (`49332935476`) also passed for the current HEAD. This evidence closes the current-head comprehensive API regression run; it does not close legal, TPM, independent production MFA-key recovery, Narrator speech, full desktop acceptance, or paired-release approval gates.
+- GitHub Quality run #611 (`49332935476`) passed for the earlier current HEAD. Later CI work expanded the same coverage to Linux; it exposed platform-specific issues that are being fixed below.
 
 ## Comprehensive API suite added to CI · 2026-12-14
 
 - Extended `scripts/Test-CommunityApi.ps1` to accept a dedicated external test database and find PostgreSQL/.NET tools on Windows or Linux. Added it to the isolated GitHub PostgreSQL integration job with a disposable test-only role; no production credentials or services are used.
 - Re-ran the expanded script locally against the stopped-after-use loopback test cluster; it exited successfully. One external RIPE ASN request returned 504 in the first run and was reported as provider degradation without fabricated data; the repeated run completed that request successfully.
-- GitHub run #613 passed its Windows job but exposed a Linux-only URL-policy bug: `/download/...` was interpreted as an absolute file URI before the relative download path was checked, so an otherwise valid Owner release request received HTTP 400. Reordered the checks to validate root-relative downloads before absolute HTTPS URLs. Release ServerChecks pass locally; the corrected Linux integration run is pending.
+- GitHub run #613 passed its Windows job but exposed a Linux-only URL-policy bug: `/download/...` was interpreted as an absolute file URI before the relative download path was checked, so an otherwise valid Owner release request received HTTP 400. Reordered the checks to validate root-relative downloads before absolute HTTPS URLs.
+- GitHub run #615 passed that release-URL case and then exposed Windows-only `ECDsaCng` usage in the test harness. Replaced it with the portable .NET P-256 API. The full comprehensive suite then passed locally again against a fresh PostgreSQL 16 loopback cluster; it shut down cleanly. One RIPE ASN call returned 504 and was correctly reported as provider degradation. The updated cross-platform test harness still needs a new GitHub run.
+- The workstation reports no TPM (`TpmPresent=False`, `TpmReady=False`), so Device Trust hardware acceptance remains open pending a TPM-capable device.
 
 ## Acceptance work still open
 
