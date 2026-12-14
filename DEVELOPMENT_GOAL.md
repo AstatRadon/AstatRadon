@@ -22,6 +22,11 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 - The older test cluster was PostgreSQL 18 data and the available local server binary was PostgreSQL 16, so it was left untouched. A separate fresh test directory was used and its database process was cleanly stopped after the run. No production database, account, API, or Website was used or changed.
 - GitHub Quality run #611 (`49332935476`) also passed for the current HEAD. This evidence closes the current-head comprehensive API regression run; it does not close legal, TPM, independent production MFA-key recovery, Narrator speech, full desktop acceptance, or paired-release approval gates.
 
+## Comprehensive API suite added to CI · 2026-12-14
+
+- Extended `scripts/Test-CommunityApi.ps1` to accept a dedicated external test database and find PostgreSQL/.NET tools on Windows or Linux. Added it to the isolated GitHub PostgreSQL integration job with a disposable test-only role; no production credentials or services are used.
+- Re-ran the expanded script locally against the stopped-after-use loopback test cluster; it exited successfully. One external RIPE ASN request returned 504 in the first run and was reported as provider degradation without fabricated data; the repeated run completed that request successfully. `git diff --check` passes. The GitHub result for this new workflow step is pending.
+
 ## Acceptance work still open
 
 - Obtain owner-approved Terms and Privacy content, publish both routes, and pass the shared legal release gate.

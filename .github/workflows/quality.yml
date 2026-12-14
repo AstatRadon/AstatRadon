@@ -61,6 +61,26 @@ jobs:
         shell: pwsh
         run: ./scripts/Test-CommunityRouteInventory.ps1
 
+      - name: Create isolated full API test role
+        env:
+          PGPASSWORD: astat-test-only
+        run: >-
+          psql -h 127.0.0.1 -p 5432 -U postgres -d postgres
+          -v ON_ERROR_STOP=1
+          -c "CREATE ROLE astat_dev LOGIN SUPERUSER PASSWORD 'astat-test-only'"
+
+      - name: Run comprehensive API integration suite
+        shell: pwsh
+        env:
+          ASTAT_TEST_DATABASE_PASSWORD: astat-test-only
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: astat_dev
+          PGDATABASE: postgres
+          ASPNETCORE_Kestrel__Certificates__Default__Path: ${{ runner.temp }}/astat-test.pfx
+          ASPNETCORE_Kestrel__Certificates__Default__Password: astat-test-only
+        run: ./scripts/Test-CommunityApi.ps1 -PgPort 5432 -Port 17043 -ExternalPostgres
+
       - name: Verify direct messages and closed-channel authorization against PostgreSQL
         shell: pwsh
         env:

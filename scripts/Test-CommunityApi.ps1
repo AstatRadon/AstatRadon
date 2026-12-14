@@ -1,13 +1,14 @@
-param([int]$Port=17043,[int]$PgPort=55432,[string]$ServicesPath='',[string]$PgDataDirectory='',[string]$ServerDll='')
+param([int]$Port=17043,[int]$PgPort=55432,[string]$ServicesPath='',[string]$PgDataDirectory='',[string]$ServerDll='',[switch]$ExternalPostgres)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $services=if([string]::IsNullOrWhiteSpace($ServicesPath)){Join-Path $root '.tools/services'}else{[IO.Path]::GetFullPath($ServicesPath)}
 $pgData=if([string]::IsNullOrWhiteSpace($PgDataDirectory)){Join-Path $services 'devdata'}else{[IO.Path]::GetFullPath($PgDataDirectory)}
-$credential=Import-Clixml (Join-Path $services 'local-pg.xml')
-$password=$credential.GetNetworkCredential().Password
+$password=if(-not [string]::IsNullOrWhiteSpace($env:ASTAT_TEST_DATABASE_PASSWORD)){$env:ASTAT_TEST_DATABASE_PASSWORD}else{(Import-Clixml (Join-Path $services 'local-pg.xml')).GetNetworkCredential().Password}
 $env:PGPASSWORD=$password
 $psql=Join-Path $services 'pgsql/bin/psql.exe'
+if(!(Test-Path -LiteralPath $psql)){$psqlCommand=Get-Command psql.exe -ErrorAction SilentlyContinue;if(!$psqlCommand){$psqlCommand=Get-Command psql -ErrorAction Stop};$psql=$psqlCommand.Source}
 $serverDll=if([string]::IsNullOrWhiteSpace($ServerDll)){Join-Path $root 'src/AstatRadon.Server/bin/Release/net10.0/AstatRadon.Server.dll'}else{[IO.Path]::GetFullPath($ServerDll)}
+$dotnetCommand=Get-Command dotnet.exe -ErrorAction SilentlyContinue;if(!$dotnetCommand){$dotnetCommand=Get-Command dotnet -ErrorAction Stop}
 $connection="Host=127.0.0.1;Port=$PgPort;Database=postgres;Username=astat_dev;Password=$password"
 $env:ConnectionStrings__Accounts=$connection
 $env:ASPNETCORE_URLS="https://127.0.0.1:$Port"
@@ -21,8 +22,9 @@ $env:AuthenticationRateLimit__RequestsPerMinute='60'
 $api=$null;$oversizedClient=$null;$oversizedRequest=$null;$oversizedHttpResponse=$null;$roleKey=$null;$releaseFixtureIds=[System.Collections.Generic.List[long]]::new();$fixtureId=[guid]::NewGuid().ToString();$otherFixtureId=[guid]::NewGuid().ToString();$outsiderFixtureId=[guid]::NewGuid().ToString();$legacyAnalystId=[guid]::NewGuid().ToString()
 $suffix=[guid]::NewGuid().ToString('N').Substring(0,10)
 $username='nexustest_'+$suffix;$email=$username+'@example.test';$otherUsername='nexusother_'+$suffix;$otherEmail=$otherUsername+'@example.test';$outsiderUsername='nexusoutsider_'+$suffix;$outsiderEmail=$outsiderUsername+'@example.test'
-$dotnetDirectory=Split-Path (Get-Command dotnet.exe).Source
-$aspRuntime=(Get-ChildItem (Join-Path $dotnetDirectory 'shared/Microsoft.AspNetCore.App') -Directory|Sort-Object Name -Descending|Select-Object -First 1).FullName
+$dotnetDirectory=Split-Path $dotnetCommand.Source
+$aspRuntimeRoot=Join-Path $dotnetDirectory 'shared/Microsoft.AspNetCore.App'
+if(!(Test-Path -LiteralPath $aspRuntimeRoot)){$runtimeLine=& $dotnetCommand.Source --list-runtimes|Where-Object {$_ -like 'Microsoft.AspNetCore.App *'}|Select-Object -Last 1;$runtimeMatch=[regex]::Match([string]$runtimeLine,'Microsoft\.AspNetCore\.App ([^ ]+) \[(.+)\]');if(!$runtimeMatch.Success){throw 'Could not locate the ASP.NET Core runtime for the integration test.'};$aspRuntime=Join-Path $runtimeMatch.Groups[2].Value $runtimeMatch.Groups[1].Value}else{$aspRuntime=(Get-ChildItem $aspRuntimeRoot -Directory|Sort-Object Name -Descending|Select-Object -First 1).FullName}
 [void][Reflection.Assembly]::LoadFrom((Join-Path $aspRuntime 'Microsoft.Extensions.Identity.Core.dll'))
 $fixturePassword='TestPassword-'+$suffix+'!';$fixtureHasher=[Microsoft.AspNetCore.Identity.PasswordHasher[string]]::new();$fixturePasswordHash=$fixtureHasher.HashPassword($email,$fixturePassword)
 $rng=[Security.Cryptography.RandomNumberGenerator]::Create()
@@ -70,8 +72,9 @@ INSERT INTO astatradon.account_login_history(account,session_family,login_type,d
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$outsiderFixtureId','$outsiderUsername','$outsiderEmail','integration-fixture',true);
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$outsiderAccessHash','hex'),decode('$outsiderRefreshHash','hex'),'$outsiderFixtureId',now()+interval '10 minutes',now()+interval '1 day','$outsiderFamily','Outsider device','203.0.113.8');
 "@
-$apiLog=Join-Path $env:TEMP 'astatradon-community-api-test.log'
-$apiError=Join-Path $env:TEMP 'astatradon-community-api-test-error.log'
+$tempDirectory=if($env:TEMP){$env:TEMP}elseif($env:RUNNER_TEMP){$env:RUNNER_TEMP}else{[IO.Path]::GetTempPath()}
+$apiLog=Join-Path $tempDirectory 'astatradon-community-api-test.log'
+$apiError=Join-Path $tempDirectory 'astatradon-community-api-test-error.log'
 function Invoke-Sql([string]$Sql) {
     & $psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql | Out-Null
     if($LASTEXITCODE -ne 0){throw 'Local PostgreSQL fixture operation failed.'}
@@ -125,7 +128,10 @@ function Get-Totp([byte[]]$Secret,[long]$Step=-1) {
     return ([int]($binary%1000000)).ToString('D6',[Globalization.CultureInfo]::InvariantCulture)
 }
 function Start-TestApi {
-    $process=Start-Process -FilePath (Get-Command dotnet.exe).Source -ArgumentList @('"'+$serverDll+'"') -WorkingDirectory (Join-Path $root 'src/AstatRadon.Server') -WindowStyle Hidden -PassThru -RedirectStandardOutput $apiLog -RedirectStandardError $apiError
+    $startArgs=if($IsWindows){@('"'+$serverDll+'"')}else{@($serverDll)}
+    $startParameters=@{FilePath=$dotnetCommand.Source;ArgumentList=$startArgs;WorkingDirectory=(Join-Path $root 'src/AstatRadon.Server');PassThru=$true;RedirectStandardOutput=$apiLog;RedirectStandardError=$apiError}
+    if($IsWindows){$startParameters.WindowStyle='Hidden'}
+    $process=Start-Process @startParameters
     $ready=$false
     for($i=0;$i -lt 20;$i++) {
         try {$health=Invoke-RestMethod ($base+'health') -SkipCertificateCheck -TimeoutSec 2;if($health.status -eq 'ready'){$ready=$true;break}} catch {}
@@ -143,9 +149,11 @@ function Stop-TestApi($process) {
 }
 try {
     if(!(Test-Path $serverDll)){throw 'Build the Release solution before running this integration check.'}
-    $pg=Join-Path $services 'pgsql/bin/pg_ctl.exe'
-    & $pg -D $pgData status *> $null
-    if($LASTEXITCODE -ne 0){throw 'The isolated local PostgreSQL test service is not running.'}
+    if(-not $ExternalPostgres){
+        $pg=Join-Path $services 'pgsql/bin/pg_ctl.exe'
+        & $pg -D $pgData status *> $null
+        if($LASTEXITCODE -ne 0){throw 'The isolated local PostgreSQL test service is not running.'}
+    }elseif($PgPort -lt 1 -or $PgPort -gt 65535){throw 'External PostgreSQL requires a valid test port.'}
     $ctfTableBefore=Read-Sql "SELECT count(*) FROM information_schema.tables WHERE table_schema='astatradon' AND table_name='academy_ctf_completions'"
     $ctfRowStateSql="SELECT count(*)::text||':'||md5(COALESCE(string_agg(account::text||'|'||challenge||'|'||difficulty||'|'||score::text||'|'||completed_at::text,E'\n' ORDER BY account,challenge),'')) FROM astatradon.academy_ctf_completions"
     if($ctfTableBefore -eq '1'){
@@ -788,10 +796,12 @@ $probe$;
     Write-Output 'PASS custom role metadata, permission scoping, updates, assignment guards, and history'
     Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$otherFixtureId'"
     $lockProcess=$null
-    $lockSqlPath=Join-Path $env:TEMP ('astatradon-role-race-'+$suffix+'.sql')
+    $lockSqlPath=Join-Path $tempDirectory ('astatradon-role-race-'+$suffix+'.sql')
     try {
         Set-Content -LiteralPath $lockSqlPath -Value "BEGIN; UPDATE astatradon.platform_roles SET permissions=ARRAY['ManageSecurity'] WHERE role_key='$roleKey'; SELECT pg_sleep(8); COMMIT;" -Encoding ascii
-        $lockProcess=Start-Process -FilePath $psql -ArgumentList @('-X','-w','-h','127.0.0.1','-p',"$PgPort",'-U','astat_dev','-d','postgres','-v','ON_ERROR_STOP=1','-f',$lockSqlPath) -WindowStyle Hidden -PassThru
+        $lockStartParameters=@{FilePath=$psql;ArgumentList=@('-X','-w','-h','127.0.0.1','-p',"$PgPort",'-U','astat_dev','-d','postgres','-v','ON_ERROR_STOP=1','-f',$lockSqlPath);PassThru=$true}
+        if($IsWindows){$lockStartParameters.WindowStyle='Hidden'}
+        $lockProcess=Start-Process @lockStartParameters
         $lockReady=$false
         for($attempt=0;$attempt -lt 80;$attempt++){
             if($lockProcess.HasExited){throw 'Concurrent role update transaction ended before its lock could be verified.'}
@@ -1355,7 +1365,7 @@ $probe$;
     Write-Output 'PASS denied cross-account support writes leave ticket unchanged'
     $unsupported=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{fileName='payload.exe';contentBase64=[Convert]::ToBase64String($attachmentBytes)}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $unsupported 400 'Support executable attachment rejection'
-    $attachmentPath=Join-Path $env:TEMP ('astat-support-'+$suffix+'.txt')
+    $attachmentPath=Join-Path $tempDirectory ('astat-support-'+$suffix+'.txt')
     $attachmentDownload=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments/'+$attachment.id) -SkipCertificateCheck -Headers $headers -OutFile $attachmentPath -PassThru
     Assert-Status $attachmentDownload 200 'Support attachment download'
     if([IO.File]::ReadAllText($attachmentPath)-ne$attachmentText){throw 'Downloaded support attachment content differs.'};Remove-Item -LiteralPath $attachmentPath;Write-Output 'PASS support attachment round-trip'
