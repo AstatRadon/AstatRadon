@@ -480,6 +480,10 @@ $probe$;
         @{method='Post';route='community/messages/1/pin';body='{"pinned":true}'},
         @{method='Post';route='community/messages/1/reactions';body='{"emoji":"👍"}'},
         @{method='Post';route='community/messages/1/reports';body='{"reason":"Authorization probe"}'},
+        @{method='Get';route='community/dialogs'},
+        @{method='Post';route='community/dialogs';body='{"recipientAstatId":0}'},
+        @{method='Get';route='community/dialogs/1/messages'},
+        @{method='Post';route='community/dialogs/1/messages';body='{"body":"Authorization probe"}'},
         @{method='Get';route='community/search?q=authorization'},
         @{method='Get';route='dispatch'},
         @{method='Post';route='dispatch/1/read'},
@@ -558,7 +562,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Community route $($declaration.Groups[1].Value) $($declaration.Groups[2].Value) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $communityProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($communityDeclarations.Count -ne 73){throw "Community endpoint inventory changed to $($communityDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($communityDeclarations.Count -ne 81){throw "Community endpoint inventory changed to $($communityDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
     Write-Output "PASS all $($communityDeclarations.Count) Community endpoints have exactly one explicit auth, private-account, admin, or public classification"
     $programProbes=[System.Collections.Generic.List[object]]::new()
     foreach($probe in $communityProbes){$programProbes.Add($probe)}

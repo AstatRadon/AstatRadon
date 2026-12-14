@@ -1,3 +1,9 @@
+## Community route authorization matrix · 2026-12-14
+
+- The general Community API integration matrix still expected 73 endpoint declarations after eight routes had been added (four private-dialog routes and four closed-channel membership administration routes). The dedicated CI integration covers direct-message behavior, but the full matrix's route-count guard had not been refreshed.
+- Added four explicit anonymous-denial probes for listing/creating dialogs and reading/sending dialog messages; updated the source inventory guard to 81 declarations. PowerShell parser validation passed, the current server source reports 81 `CommunityEndpoints` routes, and the four direct-dialog probes are present.
+- Release solution build passed with 0 warnings and 0 errors; `AstatRadon.ServerChecks` and Desktop Smoke both exited successfully. This was a local source/test correction; no production API, database, or Website was changed.
+
 ## Community direct messages rollout · 2026-12-14
 
 - Published the previously missing private-message API and Workspace interface together. API deployment has a retained rollback target; the Website was cloned into a new immutable site root and only the three Workspace files were replaced. Direct-message tables and the history index were added without changing existing account, course-completion, or XP totals.

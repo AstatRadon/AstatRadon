@@ -1,3 +1,8 @@
+## Community authorization matrix coverage · 2026-12-14
+
+- Added explicit anonymous-denial probes for all four authenticated direct-dialog routes and refreshed the Community endpoint inventory assertion from 73 to 81 after reviewing current route declarations.
+- PowerShell syntax and route-count checks passed. Release solution build, ServerChecks, Desktop Smoke, and `git diff --check` passed. No production service or data changed.
+
 
 ## Arsenal screen-reader names · 2026-12-11
 
