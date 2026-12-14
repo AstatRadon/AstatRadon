@@ -69,7 +69,7 @@ jobs:
           urls: https://127.0.0.1:17045
           ASPNETCORE_Kestrel__Certificates__Default__Path: ${{ runner.temp }}/astat-test.pfx
           ASPNETCORE_Kestrel__Certificates__Default__Password: astat-test-only
-          Security__TotpEncryptionKey: 0123456789abcdef0123456789abcdef
+          Security__TotpEncryptionKey: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
         run: ./scripts/Test-ClosedChannelsApi.ps1
 
   windows-release:
