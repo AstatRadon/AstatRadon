@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Russian Settings labels
+
+- Localized the URLhaus and ThreatFox API key field names in Settings so Russian users see the same language in the form and its screen-reader labels.
+
 ## 0.5.0 — CTF подсказка без раскрытия ответа
 
 - Подсказка к упражнению по классификации попыток входа направляет ученика сравнить отпечатки и аккаунты, не подсказывая готовую классификацию. Каталог Desktop и Website остаётся синхронным.
