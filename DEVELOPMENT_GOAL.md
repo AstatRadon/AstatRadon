@@ -1376,4 +1376,4 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Added an explicit Cancel control and accessible progress indicator to long-running Workspace tools. Closing a tool dialog also cancels its active operation.
 - File inspection and EXIF reads now use cancellable FileReader operations and report per-file progress. Shared intelligence API calls receive a per-run cancellation signal and retain their 16-second timeout. Regex Worker computations now terminate when cancelled.
 - Kept the Website and API-served Workspace sources byte-for-byte synchronized. Updated regression expectations for the cancellable flow.
-- JavaScript syntax check, all 46 Website regression scripts, source parity assertions, and `git diff --check` passed. Production Website/API remain unchanged; this is a feature-branch development update.
+- JavaScript syntax check, all 46 Website and 9 Control Center regression scripts, and Website/API source parity checks passed. Added a focused Worker-cancellation lifecycle regression. Production Website/API remain unchanged; this is a feature-branch development update.

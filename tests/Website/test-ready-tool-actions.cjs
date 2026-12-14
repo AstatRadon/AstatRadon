@@ -121,5 +121,22 @@ assert.match(workspace, /readFileArrayBuffer\(f,controller\.signal/, 'File reads
 assert.match(workspace, /sharedIntel\([^;]*controller\.signal/, 'Shared API requests should receive the run cancellation signal');
 assert.match(workspace, /function runRegexSafely\(pattern,text,signal=null\)/, 'Regex Worker should accept the run cancellation signal');
 assert.match(execution, /runRegexSafely\(v\.slice\(0,cut\),v\.slice\(cut\+1\),controller\.signal\)/, 'Regex execution should pass its cancellation signal');
+const regexStart = workspace.indexOf('function runRegexSafely(');
+const regexEnd = workspace.indexOf('async function sharedIntel(', regexStart);
+let regexWorker;
+let regexUrlRevoked = false;
+class MockRegexWorker { constructor() { regexWorker = this; } postMessage() {} terminate() { this.terminated = true; } }
+const regexUrl = { createObjectURL: () => 'blob:regex-test', revokeObjectURL: () => { regexUrlRevoked = true; } };
+const runRegex = vm.runInNewContext(`${workspace.slice(regexStart, regexEnd)};runRegexSafely`, {
+  Blob: class {}, URL: regexUrl, Worker: MockRegexWorker, setTimeout, clearTimeout, DOMException
+});
+const regexAbort = new AbortController();
+const cancelledRegex = runRegex('a', 'a', regexAbort.signal);
+regexAbort.abort();
+cancelledRegex.then(() => assert.fail('cancelled Regex Worker should reject'), (error) => {
+  assert.equal(error.name, 'AbortError', error.stack);
+  assert.equal(regexWorker.terminated, true, 'cancelling Regex should immediately terminate its Worker');
+  assert.equal(regexUrlRevoked, true, 'cancelling Regex should release its Worker URL');
+});
 
 console.log(`PASS ${readyTools.length} canonical Ready entries, ${implementedTools.size} real actions, Website/API source parity`);
