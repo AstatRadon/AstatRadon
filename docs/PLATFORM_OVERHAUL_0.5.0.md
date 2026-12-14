@@ -1,3 +1,10 @@
+## Gateway initial keyboard focus · 2026-12-14
+
+- A fresh packaged Desktop launch showed that the initial Gateway email focus was reported by UI Automation but had no visible keyboard focus ring. The email field now receives `FocusState.Keyboard` when it loads, so initial keyboard focus is explicit and visible.
+- The Desktop Smoke regression passed, the full Release solution build completed with 0 warnings and 0 errors, and `git diff --check` passed. The isolated package `artifacts/AstatRadon-0.5.0-gateway-focus-20261214-win-x64.zip` is 149,583,341 bytes with SHA-256 `9C6E5402C4D7379C1AE179DDAAF572B65373CA88907F689EF8EF20B4EA434A0E`.
+- Visual QA showed the initial outline on Email and advanced it to Password with Tab. UI Automation continued to report Email after Tab; this may be an automation-provider mismatch and is not proof of Narrator speech. Narrator output remains unverified.
+- This is a Desktop-only source change. No Website/API production assets, database, account data, or service were changed. Paired 0.5.0 release acceptance remains gated.
+
 ## Desktop visual and sign-in acceptance · 2026-12-14
 
 - Built a fresh isolated Desktop + Startup pair from the current source, generated its Startup integrity manifest, and launched it without using the older workspace payload. Startup verified the packaged Desktop files, and the HTTPS `/health` probe reported connected.

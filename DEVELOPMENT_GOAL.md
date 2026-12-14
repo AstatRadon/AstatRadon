@@ -1,3 +1,10 @@
+## Gateway initial keyboard focus · 2026-12-14
+
+- The fresh packaged Desktop showed its email field as focused in the automation snapshot, but no visible focus ring appeared until Tab moved focus to a different control. Set the Gateway email field to receive keyboard focus when loaded, so the first focus is visible and predictable.
+- Added a Desktop Smoke regression for the explicit keyboard-focus setup. `AstatRadon.Smoke` passed; the full Release solution build passed with 0 warnings and 0 errors; `git diff --check` passed.
+- Built isolated Desktop package `artifacts/AstatRadon-0.5.0-gateway-focus-20261214-win-x64.zip` (149,583,341 bytes; SHA-256 `9C6E5402C4D7379C1AE179DDAAF572B65373CA88907F689EF8EF20B4EA434A0E`). Live visual QA confirmed the initial outline is on Email and Tab moves it to Password. The Windows UI Automation snapshot still reports Email after that transition, so Narrator and assistive-technology focus announcements remain unverified.
+- This change is Desktop-only and does not change Website assets or API behavior; the production Website/API and user data were not touched. Full 0.5.0 release gates remain open.
+
 ## Bounded protected local files · 2026-12-13
 
 - Added bounded streaming reads for the DPAPI-protected Device Trust credential and one-use login handoff (1 MiB maximum). Oversized Device Trust data is discarded, and the one-use claim cleanup still removes oversized handoffs.

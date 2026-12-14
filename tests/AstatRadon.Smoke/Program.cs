@@ -1051,6 +1051,7 @@ Check(mainWindowSource.Contains("TextControlBackgroundFocused", StringComparison
 Check(mainWindowSource.Contains("AutomationProperties.SetName(modes, \"Режим ASTAT Gateway\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(username, \"Имя пользователя\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(email, \"Электронная почта\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("email.Loaded += (_, _) => email.Focus(FocusState.Keyboard);", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(password, \"Пароль\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(visiblePassword, \"Пароль\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(confirm, \"Повторите пароль\")", StringComparison.Ordinal) &&

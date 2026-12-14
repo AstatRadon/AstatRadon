@@ -1510,6 +1510,7 @@ public sealed class MainWindow : Window
         body.Children.Add(username);
         var email = new TextBox { PlaceholderText = "Электронная почта", Text = vm.Email };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(email, "Электронная почта");
+        email.Loaded += (_, _) => email.Focus(FocusState.Keyboard);
         body.Children.Add(email);
         var password = new PasswordBox { PlaceholderText = "Пароль" };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(password, "Пароль");
