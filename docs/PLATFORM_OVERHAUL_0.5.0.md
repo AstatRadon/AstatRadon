@@ -2959,3 +2959,9 @@ The read-only public-site preflight now continues through every route and aggreg
 ## Workspace Evidence Vault buffer cleanup · 2026-12-14
 
 - The browser Evidence Vault now clears its password bytes and temporary plaintext, metadata, ciphertext, and container buffers in `finally` blocks after successful or failed operations. It also checks the actual buffer length against the selected file size. The dialog clears the password field immediately and cannot be dismissed mid-operation. Tests cover success, wrong-passphrase and size-mismatch cleanup, and exact canonical/API asset parity. API Release build passed (0 warnings/errors) and all 46 Website regressions passed locally; live publication is pending GitHub CI.
+
+## Desktop settings accessibility labels · 2026-12-14
+
+- Added explicit Windows Automation names to the settings category filter, settings search field, and update-channel selector. The Desktop Smoke suite checks all three source declarations; the Release build and Smoke suite passed locally.
+- Opened the exact current-source executable in guest mode and verified Windows UI Automation exposes «Категория настроек», «Поиск по настройкам», and «Канал обновлений». No credentials were entered, settings were not changed, and no account or server data was modified. GitHub Quality run `49317798118` is still running; its PostgreSQL authorization integration job has passed, while the Windows Release/regression job is in progress.
+- This improves Desktop accessibility only. Website assets and production were not changed; broader 0.5.0 acceptance gates remain open.

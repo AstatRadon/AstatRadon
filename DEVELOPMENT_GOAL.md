@@ -5,6 +5,12 @@
 - GitHub Quality run #596 (`49313770767`) passed Windows Release/regressions and PostgreSQL community authorization integration. Public preflight passed all 17 nonlegal routes; `/health` and `/api/health` report `ready`, CSP/HSTS are present, Nginx/API/PostgreSQL are active, and API restart count is 0. `/terms/` and `/privacy/` remain HTTP 404 pending approved legal copy. No API binary, database, account data, or release metadata changed.
 - Local API Release build and all 46 Website regressions passed. Broader 0.5.0 acceptance remains open, including legal approval, TPM runtime, independent MFA key recovery, spoken Narrator output, wider UI/role acceptance, and final owner release acceptance.
 
+## Desktop settings accessibility labels · 2026-12-14
+
+- Added explicit Automation names for the settings category filter, search field, and update channel; local Release build and Desktop Smoke checks passed.
+- Verified the exact current-source executable in guest mode. Windows UI Automation exposes «Категория настроек», «Поиск по настройкам», and «Канал обновлений». No login, settings mutation, or server/data change occurred. GitHub Quality run `49317798118` is in progress; the PostgreSQL authorization job passed and the Windows job is still running.
+- Website assets are unchanged because this is a Desktop-only accessibility update. Full 0.5.0 acceptance remains open.
+
 ## Guest-mode Investigations and Settings visual pass · 2026-12-14
 
 - On the isolated `portable-community-0-5-0-registration-layout-final-20261214` Desktop package, inspected the 1920×1080 Guest Arsenal, Investigations, and Settings views. The local-only notice clearly says investigations and new Evidence Vault copies are stored on-device and identifies DPAPI's same-Windows-profile recovery boundary.
