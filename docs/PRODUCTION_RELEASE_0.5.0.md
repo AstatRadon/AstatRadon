@@ -1,3 +1,12 @@
+## Paired candidate refresh: Desktop public-feed redirect policy · 2026-12-14
+
+- Desktop now uses a shared handler that blocks redirects and cookie persistence for the fixed Certificate Transparency, CISA KEV, and NVD provider URLs. The focused smoke regression verifies the handler policy and all three call sites.
+- Desktop archive: `artifacts/AstatRadon-0.5.0-public-feed-redirect-20261214-r1-win-x64.zip` — 149,582,348 bytes; SHA-256 `5C9D1BA4369B60C2504DC9CC2D8D3B9D4D2019017EDD2930A820FCF62EC0079D`.
+- Website candidate: `artifacts/candidates/AstatRadon-Website-0.5.0-public-feed-redirect-20261214-r1-candidate.zip` — 148,911,522 bytes; SHA-256 `76E83C36719663C0C303CE7E14C796DC054C10B308A2F024EDDEE5D46A7DF93E`.
+- Server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-public-feed-redirect-20261214-r1-preparation.zip` — 209,005,909 bytes; SHA-256 `A3C8CA852EEB732D6319726570E8732E0B6F71C535F95B8DBA0C254E626F7607`. The packaged Linux API assembly SHA-256 is `4660B6624CB5C2CF43B4AA35243344710D3ED7B354B42BCC399C141BCE33F740`.
+- Both the preparation script and independent `Test-ReleaseBundle.ps1` passed: 821 Desktop entries, 37 Desktop packages/40 notices, 12 Website chunks reconstruct the Desktop archive, 407 API files and 80 Website files, `secretsIncluded=false`, and no PDBs. The packaged launcher `--inspect` exited successfully.
+- Local candidate artifacts only. The public website/catalog/API and VPS were not changed. The paired release remains gated on full UI/security acceptance, TPM hardware validation, independent MFA-key recovery, spoken Narrator confirmation, and owner acceptance.
+
 ## Direct messages API and Workspace deployment · 2026-12-14
 
 - Published API release `/opt/astatradon/releases/api-20261214-direct-messages-r1`; rollback target `/opt/astatradon/releases/api-0.5.0-cve-count-robustness-20261209r1`. The active server DLL SHA-256 is `07149999dba334ccaa0a120662f0a627b72bbd818d1b9051bf9ef182b9b80498`; public `/health` reports `ready` with the same build hash. Unauthenticated `GET /community/dialogs` returns 401.
