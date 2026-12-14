@@ -1,8 +1,16 @@
+## Direct messages API and Workspace deployment · 2026-12-14
+
+- Published API release `/opt/astatradon/releases/api-20261214-direct-messages-r1`; rollback target `/opt/astatradon/releases/api-0.5.0-cve-count-robustness-20261209r1`. The active server DLL SHA-256 is `07149999dba334ccaa0a120662f0a627b72bbd818d1b9051bf9ef182b9b80498`; public `/health` reports `ready` with the same build hash. Unauthenticated `GET /community/dialogs` returns 401.
+- Applied the additive direct-message schema with the production API role after the same candidate migration completed on a restored database clone under that role. The root-only production backup is `/srv/astatradon/backups/api-direct-messages-20261214/astatradon_accounts.dump` (328,811 bytes; SHA-256 `7bfc69ab3aa8807f9813629ca611378b29e8ad94f4f71e6a841cec88f7285bec`). Before and after migration: 2 accounts, 0 legacy Analyst roles, 0 null public IDs/status/session families, 0 profiles missing achievement visibility, 0 academy completions, and 0 XP events. `community_dialogs`, `community_direct_messages`, and its history index exist and are owned by `astatradon_app`.
+- Published Workspace assets under `/srv/astatradon/releases/site-20261214-direct-messages-r1/root`; rollback root `/srv/astatradon/releases/site-20261213-community-search-bounds-r1/root`. Root-only snapshot: `/srv/astatradon/backups/site-direct-messages-20261214r1`. Live HTML, JS, and CSS hashes match the verified Website candidate; Workspace and both assets return HTTP 200.
+- `nginx -t` passed. The post-deployment public preflight passed all 17 site routes, both ready health endpoints, required security headers, and API/Website package parity. The unchanged Beta Desktop package remains 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- GitHub Quality run #448 (`49181724329`) passed for the API release packaging and chronological-history changes. Commit `3f295b06541b4d060871245c18c820612c2b6875` also fixes the Server bundle to carry the canonical DM JS/CSS assets. The release/catalog package was not replaced; this is an incremental API + Website feature deployment, not final 0.5.0 acceptance.
+- `astatradon_app` database credentials were rotated during deployment; the API returned to `ready`. No credential values are stored in this record.
 ## Direct message authorship candidate · 2026-12-14
 
 - Corrected the private-message history `own` marker and added two-sided PostgreSQL integration checks. GitHub Quality run #445 passed both PostgreSQL community authorization integration and Windows Release/regression checks.
 - Refreshed the local paired Website download candidate and self-contained Linux API preparation; bundle verification passed, `secretsIncluded=false`, and no PDB files were included. Exact sizes and SHA-256 values are in `docs/QA_0.5.0_2026-12-13.md`.
-- No production deployment was performed. The active API catalog and Website download manifest must be updated together to preserve package parity; public production state remains unchanged.
+- At the time this candidate note was written, it had not been deployed. It was later published on 2026-12-14 as a paired API and Workspace update; see the deployment record above. The public Beta release catalog and download manifest remain unchanged.
 
 # Roadmap category fallback candidate · 2026-12-13
 

@@ -1,3 +1,10 @@
+# Direct messages Workspace deployment · 2026-12-14
+
+- Published the API at `/opt/astatradon/releases/api-20261214-direct-messages-r1` and static Workspace at `/srv/astatradon/releases/site-20261214-direct-messages-r1/root`. Rollback targets remain `/opt/astatradon/releases/api-0.5.0-cve-count-robustness-20261209r1` and `/srv/astatradon/releases/site-20261213-community-search-bounds-r1/root`.
+- The production migration followed a verified root-only backup (`/srv/astatradon/backups/api-direct-messages-20261214/astatradon_accounts.dump`, SHA-256 `7bfc69ab3aa8807f9813629ca611378b29e8ad94f4f71e6a841cec88f7285bec`) and a successful migration dry run on a restored clone. Account/course/XP aggregate counts were unchanged; the direct-message schema belongs to `astatradon_app`.
+- Live Workspace HTML, `direct-messages.js`, and `direct-messages.css` match the candidate hashes. `/workspace/` and both assets return HTTP 200; anonymous `/community/dialogs` returns 401. API health is `ready` at build hash `07149999dba334ccaa0a120662f0a627b72bbd818d1b9051bf9ef182b9b80498`.
+- `nginx -t` and the public preflight passed. All 17 public routes returned HTTP 200, both health routes were ready, and the existing 149,011,451-byte Beta package remained matched between the API catalog and Website manifest.
+- GitHub Quality run #448 (`49181724329`) passed. The full Desktop/Website/Server 0.5.0 acceptance and release gates remain open.
 # Support attachment-only replies · 2026-12-12
 
 - Published Website Support fix to `/srv/astatradon/releases/site-20261212-support-file-only-r1/root`; `/srv/astatradon/current` resolves to this root. Rollback link `/srv/astatradon/current.rollback-support-file-only-20261212r1` targets `/srv/astatradon/releases/site-20261212-profile-status-clear-r1/root`.

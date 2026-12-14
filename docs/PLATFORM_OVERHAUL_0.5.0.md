@@ -1,3 +1,8 @@
+## Community direct messages rollout · 2026-12-14
+
+- Published the previously missing private-message API and Workspace interface together. API deployment has a retained rollback target; the Website was cloned into a new immutable site root and only the three Workspace files were replaced. Direct-message tables and the history index were added without changing existing account, course-completion, or XP totals.
+- A root-only PostgreSQL backup was verified before migration. The candidate migration passed on a restored clone using the same API database role, then on production. Public API health is `ready`; anonymous access to the direct-dialog route returns 401. Workspace HTML/CSS/JS return 200 and match the prepared candidate hashes.
+- The post-deployment public release preflight passed all 17 routes, security-header checks, and existing API/Website download-manifest parity. GitHub Quality run #448 passed. The incremental feature is deployed; this does not close the overall 0.5.0 objective. Broader Desktop, Website, API, security, accessibility, localization, and final acceptance audits remain active as listed below.
 ## Release integrity and CI refresh · 2026-12-13 20:04 UTC
 
 - Streamed the published Beta 0.5.0 package from the live public HTTPS chunk endpoints without saving an archive. The reconstructed byte stream is 149,011,451 bytes and hashes to SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`, exactly matching both the public Website manifest and API release catalog. This verifies the actual published bytes; no production files were changed.
