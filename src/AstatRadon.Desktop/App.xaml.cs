@@ -13,7 +13,6 @@ namespace AstatRadon.Desktop;
 public sealed partial class App : Microsoft.UI.Xaml.Application
 {
     private Window? window;
-    private static readonly object DiagnosticGate = new();
     public static bool GuestOfflineLaunch { get; private set; }
     public static IServiceProvider Services { get; private set; } = null!;
     public static string DataDirectory { get; } = Path.Combine(
@@ -59,14 +58,8 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
             if (string.IsNullOrWhiteSpace(stage) || stage.Length > 80 || stage.Any(c =>
                     !(c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or ':' or '-' or '_')))
                 return;
-            lock (DiagnosticGate)
-            {
-                var path = Path.Combine(DataDirectory, "diagnostics.log");
-                Directory.CreateDirectory(DataDirectory);
-                if (File.Exists(path) && new FileInfo(path).Length > 128_000)
-                    File.Move(path, path + ".1", overwrite: true);
-                File.AppendAllText(path, $"{DateTimeOffset.UtcNow:O} {stage}{Environment.NewLine}");
-            }
+            BoundedDiagnosticFile.Append(Path.Combine(DataDirectory, "diagnostics.log"),
+                $"{DateTimeOffset.UtcNow:O} {stage}{Environment.NewLine}");
         }
         catch { }
     }

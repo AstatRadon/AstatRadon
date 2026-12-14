@@ -2663,3 +2663,7 @@ The Intelligence Map now validates entity/link counts and a 1 MB serialized-stor
 
 - Crash callbacks now append through a synchronized 128,000-byte bounded writer, retaining at most the current and previous segment. Exception messages remain excluded; stack traces stay capped at 12,000 characters.
 - Desktop Smoke passed, including a rotation regression that checks the two segment size bounds and confirms the newest entries are retained. The change is Desktop-only; Website and API sources and production remain unchanged.
+## All Desktop diagnostic logs bounded · 2026-12-14
+
+- Startup breadcrumbs and the normal warning/error event log now share exact byte-bounded rotation. Event entries cap categories at 160 characters and omit formatted state and exception messages; crash entries remain capped separately.
+- Windows Desktop Smoke passed, including 6,000 events to exercise rotation and assertions that both retained event-log segments remain within 1,000,000 bytes. Website/API assets were unchanged; no production data or services were touched.

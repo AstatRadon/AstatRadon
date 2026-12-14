@@ -240,6 +240,16 @@ try
           !logged.Contains("formatted-secret-canary", StringComparison.Ordinal),
         "Safe diagnostics record exception stack traces without exception messages or formatted user input");
 
+    var boundedLogger = logProvider.CreateLogger(new string('x', 1000));
+    for (var index = 0; index < 6000; index++)
+        boundedLogger.Log(LogLevel.Warning, new EventId(index), "ignored user-provided formatted state", null, static (state, _) => state);
+    var rotatedEventLog = await File.ReadAllTextAsync(diagnosticLog);
+    Check(new FileInfo(diagnosticLog).Length <= 1_000_000 &&
+          new FileInfo(diagnosticLog + ".1").Length <= 1_000_000 &&
+          rotatedEventLog.Contains(new string('x', 160), StringComparison.Ordinal) &&
+          !rotatedEventLog.Contains(new string('x', 161), StringComparison.Ordinal),
+        "Application event logs rotate within an exact byte limit and cap categories");
+
     var crashLog = Path.Combine(diagnosticDirectory, "crashes.log");
     var entryLength = BoundedDiagnosticFile.MaximumBytes * 3 / 5;
     var firstEntry = new string('a', entryLength);

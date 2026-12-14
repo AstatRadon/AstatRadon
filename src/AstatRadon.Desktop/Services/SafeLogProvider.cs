@@ -6,6 +6,9 @@ namespace AstatRadon.Desktop.Services;
 
 public sealed class SafeLogProvider(string path) : ILoggerProvider, IDisposable
 {
+	private const int MaximumLogBytes = 1_000_000;
+	private const int MaximumCategoryCharacters = 160;
+
 	private sealed class SafeLogger(SafeLogProvider owner, string category) : ILogger
 	{
 		public IDisposable? BeginScope<TState>(TState state) where TState : notnull
@@ -24,14 +27,10 @@ public sealed class SafeLogProvider(string path) : ILoggerProvider, IDisposable
 			{
 				return;
 			}
-			lock (owner.gate)
+			try
 			{
-				try
+				lock (owner.gate)
 				{
-					if (File.Exists(owner.path) && new FileInfo(owner.path).Length > 1000000)
-					{
-						File.Move(owner.path, owner.path + ".1", overwrite: true);
-					}
 					// Exception messages and formatted log state can contain credentials, tokens, or user input.
 					// The stack is useful for diagnosing failures and does not include those values.
 					var stack = exception?.StackTrace;
@@ -40,12 +39,13 @@ public sealed class SafeLogProvider(string path) : ILoggerProvider, IDisposable
 						stack = stack[..12000] + " [truncated]";
 					}
 					var details = string.IsNullOrWhiteSpace(stack) ? string.Empty : Environment.NewLine + stack;
-					File.AppendAllText(owner.path, $"{DateTimeOffset.UtcNow:O} {level} {category} Event={id.Id} Exception={exception?.GetType().FullName ?? "none"}{details}{Environment.NewLine}");
-				}
-				catch (Exception)
-				{
+					var safeCategory = category.Length <= MaximumCategoryCharacters ? category : category[..MaximumCategoryCharacters];
+					BoundedDiagnosticFile.Append(owner.path,
+						$"{DateTimeOffset.UtcNow:O} {level} {safeCategory} Event={id.Id} Exception={exception?.GetType().FullName ?? "none"}{details}{Environment.NewLine}",
+						MaximumLogBytes);
 				}
 			}
+			catch (Exception) { }
 		}
 	}
 

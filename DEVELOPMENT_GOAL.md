@@ -1075,3 +1075,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Built the updated Desktop portable package and Website chunk candidate; built a self-contained Linux x64 API candidate and prepared a matched server package.
 - `Test-ReleaseBundle.ps1` passed: Desktop 821 entries; Website chunks reconstruct its archive; 404 API and 76 Website files match manifests; 9 API packages and 11 license/notice files; no PDBs or secrets. Added explicit self-contained-runtime checks to both the preparation script and cross-bundle verifier after identifying that a framework-dependent API package could otherwise pass.
 - Artifact hashes and sizes are recorded in `docs/QA_0.5.0_2026-12-13.md`. These are local preparation artifacts; production remains unchanged.
+## All Desktop diagnostic logs bounded · 2026-12-14
+
+- Routed startup breadcrumbs and the general warning/error log through the shared byte-bounded rotating writer. The event log is capped at 1,000,000 bytes per segment, categories at 160 characters, and exception messages/formatted user data remain excluded; crash logs retain the 128,000-byte segment cap.
+- Desktop Smoke passed, including a 6,000-event rotation check, exact per-segment bounds, category truncation, and the existing crash-log rotation and sensitive-data checks. `git diff --check` passed.
+- Local-only source and tests; no Website/API changes, production changes, or user data changes.
