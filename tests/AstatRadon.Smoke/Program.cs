@@ -1113,6 +1113,8 @@ Check(communityEndpointsSource.Contains("PlatformPermission.PublishNews", String
       communityEndpointsSource.Contains("PlatformPermission.ManageAcademy", StringComparison.Ordinal),
     "News and Academy administration use their server permission keys");
 Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(query, \"Общий поиск по доступным разделам и локальным заметкам\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("dialog.Opened += (_, _) => query.Focus(FocusState.Programmatic)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("MaxLength = 100", StringComparison.Ordinal) &&
       mainWindowSource.Contains("term.Length is < 2 or > 100", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&

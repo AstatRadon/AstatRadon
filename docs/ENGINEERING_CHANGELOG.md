@@ -1751,3 +1751,7 @@ Static Workspace result actions are live. The active root, rollback target, veri
 - Removed only those two duplicate staging directories. Both immutable release directories, all rollback backups, the current API, website roots, PostgreSQL, and user data were retained. This freed 48,331,840 bytes (~46.1 MiB); `/opt/astatradon/staging` is now empty apart from its directory entry.
 - Post-cleanup read-only check: API, Nginx and PostgreSQL active; API restart count 0; current target unchanged; `/` has 2,155,388,928 bytes free. Available memory is 221,404 kB (~216 MiB), with no swap, still below the 352 MiB API deployment/restart guard. The cleanup did not upgrade RAM or make an API restart safe.
 - No production code, release catalog, database, or account data changed. Full API deployment remains gated.
+
+## Desktop global search accessibility · 2026-12-14
+
+The global-search dialog now moves keyboard focus to its query field when it opens, and the field exposes a descriptive Automation name to screen readers. Desktop Smoke asserts both behaviors alongside the existing source coverage checks for visible routes and real authorized API/local sources. `dotnet build AstatRadon.sln -c Release --no-restore` passed with 0 warnings and 0 errors; the Desktop Smoke suite passed. This Desktop-only change does not alter the published static Website or paired 0.5.0 package; the latter remains gated by the open acceptance checklist.

@@ -1922,6 +1922,7 @@ public sealed class MainWindow : Window
     private async Task OpenGlobalSearchAsync()
     {
         var query = new TextBox { PlaceholderText = "Слова для поиска (2–100 символов)", MinWidth = 480, MaxLength = 100 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(query, "Общий поиск по доступным разделам и локальным заметкам");
         var state = new TextBlock { Text = "Поиск охватывает доступные разделы, темы, сообщения, новости, курсы и локальные заметки.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap };
         var hitsPanel = new StackPanel { Spacing = 8 };
         ContentDialog dialog = null!;
@@ -2036,6 +2037,7 @@ public sealed class MainWindow : Window
         content.Children.Add(searchHeader); content.Children.Add(state);
         content.Children.Add(new ScrollViewer { Content = hitsPanel, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         dialog = new ContentDialog { Title = "Общий поиск", Content = content, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+        dialog.Opened += (_, _) => query.Focus(FocusState.Programmatic);
         await dialog.ShowAsync();
     }
 
