@@ -5,6 +5,10 @@ public static class OverviewCardLayoutPolicy
 {
     public const double TwoColumnBreakpoint = 640;
     public const double ThreeColumnBreakpoint = 1120;
+    public const double InlineQuickActionsBreakpoint = 820;
+
+    public static bool ShouldStackQuickActions(double width) =>
+        !double.IsFinite(width) || width < InlineQuickActionsBreakpoint;
 
     public static int GetColumnCount(double width)
     {

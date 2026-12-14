@@ -1747,7 +1747,11 @@ public sealed class MainWindow : Window
         Card($"Добро пожаловать{(string.IsNullOrWhiteSpace(vm.UserName) ? "" : ", " + vm.UserName)}", vm.HasProfileAccount
             ? $"{vm.ProfileRoleName} · подключение к серверному аккаунту активно. Локальные расследования остаются на этом устройстве."
             : "Войдите через ASTAT Gateway, чтобы открыть синхронизированные функции. Локальные инструменты и расследования доступны на этом устройстве.");
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 12), HorizontalAlignment = HorizontalAlignment.Stretch };
+        actions.SizeChanged += (_, args) =>
+            actions.Orientation = OverviewCardLayoutPolicy.ShouldStackQuickActions(args.NewSize.Width)
+                ? Orientation.Vertical
+                : Orientation.Horizontal;
         actions.Children.Add(Button("Арсенал", () => { page = "Arsenal"; RenderPage(); }));
         actions.Children.Add(Button("Расследования", () => { page = "Investigations"; RenderPage(); }));
         actions.Children.Add(Button("Академия", () => { page = "Academy"; RenderPage(); }));

@@ -1467,6 +1467,12 @@ Check(OverviewCardLayoutPolicy.GetGridPosition(0, 1) == (0, 0) &&
       OverviewCardLayoutPolicy.GetGridPosition(5, 2) == (2, 1) &&
       OverviewCardLayoutPolicy.GetGridPosition(8, 3) == (2, 2),
     "Dashboard card indexes map to the expected grid row and column in one-, two-, and three-column layouts");
+Check(OverviewCardLayoutPolicy.ShouldStackQuickActions(0) &&
+      OverviewCardLayoutPolicy.ShouldStackQuickActions(819.99) &&
+      !OverviewCardLayoutPolicy.ShouldStackQuickActions(820) &&
+      OverviewCardLayoutPolicy.ShouldStackQuickActions(double.NaN) &&
+      OverviewCardLayoutPolicy.ShouldStackQuickActions(double.PositiveInfinity),
+    "Dashboard quick actions stack below their inline-width breakpoint");
 Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Интеллектуальная платформа AstatRadon", StringComparison.Ordinal) &&
       mainWindowSource.Contains("LocalizeCardTitle(title)", StringComparison.Ordinal) &&

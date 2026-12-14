@@ -3027,6 +3027,12 @@ The read-only public-site preflight now continues through every route and aggreg
 - Reused the current-source `overview-grid-qa` guest executable on the secondary display and resized only that window. At an 850×940 window size, all visible Overview cards rendered in a single readable column, confirming the below-640-DIP behavior visually. No account login, submission, server mutation, or user-data change occurred.
 - The compact view also revealed that the horizontal quick-action row extends beyond the available content width. This is recorded as a remaining narrow-window usability issue; the one-column card breakpoint itself is confirmed. No Website/API assets or production services were changed.
 
+## Overview quick actions at narrow widths · 2026-12-14
+
+- The narrow-window visual check exposed clipped Overview quick actions. Added an 820-DIP inline breakpoint that stacks the buttons vertically when content is narrower and keeps the original horizontal row on wider windows.
+- Desktop Release built to isolated output with 0 warnings and 0 errors; the full Desktop Smoke suite passed, including finite and invalid-width policy cases. Rebuilt and opened the current-source guest app on the secondary display at 850×940; the five quick actions were fully visible as a vertical list and the cards remained one column.
+- This is a Desktop-only fix; no Website/API asset, production service, account, or user data changed. Full resize/DPI and broader owner acceptance remain open. GitHub CI is pending.
+
 ## Overview layout invalid-width fallback · 2026-12-14
 
 - The tested Overview column policy now treats negative, `NaN`, and positive or negative infinite widths as invalid and chooses the compact one-column fallback. Valid breakpoint behavior at 640 and 1120 DIP is unchanged.
