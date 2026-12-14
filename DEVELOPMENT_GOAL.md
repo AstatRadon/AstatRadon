@@ -1196,3 +1196,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Visual QA of the new package shows both separate consent boxes, one-line document links, and the submit button below them. The connected-platform status was visible. The form remained blank; neither consent was checked and no account was created. Keyboard traversal was not confirmed in this pass because Windows accessibility/input capture became unavailable.
 - `Build-Startup.ps1 -Inspect`, Desktop Smoke, and `git diff --check` passed. The isolated package is `artifacts/AstatRadon-0.5.0-registration-layout-final-20261214-win-x64.zip` (SHA-256 `351AB88EB7C9FE4208C87C39D5111A4C2DBB312CC8B89C4542544A802BE07CE8`). This is local QA output, not a signed/public release. No production service, account, Website, API, database, or release catalog was changed.
 - Commit `f59656752bbf70896578c7222555787ea64dc45e` was pushed to GitHub. Quality run #579 (`49293470422`) passed the Windows Release/regression job and PostgreSQL community authorization integration.
+
+## Desktop file signature localization · 2026-12-14
+
+- The bounded local file signature inspector returned English display names for PNG, JPEG, GIF, PDF, ZIP, Windows PE, ELF, and RAR files. Replaced these with Russian names while retaining the standard format abbreviations and existing byte-signature detection behavior.
+- Added a Desktop Smoke regression check that covers every supported display label and forbids the known English strings. Release Smoke passed (167 checks, exit code 0); `git diff --check` passed. This is Desktop-only; Website and production data were unaffected.

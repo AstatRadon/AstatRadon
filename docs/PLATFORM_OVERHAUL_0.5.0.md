@@ -2901,3 +2901,8 @@ The read-only public-site preflight now continues through every route and aggreg
 - Fresh visual QA shows both unchecked consents and both one-line document links above the submit button. The API connection status is visible. No credentials were entered and registration was not submitted. UI Automation/input capture failed during the keyboard-order recheck, so runtime keyboard traversal remains open.
 - Desktop Smoke and `git diff --check` passed. The portable QA archive is `artifacts/AstatRadon-0.5.0-registration-layout-final-20261214-win-x64.zip` (SHA-256 `351AB88EB7C9FE4208C87C39D5111A4C2DBB312CC8B89C4542544A802BE07CE8`). This does not close paired release gates; no production Website/API/account/database changes were made.
 - Commit `f59656752bbf70896578c7222555787ea64dc45e` was pushed to GitHub; Quality run #579 (`49293470422`) passed Windows Release/regression checks and PostgreSQL community authorization integration.
+
+## Desktop file signature localization · 2026-12-14
+
+- The local bounded file-signature inspector displayed supported types in English. Its output now uses Russian names for PNG, JPEG, GIF, PDF, ZIP, PE, ELF, and RAR; detection patterns and resulting type distinctions are unchanged.
+- Added Desktop Smoke coverage for all eight labels and the known English fallbacks. Release Smoke passed (167 checks, exit code 0); `git diff --check` passed. This is Desktop-only and does not change Website assets or production state.

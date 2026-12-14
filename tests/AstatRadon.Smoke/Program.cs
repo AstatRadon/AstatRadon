@@ -59,6 +59,17 @@ Check(localFileHashPosition >= 0 && localFileExifLimitPosition >= 0 && localFile
       !startupWindowSource.Contains("Regex.Matches(source, pattern", StringComparison.Ordinal) &&
       !startupWindowSource.Contains("text.Split('\\n')", StringComparison.Ordinal),
     "Desktop local file hashing, signature, EXIF, and log analysis enforce streaming size bounds");
+Check(startupWindowSource.Contains("=> \"изображение PNG\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"изображение JPEG\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"изображение GIF\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"документ PDF\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"ZIP-архив (включая форматы на его основе)\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"исполняемый файл Windows (PE)\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"исполняемый файл Linux/Unix (ELF)\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"RAR-архив\"", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("PNG image", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("Windows PE executable", StringComparison.Ordinal),
+    "Desktop file signature inspection presents supported format names in Russian");
 
 Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, 1.5, 1920, 1040) == (1920, 1040) &&

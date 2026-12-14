@@ -4035,14 +4035,14 @@ try {
         var signature = bytes.Length >= 8 ? Convert.ToHexString(bytes.AsSpan(0, 8)) : Convert.ToHexString(bytes);
         var detected = bytes switch
         {
-            [0x89, 0x50, 0x4E, 0x47, ..] => "PNG image",
-            [0xFF, 0xD8, 0xFF, ..] => "JPEG image",
-            [0x47, 0x49, 0x46, 0x38, ..] => "GIF image",
-            [0x25, 0x50, 0x44, 0x46, ..] => "PDF document",
-            [0x50, 0x4B, 0x03, 0x04, ..] => "ZIP archive (или ZIP-based format)",
-            [0x4D, 0x5A, ..] => "Windows PE executable",
-            [0x7F, 0x45, 0x4C, 0x46, ..] => "ELF executable",
-            [0x52, 0x61, 0x72, 0x21, ..] => "RAR archive",
+            [0x89, 0x50, 0x4E, 0x47, ..] => "изображение PNG",
+            [0xFF, 0xD8, 0xFF, ..] => "изображение JPEG",
+            [0x47, 0x49, 0x46, 0x38, ..] => "изображение GIF",
+            [0x25, 0x50, 0x44, 0x46, ..] => "документ PDF",
+            [0x50, 0x4B, 0x03, 0x04, ..] => "ZIP-архив (включая форматы на его основе)",
+            [0x4D, 0x5A, ..] => "исполняемый файл Windows (PE)",
+            [0x7F, 0x45, 0x4C, 0x46, ..] => "исполняемый файл Linux/Unix (ELF)",
+            [0x52, 0x61, 0x72, 0x21, ..] => "RAR-архив",
             _ => "Неизвестная или не поддержанная сигнатура"
         };
         return $"Имя: {name}\nОпределённый тип: {detected}\nРасширение: {Path.GetExtension(name)}\nПервые байты: {signature}\nSHA-256: {hash}\nТип определён по содержимому; расширению файла не доверяем.";
