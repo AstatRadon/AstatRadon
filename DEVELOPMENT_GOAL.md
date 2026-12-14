@@ -1,3 +1,7 @@
+## Achievement catalog verification · 2026-12-14
+
+- Re-ran the existing local ServerChecks suite in Release mode with its database-unavailable test configuration. It passed and reported 64 unique achievement definitions, with complete metadata and Russian titles for all 64. Corrected two historical documentation counts that said 62.
+
 ## Gateway initial keyboard focus · 2026-12-14
 
 - The fresh packaged Desktop showed its email field as focused in the automation snapshot, but no visible focus ring appeared until Tab moved focus to a different control. Set the Gateway email field to receive keyboard focus when loaded, so the first focus is visible and predictable.
