@@ -1,3 +1,11 @@
+## Forum profile-preview achievement localization · 2026-12-14
+
+- Published immutable Website root `/srv/astatradon/releases/site-20261214-forum-profile-preview-localization-r1/root`; `/srv/astatradon/current` resolves there. Rollback link `/srv/astatradon/current.rollback-forum-profile-preview-localization-20261214r1` targets `/srv/astatradon/releases/site-20261214-evidence-vault-buffer-wipe-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-forum-profile-preview-localization-20261214r1` preserves the old Forum HTML, JavaScript, and current-root pointer. The mode-700 snapshot manifest verified before and after the atomic switch. The immutable root differs from its predecessor only in `forum/index.html` and `forum/forum.js`.
+- Local and live SHA-256 values match: Forum HTML `61832808015B241553382558DF90725976511F3C2B1DF06E52FD17B3C8FEFD30`; Forum script `C722E1875991A4EA1155389DCCD95835C0B591849B002C72DA6153A9457BD6E1`. The compact profile preview now localizes featured achievement titles and rarities with the shared Website map, and its script URL has a new cache key.
+- All Website and Control Center regression scripts passed locally. GitHub Quality run #632 (`49357705431`) passed the Windows Release/regression and isolated PostgreSQL authorization integration jobs. `nginx -t` passed after the switch; `/forum/` and the versioned script return HTTP 200 with matching hashes, CSP/HSTS are present, `/health` and `/api/health` report `ready`, and API restart count remains 0. The public preflight passed all other routes and release-catalog parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`); `/terms/` and `/privacy/` remain HTTP 404 pending approved content.
+- This static-only update did not change the API binary, PostgreSQL, account data, Nginx configuration, release catalog, or Desktop package. Full 0.5.0 acceptance remains open.
+
 ## Evidence Vault hardening · 2026-12-14
 
 - Published immutable static root `/srv/astatradon/releases/site-20261214-evidence-vault-buffer-wipe-r1/root`; active `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-evidence-vault-buffer-wipe-20261214r1` targets `/srv/astatradon/releases/site-20261214-support-login-guard-r1/root`.
