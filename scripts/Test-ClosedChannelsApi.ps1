@@ -133,6 +133,23 @@ try {
     $changedContext = Invoke-Api '' 'POST' 'auth/device/challenge' @{ deviceId = $deviceId; trustToken = $deviceToken; installationId = $changedInstallation }
     Assert-Status $changedContext 401 'Trusted-device login rejects changed installation identifier'
 
+    Invoke-Sql "UPDATE astatradon.trusted_devices SET strict_ip=true,bound_ip='192.0.2.123'::inet WHERE id='$deviceId'" | Out-Null
+    $changedIp = Invoke-Api '' 'POST' 'auth/device/challenge' @{ deviceId = $deviceId; trustToken = $deviceToken; installationId = $installationId }
+    Assert-Status $changedIp 401 'Strict trusted-device login rejects changed IP address'
+    Invoke-Sql "UPDATE astatradon.trusted_devices SET strict_ip=false,bound_ip=NULL WHERE id='$deviceId'" | Out-Null
+
+    $expectedSid = New-TestToken; $changedSid = New-TestToken
+    $expectedSidHash = Get-TokenDigest $expectedSid
+    Invoke-Sql "UPDATE astatradon.trusted_devices SET sid_pseudonym_hash=decode('$expectedSidHash','hex') WHERE id='$deviceId'" | Out-Null
+    $sidMismatch = Invoke-Api '' 'POST' 'auth/device/challenge' @{ deviceId = $deviceId; trustToken = $deviceToken; installationId = $installationId; sidPseudonym = $changedSid }
+    Assert-Status $sidMismatch 401 'Trusted-device login rejects changed SID pseudonym'
+    Invoke-Sql "UPDATE astatradon.trusted_devices SET sid_pseudonym_hash=NULL WHERE id='$deviceId'" | Out-Null
+
+    Invoke-Sql "UPDATE astatradon.trusted_devices SET expires_at=now()-interval '1 second' WHERE id='$deviceId'" | Out-Null
+    $expiredDevice = Invoke-Api '' 'POST' 'auth/device/challenge' @{ deviceId = $deviceId; trustToken = $deviceToken; installationId = $installationId }
+    Assert-Status $expiredDevice 401 'Expired trusted-device token denied'
+    Invoke-Sql "UPDATE astatradon.trusted_devices SET expires_at=now()+interval '90 days' WHERE id='$deviceId'" | Out-Null
+
     $deviceChallengeResponse = Invoke-Api '' 'POST' 'auth/device/challenge' @{ deviceId = $deviceId; trustToken = $deviceToken; installationId = $installationId }
     Assert-Status $deviceChallengeResponse 200 'Trusted-device challenge issued'
     $deviceChallenge = $deviceChallengeResponse.Content | ConvertFrom-Json
@@ -150,7 +167,7 @@ try {
     Assert-Status $replayedToken 401 'Reused previous trusted-device token rejected'
     $deviceState = Invoke-Sql "SELECT (revoked_at IS NOT NULL)::text || ':' || (trust_token_hash IS NULL)::text || ':' || (SELECT count(*) FROM astatradon.sessions WHERE device_hash=decode('$(Get-TokenDigest $deviceId.Replace('-','').ToLowerInvariant())','hex')) FROM astatradon.trusted_devices WHERE id='$deviceId'"
     if ($deviceState -ne 'true:true:0') { throw 'Replaying a rotated trusted-device token did not revoke the device and remove its session.' }
-    Write-Output 'PASS trusted-device challenge use, installation binding, token rotation, replay detection, revocation, and session invalidation'
+    Write-Output 'PASS trusted-device installation, IP, SID, expiry, challenge, token rotation, replay, revocation, and session invalidation'
     $deviceKey.Dispose(); $deviceKey = $null
 
     $memberChannels = Invoke-Api $memberToken 'GET' 'community/channels'

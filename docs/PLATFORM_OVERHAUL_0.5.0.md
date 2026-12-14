@@ -2555,5 +2555,5 @@ Paired local candidate hashes and the release-bundle verification are recorded i
 
 ## Trusted-device PostgreSQL integration coverage · 2026-12-14
 
-- Extended the isolated closed-channel integration harness with end-to-end Device Trust cases: mismatched installation ID denial, a valid P-256 challenge/login, one-use challenge rejection, trust-token rotation, old-token replay revocation, and removal of the device session. Fixtures use only the disposable integration database and are removed with the fixture account.
-- Local PowerShell parsing and a P-256 signature round-trip passed. This machine has no loopback PostgreSQL client or Docker, so live API/database execution is delegated to the isolated GitHub integration job; no production call or deployment was made.
+- Extended the isolated closed-channel integration harness with end-to-end Device Trust cases: mismatched installation ID denial, a valid P-256 challenge/login, one-use challenge rejection, trust-token rotation, old-token replay revocation, and removal of the device session. GitHub Quality run #451 passed the new cases against an ephemeral PostgreSQL database and passed Windows Release, security, Desktop Smoke, and Website regressions.
+- Expanded the coverage locally to also reject changed strict-IP binding, changed SID pseudonym, and expired device credentials. PowerShell syntax passes; these additional cases await the next isolated CI run. Fixtures remain confined to the disposable integration database; no production call or deployment was made.
