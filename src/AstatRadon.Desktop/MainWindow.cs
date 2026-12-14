@@ -497,7 +497,7 @@ public sealed class MainWindow : Window
             case "Identity": if (RequireAccount()) _ = Run(() => BuildIdentityAsync(currentGeneration)); break;
             case "Security": if (RequireAccount()) _ = Run(BuildSecurityAsync); break;
             case "Arsenal": _ = Run(BuildArsenalPageAsync); break;
-            case "Настройки": if (RequireAccount()) _ = Run(BuildSettingsAsync); break;
+            case "Настройки": _ = Run(BuildSettingsAsync); break;
             case "Модерация": if (RequireAccount()) _ = Run(BuildModerationAsync); break;
             case "Панель управления": if (RequireAccount()) _ = Run(BuildAdminOverviewAsync); break;
             case "Пользователи": if (RequireAccount()) _ = Run(BuildAdminUsersAsync); break;
@@ -4124,11 +4124,30 @@ try {
         await AddSettingsGroup("Внешний вид", async () => { Card("Доступность интерфейса", "Анимация фоновой сети работает только на экране Gateway. Режим сниженной нагрузки отключает её движение."); AddMotionPreference(); await AddWindowSizePreferenceAsync(); });
         await AddSettingsGroup("Производительность", () => { Card("Производительность", "На этой странице доступно снижение движения фоновой сети. Другие параметры производительности пока не предоставляются."); return Task.CompletedTask; });
         await AddSettingsGroup("Язык", () => { Card(DesktopText.Get("Settings.LanguageTitle"), DesktopText.Get("Settings.LanguageDescription")); Card(DesktopText.Get("Settings.LanguageDefault"), "ru-RU"); return Task.CompletedTask; });
-        await AddSettingsGroup("Аккаунт", () => { Card("Аккаунт", $"Пользователь: {vm.UserName}\nРоль: {vm.ProfileRoleName}"); return Task.CompletedTask; });
-        await AddSettingsGroup("Безопасность", AddLoginHistorySettingsAsync);
-        await AddSettingsGroup("Доверенные устройства", AddDeviceTrustSettingsAsync);
-        await AddSettingsGroup("Активные сессии", AddSessionSettingsAsync);
-        await AddSettingsGroup("Уведомления", AddSecurityNotificationSettingsAsync);
+        await AddSettingsGroup("Аккаунт", () =>
+        {
+            Card("Аккаунт", vm.HasProfileAccount
+                ? $"Пользователь: {vm.UserName}\nРоль: {vm.ProfileRoleName}"
+                : "Гостевой режим. Локальные настройки доступны без входа; синхронизация и настройки аккаунта требуют авторизации.");
+            return Task.CompletedTask;
+        });
+        if (vm.HasProfileAccount)
+        {
+            await AddSettingsGroup("Безопасность", AddLoginHistorySettingsAsync);
+            await AddSettingsGroup("Доверенные устройства", AddDeviceTrustSettingsAsync);
+            await AddSettingsGroup("Активные сессии", AddSessionSettingsAsync);
+            await AddSettingsGroup("Уведомления", AddSecurityNotificationSettingsAsync);
+        }
+        else
+        {
+            foreach (var category in new[] { "Безопасность", "Доверенные устройства", "Активные сессии", "Уведомления" })
+                await AddSettingsGroup(category, () =>
+                {
+                    Card(category, "Войдите в аккаунт ASTAT, чтобы просматривать или менять эти серверные настройки.");
+                    body.Children.Add(Button("Открыть Gateway", () => { guestMode = false; RenderPage(); }));
+                    return Task.CompletedTask;
+                });
+        }
         await AddSettingsGroup("Конфиденциальность", async () =>
         {
             Card("Локальные данные", "Расследования, результаты Arsenal, избранное и ключи провайдеров остаются на устройстве. История запусков Arsenal хранит только названия инструментов; ввод и результаты не сохраняются.");
@@ -4158,26 +4177,29 @@ try {
             body.Children.Add(Button("Открыть выпуски", () => { page = "Releases"; RenderPage(); }));
         });
         await AddSettingsGroup("О программе", () => { Card("AstatRadon Intelligence Platform", $"Версия приложения {typeof(MainWindow).Assembly.GetName().Version?.ToString() ?? "не указана"}\nПодключение к API настроено в приложении."); return Task.CompletedTask; });
-        try
+        if (vm.HasProfileAccount)
         {
-            var settings = await account.GetPlatformSettingsAsync();
-            await AddSettingsGroup("О программе", () =>
+            try
             {
-                if (settings is null) { Card("Настройки платформы", "Сервер не вернул настройки."); return Task.CompletedTask; }
-                Card("Официальные контакты", $"Сайт: {settings.OfficialWebsiteUrl}\nEmail: {settings.SupportEmail}\nGitHub: {settings.OfficialGitHubUrl}\nПлатформа: {settings.PlatformName}");
-                if (vm.IsOwner) body.Children.Add(Button("Изменить официальные контакты", async () =>
+                var settings = await account.GetPlatformSettingsAsync();
+                await AddSettingsGroup("О программе", () =>
                 {
-                    var email = await Prompt("Официальный email поддержки", settings.SupportEmail);
-                    var github = await Prompt("Официальный URL GitHub", settings.OfficialGitHubUrl);
-                    var website = await Prompt("URL официального сайта", settings.OfficialWebsiteUrl);
-                    var name = await Prompt("Название платформы", settings.PlatformName);
-                    try { await account.UpdatePlatformSettingsAsync(new PlatformSettingsRequest(email, github, website, name)); page = "Настройки"; RenderPage(); }
-                    catch (Exception ex) { status.Text = Safe(ex.Message); }
-                }));
-                return Task.CompletedTask;
-            });
+                    if (settings is null) { Card("Настройки платформы", "Сервер не вернул настройки."); return Task.CompletedTask; }
+                    Card("Официальные контакты", $"Сайт: {settings.OfficialWebsiteUrl}\nEmail: {settings.SupportEmail}\nGitHub: {settings.OfficialGitHubUrl}\nПлатформа: {settings.PlatformName}");
+                    if (vm.IsOwner) body.Children.Add(Button("Изменить официальные контакты", async () =>
+                    {
+                        var email = await Prompt("Официальный email поддержки", settings.SupportEmail);
+                        var github = await Prompt("Официальный URL GitHub", settings.OfficialGitHubUrl);
+                        var website = await Prompt("URL официального сайта", settings.OfficialWebsiteUrl);
+                        var name = await Prompt("Название платформы", settings.PlatformName);
+                        try { await account.UpdatePlatformSettingsAsync(new PlatformSettingsRequest(email, github, website, name)); page = "Настройки"; RenderPage(); }
+                        catch (Exception ex) { status.Text = Safe(ex.Message); }
+                    }));
+                    return Task.CompletedTask;
+                });
+            }
+            catch (Exception ex) { await AddSettingsGroup("О программе", () => { Card("Настройки платформы", Safe(ex.Message)); return Task.CompletedTask; }); }
         }
-        catch (Exception ex) { await AddSettingsGroup("О программе", () => { Card("Настройки платформы", Safe(ex.Message)); return Task.CompletedTask; }); }
         ApplySettingsFilter();
     }
 

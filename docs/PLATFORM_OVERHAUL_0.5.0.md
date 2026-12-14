@@ -2778,3 +2778,12 @@ The read-only public-site preflight now continues through every route and aggreg
 - The complete local regression set passed: all 45 `tests/Website/test-*.cjs` scripts, Release `AstatRadon.ServerChecks`, and Release `AstatRadon.Smoke` (including session, MFA, permission, update/downloader, responsive layout, localization, and local-data integrity assertions).
 - Re-ran `scripts/Test-PublicSiteRelease.ps1`: all 17 non-legal public routes, both ready health endpoints, and API/Website package manifest parity passed. The preflight correctly failed only because `/terms/` and `/privacy/` return HTTP 404. These legal documents must be supplied/approved before that gate can close.
 - Full overhaul remains open: cross-component audit, TPM hardware runtime, independent MFA key recovery, spoken Narrator output, remaining full-screen/user-flow acceptance, legal-route approval, and paired release acceptance.
+
+## Guest settings access and server-data gating · 2026-12-14
+
+- The general Settings page now opens in offline guest mode. Appearance, local privacy preferences, local provider-key controls, backup/restore, update channel, and About remain available without an account.
+- Login history, trusted devices, active sessions, security-notification controls, and server platform contacts remain behind account authentication; guest users see an explicit Gateway entry point. The guest account card contains no cached identity, and guest rendering does not call the authenticated platform-settings API.
+- Release build succeeded with zero warnings/errors. Release Desktop Smoke passed, including a new regression check for the guest route and account-gated settings. `git diff --check` passed.
+- Visual verification on the secondary 1920×1080 display confirmed the local categories and backup controls are present while the four account-security categories are gated. No settings were changed, no backup was imported, and no server/account data was modified.
+- Isolated QA ZIP: 149,583,795 bytes; SHA-256 `92D71E94D37DB8C4C7E6DC5859AF56DA61DC9130A1AB453CBE789BA9C7B3CC77`. This QA package is not published as a release.
+- No Website source changed. Public release remains blocked on the approved Terms and Privacy pages described above; this Desktop-only update is being synchronized to GitHub without changing production Website/API assets.

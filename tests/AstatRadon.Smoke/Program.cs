@@ -1473,6 +1473,22 @@ Check(mainWindowSource.Contains("static bool RequiresTextInput(string id)", Stri
       mainWindowSource.Contains("Локальные данные", StringComparison.Ordinal) &&
       mainWindowSource.Contains("case \"Releases\"", StringComparison.Ordinal),
     "Settings search covers categorized local/server preferences and exposes backend session review and revocation");
+var settingsRouteStart = mainWindowSource.IndexOf("case \"Настройки\":", StringComparison.Ordinal);
+var settingsRouteEnd = settingsRouteStart < 0 ? -1 : mainWindowSource.IndexOf("case \"Модерация\":", settingsRouteStart, StringComparison.Ordinal);
+var settingsBuilderStart = mainWindowSource.IndexOf("private async Task BuildSettingsAsync()", StringComparison.Ordinal);
+var settingsBuilderEnd = settingsBuilderStart < 0 ? -1 : mainWindowSource.IndexOf("private async Task AddArsenalHistoryPreferenceAsync()", settingsBuilderStart, StringComparison.Ordinal);
+var settingsBuilder = settingsBuilderStart >= 0 && settingsBuilderEnd > settingsBuilderStart
+    ? mainWindowSource[settingsBuilderStart..settingsBuilderEnd]
+    : string.Empty;
+Check(settingsRouteEnd > settingsRouteStart &&
+      mainWindowSource[settingsRouteStart..settingsRouteEnd].Contains("_ = Run(BuildSettingsAsync)", StringComparison.Ordinal) &&
+      !mainWindowSource[settingsRouteStart..settingsRouteEnd].Contains("RequireAccount()", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await AddSettingsGroup(\"Внешний вид\"", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await AddSettingsGroup(\"API-ключи\"", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("if (vm.HasProfileAccount)", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await AddSettingsGroup(\"Активные сессии\", AddSessionSettingsAsync)", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await account.GetPlatformSettingsAsync()", StringComparison.Ordinal),
+    "Guest Settings exposes local preferences while account security and platform data remain authenticated");
 Check(mainWindowSource.Contains("AddArsenalHistoryPreferenceAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранять названия недавно запущенных инструментов Arsenal", StringComparison.Ordinal) &&
       mainWindowSource.Contains("SetSettingAsync(\"arsenal:history-enabled\"", StringComparison.Ordinal) &&
