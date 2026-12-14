@@ -8,6 +8,31 @@ const servedCss = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot
 const sourceHtml = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/index.html'), 'utf8');
 const servedHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/index.html'), 'utf8');
 
+function collectWorkspaceFiles(directory, relativeDirectory = '') {
+  const files = new Map();
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const relativePath = path.posix.join(relativeDirectory, entry.name);
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      for (const [childPath, childFullPath] of collectWorkspaceFiles(fullPath, relativePath)) {
+        files.set(childPath, childFullPath);
+      }
+    } else if (entry.isFile()) {
+      files.set(relativePath, fullPath);
+    }
+  }
+  return files;
+}
+
+const sourceFiles = collectWorkspaceFiles(path.join(root, 'sites/astatradon/src/workspace'));
+const servedFiles = collectWorkspaceFiles(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace'));
+assert.deepEqual([...sourceFiles.keys()].sort(), [...servedFiles.keys()].sort(),
+  'Website source and API-served Community directory must contain the same files');
+for (const [relativePath, sourcePath] of sourceFiles) {
+  assert.deepEqual(fs.readFileSync(sourcePath), fs.readFileSync(servedFiles.get(relativePath)),
+    `Website source and API-served Community asset must stay byte-identical: ${relativePath}`);
+}
+
 assert.equal(sourceCss, servedCss, 'Community website source and API-served stylesheet must stay in sync');
 assert.equal(sourceHtml, servedHtml, 'Community website source and API-served HTML must stay in sync');
 assert.match(sourceHtml, /<input id="tool-search" type="search" aria-label="Поиск инструмента"/);
@@ -35,4 +60,4 @@ for (const [label, css] of [['Website', sourceCss], ['API-served Website', serve
 assert.match(sourceHtml, /workspace\.css\?v=20261211-nexus-mobile-r1/);
 assert.match(servedHtml, /workspace\.css\?v=20261211-nexus-mobile-r1/);
 
-console.log('PASS Community Arsenal cards and action buttons remain readable without horizontal overflow');
+console.log(`PASS all ${sourceFiles.size} Community assets match byte-for-byte; Arsenal and Nexus responsive controls remain covered`);

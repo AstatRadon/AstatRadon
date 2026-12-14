@@ -3040,6 +3040,12 @@ The read-only public-site preflight now continues through every route and aggreg
 - The archive contains 821 entries, no PDB symbols, the startup launcher, README, and third-party notices for 37 NuGet packages. Verified all 543 Desktop files listed in its startup hash manifest against the packaged files. Desktop assembly version is 0.5.0.0.
 - This is a local QA candidate only, not a public release. The matched Website/API release bundle remains blocked by the approved Terms/Privacy publication gate; no production site, API, database, or user data changed.
 
+## Community Website/API asset parity regression · 2026-12-14
+
+- The existing responsive Community test compared only `index.html` and `workspace.css`, although the Website and API serve duplicate copies of all 12 workspace files. A read-only hash comparison found the current trees fully identical.
+- Extended the regression to require the same relative file set and byte-identical contents for every asset in `sites/astatradon/src/workspace` and `src/AstatRadon.Server/wwwroot/workspace`. The focused test passed, then all 46 Website regression scripts passed.
+- This strengthens the shared Website/API synchronization gate without changing product assets or production state. GitHub CI is pending.
+
 ## Overview layout invalid-width fallback · 2026-12-14
 
 - The tested Overview column policy now treats negative, `NaN`, and positive or negative infinite widths as invalid and chooses the compact one-column fallback. Valid breakpoint behavior at 640 and 1120 DIP is unchanged.
