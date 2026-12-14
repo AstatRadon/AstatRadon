@@ -3027,3 +3027,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - The tested Overview column policy now treats negative, `NaN`, and positive or negative infinite widths as invalid and chooses the compact one-column fallback. Valid breakpoint behavior at 640 and 1120 DIP is unchanged.
 - Moved row/column index mapping into the policy and added direct position checks for cards in one-, two-, and three-column layouts. Desktop Smoke passed with the new invalid-width and position cases. The Desktop Release build completed in isolated output with 0 warnings and 0 errors.
 - The QA executable matching this source was not available on the secondary monitor for a one-column visual check. That visual acceptance remains open. This Desktop-only change does not alter Website source, production services, or user data; GitHub CI is pending.
+
+## Academy progress preservation · 2026-12-14
+
+- Academy browser progress now uses a bounded parser and validates the stored shape before reading it. Corrupt, oversized, or unavailable local storage enters a read-only fallback, shows a Russian status message, and never overwrites the original key automatically. Save failures disable subsequent writes in that session.
+- Added regression coverage for valid and empty progress, malformed/oversized entries, storage read failures, quota/write failures, and script load order. The focused test and JavaScript syntax checks pass; the full Website and Control Center regression set passed all 56 scripts.
+- No production data was changed during local verification. Public Website deployment and GitHub CI for this commit are pending.
