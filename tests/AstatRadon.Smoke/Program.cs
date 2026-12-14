@@ -828,6 +828,17 @@ Check(academyCourses.RootElement.EnumerateArray().All(course =>
       mainWindowSource.Contains("AcademyDisplayText.ChallengeTitle", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AcademyDisplayText.Difficulty", StringComparison.Ordinal),
     "Desktop Academy course titles, levels, CTF titles, and difficulty are localized while catalog keys remain unchanged");
+Check(AcademyDisplayText.CourseTitleFromId("osint-fundamentals") == "Основы OSINT" &&
+      AcademyDisplayText.CourseTitleFromId("ethical-hacking") == "Этичный взлом" &&
+      AcademyDisplayText.CourseTitleFromId("digital-forensics") == "Цифровая криминалистика" &&
+      AcademyDisplayText.CourseTitleFromId("network-security") == "Безопасность сетей" &&
+      AcademyDisplayText.CourseTitleFromId("web-security") == "Безопасность веб-приложений" &&
+      AcademyDisplayText.CourseTitleFromId("linux-fundamentals") == "Основы Linux" &&
+      AcademyDisplayText.CourseTitleFromId("programming") == "Программирование" &&
+      AcademyDisplayText.CourseTitleFromId("ctf-challenges") == "Задания CTF" &&
+      AcademyDisplayText.CourseTitleFromId("digital-privacy") == "Цифровая приватность" &&
+      AcademyDisplayText.CourseTitleFromId("future-course") is null,
+    "Shared Academy localization resolves all course IDs and leaves unknown IDs for safe generic fallback");
 var initialPasswordHint = mainWindowSource.IndexOf("UpdatePasswordStrength(password.Password);", StringComparison.Ordinal);
 var passwordChangedHandler = mainWindowSource.IndexOf("password.PasswordChanged +=", StringComparison.Ordinal);
 Check(initialPasswordHint >= 0 && initialPasswordHint < passwordChangedHandler &&

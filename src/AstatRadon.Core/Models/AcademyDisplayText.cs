@@ -19,6 +19,19 @@ public static class AcademyDisplayText
         ["Digital Privacy"] = "Цифровая приватность"
     };
 
+    private static readonly IReadOnlyDictionary<string, string> CourseIds = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["osint-fundamentals"] = "OSINT Fundamentals",
+        ["ethical-hacking"] = "Ethical Hacking",
+        ["digital-forensics"] = "Digital Forensics",
+        ["network-security"] = "Network Security",
+        ["web-security"] = "Web Security",
+        ["linux-fundamentals"] = "Linux Fundamentals",
+        ["programming"] = "Programming",
+        ["ctf-challenges"] = "CTF Challenges",
+        ["digital-privacy"] = "Digital Privacy"
+    };
+
     private static readonly IReadOnlyDictionary<string, string> ChallengeTitles = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Authentication Log: Source Address"] = "Журнал аутентификации: адрес источника",
@@ -38,6 +51,8 @@ public static class AcademyDisplayText
     };
 
     public static string CourseTitle(string value) => Translate(CourseTitles, value);
+    public static string? CourseTitleFromId(string id) =>
+        CourseIds.TryGetValue(id, out var title) ? CourseTitle(title) : null;
     public static string ChallengeTitle(string value) => Translate(ChallengeTitles, value);
     public static string Difficulty(string value) => Translate(Difficulties, value);
 

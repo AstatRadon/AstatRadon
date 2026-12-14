@@ -234,16 +234,10 @@ internal static class AchievementProgression
 
     private static void AddCourse(List<AchievementDefinition> list, string id, string title, string description, string icon, string rarity)
     {
-        var courseTitle = id switch
-        {
-            "osint-fundamentals" => "OSINT Fundamentals",
-            "ethical-hacking" => "Ethical Hacking",
-            "digital-forensics" => "Digital Forensics",
-            "linux-fundamentals" => "Linux Fundamentals",
-            "ctf-challenges" => "CTF Challenges",
-            _ => id
-        };
-        var condition = $"Завершите курс «{AcademyDisplayText.CourseTitle(courseTitle)}».";
+        var courseTitle = AcademyDisplayText.CourseTitleFromId(id);
+        var condition = courseTitle is null
+            ? "Завершите назначенный курс Академии."
+            : $"Завершите курс «{courseTitle}».";
         list.Add(Def("course_" + id.Replace('-', '_'), title, description, "Академия", rarity, condition, icon, AchievementMetric.Course, key:id));
     }
 
