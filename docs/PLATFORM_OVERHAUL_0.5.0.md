@@ -2880,3 +2880,10 @@ The read-only public-site preflight now continues through every route and aggreg
 - Captured the isolated portable 0.5.0 guest QA window on the secondary display by its exact process-backed window identity; the primary 32-inch screen was left untouched. No sign-in was attempted.
 - The update screen reports Desktop 0.5.0 on Stable, while the public catalog contains only a 0.5.0 Beta package. The app correctly disables download because the selected channel differs, and clearly reports that no Stable versions are available after checking. The UI also states that publisher signature verification is unavailable and automatic installation is disabled.
 - This validates safe channel-mismatch handling and truthful installer limitations on the current package. It does not validate signed-package installation or authenticated account flows.
+
+## Gateway initial keyboard focus follow-up · 2026-12-14
+
+- Deferred the Gateway email-field focus request through the UI dispatcher after the control loads, and only applies it while the field is still attached and visible. This fixes focus being reported as Email while the first Tab could land on the API-settings button.
+- Desktop Release build completed with 0 warnings and 0 errors; all 164 Desktop Smoke checks passed. Built isolated package `artifacts/AstatRadon-0.5.0-gateway-focus-dispatch-20261214-win-x64.zip` (149,583,858 bytes; SHA-256 `BE3F225E8B63800994657EEB56AB9344E6F292276DD4911D69B898BEF472B2C8`).
+- Fresh runtime acceptance on the secondary display (capture origin x=1927) confirmed Windows UI Automation reports Email on launch and Password after one Tab. No credentials were entered and no form was submitted. The separate screen-capture helper still reports stale focus text; spoken Narrator output remains unverified.
+- Desktop-only change; no Website assets, production API, release catalog, accounts, or databases were changed. It is not a signed/public release package.
