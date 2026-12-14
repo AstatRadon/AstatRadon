@@ -10,6 +10,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using AstatRadon.Core.Diagnostics;
 using AstatRadon.Infrastructure.Networking;
 
 internal sealed partial class Startup : Form
@@ -262,7 +263,7 @@ internal sealed partial class Startup : Form
         if(!expanded && log.Items.Count==3) log.Items.RemoveAt(0);
         log.Items.Add(item);
         if(expanded) item.EnsureVisible();
-        if(inspect) File.AppendAllText(Path.Combine(root,@"artifacts\startup\inspection.log"),label+" — "+value+Environment.NewLine);
+        if(inspect) BoundedDiagnosticFile.Append(Path.Combine(root,@"artifacts\startup\inspection.log"),label+" — "+value+Environment.NewLine);
     }
     bool Report(string name,bool ok,string success,string failure)
     {

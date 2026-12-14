@@ -210,6 +210,10 @@ var startupGatewaySource = await File.ReadAllTextAsync(Path.Combine(repositoryRo
 Check(startupGatewaySource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
       startupGatewaySource.Contains("maximumBytes: 128_000", StringComparison.Ordinal),
     "Startup Gateway failure logging uses the shared bounded writer");
+var startupSource = await File.ReadAllTextAsync(Path.Combine(repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
+Check(startupSource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
+      !startupSource.Contains("AppendAllText", StringComparison.Ordinal),
+    "Startup inspection diagnostics use the shared bounded writer");
 Check(progressionMainWindowSource.Contains("private static string ProgressionSourceDisplayText", StringComparison.Ordinal) &&
       progressionMainWindowSource.Contains("История временно недоступна. Проверьте соединение", StringComparison.Ordinal) &&
       !progressionMainWindowSource.Contains("Эта функция появится после обновления серверного API", StringComparison.Ordinal),
