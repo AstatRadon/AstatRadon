@@ -272,3 +272,8 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 - `/account/device-trust/challenges/enroll` now uses the stricter authentication rate limit, matching the corresponding enrollment action. This caps short-lived challenge-row creation on that route in addition to the general per-IP limit.
 - Release build, `AstatRadon.ServerChecks`, Desktop Smoke, PowerShell syntax parsing, and the full isolated Community API/PostgreSQL suite passed. Runtime integration verified the configured per-IP budget returns HTTP 429; the cloned database had zero residual test accounts, custom roles, or fixture news after cleanup, and test listeners were stopped.
 - This closes the missing rate-limit classification for this endpoint only. Broader authorization review and production penetration testing remain separate open items. No production state changed.
+## 2026-12-14 · MFA enrollment and recovery login in PostgreSQL CI
+
+- `scripts/Test-ClosedChannelsApi.ps1` now covers MFA through a live isolated PostgreSQL-backed API: password reauthentication, invalid enrollment proof, TOTP enrollment/confirmation, invalid second factor, one-use TOTP step, replay rejection, one-use recovery code, replay rejection, and remaining recovery-code count.
+- GitHub Actions Quality run #458 passed the PostgreSQL integration job and the full Windows Release/security/desktop/site regression job. The test-only encryption key is a valid Base64 encoding of exactly 32 bytes; no production key was used or inspected.
+- This adds a repeatable CI gate for the listed MFA flows. It does not verify backup/restore of the production encryption key, all MFA disable/recovery branches, or exhaustive cross-component security requirements.
