@@ -1812,3 +1812,7 @@ Workspace local text tools now enforce a 1 MiB input cap, with a 2 MiB allowance
 ### Workspace legacy local record bounds · 2026-12-14
 
 Bounded append-only Case Manager and Research Notes storage to 1,000 entries, 2,000 characters per entry, and 1 MB per local list. Checks run before writes and reject malformed stored data without overwriting it. Regression tests cover entry, count and aggregate byte overflow and verify prior local records remain byte-for-byte unchanged. The Website and API-served Workspace copies are synchronized; production publication waits for the paired server release gates.
+
+### Intelligence Map local storage safeguards · 2026-12-14
+
+The local Intelligence Map now rejects maps above 500 entities, 1,500 links, or 1 MB before writing. Failed writes leave the previous map intact; invalid stored state remains untouched until the user confirms an import or clear action. All 43 Website regression scripts passed locally, including new count, size, corrupt-data recovery, and storage-quota checks. GitHub CI and static publication are pending; production data and site have not been changed.

@@ -277,3 +277,7 @@ This review did not exhaustively enumerate and exercise every API route, test ev
 - `scripts/Test-ClosedChannelsApi.ps1` now covers MFA through a live isolated PostgreSQL-backed API: password reauthentication, invalid enrollment proof, TOTP enrollment/confirmation, invalid second factor, one-use TOTP step, replay rejection, one-use recovery code, replay rejection, and remaining recovery-code count.
 - GitHub Actions Quality run #458 passed the PostgreSQL integration job and the full Windows Release/security/desktop/site regression job. The test-only encryption key is a valid Base64 encoding of exactly 32 bytes; no production key was used or inspected.
 - This adds a repeatable CI gate for the listed MFA flows. It does not verify backup/restore of the production encryption key, all MFA disable/recovery branches, or exhaustive cross-component security requirements.
+
+## 2026-12-14 · Intelligence Map storage integrity
+
+Found that oversized imported maps could be saved beyond the app's load-time bounds. After reload, the app displayed an empty fallback, and a subsequent edit could overwrite the visible map. Added 500-entity, 1,500-link, and 1 MB serialized limits at the shared storage boundary. Failed/invalid loads preserve the raw stored value and block ordinary writes; confirmed restore/clear can recover. UI writes now construct candidates and commit them only after the browser storage write succeeds. Regression suite covers count/byte overflow, corrupted stored state, explicit recovery, and quota failure with prior-data preservation.
