@@ -2820,10 +2820,17 @@ The read-only public-site preflight now continues through every route and aggreg
 
 - A fresh fingerprint-pinned, read-only SSH check found 1,205,540 kB available RAM (~1.15 GiB), 41,950,396,416 bytes free on `/`, API/Nginx/PostgreSQL active, and API restart count zero. The deployment capacity guard (352 MiB) is currently satisfied.
 - The API process has the TOTP encryption setting; its value was not inspected. Independent recovery of the production key remains unverified, so this does not close the MFA recovery gate.
-- No production state changed. GitHub Quality run #557 for commit `666a255556166fa62b6e3a08cf5de8f90f01f8c1` is still running; Release build had begun and subsequent CI jobs were pending at the time checked.
+- No production state changed. The later GitHub Quality run #559 for commit `18e86896ac2eb702d88e33639d0ba8d4c9e8f1fc` passed both workflow jobs, superseding the pending run snapshot.
 
 ## Cross-component UI safety follow-up · 2026-12-14
 
 - Rechecked the website's dynamic-HTML sinks: `node tests/Website/test-no-dynamic-html-sinks.cjs` passed for all 26 canonical JavaScript files, with no `innerHTML` assignments; `node tests/Website/test-forum-profile-preview.cjs` also passed its author-preview/accessibility fallback check.
 - Secondary-monitor QA is currently ambiguous because multiple isolated AstatRadon test processes with the same window title are open. Selecting window IDs `2098122` and `722174` returned screenshots from a different visible window than the corresponding accessibility tree. No further UI actions were taken against that mismatched state; visual acceptance remains open until the test windows can be isolated reliably.
 - GitHub Quality run #558 for commit `9a772ecb1e6159acf8848783992ac792eec22c47` completed successfully after this check. No source or production state changed in this follow-up.
+
+## Fresh portable Desktop package · 2026-12-14
+
+- Built the current 0.5.0 Desktop from this source state as `artifacts/AstatRadon-0.5.0-overhaul-20261214-r3-win-x64.zip` on drive A:. Archive size: 149,583,801 bytes; SHA-256: `DA0B0911012D9B795F3F25D80E925EA170B346E073F9C89B243FC1E4C165B9DB`. Packaged Desktop file version is 0.5.0.0.
+- The portable launcher `--inspect` exited 0; all 164 Desktop Smoke checks passed. The archive's 543-row SHA-256 file manifest matched every bundled Desktop file; no PDB files were present, and the startup instructions and third-party notices are included.
+- This is a local Desktop-only candidate, not a paired release. Website candidate building remains correctly blocked while Terms and Privacy are unapproved drafts. No production service, release catalog, account, or database was changed.
+- GitHub Quality run #559 passed for source commit `18e86896ac2eb702d88e33639d0ba8d4c9e8f1fc`.

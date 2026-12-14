@@ -1503,3 +1503,7 @@ A static Website update published accessible in-app confirmation before deleting
 - Fingerprint-pinned SSH confirmed the host is reachable and the active API, Nginx, and PostgreSQL services are healthy. Host memory: 1,894,020 kB total, 1,205,540 kB available (~1.15 GiB); free root-disk space: 41,950,396,416 bytes. API restart count is zero.
 - The active API process has `Security__TotpEncryptionKey` configured. The secret value was not read or printed. This confirms service configuration only; it does not verify that the encrypted backup can be recovered independently of the current Windows profile.
 - Read-only observation only: no files, services, accounts, databases, release metadata, or production settings were changed.
+
+## Current Desktop build checkpoint · 2026-12-14
+
+The newest local Desktop package is `artifacts/AstatRadon-0.5.0-overhaul-20261214-r3-win-x64.zip` (149,583,801 bytes; SHA-256 `DA0B0911012D9B795F3F25D80E925EA170B346E073F9C89B243FC1E4C165B9DB`). All 543 manifest hashes were checked against the archive, with zero mismatches; no PDB symbols are included. Packaged Desktop is version 0.5.0.0, launcher inspection exited 0, and Desktop Smoke passed 164 checks. GitHub Quality #559 passed; this local Desktop artifact does not clear the paired Website/API/legal or acceptance gates.
