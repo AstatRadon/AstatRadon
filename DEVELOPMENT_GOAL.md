@@ -2,6 +2,11 @@
 
 - Re-ran the existing local ServerChecks suite in Release mode with its database-unavailable test configuration. It passed and reported 64 unique achievement definitions, with complete metadata and Russian titles for all 64. Corrected two historical documentation counts that said 62.
 
+## Website Control Center compression parity · 2026-12-14
+
+- Rebuilt the stale gzip/Brotli variants for Control Center HTML and JavaScript from canonical Website sources. Added regression assertions for the Website copies; targeted localization check and all 46 Website regressions pass.
+- Live read-only HTTPS checks confirm the public Control Center HTML and script already match the canonical source, so no production site switch was needed. No server/API/database or user data changed.
+
 ## Fresh guest Settings visual acceptance · 2026-12-14
 
 - Built and opened the current-source portable candidate `artifacts/AstatRadon-0.5.0-guest-settings-current-20261214-win-x64.zip` (149,585,638 bytes; SHA-256 `EF10ADE7E846FC4B64550B060F2FC28434CF5B02277FA550517B065B1384ACE8`). The Settings screen visibly exposes local preferences, data, API-key, backup, update-channel, and About sections in guest mode; server-backed security, device, session, and notification settings correctly require sign-in.

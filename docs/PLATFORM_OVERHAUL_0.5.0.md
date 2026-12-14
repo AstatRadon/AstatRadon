@@ -2924,3 +2924,8 @@ The read-only public-site preflight now continues through every route and aggreg
 - Re-ran the read-only public-site preflight. All other listed website routes, `/health`, `/api/health`, `/api/releases`, and `/download/release.json` returned HTTP 200; both health endpoints reported ready. API release catalog and Website manifest matched at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - Preflight still fails only because `/terms/` and `/privacy/` return HTTP 404. The repository copies are explicitly unapproved drafts and contain owner/legal decisions that are not established in the current evidence. They remain unpublished; production was read-only.
 - Ran every `tests/Website/*.cjs` regression script from this checkout: all 46 passed, including legal-draft gating, security headers/CSP, localization, auth/session revocation, local-data integrity, responsive layout, and accessible focus checks.
+
+## Website Control Center compression parity · 2026-12-14
+
+- Found all four tracked Website-side gzip/Brotli variants for `control/index.html` and `control/control.js` failed to decompress to their canonical sources. Regenerated them with the existing verified compression script and extended the localization regression to check both Website-side variants for each asset.
+- The targeted test and all 46 Website regression scripts pass. Direct read-only HTTPS checks show the public Control Center HTML (gzip encoded) and script match the canonical Website sources, so this repaired the local Website/package assets without requiring a production switch. No API binary, database, release catalog, or account data changed.

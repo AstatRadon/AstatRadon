@@ -240,8 +240,15 @@ assert.match(controlClient, /element\('option','',displaySupportLabel\(v\)\);o\.
 const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
 assert.match(controlHtml, /ru-RU\.js\?v=[A-Za-z0-9._-]+/, 'public copy uses a versioned locale cache key');
 assert.match(controlHtml, /control\.js\?v=[A-Za-z0-9._-]+/, 'Control Center uses a versioned script cache key');
-const apiRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot');
 const normalizeTextAsset = (content) => content.toString('utf8').replace(/\r\n/g, '\n');
+for (const relativePath of ['control/control.js', 'control/index.html']) {
+  const sourceAsset = fs.readFileSync(path.join(root, relativePath));
+  assert.equal(normalizeTextAsset(zlib.gunzipSync(fs.readFileSync(path.join(root, `${relativePath}.gz`)))), normalizeTextAsset(sourceAsset),
+    `Website gzip ${relativePath} must match its canonical source`);
+  assert.equal(normalizeTextAsset(zlib.brotliDecompressSync(fs.readFileSync(path.join(root, `${relativePath}.br`)))), normalizeTextAsset(sourceAsset),
+    `Website Brotli ${relativePath} must match its canonical source`);
+}
+const apiRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot');
 for (const relativePath of ['control/control.js', 'control/index.html', 'workspace/workspace.js', 'workspace/index.html', 'localization/ru-RU.js']) {
   assert.deepEqual(fs.readFileSync(path.join(apiRoot, relativePath)), fs.readFileSync(path.join(root, relativePath)),
     `${relativePath} must match the canonical Website source embedded by the API`);
