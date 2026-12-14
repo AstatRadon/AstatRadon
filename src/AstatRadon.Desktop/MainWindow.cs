@@ -4509,8 +4509,8 @@ try {
     private void AddThreatFeedCredentialSettings()
     {
         Card("Локальные ключи Threat Intelligence", "URLhaus и ThreatFox требуют Auth-Key. Ключи хранятся в Windows Credential Locker и не синхронизируются с сайтом. Введённый IOC отправляется только выбранному провайдеру.");
-        AddCredentialEditor("URLhaus", "URLhaus", "URLhaus · API key");
-        AddCredentialEditor("ThreatFox", "ThreatFox", "ThreatFox · API key");
+        AddCredentialEditor("URLhaus", "URLhaus", "URLhaus · ключ API");
+        AddCredentialEditor("ThreatFox", "ThreatFox", "ThreatFox · ключ API");
 
         void AddCredentialEditor(string label, string resource, string header)
         {

@@ -1571,6 +1571,9 @@ Check(settingsBuilder.Contains("AutomationProperties.SetName(categoryFilter, \"�
       settingsBuilder.Contains("AutomationProperties.SetName(settingsSearch, \"Поиск по настройкам\")", StringComparison.Ordinal) &&
       settingsBuilder.Contains("AutomationProperties.SetName(selector, \"Канал обновлений\")", StringComparison.Ordinal),
     "Settings category, search, and update-channel controls expose descriptive screen-reader names");
+Check(mainWindowSource.Contains("AddCredentialEditor(\"URLhaus\", \"URLhaus\", \"URLhaus · ключ API\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddCredentialEditor(\"ThreatFox\", \"ThreatFox\", \"ThreatFox · ключ API\")", StringComparison.Ordinal),
+    "Russian Settings localizes URLhaus and ThreatFox credential field names");
 Check(mainWindowSource.Contains("notifications:login-history-auto-refresh", StringComparison.Ordinal) &&
       mainWindowSource.Contains("private bool securityNotificationsEnabled;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("securityNotificationsEnabled = string.Equals(await localStore.GetSettingAsync(\"notifications:login-history-auto-refresh\"), \"true\"", StringComparison.Ordinal) &&

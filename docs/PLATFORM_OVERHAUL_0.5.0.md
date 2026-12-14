@@ -2965,3 +2965,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - Added explicit Windows Automation names to the settings category filter, settings search field, and update-channel selector. The Desktop Smoke suite checks all three source declarations; the Release build and Smoke suite passed locally.
 - Opened the exact current-source executable in guest mode and verified Windows UI Automation exposes «Категория настроек», «Поиск по настройкам», and «Канал обновлений». No credentials were entered, settings were not changed, and no account or server data was modified. GitHub Quality run `49317798118` is still running; its PostgreSQL authorization integration job has passed, while the Windows Release/regression job is in progress.
 - This improves Desktop accessibility only. Website assets and production were not changed; broader 0.5.0 acceptance gates remain open.
+
+## Desktop credential-field localization · 2026-12-14
+
+- Localized the URLhaus and ThreatFox API-key field headers as «ключ API» so the Windows screen-reader names match the Russian interface. Added a Desktop Smoke regression for both names.
+- Desktop Smoke passed with the new regression. Release build passed with 0 warnings and 0 errors using an isolated output directory because the open QA executable locks the normal output. GitHub Quality run #600 (`49318340560`) passed both Windows release/regression and PostgreSQL community authorization jobs for the preceding QA documentation commit; CI for this change is pending.
+- Desktop-only change; no website asset, production service, or user data changed. Full 0.5.0 acceptance remains open.

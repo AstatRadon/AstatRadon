@@ -11,6 +11,11 @@
 - Verified the exact current-source executable in guest mode. Windows UI Automation exposes «Категория настроек», «Поиск по настройкам», and «Канал обновлений». No login, settings mutation, or server/data change occurred. GitHub Quality run `49317798118` is in progress; the PostgreSQL authorization job passed and the Windows job is still running.
 - Website assets are unchanged because this is a Desktop-only accessibility update. Full 0.5.0 acceptance remains open.
 
+## Desktop credential-field localization · 2026-12-14
+
+- Localized the URLhaus and ThreatFox API-key field headers; added a Smoke regression covering both Russian names. Desktop Smoke passed, and the Release build passed with 0 warnings/errors in an isolated output directory because the open QA app locks the normal one.
+- GitHub Quality run #600 (`49318340560`) passed for the preceding documentation commit. Website assets, production services, and user data were not changed; broader 0.5.0 acceptance remains open.
+
 ## Guest-mode Investigations and Settings visual pass · 2026-12-14
 
 - On the isolated `portable-community-0-5-0-registration-layout-final-20261214` Desktop package, inspected the 1920×1080 Guest Arsenal, Investigations, and Settings views. The local-only notice clearly says investigations and new Evidence Vault copies are stored on-device and identifies DPAPI's same-Windows-profile recovery boundary.
