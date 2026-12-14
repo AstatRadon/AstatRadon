@@ -923,8 +923,10 @@ Check(HealthDisplayText.Component("Email Service") == "Почтовая служ
       HealthDisplayText.Status("Operational") == "Работает" &&
       HealthDisplayText.Status("future-state") == "future-state" &&
       mainWindowSource.Contains("HealthDisplayText.Component(name)", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("HealthDisplayText.Status(state)", StringComparison.Ordinal),
-    "Desktop System Status translates known health labels and preserves unknown API values");
+      mainWindowSource.Contains("HealthDisplayText.Status(state)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("HealthDisplayText.Component(componentHistory.Key)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("HealthDisplayText.Status(x.State)", StringComparison.Ordinal),
+    "Desktop System Status and health history translate known health labels and preserve unknown API values");
 Check(RoadmapDisplayText.Status("In Development") == "В разработке" &&
       RoadmapDisplayText.Status("future-status") == "future-status" &&
       RoadmapDisplayText.Priority("High") == "Высокий" &&

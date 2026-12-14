@@ -1401,3 +1401,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Localized the six canonical support ticket categories in Desktop ticket cards while preserving the English API keys; added reverse mapping for localized values.
 - Extended Desktop Smoke assertions for the mapping and UI wiring. The full Desktop Smoke suite passed, and `git diff --check` reported no whitespace errors.
 - This Desktop-only change does not alter Website/API behavior or production data. The separate Website/API release gates remain open.
+
+## System Status history localization · 2026-12-14
+
+- The System Status history cards previously displayed raw English component names and status values even though the current status cards already used the shared Russian mapping. History now uses the same component/status display map and preserves unknown future values.
+- The full Desktop Smoke suite passed with source-wiring assertions for both mappings. No Website/API or production data changed.

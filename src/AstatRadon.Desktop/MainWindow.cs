@@ -1066,8 +1066,8 @@ public sealed class MainWindow : Window
                 foreach (var componentHistory in entries)
                 {
                     var lines = componentHistory.OrderByDescending(x => x.At).Take(5)
-                        .Select(x => $"{x.At.ToLocalTime():g} · {x.State}");
-                    Card(componentHistory.Key, string.Join("\n", lines));
+                        .Select(x => $"{x.At.ToLocalTime():g} · {HealthDisplayText.Status(x.State)}");
+                    Card(HealthDisplayText.Component(componentHistory.Key), string.Join("\n", lines));
                 }
             }
             catch (Exception ex) { Card("История проверок недоступна", Explain(ex)); }
