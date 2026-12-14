@@ -7,11 +7,11 @@ public static class ReleaseDownloadUrlPolicy
         if (string.IsNullOrEmpty(value) || !string.Equals(value, value.Trim(), StringComparison.Ordinal) || value.Any(char.IsControl))
             return false;
 
-        if (Uri.TryCreate(value, UriKind.Absolute, out var absolute))
-            return absolute.Scheme == Uri.UriSchemeHttps && !string.IsNullOrEmpty(absolute.Host) && string.IsNullOrEmpty(absolute.UserInfo);
+        if (!value.StartsWith("/", StringComparison.Ordinal))
+            return Uri.TryCreate(value, UriKind.Absolute, out var absolute) &&
+                absolute.Scheme == Uri.UriSchemeHttps && !string.IsNullOrEmpty(absolute.Host) && string.IsNullOrEmpty(absolute.UserInfo);
 
-        if (!value.StartsWith("/download/", StringComparison.Ordinal) || value.Contains('\\'))
-            return false;
+        if (!value.StartsWith("/download/", StringComparison.Ordinal) || value.Contains('\\')) return false;
 
         var pathEnd = value.IndexOfAny(['?', '#']);
         var path = pathEnd < 0 ? value : value[..pathEnd];

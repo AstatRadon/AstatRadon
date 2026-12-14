@@ -25,7 +25,8 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 ## Comprehensive API suite added to CI · 2026-12-14
 
 - Extended `scripts/Test-CommunityApi.ps1` to accept a dedicated external test database and find PostgreSQL/.NET tools on Windows or Linux. Added it to the isolated GitHub PostgreSQL integration job with a disposable test-only role; no production credentials or services are used.
-- Re-ran the expanded script locally against the stopped-after-use loopback test cluster; it exited successfully. One external RIPE ASN request returned 504 in the first run and was reported as provider degradation without fabricated data; the repeated run completed that request successfully. `git diff --check` passes. The GitHub result for this new workflow step is pending.
+- Re-ran the expanded script locally against the stopped-after-use loopback test cluster; it exited successfully. One external RIPE ASN request returned 504 in the first run and was reported as provider degradation without fabricated data; the repeated run completed that request successfully.
+- GitHub run #613 passed its Windows job but exposed a Linux-only URL-policy bug: `/download/...` was interpreted as an absolute file URI before the relative download path was checked, so an otherwise valid Owner release request received HTTP 400. Reordered the checks to validate root-relative downloads before absolute HTTPS URLs. Release ServerChecks pass locally; the corrected Linux integration run is pending.
 
 ## Acceptance work still open
 
