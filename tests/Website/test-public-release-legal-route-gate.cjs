@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 
 const preflightPath = path.resolve(__dirname, '../../scripts/Test-PublicSiteRelease.ps1');
 const source = fs.readFileSync(preflightPath, 'utf8');
+const gatePath = path.resolve(__dirname, '../../scripts/PublicLegalGate.psm1');
+const gateSource = fs.readFileSync(gatePath, 'utf8');
 const routesBlock = source.match(/\$routes\s*=\s*@\(([\s\S]*?)\n\)/);
 assert.ok(routesBlock, 'public release preflight must declare its required routes');
 
@@ -19,7 +21,13 @@ assert.match(source, /legalVersionSource\s*=\s*Get-Content\s+-Raw/,
   'preflight must read the versions accepted by the registration contract');
 assert.match(source, /approved version/,
   'preflight must verify the published legal-document versions');
-assert.match(source, /не\\s\+утвержд\[её\]н\|не\\s\+действует/,
-  'preflight must reject unapproved or non-operative legal drafts');
+assert.match(source, /Import-Module[^\r\n]*PublicLegalGate\.psm1/,
+  'preflight must load the shared public-legal approval gate');
+assert.match(source, /Assert-ApprovedPublicLegalHtml/,
+  'preflight must apply the shared approval gate to each public legal route');
+assert.match(gateSource, /черновик/,
+  'shared approval gate must reject pages that identify themselves as drafts');
+assert.match(gateSource, /ExpectedVersion/,
+  'shared approval gate must require the legal version declared by registration');
 
 console.log('Public release legal-route gate checks passed.');

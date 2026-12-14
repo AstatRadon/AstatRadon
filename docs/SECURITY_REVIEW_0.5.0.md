@@ -3,7 +3,7 @@
 ## 2026-12-14 · Shared public-legal approval gate
 
 - Centralized Terms/Privacy release validation in `scripts/PublicLegalGate.psm1`. Website candidate generation, downloaded-bundle verification, and the live-site preflight now share the same checks for a non-draft registration version, absence of draft/non-operative markers, and an exact version match.
-- Added fixture coverage for both documents and connected it to Windows Quality CI. The fixture accepts approved matching content and rejects draft markers, mismatched versions, and a draft registration version. Local PowerShell regression passed; the bundle verifier rejected the current draft-bearing Website candidate.
+- Added fixture coverage for both documents and connected it to Windows Quality CI. The fixture accepts approved matching content and rejects draft markers, mismatched versions, and a draft registration version. Local PowerShell regression and all 54 Website/Control Center regressions passed; the bundle verifier rejected the current draft-bearing Website candidate.
 - The live legal pages remain unapproved, so public Website publication is still blocked. No public assets or services were changed.
 
 ## 2026-12-14 · Unapproved legal pages block release bundles
