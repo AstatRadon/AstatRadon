@@ -1792,3 +1792,7 @@ Geolocation popups now show the canonical hostname for each validated HTTPS refe
 Published the Intelligence IOC destination disclosure update (2026-12-14). Provider references now use the shared bounded HTTPS validator and visibly show the destination host; all 48 Website/Control Center regressions and the 20-route live preflight passed. Backup, rollback, and asset hashes are in docs/SITE_DEPLOYMENT.md.
 
 Published Forum Markdown link hardening (2026-12-14). Unsafe or credential-bearing URLs remain inert; valid HTTPS links show their canonical host. All 49 web regressions and the live preflight passed. Backup, rollback, and hashes are recorded in docs/SITE_DEPLOYMENT.md.
+
+### Release download destination validation · 2026-12-14
+
+The public Releases page now validates each API-provided download destination independently of the version/size/hash manifest comparison. Same-origin downloads are restricted to the `/download/` path; external HTTPS links reject credentials and disclose the complete host, including a non-default port. Invalid URLs render disabled, and external links open with `noopener noreferrer`. The page script cache key was refreshed. All 50 Website and Website-tool regression scripts passed, including URL traversal, encoded separator, scheme, credential, length, hostname-disclosure, and external-link isolation cases. Production publication is pending GitHub CI and the root-only backup/rollback preflight; no API, database, or release metadata changed.

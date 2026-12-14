@@ -2626,3 +2626,7 @@ The homepage validates official Website/GitHub contact URLs against HTTPS, bound
 ### Intelligence map reference destination disclosure · 2026-12-14
 
 Map popups now show the canonical hostname of the already-validated HTTPS geolocation reference, so the destination is visible before a user follows it. All 50 Website/Website-tool regressions and GitHub Quality CI #486 passed. The static production update has a verified root-only backup, rollback target, 17-route public preflight, ready health endpoints, and matching API/Website package metadata. No API or database state changed; broader security and paired-release gates remain open.
+
+## Release download destination validation · 2026-12-14
+
+The public Releases page independently validates API-provided package URLs. Same-origin links must stay under `/download/`; external links require HTTPS, reject credentials, and display the complete destination host including a non-default port. Unsafe links are disabled. The release page cache key was refreshed. All 50 Website/Website-tool regression scripts passed locally. GitHub CI and static production publication with a verified root-only backup, rollback target, and live preflight remain pending. No API, database, account, or release metadata changed. This does not close the overall 0.5.0 acceptance gates.

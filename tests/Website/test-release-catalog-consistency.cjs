@@ -8,6 +8,7 @@ const html = fs.readFileSync(path.join(root, 'releases/index.html'), 'utf8');
 const script = fs.readFileSync(path.join(root, 'releases/releases.js'), 'utf8');
 const controlHtml = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
 const controlScript = fs.readFileSync(path.join(root, 'control/control.js'), 'utf8');
+const releaseScript = script;
 const serverEndpoints = fs.readFileSync(path.resolve(__dirname, '../../src/AstatRadon.Server/CommunityEndpoints.cs'), 'utf8');
 assert.match(html, /<option>Alpha<\/option>/, 'public release filter must expose the Alpha channel supported by the API');
 const safeReleaseUrlSource = controlScript.match(/^function safeReleaseDownloadUrl\(value\)\{.*\}$/m)?.[0];
@@ -19,6 +20,16 @@ for (const value of ['javascript:alert(1)', 'data:text/html,hi', 'http://example
 }
 assert.equal(urlContext.safeReleaseDownloadUrl('/download/app.zip?x=1'), '/download/app.zip?x=1');
 assert.equal(urlContext.safeReleaseDownloadUrl('https://downloads.example/app.zip'), 'https://downloads.example/app.zip');
+const publicReleaseUrlSource = releaseScript.match(/^function safeReleaseDownloadUrl\(value\)\s*\{[\s\S]*?^\}/m)?.[0];
+assert.ok(publicReleaseUrlSource, 'public release links must pass through a bounded URL validator');
+const publicUrlContext = { URL, location: { origin: 'https://astatradon.online' } };
+vm.runInNewContext(`${publicReleaseUrlSource}; globalThis.safeReleaseDownloadUrl=safeReleaseDownloadUrl;`, publicUrlContext);
+for (const value of ['javascript:alert(1)', 'http://downloads.example/app.zip', '//evil.example/app.zip', 'https://user:pass@downloads.example/app.zip', '/download/%2e%2e/control/', '/download/archive%2f..%2fcontrol', '/download/app.zip with-space', `https://downloads.example/${'a'.repeat(2048)}`]) {
+  assert.equal(publicUrlContext.safeReleaseDownloadUrl(value), null, `public release URL must be rejected: ${value.slice(0, 100)}`);
+}
+assert.deepEqual(JSON.parse(JSON.stringify(publicUrlContext.safeReleaseDownloadUrl('/download/app.zip?x=1'))), { href: '/download/app.zip?x=1', host: null, external: false });
+assert.deepEqual(JSON.parse(JSON.stringify(publicUrlContext.safeReleaseDownloadUrl('https://downloads.example:8443/app.zip'))), { href: 'https://downloads.example:8443/app.zip', host: 'downloads.example:8443', external: true });
+assert.match(releaseScript, /Ссылка на загрузку отсутствует или небезопасна/,'unsafe public release URLs must render as disabled text');
 assert.match(controlScript, /Ссылка недоступна/,'unsafe stored release URLs must render as disabled text instead of a link');
 assert.match(controlHtml, /<form id="release-form"[^>]*>[\s\S]*?<input name="id" type="hidden"[\s\S]*?<button id="release-submit"[^>]*>[\s\S]*?<button id="release-cancel" type="button"/, 'owner release editor must support selecting and cancelling edits');
 assert.match(controlScript, /api\(id\?`\/account\/admin\/releases\/\$\{encodeURIComponent\(id\)\}`:'\/account\/admin\/releases',{method:id\?'PUT':'POST'/, 'release editor must update the selected row and keep create behavior');
@@ -70,6 +81,8 @@ async function run(apiResult, manifestResult, channelValue = 'all') {
     navigator: {},
     crypto: {},
     globalThis: {},
+    URL,
+    location: { origin: 'https://astatradon.online' },
   };
   vm.runInNewContext(script, context);
   for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -77,12 +90,23 @@ async function run(apiResult, manifestResult, channelValue = 'all') {
 }
 
 (async () => {
-  const api = [{ version: '0.5.0', channel: 'Beta', sha256: 'abc', sizeBytes: 123, downloadUrl: '/#download', publishedAt: '2026-12-05T00:00:00Z' }];
+  const api = [{ version: '0.5.0', channel: 'Beta', sha256: 'abc', sizeBytes: 123, downloadUrl: '/download/astatradon.zip', publishedAt: '2026-12-05T00:00:00Z' }];
   const manifest = { version: '0.5.0', channel: 'Beta', sha256: 'ABC', size: 123 };
   let result = await run(api, manifest);
   assert.match(result.status.textContent, /согласованы/);
   assert.equal(result.status.className, 'catalogStatus checked');
-  assert.equal(result.items.children[0].children[5].href, '/#download');
+  assert.equal(result.items.children[0].children[5].href, '/download/astatradon.zip');
+
+  result = await run([{ ...api[0], downloadUrl: 'https://downloads.example/app.zip' }], manifest);
+  assert.equal(result.items.children[0].children[5].href, 'https://downloads.example/app.zip');
+  assert.equal(result.items.children[0].children[5].target, '_blank');
+  assert.equal(result.items.children[0].children[5].rel, 'noopener noreferrer');
+  assert.match(result.items.children[0].children[5].textContent, /downloads\.example/, 'external download links must disclose the destination host');
+
+  result = await run([{ ...api[0], downloadUrl: 'javascript:alert(1)' }], manifest);
+  assert.equal(result.items.children[0].children[5].href, undefined, 'unsafe download URL must not create an active link');
+  assert.equal(result.items.children[0].children[5]['aria-disabled'], 'true');
+  assert.equal(result.items.children[0].children[7].disabled, false, 'local integrity verification remains available for a catalog-matched package');
 
   result = await run([...api, { ...api[0], version: '0.5.1', channel: 'Alpha' }], manifest, 'Alpha');
   assert.equal(result.items.children.length, 1, 'selected Alpha filter must retain only Alpha releases');

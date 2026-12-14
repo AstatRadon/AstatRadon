@@ -33,6 +33,24 @@ function make(tag, className, text) {
   return node;
 }
 
+function safeReleaseDownloadUrl(value) {
+  if (typeof value !== 'string' || value.length > 2048 || !value || value.trim() !== value || /[\\\u0000-\u0020\u007f]/.test(value)) return null;
+  try {
+    if (value.startsWith('/download/')) {
+      const local = new URL(value, location.origin);
+      if (local.origin !== location.origin || !local.pathname.startsWith('/download/')) return null;
+      if (/%(?:2f|5c)/i.test(local.pathname)) return null;
+      return { href: `${local.pathname}${local.search}${local.hash}`, host: null, external: false };
+    }
+    if (!/^https:\/\//i.test(value)) return null;
+    const external = new URL(value);
+    if (external.protocol !== 'https:' || !external.hostname || external.username || external.password) return null;
+    return { href: external.href, host: external.host, external: true };
+  } catch {
+    return null;
+  }
+}
+
 function render() {
   root.replaceChildren();
   const rows = releases.filter((item) => channel.value === 'all' || item.channel === channel.value);
@@ -49,19 +67,22 @@ function render() {
     const size = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(item.sizeBytes / 1048576);
     const platform = make('small', '', `Windows · ${item.minOs} · ${size} МиБ`);
     const hash = make('p', 'hash', `SHA-256  ${item.sha256}`);
-    const canDownload = item.version === downloadableVersion;
-    const link = make('a', 'download', canDownload ? 'Скачать пакет' : 'Загрузка недоступна');
+    const canVerify = item.version === downloadableVersion;
+    const destination = canVerify ? safeReleaseDownloadUrl(item.downloadUrl) : null;
+    const link = make('a', 'download', destination ? `Скачать пакет${destination.external ? ` · ${destination.host}` : ''}` : 'Загрузка недоступна');
     const copy = make('button', '', 'Копировать SHA-256');
     const verify = make('button', '', 'Проверить скачанный файл');
     const filePicker = make('input', 'verify-file');
     const result = make('p', 'verify-result');
 
-    if (canDownload) {
-      link.href = item.downloadUrl;
+    if (destination) {
+      link.href = destination.href;
+      if (destination.external) link.target = '_blank';
       link.rel = 'noopener noreferrer';
     } else {
       link.setAttribute('aria-disabled', 'true');
-      link.title = 'Сверка манифеста и API для этого выпуска не подтверждена.';
+      link.title = canVerify ? 'Ссылка на загрузку отсутствует или небезопасна.' : 'Сверка манифеста и API для этого выпуска не подтверждена.';
+      link.tabIndex = -1;
     }
     copy.type = 'button';
     copy.onclick = async () => {
@@ -77,9 +98,9 @@ function render() {
     filePicker.accept = '.zip,.exe,.msix,.msixbundle,.7z';
     filePicker.hidden = true;
     verify.type = 'button';
-    verify.disabled = !canDownload;
+    verify.disabled = !canVerify;
     verify.onclick = () => filePicker.click();
-    filePicker.disabled = !canDownload;
+    filePicker.disabled = !canVerify;
     filePicker.onchange = async () => {
       const file = filePicker.files?.[0];
       if (!file) return;
