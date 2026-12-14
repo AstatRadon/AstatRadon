@@ -416,6 +416,11 @@ This QA run made no production content, API, database or release-catalog changes
 - The imported-tool runner accepts `.py`/`.sh` entrypoints and executes them inside a user-selected WSL distribution with a timeout/output cap. This is not an OS sandbox. The current source search found the runner methods in the view model but no `MainWindow` binding/call, so user-facing invocation and pre-run warning behavior remain unverified. This is an open tool-flow/security review item, not a confirmed exploitable remote vulnerability.
 - Updated the older API-integration status note in `docs/PLATFORM_OVERHAUL_0.5.0.md`; the prior “integration pending” wording is superseded by the passing PostgreSQL 18 run above. Broader P0 review and full interaction acceptance remain open.
 
+## Imported WSL tool flow follow-up · 2026-12-14
+
+- The earlier statement that the imported-tool runner had no `MainWindow` binding is superseded. Current `MainWindow` code exposes package import/removal, WSL distribution refresh, entry-file selection, and `RunSelectedLinuxToolAsync`; the per-run confirmation warns that the script can access the selected WSL user's files, mounted Windows drives, and network.
+- `AstatRadon.Smoke` asserts the Arsenal wiring and confirmation text, and the GitHub Quality run #453 passed Desktop Smoke. This host has no `wsl.exe`, so an actual script run in a WSL distribution and its runtime output/timeout path remain unverified. The runner is not an OS sandbox, as the UI explains.
+
 ## Display, public service, VPS, and CI recheck · 2026-12-11
 
 - Windows display enumeration confirms two monitors, each 1920×1080; the Desktop QA window is on DISPLAY2. The guest Overview and Arsenal rendered there. The read-only Threat Map view showed 42 cached public CVE records, required provider-key notices, and separate consent controls for IOC/RDAP transmission; no IOC or IP was submitted.
