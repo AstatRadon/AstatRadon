@@ -502,9 +502,24 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Achievement title '{title}' has no Russian Desktop translation");
             translatedAchievementTitles++;
         }
+        var courseConditions = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["course_ethical_hacking"] = "Завершите курс «Этичный взлом».",
+            ["course_digital_forensics"] = "Завершите курс «Цифровая криминалистика».",
+            ["course_linux_fundamentals"] = "Завершите курс «Основы Linux».",
+            ["course_ctf_challenges"] = "Завершите курс «Задания CTF»."
+        };
+        foreach (var (code, expectedCondition) in courseConditions)
+        {
+            var definition = achievementCatalog[code]
+                ?? throw new InvalidOperationException($"Achievement '{code}' is missing");
+            var actualCondition = definition.GetType().GetProperty("Condition")?.GetValue(definition) as string;
+            if (!string.Equals(actualCondition, expectedCondition, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Achievement '{code}' has unexpected or untranslated condition '{actualCondition}'");
+        }
         if (achievementCatalog.Count < 60)
             throw new InvalidOperationException($"Achievement catalog has {achievementCatalog.Count} definitions; at least 60 are required");
-        Console.WriteLine($"PASS achievement catalog has {achievementCatalog.Count} unique definitions with metadata and Russian titles ({translatedAchievementTitles} translated)");
+        Console.WriteLine($"PASS achievement catalog has {achievementCatalog.Count} definitions with Russian titles and course conditions ({translatedAchievementTitles} translated)");
         var builtInRolePermissions = new Dictionary<string, HashSet<PlatformPermission>>(StringComparer.Ordinal)
         {
             ["Owner"] = Enum.GetValues<PlatformPermission>().ToHashSet(),

@@ -1,4 +1,5 @@
 using Npgsql;
+using AstatRadon.Core.Models;
 
 namespace AstatRadon.Server;
 
@@ -231,8 +232,20 @@ internal static class AchievementProgression
         return list.ToDictionary(item => item.Code, StringComparer.Ordinal);
     }
 
-    private static void AddCourse(List<AchievementDefinition> list, string id, string title, string description, string icon, string rarity) =>
-        list.Add(Def("course_" + id.Replace('-', '_'), title, description, "Академия", rarity, "Курс " + id, icon, AchievementMetric.Course, key:id));
+    private static void AddCourse(List<AchievementDefinition> list, string id, string title, string description, string icon, string rarity)
+    {
+        var courseTitle = id switch
+        {
+            "osint-fundamentals" => "OSINT Fundamentals",
+            "ethical-hacking" => "Ethical Hacking",
+            "digital-forensics" => "Digital Forensics",
+            "linux-fundamentals" => "Linux Fundamentals",
+            "ctf-challenges" => "CTF Challenges",
+            _ => id
+        };
+        var condition = $"Завершите курс «{AcademyDisplayText.CourseTitle(courseTitle)}».";
+        list.Add(Def("course_" + id.Replace('-', '_'), title, description, "Академия", rarity, condition, icon, AchievementMetric.Course, key:id));
+    }
 
     private static void AddSeries(List<AchievementDefinition> list, AchievementMetric metric, string prefix, string category, string icon, string condition, (int Target, string Title, string Rarity)[] levels)
     {
