@@ -5,6 +5,12 @@
 - GitHub Quality run #596 (`49313770767`) passed Windows Release/regressions and PostgreSQL community authorization integration. Public preflight passed all 17 nonlegal routes; `/health` and `/api/health` report `ready`, CSP/HSTS are present, Nginx/API/PostgreSQL are active, and API restart count is 0. `/terms/` and `/privacy/` remain HTTP 404 pending approved legal copy. No API binary, database, account data, or release metadata changed.
 - Local API Release build and all 46 Website regressions passed. Broader 0.5.0 acceptance remains open, including legal approval, TPM runtime, independent MFA key recovery, spoken Narrator output, wider UI/role acceptance, and final owner release acceptance.
 
+## Guest-mode Investigations and Settings visual pass · 2026-12-14
+
+- On the isolated `portable-community-0-5-0-registration-layout-final-20261214` Desktop package, inspected the 1920×1080 Guest Arsenal, Investigations, and Settings views. The local-only notice clearly says investigations and new Evidence Vault copies are stored on-device and identifies DPAPI's same-Windows-profile recovery boundary.
+- Opened and cancelled the New Case dialog; the empty local list remained unchanged. Settings navigation and Russian search for “резервная копия” returned the backup-information card; cleared the search afterward. Read-only inspection confirmed guest gates for account security, trusted devices, sessions, and notifications. No credentials were entered, no settings changed, and no backup was created/imported.
+- This adds a visual and UI Automation check for these guest paths only. It does not close authenticated/non-admin acceptance, full role/page review, accessibility speech, DPI, or final release gates.
+
 ## Gateway focus verified with Windows UI Automation · 2026-12-14
 
 - Rechecked the current isolated Desktop 0.5.0.0 executable (SHA-256 `5AF204DA21CAC12AE4CB18FCE9893B978E98305BB5D124FC530E1D4F3F85CE51`) on DISPLAY2, the 24-inch secondary monitor. The visible keyboard sequence and Windows `AutomationElement.FocusedElement` agreed: Email → Password → «Показать пароль» → «Войти»; each queried control reported `HasKeyboardFocus=true`.

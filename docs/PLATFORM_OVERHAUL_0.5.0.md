@@ -1,3 +1,9 @@
+## Guest-mode Investigations and Settings visual pass · 2026-12-14
+
+- On the isolated `portable-community-0-5-0-registration-layout-final-20261214` Desktop package, inspected the 1920×1080 Guest Arsenal, Investigations, and Settings views. The local-only notice clearly says investigations and new Evidence Vault copies are stored on-device and identifies DPAPI's same-Windows-profile recovery boundary.
+- Opened and cancelled the New Case dialog; the empty local list remained unchanged. Settings navigation and Russian search for “резервная копия” returned the backup-information card; cleared the search afterward. Read-only inspection confirmed guest gates for account security, trusted devices, sessions, and notifications. No credentials were entered, no settings changed, and no backup was created/imported.
+- This adds a visual and UI Automation check for these guest paths only. It does not close authenticated/non-admin acceptance, full role/page review, accessibility speech, DPI, or final release gates.
+
 ## Evidence Vault hardening published · 2026-12-14
 
 - Published immutable Website root `/srv/astatradon/releases/site-20261214-evidence-vault-buffer-wipe-r1/root`; `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-evidence-vault-buffer-wipe-20261214r1` targets `/srv/astatradon/releases/site-20261214-support-login-guard-r1/root`.
