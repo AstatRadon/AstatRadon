@@ -9,7 +9,7 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 ## Current verified state
 
 - The current source includes a strict trusted-device IP regression gate covering both challenge issuance and session creation, including IPv4-mapped IPv6 and invalid inputs. Release ServerChecks and Desktop Smoke pass.
-- GitHub Quality run #627 (`49352199799`) passed for current HEAD `f522f537eb86f5f75b860431a10a698e0cb91bb5`, including Windows Release/regression checks and PostgreSQL community authorization integration. This is the latest committed source checkpoint.
+- GitHub Quality run #643 (`49372861094`) passed for source commit `ace48fba7f6cf18a0d03d5a8080b82abe4d5ce44`, including Windows Release/security/Smoke/Website regression checks and Linux PostgreSQL authorization integration.
 - The current-head comprehensive `scripts/Test-CommunityApi.ps1` run passed against a fresh PostgreSQL 16 cluster bound to loopback on port 55432. It covered database migrations and authorization matrices, authentication/session rotation, MFA and recovery, strict trusted-device/IP checks, community/Nexus, Forum, Dispatch, Support and attachments, Academy/CTF/XP, achievements, profile privacy/uploads, rate limits, and bounded public intelligence routes. The isolated test database was stopped after the run. No production service or account was used.
 - The full Release solution build passed with 0 warnings/errors using an isolated output directory because QA Desktop windows lock normal build outputs. The local QA archive is not the public download and has not been paired with a publishable Website candidate.
 - The read-only public preflight passed 17 non-legal routes and health/release-manifest checks. `/terms/` and `/privacy/` return 404; local legal copy is explicitly unapproved, so the release builder correctly refuses publication.
@@ -20,6 +20,7 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 - Follow-up visual resize QA confirmed the 2-column state on the same QA monitor after reducing the content width. The 1-column state remains source/regression-checked but was not established visually in this window; full resize/DPI acceptance remains open.
 - Extracted the Overview column breakpoint choice into `OverviewCardLayoutPolicy` so the Desktop Smoke suite can exercise it directly. Runtime checks pass at 0, 639.99, 640, 1119.99, and 1120 DIP; Smoke passes, and the isolated Desktop Release build completes with 0 warnings/errors. The visual one-column state remains unverified.
 - GitHub Quality run #640 (`49368398127`) passed for commit `fff21f461cbe471518363fb12041a05e3b10f42d`: Windows Release/security/Smoke/Website regressions and Linux PostgreSQL authorization integration all succeeded.
+- GitHub Quality run #643 (`49372861094`) passed for the exact-breakpoint-policy commit `ace48fba7f6cf18a0d03d5a8080b82abe4d5ce44`, covering Windows Release/security/Smoke/Website regressions and Linux PostgreSQL authorization integration.
 
 ## Comprehensive API suite on current HEAD · 2026-12-14
 
