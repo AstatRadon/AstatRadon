@@ -2600,3 +2600,7 @@ Release downloads now time out after 30 seconds without response headers or body
 ### Workspace tool-dialog accessibility · 2026-12-14
 
 Workspace local-investigation tool dialogs now have programmatically associated titles and purpose/privacy descriptions, and focus moves to the heading when each dialog opens. The script cache key was refreshed and the API-served HTML/JavaScript mirrors match Website source. The targeted Workspace regression and all Website/Control Center regression scripts passed. This static update does not accept or publish the paired 0.5.0 release; production site publication is pending CI and a verified root-only backup.
+
+### Workspace tool-dialog accessibility deployment · 2026-12-14
+
+The accessible dialog naming, purpose description, and focus placement are live on the public Website. The static deployment passed the 17-route release check, health/security/catalog checks, and live asset hash verification; CI #475 passed. It did not publish a paired Desktop/API release. See docs/SITE_DEPLOYMENT.md for backup and rollback details.

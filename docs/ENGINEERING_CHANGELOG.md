@@ -1772,3 +1772,5 @@ The release package downloader now limits the wait for response headers and each
 ### Workspace tool-dialog accessibility · 2026-12-14
 
 Workspace local-investigation tool dialogs now expose their heading and privacy description as the dialog's accessible name and description. Opening a dialog moves focus to the heading; native modal behavior continues to contain focus and restore it to the invoker when closed. The script cache key was refreshed and the API-served HTML/JavaScript mirrors match Website source. The targeted Workspace regression and all Website/Control Center regression scripts passed. This is a static-site and mirrored-asset change only; production publication is pending CI and a verified root-only backup.
+
+Production static Website deployment completed for Workspace dialog accessibility (2026-12-14). Details, hashes, rollback target, and release boundary are recorded in docs/SITE_DEPLOYMENT.md. GitHub Quality CI #475 passed.
