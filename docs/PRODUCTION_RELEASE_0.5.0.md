@@ -1458,3 +1458,8 @@ The paired candidates include the Desktop fix that maps release-catalog HTTP 429
 - Rechecked the active VPS after deployment: API, Nginx, and PostgreSQL are active; `/health` is `ready` with the deployed build hash; Workspace and direct-message JS return HTTP 200; anonymous `/community/dialogs` returns 401. The root-owned production database backup remains readable by its owner and passes `pg_restore --list`.
 - Removed only the dated staging ZIPs, preflight extraction, site overlay, and one-use deployment/migration scripts created for this rollout. Dropped the isolated migration-check clone database after confirming no active connections. Active and rollback releases, the production database, and its verified backup were preserved.
 - This closes rollout verification and cleanup only. Overall 0.5.0 acceptance gates and the six open platform-overhaul checklist items remain outstanding.
+
+## Public release preflight recheck · 2026-12-14
+
+- The read-only `Test-PublicSiteRelease.ps1` check returned HTTP 200 for all 17 configured routes, including public health and control routes. Both health endpoints report `ready`; required HSTS, CSP, and content-type security headers are present on protected checks.
+- The public API catalog and Website manifest still agree on the Beta 0.5.0 archive: 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`, with all 12 expected download chunk names. No account or release data was changed.
