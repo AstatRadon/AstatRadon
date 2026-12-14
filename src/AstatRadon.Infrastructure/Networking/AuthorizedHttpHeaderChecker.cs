@@ -163,7 +163,7 @@ public sealed class AuthorizedHttpHeaderChecker(HttpClient client)
 					notBefore = x509Certificate.NotBefore.ToUniversalTime().ToString("O");
 					notAfter = x509Certificate.NotAfter.ToUniversalTime().ToString("O");
 				}
-				return errors == SslPolicyErrors.None;
+				return TlsCertificatePolicy.IsTrusted(errors);
 			});
 			_ = 3;
 			try

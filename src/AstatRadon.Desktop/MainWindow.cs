@@ -3485,7 +3485,7 @@ try {
                     certFingerprint = parsed.GetCertHashString(HashAlgorithmName.SHA256);
                     certExpiry = parsed.NotAfter.ToUniversalTime().ToString("O");
                 }
-                return errors == SslPolicyErrors.None;
+                return TlsCertificatePolicy.IsTrusted(errors);
             };
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);

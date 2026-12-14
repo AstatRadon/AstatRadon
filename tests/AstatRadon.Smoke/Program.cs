@@ -11,6 +11,7 @@ using AstatRadon.Desktop;
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
 using System.Net;
+using System.Net.Security;
 using System.Text;
 using System.Text.Json;
 using System.IO.Compression;
@@ -22,6 +23,13 @@ static void Check(bool passed, string test)
         throw new InvalidOperationException(test);
     Console.WriteLine($"PASS {test}");
 }
+
+Check(TlsCertificatePolicy.IsTrusted(SslPolicyErrors.None) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNameMismatch) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateChainErrors) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNotAvailable) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNameMismatch | SslPolicyErrors.RemoteCertificateChainErrors),
+    "TLS certificate policy trusts only certificates with no platform validation errors");
 
 static string FindRepositoryRoot()
 {

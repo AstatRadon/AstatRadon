@@ -1256,3 +1256,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - GitHub Actions Quality run #590 (`49304638905`) passed for commit `84c37b4d73b3bd52ad7b5afce444afe19c20a2c5`: PostgreSQL community authorization integration, Windows Release build, NuGet advisory scan, ServerChecks, Desktop Smoke, legal release guard, and Website/Control Center regressions.
 - The run verifies the documented source checkpoint; it does not close the unapproved legal-page, TPM hardware, independent MFA-key recovery, Narrator speech, or final owner-acceptance gates.
+## Shared strict TLS certificate policy · 2026-12-14
+
+- Centralized the two custom certificate-validation callbacks in `TlsCertificatePolicy`; both still accept only `SslPolicyErrors.None`. Added direct Smoke checks covering no error, name mismatch, chain error, missing certificate, and combined errors.
+- `dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release` completed successfully, including the new policy check and existing Desktop regression suite. The preceding GitHub Quality run #592 passed Windows Release/regressions and PostgreSQL community authorization integration; CI for this exact follow-up is pending.
+- Desktop/Infrastructure source only; Website assets and production services/data were not changed. Legal routes, TPM runtime, independent MFA key recovery, spoken Narrator output, broader acceptance, and paired release gates remain open.
