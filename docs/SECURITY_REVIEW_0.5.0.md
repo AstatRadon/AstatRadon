@@ -1,5 +1,12 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-14 · IPv6 SRv6 range denied by Desktop tool downloader
+
+- The imported tool package downloader's IPv6 global-unicast check did not exclude `5f00::/16`, an SRv6 SID range that IANA marks as not globally reachable. A crafted package URL could therefore pass the address-policy check for a destination that should not be considered public.
+- Updated the connection-time address filter to reject `5f00::/16` and added Desktop Smoke coverage for `5f00::1`.
+- Verification: `dotnet run --project tests/AstatRadon.Smoke -c Release` and `dotnet build AstatRadon.sln -c Release --no-restore` passed; build reported 0 warnings and 0 errors; `git diff --check` passed.
+- Registry basis: [IANA IPv6 Special-Purpose Address Registry](https://www.iana.org/assignments/iana-ipv6-special-registry/iana-ipv6-special-registry.xhtml), accessed 2026-12-14. This is a focused address-filter fix, not an exhaustive SSRF assessment. No production service, host, or user data was changed.
+
 ## 2026-12-13 · IANA IPv4 special-purpose RDAP filtering
 
 - The RDAP connection filter previously accepted most of `192.0.0.0/24`, including protocol-assignment addresses that are not globally reachable. It also rejected the entire `192.0.0.0/24`, including the two exceptions IANA marks globally reachable (`192.0.0.9` and `.10`).
