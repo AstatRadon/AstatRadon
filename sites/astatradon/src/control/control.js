@@ -167,6 +167,12 @@ async function loadModerationQueue(){
 
 const displaySupportLabel = (value) => window.astatText?.(value) ?? value;
 const displayRoadmapCategory = (value) => window.astatText?.(value) ?? value;
+for (const field of ['category', 'status', 'priority']) {
+  for (const option of $('#roadmap-editor').elements[field].options) {
+    const value = option.value;
+    if (value) { option.value = value; option.textContent = displayRoadmapCategory(value); }
+  }
+}
 async function loadSupport() {
   const rows=await api('/support/tickets'), root=$('#support-list'), assignees=await api('/account/admin/support/assignees').catch(()=>[]); root.replaceChildren();
   if(!rows.length){root.append(element('div','empty','Обращений пока нет.'));return;}
@@ -182,7 +188,7 @@ async function loadSupport() {
 }
 $('#refresh-support').addEventListener('click',()=>loadSupport().catch(e=>notify(e.message,true)));
 
-async function loadRoadmap(){const rows=await api('/roadmap/items'),root=$('#roadmap-list');root.replaceChildren();if(!rows.length){root.append(element('div','empty','Пунктов roadmap пока нет.'));return}for(const item of rows){const row=element('article','user-row'),info=element('div'),title=element('strong','',`${item.title} · ${item.status} · ${item.priority}`),desc=element('p','',`${displayRoadmapCategory(item.category)} · ${item.description}`),edit=element('button','button secondary','Изменить'),del=element('button','button quiet','Удалить');info.append(title,desc);edit.onclick=()=>{const f=$('#roadmap-editor');f.reset();f.elements.id.value=item.id;for(const k of ['title','description','category','status','priority'])f.elements[k].value=item[k];f.classList.remove('hidden');f.scrollIntoView({behavior:'smooth'})};del.onclick=async()=>{if(!confirm(`Удалить пункт «${item.title}»?`))return;try{await api(`/account/admin/roadmap/${item.id}`,{method:'DELETE'});notify('Пункт скрыт с публичного Roadmap.');await loadRoadmap();await loadAudit()}catch(e){notify(e.message,true)}};row.append(info,edit,del);root.append(row)}}
+async function loadRoadmap(){const rows=await api('/roadmap/items'),root=$('#roadmap-list');root.replaceChildren();if(!rows.length){root.append(element('div','empty','Пунктов roadmap пока нет.'));return}for(const item of rows){const row=element('article','user-row'),info=element('div'),title=element('strong','',`${item.title} · ${displayRoadmapCategory(item.status)} · ${displayRoadmapCategory(item.priority)}`),desc=element('p','',`${displayRoadmapCategory(item.category)} · ${item.description}`),edit=element('button','button secondary','Изменить'),del=element('button','button quiet','Удалить');info.append(title,desc);edit.onclick=()=>{const f=$('#roadmap-editor');f.reset();f.elements.id.value=item.id;for(const k of ['title','description','category','status','priority'])f.elements[k].value=item[k];f.classList.remove('hidden');f.scrollIntoView({behavior:'smooth'})};del.onclick=async()=>{if(!confirm(`Удалить пункт «${item.title}»?`))return;try{await api(`/account/admin/roadmap/${item.id}`,{method:'DELETE'});notify('Пункт скрыт с публичного Roadmap.');await loadRoadmap();await loadAudit()}catch(e){notify(e.message,true)}};row.append(info,edit,del);root.append(row)}}
 $('#roadmap-new').addEventListener('click',()=>{const f=$('#roadmap-editor');f.reset();f.elements.id.value='';f.classList.remove('hidden');f.scrollIntoView({behavior:'smooth'})});
 $('#roadmap-cancel').addEventListener('click',()=>$('#roadmap-editor').classList.add('hidden'));
 $('#roadmap-editor').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=new FormData(f),id=d.get('id'),body={title:d.get('title'),description:d.get('description'),category:d.get('category'),status:d.get('status'),priority:d.get('priority')};try{await api(id?`/account/admin/roadmap/${id}`:'/account/admin/roadmap',{method:id?'PUT':'POST',body:JSON.stringify(body)});f.classList.add('hidden');notify('Roadmap обновлён и записан в аудит.');await loadRoadmap();await loadAudit()}catch(err){notify(err.message,true)}});

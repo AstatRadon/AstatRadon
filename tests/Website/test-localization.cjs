@@ -200,9 +200,13 @@ assert.match(roadmapPage, /roadmap\.js\?v=[A-Za-z0-9._-]+/, 'public roadmap scri
 const controlPage = fs.readFileSync(path.join(root, 'control/index.html'), 'utf8');
 const roadmapControlClient = fs.readFileSync(path.join(root, 'control/control.js'), 'utf8');
 for (const category of ['Platform', 'Desktop', 'Website', 'API', 'Security', 'Community', 'Academy', 'Infrastructure', 'Other']) {
-  assert.ok(controlPage.includes(`<option>${category}</option>`), `Roadmap editor should offer the supported ${category} category`);
+  assert.ok(controlPage.includes(`<option value="${category}">${category}</option>`), `Roadmap editor should retain the canonical value for ${category}`);
 }
 assert.match(roadmapControlClient, /displayRoadmapCategory\(item\.category\)/, 'Control Center should localize supported roadmap categories');
+assert.match(roadmapControlClient, /for \(const field of \['category', 'status', 'priority'\]\)[\s\S]*option\.value = value; option\.textContent = displayRoadmapCategory\(value\)/,
+  'Roadmap editor localizes option labels while preserving canonical API values');
+assert.match(roadmapControlClient, /displayRoadmapCategory\(item\.status\)\} · \$\{displayRoadmapCategory\(item\.priority\)/,
+  'Roadmap list localizes status and priority values');
 const homeClient = fs.readFileSync(path.join(root, 'site.js'), 'utf8');
 assert.match(homeClient, /roadmapCategory\(item\.category\)/, 'homepage roadmap preview should label unsupported legacy categories');
 const homeRoadmapCategoryExpression = homeClient.match(/const roadmapCategory=(value=>[^;]+);/);

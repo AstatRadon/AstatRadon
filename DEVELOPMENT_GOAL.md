@@ -1406,3 +1406,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - The System Status history cards previously displayed raw English component names and status values even though the current status cards already used the shared Russian mapping. History now uses the same component/status display map and preserves unknown future values.
 - The full Desktop Smoke suite passed with source-wiring assertions for both mappings. No Website/API or production data changed.
+
+## Roadmap Control Center localization · 2026-12-14
+
+- Localized Roadmap category, status, and priority labels in the Owner Control Center form and list with the shared Website Russian dictionary. Canonical values remain explicit option values and are still sent unchanged to the API.
+- Updated and synchronized the API-served HTML/JavaScript copies and regenerated Website/API gzip and Brotli variants. All 46 Website regression scripts, the dedicated capability-gating test, JavaScript syntax check, compression/source parity checks, and `git diff --check` passed.
+- Production SSH preflight confirmed the expected active immutable site root, available storage, active Nginx/API/PostgreSQL services, and API health `ready`. Static publication requires a verified root-only backup and retains the current root as rollback; final deployment evidence will be recorded after post-switch checks.

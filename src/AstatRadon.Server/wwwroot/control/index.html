@@ -106,7 +106,7 @@
         </section>
         <section id="view-roadmap" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / PUBLIC ROADMAP</p><h1>Roadmap</h1><p>Изменения сразу используют общий публичный API и отражаются на сайте.</p></div><button id="roadmap-new" class="button primary">Новый пункт</button></div>
-          <form id="roadmap-editor" class="panel settings-form hidden"><input name="id" type="hidden"><label>Название<input name="title" maxlength="140" minlength="3" required></label><label>Описание<textarea name="description" maxlength="2000" required></textarea></label><label>Категория<select name="category" required><option value="" disabled selected>Выберите категорию</option><option>Platform</option><option>Desktop</option><option>Website</option><option>API</option><option>Security</option><option>Community</option><option>Academy</option><option>Infrastructure</option><option>Other</option></select></label><label>Статус<select name="status"><option>Planned</option><option>In Development</option><option>Testing</option><option>Released</option></select></label><label>Приоритет<select name="priority"><option>Low</option><option>Normal</option><option>High</option></select></label><button class="button primary">Сохранить</button><button id="roadmap-cancel" type="button" class="button secondary">Отмена</button></form>
+          <form id="roadmap-editor" class="panel settings-form hidden"><input name="id" type="hidden"><label>Название<input name="title" maxlength="140" minlength="3" required></label><label>Описание<textarea name="description" maxlength="2000" required></textarea></label><label>Категория<select name="category" required><option value="" disabled selected>Выберите категорию</option><option value="Platform">Platform</option><option value="Desktop">Desktop</option><option value="Website">Website</option><option value="API">API</option><option value="Security">Security</option><option value="Community">Community</option><option value="Academy">Academy</option><option value="Infrastructure">Infrastructure</option><option value="Other">Other</option></select></label><label>Статус<select name="status"><option value="Planned">Planned</option><option value="In Development">In Development</option><option value="Testing">Testing</option><option value="Released">Released</option></select></label><label>Приоритет<select name="priority"><option value="Low">Low</option><option value="Normal">Normal</option><option value="High">High</option></select></label><button class="button primary">Сохранить</button><button id="roadmap-cancel" type="button" class="button secondary">Отмена</button></form>
           <div id="roadmap-list" class="panel table-panel"><div class="empty">Загрузка…</div></div>
         </section>
         <section id="view-releases" class="view hidden">
@@ -131,6 +131,6 @@
       </div>
     </section>
   </div>
-  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="control.js?v=20261214-release-host-r1" defer></script>
+  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="control.js?v=20261214-roadmap-localization-r1" defer></script>
 </body>
 </html>
