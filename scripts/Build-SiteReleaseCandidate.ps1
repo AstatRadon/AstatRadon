@@ -8,6 +8,19 @@ if(!(Test-Path -LiteralPath $archivePath)){throw "Portable archive not found: $a
 $site=Join-Path $root 'sites/astatradon'
 $source=Join-Path $site 'src'
 $existing=Join-Path $site 'dist'
+$legalVersionSource=Get-Content -LiteralPath (Join-Path $root 'src/AstatRadon.Core/Models/RegisterRequest.cs') -Raw
+$legalVersionMatches=[regex]::Matches($legalVersionSource,'public const string (Terms|Privacy) = "([^"]+)";')
+$legalVersions=@{}
+foreach($match in $legalVersionMatches){$legalVersions[$match.Groups[1].Value]=$match.Groups[2].Value}
+foreach($legalPage in @(@{Name='terms';Key='Terms'},@{Name='privacy';Key='Privacy'})){
+    $legalPath=Join-Path $source "$($legalPage.Name)/index.html"
+    if(!$legalVersions.ContainsKey($legalPage.Key) -or !(Test-Path -LiteralPath $legalPath -PathType Leaf)){throw "Approved $($legalPage.Name) page and registration version are required before building a public candidate."}
+    $legalHtml=Get-Content -LiteralPath $legalPath -Raw
+    $expectedVersion=[regex]::Escape([string]$legalVersions[$legalPage.Key])
+    if($legalHtml -match '(?i)черновик|не\s+утвержд[её]н|не\s+действует|draft' -or $legalHtml -notmatch "Версия\s+$expectedVersion(?:\s|<)"){
+        throw "The $($legalPage.Name) page is unapproved or does not match the registration version. A public release candidate was not created."
+    }
+}
 $candidateSuffix=if([string]::IsNullOrWhiteSpace($CandidateLabel)){''}else{"-$CandidateLabel"}
 $candidateParent=if([IO.Path]::IsPathRooted($CandidateRoot)){[IO.Path]::GetFullPath($CandidateRoot)}else{[IO.Path]::GetFullPath((Join-Path $root $CandidateRoot))}
 New-Item -ItemType Directory -Path $candidateParent -Force|Out-Null

@@ -42,6 +42,23 @@ try {
         }
     }
 
+    $legalVersionSource = Get-Content -Raw (Join-Path $PSScriptRoot '..\src\AstatRadon.Core\Models\RegisterRequest.cs')
+    $legalVersions = @{}
+    foreach ($match in [regex]::Matches($legalVersionSource, 'public const string (Terms|Privacy) = "([^"]+)";')) {
+        $legalVersions[$match.Groups[1].Value] = $match.Groups[2].Value
+    }
+    foreach ($legalPage in @(@{ Path = 'terms/index.html'; Key = 'Terms' }, @{ Path = 'privacy/index.html'; Key = 'Privacy' })) {
+        if (!$legalVersions.ContainsKey($legalPage.Key)) { throw "Release registration is missing the $($legalPage.Key) legal version." }
+        $legalHtml = Get-ZipEntryText $website $legalPage.Path
+        $expectedVersion = [regex]::Escape([string]$legalVersions[$legalPage.Key])
+        if ($legalHtml -match '(?i)черновик|не\s+утвержд[её]н|не\s+действует|draft') {
+            throw "Website release contains unapproved legal copy: $($legalPage.Path)"
+        }
+        if ($legalHtml -notmatch "Версия\s+$expectedVersion(?:\s|<)") {
+            throw "Website legal version does not match the registration contract: $($legalPage.Path)"
+        }
+    }
+
     $release = Get-ZipEntryText $website 'download/release.json' | ConvertFrom-Json
     if ($release.name -ne 'AstatRadon-0.5.0-Beta-win-x64.zip') { throw "Unexpected public download name: $($release.name)" }
     $incremental = [Security.Cryptography.IncrementalHash]::CreateHash([Security.Cryptography.HashAlgorithmName]::SHA256)

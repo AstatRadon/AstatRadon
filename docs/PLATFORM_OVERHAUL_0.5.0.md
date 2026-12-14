@@ -2680,3 +2680,7 @@ The Intelligence Map now validates entity/link counts and a 1 MB serialized-stor
 ### Desktop authentication origin allowlist · 2026-12-14
 
 Desktop AccountClient now accepts only the official apex and `api` HTTPS hosts or HTTPS loopback for development, instead of trusting arbitrary subdomains for credential-bearing requests. Smoke regression rejects `unexpected.astatradon.online` while preserving both approved production hosts. Full Release solution build and Desktop Smoke passed; 0 warnings/errors. No Website/API production assets changed. This candidate code change must be included in the eventual paired release bundle; other 0.5.0 acceptance gates remain open.
+
+### Release builder legal approval gate · 2026-12-14
+
+Website candidate generation and paired bundle verification now reject Terms/Privacy pages marked draft or non-operative, and require their document versions to match the registration contract. Local negative checks confirmed the builder stops before creating output and the bundle verifier rejects the current draft-bearing archive. No site or API was deployed. Owner-approved legal copy remains required before a publishable Website candidate can be built.

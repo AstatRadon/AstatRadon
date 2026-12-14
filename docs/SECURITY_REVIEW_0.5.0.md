@@ -1,5 +1,10 @@
 # Targeted security review · 0.5.0 local candidate
 
+## 2026-12-14 · Unapproved legal pages block release bundles
+
+- The site candidate builder copied draft Terms and Privacy pages into website bundles, while the paired release verifier did not inspect them. A candidate could therefore appear structurally valid while carrying documents explicitly marked as unapproved and non-operative.
+- Candidate generation now stops before creating output unless both public legal pages match their account-registration versions and contain no draft/non-operative marker. The paired bundle verifier enforces the same checks against the actual Website archive. Local negative checks confirmed both paths reject the current draft pages; no public site or API was changed.
+
 ## 2026-12-14 · Desktop API origin allowlist
 
 - Desktop authentication previously accepted any HTTPS subdomain under `astatradon.online` as an API origin. The Gateway sends credentials to that configured origin, so the broad suffix check trusted more hosts than the product uses. The client now accepts only `astatradon.online`, `api.astatradon.online`, or HTTPS loopback for local development; other subdomains, URL credentials, query strings, and fragments are rejected.
