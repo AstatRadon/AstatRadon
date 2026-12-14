@@ -1507,3 +1507,9 @@ A static Website update published accessible in-app confirmation before deleting
 ## Current Desktop build checkpoint · 2026-12-14
 
 The newest local Desktop package is `artifacts/AstatRadon-0.5.0-overhaul-20261214-r3-win-x64.zip` (149,583,801 bytes; SHA-256 `DA0B0911012D9B795F3F25D80E925EA170B346E073F9C89B243FC1E4C165B9DB`). All 543 manifest hashes were checked against the archive, with zero mismatches; no PDB symbols are included. Packaged Desktop is version 0.5.0.0, launcher inspection exited 0, and Desktop Smoke passed 164 checks. GitHub Quality #559 passed; this local Desktop artifact does not clear the paired Website/API/legal or acceptance gates.
+
+## VPS capacity and public preflight recheck · 2026-12-14
+
+- Fingerprint-pinned, read-only SSH confirmed API, Nginx, and PostgreSQL are active. Active targets resolve to `/opt/astatradon/releases/api-20261214-direct-messages-r1` and `/srv/astatradon/releases/site-20261214-support-login-guard-r1/root`. Available memory was 1,205,892 kB (~1.15 GiB), swap 0, and root free space 41,499,045,888 bytes. All five owner-approved `release-0.4.83-20261130{b,c,e,f,g}` staging paths are absent; no deletion was needed.
+- Public read-only preflight passed 17 of 19 routes. `/health` and `/api/health` returned `ready` on build `07149999DBA334CCAA0A120662F0A627B72BBD818D1B9051BF9EF182B9B80498`. The API catalog and Website Beta 0.5.0 manifest match at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- The only failures remain `/terms/` and `/privacy/` (HTTP 404). Local documents are explicitly unapproved drafts, so this release gate remains open. Production was read-only; no file, service, account, database, or release metadata changed.

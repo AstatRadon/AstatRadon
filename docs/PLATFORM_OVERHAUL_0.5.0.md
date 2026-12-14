@@ -2929,3 +2929,8 @@ The read-only public-site preflight now continues through every route and aggreg
 
 - Found all four tracked Website-side gzip/Brotli variants for `control/index.html` and `control/control.js` failed to decompress to their canonical sources. Regenerated them with the existing verified compression script and extended the localization regression to check both Website-side variants for each asset.
 - The targeted test and all 46 Website regression scripts pass. Direct read-only HTTPS checks show the public Control Center HTML (gzip encoded) and script match the canonical Website sources, so this repaired the local Website/package assets without requiring a production switch. No API binary, database, release catalog, or account data changed.
+
+## VPS capacity and public release recheck · 2026-12-14
+
+- A fresh fingerprint-pinned read-only SSH check found API, Nginx, and PostgreSQL active; 1,205,892 kB available memory, no swap, and 41,499,045,888 bytes free on `/`. Active API and Website symlinks resolve to the 2026-12-14 direct-messages and support-login-guard releases. The five previously approved staging copies remain absent.
+- The public release preflight passed every nonlegal route (17/19 total), both health endpoints are ready, and API/Website Beta 0.5.0 metadata match exactly (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). `/terms/` and `/privacy/` still return 404 and remain gated on owner-approved copy. No production state changed.

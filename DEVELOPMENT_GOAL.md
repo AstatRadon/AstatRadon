@@ -1239,3 +1239,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - On the available QA display, the isolated Gateway registration screen rendered correctly. Switched to the sign-in view and moved keyboard focus from Email toward Password; the app displayed its Caps Lock warning. The UI Automation snapshot returned no focused element/tree for this window, so this does not verify Narrator speech or resolve the previously observed accessibility-provider mismatch. No credentials were entered and no form was submitted.
 - `scripts/Test-CommunityRouteInventory.ps1` passed: all 81 Community and 67 Program.cs method/path routes map one-to-one to explicit authorization probes. This is source-level classification coverage; the latest PostgreSQL integration evidence remains the GitHub Quality runs already recorded above.
 - The Gateway window was left on the blank sign-in screen. No Website/API production assets, server state, account data, or local user data changed.
+
+## VPS and public preflight recheck · 2026-12-14
+
+- Fresh fingerprint-pinned SSH found the approved five staging-copy paths already absent, active API/Nginx/PostgreSQL services, 1,205,892 kB available memory (~1.15 GiB), no swap, and 41,499,045,888 bytes free on `/`. Active API and Website symlinks point at the 2026-12-14 releases. No cleanup or production mutation was needed.
+- Read-only public preflight passed 17/19 routes; both health endpoints are ready, and the API/Website Beta 0.5.0 catalog agrees at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- `/terms/` and `/privacy/` remain HTTP 404. Their local versions are unapproved drafts, so legal publication remains blocked. No credentials or key material were recorded, and no production state changed.
