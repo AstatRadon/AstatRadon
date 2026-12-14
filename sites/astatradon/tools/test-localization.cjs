@@ -152,9 +152,14 @@ assert.match(roadmapClient, /heading\.textContent=tr\(status\)/, 'roadmap status
 const academyClient = fs.readFileSync(path.join(root, 'src/academy/academy.js'), 'utf8');
 assert.match(academyClient, /astatText\?\.\(c\.title\)/, 'CTF titles should be localized at render time');
 assert.match(academyClient, /astatText\?\.\(c\.difficulty\)/, 'composed CTF difficulty labels should be localized before rendering');
+assert.match(academyClient, /courseLevelLabel\(c\.level\)/, 'course levels should be localized in the catalog and lesson header');
 const courses = JSON.parse(fs.readFileSync(path.join(root, 'src/academy/courses.json'), 'utf8'));
 const ctf = JSON.parse(fs.readFileSync(path.join(root, 'src/academy/ctf.json'), 'utf8'));
 for (const course of courses) assert.notEqual(window.astatText(course.title), course.title, `course title needs a Russian label: ${course.title}`);
+for (const course of courses) {
+  const displayLevel = course.level.replace(/^INTRO\b/, 'ВВЕДЕНИЕ').replace(/^SANDBOX\b/, 'ПЕСОЧНИЦА');
+  assert.doesNotMatch(displayLevel, /\b(?:INTRO|SANDBOX)\b/, `course level needs Russian display text: ${course.level}`);
+}
 for (const challenge of ctf) {
   assert.notEqual(window.astatText(challenge.title), challenge.title, `CTF title needs a Russian label: ${challenge.title}`);
   assert.notEqual(window.astatText(challenge.difficulty), challenge.difficulty, `CTF difficulty needs a Russian label: ${challenge.difficulty}`);
