@@ -2821,3 +2821,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - A fresh fingerprint-pinned, read-only SSH check found 1,205,540 kB available RAM (~1.15 GiB), 41,950,396,416 bytes free on `/`, API/Nginx/PostgreSQL active, and API restart count zero. The deployment capacity guard (352 MiB) is currently satisfied.
 - The API process has the TOTP encryption setting; its value was not inspected. Independent recovery of the production key remains unverified, so this does not close the MFA recovery gate.
 - No production state changed. GitHub Quality run #557 for commit `666a255556166fa62b6e3a08cf5de8f90f01f8c1` is still running; Release build had begun and subsequent CI jobs were pending at the time checked.
+
+## Cross-component UI safety follow-up · 2026-12-14
+
+- Rechecked the website's dynamic-HTML sinks: `node tests/Website/test-no-dynamic-html-sinks.cjs` passed for all 26 canonical JavaScript files, with no `innerHTML` assignments; `node tests/Website/test-forum-profile-preview.cjs` also passed its author-preview/accessibility fallback check.
+- Secondary-monitor QA is currently ambiguous because multiple isolated AstatRadon test processes with the same window title are open. Selecting window IDs `2098122` and `722174` returned screenshots from a different visible window than the corresponding accessibility tree. No further UI actions were taken against that mismatched state; visual acceptance remains open until the test windows can be isolated reliably.
+- GitHub Quality run #558 for commit `9a772ecb1e6159acf8848783992ac792eec22c47` completed successfully after this check. No source or production state changed in this follow-up.
