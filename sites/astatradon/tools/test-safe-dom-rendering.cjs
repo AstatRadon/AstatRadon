@@ -16,5 +16,5 @@ assert.match(tools, /item\.textContent=label/);
 assert.doesNotMatch(tools, /\.innerHTML\s*=/);
 assert.match(map, /safeExternalHttpsUrl\(item\.reference\)/, 'IOC references must use the shared bounded HTTPS URL validator');
 assert.ok(map.includes('Справочная ссылка · ${new URL(reference).hostname}'), 'IOC reference links must disclose the destination hostname');
-assert.match(intelligencePage, /map\.js\?v=20261214-ioc-reference-host-r1/, 'The updated map script must use a fresh cache key');
+assert.match(intelligencePage, /map\.js\?v=20261214-geo-reference-host-r1/, 'The updated map script must use a fresh cache key');
 console.log('PASS provider, map, and error content use text nodes; external IOC links are validated and visibly disclose their hostname; dynamic UI does not use HTML sinks');
