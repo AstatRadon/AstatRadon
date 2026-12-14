@@ -3070,3 +3070,9 @@ The read-only public-site preflight now continues through every route and aggreg
 The Academy now validates local browser progress before using it. Corrupt, oversized, and inaccessible records are handled in a read-only fallback; the page displays a warning and does not overwrite the original data. The focused regression covers valid/empty values, malformed and oversized records, read errors, write/quota errors, and script load order.
 
 The static Website update changed only Academy HTML and the two Academy JavaScript files. The immutable deployment root, mode-700 backup, rollback target, three published SHA-256 values, route preflight, and CI run #647 are recorded in `docs/SITE_DEPLOYMENT.md`. All 56 Website/Control Center regression scripts and both CI jobs passed. The legal routes remain unavailable (HTTP 404), so the paired full 0.5.0 release remains gated.
+## Intelligence graph zoom and pan · 2026-12-14
+
+- Added accessible zoom controls, cursor-anchored Ctrl+wheel zoom, keyboard shortcuts, bounded drag panning, and responsive graph layout that preserves 13 px labels. The graph remains local-first; test fixtures stayed in an isolated browser profile.
+- The dedicated headless browser check passed at 375, 500, and 768 CSS px with nine fixture entities, no horizontal overflow, and 13 px text. Zoom in/out, Ctrl+wheel, reset, drag pan, and click suppression after dragging passed. All 57 Website and Control Center regression scripts passed locally.
+- Production deployment and hosted CI for this change are pending; the prior responsive-fit deployment remains active. No API, account data, database, or release catalog was changed.
+
