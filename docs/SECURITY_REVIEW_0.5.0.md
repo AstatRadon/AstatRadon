@@ -295,3 +295,7 @@ Found that oversized imported maps could be saved beyond the app's load-time bou
 
 - Unified startup breadcrumbs, Gateway failures, and general warning/error events on a bounded rotating writer shared from Core. Gateway and crash segments are at most 128,000 bytes; each event-log segment is at most 1,000,000 bytes; categories are truncated to 160 characters; rendered state and exception messages remain excluded.
 - Desktop Smoke passed rotation, byte-ceiling, category-truncation, and sensitive-content checks. This closes the reviewed local log-growth paths, not all possible disk use by the application.
+## Shared bounded diagnostic writers · CI verification · 2026-12-14
+
+- All persistent application diagnostic append paths now use the shared byte-bounded writer. Source search found no remaining append path outside that helper. GitHub Quality run #503 passed the Windows Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL authorization integration.
+- This closes the reviewed diagnostic log-growth paths; it is not a claim that all application storage or total disk use is bounded.

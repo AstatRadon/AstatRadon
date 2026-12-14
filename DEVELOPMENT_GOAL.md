@@ -1080,3 +1080,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Routed startup breadcrumbs, Gateway failure logging, and the general warning/error log through a shared Core byte-bounded rotating writer. Gateway and crash logs use a 128,000-byte segment cap; the event log is capped at 1,000,000 bytes per segment, categories at 160 characters, and exception messages/formatted user data remain excluded.
 - Desktop Smoke passed, including a 6,000-event rotation check, exact per-segment bounds, category truncation, and the existing crash-log rotation and sensitive-data checks. `git diff --check` passed.
 - Local-only source and tests; no Website/API changes, production changes, or user data changes.
+## Shared bounded diagnostics · CI verification · 2026-12-14
+
+- Moved the byte-bounded rotating writer into Core and applied it to Desktop crash/breadcrumb/event logs plus Startup Gateway and inspection diagnostics. Source scan confirms the only remaining `AppendAllText` call is inside that shared bounded writer.
+- Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL authorization integration passed in GitHub Quality run #503 for `f220fb7f24b1fe1965761dabffc19523ee351e1d`. The Startup Release build also passed locally with 0 warnings and 0 errors.
+- No Website assets or production services/data were changed; the remaining production and hardware acceptance gates remain documented below.

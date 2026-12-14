@@ -2667,3 +2667,7 @@ The Intelligence Map now validates entity/link counts and a 1 MB serialized-stor
 
 - Desktop breadcrumbs, Gateway failures, and the normal warning/error event log now use a shared Core writer with exact byte-bounded rotation. Gateway and crash segments are capped at 128,000 bytes; event-log segments are capped at 1,000,000 bytes, event categories at 160 characters, and formatted state and exception messages are omitted.
 - Windows Desktop Smoke passed, including 6,000 events to exercise rotation and assertions that both retained event-log segments remain within 1,000,000 bytes. Website/API assets were unchanged; no production data or services were touched.
+## Shared bounded diagnostics · CI verification · 2026-12-14
+
+- Moved the bounded writer into Core and applied it to Desktop crash/breadcrumb/event logs and Startup Gateway/inspection logs. GitHub Quality run #503 passed Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL authorization integration.
+- The standalone Startup Release build passed with zero warnings and errors. The source change affects no Website asset, production service, or user data.
