@@ -745,3 +745,12 @@ API можно остановить командой `systemctl disable --now as
 - The geolocation popup now displays the validated reference hostname next to its source name. `tests/Website/test-intel-routing.cjs` protects the label and the refreshed script cache key.
 - All 50 Website and Website-tool regressions passed. GitHub Quality CI #486 (`49206564030`) passed. `nginx -t`, all 17 public route checks, ready health endpoints, security headers, API/Website release catalog parity, and live Intelligence page/script checks passed.
 - API, PostgreSQL, account data, Nginx configuration, release metadata, and Desktop package were unchanged; API restart count remained 0. This static Website improvement does not close the paired 0.5.0 release gates.
+
+## Release download destination validation · 2026-12-14
+
+- Published static root `/srv/astatradon/releases/site-20261214-release-download-host-r1/root`; `/srv/astatradon/current.rollback-release-download-host-20261214r1` points to the exact previous root `/srv/astatradon/releases/site-20261214-geo-reference-host-r1/root`.
+- Root-only backup `/srv/astatradon/backups/site-release-download-host-20261214r1` is mode 700. The previous `releases/index.html` and `releases/releases.js` plus their SHA-256 manifest passed `sha256sum -c` after publication.
+- Published SHA-256: `releases/index.html` `9d82c401f6bca9916c8e40736ac6345a73f110a1edfc98fdabd18f8c94c6a39d`; `releases/releases.js` `57ad076d5c92eed8fa8df842370c85948cfc5d14bdfb7a8fd6e3fb9350052974`.
+- The release page now validates download URLs independently; local links are restricted to `/download/`, and external HTTPS links show the full host and open with `noopener noreferrer`. Unsafe URLs remain disabled. The page uses cache key `20261214-download-host-r1`.
+- GitHub Quality CI #488 (`49207901578`) passed PostgreSQL integration, Windows Release, server security, Desktop Smoke, and Website/Control Center regressions. All 17 public route checks, ready health endpoints, response security headers, API/Website release catalog parity, live changed-page/script checks, backup verification, and `nginx -t` passed.
+- API, PostgreSQL, account data, Nginx configuration, release metadata, and Desktop package were unchanged. API restart count remained 0; `MemAvailable` was 1,235,296 kB.
