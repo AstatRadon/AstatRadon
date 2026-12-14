@@ -1,5 +1,11 @@
 # QA 0.5.0 — Desktop, release packages, and public site — 2026-12-13
 
+## Release legal-route gate CI · 2026-12-14
+
+- GitHub Actions Quality run #516 (`49228359343`) completed successfully for commit `a3c432412ac49df6cab986bda6253cd098940f46`; both the Windows Release/regression job and isolated PostgreSQL authorization job passed.
+- The live public release preflight now requires `/terms/` and `/privacy/` with the exact current consent versions, security headers, HTTP 200 responses, and approved (non-draft) page copy. It correctly blocks release while those public routes return 404. The Terms and Privacy source pages remain visibly marked as unapproved drafts and were not published.
+- Current screen inventory for this continuation exposed only the Codex window and no AstatRadon process/window, so no GUI claims were added. The 24-inch-display visual and spoken Narrator gates remain open.
+
 ## Direct message authorship fix and matched packages · 2026-12-14
 
 - PostgreSQL Quality run #445 (`49179616224`) passed both the two-sided private-message/authorship integration and the Windows Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions.
