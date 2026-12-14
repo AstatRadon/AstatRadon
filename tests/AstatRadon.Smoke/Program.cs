@@ -1567,6 +1567,10 @@ Check(mainWindowSource.Contains("AddArsenalHistoryPreferenceAsync", StringCompar
       mainWindowSource.Contains("SetSettingAsync(\"arsenal:recent\", string.Empty)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Локальная история Arsenal выключена, список недавних инструментов очищен.", StringComparison.Ordinal),
     "Privacy settings persist Arsenal history preference and clear recent tools when disabled");
+Check(settingsBuilder.Contains("AutomationProperties.SetName(categoryFilter, \"Категория настроек\")", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("AutomationProperties.SetName(settingsSearch, \"Поиск по настройкам\")", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("AutomationProperties.SetName(selector, \"Канал обновлений\")", StringComparison.Ordinal),
+    "Settings category, search, and update-channel controls expose descriptive screen-reader names");
 Check(mainWindowSource.Contains("notifications:login-history-auto-refresh", StringComparison.Ordinal) &&
       mainWindowSource.Contains("private bool securityNotificationsEnabled;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("securityNotificationsEnabled = string.Equals(await localStore.GetSettingAsync(\"notifications:login-history-auto-refresh\"), \"true\"", StringComparison.Ordinal) &&

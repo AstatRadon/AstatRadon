@@ -4061,9 +4061,11 @@ try {
     {
         var categories = new[] { "Все категории", "Общие", "Внешний вид", "Производительность", "Язык", "Аккаунт", "Безопасность", "Доверенные устройства", "Активные сессии", "Уведомления", "Конфиденциальность", "Сеть", "API-ключи", "Локальное хранилище", "Резервное копирование", "Обновления", "О программе" };
         var categoryFilter = new ComboBox { PlaceholderText = "Категория", MinWidth = 210 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(categoryFilter, "Категория настроек");
         foreach (var category in categories) categoryFilter.Items.Add(category);
         categoryFilter.SelectedIndex = 0;
         var settingsSearch = new TextBox { PlaceholderText = "Поиск по настройкам", MinWidth = 260 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(settingsSearch, "Поиск по настройкам");
         var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 10) };
         filters.Children.Add(categoryFilter); filters.Children.Add(settingsSearch); body.Children.Add(filters);
         var settingsRows = new List<FrameworkElement>();
@@ -4168,6 +4170,7 @@ try {
             var channel = await localStore.GetSettingAsync("updates:channel") ?? "Stable";
             if (channel is not ("Stable" or "Beta" or "Alpha")) channel = "Stable";
             var selector = new ComboBox { Width = 220 };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(selector, "Канал обновлений");
             foreach (var item in new[] { "Stable", "Beta", "Alpha" }) selector.Items.Add(new ComboBoxItem { Content = LocalizeReleaseChannel(item), Tag = item });
             selector.SelectedIndex = channel switch { "Beta" => 1, "Alpha" => 2, _ => 0 };
             selector.SelectionChanged += async (_, _) =>
