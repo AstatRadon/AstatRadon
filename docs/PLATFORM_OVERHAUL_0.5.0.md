@@ -3013,3 +3013,10 @@ The read-only public-site preflight now continues through every route and aggreg
 - Follow-up resize QA reduced the content area and confirmed the expected two-column state with readable card text. One-column visual QA remains open; its breakpoint is covered by the source regression.
 - GitHub Quality run #640 (`49368398127`) passed Windows Release/security/Smoke/Website regression checks and Linux PostgreSQL authorization integration for commit `fff21f461cbe471518363fb12041a05e3b10f42d`.
 - This is a Desktop-only source change. No Website/API deployment, production service, or user data changed. Full 0.5.0 acceptance gates remain open.
+
+## Overview breakpoint policy checks · 2026-12-14
+
+- Moved the column-count decision into `OverviewCardLayoutPolicy`, a UI-independent Desktop service linked into the Smoke executable. The visual grid still owns row/column arrangement.
+- Desktop Smoke now executes the policy at 0, 639.99, 640, 1119.99, and 1120 DIP and confirms the expected 1/2/3-column transitions. The complete Smoke suite passed; the isolated Desktop Release build completed with 0 warnings and 0 errors.
+- The QA display confirmed 3 columns at 1904×1032 and 2 columns after reducing the content width. Window-control input did not reliably reach the smaller width needed for visual one-column verification, so only the policy test establishes that breakpoint. Full resize/DPI acceptance remains open.
+- Desktop-only; Website/API, production services, and user data were not changed.

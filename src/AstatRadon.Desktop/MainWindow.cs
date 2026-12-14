@@ -5288,7 +5288,7 @@ try {
 
     private static void ArrangeOverviewCards(Grid grid, double width)
     {
-        var columns = width >= 1120 ? 3 : width >= 640 ? 2 : 1;
+        var columns = OverviewCardLayoutPolicy.GetColumnCount(width);
         grid.ColumnDefinitions.Clear();
         grid.RowDefinitions.Clear();
         for (var column = 0; column < columns; column++)

@@ -1445,12 +1445,18 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
     "Workspace dashboard shows an accessible skeleton while loading, then uses server/local data and configurable widgets");
 Check(mainWindowSource.Contains("private void OverviewCard(string title, string description)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("private static void ArrangeOverviewCards(Grid grid, double width)", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("var columns = width >= 1120 ? 3 : width >= 640 ? 2 : 1;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("OverviewCardLayoutPolicy.GetColumnCount(width)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Grid.SetRow(card, index / columns);", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Grid.SetColumn(card, index % columns);", StringComparison.Ordinal) &&
       mainWindowSource.Contains("overviewCardsGrid.SizeChanged", StringComparison.Ordinal) &&
       mainWindowSource.Contains("OverviewCard(\"Последние новости\"", StringComparison.Ordinal),
     "Dashboard widgets use a responsive 1/2/3-column layout and recalculate after window resizing");
+Check(OverviewCardLayoutPolicy.GetColumnCount(0) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(639.99) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(640) == 2 &&
+      OverviewCardLayoutPolicy.GetColumnCount(1119.99) == 2 &&
+      OverviewCardLayoutPolicy.GetColumnCount(1120) == 3,
+    "Dashboard column policy switches at the exact 640 and 1120 DIP breakpoints");
 Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Интеллектуальная платформа AstatRadon", StringComparison.Ordinal) &&
       mainWindowSource.Contains("LocalizeCardTitle(title)", StringComparison.Ordinal) &&
