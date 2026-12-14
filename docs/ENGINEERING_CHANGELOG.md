@@ -1808,3 +1808,7 @@ Production publication completed: GitHub Quality CI #490 passed; the root-only b
 ### Workspace tool input resource bounds · 2026-12-14
 
 Workspace local text tools now enforce a 1 MiB input cap, with a 2 MiB allowance for Base64, and show that limit in the dialog before use. The execution path rechecks the size before parsing, hashing, or processing. Website and API-served Workspace sources match. All 50 Website/Control Center regressions passed; GitHub Quality CI #492 passed PostgreSQL integration and all Windows build/security/smoke/website jobs. Static publication passed root-only backup and rollback verification, `nginx -t`, 17-route live preflight, and direct Workspace page/script checks. API restart count remained zero. This targeted fix does not close the full 0.5.0 audit or acceptance gates.
+
+### Workspace legacy local record bounds · 2026-12-14
+
+Bounded append-only Case Manager and Research Notes storage to 1,000 entries, 2,000 characters per entry, and 1 MB per local list. Checks run before writes and reject malformed stored data without overwriting it. Regression tests cover entry, count and aggregate byte overflow and verify prior local records remain byte-for-byte unchanged. The Website and API-served Workspace copies are synchronized; production publication waits for the paired server release gates.

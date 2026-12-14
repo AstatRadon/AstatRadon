@@ -115,6 +115,20 @@ async function main() {
   assert.deepEqual(notesResult.map(item => item.text), ['new note'], 'new research notes should not include case records');
   assert.deepEqual(JSON.parse(isolatedValues.get('astat.local.cases')).map(item => item.text), ['existing case', 'new case']);
   assert.deepEqual(JSON.parse(isolatedValues.get('astat.local.research-notes')).map(item => item.text), ['new note']);
+  const maxCases = Array.from({ length: 1000 }, (_, index) => ({ text: 'case ' + index }));
+  isolatedValues.set('astat.local.cases', JSON.stringify(maxCases));
+  const beforeCountLimit = isolatedValues.get('astat.local.cases');
+  assert.throws(() => runRecordTool('Case Manager', 'must not be saved', isolatedStorage), /не больше 1000 локальных записей/);
+  assert.equal(isolatedValues.get('astat.local.cases'), beforeCountLimit, 'count limit must preserve the existing local records');
+  const nearByteLimit = [];
+  while (new TextEncoder().encode(JSON.stringify(nearByteLimit)).length < 999000) nearByteLimit.push({ text: 'x'.repeat(1000), createdAt: '2026-12-14T00:00:00.000Z' });
+  assert.ok(nearByteLimit.length < 1000, 'byte-limit fixture must remain below the record-count cap');
+  isolatedValues.set('astat.local.research-notes', JSON.stringify(nearByteLimit));
+  const beforeByteLimit = isolatedValues.get('astat.local.research-notes');
+  assert.throws(() => runRecordTool('Research Notes', 'y'.repeat(2000), isolatedStorage), /лимита 1 МБ/);
+  assert.equal(isolatedValues.get('astat.local.research-notes'), beforeByteLimit, 'byte limit must preserve the existing local records');
+  assert.throws(() => runRecordTool('Research Notes', 'y'.repeat(2001), isolatedStorage), /ограничена 2000 символами/);
+  assert.equal(isolatedValues.get('astat.local.research-notes'), beforeByteLimit, 'per-entry limit must preserve the existing local records');
   for (const name of ['Link Graph', 'Timeline Builder', 'Entity Manager']) assert.match(workspace, new RegExp(`\\['${name}',[^\\]]*,'Ready'\\]`), `${name} should be enabled in the catalog`);
   const serverWorkspaceRoot = path.resolve(__dirname, '../../src/AstatRadon.Server/wwwroot/workspace');
   const serverWorkspace = fs.readFileSync(path.join(serverWorkspaceRoot, 'workspace.js'), 'utf8');
@@ -126,7 +140,7 @@ async function main() {
   const html = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/workspace/index.html'), 'utf8');
   assert.equal(fs.readFileSync(path.join(serverWorkspaceRoot, 'index.html'), 'utf8'), html,
     'API-served Workspace HTML should match canonical Website source');
-  assert.match(html, /workspace\.js\?v=20261214-tool-input-bounds-r1/, 'Workspace script cache key should change with the file analysis limits');
+  assert.match(html, /workspace\.js\?v=20261214-local-record-bounds-r1/, 'Workspace script cache key should change with the file analysis limits');
   assert.match(html, /investigation-tools-ui\.js\?v=20261214-modal-accessibility-r1/, 'Workspace should load the accessible tool dialog');
   assert.ok(html.indexOf('src="investigation-tools.js') < html.indexOf('src="workspace.js'), 'local data store should load before catalog actions');
   assert.match(html, /src="investigation-tools-ui\.js[^>]+defer>/, 'investigation UI wrapper should load after the Workspace tools');
