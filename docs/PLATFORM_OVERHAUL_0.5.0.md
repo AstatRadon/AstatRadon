@@ -1,3 +1,9 @@
+## Desktop visual and sign-in acceptance · 2026-12-14
+
+- Built a fresh isolated Desktop + Startup pair from the current source, generated its Startup integrity manifest, and launched it without using the older workspace payload. Startup verified the packaged Desktop files, and the HTTPS `/health` probe reported connected.
+- The Gateway opened and accepted the user-designated QA account against the official service. The account showed the `Administrator` role, so no administrative controls or data were accessed. The session was explicitly signed out and the login form was left blank.
+- Guest mode opened the local Arsenal workspace. The account Profile page correctly showed that sign-in is required. This is a focused visual and sign-in check; it does not close the full 0.5.0 accessibility, hardware-backed startup, MFA recovery, legal approval, or owner-acceptance gates.
+
 ## Community route authorization matrix · 2026-12-14
 
 - The general Community API integration matrix still expected 73 endpoint declarations after eight routes had been added (four private-dialog routes and four closed-channel membership administration routes). The dedicated CI integration covers direct-message behavior, but the full matrix's route-count guard had not been refreshed.
