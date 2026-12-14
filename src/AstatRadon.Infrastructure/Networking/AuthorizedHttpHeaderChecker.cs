@@ -143,8 +143,11 @@ public sealed class AuthorizedHttpHeaderChecker(HttpClient client)
 			lastRequest = DateTimeOffset.UtcNow;
 			using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 			timeout.CancelAfter(TimeSpan.FromSeconds(10L));
-			using TcpClient tcp = new TcpClient();
-			await tcp.ConnectAsync(host, 443, timeout.Token);
+			using TcpClient tcp = await PinnedHostConnection.ConnectAsync(
+				host,
+				443,
+				static (target, token) => Dns.GetHostAddressesAsync(target, token),
+				timeout.Token);
 			string? subject = null;
 			string? issuer = null;
 			string? fingerprint = null;

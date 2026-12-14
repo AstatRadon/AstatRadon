@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
 using System.Net;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.IO.Compression;
@@ -30,6 +31,32 @@ Check(TlsCertificatePolicy.IsTrusted(SslPolicyErrors.None) &&
       !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNotAvailable) &&
       !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNameMismatch | SslPolicyErrors.RemoteCertificateChainErrors),
     "TLS certificate policy trusts only certificates with no platform validation errors");
+
+static async Task<bool> VerifyPinnedHostConnectionAsync()
+{
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+    var resolutionCount = 0;
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    var acceptedTask = listener.AcceptTcpClientAsync(timeout.Token);
+    using var connected = await PinnedHostConnection.ConnectAsync(
+        "scope.example.test",
+        port,
+        (host, _) =>
+        {
+            resolutionCount++;
+            return Task.FromResult(host == "scope.example.test" ? new[] { IPAddress.Loopback } : Array.Empty<IPAddress>());
+        },
+        timeout.Token);
+    using var accepted = await acceptedTask;
+    return resolutionCount == 1 &&
+           ((IPEndPoint)accepted.Client.RemoteEndPoint!).Address.Equals(IPAddress.Loopback) &&
+           ((IPEndPoint)connected.Client.RemoteEndPoint!).Address.Equals(IPAddress.Loopback);
+}
+
+Check(await VerifyPinnedHostConnectionAsync(),
+    "Authorized TLS probes connect to an address from the single validated DNS resolution");
 
 static string FindRepositoryRoot()
 {

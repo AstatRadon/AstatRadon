@@ -1261,3 +1261,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Centralized the two custom certificate-validation callbacks in `TlsCertificatePolicy`; both still accept only `SslPolicyErrors.None`. Added direct Smoke checks covering no error, name mismatch, chain error, missing certificate, and combined errors.
 - `dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release` completed successfully, including the new policy check and existing Desktop regression suite. The preceding GitHub Quality run #592 passed Windows Release/regressions and PostgreSQL community authorization integration; CI for this exact follow-up is pending.
 - Desktop/Infrastructure source only; Website assets and production services/data were not changed. Legal routes, TPM runtime, independent MFA key recovery, spoken Narrator output, broader acceptance, and paired release gates remain open.
+
+## Authorized TLS probe DNS pinning · 2026-12-14
+
+- The authorized TLS probe now resolves the scope hostname once and connects only to an address from that resolution, while preserving the original hostname for SNI and certificate-name validation. It tries the returned addresses without doing a second DNS lookup.
+- Added an executable loopback test that injects a deterministic resolver and confirms one resolution and a connection to its exact returned address. The full Desktop Smoke run passed, including this regression.
+- Website assets and production services/data were not changed. The previous push passed all CI jobs; CI for this DNS-pinning follow-up is pending. Broad 0.5.0 acceptance remains open.
