@@ -2861,3 +2861,10 @@ The read-only public-site preflight now continues through every route and aggreg
 - Added regression assertions to the canonical localization check and Website CI. All 45 Website regression scripts passed locally. GitHub Quality run #566 (`49274973852`) passed Windows Release/regressions and PostgreSQL community integration.
 - Published `/srv/astatradon/releases/site-20261214-academy-levels-ru-r1/root` after verifying a mode-700 backup and manifest. The only changes from the previous immutable root are `academy/index.html` and `academy/academy.js`; their live SHA-256 values match the local files. `nginx -t` passed before/after, `/health` remained `ready`, and API restart count was unaffected.
 - This closes one narrow Academy localization gap; full platform localization and 0.5.0 acceptance remain open.
+
+## Academy rank and CTF difficulty localization · 2026-12-14
+
+- Localized server-returned ranks in Academy progress, leaderboard rows, and successful CTF feedback through the shared Russian locale. CTF difficulty now prefers the Academy-specific labels, keeping `Easy` as `Лёгкий` instead of the generic `Простой`. API keys and values remain unchanged.
+- Added regressions for rank rendering in all three surfaces and context-specific CTF difficulty. All 45 Website regression scripts passed locally; GitHub Quality run #568 (`49276715008`) passed Windows Release/regressions and PostgreSQL community integration.
+- Published the immutable Website root `/srv/astatradon/releases/site-20261214-academy-rank-labels-r1/root` with a verified root-only backup and immediate rollback target. Only Academy HTML/JavaScript differ from the prior release. Live asset checksums match local files; `nginx -t`, HSTS/CSP, and `/health` checks passed; API restart count stayed 0.
+- This closes a narrow set of Academy localization gaps; complete UI localization, legal approval, and overall 0.5.0 acceptance remain open.

@@ -1,3 +1,10 @@
+# Academy rank and CTF difficulty localization · 2026-12-14
+
+- Published static root `/srv/astatradon/releases/site-20261214-academy-rank-labels-r1/root`; active `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-academy-rank-labels-20261214r1` targets `/srv/astatradon/releases/site-20261214-academy-levels-ru-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-academy-rank-labels-20261214r1` preserves the old Academy HTML/script and current-root pointer; all entries passed `sha256sum -c SHA256SUMS`. The immutable release differs from its predecessor only in `academy/index.html` and `academy/academy.js`.
+- Local and live checksums match: Academy script `ECECF9B47CD13C113A6F383FBE877DDDE9DE61C8C555844BDE105499CDE09761`, HTML `102AD3CF179E04191F8D682DE4A03609E5B4570DACE9A2B02923BC94C418DE1E`. All 45 Website regression scripts passed; Quality CI #568 passed both Windows Release/regression and PostgreSQL community integration. Nginx syntax passed before/after; `/health` remained `ready`, CSP/HSTS remained present, and API restart count stayed 0.
+- Academy now uses shared Russian rank labels in progression, leaderboard and CTF feedback; CTF difficulty uses its context-specific label (for example `Easy` → `Лёгкий`). Server/API values are unchanged. Full overhaul and 0.5.0 acceptance remain open.
+
 # Academy course-level localization · 2026-12-14
 
 - Published static root `/srv/astatradon/releases/site-20261214-academy-levels-ru-r1/root`; active `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-academy-levels-ru-20261214r1` targets `/srv/astatradon/releases/site-20261214-workspace-role-localization-r1/root`.
