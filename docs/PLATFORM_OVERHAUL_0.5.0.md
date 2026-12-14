@@ -2596,3 +2596,7 @@ The Desktop global-search field now runs the same validated search action when E
 ### Release download inactivity timeout · 2026-12-14
 
 Release downloads now time out after 30 seconds without response headers or body data; the body-read timer resets whenever bytes arrive and does not impose a total download duration. User cancellation is preserved, and a timed-out download removes its partial file. Desktop Smoke passed the new stalled-stream cleanup regression and the full existing suite. Production Website/API and the paired release catalog were not changed.
+
+### Workspace tool-dialog accessibility · 2026-12-14
+
+Workspace local-investigation tool dialogs now have programmatically associated titles and purpose/privacy descriptions, and focus moves to the heading when each dialog opens. The script cache key was refreshed and the API-served HTML/JavaScript mirrors match Website source. The targeted Workspace regression and all Website/Control Center regression scripts passed. This static update does not accept or publish the paired 0.5.0 release; production site publication is pending CI and a verified root-only backup.

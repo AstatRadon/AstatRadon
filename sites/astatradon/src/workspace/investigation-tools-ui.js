@@ -4,11 +4,14 @@
   const previousRunTool = window.runTool;
   const store = () => window.astatInvestigationTools;
   const make = (tag, text, className) => { const element = document.createElement(tag); if (text !== undefined) element.textContent = text; if (className) element.className = className; return element; };
+  let localDialogSequence = 0;
 
   function localDialog(title, description) {
     const dialog = make('dialog', undefined, 'panel');
     dialog.style.cssText = 'position:fixed;inset:5% 4%;max-width:980px;width:92%;max-height:88vh;overflow:auto;color:var(--text);background:var(--panel);border:1px solid var(--line)';
     const heading = make('h2', title), hint = make('p', `${description} Данные сохраняются только в локальном хранилище браузера. Локальные данные и JSON-резервные копии не зашифрованы; не сохраняйте секреты и храните резервные копии в защищённом месте.`, 'hint');
+    heading.id = `local-tool-title-${++localDialogSequence}`; hint.id = `${heading.id}-description`; heading.tabIndex = -1;
+    dialog.setAttribute('aria-labelledby', heading.id); dialog.setAttribute('aria-describedby', hint.id);
     const toolbar = make('div', undefined, 'actions'), exportButton = make('button', 'Экспорт локальной копии', 'secondary');
     const importButton = make('button', 'Объединить копию', 'secondary'), importFile = document.createElement('input');
     importFile.type = 'file'; importFile.accept = '.json,application/json'; importFile.hidden = true;
@@ -42,7 +45,7 @@
     const render = () => body.dispatchEvent(new CustomEvent('astat-render'));
     close.onclick = () => { if (downloadUrl) URL.revokeObjectURL(downloadUrl); dialog.close(); dialog.remove(); };
     dialog.addEventListener('close', () => { if (downloadUrl) URL.revokeObjectURL(downloadUrl); dialog.remove(); });
-    dialog.showModal();
+    dialog.showModal(); heading.focus();
     return { dialog, body, status, render };
   }
 
