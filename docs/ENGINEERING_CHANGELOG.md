@@ -1778,3 +1778,5 @@ Production static Website deployment completed for Workspace dialog accessibilit
 ### Release download source visibility · 2026-12-14
 
 Desktop now refuses HTTPS download URLs containing embedded credentials and labels the external download button with the canonical IDN host. This helps users see which site the browser will open while preserving manual installation and SHA-256 verification; it does not claim publisher-signature verification. The full Release solution build completed with zero warnings and zero errors, and the Desktop Smoke suite passed, including the Release-flow regression. This is a Desktop-only source change; the live Website and API were not changed because no Website/API asset or contract needed modification. Production release remains gated on TPM, independent MFA-key recovery, Narrator acceptance, and owner acceptance.
+
+Desktop Releases channel labels now use Russian display names in the introductory card while retaining the Stable/Beta/Alpha values for API and persisted settings. The added localization guard passed in the full Desktop Smoke suite (exit 0).

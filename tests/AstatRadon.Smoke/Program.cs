@@ -1282,6 +1282,7 @@ Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison
       mainWindowSource.Contains("записано в журнал аудита", StringComparison.Ordinal) &&
       mainWindowSource.Contains("будут проверены подпись, токен, режим IP", StringComparison.Ordinal) &&
       mainWindowSource.Contains("последняя версия канала «{displayChannel}»:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Канал: {LocalizeReleaseChannel(selectedChannel)}", StringComparison.Ordinal) &&
       mainWindowSource.Contains("string.IsNullOrEmpty(uri.UserInfo)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Открыть источник загрузки · {releaseUri.IdnHost}", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Точное имя пользователя AstatRadon", StringComparison.Ordinal) &&
