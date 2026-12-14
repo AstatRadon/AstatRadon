@@ -16,7 +16,9 @@ assert.match(workspace, /navigator\.clipboard\.writeText\(result\)/, 'copy actio
 assert.match(workspace, /new Blob\(\[result\],\{type:'text\/plain;charset=utf-8'\}\)/, 'export should download the exact text result');
 assert.match(workspace, /astatInvestigationTools\.upsertNote\(\{title:/, 'save action should use the existing local investigation store');
 assert.match(workspace, /Результат длиннее 4 000 символов/, 'oversized results must not be silently truncated when saved');
-assert.match(workspace, /clearToolResultActions\(ui\);ui\.out\.textContent="Выполнение…"/, 'old-result actions should be disabled before every run');
+assert.match(workspace, /clearToolResultActions\(ui\)/, 'old-result actions should be disabled before every run');
+assert.match(workspace, /ui\.cancel\.onclick=\(\)=>/, 'tool runs should expose a cancellation action');
+assert.match(workspace, /ui\.progress\.hidden=false/, 'tool runs should expose progress while executing');
 assert.match(workspace, /enableToolResultActions\(ui,name,result\)/, 'actions should be enabled only after a successful result');
 assert.match(workspace, /button\.disabled=true/, 'result actions should begin disabled');
 

@@ -1370,3 +1370,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Built a fresh QA-only portable 0.5.0 Windows x64 archive at `artifacts/AstatRadon-0.5.0-validation-20261214r1-win-x64.zip` (149,586,829 bytes; SHA-256 `39F9255C29E6BB52F3AC2BC0F745DD7314EEE1431261C3C5BD3B4439BA871805`). Startup manifest and third-party notice checks passed; the package has no PDB files and includes the required startup manifest and licenses. It is not the public download.
 - GitHub Quality run #610 passed Release build, server security, Desktop Smoke, legal release guard, Website/Control Center regressions, and PostgreSQL community authorization integration. Live read-only preflight confirmed 17 nonlegal routes and health endpoints ready, with Website/API release metadata in sync. `/terms/` and `/privacy/` still return 404 because their local drafts are unapproved.
 - Public release gates remain open for owner-approved Terms/Privacy copy, TPM hardware validation, independent MFA key recovery, Narrator speech, broader acceptance, and final owner approval. No production Website/API state changed.
+
+## Workspace tool progress and cancellation · 2026-12-14
+
+- Added an explicit Cancel control and accessible progress indicator to long-running Workspace tools. Closing a tool dialog also cancels its active operation.
+- File inspection and EXIF reads now use cancellable FileReader operations and report per-file progress. Shared intelligence API calls receive a per-run cancellation signal and retain their 16-second timeout.
+- Kept the Website and API-served Workspace sources byte-for-byte synchronized. Updated regression expectations for the cancellable flow.
+- JavaScript syntax check, all 46 Website regression scripts, source parity assertions, and `git diff --check` passed. Production Website/API remain unchanged; this is a feature-branch development update.

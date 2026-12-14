@@ -92,9 +92,9 @@ assert.throws(() => helpers.validateLocalFileBatch(Array.from({ length: 3 }, () 
 const exifStart = workspace.indexOf('function inspectJpegExif(');
 const exifEnd = workspace.indexOf('function readExifTiff(', exifStart);
 const exifImplementation = workspace.slice(exifStart, exifEnd);
-assert.ok(exifStart >= 0 && exifEnd > exifStart && exifImplementation.indexOf('file.size>20*1024*1024') < exifImplementation.indexOf('file.arrayBuffer()'),
+assert.ok(exifStart >= 0 && exifEnd > exifStart && exifImplementation.indexOf('file.size>20*1024*1024') < exifImplementation.indexOf('readFileArrayBuffer(file,signal,onProgress)'),
   'EXIF size limit must be checked before allocating the file buffer');
-assert.match(execution, /validateLocalFileBatch\(files\).*f\.arrayBuffer\(\)/,
+assert.match(execution, /validateLocalFileBatch\(files\).*readFileArrayBuffer\(f,controller\.signal/,
   'Multi-file forensic checks must enforce aggregate bounds before reading file contents');
 assert.match(html, /workspace\.js\?v=[\w-]+/, 'Workspace script URL should be versioned for browser cache refresh');
 const dialogStart = workspace.indexOf('function toolDialog(');
@@ -113,6 +113,11 @@ assert.match(dialog, /Максимальный размер ввода:.*МиБ/
 assert.match(execution, /ui\.input\.maxLength>0&&v\.length>ui\.input\.maxLength/, 'Tool execution should recheck the input bound before parsing or hashing');
 assert.match(dialog, /out\.setAttribute\('role','status'\)/, 'Tool results should be a status region');
 assert.match(dialog, /out\.setAttribute\('aria-live','polite'\)/, 'Tool progress and results should be announced politely');
-assert.match(workspace, /ui\.run\.onclick=async\(\)=>\{clearToolResultActions\(ui\);ui\.out\.textContent="Выполнение…"/, 'Tool execution should announce its running state and clear stale result actions');
+assert.match(dialog, /const cancel=document.createElement\('button'\).*Отменить/s, 'Tool dialogs should provide an explicit cancel action');
+assert.match(dialog, /const progress=document.createElement\('progress'\).*aria-label','Ход выполнения'/s, 'Tool dialogs should expose accessible progress');
+assert.match(workspace, /ui\.cancel\.onclick=\(\)=>\{if\(ui\.controller\).*controller\.abort\(\)/, 'Running tools should be cancellable');
+assert.match(workspace, /const controller=ui\.controller=new AbortController\(\)/, 'Every tool run should own an abort controller');
+assert.match(workspace, /readFileArrayBuffer\(f,controller\.signal/, 'File reads should be cancellable and report progress');
+assert.match(workspace, /sharedIntel\([^;]*controller\.signal/, 'Shared API requests should receive the run cancellation signal');
 
 console.log(`PASS ${readyTools.length} canonical Ready entries, ${implementedTools.size} real actions, Website/API source parity`);

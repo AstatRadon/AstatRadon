@@ -33,7 +33,7 @@ for (const field of ['Что ввести','Пример','Что покажет
 }
 assert.match(source, /'Cookie Security':\{input:/, 'Previously hidden working tools need actionable guidance');
 assert.match(source, /\['Certificate Intelligence',[^\]]*'Ready'\]/, 'The backend-backed crt.sh lookup should be available without a fictitious API-key gate');
-assert.match(source, /async function runTool\(category,name\)\{recordToolRun\(category,name\);/, 'Launching an enabled tool should continue recording its local history');
+assert.match(source, /async function runTool\(category,name\)\{\s*recordToolRun\(category,name\);/, 'Launching an enabled tool should continue recording its local history');
 assert.match(source, /b\.disabled=effectiveStatus!=='Ready'/, 'Unavailable tools should remain disabled');
 assert.match(html, /workspace\.js\?v=[^"']+/, 'Workspace script should use a cache-busting version');
 assert.match(toolsJs, /new URLSearchParams\(location\.search\)\.get\('tool'\)/, 'The Tools page should select an allow-listed tool from the route');

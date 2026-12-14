@@ -8,15 +8,15 @@ const publicTools = fs.readFileSync(path.resolve(__dirname, '../../sites/astatra
 const map = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/intelligence/map.js'), 'utf8');
 const mapHtml = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/intelligence/index.html'), 'utf8');
 
-assert.ok(workspace.includes("if(name==='Domain Intelligence'){const domain=new URL('https://'+v).hostname;const data=await sharedIntel('/intel/rdap/domain','domain',domain)"),
+assert.ok(workspace.includes("if(name==='Domain Intelligence'){const domain=new URL('https://'+v).hostname;const data=await sharedIntel('/intel/rdap/domain','domain',domain,{},controller.signal)"),
   'domain lookup must use the shared RDAP API');
 assert.doesNotMatch(workspace, /https:\/\/rdap\.org\/domain\//,
   'browser must not send domain values directly in a third-party URL');
-assert.ok(workspace.includes("fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)"),
+assert.ok(workspace.includes("const request={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)"),
   'shared intelligence lookups must submit identifiers in JSON POST bodies');
 assert.ok(workspace.includes("response.status===405&&path==='/intel/certificates'"),
   'Workspace must fall back only when the legacy production API rejects certificate POST');
-assert.ok(workspace.includes("legacy.searchParams.set(name,String(item));response=await fetch(legacy,{method:'GET'"),
+assert.match(workspace, /legacy\.searchParams\.set\(name,String\(item\)\);\s*response=await fetch\(legacy,\{method:'GET'/,
   'Workspace certificate fallback must use same-origin GET query parameters');
 assert.match(api, /MapMethods\("\/intel\/rdap\/domain",\["GET","POST"\]/,
   'the shared API must expose a POST-compatible domain RDAP route');
@@ -42,7 +42,7 @@ for (const value of ['javascript:alert(1)', 'http://example.test/', '//example.t
 }
 assert.equal(urlContext.safeExternalHttpsUrl('https://rdap.example/registry'), 'https://rdap.example/registry');
 
-assert.ok(workspace.includes("name==='Certificate Intelligence'){const domain=new URL('https://'+v).hostname;const data=await sharedIntel('/intel/certificates','domain',domain)"),
+assert.ok(workspace.includes("name==='Certificate Intelligence'){const domain=new URL('https://'+v).hostname;const data=await sharedIntel('/intel/certificates','domain',domain,{},controller.signal)"),
   'certificate lookup must use the shared JSON POST API');
 assert.match(api, /MapMethods\("\/intel\/certificates",\["GET","POST"\]/,
   'certificate API must accept JSON POST');
