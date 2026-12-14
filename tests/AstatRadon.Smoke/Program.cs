@@ -990,6 +990,23 @@ Check(launcherGatewaySource.Contains("AcceptButton = page == loginPage ? loginSu
 Check(launcherGatewaySource.Contains("string email = loginPage.Visible ? loginEmail.Text :", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("registerPage.Visible ? registerEmail.Text : recoveryEmail.Text;", StringComparison.Ordinal),
     "Gateway resend-confirmation uses the email from the active form");
+Check(launcherGatewaySource.Contains("acceptTerms.AccessibleName = \"Согласие с условиями использования\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptPrivacy.AccessibleName = \"Согласие с политикой конфиденциальности\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptTerms.SetBounds(18, 324, 400, 26);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptPrivacy.SetBounds(18, 356, 400, 26);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.Text = \"Документы: Условия · Политика\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.AccessibleName = \"Документы регистрации: условия использования и политика конфиденциальности\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("const string termsLabel = \"Условия\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("const string privacyLabel = \"Политика\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.SetBounds(18, 386, 386, 22);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerSubmit = AddAction(registerPage, \"Создать аккаунт\", 18, 420, RegisterFromGateway);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("int height = registerPage.Visible ? 660", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("page == registerPage ? 474", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptTerms.TabIndex = 11;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptPrivacy.TabIndex = 12;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.TabIndex = 13;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerSubmit.TabIndex = 14;", StringComparison.Ordinal),
+    "Gateway registration visibly separates and keyboard-orders both legal consents before the document links and submit action");
 Check(launcherGatewaySource.Contains("input.AccessibleName = label;", StringComparison.Ordinal) &&
       launcherGatewaySource.Contains("input.AccessibleDescription = secret ?", StringComparison.Ordinal),
     "Gateway fields expose their labels and secure-input role to assistive technology");

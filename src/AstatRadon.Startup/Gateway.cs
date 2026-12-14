@@ -94,24 +94,29 @@ internal sealed partial class Startup
         AddField(registerPage, "Повторите пароль", registerConfirmation, 18, 254, true);
         AddPasswordVisibility(registerPage, registerConfirmationVisibility, registerConfirmation);
         acceptTerms.Text = "Я принимаю условия использования";
+        acceptTerms.AccessibleName = "Согласие с условиями использования";
         acceptTerms.ForeColor = Color.FromArgb(190, 190, 201);
         acceptTerms.BackColor = Color.Transparent;
         acceptTerms.SetBounds(18, 324, 400, 26);
+        acceptTerms.TabIndex = 11;
         registerPage.Controls.Add(acceptTerms);
         acceptPrivacy.Text = "Я принимаю политику конфиденциальности";
+        acceptPrivacy.AccessibleName = "Согласие с политикой конфиденциальности";
         acceptPrivacy.ForeColor = Color.FromArgb(190, 190, 201);
         acceptPrivacy.BackColor = Color.Transparent;
-        acceptPrivacy.SetBounds(18, 350, 400, 26);
+        acceptPrivacy.SetBounds(18, 356, 400, 26);
+        acceptPrivacy.TabIndex = 12;
         registerPage.Controls.Add(acceptPrivacy);
-        legalDocuments.Text = "Открыть Условия использования · Политику конфиденциальности";
+        legalDocuments.Text = "Документы: Условия · Политика";
         legalDocuments.AccessibleName = "Документы регистрации: условия использования и политика конфиденциальности";
         legalDocuments.LinkColor = Color.FromArgb(255, 120, 73);
         legalDocuments.ActiveLinkColor = Color.FromArgb(255, 150, 112);
         legalDocuments.VisitedLinkColor = Color.FromArgb(210, 115, 93);
         legalDocuments.LinkBehavior = LinkBehavior.HoverUnderline;
-        legalDocuments.SetBounds(18, 376, 386, 22);
-        const string termsLabel = "Условия использования";
-        const string privacyLabel = "Политику конфиденциальности";
+        legalDocuments.SetBounds(18, 386, 386, 22);
+        legalDocuments.TabIndex = 13;
+        const string termsLabel = "Условия";
+        const string privacyLabel = "Политика";
         int termsLinkStart = legalDocuments.Text.IndexOf(termsLabel, StringComparison.Ordinal);
         int privacyLinkStart = legalDocuments.Text.IndexOf(privacyLabel, StringComparison.Ordinal);
         legalDocuments.Links.Add(termsLinkStart, termsLabel.Length, "https://astatradon.online/terms/");
@@ -127,7 +132,8 @@ internal sealed partial class Startup
             catch (Exception ex) { SetGatewayMessage("Не удалось открыть документ: " + ex.Message, true); }
         };
         registerPage.Controls.Add(legalDocuments);
-        registerSubmit = AddAction(registerPage, "Создать аккаунт", 18, 402, RegisterFromGateway);
+        registerSubmit = AddAction(registerPage, "Создать аккаунт", 18, 420, RegisterFromGateway);
+        registerSubmit.TabIndex = 14;
 
         ConfigurePage(recoveryPage);
         AddField(recoveryPage, "Электронная почта", recoveryEmail, 18, 18);
@@ -268,7 +274,7 @@ internal sealed partial class Startup
     {
         if (gatewayPanel.IsDisposed) return;
         int width = Math.Min(460, Math.Max(360, ClientSize.Width - 40));
-        int height = registerPage.Visible ? 620 : loginPage.Visible ? 600 : 460;
+        int height = registerPage.Visible ? 660 : loginPage.Visible ? 600 : 460;
         int top = Math.Max(16, (ClientSize.Height - height) / 2 + 56);
         top = Math.Min(top, Math.Max(16, ClientSize.Height - height - 16));
         gatewayPanel.SetBounds((ClientSize.Width - width) / 2, top, width, height);
@@ -277,7 +283,7 @@ internal sealed partial class Startup
         tabRegister.SetBounds(26 + (width - 52) / 3, 48, (width - 52) / 3, 34);
         tabRecovery.SetBounds(34 + 2 * (width - 52) / 3, 48, (width - 52) / 3, 34);
         foreach (var page in new[] { loginPage, registerPage, recoveryPage })
-            page.SetBounds(18, 94, width - 36, page == registerPage ? 456 : page == loginPage ? 408 : 300);
+            page.SetBounds(18, 94, width - 36, page == registerPage ? 474 : page == loginPage ? 408 : 300);
         foreach (var textBox in new[] { loginEmail, loginPassword, loginTotp, registerName, registerEmail, registerPassword, registerConfirmation, recoveryEmail })
             textBox.Width = width - 74;
         foreach (var button in new[] { loginPage, registerPage, recoveryPage }.SelectMany(page => page.Controls.OfType<Button>()))

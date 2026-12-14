@@ -2893,3 +2893,10 @@ The read-only public-site preflight now continues through every route and aggreg
 - Rechecked the packaged Gateway window: its initial visible focus ring is on Email, Tab visibly moves to Password, and Shift+Tab returns to Email. No credentials were entered and no form was submitted. Windows UI Automation continues to report Email after Tab even while the Password ring is visibly active; Narrator speech remains unverified.
 - GitHub Actions Quality run `49280809456` for commit `b1423c16fd2576b82ac94829f9de037cad39b55d` passed both Windows release/regression checks and PostgreSQL community authorization integration.
 - This is a QA/documentation follow-up only; no application source, Website, production service, release catalog, account, or database changed.
+
+## Gateway registration consent layout · 2026-12-14
+
+- Gave each legal consent checkbox an explicit accessible name, separated the two controls visually, and assigned an explicit keyboard order before the document links and submit button. Shortened the visible document link captions to avoid truncation; full Terms and Privacy descriptions remain in the accessibility name, and the links still target the official HTTPS routes.
+- Initial visual QA used a package containing a previously built Startup launcher. Rebuilt Startup from current source with `scripts/Build-Startup.ps1 -VersionName registration-layout-final-20261214 -Inspect`, then packaged that exact launcher using `-LauncherVersion registration-layout-final-20261214`.
+- Fresh visual QA shows both unchecked consents and both one-line document links above the submit button. The API connection status is visible. No credentials were entered and registration was not submitted. UI Automation/input capture failed during the keyboard-order recheck, so runtime keyboard traversal remains open.
+- Desktop Smoke and `git diff --check` passed. The portable QA archive is `artifacts/AstatRadon-0.5.0-registration-layout-final-20261214-win-x64.zip` (SHA-256 `351AB88EB7C9FE4208C87C39D5111A4C2DBB312CC8B89C4542544A802BE07CE8`). This does not close paired release gates; no production Website/API/account/database changes were made.

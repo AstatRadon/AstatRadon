@@ -1188,3 +1188,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - Both standard sign-in and restricted-account retry now defer session persistence until profile loading succeeds. If the profile request or local profile setup fails after authentication, the Desktop clears the in-memory session, cached authenticated UI state, and protected session vault before reporting failure.
 - The Desktop Smoke suite passed after adding a regression assertion for this path. This is a local Desktop change only; no production Website/API, account, or release catalog was changed.
+
+## Gateway registration consent layout · 2026-12-14
+
+- Gave the Terms and Privacy checkboxes explicit accessible names, spacing, and Tab order; moved the document links and submit button below both consents. Shortened the visible link captions so they fit on one line while retaining the full document description for accessibility.
+- The first QA package used an older Startup launcher because the portable package script was given a previously built launcher folder. Built the current launcher with `scripts/Build-Startup.ps1 -VersionName registration-layout-final-20261214 -Inspect` and passed it explicitly into the fresh portable build.
+- Visual QA of the new package shows both separate consent boxes, one-line document links, and the submit button below them. The connected-platform status was visible. The form remained blank; neither consent was checked and no account was created. Keyboard traversal was not confirmed in this pass because Windows accessibility/input capture became unavailable.
+- `Build-Startup.ps1 -Inspect`, Desktop Smoke, and `git diff --check` passed. The isolated package is `artifacts/AstatRadon-0.5.0-registration-layout-final-20261214-win-x64.zip` (SHA-256 `351AB88EB7C9FE4208C87C39D5111A4C2DBB312CC8B89C4542544A802BE07CE8`). This is local QA output, not a signed/public release. No production service, account, Website, API, database, or release catalog was changed.
