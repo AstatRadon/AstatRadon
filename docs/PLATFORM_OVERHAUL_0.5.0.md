@@ -2834,3 +2834,8 @@ The read-only public-site preflight now continues through every route and aggreg
 - The portable launcher `--inspect` exited 0; all 164 Desktop Smoke checks passed. The archive's 543-row SHA-256 file manifest matched every bundled Desktop file; no PDB files were present, and the startup instructions and third-party notices are included.
 - This is a local Desktop-only candidate, not a paired release. Website candidate building remains correctly blocked while Terms and Privacy are unapproved drafts. No production service, release catalog, account, or database was changed.
 - GitHub Quality run #559 passed for source commit `18e86896ac2eb702d88e33639d0ba8d4c9e8f1fc`.
+
+## Secondary-display QA window isolation · 2026-12-14
+
+- Follow-up selected the isolated guest QA window `2098122`; one capture aligned its Settings accessibility tree and screenshot. A second same-titled window `722174` still produced swapped screen/tree content, confirming the multi-window capture ambiguity.
+- Tried to close only the guest QA window through its title-bar control. The window remained in the process inventory; keyboard close then failed because the UI helper could not identify the foreground process. The three isolated QA windows remain open, and no account or local records were changed. Do not treat this as full UI acceptance.
