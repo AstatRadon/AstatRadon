@@ -2700,3 +2700,9 @@ The release downloader now accepts only the official HTTPS website `/download/` 
 ### Public release preflight complete diagnostics · 2026-12-14
 
 The read-only public-site preflight now continues through every route and aggregates route, security-header, health, and API/Website release-manifest failures into one final report. PowerShell parsing passed. The live check returned HTTP 200 for the 13 primary pages and all three API/manifest endpoints; both health endpoints reported `ready`, and the 0.5.0 package catalog matched the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). It also surfaced both unresolved legal routes: `/terms/` and `/privacy/` return HTTP 404. No production data was changed. The release remains blocked until owner-approved legal documents are published and pass the shared approval gate.
+
+### Desktop guest-mode and local cryptography UI check · 2026-12-14
+
+- On the isolated QA Desktop build, verified the Profile page remains gated while signed out and displays no account data. The guest session stays local.
+- Ran the SHA-256 tool with the non-sensitive fixture `astatradon-qa`; the app returned `5A578F51EE015976EA6CD01AC7E8B10445EE322D2F60718D6EB5E66FB6A84B0B`, matching an independent SHA-256 calculation. No external service was called and no account or production state changed.
+- This is a narrow manual UI check, not full Desktop acceptance. Hardware TPM, independent MFA-key recovery, Narrator speech, remaining user flows, legal approval, and owner acceptance remain open.
