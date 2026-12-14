@@ -2909,5 +2909,11 @@ The read-only public-site preflight now continues through every route and aggreg
 ## Desktop QA artifact freshness · 2026-12-14
 
 - GitHub Actions Quality run `49295919145` passed both Windows release/regression and PostgreSQL community authorization jobs for commit `a2d71623f8bb8291dfc8d231eb255cee530f9e53`.
-- A guest-mode visual spot check was made against the already-open `artifacts/monitor-qa-20261214` executable (SHA-256 `B1F1E38D45589CE3C6DA846B658C1A2381AD116E84B89C631630AF6D19EC13B8`, file timestamp 2026-12-14 07:54 UTC). It showed the Settings sign-in gate, but that binary predates the current source checkout and is not valid evidence against the current guest Settings implementation. Current source Smoke guard and CI pass verify that local Settings remain available to guests; fresh packaged visual confirmation is still pending. No login, network tool, preference change, or account data mutation occurred.
+- A guest-mode visual spot check was made against the already-open `artifacts/monitor-qa-20261214` executable (SHA-256 `B1F1E38D45589CE3C6DA846B658C1A2381AD116E84B89C631630AF6D19EC13B8`, file timestamp 2026-12-14 07:54 UTC). It showed the Settings sign-in gate, but that binary predates the current source checkout and is not valid evidence against the current guest Settings implementation. Fresh packaged visual confirmation is recorded below. No login, network tool, preference change, or account data mutation occurred.
 - This Desktop-only verification note does not change Website assets. The paired production release remains gated; no main-site deployment was made.
+
+## Fresh guest Settings visual acceptance · 2026-12-14
+
+- Built current-source portable candidate `artifacts/AstatRadon-0.5.0-guest-settings-current-20261214-win-x64.zip` (149,585,638 bytes; SHA-256 `EF10ADE7E846FC4B64550B060F2FC28434CF5B02277FA550517B065B1384ACE8`; Desktop executable SHA-256 `5AF204DA21CAC12AE4CB18FCE9893B978E98305BB5D124FC530E1D4F3F85CE51`).
+- Opened that exact isolated package in guest mode and visually inspected Settings. Local accessibility, language, local-data, API-key, backup/import, update-channel, and About sections rendered; Security, trusted devices, sessions, and notifications each showed the expected sign-in gate. No credentials were entered, no settings were saved, and no account or server data was changed.
+- This closes the stale-package uncertainty for guest Settings only. It does not verify authenticated settings or close broader release gates. Desktop-only QA; no Website assets or production services changed.
