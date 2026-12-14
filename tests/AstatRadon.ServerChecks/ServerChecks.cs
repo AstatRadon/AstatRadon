@@ -50,6 +50,16 @@ internal static class ServerChecks
         Console.WriteLine("PASS Desktop and startup Gateway use the hardened account transport");
         var serverSource = Path.GetFullPath(Path.Combine(sourceRoot, "AstatRadon.Server"));
         var programSource = File.ReadAllText(Path.Combine(serverSource, "Program.cs"));
+        var migrationStart = programSource.IndexOf("if (args.Contains(\"--migrate\"))", StringComparison.Ordinal);
+        var migrationEnd = migrationStart < 0 ? -1 : programSource.IndexOf("if (configuredOwnerId is Guid ownerId)", migrationStart, StringComparison.Ordinal);
+        if (migrationStart < 0 || migrationEnd <= migrationStart)
+            throw new InvalidOperationException("Could not isolate the PostgreSQL migration block for the destructive-DDL guard.");
+        var migrationSource = programSource[migrationStart..migrationEnd];
+        if (System.Text.RegularExpressions.Regex.IsMatch(migrationSource,
+                @"\b(?:DROP\s+(?:TABLE|COLUMN|SCHEMA|DATABASE)|TRUNCATE(?:\s+TABLE)?)\b",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            throw new InvalidOperationException("The PostgreSQL migration block must not drop tables/columns/schemas/databases or truncate user data.");
+        Console.WriteLine("PASS PostgreSQL migrations reject destructive table/column/schema drops and truncation");
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
         using (var publicIntelHandler = PublicIntelHttpHandler.CreateHandler())
             if (publicIntelHandler.AllowAutoRedirect || publicIntelHandler.UseCookies)

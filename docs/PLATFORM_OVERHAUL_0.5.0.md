@@ -2809,3 +2809,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - Ran every `tests/Website/*.cjs` check from the current branch: all 45 scripts passed with exit code 0. Coverage includes ready-tool actions, legal publication gates, auth/session revocation, community access, support flows, localization, responsive layout, accessibility, CSP/proxy headers, and safe DOM handling.
 - The release-legal-route test passing means the guard correctly recognizes that unapproved draft legal pages must not be published; it does not mean the Terms/Privacy publication gate is satisfied.
 - This source-level sweep did not access the production site or exercise authenticated browser flows. No source, production Website/API, database, or user data changed during the sweep; broader end-to-end and release acceptance remain open.
+
+## PostgreSQL migration preservation audit · 2026-12-14
+
+- Reviewed the server's `--migrate` SQL block and its versioned XP/CTF changes. It adds tables/columns and replaces named constraints; it contains no table/column/schema/database drop or `TRUNCATE`. The CTF constraint replacement is guarded by a migration marker inside a transaction; the XP correction is also gated by its one-time marker. Legacy Analyst assignments are migrated into the separate professional-status field and audited before the administrative role becomes Member.
+- Added a ServerChecks guard that fails if the migration block introduces `DROP TABLE/COLUMN/SCHEMA/DATABASE` or `TRUNCATE`. `dotnet run --project tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj -c Release --no-restore` passed all 64 checks (exit code 0), including the new guard; `git diff --check` passed.
+- This is a source review and automated invariant, not a new production migration run or data-restore demonstration. No database or user data was changed; the broader security audit and release gates remain open.
