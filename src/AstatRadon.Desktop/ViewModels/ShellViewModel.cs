@@ -1920,7 +1920,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		}, "Вход выполнен.");
 	}
 
-	public Task RegisterAsync(string password, string confirmation, bool accepted)
+	public Task RegisterAsync(string password, string confirmation, bool acceptedTerms, bool acceptedPrivacy)
 	{
 		return Guard(async () =>
 		{
@@ -1931,11 +1931,16 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			{
 				throw new ArgumentException("Пароли не совпадают.");
 			}
-			if (!accepted)
+			if (!acceptedTerms)
 			{
 				throw new ArgumentException("Необходимо принять условия использования.");
 			}
-			await account.RegisterAsync(new RegisterRequest(UserName, Email, password, accepted));
+			if (!acceptedPrivacy)
+			{
+				throw new ArgumentException("Необходимо принять политику конфиденциальности.");
+			}
+			await account.RegisterAsync(new RegisterRequest(UserName, Email, password, true, true,
+				LegalDocumentVersions.Terms, LegalDocumentVersions.Privacy));
 		}, "Если регистрация доступна, письмо отправлено. Подтвердите почту перед входом.");
 	}
 	private Task ForgotAsync()

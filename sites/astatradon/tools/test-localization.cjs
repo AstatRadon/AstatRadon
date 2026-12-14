@@ -96,6 +96,7 @@ assert.equal(dynamicRank.nodeValue, 'Новобранец', 'server-provided ran
 
 function htmlFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    if (directory === path.join(root, 'src') && entry.isDirectory() && ['terms', 'privacy'].includes(entry.name)) return [];
     const target = path.join(directory, entry.name);
     return entry.isDirectory() ? htmlFiles(target) : entry.name === 'index.html' ? [target] : [];
   });

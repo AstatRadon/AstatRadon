@@ -749,6 +749,12 @@ var passwordChangedHandler = mainWindowSource.IndexOf("password.PasswordChanged 
 Check(initialPasswordHint >= 0 && initialPasswordHint < passwordChangedHandler &&
       mainWindowSource.Contains("passwordStrength.Visibility = register ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
     "Registration shows its initial local password-strength guidance before password entry");
+Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("https://astatradon.online/terms/", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("https://astatradon.online/privacy/", StringComparison.Ordinal),
+    "Desktop registration presents separate accessible legal consents and opens the official document URLs");
 var communityClientSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
 var communityEndpointsSource = await File.ReadAllTextAsync(Path.Combine(

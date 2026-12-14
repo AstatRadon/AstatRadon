@@ -40,6 +40,8 @@ internal sealed partial class Startup
     private readonly Button registerConfirmationVisibility = new();
     private readonly Label registerPasswordStrength = new();
     private readonly CheckBox acceptTerms = new();
+    private readonly CheckBox acceptPrivacy = new();
+    private readonly LinkLabel legalDocuments = new();
     private readonly List<ConstellationNode> constellation = new();
     private bool gatewayVisible;
 
@@ -96,7 +98,36 @@ internal sealed partial class Startup
         acceptTerms.BackColor = Color.Transparent;
         acceptTerms.SetBounds(18, 324, 400, 26);
         registerPage.Controls.Add(acceptTerms);
-        registerSubmit = AddAction(registerPage, "Создать аккаунт", 18, 366, RegisterFromGateway);
+        acceptPrivacy.Text = "Я принимаю политику конфиденциальности";
+        acceptPrivacy.ForeColor = Color.FromArgb(190, 190, 201);
+        acceptPrivacy.BackColor = Color.Transparent;
+        acceptPrivacy.SetBounds(18, 350, 400, 26);
+        registerPage.Controls.Add(acceptPrivacy);
+        legalDocuments.Text = "Открыть Условия использования · Политику конфиденциальности";
+        legalDocuments.AccessibleName = "Документы регистрации: условия использования и политика конфиденциальности";
+        legalDocuments.LinkColor = Color.FromArgb(255, 120, 73);
+        legalDocuments.ActiveLinkColor = Color.FromArgb(255, 150, 112);
+        legalDocuments.VisitedLinkColor = Color.FromArgb(210, 115, 93);
+        legalDocuments.LinkBehavior = LinkBehavior.HoverUnderline;
+        legalDocuments.SetBounds(18, 376, 386, 22);
+        const string termsLabel = "Условия использования";
+        const string privacyLabel = "Политику конфиденциальности";
+        int termsLinkStart = legalDocuments.Text.IndexOf(termsLabel, StringComparison.Ordinal);
+        int privacyLinkStart = legalDocuments.Text.IndexOf(privacyLabel, StringComparison.Ordinal);
+        legalDocuments.Links.Add(termsLinkStart, termsLabel.Length, "https://astatradon.online/terms/");
+        legalDocuments.Links.Add(privacyLinkStart, privacyLabel.Length, "https://astatradon.online/privacy/");
+        legalDocuments.LinkClicked += (_, e) =>
+        {
+            if (e.Link?.LinkData is not string destination ||
+                !Uri.TryCreate(destination, UriKind.Absolute, out var uri) ||
+                !uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+                !uri.IdnHost.Equals("astatradon.online", StringComparison.OrdinalIgnoreCase))
+                return;
+            try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
+            catch (Exception ex) { SetGatewayMessage("Не удалось открыть документ: " + ex.Message, true); }
+        };
+        registerPage.Controls.Add(legalDocuments);
+        registerSubmit = AddAction(registerPage, "Создать аккаунт", 18, 402, RegisterFromGateway);
 
         ConfigurePage(recoveryPage);
         AddField(recoveryPage, "Электронная почта", recoveryEmail, 18, 18);
@@ -237,7 +268,7 @@ internal sealed partial class Startup
     {
         if (gatewayPanel.IsDisposed) return;
         int width = Math.Min(460, Math.Max(360, ClientSize.Width - 40));
-        int height = registerPage.Visible ? 600 : loginPage.Visible ? 600 : 460;
+        int height = registerPage.Visible ? 620 : loginPage.Visible ? 600 : 460;
         int top = Math.Max(16, (ClientSize.Height - height) / 2 + 56);
         top = Math.Min(top, Math.Max(16, ClientSize.Height - height - 16));
         gatewayPanel.SetBounds((ClientSize.Width - width) / 2, top, width, height);
@@ -246,12 +277,14 @@ internal sealed partial class Startup
         tabRegister.SetBounds(26 + (width - 52) / 3, 48, (width - 52) / 3, 34);
         tabRecovery.SetBounds(34 + 2 * (width - 52) / 3, 48, (width - 52) / 3, 34);
         foreach (var page in new[] { loginPage, registerPage, recoveryPage })
-            page.SetBounds(18, 94, width - 36, page == registerPage ? 438 : page == loginPage ? 408 : 300);
+            page.SetBounds(18, 94, width - 36, page == registerPage ? 456 : page == loginPage ? 408 : 300);
         foreach (var textBox in new[] { loginEmail, loginPassword, loginTotp, registerName, registerEmail, registerPassword, registerConfirmation, recoveryEmail })
             textBox.Width = width - 74;
         foreach (var button in new[] { loginPage, registerPage, recoveryPage }.SelectMany(page => page.Controls.OfType<Button>()))
             button.Width = width - 74;
         acceptTerms.Width = width - 74;
+        acceptPrivacy.Width = width - 74;
+        legalDocuments.Width = width - 74;
         foreach (var (input, button) in new[]
         {
             (loginPassword, loginPasswordVisibility),
@@ -413,6 +446,7 @@ internal sealed partial class Startup
         string password = registerPassword.Text;
         string confirmation = registerConfirmation.Text;
         bool termsAccepted = acceptTerms.Checked;
+        bool privacyAccepted = acceptPrivacy.Checked;
         SetGatewayMessage("Отправляю письмо для подтверждения…", false);
         try
         {
@@ -422,8 +456,10 @@ internal sealed partial class Startup
                 if (!string.Equals(password, confirmation, StringComparison.Ordinal))
                     throw new ArgumentException("Пароли не совпадают.");
                 if (!termsAccepted) throw new ArgumentException("Для регистрации нужно принять условия использования.");
+                if (!privacyAccepted) throw new ArgumentException("Для регистрации нужно принять политику конфиденциальности.");
                 AccountClient account = await CreateAccountClientAsync();
-                await account.RegisterAsync(new RegisterRequest(userName, email, password, true));
+                await account.RegisterAsync(new RegisterRequest(userName, email, password, true, true,
+                    LegalDocumentVersions.Terms, LegalDocumentVersions.Privacy));
             });
             loginEmail.Text = email;
             registerPassword.Clear();

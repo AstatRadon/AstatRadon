@@ -50,15 +50,17 @@ public sealed partial class GatewayViewModel : ObservableObject
         Status = "Вход выполнен.";
     }, ct);
 
-    public Task RegisterAsync(string password, string confirmation, bool acceptedTerms, CancellationToken ct = default) => RunAsync(async () =>
+    public Task RegisterAsync(string password, string confirmation, bool acceptedTerms, bool acceptedPrivacy, CancellationToken ct = default) => RunAsync(async () =>
     {
         AccountValidation.ValidateUserName(UserName.Trim());
         AccountValidation.ValidateEmail(Email);
         AccountValidation.ValidateNewPassword(password);
         if (!string.Equals(password, confirmation, StringComparison.Ordinal)) throw new ArgumentException("Пароли не совпадают.");
         if (!acceptedTerms) throw new ArgumentException("Для регистрации необходимо принять условия использования.");
+        if (!acceptedPrivacy) throw new ArgumentException("Для регистрации необходимо принять политику конфиденциальности.");
 
-        await account.RegisterAsync(new RegisterRequest(UserName.Trim(), Email.Trim(), password, true), ct);
+        await account.RegisterAsync(new RegisterRequest(UserName.Trim(), Email.Trim(), password, true, true,
+            LegalDocumentVersions.Terms, LegalDocumentVersions.Privacy), ct);
         Status = "Письмо отправлено. Подтвердите адрес по ссылке из письма, затем войдите.";
     }, ct);
 

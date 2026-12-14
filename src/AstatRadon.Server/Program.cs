@@ -129,6 +129,11 @@ if (args.Contains("--migrate"))
             password_hash text NOT NULL, confirmed boolean NOT NULL DEFAULT false,
             confirmation bytea, valid_until timestamptz, sent_at timestamptz,
             created_at timestamptz NOT NULL DEFAULT now());
+        ALTER TABLE astatradon.accounts
+            ADD COLUMN IF NOT EXISTS terms_accepted_at timestamptz,
+            ADD COLUMN IF NOT EXISTS terms_version text,
+            ADD COLUMN IF NOT EXISTS privacy_accepted_at timestamptz,
+            ADD COLUMN IF NOT EXISTS privacy_version text;
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS code_hash bytea, ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
         ALTER TABLE astatradon.accounts ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'Member'
             CHECK (role IN ('Owner','Admin','Moderator','Analyst','Member','Guest'));
@@ -1232,7 +1237,9 @@ app.MapGet("/status/health/history", async (int? days, CancellationToken ct) =>
 });
 app.MapPost("/auth/register", async (RegisterRequest r, CancellationToken ct) =>
 {
-    if (!r.AcceptedTerms || r.Email is null || r.UserName is null || r.Password is null) return Results.BadRequest();
+    if (!r.AcceptedTerms || !r.AcceptedPrivacy || r.TermsVersion != LegalDocumentVersions.Terms ||
+        r.PrivacyVersion != LegalDocumentVersions.Privacy || r.Email is null || r.UserName is null || r.Password is null)
+        return Results.BadRequest();
     try { AccountValidation.ValidateEmail(r.Email); AccountValidation.ValidateUserName(r.UserName); AccountValidation.ValidateNewPassword(r.Password); }
     catch (ArgumentException) {return Results.BadRequest();}
     if (db is null) return Results.StatusCode(503);
@@ -1242,10 +1249,12 @@ app.MapPost("/auth/register", async (RegisterRequest r, CancellationToken ct) =>
     await using var conn = await db.OpenConnectionAsync(ct);
     await using var tx = await conn.BeginTransactionAsync(ct);
     await using var insert = new NpgsqlCommand("""
-        INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmation,code_hash,valid_until,sent_at)
-        VALUES ($1,$2,$3,$4,$5,$6,now()+interval '10 minutes',now()) ON CONFLICT DO NOTHING
+        INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmation,code_hash,valid_until,sent_at,
+            terms_accepted_at,terms_version,privacy_accepted_at,privacy_version)
+        VALUES ($1,$2,$3,$4,$5,$6,now()+interval '10 minutes',now(),now(),$7,now(),$8) ON CONFLICT DO NOTHING
         """,conn,tx);
-    Add(insert,id,r.UserName,r.Email.Trim(),hasher.HashPassword(r.Email,r.Password),Digest(token),Digest(token+code));
+    Add(insert,id,r.UserName,r.Email.Trim(),hasher.HashPassword(r.Email,r.Password),Digest(token),Digest(token+code),
+        LegalDocumentVersions.Terms, LegalDocumentVersions.Privacy);
     if (await insert.ExecuteNonQueryAsync(ct) == 0) return Results.Accepted();
     if (!await SendConfirmation(r.Email.Trim(),token,code,ct)) return Results.Accepted();
     await tx.CommitAsync(ct);

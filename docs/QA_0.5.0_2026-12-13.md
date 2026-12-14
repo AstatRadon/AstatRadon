@@ -286,3 +286,10 @@ Built from source commit `58e7c225ea2c010d384aae2e71a3c1eb057ec173`. GitHub Qual
 - Reopened the exact portable Desktop candidate and confirmed ASTAT Gateway rendered. Keyboard Tab moved focus through the mode controls and into the sign-in fields; the accessibility snapshot correctly exposed the Russian field names and reported the email field focused. Immediately after subsequent Tab input, the CUA accessibility query intermittently returned unavailable, so this run does not conclusively verify focus reporting or spoken Narrator output. The app closed normally; no credentials were entered.
 - Reviewed `AchievementProgression.BuildCatalog`: achievement definitions are generated from server-verified progression metrics, and the catalog rejects fewer than 60 entries or duplicate codes. Server checks inspect catalog completeness and Russian titles; CI #509 passed them.
 - Hardware TPM validation, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance remain open.
+
+## Dual legal-consent registration draft · 2026-12-14
+
+- Desktop and Startup registration now present separate Terms and Privacy consent controls. The API requires both current document versions and records each version and server acceptance time on the account; existing rows remain nullable and are not backfilled with invented consent.
+- Added version-matched Russian Terms and Privacy draft pages. Both state prominently that they are unapproved and non-operative, and identify owner decisions still needed before publication.
+- Release build passed with zero warnings/errors; ServerChecks passed consent rejection and persistence-contract checks; Desktop Smoke passed the new accessible-consent/link check; Website and Control Center regression scripts passed.
+- These legal drafts are not published to the live website. The existing production Website/API/catalog remain unchanged pending owner review and legal approval; the broader 0.5.0 acceptance gates remain open.

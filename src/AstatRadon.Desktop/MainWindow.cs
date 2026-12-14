@@ -1538,7 +1538,14 @@ public sealed class MainWindow : Window
         var confirm = new PasswordBox { PlaceholderText = "Повторите пароль" };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(confirm, "Повторите пароль");
         body.Children.Add(confirm);
-        var terms = new CheckBox { Content = "Принимаю условия использования и политику конфиденциальности", Foreground = Brush(UiTokens.TextBody) }; body.Children.Add(terms);
+        var terms = new CheckBox { Content = "Принимаю условия использования", Foreground = Brush(UiTokens.TextBody) };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(terms, "Согласие с условиями использования");
+        body.Children.Add(terms);
+        var privacy = new CheckBox { Content = "Принимаю политику конфиденциальности", Foreground = Brush(UiTokens.TextBody) };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(privacy, "Согласие с политикой конфиденциальности");
+        body.Children.Add(privacy);
+        body.Children.Add(Button("Открыть условия использования", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri("https://astatradon.online/terms/"))));
+        body.Children.Add(Button("Открыть политику конфиденциальности", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri("https://astatradon.online/privacy/"))));
         var action = Button("Войти", async () =>
         {
             App.RecordDiagnosticStage("auth:desktop-submit");
@@ -1547,7 +1554,7 @@ public sealed class MainWindow : Window
             {
                 account.Configure(vm.ApiUrl);
                 var enteredPassword = showPassword.IsChecked == true ? visiblePassword.Text : password.Password;
-                if (modes.SelectedIndex == 1) await vm.RegisterAsync(enteredPassword, confirm.Password, terms.IsChecked == true);
+                if (modes.SelectedIndex == 1) await vm.RegisterAsync(enteredPassword, confirm.Password, terms.IsChecked == true, privacy.IsChecked == true);
                 else if (modes.SelectedIndex == 2) await vm.ForgotCommand.ExecuteAsync(null);
                 else await vm.LoginAsync(enteredPassword);
                 App.RecordDiagnosticStage(vm.HasProfileAccount ? "auth:desktop-success" : "auth:desktop-rejected");
@@ -1586,11 +1593,16 @@ public sealed class MainWindow : Window
             passwordStrength.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
             confirm.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
             terms.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
+            privacy.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var legalButton in body.Children.OfType<Button>().Where(button => button.Content?.ToString()?.StartsWith("Открыть ", StringComparison.Ordinal) == true))
+                legalButton.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
             var actionText = reset ? "Отправить письмо" : register ? "Зарегистрироваться" : "Войти";
             action.Content = actionText;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(action, actionText);
         };
-        username.Visibility = Visibility.Collapsed; confirm.Visibility = Visibility.Collapsed; terms.Visibility = Visibility.Collapsed;
+        username.Visibility = Visibility.Collapsed; confirm.Visibility = Visibility.Collapsed; terms.Visibility = Visibility.Collapsed; privacy.Visibility = Visibility.Collapsed;
+        foreach (var legalButton in body.Children.OfType<Button>().Where(button => button.Content?.ToString()?.StartsWith("Открыть ", StringComparison.Ordinal) == true))
+            legalButton.Visibility = Visibility.Collapsed;
     }
 
     private void CreateConstellation(Canvas canvas)

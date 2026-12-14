@@ -215,6 +215,15 @@ internal static class ServerChecks
         var registerEnd = programSource.IndexOf("app.MapGet(\"/confirm\"", registerStart, StringComparison.Ordinal);
         if (registerEnd <= registerStart) throw new InvalidOperationException("Registration route boundary was not found.");
         var registerSource = programSource[registerStart..registerEnd];
+        foreach (var requiredConsent in new[]
+        {
+            "!r.AcceptedTerms", "!r.AcceptedPrivacy", "r.TermsVersion != LegalDocumentVersions.Terms",
+            "r.PrivacyVersion != LegalDocumentVersions.Privacy", "terms_accepted_at", "terms_version",
+            "privacy_accepted_at", "privacy_version"
+        })
+            if (!registerSource.Contains(requiredConsent, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Registration must validate and persist legal consent: {requiredConsent}");
+        Console.WriteLine("PASS registration requires both current legal document versions and persists consent timestamps and versions");
         var registrationMailFailure = registerSource.IndexOf("if (!await SendConfirmation(r.Email.Trim(),token,code,ct))", StringComparison.Ordinal);
         var genericRegistrationMailResponse = registrationMailFailure < 0 ? -1 : registerSource.IndexOf("return Results.Accepted()", registrationMailFailure, StringComparison.Ordinal);
         if (registrationMailFailure < 0 || genericRegistrationMailResponse < registrationMailFailure)
@@ -901,8 +910,10 @@ internal static class ServerChecks
 
         var client = new AccountClient(http);
         client.Configure(http.BaseAddress!.AbsoluteUri);
-        var registration = new RegisterRequest("check_user", "check@example.test", "Example-Only-92!", true);
+        var registration = new RegisterRequest("check_user", "check@example.test", "Example-Only-92!", true, true,
+            LegalDocumentVersions.Terms, LegalDocumentVersions.Privacy);
         await Expect(HttpStatusCode.BadRequest, () => client.RegisterAsync(registration with { AcceptedTerms = false }));
+        await Expect(HttpStatusCode.BadRequest, () => client.RegisterAsync(registration with { AcceptedPrivacy = false }));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.RegisterAsync(registration));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.LoginAsync(new LoginRequest(registration.Email, registration.Password)));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.RequestResetAsync(registration.Email));
