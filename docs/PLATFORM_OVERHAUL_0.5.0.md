@@ -3087,3 +3087,8 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - On the isolated Guest QA app at 1904×1032 on the secondary display, Tab moved visible focus to a navigation item and Enter opened Investigations. UI Automation exposed section headings, the local-storage notice, search, and investigation actions. The app was returned to Settings; no records or account data changed.
 - This closes only the tested keyboard route; Narrator speech, broader keyboard coverage, and DPI/resize acceptance remain open.
 
+## Desktop Arsenal local execution spot check · 2026-12-14
+
+- On the isolated Guest QA app at 1904×1032, the «Анализ текста» card accepted the fixture `alpha beta alpha` and returned 16 code points, 3 words, and word frequencies `alpha: 2`, `beta: 1`. The card and result were exposed through UI Automation; its availability and description identify local processing.
+- The QA window was returned to Settings. The fixture was not saved or sent over the network, history was off, and no account, case, or other user data changed. This verifies one local Arsenal path only; the wider tool and role audit remains open.
+
