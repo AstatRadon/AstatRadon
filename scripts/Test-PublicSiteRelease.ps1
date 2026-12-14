@@ -13,7 +13,7 @@ $origin = $BaseUri.GetLeftPart([UriPartial]::Authority).TrimEnd('/')
 $routes = @(
     '/', '/tools/', '/intelligence/', '/forum/', '/academy/', '/profile/',
     '/achievements/', '/workspace/', '/roadmap/', '/releases/', '/status/',
-    '/support/', '/control/', '/health', '/api/health', '/api/releases',
+    '/support/', '/control/', '/terms/', '/privacy/', '/health', '/api/health', '/api/releases',
     '/download/release.json'
 )
 
@@ -24,7 +24,7 @@ foreach ($route in $routes) {
     }
     Write-Output "PASS HTTP 200 $route"
 
-    if ($route -in @('/', '/control/', '/health', '/api/health')) {
+    if ($route -in @('/', '/control/', '/terms/', '/privacy/', '/health', '/api/health')) {
         if ([string]::IsNullOrWhiteSpace([string]$response.Headers['Strict-Transport-Security'])) {
             throw "Public route $route is missing Strict-Transport-Security."
         }

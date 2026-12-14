@@ -298,5 +298,6 @@ Built from source commit `58e7c225ea2c010d384aae2e71a3c1eb057ec173`. GitHub Qual
 
 ## Live Website/API preflight · 2026-12-14
 
-- Fresh read-only `scripts/Test-PublicSiteRelease.ps1` passed all 19 configured Website/API routes, both health checks (`ready`), and live API/Website release catalog parity: 149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
-- The preflight changed no account, release data, Website content, API service, or database. No Website publication was needed because no public source changed.
+- The existing read-only preflight passed its 17 configured URL checks (the older “19” count included the two additional `ready` status lines) and verified live API/Website release-catalog parity: 149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- A separate read-only probe found both `/terms/` and `/privacy/` return HTTP 404. These routes are linked by the new Desktop registration candidate, while the corresponding source pages are explicitly unapproved legal drafts. No draft was published.
+- Strengthened the preflight to require both legal routes and their security headers; it now fails closed at `/terms/` HTTP 404. `tests/Website/test-public-release-legal-route-gate.cjs` and `git diff --check` pass. Completing this release gate requires owner-approved legal text and publication of the paired pages; no account, release data, Website content, API service, or database changed in this pass.
