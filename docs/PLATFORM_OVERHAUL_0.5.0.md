@@ -2614,3 +2614,7 @@ Desktop Releases channel labels now use Russian display names in the introductor
 ### Intelligence IOC destination disclosure · 2026-12-14
 
 IOC reference links use the shared HTTPS validator and display the destination hostname. The static Website deployment passed all 48 regressions and the 20-route health/security/release-catalog preflight. Backup, rollback, and hashes are recorded in docs/SITE_DEPLOYMENT.md. This does not close the paired 0.5.0 release gates.
+
+### Forum Markdown link validation · 2026-12-14
+
+Forum links are bounded, credential-free HTTPS URLs; rejected links remain inert, and accepted links display their canonical hostname. All 49 Website/Control Center regressions and the 20-route live preflight passed. Backup and rollback details are in docs/SITE_DEPLOYMENT.md. This does not close the paired 0.5.0 release gates.
