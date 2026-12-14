@@ -216,7 +216,7 @@ try {
     $mfaSecret = [string](($mfaEnroll.Content | ConvertFrom-Json).secret)
     if ($mfaSecret.Length -ne 32) { throw 'MFA enrollment returned a secret with an unexpected length.' }
     $currentMfaStep = Get-TestTotpStep
-    $validSteps = @($currentMfaStep - 1, $currentMfaStep, $currentMfaStep + 1)
+    $validSteps = @(($currentMfaStep - 1), $currentMfaStep, ($currentMfaStep + 1))
     $validCodes = @($validSteps | ForEach-Object { Get-TestTotpCode $mfaSecret $_ })
     $invalidCode = 0
     while ($validCodes -contains ('{0:D6}' -f $invalidCode)) { $invalidCode++ }
