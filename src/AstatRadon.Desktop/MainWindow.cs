@@ -122,7 +122,7 @@ public sealed class MainWindow : Window
         ("NavigationGroup.Workspace", ["Workspace", "Arsenal", "Investigations", "Intelligence Map"]),
         ("NavigationGroup.Community", ["Nexus", "Forum", "Dispatch"]),
         ("NavigationGroup.Development", ["Academy", "Achievements", "Leaderboard"]),
-        ("NavigationGroup.Account", ["Identity", "Plans", "Support"]),
+        ("NavigationGroup.Account", ["Identity", "Security", "Plans", "Support"]),
         ("NavigationGroup.System", ["Releases", "GitHub", "Roadmap", "System Status", "Settings"]),
         ("NavigationGroup.Admin", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Moderation", "Audit Logs", "Platform Admin"])
     ];
@@ -316,7 +316,7 @@ public sealed class MainWindow : Window
         var myProfileItem = new MenuFlyoutItem { Text = "Мой профиль" };
         myProfileItem.Click += (_, _) => { requestedProfile = vm.UserName; page = "Identity"; RenderPage(); };
         var securityItem = new MenuFlyoutItem { Text = "Безопасность аккаунта" };
-        securityItem.Click += (_, _) => { page = "Настройки"; RenderPage(); };
+        securityItem.Click += (_, _) => { page = "Security"; RenderPage(); };
         var loginHistoryItem = new MenuFlyoutItem { Text = "История входов" };
         loginHistoryItem.Click += (_, _) => _ = Run(ShowLoginHistoryAsync);
         var signOutItem = new MenuFlyoutItem { Text = "Выйти из аккаунта" };
@@ -495,6 +495,7 @@ public sealed class MainWindow : Window
             case "Forum": if (RequireAccount()) _ = Run(BuildForumAsync); break;
             case "Dispatch": if (RequireAccount()) _ = Run(BuildDispatchAsync); break;
             case "Identity": if (RequireAccount()) _ = Run(() => BuildIdentityAsync(currentGeneration)); break;
+            case "Security": if (RequireAccount()) _ = Run(BuildSecurityAsync); break;
             case "Arsenal": _ = Run(BuildArsenalPageAsync); break;
             case "Настройки": if (RequireAccount()) _ = Run(BuildSettingsAsync); break;
             case "Модерация": if (RequireAccount()) _ = Run(BuildModerationAsync); break;
@@ -4042,6 +4043,15 @@ try {
         return $"Имя: {name}\nОпределённый тип: {detected}\nРасширение: {Path.GetExtension(name)}\nПервые байты: {signature}\nSHA-256: {hash}\nТип определён по содержимому; расширению файла не доверяем.";
     }
 
+    private async Task BuildSecurityAsync()
+    {
+        Card("Безопасность аккаунта", "Управляйте доверенными устройствами и активными сессиями. История входов и действия безопасности загружаются с сервера.");
+        await AddLoginHistorySettingsAsync();
+        await AddDeviceTrustSettingsAsync();
+        await AddSessionSettingsAsync();
+        await AddSecurityNotificationSettingsAsync();
+    }
+
     private async Task BuildSettingsAsync()
     {
         var categories = new[] { "Все категории", "Общие", "Внешний вид", "Производительность", "Язык", "Аккаунт", "Безопасность", "Доверенные устройства", "Активные сессии", "Уведомления", "Конфиденциальность", "Сеть", "API-ключи", "Локальное хранилище", "Резервное копирование", "Обновления", "О программе" };
@@ -4309,7 +4319,7 @@ try {
                 body.Children.Add(Button("Отметить уведомления прочитанными", async () =>
                 {
                     foreach (var item in history.Items.Where(x => x.ReadAt is null)) await account.MarkLoginHistoryReadAsync(item.Id);
-                    await RefreshLoginNotificationsAsync(); page = "Настройки"; RenderPage();
+                    await RefreshLoginNotificationsAsync(); RenderPage();
                 }));
             await RefreshLoginNotificationsAsync();
         }
@@ -4333,7 +4343,7 @@ try {
                     {
                         await account.RevokeSessionAsync(session);
                         status.Text = "Сессия отозвана на сервере.";
-                        page = "Настройки"; RenderPage();
+                        RenderPage();
                     }
                     catch (Exception ex) { status.Text = "Не удалось отозвать сессию: " + Explain(ex); }
                 }));
@@ -4402,7 +4412,7 @@ try {
                 await account.EnrollTrustedDeviceAsync(deviceTrustVault,reauthentication.Value.Password,reauthentication.Value.TotpCode,strict.IsChecked==true);
                 await local.SetSettingAsync("deviceTrustEnabled","true");state.Text="Автоматический вход включён для этого устройства";state.Foreground=Brush(UiTokens.Success);
                 status.Text="Устройство зарегистрировано. При следующем запуске будут проверены подпись, токен, режим IP и псевдоним SID.";
-                page="Настройки";RenderPage();
+                RenderPage();
             }
             catch(Exception ex){status.Text="Доверенное устройство не включено: "+Explain(ex);}
         }));
@@ -4416,14 +4426,14 @@ try {
                 if(!item.Revoked)body.Children.Add(Button("Отозвать устройство",async()=>
                 {
                     var password=await PromptPasswordAsync("Введите пароль для отзыва доверия");if(password is null)return;
-                    try{await account.RevokeTrustedDeviceAsync(item.DeviceId,password);if((await deviceTrustVault.LoadAsync())?.DeviceId==item.DeviceId){deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync("deviceTrustEnabled","false");}page="Настройки";RenderPage();status.Text="Доверие устройства отозвано.";}
+                    try{await account.RevokeTrustedDeviceAsync(item.DeviceId,password);if((await deviceTrustVault.LoadAsync())?.DeviceId==item.DeviceId){deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync("deviceTrustEnabled","false");}RenderPage();status.Text="Доверие устройства отозвано.";}
                     catch(Exception ex){status.Text="Отзыв не выполнен: "+Explain(ex);}
                 }));
             }
             if(devices.Any(x=>!x.Revoked))body.Children.Add(Button("Отозвать все доверенные устройства",async()=>
             {
                 var password=await PromptPasswordAsync("Введите пароль, чтобы отозвать доверие всех устройств");if(password is null)return;
-                try{await account.RevokeAllTrustedDevicesAsync(password);deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync("deviceTrustEnabled","false");page="Настройки";RenderPage();status.Text="Доверие всех устройств отозвано.";}
+                try{await account.RevokeAllTrustedDevicesAsync(password);deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync("deviceTrustEnabled","false");RenderPage();status.Text="Доверие всех устройств отозвано.";}
                 catch(Exception ex){status.Text="Массовый отзыв не выполнен: "+Explain(ex);}
             }));
         }
@@ -5353,7 +5363,7 @@ try {
     private static string NavigationGlyph(string item) => item switch
     {
         "Workspace" => "⌂", "Arsenal" => "⌘", "Investigations" => "◎", "Intelligence Map" => "◇",
-        "Nexus" => "◉", "Forum" => "▤", "Dispatch" => "▣", "Identity" => "◌",
+        "Nexus" => "◉", "Forum" => "▤", "Dispatch" => "▣", "Identity" => "◌", "Security" => "⛨",
         "Academy" => "⌂", "Achievements" => "⬡", "Leaderboard" => "♜", "Releases" => "↓", "Plans" => "◈",
         "Support" => "✉", "GitHub" => "⌘", "Roadmap" => "↗", "System Status" => "●",
         "Settings" => "⚙", "Moderation" => "⚑", "Admin Overview" => "▦", "Users" => "◉", "Roles & Permissions" => "♙", "Professional Statuses" => "◇", "Audit Logs" => "≡", "Platform Admin" => "⚙", _ => "•"
@@ -5370,6 +5380,7 @@ try {
         "Forum" => DesktopText.Get("Navigation.Forum"),
         "Dispatch" => DesktopText.Get("Navigation.Dispatch"),
         "Identity" => DesktopText.Get("Navigation.Identity"),
+        "Security" => DesktopText.Get("Navigation.Security"),
         "Academy" => DesktopText.Get("Navigation.Academy"),
         "Achievements" => DesktopText.Get("Navigation.Achievements"),
         "Leaderboard" => DesktopText.Get("Navigation.Leaderboard"),

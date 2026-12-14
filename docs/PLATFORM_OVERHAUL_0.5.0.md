@@ -2712,3 +2712,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - Added the separate, authenticated “Рейтинг пользователей” navigation item required by the specification. It exposes the existing server-backed overall/current-season and direction filters, signed-in user's progression, and XP history. Achievement navigation now opens only achievement content.
 - Updated the Russian desktop resource catalog and added Smoke assertions for the localized route and account gate. Desktop Smoke passed; the Release build completed with zero warnings and errors.
 - This Desktop-only change is on the development branch. No website/API production asset, account data, database, or running service was changed; the paired 0.5.0 release gates remain open.
+
+### Dedicated Desktop account security navigation · 2026-12-14
+
+- Added a separately localized, sign-in-gated Security page to the Account navigation and account menu. The page consolidates login history, trusted devices, active sessions, and security notification preferences using the existing authenticated API flows.
+- Security actions re-render their current page after a successful change. The general Settings page and its security categories remain available.
+- Desktop Smoke passed with the new route/navigation assertions; the Desktop Release build completed with zero warnings and errors, and `git diff --check` passed. Visual QA and GitHub CI remain pending. No Website/API production state or account data changed.

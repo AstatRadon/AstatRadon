@@ -12,6 +12,7 @@
   <data name="Navigation.Forum" xml:space="preserve"><value>Форум</value></data>
   <data name="Navigation.Dispatch" xml:space="preserve"><value>Новости</value></data>
   <data name="Navigation.Identity" xml:space="preserve"><value>Профиль</value></data>
+  <data name="Navigation.Security" xml:space="preserve"><value>Безопасность</value></data>
   <data name="Navigation.Academy" xml:space="preserve"><value>Академия</value></data>
   <data name="Navigation.Achievements" xml:space="preserve"><value>Достижения</value></data>
   <data name="Navigation.Leaderboard" xml:space="preserve"><value>Рейтинг пользователей</value></data>

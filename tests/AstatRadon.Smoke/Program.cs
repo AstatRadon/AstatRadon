@@ -743,7 +743,7 @@ var desktopTextKeys = desktopTextResources.Root?.Elements("data")
 var requiredDesktopTextKeys = new[]
 {
     "Navigation.Workspace", "Navigation.Arsenal", "Navigation.Investigations", "Navigation.Intelligence Map",
-    "Navigation.Nexus", "Navigation.Forum", "Navigation.Dispatch", "Navigation.Identity", "Navigation.Academy",
+    "Navigation.Nexus", "Navigation.Forum", "Navigation.Dispatch", "Navigation.Identity", "Navigation.Security", "Navigation.Academy",
     "Navigation.Achievements", "Navigation.Leaderboard", "Navigation.Releases", "Navigation.Roadmap", "Navigation.System Status",
     "Navigation.Plans", "Navigation.Support", "Navigation.GitHub", "Navigation.Settings", "Navigation.Moderation",
     "Navigation.Admin Overview", "Navigation.Users", "Navigation.Roles & Permissions", "Navigation.Professional Statuses",
@@ -1100,7 +1100,7 @@ Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", String
       mainWindowSource.Contains("constellationTimer.Stop()", StringComparison.Ordinal),
     "Desktop reduced-motion preference persists and stops Gateway animation");
 Check(mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Security\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.System\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Moderation\", \"Audit Logs\", \"Platform Admin\"])", StringComparison.Ordinal),
     "Desktop navigation groups profile/support under account and updates/GitHub under system while preserving community and gated administration");
@@ -1388,7 +1388,7 @@ Check(mainWindowSource.Contains("private void ShowToast(string message, bool isE
 var guardedAsyncRoutes = new[]
 {
     "BuildForumAsync", "BuildDispatchAsync", "BuildIdentityAsync", "BuildArsenalPageAsync",
-    "BuildSettingsAsync", "BuildModerationAsync", "BuildAdminOverviewAsync", "BuildAdminUsersAsync",
+    "BuildSettingsAsync", "BuildSecurityAsync", "BuildModerationAsync", "BuildAdminOverviewAsync", "BuildAdminUsersAsync",
     "BuildAdminRolesAsync", "BuildProfessionalStatusesAsync", "BuildAdminAuditAsync", "BuildInvestigationsAsync",
     "BuildIntelligenceMapAsync", "BuildAcademyAsync", "BuildAchievementsAsync", "BuildRankAsync", "BuildReleasesAsync",
     "BuildRoadmapAsync", "BuildSystemStatusAsync", "BuildSupportAsync", "BuildGitHubAsync", "BuildOverviewAsync"
@@ -1403,6 +1403,14 @@ Check(mainWindowSource.Contains("NavigationGroup.Development\", [\"Academy\", \"
       mainWindowSource.Contains("case \"Leaderboard\": if (RequireAccount()) _ = Run(BuildRankAsync); break;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Navigation.Leaderboard", StringComparison.Ordinal),
     "User leaderboard has a dedicated localized, authenticated Desktop navigation page");
+Check(mainWindowSource.Contains("NavigationGroup.Account\", [\"Identity\", \"Security\", \"Plans\", \"Support\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Security\": if (RequireAccount()) _ = Run(BuildSecurityAsync); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("securityItem.Click += (_, _) => { page = \"Security\"; RenderPage(); };", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddLoginHistorySettingsAsync();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddDeviceTrustSettingsAsync();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddSessionSettingsAsync();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddSecurityNotificationSettingsAsync();", StringComparison.Ordinal),
+    "Security has a dedicated localized, authenticated page with account and device controls");
 Check(mainWindowSource.Contains("private bool IsCurrentOverviewRender(int generation)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (!IsCurrentOverviewRender(generation)) return;", StringComparison.Ordinal),
     "Overview stops applying delayed results after navigation changes the rendered page");

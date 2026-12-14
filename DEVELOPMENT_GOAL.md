@@ -1117,3 +1117,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Reproduced the previously reported focus mismatch on the isolated Desktop QA build: after clicking the email field and pressing Tab, the visible keyboard focus ring moves to Password, while the Windows UI Automation snapshot still identifies Email as the focused control. No credentials were entered and no sign-in was submitted.
 - The evidence confirms a mismatch between visual focus and the automation provider's reported focus, but does not yet distinguish an app accessibility-peer defect from a Windows/automation bridge defect. No speculative focus workaround was added; implementation diagnosis and independent Narrator verification remain open.
 - The same QA session confirmed the signed-out Profile gate and that the isolated QA build is on the application screen. No Website/API production state or user data changed.
+
+## Dedicated Desktop account security navigation · 2026-12-14
+
+- Added a separate Russian “Безопасность” destination to the Account navigation and account menu. It is gated through the existing account check and combines server-backed login history, trusted-device registration/revocation, active-session revocation, and the saved security-notification preference.
+- Updated security actions to refresh the page they were launched from, so actions from the new Security destination do not unexpectedly return to general Settings. The existing Settings categories remain available.
+- Desktop Smoke passed with new assertions for the dedicated localized/authenticated route, account-menu link, grouped security content, and navigation contract. The Release build completed with 0 warnings and 0 errors. `git diff --check` passed.
+- This change affects Desktop only. No Website/API production state, account data, database, or running service was touched.

@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Dedicated account security page
+
+- Added a standalone, sign-in-gated Security page in the account navigation. It brings login history, trusted-device management, active sessions, and security-notification controls together; actions keep the user on the Security page.
+
 ## 0.5.0 — Dedicated user leaderboard navigation
 
 - Added a standalone, sign-in-gated Desktop page for user rankings. Period, current-season, and direction filters, personal rank progress, and XP history remain available; the achievements page now focuses on achievement progress.
