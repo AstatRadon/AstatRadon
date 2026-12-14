@@ -417,7 +417,9 @@ $probe$;
     }
     Write-Output 'PASS release creation rejects encoded and literal traversal, ambiguous paths, backslashes, and credential-masked HTTPS authorities'
     $releaseA=@{version=$releaseVersionA;channel='Beta';title='Release edit fixture A';notes='Integration test fixture';downloadUrl='/download/release.json';sha256=$releaseHash;sizeBytes=101;minOs='Windows test'}|ConvertTo-Json -Compress
-    $createdReleaseA=Invoke-RestMethod ($base+'account/admin/releases') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $releaseA
+    $createdReleaseResponseA=Invoke-WebRequest ($base+'account/admin/releases') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $releaseA -SkipHttpErrorCheck
+    if([int]$createdReleaseResponseA.StatusCode -ne 201){throw "Configured Owner release creation returned HTTP $($createdReleaseResponseA.StatusCode): $($createdReleaseResponseA.Content)"}
+    $createdReleaseA=$createdReleaseResponseA.Content|ConvertFrom-Json
     $releaseFixtureIds.Add([long]$createdReleaseA.id)
     $releaseB=@{version=$releaseVersionB;channel='Beta';title='Release edit fixture B';notes='Integration test fixture';downloadUrl='/download/release.json';sha256=$releaseHash;sizeBytes=102;minOs='Windows test'}|ConvertTo-Json -Compress
     $createdReleaseB=Invoke-RestMethod ($base+'account/admin/releases') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $releaseB
