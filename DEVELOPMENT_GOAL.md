@@ -6,6 +6,8 @@ Updated: 2026-12-14
 
 Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.5.0 — Platform Overhaul” while preserving existing data and avoiding unapproved destructive production changes. The specification covers the Desktop app, public Website, API, PostgreSQL/local storage, authentication and roles, user-facing modules, security, accessibility, localization, performance, documentation, release packaging, and verification. The detailed implementation record is in [docs/PLATFORM_OVERHAUL_0.5.0.md](docs/PLATFORM_OVERHAUL_0.5.0.md); the attached specification remains the source of the full requirement list.
 
+The section-by-section acceptance status for all 31 specification sections is tracked in [docs/PLATFORM_OVERHAUL_ACCEPTANCE_0.5.0.md](docs/PLATFORM_OVERHAUL_ACCEPTANCE_0.5.0.md); completion remains unproven while any listed acceptance gate is open.
+
 ## Current verified state
 
 - Refreshed the current-source Windows x64 Desktop candidate from commit `eef4cae3f1c6853a65a39b975a743a140293bd4d`: `artifacts/AstatRadon-0.5.0-overhaul-refresh-20261214-r1-win-x64.zip`, 149,588,889 bytes, SHA-256 `D2720EFC3A63B4477A19506D63B13A829B5C87F2B73B0E46803732F2EF7F54E1`. ZIP validation found 818 entries, 543 Desktop manifest rows, zero hash mismatches, and no PDB files; the packaged launcher's `--inspect` exited 0 without starting an account session. It is a local Desktop candidate only; the Site candidate builder correctly remains gated by unapproved Terms/Privacy pages, so no unpaired package is being presented as a complete release.
