@@ -279,3 +279,10 @@ Built from source commit `58e7c225ea2c010d384aae2e71a3c1eb057ec173`. GitHub Qual
 - Linux API/server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-overhaul-20261214-r1-preparation.zip`, 208,997,213 bytes; SHA-256 `784BBED99A67DE0B1D5DCF921D84256E11F138E0EB5DE272DCB6181C0E11A0D1`.
 - Launched this exact portable package. The startup screen transitioned into ASTAT Gateway; the sign-in fields and controls were present. No credentials were entered during this package check. The window was closed afterward.
 - These are local preparation candidates. No production API, Website release catalog, or deployment was changed. TPM hardware validation, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance remain open.
+
+## Gateway and achievement follow-up · 2026-12-14
+
+- GitHub Quality run #509 passed Release build, server security checks, Desktop Smoke, Website/Control Center regressions, and PostgreSQL community authorization integration for commit `19b102d28108540369c8a415fe65d90852297bca`.
+- Reopened the exact portable Desktop candidate and confirmed ASTAT Gateway rendered. Keyboard Tab moved focus through the mode controls and into the sign-in fields; the accessibility snapshot correctly exposed the Russian field names and reported the email field focused. Immediately after subsequent Tab input, the CUA accessibility query intermittently returned unavailable, so this run does not conclusively verify focus reporting or spoken Narrator output. The app closed normally; no credentials were entered.
+- Reviewed `AchievementProgression.BuildCatalog`: achievement definitions are generated from server-verified progression metrics, and the catalog rejects fewer than 60 entries or duplicate codes. Server checks inspect catalog completeness and Russian titles; CI #509 passed them.
+- Hardware TPM validation, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance remain open.
