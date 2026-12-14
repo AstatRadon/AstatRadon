@@ -2887,3 +2887,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - Desktop Release build completed with 0 warnings and 0 errors; all 164 Desktop Smoke checks passed. Built isolated package `artifacts/AstatRadon-0.5.0-gateway-focus-dispatch-20261214-win-x64.zip` (149,583,858 bytes; SHA-256 `BE3F225E8B63800994657EEB56AB9344E6F292276DD4911D69B898BEF472B2C8`).
 - Fresh runtime acceptance on the secondary display (capture origin x=1927) confirmed Windows UI Automation reports Email on launch and Password after one Tab. No credentials were entered and no form was submitted. The separate screen-capture helper still reports stale focus text; spoken Narrator output remains unverified.
 - Desktop-only change; no Website assets, production API, release catalog, accounts, or databases were changed. It is not a signed/public release package.
+
+## Gateway focus recheck and GitHub CI · 2026-12-14
+
+- Rechecked the packaged Gateway window: its initial visible focus ring is on Email, Tab visibly moves to Password, and Shift+Tab returns to Email. No credentials were entered and no form was submitted. Windows UI Automation continues to report Email after Tab even while the Password ring is visibly active; Narrator speech remains unverified.
+- GitHub Actions Quality run `49280809456` for commit `b1423c16fd2576b82ac94829f9de037cad39b55d` passed both Windows release/regression checks and PostgreSQL community authorization integration.
+- This is a QA/documentation follow-up only; no application source, Website, production service, release catalog, account, or database changed.
