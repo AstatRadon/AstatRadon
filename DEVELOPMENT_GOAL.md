@@ -8,6 +8,7 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 
 ## Current verified state
 
+- Draft PR #59 is open for review at https://github.com/AstatRadon/AstatRadon/pull/59. GitHub Quality run #663 (`49404251914`) passed for commit `b827da11e7e4665ebb9929b3f647126d076cf195`: Windows Release/security/Smoke/Website checks and PostgreSQL community authorization integration both succeeded. The PR is not merged and nothing was deployed by opening it; release gates below remain open.
 - The current source includes a strict trusted-device IP regression gate covering both challenge issuance and session creation, including IPv4-mapped IPv6 and invalid inputs. Release ServerChecks and Desktop Smoke pass.
 - GitHub Quality run #643 (`49372861094`) passed for source commit `ace48fba7f6cf18a0d03d5a8080b82abe4d5ce44`, including Windows Release/security/Smoke/Website regression checks and Linux PostgreSQL authorization integration.
 - Hardened Overview layout selection so negative and non-finite widths fall back to one column, and moved row/column index mapping into the pure policy for direct Smoke coverage. Smoke passed with the edge cases and 1/2/3-column position checks; isolated Desktop Release built with 0 warnings and 0 errors. Current-source guest windows visually confirmed all three card layouts on the secondary display. Quick actions now stack vertically below 820 DIP, and the compact state was rechecked after the fix; broader resize/DPI acceptance remains open.

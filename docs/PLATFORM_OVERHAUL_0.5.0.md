@@ -3098,3 +3098,9 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - Added policy and wiring coverage; the full Desktop Smoke suite and isolated Release build passed. A current-source guest QA window stopped at roughly 956 physical pixels on the scaled display, and the Arsenal header stayed visible. The test copy was returned to full size and closed.
 - Desktop-only; no Website/API asset, service, account, database, or production setting was changed. Broader release acceptance remains open.
 
+## Draft PR and full CI pass · 2026-12-14
+
+- Opened draft PR #59 for the current overhaul branch: https://github.com/AstatRadon/AstatRadon/pull/59. It remains unmerged; no production deployment occurred as part of opening the PR.
+- GitHub Actions Quality run #663 (`49404251914`) passed for source commit `b827da11e7e4665ebb9929b3f647126d076cf195`. Windows Release build and regression checks and PostgreSQL community authorization integration both succeeded.
+- This verifies the listed automated checks only. Legal approval, TPM hardware validation, independent MFA key recovery, spoken Narrator output, broader acceptance, and final release approval remain open.
+
