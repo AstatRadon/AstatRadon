@@ -1388,3 +1388,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - GitHub Quality run #633 (`49359389605`) passed for current HEAD `0445808954de0b0d241afcc833ee669dd456a4a8`. Both Windows Release/regression and PostgreSQL community authorization integration jobs succeeded, including the public legal release guard and comprehensive API suite.
 - A read-only screenshot of the current-source 0.5.0 Desktop showed the guest Settings page on the separate QA display at 1904×1032. The 32-inch YouTube display was not selected or manipulated. No UI input, account action, setting change, or data mutation occurred.
 - This confirms the latest committed CI and one visual state only; it does not close the remaining full feature/role audit, spoken Narrator, DPI/resize, TPM, legal approval, MFA-key recovery, or release acceptance gates.
+
+## Fresh Desktop QA package and guest visual check · 2026-12-14
+
+- Built a portable Desktop package from the latest source into isolated output directories: `artifacts/AstatRadon-0.5.0-display-qa-20261214-win-x64.zip`, 149,587,014 bytes, SHA-256 `79F9F256E5D8C5DC49226BAFF1D77234881751D8A36BE5813DF8DF49910B249D`. Startup manifest and third-party notice guards passed; the package excludes PDB files.
+- The complete Desktop Smoke suite passed, including dashboard achievement display mapping, Gateway, guest authorization, session cleanup, DPI/work-area clamping, and accessibility declarations. The current-source package opened to Gateway, confirmed the HTTPS platform connection, and displayed the Russian Arsenal catalog in guest mode on the QA display.
+- An earlier Overview screenshot showed English achievement titles, but its source executable predates the achievement localization commit. That observation is not evidence of a current-source defect. Dashboard runtime rendering remains unverified because the available test account resolves to an Administrator role; no administration page or operation was accessed, and the session was signed out.
+- This is a local QA package only. The public Website/API release remains gated; no production Website/API, account, database, or release catalog was changed.
