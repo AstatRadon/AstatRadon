@@ -3030,8 +3030,9 @@ The read-only public-site preflight now continues through every route and aggreg
 ## Overview quick actions at narrow widths · 2026-12-14
 
 - The narrow-window visual check exposed clipped Overview quick actions. Added an 820-DIP inline breakpoint that stacks the buttons vertically when content is narrower and keeps the original horizontal row on wider windows.
-- Desktop Release built to isolated output with 0 warnings and 0 errors; the full Desktop Smoke suite passed, including finite and invalid-width policy cases. Rebuilt and opened the current-source guest app on the secondary display at 850×940; the five quick actions were fully visible as a vertical list and the cards remained one column.
-- This is a Desktop-only fix; no Website/API asset, production service, account, or user data changed. Full resize/DPI and broader owner acceptance remain open. GitHub CI is pending.
+- Desktop Release built to isolated output with 0 warnings and 0 errors; the full Desktop Smoke suite passed, including finite and invalid-width policy cases. Rebuilt and opened the current-source guest app on the secondary display at 850×940; the five quick actions were fully visible as a vertical list and the cards remained one column. At 1430×1010 the same app kept the actions inline and rendered two card columns.
+- GitHub Quality run #651 (`49383850546`) passed the Windows Release/security/Smoke/legal-gate/Website regression job and Linux PostgreSQL authorization integration.
+- This is a Desktop-only fix; no Website/API asset, production service, account, or user data changed. Full resize/DPI and broader owner acceptance remain open.
 
 ## Overview layout invalid-width fallback · 2026-12-14
 
