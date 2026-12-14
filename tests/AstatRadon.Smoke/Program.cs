@@ -241,9 +241,10 @@ try
         "Safe diagnostics record exception stack traces without exception messages or formatted user input");
 
     var crashLog = Path.Combine(diagnosticDirectory, "crashes.log");
-    var firstEntry = new string('a', BoundedDiagnosticFile.MaximumBytes / 2);
-    var secondEntry = new string('b', BoundedDiagnosticFile.MaximumBytes / 2);
-    var thirdEntry = new string('c', BoundedDiagnosticFile.MaximumBytes / 2);
+    var entryLength = BoundedDiagnosticFile.MaximumBytes * 3 / 5;
+    var firstEntry = new string('a', entryLength);
+    var secondEntry = new string('b', entryLength);
+    var thirdEntry = new string('c', entryLength);
     BoundedDiagnosticFile.Append(crashLog, firstEntry);
     BoundedDiagnosticFile.Append(crashLog, secondEntry);
     BoundedDiagnosticFile.Append(crashLog, thirdEntry);

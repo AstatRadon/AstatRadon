@@ -24,7 +24,7 @@ public static class BoundedDiagnosticFile
             if (currentBytes > MaximumBytes - entryBytes)
                 File.Move(path, path + ".1", overwrite: true);
 
-            File.AppendAllText(path, entry, Encoding.UTF8);
+            File.AppendAllText(path, entry, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }
     }
 }
