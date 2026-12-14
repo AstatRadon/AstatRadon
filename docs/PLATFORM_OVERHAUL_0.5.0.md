@@ -3018,9 +3018,14 @@ The read-only public-site preflight now continues through every route and aggreg
 
 - Moved the column-count decision into `OverviewCardLayoutPolicy`, a UI-independent Desktop service linked into the Smoke executable. The visual grid still owns row/column arrangement.
 - Desktop Smoke now executes the policy at 0, 639.99, 640, 1119.99, and 1120 DIP and confirms the expected 1/2/3-column transitions. The complete Smoke suite passed; the isolated Desktop Release build completed with 0 warnings and 0 errors.
-- The QA display confirmed 3 columns at 1904×1032 and 2 columns after reducing the content width. Window-control input did not reliably reach the smaller width needed for visual one-column verification, so only the policy test establishes that breakpoint. Full resize/DPI acceptance remains open.
+- The QA display confirmed 3 columns at 1904×1032 and 2 columns after reducing the content width. A current-source guest window was subsequently resized on the secondary display to an 850×940 window; the Overview visibly switched to one column and the cards remained readable. At that narrow width, the quick-action row was clipped, so this closes only the one-column breakpoint check, not compact-window usability or full resize/DPI acceptance.
 - GitHub Quality run #643 (`49372861094`) passed for source commit `ace48fba7f6cf18a0d03d5a8080b82abe4d5ce44`, including Windows Release/security/Smoke/Website regression checks and Linux PostgreSQL authorization integration.
 - Desktop-only; Website/API, production services, and user data were not changed.
+
+## Overview narrow-width visual check · 2026-12-14
+
+- Reused the current-source `overview-grid-qa` guest executable on the secondary display and resized only that window. At an 850×940 window size, all visible Overview cards rendered in a single readable column, confirming the below-640-DIP behavior visually. No account login, submission, server mutation, or user-data change occurred.
+- The compact view also revealed that the horizontal quick-action row extends beyond the available content width. This is recorded as a remaining narrow-window usability issue; the one-column card breakpoint itself is confirmed. No Website/API assets or production services were changed.
 
 ## Overview layout invalid-width fallback · 2026-12-14
 
