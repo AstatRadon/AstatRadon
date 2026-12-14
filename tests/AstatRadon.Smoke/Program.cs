@@ -133,6 +133,10 @@ Check(ToolPackageStore.IsPublicAddress(IPAddress.Parse("8.8.8.8")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("2002:7f00:1::1")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("3fff::1")),
     "Imported tool URL host checks allow public IPv4/IPv6 and reject local, reserved, and documentation ranges");
+using (var publicFeedHandler = PublicFeedHttpHandler.CreateHandler())
+    Check(!publicFeedHandler.AllowAutoRedirect && !publicFeedHandler.UseCookies &&
+          startupWindowSource.Split("new HttpClient(PublicFeedHttpHandler.CreateHandler())", StringSplitOptions.None).Length - 1 == 3,
+        "Desktop public-feed HTTP handler blocks redirects and cookie persistence");
 
 var importedPackageFixture = Path.Combine(Path.GetTempPath(), $"AstatRadon-import-smoke-{Guid.NewGuid():N}");
 Directory.CreateDirectory(importedPackageFixture);
