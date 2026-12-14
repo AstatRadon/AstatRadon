@@ -1382,3 +1382,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - JavaScript syntax check, all 46 Website and 9 Control Center regression scripts, and Website/API source parity checks passed. Added a focused Worker-cancellation lifecycle regression. Production Website/API remain unchanged; this is a feature-branch development update.
 - GitHub Quality run #623 (`49348532911`) passed Release build, server security, Desktop Smoke, public release guard, Website/Control Center regressions, and PostgreSQL community authorization integration for commit `147070d9aa116e2659347e38f9beab1b83da0f22`.
 - GitHub Quality run #624 (`49349494335`) passed the same full CI matrix for the progress-log update. A fresh, read-only visual/UI Automation check of the current-source 0.5.0 Desktop confirmed the Russian navigation and Settings controls render and expose accessibility names in guest mode; no settings or account data changed.
+
+## CI and QA display recheck · 2026-12-14
+
+- GitHub Quality run #633 (`49359389605`) passed for current HEAD `0445808954de0b0d241afcc833ee669dd456a4a8`. Both Windows Release/regression and PostgreSQL community authorization integration jobs succeeded, including the public legal release guard and comprehensive API suite.
+- A read-only screenshot of the current-source 0.5.0 Desktop showed the guest Settings page on the separate QA display at 1904×1032. The 32-inch YouTube display was not selected or manipulated. No UI input, account action, setting change, or data mutation occurred.
+- This confirms the latest committed CI and one visual state only; it does not close the remaining full feature/role audit, spoken Narrator, DPI/resize, TPM, legal approval, MFA-key recovery, or release acceptance gates.
