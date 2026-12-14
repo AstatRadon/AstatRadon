@@ -5,6 +5,12 @@
 - Local and live checksums match: Academy script `ECECF9B47CD13C113A6F383FBE877DDDE9DE61C8C555844BDE105499CDE09761`, HTML `102AD3CF179E04191F8D682DE4A03609E5B4570DACE9A2B02923BC94C418DE1E`. All 45 Website regression scripts passed; Quality CI #568 passed both Windows Release/regression and PostgreSQL community integration. Nginx syntax passed before/after; `/health` remained `ready`, CSP/HSTS remained present, and API restart count stayed 0.
 - Academy now uses shared Russian rank labels in progression, leaderboard and CTF feedback; CTF difficulty uses its context-specific label (for example `Easy` → `Лёгкий`). Server/API values are unchanged. Full overhaul and 0.5.0 acceptance remain open.
 
+## Production preflight and TPM capability check · 2026-12-14
+
+- After the Academy publication, `scripts/Test-PublicSiteRelease.ps1` returned HTTP 200 for the 13 public site pages, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; both health checks were `ready`. The API release catalog still matches the Website manifest at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- The preflight reported only the already-known Terms and Privacy gates: `/terms/` and `/privacy/` both return HTTP 404. No legal route was created or approved.
+- Windows `Get-Tpm` reports `TpmPresent=False` and `TpmReady=False` on this machine. Source review confirms Device Trust attempts a non-exportable Platform Crypto Provider key and uses DPAPI CurrentUser only when that provider is unavailable; the settings page discloses which protection was used. Automated fallback coverage passed, but hardware TPM runtime acceptance cannot be performed on this machine.
+
 # Academy course-level localization · 2026-12-14
 
 - Published static root `/srv/astatradon/releases/site-20261214-academy-levels-ru-r1/root`; active `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-academy-levels-ru-20261214r1` targets `/srv/astatradon/releases/site-20261214-workspace-role-localization-r1/root`.

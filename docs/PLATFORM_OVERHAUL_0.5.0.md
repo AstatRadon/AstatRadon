@@ -2868,3 +2868,9 @@ The read-only public-site preflight now continues through every route and aggreg
 - Added regressions for rank rendering in all three surfaces and context-specific CTF difficulty. All 45 Website regression scripts passed locally; GitHub Quality run #568 (`49276715008`) passed Windows Release/regressions and PostgreSQL community integration.
 - Published the immutable Website root `/srv/astatradon/releases/site-20261214-academy-rank-labels-r1/root` with a verified root-only backup and immediate rollback target. Only Academy HTML/JavaScript differ from the prior release. Live asset checksums match local files; `nginx -t`, HSTS/CSP, and `/health` checks passed; API restart count stayed 0.
 - This closes a narrow set of Academy localization gaps; complete UI localization, legal approval, and overall 0.5.0 acceptance remain open.
+
+## Public release preflight and TPM capability · 2026-12-14
+
+- Post-publication `scripts/Test-PublicSiteRelease.ps1` verified all 13 public site pages and four health/release routes returned HTTP 200; both health endpoints reported `ready`. The API/Website release catalog parity check passed at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- The only preflight failures are `/terms/` and `/privacy/`, both HTTP 404; the approved legal copy and route publication gate remain open.
+- `Get-Tpm` reports `TpmPresent=False`, `TpmReady=False` on this Windows machine. Device Trust has a non-exportable TPM-provider path and a documented DPAPI CurrentUser fallback; its automated fallback checks pass, but hardware-key runtime verification requires a TPM-equipped test device. No account data or system settings were changed.
