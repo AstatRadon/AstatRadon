@@ -186,3 +186,8 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 
 - Inspected the isolated profile-theme QA package on the 24-inch secondary display without moving the YouTube window on the 32-inch display. In guest mode, opened Arsenal in a 1281×701 window, filtered the tool catalog by “DNS,” confirmed the DNS entry remained available and its system-resolver disclosure was visible, then cleared the filter. No network operation was launched and no account or production data changed.
 - The view showed no horizontal clipping at this window size. This is a focused Arsenal search/viewport observation, not broad page, role, scaling, or minimum-size acceptance.
+
+## Investigations and Academy guest viewport spot check · secondary display · 2026-12-15
+
+- In the same 1281×701 window, Investigations displayed its empty state and local-storage/DPAPI boundaries; Academy displayed all nine courses and accurately disclosed local guest progress with server progress unavailable.
+- No local records or course progress were changed. No horizontal clipping was visible in the captured views. Authenticated flows, other roles/pages, scaling levels, and smaller supported sizes remain open.

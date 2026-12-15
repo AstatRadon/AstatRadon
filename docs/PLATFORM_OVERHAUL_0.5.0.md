@@ -3155,3 +3155,8 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 
 - Inspected the isolated profile-theme QA package on the 24-inch secondary display without moving the YouTube window on the 32-inch display. In guest mode, opened Arsenal in a 1281×701 window, filtered the tool catalog by “DNS,” confirmed the DNS entry remained available and its system-resolver disclosure was visible, then cleared the filter. No network operation was launched and no account or production data changed.
 - The view showed no horizontal clipping at this window size. This is a focused Arsenal search/viewport observation, not broad page, role, scaling, or minimum-size acceptance.
+
+## Investigations and Academy guest viewport spot check · secondary display · 2026-12-15
+
+- On the same isolated package and 1281×701 secondary-display window, opened Investigations and Academy. Investigations showed the empty local state and disclosed that cases stay on-device and new Evidence Vault copies are DPAPI-protected and scoped to the current Windows profile. Academy showed all nine courses and explained that guest progress is local while server progress is unavailable.
+- No case, evidence, course completion, account, or production data was created or changed. Both visible views fit the horizontal viewport; this remains a focused guest sample, not exhaustive role, DPI, page, or minimum-size acceptance.
