@@ -1,19 +1,23 @@
 (() => {
+  let dialogSequence = 0;
   function makeDialog({ title, description, label, initialValue = '', maxLength, minLength = 0, confirmLabel = 'Продолжить', confirm = false }) {
     return new Promise(resolve => {
+      const dialogId = ++dialogSequence;
       const dialog = document.createElement('dialog');
       dialog.className = 'communityActionDialog';
-      dialog.setAttribute('aria-labelledby', 'communityActionTitle');
+      dialog.setAttribute('aria-labelledby', `communityActionTitle-${dialogId}`);
       const form = document.createElement('form');
       form.addEventListener('submit', event => event.preventDefault());
       const heading = document.createElement('h2');
-      heading.id = 'communityActionTitle';
+      heading.id = `communityActionTitle-${dialogId}`;
       heading.textContent = title;
       form.append(heading);
       if (description) {
         const hint = document.createElement('p');
+        hint.id = `communityActionDescription-${dialogId}`;
         hint.className = 'hint';
         hint.textContent = description;
+        dialog.setAttribute('aria-describedby', hint.id);
         form.append(hint);
       }
       let field = null;

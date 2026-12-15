@@ -87,9 +87,9 @@ This matrix prevents implementation notes or narrow tests from being mistaken fo
 ## Workspace community action dialogs · 2026-12-15
 
 - Replaced the remaining blocking browser prompts in Workspace community actions: report reason, message edit, message deletion, Dispatch publication deletion, and user block/unblock confirmation.
-- Text fields have accessible labels, API-aligned character limits, visible focus styling, modal keyboard cancellation, and value cleanup when the dialog closes. Confirmation dialogs describe the action and use explicit button labels.
-- Mirrored Website Workspace assets byte-for-byte into the API-served Workspace. The focused dialog regression passed; all 49 `tests/Website/*.cjs` regressions and all 10 site-tool checks passed locally. No account, server data, production site, or release catalog was changed.
-- GitHub Quality run #962 (`49543406584`) passed both Windows Release/security/Smoke/site checks and PostgreSQL Community authorization integration for the prior checkpoint. This new Workspace change has not yet been pushed or run through CI. Broad authenticated role/page acceptance, Narrator speech, legal approval, and final release gates remain open.
+- Text fields have accessible labels, unique heading/description references, API-aligned character limits, visible focus styling, modal keyboard cancellation, and value cleanup when the dialog closes. Confirmation dialogs describe the action and use explicit button labels.
+- Mirrored Website Workspace assets byte-for-byte into the API-served Workspace. A behavior test opens the modal and exercises focus, bounds, invalid submission, Escape/cancel, confirmation, and cleanup. All 49 `tests/Website/*.cjs` regressions and all 10 site-tool checks passed locally. No account, server data, production site, or release catalog was changed.
+- GitHub Quality run #967 (`49545950025`) passed Windows Release/security/Smoke/site checks and PostgreSQL Community authorization integration for checkpoint `fbc2121eabb99889cb735072a2a4d930d2a91c6e`. The following refinement gives each dialog a unique accessible heading and description link; its local tests pass. Broad authenticated role/page acceptance, Narrator speech, legal approval, and final release gates remain open.
 - Final owner release acceptance is required before publishing the paired candidate or changing production API/release state.
 
 ## Latest focused check
@@ -439,3 +439,8 @@ The Desktop Dispatch page now supports public guest previews through the existin
 ## Current-HEAD package refresh · 2026-12-15
 
 Rebuilt from HEAD `4b700baf39603b4b589d4956409068a8122398f7`. The portable candidate is `artifacts/AstatRadon-0.5.0-qa415-20261215-win-x64.zip` (149,600,655 bytes; SHA-256 `83499DC40DE0D3EB92AA30EF8F19D2F5B4F556BACFDC2A5F785A7DCAC89D3439`). All 543 manifest hashes match, no PDB files are present, and Startup `--inspect` exits 0. GitHub Quality run #946 passed on the documentation commit; no product source or production state changed.
+
+## Read-only production preflight refresh · 2026-12-15
+
+- The latest public preflight returned HTTP 200 for all 13 nonlegal website routes, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; both health checks reported `ready`. The API catalog still exactly matches the Website manifest at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- `/terms/` and `/privacy/` both still return HTTP 404. These are the only reported failures and keep the paired production release blocked. No deployment, service, account, database, release metadata, or user content was changed.

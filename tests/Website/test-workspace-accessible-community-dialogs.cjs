@@ -17,7 +17,7 @@ for (const filename of ['workspace.js', 'community-dialogs.js', 'index.html', 'w
 if (/(?<![\w$.])(?:prompt|confirm)\s*\(/.test(workspace))
   throw new Error('Workspace community actions must not use blocking native prompt/confirm dialogs.');
 for (const [label, pattern] of [
-  ['native modal has an accessible heading and explicit text label', /createElement\('dialog'\)[\s\S]*?setAttribute\('aria-labelledby', 'communityActionTitle'\)[\s\S]*?heading\.textContent = title[\s\S]*?fieldLabel\.textContent = label/],
+  ['native modal references a unique accessible heading and explicitly labels input', /createElement\('dialog'\)[\s\S]*?setAttribute\('aria-labelledby', `communityActionTitle-\$\{dialogId\}`\)[\s\S]*?heading\.textContent = title[\s\S]*?setAttribute\('aria-describedby', hint\.id\)[\s\S]*?fieldLabel\.textContent = label/],
   ['text entry uses the supplied bounds and native validation', /field\.minLength = minLength[\s\S]*?field\.maxLength = maxLength[\s\S]*?form\.reportValidity\(\)/],
   ['Escape and cancel resolve without submitting and remove temporary values', /resolve\(confirm \? dialog\.returnValue === 'confirm' : dialog\.returnValue === 'submit' \? field\.value : null\)[\s\S]*?dialog\.remove\(\)/],
   ['dialog is modal and focuses the requested field', /dialog\.showModal\(\)[\s\S]*?if \(field\) field\.focus\(\)/],
@@ -25,7 +25,7 @@ for (const [label, pattern] of [
   ['edited message is bounded to 4,000 characters', /title:'Изменить сообщение',label:'Текст сообщения'[\s\S]*?minLength:1,maxLength:4000/],
   ['message deletion and user blocking require labelled confirmation', /Сообщение будет удалено из канала[\s\S]*?Снять блокировку с \$\{username\}\?[\s\S]*?Заблокировать/],
   ['Dispatch deletion explains the effect and labels its destructive action', /Удалить публикацию\?[\s\S]*?Официальная публикация будет удалена/],
-  ['dialog module loads before Workspace handlers', /community-dialogs\.js[\s\S]*?workspace\.js\?v=20261215-community-dialogs-r1/],
+  ['dialog module loads before Workspace handlers', /community-dialogs\.js\?v=20261215-community-dialogs-r2[\s\S]*?workspace\.js\?v=20261215-community-dialogs-r1/],
 ]) {
   const source = label.includes('bounded') || label.includes('deletion') ? workspace : label.includes('module') ? html : dialog;
   if (!pattern.test(source)) throw new Error(`Missing accessible Workspace dialog behavior: ${label}`);
@@ -57,10 +57,10 @@ function dialogButtons(root) {
   const body = new FakeElement('body');
   const window = {};
   vm.runInNewContext(dialog, { document: { createElement: tag => new FakeElement(tag), body }, window, Promise });
-  let pending = window.astatCommunityDialogs.text({ title: 'Изменить сообщение', label: 'Текст сообщения', initialValue: 'Старый текст', minLength: 1, maxLength: 4000 });
+  let pending = window.astatCommunityDialogs.text({ title: 'Изменить сообщение', description: 'Введите новый текст.', label: 'Текст сообщения', initialValue: 'Старый текст', minLength: 1, maxLength: 4000 });
   let modal = body.children.at(-1);
   let textarea = modal.find('textarea');
-  if (!modal.open || modal.attributes['aria-labelledby'] !== 'communityActionTitle' || textarea.value !== 'Старый текст' || textarea.minLength !== 1 || textarea.maxLength !== 4000 || !textarea.focused)
+  if (!modal.open || modal.attributes['aria-labelledby'] !== modal.find('h2').id || modal.attributes['aria-describedby'] !== modal.find('p').id || textarea.value !== 'Старый текст' || textarea.minLength !== 1 || textarea.maxLength !== 4000 || !textarea.focused)
     throw new Error('Workspace text dialog did not open with its label, bounds, initial value, and focus.');
   textarea.value = 'Новый текст';
   modal.find('form').valid = false;
