@@ -344,6 +344,20 @@ internal static class ServerChecks
             !communitySource[publicProfileStart..publicProfileEnd].Contains("displayName=optional(4,\"displayName\")", StringComparison.Ordinal))
             throw new InvalidOperationException("Public profile display names must be filtered through the displayName visibility preference.");
         Console.WriteLine("PASS public profile display names honor the explicit privacy preference");
+        var publicDispatchStart = communitySource.IndexOf("app.MapGet(\"/dispatch/public\"", StringComparison.Ordinal);
+        var publicDispatchEnd = communitySource.IndexOf("app.MapGet(\"/dispatch\"", publicDispatchStart + 1, StringComparison.Ordinal);
+        var publicDispatchRoute = publicDispatchStart < 0 || publicDispatchEnd <= publicDispatchStart
+            ? ""
+            : communitySource[publicDispatchStart..publicDispatchEnd];
+        if (publicDispatchRoute.Length == 0 ||
+            !publicDispatchRoute.Contains("LIMIT 8", StringComparison.Ordinal) ||
+            !publicDispatchRoute.Contains("n.summary", StringComparison.Ordinal) ||
+            !publicDispatchRoute.Contains("n.pinned", StringComparison.Ordinal) ||
+            publicDispatchRoute.Contains("Actor(db", StringComparison.Ordinal) ||
+            publicDispatchRoute.Contains("n.body", StringComparison.Ordinal) ||
+            publicDispatchRoute.Contains("news_reads", StringComparison.Ordinal))
+            throw new InvalidOperationException("Public Dispatch must return only the bounded announcement preview without requiring an account or exposing full bodies/read receipts.");
+        Console.WriteLine("PASS public Dispatch exposes only eight safe announcement previews without account data");
         var imageGate = (SemaphoreSlim?)communityType.GetField("ProfileImageValidationGate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null)
             ?? throw new InvalidOperationException("Profile image validation concurrency gate was not initialized.");
         if (!imageGate.Wait(0)) throw new InvalidOperationException("Profile image validation gate should start available.");

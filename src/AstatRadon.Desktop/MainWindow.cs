@@ -537,7 +537,7 @@ public sealed class MainWindow : Window
         {
             case "Nexus": if (RequireAccount()) BuildNexus(); break;
             case "Forum": if (RequireAccount()) _ = Run(BuildForumAsync); break;
-            case "Dispatch": if (RequireAccount()) _ = Run(BuildDispatchAsync); break;
+            case "Dispatch": _ = Run(BuildDispatchAsync); break;
             case "Identity": if (RequireAccount()) _ = Run(() => BuildIdentityAsync(currentGeneration)); break;
             case "Security": if (RequireAccount()) _ = Run(BuildSecurityAsync); break;
             case "Arsenal": _ = Run(BuildArsenalPageAsync); break;
@@ -2396,9 +2396,27 @@ public sealed class MainWindow : Window
     {
         try
         {
-            var items = await api.GetNewsAsync();
-            var unread = items.Count(x => !x.Read);
-            Card("Официальные новости", $"Публикаций: {items.Count} • непрочитанных: {unread}");
+            var authenticated = vm.HasProfileAccount;
+            var items = new List<(long Id, string Title, string Summary, string Body, string Category, string? ImageUrl, string? AppVersion, DateTimeOffset CreatedAt, string Author, long? AstatId, bool Pinned, bool Read)>();
+            var authenticatedNews = new Dictionary<long, NewsDto>();
+            if (authenticated)
+            {
+                foreach (var item in await api.GetNewsAsync())
+                {
+                    authenticatedNews[item.Id] = item;
+                    items.Add((item.Id, item.Title, item.Summary, item.Body, item.Category, item.ImageUrl, item.AppVersion, item.CreatedAt, item.Author, item.AstatId, item.Pinned, item.Read));
+                }
+            }
+            else
+            {
+                foreach (var item in await api.GetPublicNewsAsync())
+                    items.Add((item.Id, item.Title, item.Summary, "", item.Category, item.ImageUrl, null, item.CreatedAt, item.Author, null, item.Pinned, false));
+            }
+            var unread = authenticated ? items.Count(x => !x.Read) : 0;
+            Card("Официальные новости", authenticated
+                ? $"Публикаций: {items.Count} • непрочитанных: {unread}"
+                : $"Последние публичные публикации: {items.Count}");
+            if (!authenticated) Card("Публичный архив", "Гостям доступны последние объявления. Войдите, чтобы сохранять отметки прочтения и открыть полный архив.");
             if (vm.IsOwner) body.Children.Add(Button("＋ Новое объявление", async () => await EditNews(null)));
             var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             var query = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 300, PlaceholderText = "Поиск по новостям", Text = pendingDispatchSearch ?? "" };
@@ -2418,10 +2436,10 @@ public sealed class MainWindow : Window
                     card.Children.Add(new TextBlock { Text = $"{(n.Pinned ? "◆ ЗАКРЕПЛЕНО   " : "")}{CommunityDisplayText.NewsCategory(n.Category).ToUpperInvariant()}  •  {n.CreatedAt.ToLocalTime():g}" , Foreground = Brush(UiTokens.AccentBright) });
                     card.Children.Add(new TextBlock { Text = n.Title, FontSize = 21, Foreground = Brush(UiTokens.TextPrimary) });
                     if (Uri.TryCreate(n.ImageUrl, UriKind.Absolute, out var imageUri) && imageUri.Scheme == "https") card.Children.Add(new Image { Source = new BitmapImage(imageUri), Width = 620, Height = 230, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Left });
-                    card.Children.Add(new TextBlock { Text = n.Summary + "\n\n" + n.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.NewsText) });
-                    card.Children.Add(Button($"{n.Author}  •  #{n.AstatId:D15}", async () => await ShowProfile(n.Author)));
-                    if (!n.Read) card.Children.Add(Button("Отметить прочитанным", async () => { await api.MarkNewsReadAsync(n.Id); page = "Dispatch"; RenderPage(); }));
-                    if (vm.IsOwner) { card.Children.Add(Button("Редактировать", async () => await EditNews(n))); card.Children.Add(Button("Удалить", async () => { try { await api.DeleteNewsAsync(n.Id); page = "Dispatch"; RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); } })); }
+                    card.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(n.Body) ? n.Summary : n.Summary + "\n\n" + n.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.NewsText) });
+                    card.Children.Add(Button(n.AstatId is long astatId ? $"{n.Author}  •  #{astatId:D15}" : n.Author, async () => await ShowProfile(n.Author)));
+                    if (authenticated && !n.Read) card.Children.Add(Button("Отметить прочитанным", async () => { await api.MarkNewsReadAsync(n.Id); page = "Dispatch"; RenderPage(); }));
+                    if (vm.IsOwner) { card.Children.Add(Button("Редактировать", async () => await EditNews(authenticatedNews[n.Id]))); card.Children.Add(Button("Удалить", async () => { try { await api.DeleteNewsAsync(n.Id); page = "Dispatch"; RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); } })); }
                     list.Children.Add(card);
                 }
                 if (found.Length == 0) list.Children.Add(new TextBlock { Text = "Нет совпадающих публикаций.", Foreground = Brush(UiTokens.TextSubtle), Margin = new Thickness(0, 16, 0, 0) });

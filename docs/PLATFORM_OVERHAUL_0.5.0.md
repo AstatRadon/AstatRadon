@@ -3245,3 +3245,10 @@ Added account-scoped forum bookmarks, distinct-account topic views, and per-acco
 - GitHub Quality run #932 passed Release build, server security, Desktop Smoke, Website/Control Center regressions, and PostgreSQL community authorization integration for the documented update. No production deployment was performed.
 - The older packaged launcher used in the preliminary spot check did not forward the QA switch. It was stopped after discovery and wrote startup diagnostics in the default application profile. The direct isolated rerun and this fresh package check used separate QA profiles. No sign-in, account/content/settings change, or production data change occurred.
 - This remains a focused guest sample, not broad role/page/DPI acceptance. Narrator, authenticated community interactions, hardware, legal approval, key recovery, and owner release acceptance remain open.
+
+## Guest Dispatch preview in Desktop · 2026-12-15
+
+- Desktop now opens Dispatch in guest mode and fetches only the bounded public preview endpoint. Guests see title, summary, category, date, and author; full announcement bodies, read receipts, and the archive remain behind sign-in. Signed-in owner controls continue to use the authenticated news records.
+- Added regression checks for the Desktop guest route and for the API preview's eight-item limit and field privacy. `dotnet build AstatRadon.sln -c Release --no-restore`, Desktop Smoke, and ServerChecks passed locally. A clean guest QA profile at 1426×900 displayed the public empty state and the sign-in boundary. The live public endpoint currently returns no announcements.
+- Portable candidate: `artifacts/AstatRadon-0.5.0-dispatch-public-qa3-20261215-win-x64.zip` (149,600,663 bytes; SHA-256 `4399ACA82D59FF0A838351129F37A482B800C5076CE5378C74F285E897DB3E3A`). All 543 manifest hashes match; no PDB files are present.
+- This source update is not yet CI-verified. No production service, account, or user data changed. Terms/Privacy approval and broad acceptance remain open; no Website publication is claimed.

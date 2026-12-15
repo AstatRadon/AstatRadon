@@ -116,6 +116,9 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<NewsDto>> GetNewsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<NewsDto>>("dispatch", ct);
 
+    public Task<IReadOnlyList<PublicNewsDto>> GetPublicNewsAsync(CancellationToken ct = default) =>
+        account.GetPublicAsync<IReadOnlyList<PublicNewsDto>>("dispatch/public", ct);
+
     public Task MarkNewsReadAsync(long id, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"dispatch/{id}/read", new { }, ct);
 
@@ -285,6 +288,7 @@ public sealed record DirectMessageDto(long Id, string Body, DateTimeOffset Creat
 public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool Pinned, string Author, long AstatId, string Role, bool Own, string? Avatar, string? Channel = null, IReadOnlyList<MessageReactionDto>? Reactions = null);
 public sealed record MessageReactionDto(string Emoji, long Count, bool Reacted);
 public sealed record NewsDto(long Id, string Title, string Summary, string Body, string Category, string? ImageUrl, string? AppVersion, DateTimeOffset CreatedAt, string Author, long AstatId, bool Pinned, bool Read);
+public sealed record PublicNewsDto(long Id, string Title, string Summary, string Category, string? ImageUrl, DateTimeOffset CreatedAt, string Author, bool Pinned);
 public sealed record PublicProfileDto(string Username, long AstatId, string Role, DateTimeOffset CreatedAt, string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? Github, string? Experience, string? AvatarData, Dictionary<string, bool>? Visibility, string? BannerData,long? Xp=null,int? Level=null,AchievementDto[]? Achievements=null,string? Rank=null,ProfileActivityDto[]? Activity=null,string[]? FeaturedAchievements=null,string[]? CustomLinks=null,int? CourseCount=null,int? CtfCount=null,string[]? CompletedCourses=null,string[]? CtfCompletions=null);
 public sealed record ProfileActivityDto(string Kind,string Title,string Category,DateTimeOffset CreatedAt,long TopicId);
 public sealed record ModerationReportDto(long Id, long MessageId, string Reason, DateTimeOffset CreatedAt, string Reporter, long ReporterAstatId, string Channel, string Body);

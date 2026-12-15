@@ -831,6 +831,14 @@ var desktopAppSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "App.xaml.cs"));
 var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var communityApiClientSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
+Check(mainWindowSource.Contains("case \"Dispatch\": _ = Run(BuildDispatchAsync); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetPublicNewsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (authenticated && !n.Read)", StringComparison.Ordinal) &&
+      communityApiClientSource.Contains("account.GetPublicAsync<IReadOnlyList<PublicNewsDto>>(\"dispatch/public\", ct)", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("Последние публичные новости доступны без входа.", StringComparison.Ordinal),
+    "Desktop guests can read public Dispatch cards while account-specific read receipts stay authenticated");
 Check(mainWindowSource.Contains("new Uri(\"https://astatradon.online/download/\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("uri.IdnHost.Equals(\"astatradon.online\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("apiUri.IdnHost.Equals(\"api.astatradon.online\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal) &&
