@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Forum interactions and private-state caching
+
+- Added per-account forum bookmarks, saved-topic filtering, unique-account topic view totals, and validated emoji reactions across Desktop, Website, and the shared API.
+- Explicitly mark personalized topic and post lists `no-store`; PostgreSQL integration checks verify the response policy and existing account-specific behavior.
+
 ## 0.5.0 — Trusted-device strict IP checks
 
 - Centralized strict trusted-device IP comparison and added regression coverage for challenge issuance and login. IPv4-mapped IPv6 addresses normalize to IPv4, while invalid or missing addresses fail closed. The full ServerChecks suite passed.
