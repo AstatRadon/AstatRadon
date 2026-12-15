@@ -489,3 +489,9 @@ Rebuilt from HEAD `4b700baf39603b4b589d4956409068a8122398f7`. The portable candi
 - The user-designated test account signed in to the official Website Community using the shared account API. The page showed an active session for the Administrator role and rendered the community navigation. No channel, direct conversation, user directory, or message content was opened; nothing was posted or changed.
 - Used the Website's sign-out action; it confirmed that the server session was revoked and returned to the login form. This verifies the basic Website password sign-in/session/logout path only, not MFA or community write permissions.
 - No production release, database migration, or user content change occurred. Broad role/page acceptance, legal approval, key recovery, and owner release acceptance remain open.
+
+## Isolated guest cross-page acceptance · 2026-12-15
+
+- In the separate `codex-release-diagnostics-20261215` QA profile, navigated through Arsenal, its DNS tool-help dialog, Investigations, Nexus, Forum, News, and Academy. Arsenal showed operation type and DNS data-disclosure guidance; Investigations showed the local-storage and Windows-profile encryption notice; Nexus and Forum displayed the account-required gate; Academy listed all nine lessons and the isolated CTF lab.
+- Entered the first embedded CTF answer only in this disposable local QA profile. The app correctly required a confirmed account for server verification/XP, did not award progress, and the answer field was cleared. No forum/news content, personal records, or administrative data were opened; no external lookup, account change, or post was made.
+- Closed the isolated Desktop QA window after the check. This remains a focused guest sample at the current display size; full authenticated role/page, DPI, Narrator, hardware, and production acceptance remain open.
