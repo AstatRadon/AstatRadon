@@ -1490,4 +1490,5 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - Added purpose-specific Russian UI Automation names to previously unnamed dynamic selectors and fields in Arsenal, WSL, news, role administration, moderation, ranking, support, and generic edit prompts. The shared investigation editor now uses its visible field label as its automation name.
 - Extended Desktop Smoke to guard all 14 names. The isolated Release build completed with 0 warnings and 0 errors; the full local Desktop Smoke suite passed. GitHub Quality run #734 (`49440691428`) passed for the preceding popup theme fix.
+- Read the live Windows UI Automation tree on the isolated guest QA app: the Gateway email/password fields, Arsenal category selector, and catalog search expose their user-facing names. A source scan also confirmed all 75 variable input/selector initializers have a placeholder, header, or explicit automation name.
 - This is source-level accessibility evidence; actual spoken Narrator output still needs manual acceptance. Website/API and production were not changed; the repository update is on the overhaul branch.
