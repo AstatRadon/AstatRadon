@@ -4346,6 +4346,7 @@ try {
         IReadOnlyList<SupportTicketDto> tickets = [];
         string? historyError = null;
         string? supportError = null;
+        string? ticketLookupError = null;
 
         try { history = await account.LoginHistoryAsync(); }
         catch (Exception ex) { historyError = Explain(ex); }
@@ -4353,9 +4354,13 @@ try {
         try
         {
             supportNotifications = await api.GetSupportNotificationsAsync();
-            if (supportNotifications.Count > 0) tickets = await api.GetTicketsAsync();
         }
         catch (Exception ex) { supportError = Explain(ex); }
+        if (supportNotifications is { Count: > 0 })
+        {
+            try { tickets = await api.GetTicketsAsync(); }
+            catch (Exception ex) { ticketLookupError = Explain(ex); }
+        }
 
         ContentDialog? notificationDialog = null;
         var content = new StackPanel { Spacing = 12 };
@@ -4401,7 +4406,14 @@ try {
                     catch (Exception ex) { status.Text = "Не удалось открыть уведомление поддержки: " + Explain(ex); }
                 }));
             else
-                card.Children.Add(new TextBlock { Text = "Связанное обращение сейчас недоступно; уведомление останется непрочитанным.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                card.Children.Add(new TextBlock
+                {
+                    Text = ticketLookupError is null
+                        ? "Связанное обращение сейчас недоступно; уведомление останется непрочитанным."
+                        : "Не удалось загрузить список обращений; уведомление останется непрочитанным. " + ticketLookupError,
+                    Foreground = Brush(UiTokens.MutedText),
+                    TextWrapping = TextWrapping.Wrap
+                });
             content.Children.Add(new Border { Child = card, BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8) });
         }
 

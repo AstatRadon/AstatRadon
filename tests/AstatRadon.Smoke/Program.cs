@@ -1339,6 +1339,8 @@ Check(accountClientSource.Contains("LoginHistoryAsync", StringComparison.Ordinal
       mainWindowSource.Contains("ShowNotificationCenterAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetSupportNotificationsAsync()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.MarkSupportNotificationReadAsync(notification.Id)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ticketLookupError = Explain(ex)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Не удалось загрузить список обращений; уведомление останется непрочитанным.", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Новые уведомления безопасности и поддержки", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ShowLoginHistoryAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AddLoginHistorySettingsAsync", StringComparison.Ordinal),
