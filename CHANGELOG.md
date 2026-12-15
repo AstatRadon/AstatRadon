@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Historical seasonal achievement claims
+
+- Winter Learner and Launch Cohort eligibility now uses the verified completion/account history only. Eligible users can claim after the limited window closes, without extending the qualifying event period.
+- Added a ServerChecks regression guard for post-window claimability. Full ServerChecks passed with 64 catalog entries and Russian title coverage.
+- Candidate change only; production Website/API deployment remains gated by approved Terms/Privacy pages and final release acceptance.
+
 ## 0.5.0 — Forum interactions and private-state caching
 
 - Added per-account forum bookmarks, saved-topic filtering, unique-account topic view totals, and validated emoji reactions across Desktop, Website, and the shared API.
