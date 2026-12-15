@@ -58,12 +58,9 @@ static bool IsPublicIocHost(string host)
 {
     var normalized=host.Trim('[',']').TrimEnd('.').ToLowerInvariant();
     if(normalized is "localhost" or "local"||new[]{".localhost",".local",".internal",".test",".invalid",".example"}.Any(suffix=>normalized.EndsWith(suffix,StringComparison.Ordinal))||!normalized.Contains('.'))return false;
-    if(!IPAddress.TryParse(normalized,out var address))return Uri.CheckHostName(normalized)==UriHostNameType.Dns;
-    if(address.IsIPv4MappedToIPv6)address=address.MapToIPv4();
-    if(IPAddress.IsLoopback(address)||address.IsIPv6LinkLocal||address.IsIPv6SiteLocal||address.IsIPv6Multicast||address.Equals(IPAddress.Any)||address.Equals(IPAddress.IPv6Any))return false;
-    if(address.AddressFamily==AddressFamily.InterNetworkV6){var b=address.GetAddressBytes();return (b[0]&0xFE)!=0xFC&&!(b[0]==0x20&&b[1]==0x01&&b[2]==0x0D&&b[3]==0xB8);}
-    var v4=address.GetAddressBytes();
-    return v4[0]!=0&&v4[0]!=10&&v4[0]!=127&&v4[0]<224&&!(v4[0]==169&&v4[1]==254)&&!(v4[0]==172&&v4[1] is >=16 and <=31)&&!(v4[0]==192&&v4[1]==168)&&!(v4[0]==100&&v4[1] is >=64 and <=127)&&!(v4[0]==192&&v4[1]==0&&v4[2] is 0 or 2)&&!(v4[0]==198&&v4[1] is 18 or 19)&&!(v4[0]==198&&v4[1]==51&&v4[2]==100)&&!(v4[0]==203&&v4[1]==0&&v4[2]==113);
+    return IPAddress.TryParse(normalized,out var address)
+        ? IsPublicRdapAddress(address)
+        : Uri.CheckHostName(normalized)==UriHostNameType.Dns;
 }
 static bool AddressInPrefix(IPAddress address, string cidr, out int prefixLength)
 {
