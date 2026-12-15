@@ -161,3 +161,10 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - GitHub Quality run #774 (`49456888492`) passed on documentation checkpoint `1bd27dcf1d88d415daac871ef7a62a2afc8c05b3`. Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, legal-gate verifier, Website/Control Center regressions, and PostgreSQL community authorization integration all passed.
 - The earlier source checkpoint `f4811d79452e344780c740246374c2aa70b6402d` is covered by the fully passing run #772; this run revalidated the same source with the acceptance record included. No product binary, production website, API, database, or release catalog was changed.
 - This confirms automated regression coverage for display-name privacy and legacy-client behavior. The full overhaul remains active; production release approval, approved Terms/Privacy pages, TPM hardware check, independent MFA key recovery, spoken Narrator output, and broad role/viewport acceptance remain open.
+
+## Isolated profile-privacy candidate spot check · 2026-12-15
+
+- Built the isolated Windows x64 candidate from `f4811d79452e344780c740246374c2aa70b6402d`: 149,592,281 bytes, SHA-256 `07EDE3E3291EF02A786B6143AD56664EEC553765E86DA7E329BB9E0278B98163`.
+- On the secondary 1920×1080 display, the Gateway entered guest mode and exposed the guest-session notice. At 1280×720, the Arsenal page displayed its navigation, tool catalog, search, and vertically scrolling content without horizontal clipping in the captured viewport.
+- GitHub Quality run #776 (`49457433726`) passed for checkpoint `cdb252eb7b5578fc37047561287b8dacd82a15e6`, including Release build, ServerChecks, Desktop Smoke, legal gate, Website/Control Center regressions, and PostgreSQL authorization integration.
+- No account, Website, API, database, or release catalog was changed. This does not verify authenticated profile editing, exhaustive viewport/role coverage, TPM runtime, independent MFA recovery, Narrator speech, legal approval, or final owner release acceptance.

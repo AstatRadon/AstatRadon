@@ -1505,3 +1505,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - The public display-name visibility control is implemented across Desktop, API, and Website Workspace. PostgreSQL integration verifies visibility for guests, other users, and the owner, and confirms older clients retain their prior public default without changing unrelated profile visibility.
 - GitHub Quality run #772 (`49456464244`) passed Windows Release/regression and PostgreSQL integration on source checkpoint `f4811d79452e344780c740246374c2aa70b6402d`. Documentation checkpoint `1bd27dcf1d88d415daac871ef7a62a2afc8c05b3` then passed full GitHub Quality run #774 (`49456888492`), including Windows Release build, ServerChecks, Desktop Smoke, legal gate, Website regressions, and PostgreSQL integration.
 - The source and acceptance evidence are pushed to PR #59. No production deploy or release was performed; approved legal pages and remaining manual acceptance are still open.
+
+## Profile privacy candidate spot check · 2026-12-15
+
+- Built isolated Windows x64 candidate from source checkpoint `f4811d79452e344780c740246374c2aa70b6402d`; archive `artifacts/AstatRadon-0.5.0-profile-privacy-20261215-qa.zip` is 149,592,281 bytes with SHA-256 `07EDE3E3291EF02A786B6143AD56664EEC553765E86DA7E329BB9E0278B98163`.
+- Opened the candidate in guest mode on the secondary 1920×1080 display and confirmed the Gateway-to-guest transition, explicit guest-only session state, and Arsenal layout at 1280×720. No credentials were entered, no network tool was run, and no account or server data was changed.
+- GitHub Quality run #776 (`49457433726`) passed for documentation checkpoint `cdb252eb7b5578fc37047561287b8dacd82a15e6`. This reran Windows Release, security, Desktop Smoke, legal-gate, Website/Control Center regression, and PostgreSQL community authorization jobs.
+- This candidate spot check does not exercise the authenticated profile editor or all pages/roles/DPI settings. Production publishing remains gated by approved Terms/Privacy pages and final acceptance; TPM runtime, independent MFA key recovery, and spoken Narrator confirmation remain open.
