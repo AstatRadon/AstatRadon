@@ -270,3 +270,9 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - No authenticated session was used in this spot check and no account, release catalog, Website/API assets, production service, or application data was changed. Remaining legal, TPM, MFA-key recovery, Narrator, broad acceptance, and owner release gates remain open.
 
 On 2026-12-15, the current-source isolated Desktop QA app accepted the designated test account, showed the server-provided `Admins · Администратор` identity on Overview, and returned to Gateway with blank email and password fields after sign-out. No administration, profile, content, or settings action was taken. This verifies the client-side sign-out transition for one successful session; server-side revocation and error-path behavior were not independently verified. Broader role/page, accessibility, and release acceptance remain open.
+
+## Guest route check: Overview, Forum, News · secondary QA display · 2026-12-15
+
+- In the current isolated guest Desktop process, Overview displayed the guest welcome state, local-only investigation widgets, sign-in guidance for account and notifications, and the published update-channel summary.
+- Forum and News both opened their explicit “Нужен аккаунт ASTAT” state with a Gateway action. No sign-in was attempted and no account, local records, settings, or production data were changed.
+- This confirms three guest routes in one current process only; Nexus, all remaining routes, authenticated roles, accessibility speech, DPI variants, and exhaustive acceptance remain open.

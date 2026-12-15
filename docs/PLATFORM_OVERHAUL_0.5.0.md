@@ -3207,3 +3207,8 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - On the isolated current-source QA app, the designated test account authenticated against the configured official API. Overview showed the server account as `Admins · Администратор`; no administration or account-setting actions were taken.
 - Used the account menu's sign-out action. The app left the authenticated Overview and returned to Gateway with empty email and password fields. This verifies the patched client-side sign-out transition on this run; it does not independently prove server-side revocation or exercise a server-error response.
 - No profile, content, settings, or other account data was changed. No credentials are recorded. Production Website/API assets and services were not changed; approved legal copy and final release acceptance remain open.
+
+## Guest route check · Overview, Forum, News · 2026-12-15
+
+- In the isolated guest Desktop process on the secondary QA display, Overview showed its guest welcome, local-only widgets, account sign-in guidance, and update summary. Forum and News showed explicit account-required states with a Gateway action.
+- No sign-in was attempted; no account, local records, settings, or production data were changed. This is a three-route spot check, not full role/page acceptance.
