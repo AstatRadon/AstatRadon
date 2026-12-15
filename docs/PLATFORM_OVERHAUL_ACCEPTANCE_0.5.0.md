@@ -483,3 +483,9 @@ Rebuilt from HEAD `4b700baf39603b4b589d4956409068a8122398f7`. The portable candi
 - Using the user-designated test account in the isolated QA profile, Desktop sign-in against `https://astatradon.online/` succeeded and the Workspace showed an active server session and the account's Administrator role. The role-gated administration navigation appeared. No user directory, moderation records, or audit entries were opened; no content, settings, or account permissions were changed.
 - Signed out through the account menu after the check. The app returned to ASTAT Gateway. The test confirms the basic password sign-in/session/logout path for this account only; it is not acceptance of registration, email verification, password recovery, MFA, ordinary Member permissions, or all administrative operations.
 - No production release, database migration, or user content change occurred. Broad role/page acceptance, legal approval, key recovery, and owner release acceptance remain open.
+
+## Authenticated Website smoke check · 2026-12-15
+
+- The user-designated test account signed in to the official Website Community using the shared account API. The page showed an active session for the Administrator role and rendered the community navigation. No channel, direct conversation, user directory, or message content was opened; nothing was posted or changed.
+- Used the Website's sign-out action; it confirmed that the server session was revoked and returned to the login form. This verifies the basic Website password sign-in/session/logout path only, not MFA or community write permissions.
+- No production release, database migration, or user content change occurred. Broad role/page acceptance, legal approval, key recovery, and owner release acceptance remain open.
