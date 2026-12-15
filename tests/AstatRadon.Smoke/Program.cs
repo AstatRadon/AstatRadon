@@ -1358,9 +1358,15 @@ Check(contentDialogCount > 0 && darkContentDialogCount == contentDialogCount,
 var inputControlCount = System.Text.RegularExpressions.Regex.Matches(
     mainWindowSource, @"new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{").Count;
 var darkInputControlCount = System.Text.RegularExpressions.Regex.Matches(
-    mainWindowSource, @"new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{\s*RequestedTheme\s*=\s*ElementTheme\.Dark").Count;
+    mainWindowSource, @"new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{\s*RequestedTheme\s*=\s*ElementTheme\.Dark,\s*Background\s*=\s*Brush\(UiTokens\.(?:Canvas|Surface)\),\s*Foreground\s*=\s*Brush\(UiTokens\.(?:Text|TextPrimary)\),\s*BorderBrush\s*=\s*Brush\(UiTokens\.CardBorder\)").Count;
 Check(inputControlCount > 0 && darkInputControlCount == inputControlCount,
-    "Every Desktop text input and selector explicitly follows the dark theme, including dialog controls");
+    "Every Desktop text input and selector explicitly uses a dark surface, readable foreground, and contrasting border");
+var applicationResources = File.ReadAllText(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "App.xaml"));
+Check(applicationResources.Contains("x:Key=\"TextControlBackgroundFocused\" Color=\"#111218\"", StringComparison.Ordinal) &&
+      applicationResources.Contains("x:Key=\"ComboBoxBackgroundFocused\" Color=\"#111218\"", StringComparison.Ordinal) &&
+      applicationResources.Contains("x:Key=\"TextControlForegroundFocused\" Color=\"#F1F3F5\"", StringComparison.Ordinal),
+    "Application-level WinUI input-state resources keep focused popup controls dark and readable");
 Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparison.Ordinal) &&
       mainWindowSource.Contains("categoryCards", StringComparison.Ordinal) &&
       mainWindowSource.Contains("new ResponsiveWrapPanel", StringComparison.Ordinal) &&

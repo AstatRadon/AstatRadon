@@ -1478,3 +1478,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Added a Smoke guard requiring every `ContentDialog` initializer to specify `ElementTheme.Dark`, including a focused assertion for the generic prompt input.
 - Release Desktop build succeeded with 0 warnings and 0 errors; the full local Desktop Smoke suite passed. GitHub Quality run #728 (`49436042981`) passed both Windows release/regression and PostgreSQL community authorization jobs for source checkpoint `c07e954f335f54ed8e9ba5ee6e8f204a7f39de52`.
 - No account data, Website/API assets, or production services were changed. Full visual modal retest and broader DPI/accessibility/release acceptance remain open; the paired public release stays gated.
+
+## Desktop popup input visual regression · 2026-12-15
+
+- A focused check found that setting each input's dark theme still left the focused text box in a ContentDialog white. Added application-level WinUI input-state resources for popup trees and explicit dark surface, readable text, and border brushes to every Desktop text input and selector.
+- Rebuilt the isolated QA package with 0 warnings and 0 errors. The full local Desktop Smoke suite passed, including guards for all 63 text inputs/selectors and the focused popup resource keys.
+- Visual check on the secondary display at 1906×1033 confirmed the Investigations “Новый кейс” dialog has a dark input, readable text, and orange focus border. The dialog was canceled; no case or other data was written.
+- Updated the acceptance matrix to record this limited evidence. Narrator, broader DPI/resize, role coverage, and the remaining cross-platform/release gates remain open. No account data, Website/API assets, GitHub production release, or production service was changed.
