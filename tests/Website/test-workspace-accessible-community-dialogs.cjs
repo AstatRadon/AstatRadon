@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
 const sourcePath = path.join(root, 'sites/astatradon/src/workspace');
 const serverPath = path.join(root, 'src/AstatRadon.Server/wwwroot/workspace');
@@ -32,4 +33,58 @@ for (const [label, pattern] of [
 for (const selector of ['.communityActionDialog::backdrop', '.communityActionDialogActions', '.communityActionDialog :focus-visible']) {
   if (!styles.includes(selector)) throw new Error(`Missing Workspace dialog styling: ${selector}`);
 }
-console.log('PASS Workspace community editing, reporting, blocking, and deletion use accessible dialogs');
+class FakeElement {
+  constructor(tagName) { this.tagName = tagName; this.children = []; this.listeners = {}; this.attributes = {}; this.open = false; this.valid = true; }
+  append(...nodes) { for (const node of nodes) node.parent = this; this.children.push(...nodes); }
+  addEventListener(name, callback) { (this.listeners[name] ??= []).push(callback); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  remove() { this.removed = true; if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); }
+  showModal() { this.open = true; }
+  close(value = '') { this.returnValue = value; this.open = false; for (const callback of this.listeners.close ?? []) callback(); }
+  focus() { this.focused = true; }
+  reportValidity() { this.validated = true; return this.valid; }
+  click() { for (const callback of this.listeners.click ?? []) callback(); }
+  find(tagName) { if (this.tagName === tagName) return this; for (const child of this.children) { const result = child.find?.(tagName); if (result) return result; } return null; }
+}
+function dialogButtons(root) {
+  const result = [];
+  const visit = node => { if (node.tagName === 'button') result.push(node); for (const child of node.children) visit(child); };
+  visit(root);
+  return result;
+}
+
+(async () => {
+  const body = new FakeElement('body');
+  const window = {};
+  vm.runInNewContext(dialog, { document: { createElement: tag => new FakeElement(tag), body }, window, Promise });
+  let pending = window.astatCommunityDialogs.text({ title: 'Изменить сообщение', label: 'Текст сообщения', initialValue: 'Старый текст', minLength: 1, maxLength: 4000 });
+  let modal = body.children.at(-1);
+  let textarea = modal.find('textarea');
+  if (!modal.open || modal.attributes['aria-labelledby'] !== 'communityActionTitle' || textarea.value !== 'Старый текст' || textarea.minLength !== 1 || textarea.maxLength !== 4000 || !textarea.focused)
+    throw new Error('Workspace text dialog did not open with its label, bounds, initial value, and focus.');
+  textarea.value = 'Новый текст';
+  modal.find('form').valid = false;
+  dialogButtons(modal)[1].click();
+  if (!modal.open || !modal.find('form').validated) throw new Error('Invalid Workspace input closed without native validation.');
+  modal.find('form').valid = true;
+  dialogButtons(modal)[1].click();
+  if (await pending !== 'Новый текст' || !modal.removed || body.children.length !== 0)
+    throw new Error('Workspace text submission did not return the value and remove the dialog.');
+
+  pending = window.astatCommunityDialogs.text({ title: 'Жалоба', label: 'Причина', minLength: 3, maxLength: 500 });
+  modal = body.children.at(-1);
+  modal.close(''); // Simulates Escape or another native cancellation path.
+  if (await pending !== null || !modal.removed) throw new Error('Workspace text cancellation must return null and remove entered values.');
+
+  pending = window.astatCommunityDialogs.confirm('Удалить сообщение?', 'Сообщение будет удалено.', 'Удалить');
+  modal = body.children.at(-1);
+  dialogButtons(modal)[0].click();
+  if (await pending !== false || !modal.removed) throw new Error('Workspace confirmation cancellation did not resolve safely.');
+
+  pending = window.astatCommunityDialogs.confirm('Удалить сообщение?', 'Сообщение будет удалено.', 'Удалить');
+  modal = body.children.at(-1);
+  dialogButtons(modal)[1].click();
+  if (await pending !== true || !modal.removed || body.children.length !== 0)
+    throw new Error('Workspace destructive confirmation did not resolve or clean up.');
+  console.log('PASS Workspace community dialogs validate input, focus fields, cancel safely, confirm actions, and clean up');
+})().catch(error => { console.error(error); process.exitCode = 1; });
