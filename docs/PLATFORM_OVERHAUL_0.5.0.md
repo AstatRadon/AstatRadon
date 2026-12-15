@@ -3256,3 +3256,7 @@ Added account-scoped forum bookmarks, distinct-account topic views, and per-acco
 ## Live preflight after guest Dispatch update · 2026-12-15
 
 Read-only preflight returned HTTP 200 for the home page and all 12 required nonlegal public pages, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`. Both health checks reported `ready`; API catalog and Website manifest matched at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. Only `/terms/` and `/privacy/` returned HTTP 404. No production state changed; legal approval remains the publication gate.
+
+## Pre-existing guest window source check · 2026-12-15
+
+The already-open `qa-screen-current-20261215` guest window was read-only inspected on the secondary display. Academy showed nine course cards and vertical scrolling with no visible horizontal clipping at 1426×912. SHA-256 of its running Desktop executable was `ACB01ACBA4B53BCE12C1B06D8838C7AF0E63125F06B7B3403AEA5BE0F57A9496`, which does not match the current Dispatch candidate's packaged executable (`FED7A2B321C291EC4DA35955A1191715F83E6FE6BFC310DA0BD00DEBF2788AA1`). This is explicitly excluded from current-source acceptance. Navigation was returned to Investigations; no record, setting, account, or production data was changed.
