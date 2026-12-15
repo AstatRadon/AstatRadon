@@ -1499,3 +1499,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - On the secondary display, snapped the current-source guest QA app to a 960×1040 px window and inspected Arsenal. Navigation remained reachable by scrolling; the category cards, display filter, catalog search, and tool cards showed no horizontal clipping. Restored the window to its original maximized size afterward.
 - The view was read-only: no sign-in, external tool launch, preference change, or data write. This is one compact-width spot check, not exhaustive DPI, resize, or role acceptance.
 - GitHub Quality run #740 (`49442308928`) passed Windows Release/regression and PostgreSQL community authorization jobs for source checkpoint `ca8d98b4a7d314ef39655ad6084ef3f704d2ba68`.
+
+## Profile visibility change · CI and release status · 2026-12-15
+
+- The public display-name visibility control is implemented across Desktop, API, and Website Workspace. PostgreSQL integration verifies visibility for guests, other users, and the owner, and confirms older clients retain their prior public default without changing unrelated profile visibility.
+- GitHub Quality run #772 (`49456464244`) passed Windows Release/regression and PostgreSQL integration on source checkpoint `f4811d79452e344780c740246374c2aa70b6402d`. Documentation checkpoint `1bd27dcf1d88d415daac871ef7a62a2afc8c05b3` then passed full GitHub Quality run #774 (`49456888492`), including Windows Release build, ServerChecks, Desktop Smoke, legal gate, Website regressions, and PostgreSQL integration.
+- The source and acceptance evidence are pushed to PR #59. No production deploy or release was performed; approved legal pages and remaining manual acceptance are still open.

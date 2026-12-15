@@ -155,3 +155,9 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - GitHub Quality run #772 (`49456464244`) passed both Windows Release/regression checks and PostgreSQL community authorization integration on commit `f4811d79452e344780c740246374c2aa70b6402d`.
 - The PostgreSQL suite exercised public display-name visibility, owner/guest/other-account filtering, and the legacy-client default while retaining the other preexisting public profile fields. Windows checks covered the current Release build, server security checks, Desktop smoke checks, legal release gate, and Website/Control Center regressions.
 - The code remains on PR #59; no merge or production deployment occurred. Legal pages still return 404 in the last recorded public preflight, and release approval and remaining manual acceptance checks remain open.
+
+## Profile privacy CI confirmation · 2026-12-15
+
+- GitHub Quality run #774 (`49456888492`) passed on documentation checkpoint `1bd27dcf1d88d415daac871ef7a62a2afc8c05b3`. Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, legal-gate verifier, Website/Control Center regressions, and PostgreSQL community authorization integration all passed.
+- The earlier source checkpoint `f4811d79452e344780c740246374c2aa70b6402d` is covered by the fully passing run #772; this run revalidated the same source with the acceptance record included. No product binary, production website, API, database, or release catalog was changed.
+- This confirms automated regression coverage for display-name privacy and legacy-client behavior. The full overhaul remains active; production release approval, approved Terms/Privacy pages, TPM hardware check, independent MFA key recovery, spoken Narrator output, and broad role/viewport acceptance remain open.
