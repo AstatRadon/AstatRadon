@@ -1402,6 +1402,11 @@ Check(mainWindowSource.Contains("output.Text = \"\";", StringComparison.Ordinal)
     "Arsenal clears stale results before reruns and presents failures through the safe localized error mapper");
 Check(mainWindowSource.Contains("\"dns.lookup\" => \"Готово · системный DNS\"", StringComparison.Ordinal),
     "Arsenal labels DNS completion as a system resolver lookup, not local-only analysis");
+Check(mainWindowSource.Contains("\"source.verify\" => \"Готово · публичный HTTPS/TLS\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"network.trace\" => \"Готово · трассировка маршрута\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("_ => \"Готово · операция выполнена\"", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("_ => \"Готово • локальный анализ\"", StringComparison.Ordinal),
+    "Arsenal does not label network operations as local-only and gives specific completion status for common network tools");
 var arsenalCatalogStart = mainWindowSource.IndexOf("var catalog = new Dictionary", StringComparison.Ordinal);
 var arsenalCatalogEnd = arsenalCatalogStart < 0 ? -1 : mainWindowSource.IndexOf("var legacyToolLabels", arsenalCatalogStart, StringComparison.Ordinal);
 var arsenalDispatcherStart = mainWindowSource.IndexOf("runSelectedToolAsync = async", StringComparison.Ordinal);

@@ -81,3 +81,9 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - Ran the current-source portable package in guest mode on the secondary QA display (1906×1033). `example.com` resolved to two IPv4 addresses and the status bar displayed `Готово · системный DNS`. This confirms the visible runtime behavior as well as the local Smoke assertion; the test did not sign in or change production/local account data.
 - An older QA window still showed its original `local analysis` label; it was a prior dated build, not the current-source package. Verification was repeated against the fresh `dns-status-20261215` package before recording this result.
 - Public website/API release catalogs remain on the previously matched package. The current-source paired website candidate is still blocked by unapproved/missing Terms and Privacy pages; no public site, API, or catalog update was made.
+
+## Arsenal completion labels · 2026-12-15
+
+- Extended Desktop completion labels for common network probes (port checks, Ping, route tracing, HTTPS/TLS, HTTP headers, web checks, ThreatFox, and URLhaus). Unknown or less common actions now use the neutral “operation completed” label instead of incorrectly claiming the work was local-only.
+- The complete local `AstatRadon.Smoke` suite passed after the change. The fresh current-source package was also visually and functionally checked on the secondary QA display: `example.com` returned two IPv4 addresses and the status bar identified the system DNS resolver.
+- This is a Desktop-only change. The public Website/API catalogs remain on the previously matched release pending approved Terms and Privacy pages.
