@@ -1335,10 +1335,14 @@ Check(mainWindowSource.Contains("PlaceholderText = \"Поиск в Nexus (2–10
     "Desktop Forum and Nexus search limits match API validation");
 Check(accountClientSource.Contains("LoginHistoryAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("MarkLoginHistoryReadAsync", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("RefreshLoginNotificationsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RefreshNotificationSummaryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowNotificationCenterAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetSupportNotificationsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.MarkSupportNotificationReadAsync(notification.Id)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Новые уведомления безопасности и поддержки", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ShowLoginHistoryAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AddLoginHistorySettingsAsync", StringComparison.Ordinal),
-    "Desktop shows and clears backend-backed login security notifications and history");
+    "Desktop notification center combines backend-backed security and support notifications while preserving login history");
 Check(localStoreSource.Contains("RestoreAsync(string source) => _ = await ImportBackupAsync(source)", StringComparison.Ordinal) &&
       localStoreSource.Contains("INSERT OR IGNORE INTO notes", StringComparison.Ordinal) &&
       localStoreSource.Contains("INSERT OR IGNORE INTO settings", StringComparison.Ordinal),
@@ -1540,7 +1544,7 @@ Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) 
       mainWindowSource.Contains("selector.SelectedIndex = channel switch", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Канал: {displayChannel}", StringComparison.Ordinal) &&
       mainWindowSource.Contains("notifications", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Открыть историю входов", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Открыть уведомления", StringComparison.Ordinal) &&
       mainWindowSource.Contains("status.Text = \"Сессия аккаунта подключена\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("overview:progress-failed-", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("new ProgressBar { Minimum = 0, Maximum = total", StringComparison.Ordinal) &&
@@ -1737,10 +1741,11 @@ Check(mainWindowSource.Contains("AddCredentialEditor(\"URLhaus\", \"URLhaus\", \
 Check(mainWindowSource.Contains("notifications:login-history-auto-refresh", StringComparison.Ordinal) &&
       mainWindowSource.Contains("private bool securityNotificationsEnabled;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("securityNotificationsEnabled = string.Equals(await localStore.GetSettingAsync(\"notifications:login-history-auto-refresh\"), \"true\"", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("vm.HasProfileAccount && securityNotificationsEnabled", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("if (!securityNotificationsEnabled) return;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (vm.HasProfileAccount) await RefreshNotificationSummaryAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (securityNotificationsEnabled)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("unreadSupportCount = (await api.GetSupportNotificationsAsync()).Count", StringComparison.Ordinal) &&
       mainWindowSource.Contains("История входов остаётся доступна вручную", StringComparison.Ordinal),
-    "Security notification polling preference persists, controls automatic refresh, and preserves manual history access");
+    "Security notification preference controls login polling while support notification counts refresh independently");
 
 var directory = Directory.CreateTempSubdirectory("astatradon-smoke-");
 try

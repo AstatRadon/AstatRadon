@@ -178,6 +178,7 @@ public sealed class MainWindow : Window
     private Button? navigationToggle;
     private Button? loginNotificationButton;
     private int unreadLoginCount;
+    private int unreadSupportCount;
     private bool securityNotificationsEnabled;
     private bool navigationCollapsed;
     private Canvas? constellationCanvas;
@@ -312,8 +313,9 @@ public sealed class MainWindow : Window
         header.Children.Add(pageHeading);
         var headerActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         headerActions.Children.Add(Button("⌕ Общий поиск", async () => await OpenGlobalSearchAsync()));
-        loginNotificationButton = Button("◷ Входы", async () => await ShowLoginHistoryAsync());
-        ToolTipService.SetToolTip(loginNotificationButton, "История входов и уведомления безопасности");
+        loginNotificationButton = Button("◷ Уведомления", ShowNotificationCenterAsync);
+        ToolTipService.SetToolTip(loginNotificationButton, "Новые уведомления безопасности и поддержки");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(loginNotificationButton, "Центр уведомлений аккаунта");
         headerActions.Children.Add(loginNotificationButton);
         var accountMenu = new MenuFlyout();
         var myProfileItem = new MenuFlyoutItem { Text = "Мой профиль" };
@@ -368,7 +370,7 @@ public sealed class MainWindow : Window
         RenderPage();
         toastTimer = DispatcherQueue.CreateTimer(); toastTimer.Interval = TimeSpan.FromSeconds(6);
         toastTimer.Tick += (_, _) => { toast.Visibility = Visibility.Collapsed; toastTimer.Stop(); };
-        refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += (_, _) => _ = Run(async () => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); if (vm.HasProfileAccount && securityNotificationsEnabled) await RefreshLoginNotificationsAsync(); }); refreshTimer.Start();
+        refreshTimer = DispatcherQueue.CreateTimer(); refreshTimer.Interval = TimeSpan.FromSeconds(30); refreshTimer.Tick += (_, _) => _ = Run(async () => { if (page == "Nexus" && !nexusSearchActive) await LoadMessages(false, preserveHistory: true); if (vm.HasProfileAccount) await RefreshNotificationSummaryAsync(); }); refreshTimer.Start();
     }
 
     public async Task InitializeWorkspaceAsync()
@@ -463,7 +465,16 @@ public sealed class MainWindow : Window
         pageHeading.Text = "ASTATRADON  /  " + NavigationLabel(page).ToUpperInvariant();
         accountIdentity.Content = DesktopText.Get("Shell.Account") + "  •  " + (string.IsNullOrWhiteSpace(vm.UserName) || !vm.HasProfileAccount ? DesktopText.Get("Shell.Unauthenticated") : vm.UserName + (vm.IsOwner ? "  /  " + DesktopText.Get("Shell.Owner") : "") + "  ▾");
         accountIdentity.IsEnabled = vm.HasProfileAccount;
-        if (loginNotificationButton is not null) loginNotificationButton.Visibility = vm.HasProfileAccount ? Visibility.Visible : Visibility.Collapsed;
+        if (loginNotificationButton is not null)
+        {
+            loginNotificationButton.Visibility = vm.HasProfileAccount ? Visibility.Visible : Visibility.Collapsed;
+            if (!vm.HasProfileAccount)
+            {
+                unreadLoginCount = 0;
+                unreadSupportCount = 0;
+                UpdateNotificationButton();
+            }
+        }
         contextSession.Text = !vm.HasProfileAccount ? DesktopText.Get("Shell.SignInRequired") : vm.UserName + " • " + vm.ProfileRoleName;
         UpdateAdminNavigationVisibility();
         App.RecordDiagnosticStage("page:admin-nav-updated");
@@ -1812,7 +1823,7 @@ public sealed class MainWindow : Window
         if (!vm.HasProfileAccount)
         {
             if (visibleWidgets.Contains("account")) OverviewCard("Аккаунт", "Подключите аккаунт через Gateway для сообщества, прогресса и уведомлений.");
-            if (visibleWidgets.Contains("notifications")) OverviewCard("Уведомления о входах", "Войдите в аккаунт, чтобы просматривать уведомления безопасности.");
+            if (visibleWidgets.Contains("notifications")) OverviewCard("Уведомления", "Войдите в аккаунт, чтобы просматривать уведомления безопасности и поддержки.");
             if (visibleWidgets.Contains("updates"))
             {
                 var updateSummary = await GetOverviewUpdateSummaryAsync();
@@ -1863,15 +1874,16 @@ public sealed class MainWindow : Window
             OverviewCard("Последние темы форума", topics.Length == 0 ? "Тем форума пока нет." : string.Join("\n", topics.Select(x => $"{x.Title} · {x.Replies} ответов")));
         }
         catch { if (!IsCurrentOverviewRender(generation)) return; OverviewCard("Последние темы форума", "Форум временно недоступен."); }
-        await RefreshLoginNotificationsAsync();
+        await RefreshNotificationSummaryAsync();
         if (!IsCurrentOverviewRender(generation)) return;
         if (visibleWidgets.Contains("notifications"))
         {
-            var summary = securityNotificationsEnabled
+            var loginSummary = securityNotificationsEnabled
                 ? unreadLoginCount == 0 ? "Непросмотренных успешных входов нет." : $"Непросмотренных успешных входов: {unreadLoginCount}."
                 : "Автообновление отключено. Историю входов можно открыть вручную.";
-            OverviewCard("Уведомления о входах", summary);
-            body.Children.Add(Button("Открыть историю входов", async () => await ShowLoginHistoryAsync()));
+            var supportSummary = unreadSupportCount == 0 ? "Новых уведомлений поддержки нет." : $"Новых уведомлений поддержки: {unreadSupportCount}.";
+            OverviewCard("Уведомления", $"{loginSummary} {supportSummary}");
+            body.Children.Add(Button("Открыть уведомления", ShowNotificationCenterAsync));
         }
         if (visibleWidgets.Contains("updates"))
         {
@@ -4287,18 +4299,130 @@ try {
         body.Children.Add(preference);
     }
 
-    private async Task RefreshLoginNotificationsAsync()
+    private async Task RefreshNotificationSummaryAsync()
     {
-        if (!securityNotificationsEnabled) return;
+        if (!vm.HasProfileAccount)
+        {
+            unreadLoginCount = 0;
+            unreadSupportCount = 0;
+            UpdateNotificationButton();
+            return;
+        }
+
+        if (securityNotificationsEnabled)
+        {
+            try
+            {
+                var history = await account.LoginHistoryAsync();
+                if (securityNotificationsEnabled) unreadLoginCount = Math.Max(0, history.UnreadCount);
+            }
+            catch { /* Auth/session state can change between the UI timer and the API request. */ }
+        }
+        else unreadLoginCount = 0;
+
         try
         {
-            var history = await account.LoginHistoryAsync();
-            if (!securityNotificationsEnabled) return;
-            unreadLoginCount = Math.Max(0, history.UnreadCount);
-            if (loginNotificationButton is not null)
-                loginNotificationButton.Content = unreadLoginCount == 0 ? "◷ Входы" : $"◷ Входы · {unreadLoginCount}";
+            unreadSupportCount = (await api.GetSupportNotificationsAsync()).Count;
         }
-        catch { /* Auth/session state can change between the UI timer and the API request. */ }
+        catch { /* Keep the last known support count when the service is temporarily unavailable. */ }
+
+        UpdateNotificationButton();
+    }
+
+    private void UpdateNotificationButton()
+    {
+        if (loginNotificationButton is null) return;
+        var unread = unreadLoginCount + unreadSupportCount;
+        loginNotificationButton.Content = unread == 0 ? "◷ Уведомления" : $"◷ Уведомления · {unread}";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(loginNotificationButton, unread == 0
+            ? "Центр уведомлений аккаунта; новых уведомлений нет"
+            : $"Центр уведомлений аккаунта; новых уведомлений: {unread}");
+    }
+
+    private async Task ShowNotificationCenterAsync()
+    {
+        AstatRadon.Infrastructure.Networking.LoginHistoryResponse? history = null;
+        IReadOnlyList<SupportNotificationDto>? supportNotifications = null;
+        IReadOnlyList<SupportTicketDto> tickets = [];
+        string? historyError = null;
+        string? supportError = null;
+
+        try { history = await account.LoginHistoryAsync(); }
+        catch (Exception ex) { historyError = Explain(ex); }
+
+        try
+        {
+            supportNotifications = await api.GetSupportNotificationsAsync();
+            if (supportNotifications.Count > 0) tickets = await api.GetTicketsAsync();
+        }
+        catch (Exception ex) { supportError = Explain(ex); }
+
+        ContentDialog? notificationDialog = null;
+        var content = new StackPanel { Spacing = 12 };
+        var visibleLoginItems = history?.Items.Take(20).ToArray() ?? [];
+        if (historyError is not null)
+            content.Children.Add(new TextBlock { Text = "Уведомления безопасности недоступны: " + historyError, Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
+        else
+        {
+            content.Children.Add(new TextBlock { Text = "Безопасность аккаунта", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.AccentBright) });
+            if (visibleLoginItems.Length == 0)
+                content.Children.Add(new TextBlock { Text = "Новых событий входа нет.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+            foreach (var item in visibleLoginItems)
+            {
+                var kind = item.LoginType == "trusted_device" ? "Доверенное устройство" : "Пароль";
+                var details = $"{item.CreatedAt.ToLocalTime():g} · {kind}\n{item.DeviceName} · {item.OperatingSystem} · AstatRadon {item.AppVersion}\nIP: {item.IpAddress ?? "не определён"} · {(item.ReadAt is null ? "Новое" : "Просмотрено")}";
+                content.Children.Add(new Border { Background = Brush(UiTokens.Card), BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Child = new TextBlock { Text = details, Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap } });
+            }
+        }
+
+        content.Children.Add(new TextBlock { Text = "Поддержка", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.AccentBright), Margin = new Thickness(0, 8, 0, 0) });
+        if (supportError is not null)
+            content.Children.Add(new TextBlock { Text = "Уведомления поддержки недоступны: " + supportError, Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap });
+        else if (supportNotifications!.Count == 0)
+            content.Children.Add(new TextBlock { Text = "Новых уведомлений поддержки нет.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+        else foreach (var notification in supportNotifications)
+        {
+            var card = new StackPanel { Spacing = 6, Padding = new Thickness(12), Background = Brush(UiTokens.Card) };
+            card.Children.Add(new TextBlock { Text = $"#{notification.TicketId} · {notification.Subject}", FontSize = 15, Foreground = Brush(UiTokens.AccentBright), TextWrapping = TextWrapping.Wrap });
+            card.Children.Add(new TextBlock { Text = $"{notification.Summary}\n{notification.CreatedAt.ToLocalTime():g}", Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap });
+            var target = tickets.FirstOrDefault(ticket => ticket.Id == notification.TicketId);
+            if (target is not null)
+                card.Children.Add(Button("Открыть обращение", async () =>
+                {
+                    try
+                    {
+                        await api.MarkSupportNotificationReadAsync(notification.Id);
+                        notificationDialog?.Hide();
+                        page = "Support";
+                        RenderPage();
+                        await OpenSupportTicketAsync(target);
+                        await RefreshNotificationSummaryAsync();
+                    }
+                    catch (Exception ex) { status.Text = "Не удалось открыть уведомление поддержки: " + Explain(ex); }
+                }));
+            else
+                card.Children.Add(new TextBlock { Text = "Связанное обращение сейчас недоступно; уведомление останется непрочитанным.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+            content.Children.Add(new Border { Child = card, BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8) });
+        }
+
+        notificationDialog = new ContentDialog
+        {
+            RequestedTheme = ElementTheme.Dark,
+            Title = "Уведомления",
+            Content = new ScrollViewer { Content = content, MaxHeight = 560, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            CloseButtonText = "Закрыть",
+            XamlRoot = Content.XamlRoot
+        };
+        await notificationDialog.ShowAsync();
+        if (history is not null)
+        {
+            foreach (var item in visibleLoginItems.Where(x => x.ReadAt is null))
+            {
+                try { await account.MarkLoginHistoryReadAsync(item.Id); }
+                catch { break; }
+            }
+        }
+        await RefreshNotificationSummaryAsync();
     }
 
     private async Task AddSecurityNotificationSettingsAsync()
@@ -4325,10 +4449,10 @@ try {
                 if (!enabled)
                 {
                     unreadLoginCount = 0;
-                    if (loginNotificationButton is not null) loginNotificationButton.Content = "◷ Входы";
+                    UpdateNotificationButton();
                 }
                 else if (vm.HasProfileAccount)
-                    await RefreshLoginNotificationsAsync();
+                    await RefreshNotificationSummaryAsync();
                 status.Text = enabled ? "Автоматическое обновление счётчика новых входов включено." : "Автоматическое обновление выключено; историю входов можно открыть вручную.";
             }
             catch (Exception ex)
@@ -4365,7 +4489,7 @@ try {
             await dialog.ShowAsync();
             foreach (var item in items.Where(x => x.ReadAt is null))
                 await account.MarkLoginHistoryReadAsync(item.Id);
-            await RefreshLoginNotificationsAsync();
+            await RefreshNotificationSummaryAsync();
         }
         catch (Exception ex) { status.Text = "История входов недоступна: " + Explain(ex); }
     }
@@ -4387,9 +4511,9 @@ try {
                 body.Children.Add(Button("Отметить уведомления прочитанными", async () =>
                 {
                     foreach (var item in history.Items.Where(x => x.ReadAt is null)) await account.MarkLoginHistoryReadAsync(item.Id);
-                    await RefreshLoginNotificationsAsync(); RenderPage();
+                    await RefreshNotificationSummaryAsync(); RenderPage();
                 }));
-            await RefreshLoginNotificationsAsync();
+            await RefreshNotificationSummaryAsync();
         }
         catch (Exception ex) { Card("История входов недоступна", Explain(ex)); }
     }
