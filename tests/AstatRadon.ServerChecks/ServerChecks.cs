@@ -330,10 +330,17 @@ internal static class ServerChecks
             ?? throw new InvalidOperationException("Profile visibility validator was not found.");
         if (visibilityValidator.Invoke(null, [null]) is not true ||
             visibilityValidator.Invoke(null, [new Dictionary<string, bool> { ["about"] = true, ["activity"] = false }]) is not true ||
+            visibilityValidator.Invoke(null, [new Dictionary<string, bool> { ["displayName"] = false }]) is not true ||
             visibilityValidator.Invoke(null, [new Dictionary<string, bool> { ["about"] = true, ["internalFlag"] = true }]) is not false ||
             visibilityValidator.Invoke(null, [Enumerable.Range(0, 14).ToDictionary(index => $"unknown{index}", _ => true)]) is not false)
             throw new InvalidOperationException("Profile visibility must accept supported settings and reject unknown or oversized dictionaries.");
         Console.WriteLine("PASS profile visibility accepts only the bounded allowlist of public fields");
+        var publicProfileStart = communitySource.IndexOf("app.MapGet(\"/profiles/{username}\"", StringComparison.Ordinal);
+        var publicProfileEnd = communitySource.IndexOf("app.MapGet(\"/dispatch/public\"", publicProfileStart, StringComparison.Ordinal);
+        if (publicProfileStart < 0 || publicProfileEnd <= publicProfileStart ||
+            !communitySource[publicProfileStart..publicProfileEnd].Contains("displayName=optional(4,\"displayName\")", StringComparison.Ordinal))
+            throw new InvalidOperationException("Public profile display names must be filtered through the displayName visibility preference.");
+        Console.WriteLine("PASS public profile display names honor the explicit privacy preference");
         var imageGate = (SemaphoreSlim?)communityType.GetField("ProfileImageValidationGate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null)
             ?? throw new InvalidOperationException("Profile image validation concurrency gate was not initialized.");
         if (!imageGate.Wait(0)) throw new InvalidOperationException("Profile image validation gate should start available.");

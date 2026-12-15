@@ -2558,6 +2558,7 @@ public sealed class MainWindow : Window
         fields.Children.Add(new TextBlock { Text = "Выберите, какие дополнительные поля будут доступны другим пользователям. Закрытые поля не передаются в публичную карточку.", Foreground = Brush(UiTokens.TextMuted), TextWrapping = TextWrapping.Wrap });
         var visibilityControls = new Dictionary<string, CheckBox>(StringComparer.Ordinal)
         {
+            ["displayName"] = new() { Content = "Отображаемое имя", IsChecked = visibility.GetValueOrDefault("displayName", true) },
             ["about"] = new() { Content = "О себе", IsChecked = visibility.GetValueOrDefault("about") },
             ["specialization"] = new() { Content = "Специализация", IsChecked = visibility.GetValueOrDefault("specialization") },
             ["skills"] = new() { Content = "Навыки", IsChecked = visibility.GetValueOrDefault("skills") },
@@ -2575,7 +2576,7 @@ public sealed class MainWindow : Window
         var visibilityGrid = new Grid { ColumnSpacing = 20, RowSpacing = 2 };
         visibilityGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         visibilityGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (var row = 0; row < 6; row++) visibilityGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        for (var row = 0; row < (visibilityControls.Count + 1) / 2; row++) visibilityGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var index = 0;
         foreach (var control in visibilityControls.Values)
         {

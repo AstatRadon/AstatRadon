@@ -139,4 +139,11 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 ## Server regression rerun · 2026-12-15
 
 - Re-ran the existing `AstatRadon.ServerChecks` suite against the current source. It passed the account transport, migration safety, bounded rate limiting, authentication/MFA, trusted-device IP/proof validation, profile visibility and image limits, parameterized SQL, administrative authorization, release URL validation, health/degraded mode, and Community/support fail-closed checks. The checks use isolated in-memory/test-host scenarios and did not modify production or account data.
-- Source review of `/profiles/{username}` confirmed that optional profile fields and activity are projected through the bounded visibility allowlist; no reproducible visibility defect was found, so no speculative API behavior change was made.
+- Source review of `/profiles/{username}` found that the optional display name bypassed the bounded visibility allowlist; the issue and fix are recorded below.
+
+## Profile display-name privacy · 2026-12-15
+
+- Fixed a privacy gap: a user's optional display name was always included in the public profile response, with no visibility control. The profile editor now has an explicit “Отображаемое имя” setting, and the public API applies it through the same bounded visibility filter as other profile fields.
+- Existing profile rows receive `displayName: true` only when the preference is absent, preserving their previous behavior. The profile table default is updated additively; no user data is removed or overwritten where a preference already exists.
+- Current-source `AstatRadon.ServerChecks` and full `AstatRadon.Smoke` both exited 0. New regressions verify that the API accepts the bounded preference and the public response filters display names through it.
+- Production API/site deployment was not performed. The paired public release remains gated on approved Terms and Privacy pages and final acceptance.

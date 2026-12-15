@@ -15,7 +15,7 @@ internal static class CommunityEndpoints
     private static readonly SemaphoreSlim ProfileImageValidationGate = new(1, 1);
     private static readonly HashSet<string> ProfileVisibilityKeys = new(StringComparer.Ordinal)
     {
-        "about", "specialization", "skills", "languages", "operatingSystems", "interests", "github",
+        "displayName", "about", "specialization", "skills", "languages", "operatingSystems", "interests", "github",
         "experience", "avatar", "banner", "customLinks", "achievements", "activity"
     };
     private const long MaximumProfileImagePixels = 2_097_152;
@@ -748,7 +748,7 @@ internal static class CommunityEndpoints
             }
             var publicAchievements=achievements.Where(b=>AchievementProgression.Catalog.ContainsKey(b.Code)).GroupBy(b=>b.Code,StringComparer.Ordinal).Select(g=>g.First()).OrderBy(b=>b.EarnedAt).Select(b=>new{code=b.Code,title=AchievementProgression.Catalog[b.Code].Title,description=AchievementProgression.Catalog[b.Code].Description,category=AchievementProgression.Catalog[b.Code].Category,rarity=AchievementProgression.Catalog[b.Code].Rarity,icon=AchievementProgression.Catalog[b.Code].Icon,earnedAt=b.EarnedAt}).ToArray();
             var publicXp=canViewAchievements?rd.GetInt64(16):(long?)null;var publicLevel=publicXp is long value?AstatRankProgression.LevelForXp(value):(int?)null;
-            var publicName=rd.GetString(0);var astatId=rd.GetInt64(1);var role=rd.GetString(2);var displayName=rd.IsDBNull(4)?null:rd.GetString(4);var linksJson=rd.IsDBNull(19)?"[]":rd.GetString(19);
+            var publicName=rd.GetString(0);var astatId=rd.GetInt64(1);var role=rd.GetString(2);var displayName=optional(4,"displayName");var linksJson=rd.IsDBNull(19)?"[]":rd.GetString(19);
             var about=optional(5,"about");var specialization=optional(6,"specialization");var skills=json(7,"skills");var languages=json(8,"languages");var systems=json(9,"operatingSystems");var interests=json(10,"interests");var github=optional(11,"github");var experience=optional(12,"experience");var avatar=show("avatar")&&!rd.IsDBNull(13)?rd.GetString(13):null;var banner=show("banner")&&!rd.IsDBNull(15)?rd.GetString(15):null;
             var publicVisibility=visibility.RootElement.Clone();await rd.DisposeAsync();
             string[]? customLinks=null;

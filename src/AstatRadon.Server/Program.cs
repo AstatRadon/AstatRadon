@@ -389,13 +389,14 @@ if (args.Contains("--migrate"))
             display_name text, about text, specialization text, skills jsonb NOT NULL DEFAULT '[]',
             languages jsonb NOT NULL DEFAULT '[]', operating_systems jsonb NOT NULL DEFAULT '[]',
             interests jsonb NOT NULL DEFAULT '[]', github_url text, experience text, avatar_data text, banner_data text,
-            visibility jsonb NOT NULL DEFAULT '{"about":true,"specialization":true,"skills":true,"languages":true,"operatingSystems":true,"interests":true,"github":true,"experience":true,"avatar":true,"banner":true}'::jsonb,
+            visibility jsonb NOT NULL DEFAULT '{"displayName":true,"about":true,"specialization":true,"skills":true,"languages":true,"operatingSystems":true,"interests":true,"github":true,"experience":true,"avatar":true,"banner":true}'::jsonb,
             updated_at timestamptz NOT NULL DEFAULT now());
         ALTER TABLE astatradon.profiles ADD COLUMN IF NOT EXISTS banner_data text;
         ALTER TABLE astatradon.profiles ADD COLUMN IF NOT EXISTS featured_achievements jsonb NOT NULL DEFAULT '[]'::jsonb;
         ALTER TABLE astatradon.profiles ADD COLUMN IF NOT EXISTS custom_links jsonb NOT NULL DEFAULT '[]'::jsonb;
-        ALTER TABLE astatradon.profiles ALTER COLUMN visibility SET DEFAULT '{"about":true,"specialization":true,"skills":true,"languages":true,"operatingSystems":true,"interests":true,"github":true,"experience":true,"avatar":true,"banner":true,"achievements":true}'::jsonb;
+        ALTER TABLE astatradon.profiles ALTER COLUMN visibility SET DEFAULT '{"displayName":true,"about":true,"specialization":true,"skills":true,"languages":true,"operatingSystems":true,"interests":true,"github":true,"experience":true,"avatar":true,"banner":true,"achievements":true}'::jsonb;
         UPDATE astatradon.profiles SET visibility=visibility || '{"achievements":true}'::jsonb WHERE NOT (visibility ? 'achievements');
+        UPDATE astatradon.profiles SET visibility=visibility || '{"displayName":true}'::jsonb WHERE NOT (visibility ? 'displayName');
         CREATE TABLE IF NOT EXISTS astatradon.chat_channels (
             slug text PRIMARY KEY, title text NOT NULL, access_role text NOT NULL DEFAULT 'Member',
             post_mode text NOT NULL DEFAULT 'Everyone' CHECK (post_mode IN ('Everyone','Admin','Moderator','Selected')),

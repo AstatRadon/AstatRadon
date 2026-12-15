@@ -1287,6 +1287,9 @@ Check(mainWindowSource.Contains("customLinks.Text.Split", StringComparison.Ordin
       communityEndpointsSource.Contains("show(\"customLinks\")", StringComparison.Ordinal) &&
       communityEndpointsSource.Contains("custom_links=COALESCE", StringComparison.Ordinal),
     "Profile links are owner-editable, HTTPS-only, privacy-gated, and preserved for older clients");
+Check(mainWindowSource.Contains("[\"displayName\"] = new() { Content = \"Отображаемое имя\", IsChecked = visibility.GetValueOrDefault(\"displayName\", true) }", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("displayName=optional(4,\"displayName\")", StringComparison.Ordinal),
+    "Profile owners can hide their optional display name while legacy profiles keep their current public visibility");
 Check(mainWindowSource.Contains("p.CourseCount is int courseCount", StringComparison.Ordinal) &&
       mainWindowSource.Contains("p.CtfCount is int ctfCount", StringComparison.Ordinal) &&
       communityClientSource.Contains("int? CourseCount", StringComparison.Ordinal) &&
