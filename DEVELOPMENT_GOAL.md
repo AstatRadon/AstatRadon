@@ -1521,3 +1521,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - GitHub Quality run #780 (`49460162725`) passed the Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, legal-gate verifier, Website/Control Center regressions, and PostgreSQL community authorization integration for commit `641faf9ea723d20ae68c2ed67a8ca8cbf2c41f22`.
 - Follow-up documentation checkpoint `b79886bb93095148fc013228a280097e9d64f11a` passed GitHub Quality run #782 (`49460629701`) with the same Windows and PostgreSQL jobs green.
 - This does not close full profile-role/accessibility acceptance or the other 0.5.0 gates. Website/API assets and production data were not changed; approved legal copy and final owner release approval are still required before publication.
+
+## Guest Overview and Forum viewport spot check · 2026-12-15
+
+- Rechecked the isolated guest Desktop candidate in a 1280×720 window. Entered guest mode without credentials, confirmed the Overview welcome state, quick actions, and two-column dashboard widgets, then opened Forum and confirmed its explicit Gateway sign-in prompt. The side navigation scrolled independently from page content.
+- No account, local investigation, server state, or production data was created or changed. This is one guest-mode viewport sample, not exhaustive role, DPI, or page coverage.
+- GitHub Quality run #784 (`49461163314`) passed both Windows Release/regression and PostgreSQL community authorization jobs, including Website/Control Center regressions and direct-message/closed-channel authorization integration.
+- No Website/API assets or production release data were changed. Production deployment remains gated by approved Terms/Privacy copy and final release acceptance.

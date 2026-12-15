@@ -170,3 +170,10 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - On the secondary 1920×1080 display, the Gateway entered guest mode and exposed the guest-session notice. At 1280×720, the Arsenal page displayed its navigation, tool catalog, search, and vertically scrolling content without horizontal clipping in the captured viewport.
 - GitHub Quality run #776 (`49457433726`) passed for checkpoint `cdb252eb7b5578fc37047561287b8dacd82a15e6`, including Release build, ServerChecks, Desktop Smoke, legal gate, Website/Control Center regressions, and PostgreSQL authorization integration.
 - No account, Website, API, database, or release catalog was changed. This does not verify authenticated profile editing, exhaustive viewport/role coverage, TPM runtime, independent MFA recovery, Narrator speech, legal approval, or final owner release acceptance.
+
+## Guest Overview and Forum viewport spot check · 2026-12-15
+
+- Rechecked the isolated guest Desktop candidate in a 1280×720 window. Entered guest mode without credentials, confirmed the Overview welcome state, quick actions, and two-column dashboard widgets, then opened Forum and confirmed its explicit Gateway sign-in prompt. The side navigation scrolled independently from page content.
+- No account, local investigation, server state, or production data was created or changed. This is one guest-mode viewport sample, not exhaustive role, DPI, or page coverage.
+- GitHub Quality run #784 (`49461163314`) passed both Windows Release/regression and PostgreSQL community authorization jobs, including Website/Control Center regressions and direct-message/closed-channel authorization integration.
+- No Website/API assets or production release data were changed. Production deployment remains gated by approved Terms/Privacy copy and final release acceptance.
