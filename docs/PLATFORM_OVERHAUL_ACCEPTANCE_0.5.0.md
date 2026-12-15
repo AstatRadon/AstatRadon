@@ -500,3 +500,10 @@ Rebuilt from HEAD `4b700baf39603b4b589d4956409068a8122398f7`. The portable candi
 
 - Added an accessible Russian loading card to Dispatch while public or authenticated news is fetched. The page now checks the active render generation after the request and ignores late results/errors after navigation, preventing stale news content from being appended to another page.
 - Updated Desktop Smoke coverage for the guarded route and loading state. `dotnet build src/AstatRadon.Desktop/AstatRadon.Desktop.csproj -c Release --no-restore` passed with 0 warnings and 0 errors; `dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release --no-restore` passed all checks. No Website/API production files, server state, or user data changed.
+- GitHub Quality run #999 (`49563554458`) passed Windows Release/security/Smoke/Website regressions and PostgreSQL community authorization integration for commit `e49e0df5147f19d665644a0d51f4dc32c8521f48`.
+
+## Desktop Dispatch package candidate · 2026-12-15
+
+- Built a fresh portable Windows x64 candidate from `e49e0df`: `artifacts/AstatRadon-0.5.0-e49e0df-win-x64.zip` (149,600,866 bytes; SHA-256 `0A0E242351E2DE54111D79EB12D5531A5C2C6DFB405BF4FC894E8494F6088952`). All 543 Desktop manifest hashes match; the archive has 818 file entries and contains no PDB files.
+- Extracted the archive to a separate disposable QA directory and ran `AstatRadon.exe --inspect`; it exited 0, reported package dependencies present, and reached the public HTTPS `/health` endpoint. The active application/profile was not used. No account data, production content, service, or release catalog changed.
+- This is a local Beta candidate only. It has not been installed over the current app or published. The Website remains unpaired until approved Terms and Privacy pages are available.
