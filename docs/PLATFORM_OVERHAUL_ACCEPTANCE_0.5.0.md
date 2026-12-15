@@ -464,3 +464,9 @@ Rebuilt from HEAD `4b700baf39603b4b589d4956409068a8122398f7`. The portable candi
 - Replaced the local intelligence map's native confirmations for entity deletion, map import replacement, and clearing all local entities/links with accessible cancellable dialogs. The explanation names the affected data, explains replacement/deletion, and gives focus to the safe cancel action first; Escape resolves as cancellation.
 - Removed the native browser alert fallback for local investigation-tool errors. If the shared toast is unavailable, the error is displayed as temporary text with `role="alert"`.
 - Added behavioral coverage for confirmation, cancellation/Escape cleanup, accessible labels, and safe first focus; added guards against native browser dialogs. All 52 Website regressions and all 10 site tool checks pass locally, as do syntax and diff checks. GitHub Quality run #980 (`49553185040`) passed both Windows Release/security/Smoke/Website regression and PostgreSQL community authorization integration for commit `0397e505b26c04b06e9e30893c60e0bb2685755c`. No production state changed.
+
+## Arsenal tool help accessibility · 2026-12-15
+
+- Added accessible title and purpose descriptions to the Arsenal tool help dialog, moved keyboard focus into the dialog on open, and retained safe text-only rendering for catalog content.
+- Updated and synchronized Website/API Workspace script copies and cache keys. Added runtime checks for unique accessible IDs, literal untrusted text, focus, and modal cleanup.
+- All 53 Website regression scripts and all 10 site tool checks pass locally; JavaScript syntax, source/API mirror parity, and `git diff --check` pass. The previous documentation-only GitHub Quality run #983 (`49554048185`) passed; CI for this change is pending. No production state changed.

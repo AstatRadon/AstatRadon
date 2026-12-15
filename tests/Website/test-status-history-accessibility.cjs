@@ -51,7 +51,7 @@ assert.match(workspaceClient, /onsubmit=async e=>\{e\.preventDefault\(\);safe\(\
   'a profile retry should clear stale feedback before starting');
 assert.equal(apiWorkspaceClient, workspaceClient,
   'the API-served Workspace client should match the canonical Website source');
-assert.match(workspaceHtml, /workspace\.js\?v=20261215-profile-preview-r1/,
+assert.match(workspaceHtml, /workspace\.js\?v=20261215-tool-help-a11y-r1/,
   'the Workspace local-record bound should use a fresh cache version');
 assert.match(source, /historyStatus\.textContent = `История за 30 дней загружена для \$\{grouped\.size\} компонентов\.`/,
   'the live status should announce a concise history summary');
