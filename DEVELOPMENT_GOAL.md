@@ -1466,3 +1466,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Current-source packaged Desktop HTTPS/TLS check against astatradon.online returned HTTP 200, trusted Let's Encrypt certificate through 2027-02-26, one DNS address, and all six checked security headers; response body was not read. Completed in the current-source QA app on the secondary display.
 - GitHub Quality run #712 (49430438245) passed Windows release build/regression and PostgreSQL community authorization integration on 2e95b703a7add2ed4b8a350491fe3238142fd8ed.
 - This does not close the open legal, hardware, broad role/viewport, and final release-acceptance gates; production files/services were not changed.
+
+## Repeated passive performance sample · 2026-12-15
+
+- Measured the current-source 0.5.0 Arsenal QA process at seven five-second intervals (30 seconds total) without interacting with the app. Working set stayed at 156.3 MiB; private memory ranged from 88.1 to 88.2 MiB; cumulative CPU changed by 0 seconds.
+- Recorded as a separate sample from the earlier process/build; no direct before/after regression claim is made. Startup latency, active tool workloads, long lists, repeated sessions, and network profiles remain open. No account or stored data was changed.
