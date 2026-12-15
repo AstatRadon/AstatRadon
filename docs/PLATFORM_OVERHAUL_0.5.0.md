@@ -3260,3 +3260,8 @@ Read-only preflight returned HTTP 200 for the home page and all 12 required nonl
 ## Pre-existing guest window source check · 2026-12-15
 
 The already-open `qa-screen-current-20261215` guest window was read-only inspected on the secondary display. Academy showed nine course cards and vertical scrolling with no visible horizontal clipping at 1426×912. SHA-256 of its running Desktop executable was `ACB01ACBA4B53BCE12C1B06D8838C7AF0E63125F06B7B3403AEA5BE0F57A9496`, which does not match the current Dispatch candidate's packaged executable (`FED7A2B321C291EC4DA35955A1191715F83E6FE6BFC310DA0BD00DEBF2788AA1`). This is explicitly excluded from current-source acceptance. Navigation was returned to Investigations; no record, setting, account, or production data was changed.
+
+## Fresh current-HEAD portable package · 2026-12-15
+
+- Rebuilt the portable Desktop package from HEAD `4b700baf39603b4b589d4956409068a8122398f7`: `artifacts/AstatRadon-0.5.0-qa415-20261215-win-x64.zip` (149,600,655 bytes; SHA-256 `83499DC40DE0D3EB92AA30EF8F19D2F5B4F556BACFDC2A5F785A7DCAC89D3439`). All 543 manifest-listed Desktop files match; the archive contains no PDB files. The packaged Startup launcher `--inspect` exited 0.
+- GitHub Quality run #946 (`49532789570`) passed on this documentation commit. Product sources are unchanged from the previously tested Dispatch update; this rebuild only refreshes package metadata for the exact current HEAD. It is a local Desktop candidate, not a paired release or production update.
