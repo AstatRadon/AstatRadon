@@ -225,6 +225,23 @@ internal static class ServerChecks
         var registerEnd = programSource.IndexOf("app.MapGet(\"/confirm\"", registerStart, StringComparison.Ordinal);
         if (registerEnd <= registerStart) throw new InvalidOperationException("Registration route boundary was not found.");
         var registerSource = programSource[registerStart..registerEnd];
+        var memberRoleDefault = programSource.IndexOf(
+            "ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'Member'",
+            StringComparison.Ordinal);
+        var accountInsertStart = registerSource.IndexOf(
+            "INSERT INTO astatradon.accounts(",
+            StringComparison.Ordinal);
+        var accountInsertColumnsEnd = accountInsertStart < 0
+            ? -1
+            : registerSource.IndexOf(')', accountInsertStart);
+        if (memberRoleDefault < 0 || accountInsertColumnsEnd <= accountInsertStart)
+            throw new InvalidOperationException("Self-service registration must use the Member database default role.");
+        var registrationColumns = registerSource[
+            (accountInsertStart + "INSERT INTO astatradon.accounts(".Length)..accountInsertColumnsEnd];
+        if (registrationColumns.Split(',').Any(column =>
+                string.Equals(column.Trim(), "role", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Self-service registration must not choose an account role.");
+        Console.WriteLine("PASS self-service registration cannot assign a privileged role and defaults to Member");
         foreach (var requiredConsent in new[]
         {
             "!r.AcceptedTerms", "!r.AcceptedPrivacy", "r.TermsVersion != LegalDocumentVersions.Terms",
