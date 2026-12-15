@@ -347,6 +347,24 @@ $probe$;
     $cookieSessionCount=Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE access=decode('$accessHash','hex') AND refresh=decode('$refreshHash','hex')"
     if($cookieSessionCount -ne '1'){throw 'Cross-origin cookie-only probes changed or revoked the fixture session.'}
     Write-Output 'PASS cross-origin preflight grants no CORS access; cookie-only requests cannot authenticate or mutate session state'
+    $unsafeUrlhausTargets=@(
+        'http://127.0.0.1/',
+        'http://169.254.169.254/latest/meta-data/',
+        'http://192.168.1.1/',
+        'http://[::1]/',
+        'http://[fd00::1]/',
+        'http://localhost/',
+        'http://service.internal/',
+        'file:///etc/passwd',
+        'https://user:password@example.com/',
+        'https://example.com/#fragment'
+    )
+    foreach($target in $unsafeUrlhausTargets){
+        $urlhausProbe=@{ioc=$target}|ConvertTo-Json -Compress
+        $urlhausRejected=Invoke-WebRequest ($base+'intel/urlhaus') -Method Post -SkipCertificateCheck -ContentType 'application/json' -Body $urlhausProbe -SkipHttpErrorCheck
+        Assert-Status $urlhausRejected 400 "URLhaus refuses non-public or ambiguous IOC URL: $target"
+    }
+    Write-Output 'PASS URLhaus IOC validation rejects local, private, metadata, unsupported-scheme, credentialed, and fragment URLs before provider access'
     $expiredAccessStored=Read-Sql "SELECT count(*) FROM astatradon.sessions WHERE access=decode('$expiredAccessHash','hex') AND expires<=now() AND refresh_until>now()"
     if($expiredAccessStored -ne '1'){throw 'Expired-access fixture was not active in the database.'}
     $expiredAccessResponse=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Authorization='Bearer '+$expiredAccess} -SkipHttpErrorCheck
