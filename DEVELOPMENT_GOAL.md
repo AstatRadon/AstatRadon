@@ -1493,3 +1493,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Read the live Windows UI Automation tree on the isolated guest QA app: the Gateway email/password fields, Arsenal category selector, and catalog search expose their user-facing names. A source scan also confirmed all 75 variable input/selector initializers have a placeholder, header, or explicit automation name.
 - All 47 local Website regression scripts passed with exit code 0. GitHub Quality run #738 (`49441593869`) passed its Windows Release/regression and PostgreSQL community authorization jobs for checkpoint `b08dc5413ebc3aed174ffc61b7b89e2d8f690d7b`.
 - This is source-level and UI Automation evidence; actual spoken Narrator output still needs manual acceptance. Website/API assets and production were not changed.
+
+## Desktop compact-width visual check · 2026-12-15
+
+- On the secondary display, snapped the current-source guest QA app to a 960×1040 px window and inspected Arsenal. Navigation remained reachable by scrolling; the category cards, display filter, catalog search, and tool cards showed no horizontal clipping. Restored the window to its original maximized size afterward.
+- The view was read-only: no sign-in, external tool launch, preference change, or data write. This is one compact-width spot check, not exhaustive DPI, resize, or role acceptance.
+- GitHub Quality run #740 (`49442308928`) passed Windows Release/regression and PostgreSQL community authorization jobs for source checkpoint `ca8d98b4a7d314ef39655ad6084ef3f704d2ba68`.
