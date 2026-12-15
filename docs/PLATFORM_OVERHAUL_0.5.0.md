@@ -3201,3 +3201,9 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - The user-authorized test-account login succeeded on the 24-inch secondary display, and the server profile identified the account as `Administrator`. No administration actions were taken. The login generated a production session and login-history event.
 - Sign-out reported an error while the already-rendered privileged overview stayed visible. The server-side session revocation could not be verified. Updated Desktop sign-out to always rebuild the Gateway page on success or error and to clear authenticated UI state even if the local vault write fails.
 - Isolated Desktop Release build: 0 warnings, 0 errors. Current-source Desktop Smoke: exit code 0, including logout error-path assertions. The public Website and API were not changed or published. Manual acceptance still needs a visual retest of the patched logout error path and confirmation that the test session is revoked server-side.
+
+## Desktop logout UI retest · 2026-12-15
+
+- On the isolated current-source QA app, the designated test account authenticated against the configured official API. Overview showed the server account as `Admins · Администратор`; no administration or account-setting actions were taken.
+- Used the account menu's sign-out action. The app left the authenticated Overview and returned to Gateway with empty email and password fields. This verifies the patched client-side sign-out transition on this run; it does not independently prove server-side revocation or exercise a server-error response.
+- No profile, content, settings, or other account data was changed. No credentials are recorded. Production Website/API assets and services were not changed; approved legal copy and final release acceptance remain open.
