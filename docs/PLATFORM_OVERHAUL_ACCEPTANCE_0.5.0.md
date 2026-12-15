@@ -356,3 +356,8 @@ The read-only production preflight passed all 17 nonlegal routes, both ready hea
 
 - Run `49502894114` passed on commit `c001966079256729e411f5b6dff0b5b1d05b362e`: Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, public legal-gate verification, Website/Control Center regressions, API route inventory, comprehensive PostgreSQL Community API integration, and direct-message/closed-channel authorization.
 - The legal-gate job passing means unapproved/missing Terms and Privacy pages remain enforced as a release block. This CI result does not authorize or perform a production release.
+
+## GitHub Quality run #887 · 2026-12-15
+
+- Run `49503594159` passed on commit `b5858b1b0f1fbdbfd442766c08264c0d635f82a3` (latest recorded HEAD): Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, public legal-gate verification, Website/Control Center regressions, API route inventory, comprehensive PostgreSQL Community API integration, and direct-message/closed-channel authorization.
+- The legal-gate job continues to enforce missing/unapproved Terms and Privacy pages as a release block. This CI result does not approve or perform a production release.
