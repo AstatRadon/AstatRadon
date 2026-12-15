@@ -149,3 +149,9 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - Current-source `AstatRadon.ServerChecks` and full `AstatRadon.Smoke` both exited 0. New regressions verify that the API accepts the bounded preference, preserves the legacy default during migration and older-client updates, and filters public display names through it.
 - All 47 Website and Control Center regression scripts passed after the cross-surface form change.
 - Production API/site deployment was not performed. The paired public release remains gated on approved Terms and Privacy pages and final acceptance.
+
+## Display-name privacy integration verification · 2026-12-15
+
+- GitHub Quality run #772 (`49456464244`) passed both Windows Release/regression checks and PostgreSQL community authorization integration on commit `f4811d79452e344780c740246374c2aa70b6402d`.
+- The PostgreSQL suite exercised public display-name visibility, owner/guest/other-account filtering, and the legacy-client default while retaining the other preexisting public profile fields. Windows checks covered the current Release build, server security checks, Desktop smoke checks, legal release gate, and Website/Control Center regressions.
+- The code remains on PR #59; no merge or production deployment occurred. Legal pages still return 404 in the last recorded public preflight, and release approval and remaining manual acceptance checks remain open.
