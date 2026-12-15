@@ -25,8 +25,8 @@ Built a fresh portable Windows x64 Desktop package from current source commit `3
 ## Desktop navigation tooltip spot check · 2026-12-15
 
 - Reopened the fresh candidate in its separate `tooltipqa1215` guest profile. The navigation control initially showed its expected accessible tooltip while the pointer rested over it; moving focus to the page dismissed it, and the tooltip did not remain over page content.
-- The Arsenal layout remained within the 1426×900 window with no horizontal clipping in the screenshot. No navigation, account, or data action was taken; this was a transient hover-state check and did not require a source change.
-- The matching GitHub Quality run for the last pushed documentation commit is pending; verify it before recording a result. Overall cross-page, scaling, Narrator, legal, key-recovery, and owner acceptance remain open.
+- The Arsenal layout remained within the 1426×900 window with no horizontal clipping. A guest navigation check reconfirmed that Forum and News require sign-in, while Investigations opens locally and explains its Windows-profile encryption and separate-backup boundaries. No account or investigation data was changed; no product source change was needed.
+- GitHub Quality run #936 passed Release build, server security, Desktop Smoke, public legal-gate, Website/Control Center regression, and PostgreSQL community authorization integration checks for this documentation update. Overall cross-page, scaling, Narrator, legal, key-recovery, and owner acceptance remain open.
 
 ## Evidence Vault UI regression · 2026-12-15
 
