@@ -10,7 +10,6 @@
       heading.textContent = title;
       dialog.setAttribute('aria-labelledby', heading.id);
       const form = document.createElement('form');
-      form.addEventListener('submit', event => event.preventDefault());
       form.append(heading);
       let field = null;
       if (description) {
