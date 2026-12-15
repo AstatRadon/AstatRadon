@@ -396,3 +396,9 @@ The read-only production preflight passed all 17 nonlegal routes, both ready hea
 - Added account-private bookmarks and saved-topic filtering, unique-account topic view totals, and validated emoji reactions to PostgreSQL, the authenticated API, Website, and Desktop.
 - Local Release build, Desktop Smoke, all Website/Control Center regressions, and the 84-route inventory passed. GitHub Quality run #916 (`49514779109`) passed the full PostgreSQL Community API integration and Windows Release/security/Smoke/Website checks for the updated source.
 - No production service or user data changed. The `/terms/` and `/privacy/` publication gate and broad cross-role/manual acceptance remain open.
+
+## Explicit no-store contract for personalized forum reads · 2026-12-15
+
+- Added explicit `Cache-Control: no-store` headers to authenticated topic and post list handlers and assertions to the isolated PostgreSQL API integration suite. The shared middleware already applied `no-store` to every Bearer-authenticated request, so this is defense-in-depth and a route-level contract, not evidence that these responses were previously cacheable.
+- Server build completed locally with zero warnings and errors; the integration test script passed PowerShell syntax parsing; both GitHub Quality runs for commit `2b6249c827dc0ac139307634767fb15240ebe2c3` passed Windows release/regression and PostgreSQL community integration.
+- No production service or data changed. Broad acceptance and the existing legal/device/accessibility release gates remain open.
