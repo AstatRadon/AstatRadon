@@ -219,3 +219,8 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - On the same fresh isolated build at 1281×701, Support and Security showed account-required prompts, while Plans disclosed that payment processing is not connected and presented no invented prices.
 - The read-only Updates check matched the API catalog and Website manifest for Beta 0.5.0 (142.1 MiB; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). With Stable selected and no Stable releases published, the Beta download remained unavailable because the channel differs. No package was downloaded, no preference changed, and no account or production data was modified.
 - This adds a focused guest check only; authenticated and exhaustive viewport/role acceptance remains open.
+
+## Release preflight shell compatibility · 2026-12-15
+
+- The preflight was made compatible with Windows PowerShell 5.1 and PowerShell 7. Both shells now report the same read-only result: 17 nonlegal routes pass, both health checks are ready, and API/Website release metadata match; `/terms/` and `/privacy/` return 404 and remain the only preflight failures.
+- The legal-gate test passes in both shells, including draft rejection and version matching. No production service or data changed. Approved legal copy/publication and the other release acceptance gates remain open.

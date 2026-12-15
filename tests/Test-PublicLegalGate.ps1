@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot '..\scripts\PublicLegalGate.psm1') -Force
 
 foreach ($document in @('Terms', 'Privacy')) {

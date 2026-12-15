@@ -1,4 +1,4 @@
-function Assert-ApprovedPublicLegalHtml {
+﻿function Assert-ApprovedPublicLegalHtml {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][ValidateSet('Terms', 'Privacy')][string]$Document,

@@ -12,6 +12,41 @@ if ($BaseUri.Scheme -ne 'https') {
 }
 
 $origin = $BaseUri.GetLeftPart([UriPartial]::Authority).TrimEnd('/')
+
+function Invoke-PublicGet {
+    param(
+        [Parameter(Mandatory = $true)][Uri]$Uri,
+        [Parameter(Mandatory = $true)][ValidateRange(1, 120)][int]$TimeoutSeconds
+    )
+
+    $request = @{ Uri = $Uri; TimeoutSec = $TimeoutSeconds; UseBasicParsing = $true }
+    if ($PSVersionTable.PSVersion.Major -ge 7) {
+        $request.SkipHttpErrorCheck = $true
+    }
+
+    try {
+        $response = Invoke-WebRequest @request
+        $headers = @{}
+        foreach ($name in $response.Headers.Keys) { $headers[$name] = $response.Headers[$name] }
+        return [pscustomobject]@{ StatusCode = [int]$response.StatusCode; Content = [string]$response.Content; Headers = $headers }
+    }
+    catch {
+        $webResponse = $_.Exception.Response
+        if ($null -eq $webResponse) { throw }
+
+        $body = ''
+        $stream = $webResponse.GetResponseStream()
+        if ($null -ne $stream) {
+            $reader = [IO.StreamReader]::new($stream)
+            try { $body = $reader.ReadToEnd() }
+            finally { $reader.Dispose() }
+        }
+        $headers = @{}
+        foreach ($name in $webResponse.Headers.AllKeys) { $headers[$name] = $webResponse.Headers[$name] }
+        return [pscustomobject]@{ StatusCode = [int]$webResponse.StatusCode; Content = $body; Headers = $headers }
+    }
+}
+
 $legalVersionSource = Get-Content -Raw (Join-Path $PSScriptRoot '..\src\AstatRadon.Core\Models\RegisterRequest.cs')
 $legalVersionPattern = 'public const string (Terms|Privacy) = "([^"]+)";'
 $legalVersions = @{}
@@ -30,7 +65,7 @@ $routes = @(
 )
 
 foreach ($route in $routes) {
-    try { $response = Invoke-WebRequest -Uri ($origin + $route) -TimeoutSec $TimeoutSeconds -SkipHttpErrorCheck }
+    try { $response = Invoke-PublicGet -Uri ([Uri]($origin + $route)) -TimeoutSeconds $TimeoutSeconds }
     catch {
         $failures.Add("Public route $route could not be fetched: $($_.Exception.Message)")
         continue
@@ -77,14 +112,14 @@ foreach ($route in $routes) {
 $catalog = $null
 $manifest = $null
 try {
-    $catalogResponse = Invoke-WebRequest -Uri ($origin + '/api/releases') -TimeoutSec $TimeoutSeconds -SkipHttpErrorCheck
+    $catalogResponse = Invoke-PublicGet -Uri ([Uri]($origin + '/api/releases')) -TimeoutSeconds $TimeoutSeconds
     if ([int]$catalogResponse.StatusCode -ne 200) { throw "API release catalog returned HTTP $($catalogResponse.StatusCode)." }
-    $catalog = $catalogResponse.Content | ConvertFrom-Json -AsHashtable
+    $catalog = $catalogResponse.Content | ConvertFrom-Json
 } catch { $failures.Add("Could not validate the API release catalog: $($_.Exception.Message)") }
 try {
-    $manifestResponse = Invoke-WebRequest -Uri ($origin + '/download/release.json') -TimeoutSec $TimeoutSeconds -SkipHttpErrorCheck
+    $manifestResponse = Invoke-PublicGet -Uri ([Uri]($origin + '/download/release.json')) -TimeoutSeconds $TimeoutSeconds
     if ([int]$manifestResponse.StatusCode -ne 200) { throw "Website release manifest returned HTTP $($manifestResponse.StatusCode)." }
-    $manifest = $manifestResponse.Content | ConvertFrom-Json -AsHashtable
+    $manifest = $manifestResponse.Content | ConvertFrom-Json
 } catch { $failures.Add("Could not validate the Website release manifest: $($_.Exception.Message)") }
 
 if ($null -ne $catalog -and $null -ne $manifest) {
