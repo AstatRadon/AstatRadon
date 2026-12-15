@@ -1221,10 +1221,13 @@ Check(mainWindowSource.Contains("\"Nexus\" => DesktopText.Get(\"Navigation.Nexus
       mainWindowSource.Contains("private static string NavigationLabel(string item)", StringComparison.Ordinal),
     "Desktop preserves Nexus as the branded name in localized navigation");
 var logoutUiStart = mainWindowSource.IndexOf("await vm.LogoutCommand.ExecuteAsync(null);", StringComparison.Ordinal);
-var guestModeReset = mainWindowSource.IndexOf("guestMode = false;", logoutUiStart, StringComparison.Ordinal);
+var logoutFinally = mainWindowSource.IndexOf("finally", logoutUiStart, StringComparison.Ordinal);
+var guestModeReset = mainWindowSource.IndexOf("guestMode = false;", logoutFinally, StringComparison.Ordinal);
 var logoutOverview = mainWindowSource.IndexOf("page = \"Обзор\";", logoutUiStart, StringComparison.Ordinal);
-Check(logoutUiStart >= 0 && guestModeReset > logoutUiStart && logoutOverview > guestModeReset,
-    "Logout from guest-origin sessions returns to the authenticated Gateway");
+var logoutRender = mainWindowSource.IndexOf("RenderPage();", logoutFinally, StringComparison.Ordinal);
+Check(logoutUiStart >= 0 && logoutFinally > logoutUiStart && guestModeReset > logoutFinally &&
+      logoutOverview > guestModeReset && logoutRender > logoutOverview,
+    "Logout always rebuilds the Gateway view, including when server revocation reports an error");
 var logoutMethodStart = shellSource.IndexOf("private Task LogoutAsync()", StringComparison.Ordinal);
 var logoutMethodEnd = shellSource.IndexOf("private Task GenerateAsync()", logoutMethodStart, StringComparison.Ordinal);
 var logoutMethod = logoutMethodStart >= 0 && logoutMethodEnd > logoutMethodStart
@@ -1232,6 +1235,8 @@ var logoutMethod = logoutMethodStart >= 0 && logoutMethodEnd > logoutMethodStart
     : "";
 Check(logoutMethod.Contains("finally", StringComparison.Ordinal) &&
       logoutMethod.Contains("account.Restore(null)", StringComparison.Ordinal) &&
+      logoutMethod.Contains("try { await vault.SaveAsync(null); }", StringComparison.Ordinal) &&
+      logoutMethod.Contains("finally { ClearAuthenticatedUiState(", StringComparison.Ordinal) &&
       logoutMethod.Contains("await vault.SaveAsync(null)", StringComparison.Ordinal) &&
       logoutMethod.Contains("HasProfileAccount = false", StringComparison.Ordinal) &&
       logoutMethod.Contains("CanManageRoles = false", StringComparison.Ordinal) &&

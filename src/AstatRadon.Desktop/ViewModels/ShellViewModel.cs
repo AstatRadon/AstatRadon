@@ -2032,8 +2032,8 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			finally
 			{
 				account.Restore(null);
-				await vault.SaveAsync(null);
-				ClearAuthenticatedUiState("Вы вышли из аккаунта на этом устройстве.");
+				try { await vault.SaveAsync(null); }
+				finally { ClearAuthenticatedUiState("Вы вышли из аккаунта на этом устройстве."); }
 			}
 		}, "Сессия отозвана на сервере.");
 	}

@@ -327,10 +327,15 @@ public sealed class MainWindow : Window
         var signOutItem = new MenuFlyoutItem { Text = "Выйти из аккаунта" };
         signOutItem.Click += (_, _) => _ = Run(async () =>
         {
-            await vm.LogoutCommand.ExecuteAsync(null);
-            guestMode = false;
-            page = "Обзор";
-            RenderPage();
+            try { await vm.LogoutCommand.ExecuteAsync(null); }
+            finally
+            {
+                // Local credentials are cleared even when server revocation fails. Always
+                // rebuild the page so an old privileged view cannot remain on screen.
+                guestMode = false;
+                page = "Обзор";
+                RenderPage();
+            }
         });
         accountMenu.Items.Add(myProfileItem);
         accountMenu.Items.Add(securityItem);
