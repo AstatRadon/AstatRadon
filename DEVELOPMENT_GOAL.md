@@ -1,6 +1,6 @@
 # ASTATRADON 0.5.0 — COMPLETE PLATFORM OVERHAUL
 
-Updated: 2026-12-14
+Updated: 2026-12-15
 
 ## Active objective
 
@@ -9,6 +9,8 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 The section-by-section acceptance status for all 31 specification sections is tracked in [docs/PLATFORM_OVERHAUL_ACCEPTANCE_0.5.0.md](docs/PLATFORM_OVERHAUL_ACCEPTANCE_0.5.0.md); completion remains unproven while any listed acceptance gate is open.
 
 ## Current verified state
+
+- 2026-12-15 QA evidence correction: a read-only snapshot of a process under the `guest-global-search-qa-20261215` package path showed an authenticated Administrator state and primary-display origin X=163. No interaction or data mutation occurred. Desktop data is shared under `%LOCALAPPDATA%\AstatRadon`, so the folder name does not provide an isolated guest profile. This run is excluded from guest and secondary-display acceptance. Avoid foregrounding that window while the primary display is in use; continue independent source/release checks or use a freshly confirmed guest session on the secondary QA display.
 
 - Refreshed the current-source Windows x64 Desktop candidate from commit `eef4cae3f1c6853a65a39b975a743a140293bd4d`: `artifacts/AstatRadon-0.5.0-overhaul-refresh-20261214-r1-win-x64.zip`, 149,588,889 bytes, SHA-256 `D2720EFC3A63B4477A19506D63B13A829B5C87F2B73B0E46803732F2EF7F54E1`. ZIP validation found 818 entries, 543 Desktop manifest rows, zero hash mismatches, and no PDB files; the packaged launcher's `--inspect` exited 0 without starting an account session. It is a local Desktop candidate only; the Site candidate builder correctly remains gated by unapproved Terms/Privacy pages, so no unpaired package is being presented as a complete release.
 - Fresh read-only preflight on 2026-12-14: all 13 nonlegal public pages, `/health`, `/api/health`, `/api/releases`, and `/download/release.json` returned HTTP 200; both health endpoints are `ready`, and the API catalog exactly matches the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). `/terms/` and `/privacy/` still return 404, so preflight exits with those two known legal publication gates. Fingerprint-pinned read-only SSH reports 1,894,020 kB RAM, 1,169,936 kB available, 0 swap, 40,895,299,584 bytes root free; API/Nginx/PostgreSQL are active and API `NRestarts=0`. Memory now exceeds the documented 352 MiB deployment guard, but no production change was made.
