@@ -1,0 +1,71 @@
+(() => {
+  let sequence = 0;
+  function openDialog({ title, description, label, initialValue = '', maxLength = 500, minLength = 0, type = 'text', confirmLabel = 'Продолжить', confirmation = false }) {
+    return new Promise(resolve => {
+      const id = ++sequence;
+      const dialog = document.createElement('dialog');
+      dialog.className = 'controlActionDialog';
+      const heading = document.createElement('h2');
+      heading.id = `controlActionTitle-${id}`;
+      heading.textContent = title;
+      dialog.setAttribute('aria-labelledby', heading.id);
+      const form = document.createElement('form');
+      form.addEventListener('submit', event => event.preventDefault());
+      form.append(heading);
+      let field = null;
+      if (description) {
+        const hint = document.createElement('p');
+        hint.id = `controlActionDescription-${id}`;
+        hint.className = 'muted';
+        hint.textContent = description;
+        dialog.setAttribute('aria-describedby', hint.id);
+        form.append(hint);
+      }
+      if (!confirmation) {
+        const fieldLabel = document.createElement('label');
+        fieldLabel.textContent = label;
+        field = type === 'textarea' ? document.createElement('textarea') : document.createElement('input');
+        if (type !== 'textarea') field.type = type;
+        field.value = initialValue;
+        field.required = minLength > 0;
+        field.minLength = minLength;
+        field.maxLength = maxLength;
+        if (type === 'textarea') field.rows = 5;
+        fieldLabel.append(field);
+        form.append(fieldLabel);
+      }
+      const actions = document.createElement('div');
+      actions.className = 'controlActionDialogActions';
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'button secondary';
+      cancel.textContent = 'Отмена';
+      cancel.addEventListener('click', () => dialog.close('cancel'));
+      const submit = document.createElement('button');
+      submit.type = confirmation ? 'button' : 'submit';
+      submit.className = 'button primary';
+      submit.textContent = confirmLabel;
+      submit.addEventListener('click', () => {
+        if (confirmation) dialog.close('confirm');
+        else if (form.reportValidity()) dialog.close('submit');
+      });
+      actions.append(cancel, submit);
+      form.append(actions);
+      dialog.append(form);
+      dialog.addEventListener('close', () => {
+        const value = confirmation ? dialog.returnValue === 'confirm' : dialog.returnValue === 'submit' ? field.value : null;
+        resolve(value);
+        if (field) field.value = '';
+        dialog.remove();
+      }, { once: true });
+      document.body.append(dialog);
+      dialog.showModal();
+      if (field) field.focus();
+    });
+  }
+  window.astatControlDialogs = {
+    text: options => openDialog(options),
+    password: options => openDialog({ ...options, type: 'password' }),
+    confirm: (title, description, confirmLabel) => openDialog({ title, description, confirmation: true, confirmLabel }),
+  };
+})();

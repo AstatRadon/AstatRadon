@@ -444,3 +444,9 @@ Rebuilt from HEAD `4b700baf39603b4b589d4956409068a8122398f7`. The portable candi
 
 - The latest public preflight returned HTTP 200 for all 13 nonlegal website routes, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; both health checks reported `ready`. The API catalog still exactly matches the Website manifest at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - `/terms/` and `/privacy/` both still return HTTP 404. These are the only reported failures and keep the paired production release blocked. No deployment, service, account, database, release metadata, or user content was changed.
+
+## Control Center accessible action dialogs · 2026-12-15
+
+- Replaced blocking browser password and text prompts in administrative account deletion, password reset, incident resolution, community reports, and message deletion with accessible modal forms. Password fields clear on close; account deletion still requires exact username confirmation and fresh password proof. Reason fields enforce server-aligned 3–500 character bounds.
+- The helper, page, stylesheet, script, and compressed Website/API static assets are mirrored. Added focused runtime and source-parity coverage; updated reauthentication and cache-key regressions.
+- All 50 Website regression scripts and all 10 site tool checks pass locally; JavaScript syntax, compressed asset parity, source/API mirror parity, and `git diff --check` also pass. GitHub CI is pending for this change. Existing native confirmation prompts outside this set, broader accessibility acceptance, and the legal release block remain open. No production state changed.

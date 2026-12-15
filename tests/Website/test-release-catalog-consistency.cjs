@@ -35,7 +35,7 @@ assert.match(controlScript, /Ссылка недоступна/,'unsafe stored r
 assert.match(controlScript, /link\.textContent='Скачать · '\+new URL\(safeUrl,location\.origin\)\.host/, 'owner release downloads must disclose the validated destination host');
 assert.equal(controlApiScript, controlScript, 'the API-served Control Center client must match the Website source byte-for-byte');
 assert.match(html, /releases\.js\?v=20261214-download-host-r1/, 'public Releases script must have a fresh cache key');
-assert.match(controlHtml, /control\.js\?v=20261214-roadmap-localization-r1/, 'Control Center script must have a fresh cache key');
+assert.match(controlHtml, /control\.js\?v=20261215-dialogs-r1/, 'Control Center script must have a fresh cache key');
 assert.match(controlHtml, /<form id="release-form"[^>]*>[\s\S]*?<input name="id" type="hidden"[\s\S]*?<button id="release-submit"[^>]*>[\s\S]*?<button id="release-cancel" type="button"/, 'owner release editor must support selecting and cancelling edits');
 assert.match(controlScript, /api\(id\?`\/account\/admin\/releases\/\$\{encodeURIComponent\(id\)\}`:'\/account\/admin\/releases',{method:id\?'PUT':'POST'/, 'release editor must update the selected row and keep create behavior');
 assert.match(controlScript, /edit\.disabled=!!r\.withdrawnAt/, 'withdrawn releases must not offer active edit controls');
