@@ -328,3 +328,7 @@ Desktop global search now explicitly reports when more than the 60 displayed car
 ## Global search opens the selected course · 2026-12-15
 
 Academy results now pass the matched course ID to Academy and open the matching lesson view directly, with the same index fallback used for ID-less catalog entries. Added a Smoke regression guard for the ID handoff and direct course open. Isolated Smoke and Desktop Release build passed (0 warnings, 0 errors). GUI confirmation is pending: the attempted fresh launch used the normal profile, was closed without interaction, and no credentials or user data were touched. Desktop/Smoke source only; no Website/API or production state changed.
+
+## Portable Windows x64 candidate refreshed · 2026-12-15
+
+Built the self-contained Windows x64 Desktop package from current source commit `2e7c07fdc89bf1477cc113a9fc688265201cb41d` at `artifacts/AstatRadon-0.5.0-global-search-course-20261215-win-x64.zip` (149,594,472 bytes; SHA-256 `3A4C772568F42435A700BCA311CB643BABAEF3CBFACBE4E194C0422B995BB3B0`). Archive verification found 821 entries, all 543 Desktop manifest paths present with matching hashes, zero PDB files, and the launcher present. Interactive launcher inspection was deferred because the physical display target could not be verified. The package remains a local candidate: no current-source paired Website candidate, signing, installation, or deployment is claimed. Legal publication and owner acceptance gates remain open; no production state changed.

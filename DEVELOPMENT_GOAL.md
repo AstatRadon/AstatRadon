@@ -1581,3 +1581,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Academy results now retain the matching course ID and open that course's lesson view directly instead of only opening the Academy list. When a catalog item has no ID, search uses the same index fallback as Academy rendering.
 - Added a Desktop Smoke regression guard for passing the result ID into Academy and opening the matching course. Isolated Smoke and Desktop Release build passed (0 warnings, 0 errors). A fresh GUI launch accidentally used the normal profile; it was closed without entering credentials or changing data, so runtime visual confirmation is still pending.
 - This change touches Desktop and Smoke only; no Website/API source or production data changed. The full goal and release gates remain open.
+
+## Portable Windows x64 candidate refresh · 2026-12-15
+
+- Built the self-contained Windows x64 Desktop package from current source commit `2e7c07fdc89bf1477cc113a9fc688265201cb41d` into `artifacts/AstatRadon-0.5.0-global-search-course-20261215-win-x64.zip` (149,594,472 bytes; SHA-256 `3A4C772568F42435A700BCA311CB643BABAEF3CBFACBE4E194C0422B995BB3B0`).
+- Verified 821 archive entries, all 543 Desktop manifest paths present with matching SHA-256, no PDB files, and packaged `AstatRadon.exe` present. The launcher was not interactively opened because this inspection could not confirm which physical monitor it would occupy.
+- This is a local release candidate only. It has not been paired with a publishable current-source Website package, signed, installed, or deployed. Terms/Privacy publication and final owner acceptance remain open. No production service or data changed.
