@@ -3160,3 +3160,9 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 
 - On the same isolated package and 1281×701 secondary-display window, opened Investigations and Academy. Investigations showed the empty local state and disclosed that cases stay on-device and new Evidence Vault copies are DPAPI-protected and scoped to the current Windows profile. Academy showed all nine courses and explained that guest progress is local while server progress is unavailable.
 - No case, evidence, course completion, account, or production data was created or changed. Both visible views fit the horizontal viewport; this remains a focused guest sample, not exhaustive role, DPI, page, or minimum-size acceptance.
+
+## Public Website and release-gate preflight · read-only · 2026-12-15
+
+- Direct HTTPS GETs returned HTTP 200 for `/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`. Both health endpoints report `ready` with build hash `07149999DBA334CCAA0A120662F0A627B72BBD818D1B9051BF9EF182B9B80498`.
+- The live API catalog and Website manifest agree on the currently published Beta 0.5.0 archive: 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`, published 2026-12-05. This is the existing public package, not the separately prepared current-source candidate.
+- `/terms/` and `/privacy/` both return HTTP 404. No production service, file, database, or release metadata was changed; the approved legal copy and final paired-release gates remain open.

@@ -191,3 +191,8 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 
 - In the same 1281×701 window, Investigations displayed its empty state and local-storage/DPAPI boundaries; Academy displayed all nine courses and accurately disclosed local guest progress with server progress unavailable.
 - No local records or course progress were changed. No horizontal clipping was visible in the captured views. Authenticated flows, other roles/pages, scaling levels, and smaller supported sizes remain open.
+
+## Public Website and release-gate preflight · read-only · 2026-12-15
+
+- `/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json` returned HTTP 200; both health endpoints reported `ready` with the same build hash. The live API catalog and download manifest match at Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`, published 2026-12-05.
+- `/terms/` and `/privacy/` still return HTTP 404. No production files or data changed. The live package is the existing beta, not the prepared current-source candidate; approved legal copy and final release acceptance remain open.
