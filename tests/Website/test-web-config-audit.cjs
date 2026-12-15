@@ -65,7 +65,7 @@ const ui = fs.readFileSync(path.join(sourceRoot, 'web-config-audit-ui.js'), 'utf
 const workspace = fs.readFileSync(path.join(sourceRoot, 'workspace.js'), 'utf8');
 const html = fs.readFileSync(path.join(sourceRoot, 'index.html'), 'utf8');
 assert.match(workspace, /Web Configuration Audit','Проверка вставленных HTTP заголовков[^']*','Ready'/);
-assert.match(html, /web-config-audit\.js[^>]+defer><\/script><script src="preferences\.js[^>]+defer><\/script><script src="workspace\.js/);
+assert.match(html, /web-config-audit\.js[^>]+defer><\/script><script src="preferences\.js[^>]+defer><\/script><script src="community-dialogs\.js[^>]+defer><\/script><script src="workspace\.js/);
 assert.doesNotMatch(fs.readFileSync(path.join(sourceRoot, 'web-config-audit.js'), 'utf8'), /\bfetch\s*\(/);
 assert.doesNotMatch(ui, /\bfetch\s*\(/);
 assert.match(workspace, /astatWebConfigAudit\.analyzeCookies\(v\)/);
