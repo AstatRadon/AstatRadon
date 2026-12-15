@@ -76,7 +76,7 @@ public sealed class ToolPackageStore
 
 	public async Task<ImportedToolPackage> ImportUrlAsync(string address, CancellationToken ct = default(CancellationToken))
 	{
-		if (!Uri.TryCreate(address.Trim(), UriKind.Absolute, out Uri? uri) || uri is null || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo) || !uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+		if (!Uri.TryCreate(address.Trim(), UriKind.Absolute, out Uri? uri) || uri is null || !IsSafeToolArchiveUri(uri, requireZipPath: true))
 		{
 			throw new ArgumentException("Укажите прямую HTTPS-ссылку на ZIP-архив.");
 		}
@@ -92,6 +92,14 @@ public sealed class ToolPackageStore
 		{
 			TryDelete(temp);
 		}
+	}
+
+	internal static bool IsSafeToolArchiveUri(Uri uri, bool requireZipPath)
+	{
+		ArgumentNullException.ThrowIfNull(uri);
+		return uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.Port == 443 &&
+			string.IsNullOrEmpty(uri.UserInfo) &&
+			(!requireZipPath || uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
 	}
 
 	public async Task RemoveAsync(ImportedToolPackage package, CancellationToken ct = default(CancellationToken))
@@ -270,9 +278,9 @@ public sealed class ToolPackageStore
 					throw new InvalidDataException("Слишком много перенаправлений при загрузке архива.");
 				}
 				Uri uri2 = location.IsAbsoluteUri ? location : new Uri(uri, location);
-				if (uri2.Scheme != Uri.UriSchemeHttps)
+				if (!IsSafeToolArchiveUri(uri2, requireZipPath: false))
 				{
-					throw new InvalidDataException("Перенаправление на незащищённый адрес запрещено.");
+					throw new InvalidDataException("Перенаправление должно вести на HTTPS-порт 443 без учётных данных.");
 				}
 				uri = uri2;
 				continue;

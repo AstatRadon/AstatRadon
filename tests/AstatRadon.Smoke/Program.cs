@@ -218,6 +218,16 @@ Check(ToolPackageStore.IsPublicAddress(IPAddress.Parse("8.8.8.8")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("2002:7f00:1::1")) &&
       !ToolPackageStore.IsPublicAddress(IPAddress.Parse("3fff::1")),
     "Imported tool URL host checks allow public IPv4/IPv6 and reject local, reserved, and documentation ranges");
+
+Check(ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://example.com/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("http://example.com/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://user:secret@example.com/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://example.com:8443/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://example.com/tools/archive"), requireZipPath: true) &&
+      ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://assets.example.com/download?id=123"), requireZipPath: false) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://user:secret@assets.example.com/download"), requireZipPath: false) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://assets.example.com:9443/download"), requireZipPath: false),
+    "Imported tool downloads and redirects require HTTPS port 443 and reject embedded credentials");
 using (var publicFeedHandler = PublicFeedHttpHandler.CreateHandler())
     Check(!publicFeedHandler.AllowAutoRedirect && !publicFeedHandler.UseCookies &&
           startupWindowSource.Split("new HttpClient(PublicFeedHttpHandler.CreateHandler())", StringSplitOptions.None).Length - 1 == 3,
