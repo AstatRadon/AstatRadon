@@ -246,3 +246,10 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - Reopened that exact logout-fix executable. Its Gateway showed blank email/password fields and no signed-in navigation; entering guest mode then exposed the local Arsenal and displayed the explicit guest-session status. The disabled account-menu control remained visible and inaccessible. No credentials were entered and no account or server data was changed in this recheck.
 - This verifies the committed regression gates and one guest transition on the current executable. It does not independently confirm server-side revocation, Narrator speech, TPM behavior, exhaustive page/role/viewport acceptance, legal approval, or final release authorization.
 - No Website/API assets, production files, release metadata, or application data were changed. The 0.5.0 release remains gated.
+
+## Public preflight and documentation checkpoint CI · 2026-12-15
+
+- Read-only public preflight checked 19 routes. All 17 non-legal routes returned HTTP 200; both `/health` and `/api/health` reported `ready`. `/api/releases` and `/download/release.json` matched exactly at 149,011,451 bytes with SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- The only preflight failures remain `/terms/` and `/privacy/`, both HTTP 404. Local legal drafts are explicitly unapproved, so they were not published. No production service, release catalog, or website file was changed.
+- GitHub Quality run #822 (`49474281341`) passed on documentation checkpoint `9adce7c28ddb79c4b00a2d9fbd449369a112b75f`. Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, legal-gate verifier, and Website/Control Center regressions passed. The PostgreSQL job passed the comprehensive API suite and direct-message/closed-channel authorization integration.
+- The API/Website release pairing and technical CI remain verified; legal approval, TPM runtime, independent MFA key recovery, spoken Narrator confirmation, exhaustive acceptance, and final owner release acceptance remain open.
