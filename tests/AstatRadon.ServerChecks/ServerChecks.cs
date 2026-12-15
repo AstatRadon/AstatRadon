@@ -59,6 +59,8 @@ internal static class ServerChecks
                 @"\b(?:DROP\s+(?:TABLE|COLUMN|SCHEMA|DATABASE)|TRUNCATE(?:\s+TABLE)?)\b",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
             throw new InvalidOperationException("The PostgreSQL migration block must not drop tables/columns/schemas/databases or truncate user data.");
+        if (!migrationSource.Contains("UPDATE astatradon.profiles SET visibility=visibility || '{\"displayName\":true}'::jsonb WHERE NOT (visibility ? 'displayName')", StringComparison.Ordinal))
+            throw new InvalidOperationException("The display-name preference migration must preserve existing values and only backfill missing settings.");
         Console.WriteLine("PASS PostgreSQL migrations reject destructive table/column/schema drops and truncation");
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
         using (var publicIntelHandler = PublicIntelHttpHandler.CreateHandler())
@@ -323,8 +325,9 @@ internal static class ServerChecks
         if (!profileRouteSource.Contains("ProfileImageValidationGate.Wait(0)", StringComparison.Ordinal) ||
             !profileRouteSource.Contains("ProfileImageValidationGate.Release()", StringComparison.Ordinal) ||
             !profileRouteSource.Contains("Results.StatusCode(429)", StringComparison.Ordinal) ||
-            !profileRouteSource.Contains("RetryAfter=\"1\"", StringComparison.Ordinal))
-            throw new InvalidOperationException("Profile image validation must reject concurrent decodes with a retry hint and release its gate.");
+            !profileRouteSource.Contains("RetryAfter=\"1\"", StringComparison.Ordinal) ||
+            !profileRouteSource.Contains("visibility.TryAdd(\"displayName\",true)", StringComparison.Ordinal))
+            throw new InvalidOperationException("Profile image validation must reject concurrent decodes, release its gate, and preserve the display-name default for older clients.");
         var communityType = typeof(Program).Assembly.GetType("AstatRadon.Server.CommunityEndpoints", throwOnError: true)!;
         var visibilityValidator = communityType.GetMethod("ValidProfileVisibility", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
             ?? throw new InvalidOperationException("Profile visibility validator was not found.");

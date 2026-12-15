@@ -701,6 +701,8 @@ internal static class CommunityEndpoints
             try { validProfile=ValidProfile(request); }
             finally { if(containsImages)ProfileImageValidationGate.Release(); }
             if(!validProfile)return Results.BadRequest(new{message="Некорректные поля профиля."});
+            var visibility=request.Visibility is null?new Dictionary<string,bool>(StringComparer.Ordinal):new Dictionary<string,bool>(request.Visibility,StringComparer.Ordinal);
+            visibility.TryAdd("displayName",true);
             if(request.FeaturedAchievements is { Length: > 0 } featuredAchievements)
             {
                 await using var earned=db.CreateCommand("SELECT count(DISTINCT code)::int FROM astatradon.achievements WHERE account=$1 AND code=ANY($2)");
@@ -719,7 +721,7 @@ internal static class CommunityEndpoints
             cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue((object?)Clean(request.DisplayName)??DBNull.Value);cmd.Parameters.AddWithValue((object?)Clean(request.About)??DBNull.Value);
             cmd.Parameters.AddWithValue((object?)Clean(request.Specialization)??DBNull.Value);cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Skills??[]));cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Languages??[]));
             cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.OperatingSystems??[]));cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Interests??[]));cmd.Parameters.AddWithValue((object?)request.GitHubUrl??DBNull.Value);
-            cmd.Parameters.AddWithValue((object?)Clean(request.Experience)??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.AvatarData??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.BannerData??DBNull.Value);cmd.Parameters.AddWithValue(JsonSerializer.Serialize(request.Visibility??new Dictionary<string,bool>()));
+            cmd.Parameters.AddWithValue((object?)Clean(request.Experience)??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.AvatarData??DBNull.Value);cmd.Parameters.AddWithValue((object?)request.BannerData??DBNull.Value);cmd.Parameters.AddWithValue(JsonSerializer.Serialize(visibility));
             cmd.Parameters.AddWithValue((object?)(request.FeaturedAchievements is null ? null : JsonSerializer.Serialize(request.FeaturedAchievements))??DBNull.Value);
             cmd.Parameters.AddWithValue((object?)(request.CustomLinks is null ? null : JsonSerializer.Serialize(request.CustomLinks.Where(x=>!string.IsNullOrWhiteSpace(x)).Select(x=>x.Trim()).ToArray()))??DBNull.Value);
             await cmd.ExecuteNonQueryAsync(ct);return Results.NoContent();
