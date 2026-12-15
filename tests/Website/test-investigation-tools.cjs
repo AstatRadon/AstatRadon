@@ -141,7 +141,9 @@ async function main() {
   assert.equal(fs.readFileSync(path.join(serverWorkspaceRoot, 'index.html'), 'utf8'), html,
     'API-served Workspace HTML should match canonical Website source');
   assert.match(html, /workspace\.js\?v=20261215-profile-preview-r1/, 'Workspace script cache key should change when the script is updated');
-  assert.match(html, /investigation-tools-ui\.js\?v=20261214-modal-accessibility-r1/, 'Workspace should load the accessible tool dialog');
+  assert.match(html, /investigation-tools-ui\.js\?v=20261215-error-notice-r1/, 'Workspace should load the updated accessible tool dialog');
+  assert.doesNotMatch(ui, /\balert\s*\(/, 'investigation tool errors must not block behind a native browser alert');
+  assert.match(ui, /notice\.setAttribute\('role', 'alert'\)[\s\S]*?notice\.textContent = error\.message/, 'fallback tool errors should be announced safely as text');
   assert.ok(html.indexOf('src="investigation-tools.js') < html.indexOf('src="workspace.js'), 'local data store should load before catalog actions');
   assert.match(html, /src="investigation-tools-ui\.js[^>]+defer>/, 'investigation UI wrapper should load after the Workspace tools');
   assert.doesNotMatch(fs.readFileSync(source, 'utf8'), /\bfetch\s*\(/, 'investigation record storage must not make network requests');

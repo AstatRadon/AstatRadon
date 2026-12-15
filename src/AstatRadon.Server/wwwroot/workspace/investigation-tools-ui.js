@@ -198,6 +198,16 @@
       else if (name === 'Entity Manager') renderEntityManager(ui);
       else if (name === 'Timeline Builder') renderTimeline(ui);
       else renderGraph(ui);
-    } catch (error) { if (typeof window.toast === 'function') window.toast(error.message); else alert(error.message); }
+    } catch (error) {
+      if (typeof window.toast === 'function') window.toast(error.message);
+      else {
+        const notice = document.createElement('p');
+        notice.className = 'workspaceOperationError';
+        notice.setAttribute('role', 'alert');
+        notice.textContent = error.message;
+        document.body.append(notice);
+        window.setTimeout(() => notice.remove(), 5000);
+      }
+    }
   };
 })();
