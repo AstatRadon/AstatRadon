@@ -347,3 +347,7 @@ The read-only production preflight passed all 17 nonlegal routes, both ready hea
 ## Latest read-only production recheck · 2026-12-15
 
 `scripts/Test-PublicSiteRelease.ps1` again returned HTTP 200 for all 13 nonlegal pages, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`. Both health endpoints reported `ready`; the API catalog matched the Website manifest at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. The only failures remain `/terms/` and `/privacy/` (HTTP 404). No production files or data changed; do not build or publish the paired release until approved legal copy is available.
+
+## Guest Academy quiz boundary · 2026-12-15
+
+- On the isolated `guest-global-search-qa-20261215` Desktop window, opened the `Основы OSINT` lesson and inspected the knowledge-check prompt. Selecting an answer in guest mode displays: “Войдите в подтверждённый аккаунт, чтобы проверить ответ и сохранить прогресс.” The `Сохранить прогресс` button remains disabled. This confirms that guest mode does not grade or persist lesson progress; authenticated Academy acceptance remains open. No account, lesson progress, local data, or production state was changed.
