@@ -537,7 +537,7 @@ public sealed class MainWindow : Window
         {
             case "Nexus": if (RequireAccount()) BuildNexus(); break;
             case "Forum": if (RequireAccount()) _ = Run(BuildForumAsync); break;
-            case "Dispatch": _ = Run(BuildDispatchAsync); break;
+            case "Dispatch": _ = Run(() => BuildDispatchAsync(currentGeneration)); break;
             case "Identity": if (RequireAccount()) _ = Run(() => BuildIdentityAsync(currentGeneration)); break;
             case "Security": if (RequireAccount()) _ = Run(BuildSecurityAsync); break;
             case "Arsenal": _ = Run(BuildArsenalPageAsync); break;
@@ -577,6 +577,9 @@ public sealed class MainWindow : Window
 
     private bool IsCurrentIdentityRender(int generation) =>
         renderGeneration.IsCurrent(generation) && page == "Identity";
+
+    private bool IsCurrentDispatchRender(int generation) =>
+        renderGeneration.IsCurrent(generation) && page == "Dispatch";
 
     private Border BuildOverviewSkeleton()
     {
@@ -2398,8 +2401,11 @@ public sealed class MainWindow : Window
         catch (Exception ex) { status.Text = Safe(ex.Message); }
     }
 
-    private async Task BuildDispatchAsync()
+    private async Task BuildDispatchAsync(int generation)
     {
+        if (!IsCurrentDispatchRender(generation)) return;
+        var loading = BuildDispatchSkeleton();
+        body.Children.Add(loading);
         try
         {
             var authenticated = vm.HasProfileAccount;
@@ -2418,6 +2424,8 @@ public sealed class MainWindow : Window
                 foreach (var item in await api.GetPublicNewsAsync())
                     items.Add((item.Id, item.Title, item.Summary, "", item.Category, item.ImageUrl, null, item.CreatedAt, item.Author, null, item.Pinned, false));
             }
+            if (!IsCurrentDispatchRender(generation)) return;
+            body.Children.Remove(loading);
             var unread = authenticated ? items.Count(x => !x.Read) : 0;
             Card("Официальные новости", authenticated
                 ? $"Публикаций: {items.Count} • непрочитанных: {unread}"
@@ -2452,7 +2460,32 @@ public sealed class MainWindow : Window
             }
             query.TextChanged += (_, _) => Draw(); filter.SelectionChanged += (_, _) => Draw(); Draw();
         }
-        catch (Exception ex) { Card("Dispatch недоступен", Safe(ex.Message)); }
+        catch (Exception ex)
+        {
+            if (!IsCurrentDispatchRender(generation)) return;
+            body.Children.Remove(loading);
+            Card("Dispatch недоступен", Safe(ex.Message));
+        }
+    }
+
+    private Border BuildDispatchSkeleton()
+    {
+        var loadingText = new TextBlock
+        {
+            Text = "Загружаем новости…",
+            Foreground = Brush(UiTokens.MutedText),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(16)
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(loadingText, "Загрузка новостей");
+        return new Border
+        {
+            Background = Brush(UiTokens.Card),
+            BorderBrush = Brush(UiTokens.CardBorder),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Child = loadingText
+        };
     }
     private async Task EditNews(NewsDto? item)
     {

@@ -833,7 +833,12 @@ var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var communityApiClientSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
-Check(mainWindowSource.Contains("case \"Dispatch\": _ = Run(BuildDispatchAsync); break;", StringComparison.Ordinal) &&
+Check(mainWindowSource.Contains("case \"Dispatch\": _ = Run(() => BuildDispatchAsync(currentGeneration)); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private bool IsCurrentDispatchRender(int generation) =>", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("renderGeneration.IsCurrent(generation) && page == \"Dispatch\";", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private Border BuildDispatchSkeleton()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(loadingText, \"Загрузка новостей\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (!IsCurrentDispatchRender(generation)) return;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetPublicNewsAsync()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("if (authenticated && !n.Read)", StringComparison.Ordinal) &&
       communityApiClientSource.Contains("account.GetPublicAsync<IReadOnlyList<PublicNewsDto>>(\"dispatch/public\", ct)", StringComparison.Ordinal) &&
@@ -1732,6 +1737,8 @@ Check(guardedAsyncRoutes.All(builder => builder == "BuildOverviewAsync"
         ? mainWindowSource.Contains("_ = Run(() => BuildOverviewAsync(currentGeneration));", StringComparison.Ordinal)
         : builder == "BuildIdentityAsync"
             ? mainWindowSource.Contains("_ = Run(() => BuildIdentityAsync(currentGeneration));", StringComparison.Ordinal)
+        : builder == "BuildDispatchAsync"
+            ? mainWindowSource.Contains("_ = Run(() => BuildDispatchAsync(currentGeneration));", StringComparison.Ordinal)
         : mainWindowSource.Contains($"_ = Run({builder});", StringComparison.Ordinal)),
     "Async page builders route through the guarded UI error handler");
 Check(mainWindowSource.Contains("NavigationGroup.Development\", [\"Academy\", \"Achievements\", \"Leaderboard\"]", StringComparison.Ordinal) &&
