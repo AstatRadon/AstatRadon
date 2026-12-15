@@ -273,9 +273,16 @@ try
     var symlinkRejected = false;
     try { await packageStore.ImportFileAsync(symlinkArchivePath); }
     catch (InvalidDataException) { symlinkRejected = true; }
+    var compressionArchivePath = Path.Combine(importedPackageFixture, "compression.zip");
+    using (var archive = ZipFile.Open(compressionArchivePath, ZipArchiveMode.Create))
+    using (var writer = new StreamWriter(archive.CreateEntry("scripts/large.txt").Open()))
+        writer.Write(new string('A', 1_000_001));
+    var compressionBombRejected = false;
+    try { await packageStore.ImportFileAsync(compressionArchivePath); }
+    catch (InvalidDataException) { compressionBombRejected = true; }
     await packageStore.RemoveAsync(package);
-    Check(traversalRejected && symlinkRejected && !(await packageStore.LoadAsync()).Any(),
-        "Imported Linux ZIP rejects traversal paths and symbolic links, and package removal clears only its local catalog entry");
+    Check(traversalRejected && symlinkRejected && compressionBombRejected && !(await packageStore.LoadAsync()).Any(),
+        "Imported Linux ZIP rejects traversal paths, symbolic links, and extreme compression ratios, and package removal clears only its local catalog entry");
 }
 finally
 {
