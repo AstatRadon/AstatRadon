@@ -61,6 +61,15 @@ assert.equal(window.astatText('⌘　Arsenal'), '⌘　Арсенал');
 assert.equal(window.astatText('ASTATRADON / PLATFORM'), 'ASTATRADON / ПЛАТФОРМА');
 assert.equal(window.astatLocale, 'ru-RU');
 assert.equal(window.astatText('OSINT Fundamentals'), 'Основы OSINT');
+assert.equal(window.astatText('PUBLIC GEO OBSERVATIONS'), 'ПУБЛИЧНЫЕ ГЕОГРАФИЧЕСКИЕ НАБЛЮДЕНИЯ');
+assert.equal(window.astatText('Intelligence World Map'), 'Карта мировой сетевой инфраструктуры');
+assert.equal(window.astatText('Markers show the reported location of network infrastructure only; they never represent a threat actor\'s physical location.'),
+  'Маркеры показывают только указанное расположение сетевой инфраструктуры и никогда не обозначают физическое местоположение злоумышленника.');
+const intelligenceMapSource = fs.readFileSync(path.join(root, 'src/intelligence/map.js'), 'utf8');
+for (const label of ['PUBLIC GEO OBSERVATIONS', 'Intelligence World Map', 'Markers show the reported location of network infrastructure only; they never represent a threat actor\\\'s physical location.']) {
+  assert.ok(intelligenceMapSource.includes(label), `map UI localization fixture should remain aligned with ${label}`);
+  assert.notEqual(window.astatText(label.replaceAll("\\'", "'")), label.replaceAll("\\'", "'"), `dynamic map label needs Russian localization: ${label}`);
+}
 assert.equal(window.astatText('Authentication Log: Source Address'), 'Журнал аутентификации: адрес источника');
 assert.equal(window.astatText('Easy'), 'Простой');
 const repositoryRoot = path.resolve(root, '../..');
