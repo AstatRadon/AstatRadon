@@ -3134,6 +3134,12 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - Checked on the secondary QA display at 1906×1033. No case, note, or evidence was created; no credentials were entered; no account or production data was changed. Navigation changed only within the local QA app.
 - This confirms two guest-mode route boundaries and the local-data disclosure. It does not replace authenticated Community flows, broad feature/role/viewport acceptance, or the remaining TPM, MFA-key recovery, Narrator, legal, and release gates.
 
+## First startup timing sample · 2026-12-15
+
+- Built a separate QA directory from the current verified guest package using hard links for immutable package files and a fresh isolated local-artifacts folder; existing app windows were left untouched.
+- Launched `AstatRadon.Desktop.exe --guest-offline` and measured 653 ms from process launch to the Windows main-window handle. A subsequent UI Automation and screenshot capture showed the initial Arsenal catalog rendered and the explicit guest/no-server-login status visible.
+- This is one sample on a machine with warm runtime/filesystem caches. It measures window availability, not first-paint or interactive readiness. Repeated cold/warm samples, CPU/memory under active work, and long-list responsiveness remain open. No account or production data was used or changed.
+
 ## Production preflight and CI confirmation · 2026-12-15
 
 - Fingerprint-pinned, read-only SSH found the five specifically approved legacy staging paths absent under `/srv/astatradon/staging`, so no deletion was performed. Active targets resolve to `/srv/astatradon/releases/site-20261214-intelligence-graph-zoom-r1/root` and `/opt/astatradon/releases/api-20261214-direct-messages-r1`. API, Nginx, and PostgreSQL are active; API restart count is 0. Root has 39,933,936 KiB available; `MemAvailable` is 1,178,504 KiB and swap is absent.
