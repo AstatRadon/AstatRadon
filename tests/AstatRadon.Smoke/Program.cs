@@ -1138,6 +1138,10 @@ Check(mainWindowSource.Contains("TextControlBackgroundFocused", StringComparison
       mainWindowSource.Contains("TextControlForegroundFocused", StringComparison.Ordinal) &&
       mainWindowSource.Contains("TextControlPlaceholderForegroundFocused", StringComparison.Ordinal),
     "Focused Desktop text inputs retain readable dark-theme surfaces, text, and placeholders");
+Check(mainWindowSource.Contains("editor.Resources[\"TextControlBackgroundFocused\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("editor.Resources[\"TextControlForegroundFocused\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("editor.Resources[\"TextControlBorderBrushFocused\"]", StringComparison.Ordinal),
+    "Profile editor popup inputs carry focused-state resources in their own popup tree");
 Check(mainWindowSource.Contains("AutomationProperties.SetName(modes, \"Режим ASTAT Gateway\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(username, \"Имя пользователя\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("AutomationProperties.SetName(email, \"Электронная почта\")", StringComparison.Ordinal) &&

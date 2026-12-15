@@ -1512,3 +1512,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Opened the candidate in guest mode on the secondary 1920×1080 display and confirmed the Gateway-to-guest transition, explicit guest-only session state, and Arsenal layout at 1280×720. No credentials were entered, no network tool was run, and no account or server data was changed.
 - GitHub Quality run #776 (`49457433726`) passed for documentation checkpoint `cdb252eb7b5578fc37047561287b8dacd82a15e6`. This reran Windows Release, security, Desktop Smoke, legal-gate, Website/Control Center regression, and PostgreSQL community authorization jobs.
 - This candidate spot check does not exercise the authenticated profile editor or all pages/roles/DPI settings. Production publishing remains gated by approved Terms/Privacy pages and final acceptance; TPM runtime, independent MFA key recovery, and spoken Narrator confirmation remain open.
+
+## Profile editor focused-input theme correction · 2026-12-15
+
+- Fixed the focused display-name input in the authenticated profile editor: the popup-scoped text-control resources now preserve the dark surface, readable foreground and placeholder, and orange focus border.
+- Built a fresh isolated Windows x64 candidate from the current worktree: `artifacts/AstatRadon-0.5.0-profile-dark-input-qa-20261215.zip` (149,592,343 bytes; SHA-256 `CA76273CB918CAE19EC334729DB6E0E3B32EFAC160BF4B02E76CD5371FB77227`). Desktop Smoke passed after adding a source guard for popup-scoped focused-state resources.
+- On the 24-inch secondary display, signed into the designated test account, opened the profile editor, and visually confirmed the focused display-name field remains dark with a clear orange outline. Cancelled without saving and signed out; no profile data was changed.
+- This does not close full profile-role/accessibility acceptance or the other 0.5.0 gates. Website/API assets and production data were not changed; approved legal copy and final owner release approval are still required before publication.

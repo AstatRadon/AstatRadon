@@ -19,7 +19,7 @@ This matrix prevents implementation notes or narrow tests from being mistaken fo
 | 10 | Nexus messenger | Implemented; broad acceptance remains open | Direct messages and closed-channel authorization have integration evidence; the comprehensive route and database suites are recorded in the goal log. |
 | 11 | Forum | Implemented; broad acceptance remains open | Forum routes and UI are included in Community API/PostgreSQL and Website regression coverage; full user-flow acceptance remains part of the cross-role audit. |
 | 12 | Dispatch/news | Implemented; broad acceptance remains open | API, Website, and Desktop news paths are included in implementation and route-authorization evidence; full role/page acceptance remains open. |
-| 13 | Identity/profiles, avatars, banners | Implemented; acceptance incomplete | Profile privacy and image validation have server/integration evidence; profile UI and upload paths still require complete role and accessibility acceptance. |
+| 13 | Identity/profiles, avatars, banners | Implemented; acceptance incomplete | Profile privacy and image validation have server/integration evidence. The authenticated profile editor's focused display-name field was visually confirmed dark with a visible focus outline in the current isolated candidate; broad role and accessibility acceptance remains open. |
 | 14 | Academy and CTF | Implemented; broad acceptance remains open | Nine-course catalog, local course progress, CTF challenges, and XP paths have implementation/integration records; no destructive test used production data. |
 | 15 | At least 60 achievements | Verified | Current ServerChecks reports 64 unique definitions with metadata and Russian titles; API catalog and award paths are implemented. |
 | 16 | ASTAT Rank progression | Implemented; broad acceptance remains open | Rank/XP calculation and progression history have server checks and PostgreSQL integration evidence. |
@@ -48,6 +48,8 @@ This matrix prevents implementation notes or narrow tests from being mistaken fo
 - Final owner release acceptance is required before publishing the paired candidate or changing production API/release state.
 
 ## Latest focused check
+
+On 2026-12-15, the current isolated Windows x64 candidate was opened on the 24-inch secondary display. Using the designated test account, the profile editor was opened and the focused display-name field was confirmed to retain its dark surface and orange focus border. The dialog was cancelled without saving and the account was signed out. The same candidate's source had passed Desktop Smoke. This is a focused visual regression check only; it does not establish broad profile role, viewport, or accessibility acceptance.
 
 On 2026-12-15, the isolated guest Desktop candidate was inspected on the secondary QA display in a 1280×720 window. Overview showed its dashboard cards in two columns; Arsenal kept its tool catalog within the available width; Investigations wrapped its action buttons into rows; and Academy kept course cards within the content width. Scrolling Academy moved its long course list vertically while the navigation pane stayed in place. No horizontal clipping was visible on those pages. Forum and Support showed an explicit Gateway sign-in prompt in guest mode. No account, application data, or production service was changed. This is a focused viewport and guest-access spot check, not acceptance across all pages, authenticated roles, Windows scaling factors, or minimum supported dimensions.
 

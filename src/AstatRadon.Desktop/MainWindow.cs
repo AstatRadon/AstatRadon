@@ -2538,6 +2538,12 @@ public sealed class MainWindow : Window
             group.Children.Add(new TextBlock { Text = label, Foreground = Brush(UiTokens.LabelMuted) });
             var editor = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Text = initial ?? "", AcceptsReturn = multiline, TextWrapping = TextWrapping.Wrap, MinHeight = multiline ? 72 : 38 };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(editor, label);
+            // ContentDialog content lives in a separate popup tree. Scope the focused
+            // state brushes to each editor so WinUI cannot fall back to a light input.
+            editor.Resources["TextControlBackgroundFocused"] = Brush(UiTokens.Surface);
+            editor.Resources["TextControlForegroundFocused"] = Brush(UiTokens.TextPrimary);
+            editor.Resources["TextControlPlaceholderForegroundFocused"] = Brush(UiTokens.TextMuted);
+            editor.Resources["TextControlBorderBrushFocused"] = Brush(UiTokens.Accent);
             group.Children.Add(editor);
             fields.Children.Add(group);
             return editor;
