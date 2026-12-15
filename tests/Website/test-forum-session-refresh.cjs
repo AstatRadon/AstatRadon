@@ -13,7 +13,7 @@ function functionSource(name, nextName) {
   return source.slice(start, end);
 }
 
-assert.match(html, /forum\.js\?v=20261215-forum-interactions-r1/,
+assert.match(html, /forum\.js\?v=20261215-dialogs-r1/,
   'Forum should use a fresh cache key after the session refresh fix');
 assert.equal((source.match(/fetch\(['"]\/auth\/refresh/g) || []).length, 1,
   'only the shared refresh helper may call the refresh endpoint');

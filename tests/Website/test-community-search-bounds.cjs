@@ -18,7 +18,7 @@ assert.equal(apiWorkspaceHtml, workspaceHtml, 'API-served Workspace HTML must ma
 assert.equal(apiWorkspace, workspace, 'API-served Workspace script must match the canonical Website source');
 
 assert.match(forumHtml, /<input id="search" maxlength="100" placeholder="Поиск по темам \(до 100 символов\)">/);
-assert.match(forumHtml, /forum\.js\?v=20261215-forum-interactions-r1/);
+assert.match(forumHtml, /forum\.js\?v=20261215-dialogs-r1/);
 assert.match(forumHtml, /<select id="bookmarks" aria-label="Фильтр закладок">/);
 assert.match(forum, /params\.set\('bookmarked',\$\('#bookmarks'\)\.value\)/);
 assert.match(community, /forum_topic_views/);
