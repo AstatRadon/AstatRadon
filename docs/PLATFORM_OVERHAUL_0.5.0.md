@@ -3148,5 +3148,5 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 
 ## Evidence Vault dialog workflow regression · 2026-12-15
 
-- Extended `tests/Website/test-evidence-vault.cjs` to exercise the actual Workspace UI wrapper with a browser-like DOM: encrypt and download a file, switch modes, decrypt the downloaded container, verify restored bytes and filename, confirm passphrase fields clear, and confirm closing the dialog revokes generated object URLs.
+- Extended `tests/Website/test-evidence-vault.cjs` to exercise the actual Workspace UI wrapper in one JavaScript realm with a browser-like DOM: encrypt and download a file, reject a wrong phrase without offering output, then decrypt the same container and verify restored bytes and filename. The test also confirms passphrase fields clear, the authentication error is shown, and closing the dialog revokes generated object URLs.
 - `node tests/Website/test-evidence-vault.cjs` passed. This is a local regression result; GitHub CI confirmation is pending. No product assets, production Website/API, database, or user data changed. The 0.5.0 release gates remain open.

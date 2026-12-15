@@ -128,25 +128,19 @@ async function main() {
   const body = new Element('body');
   const objectUrls = new Map();
   let objectUrlNumber = 0;
-  const uiContext = vm.createContext({
-    Blob,
-    TextDecoder,
-    TextEncoder,
-    crypto: webcrypto,
-    astatEvidenceVault: vault,
-    document: {
-      body,
-      createElement: tagName => new Element(tagName),
-      createTextNode: text => ({ tagName: '#text', textContent: text }),
-    },
-    URL: {
-      createObjectURL: blob => { const url = `blob:test-${++objectUrlNumber}`; objectUrls.set(url, blob); return url; },
-      revokeObjectURL: url => objectUrls.delete(url),
-    },
-    window: { astatEvidenceVault: vault, runTool: () => { throw new Error('Other tools should be delegated unchanged.'); } },
-  });
-  vm.runInContext(ui, uiContext);
-  uiContext.window.runTool('Investigation', 'Evidence Vault');
+  context.document = {
+    body,
+    createElement: tagName => new Element(tagName),
+    createTextNode: text => ({ tagName: '#text', textContent: text }),
+  };
+  context.URL = {
+    createObjectURL: blob => { const url = `blob:test-${++objectUrlNumber}`; objectUrls.set(url, blob); return url; },
+    revokeObjectURL: url => objectUrls.delete(url),
+  };
+  context.window = context;
+  context.runTool = () => { throw new Error('Other tools should be delegated unchanged.'); };
+  vm.runInContext(ui, context);
+  context.window.runTool('Investigation', 'Evidence Vault');
   const dialog = body.children[0];
   const mode = dialog.children[2];
   const file = dialog.children[3].children[0];
@@ -170,6 +164,7 @@ async function main() {
   await run.dispatch('click');
   assert.equal(password.value, '', 'UI must clear the passphrase after a rejected decryption');
   assert.equal(status.children.some(child => child.tagName === 'a'), false, 'UI must not expose a download after authentication fails');
+  assert.match(status.textContent, /неверен или контейнер повреждён/, 'UI should explain that authentication failed without revealing plaintext');
 
   password.value = 'correct horse battery staple';
   await run.dispatch('click');
@@ -180,7 +175,7 @@ async function main() {
   assert.equal(body.children.length, 0, 'Closing the dialog should remove it');
   assert.equal(objectUrls.size, 0, 'Closing the dialog should revoke generated download URLs');
 
-  console.log('PASS Evidence Vault encryption, authenticated integrity, filename privacy, and catalog wiring');
+  console.log('PASS Evidence Vault crypto and full UI encryption/decryption, wrong-passphrase, privacy, and cleanup flows');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });
