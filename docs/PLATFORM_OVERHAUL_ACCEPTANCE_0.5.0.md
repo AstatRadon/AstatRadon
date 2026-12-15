@@ -4,7 +4,7 @@ Updated: 2026-12-15
 
 ## Evidence Vault UI regression · 2026-12-15
 
-The focused Website test now runs the mounted Evidence Vault UI wrapper in a single JavaScript realm, covering encrypt/download/decrypt, wrong-passphrase rejection without a download, authenticated filename and byte recovery, immediate passphrase clearing, visible authentication failure, and dialog cleanup of temporary download URLs. The local test passes. This adds automated UI-flow coverage; GitHub CI confirmation is pending and no production files or data changed.
+The focused Website test now runs the mounted Evidence Vault UI wrapper in a single JavaScript realm, covering encrypt/download/decrypt, wrong-passphrase rejection without a download, authenticated filename and byte recovery, immediate passphrase clearing, visible authentication failure, and dialog cleanup of temporary download URLs. The local test passes, and GitHub Quality run #792 (`49464150527`) passed on commit `ca92b83f1001763f5b28dfa78aec07ff113812ad`. This adds automated UI-flow coverage; no production files or data changed.
 Source of requirements: the user-provided 31-section `ASTATRADON — GLOBAL DEVELOPMENT TASK`, Version 0.5.0 — Platform Overhaul.
 
 This matrix prevents implementation notes or narrow tests from being mistaken for full acceptance. “Implemented” means the feature exists in the source; it does not imply every role, screen size, device, and production path has been accepted. The overall objective remains open.
@@ -181,3 +181,8 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - No account, local investigation, server state, or production data was created or changed. This is one guest-mode viewport sample, not exhaustive role, DPI, or page coverage.
 - GitHub Quality run #784 (`49461163314`) passed both Windows Release/regression and PostgreSQL community authorization jobs, including Website/Control Center regressions and direct-message/closed-channel authorization integration.
 - No Website/API assets or production release data were changed. Production deployment remains gated by approved Terms/Privacy copy and final release acceptance.
+
+## Arsenal guest search spot check · secondary display · 2026-12-15
+
+- Inspected the isolated profile-theme QA package on the 24-inch secondary display without moving the YouTube window on the 32-inch display. In guest mode, opened Arsenal in a 1281×701 window, filtered the tool catalog by “DNS,” confirmed the DNS entry remained available and its system-resolver disclosure was visible, then cleared the filter. No network operation was launched and no account or production data changed.
+- The view showed no horizontal clipping at this window size. This is a focused Arsenal search/viewport observation, not broad page, role, scaling, or minimum-size acceptance.

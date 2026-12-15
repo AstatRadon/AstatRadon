@@ -3149,4 +3149,9 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 ## Evidence Vault dialog workflow regression · 2026-12-15
 
 - Extended `tests/Website/test-evidence-vault.cjs` to exercise the actual Workspace UI wrapper in one JavaScript realm with a browser-like DOM: encrypt and download a file, reject a wrong phrase without offering output, then decrypt the same container and verify restored bytes and filename. The test also confirms passphrase fields clear, the authentication error is shown, and closing the dialog revokes generated object URLs.
-- `node tests/Website/test-evidence-vault.cjs` passed. This is a local regression result; GitHub CI confirmation is pending. No product assets, production Website/API, database, or user data changed. The 0.5.0 release gates remain open.
+- `node tests/Website/test-evidence-vault.cjs` and the Ready catalog/source-parity regression passed locally. GitHub Quality run #792 (`49464150527`) passed Windows Release/security/Smoke/Website regressions and PostgreSQL community authorization integration on commit `ca92b83f1001763f5b28dfa78aec07ff113812ad`. No product assets, production Website/API, database, or user data changed. The 0.5.0 release gates remain open.
+
+## Arsenal guest search spot check · secondary display · 2026-12-15
+
+- Inspected the isolated profile-theme QA package on the 24-inch secondary display without moving the YouTube window on the 32-inch display. In guest mode, opened Arsenal in a 1281×701 window, filtered the tool catalog by “DNS,” confirmed the DNS entry remained available and its system-resolver disclosure was visible, then cleared the filter. No network operation was launched and no account or production data changed.
+- The view showed no horizontal clipping at this window size. This is a focused Arsenal search/viewport observation, not broad page, role, scaling, or minimum-size acceptance.
