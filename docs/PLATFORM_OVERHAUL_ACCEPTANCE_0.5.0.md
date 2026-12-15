@@ -195,4 +195,5 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 ## Public Website and release-gate preflight · read-only · 2026-12-15
 
 - `/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json` returned HTTP 200; both health endpoints reported `ready` with the same build hash. The live API catalog and download manifest match at Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`, published 2026-12-05.
+- The Website and API health responses also included HSTS (`max-age=31536000`), CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and a Permissions-Policy disabling camera, microphone, and geolocation.
 - `/terms/` and `/privacy/` still return HTTP 404. No production files or data changed. The live package is the existing beta, not the prepared current-source candidate; approved legal copy and final release acceptance remain open.

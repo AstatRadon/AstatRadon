@@ -3165,4 +3165,5 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 
 - Direct HTTPS GETs returned HTTP 200 for `/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`. Both health endpoints report `ready` with build hash `07149999DBA334CCAA0A120662F0A627B72BBD818D1B9051BF9EF182B9B80498`.
 - The live API catalog and Website manifest agree on the currently published Beta 0.5.0 archive: 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`, published 2026-12-05. This is the existing public package, not the separately prepared current-source candidate.
+- The Website and API health responses also include HSTS (`max-age=31536000`), CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and a Permissions-Policy disabling camera, microphone, and geolocation.
 - `/terms/` and `/privacy/` both return HTTP 404. No production service, file, database, or release metadata was changed; the approved legal copy and final paired-release gates remain open.
