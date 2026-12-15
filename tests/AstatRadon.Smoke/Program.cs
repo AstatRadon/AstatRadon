@@ -1386,6 +1386,29 @@ var accessibleInputNames = new[]
 };
 Check(accessibleInputNames.All(name => mainWindowSource.Contains(name, StringComparison.Ordinal)),
     "Dynamic selectors and text fields expose purpose-specific Russian UI Automation names");
+var inputSourceLines = mainWindowSource.Split('\n');
+var variableInputInitializers = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"var\s+(?<name>\w+)\s*=\s*new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{(?<props>[^}]*)\}");
+var controlsWithAccessibleCue = 0;
+foreach (System.Text.RegularExpressions.Match initializer in variableInputInitializers)
+{
+    var properties = initializer.Groups["props"].Value;
+    if (System.Text.RegularExpressions.Regex.IsMatch(properties, @"\b(?:PlaceholderText|Header)\s*="))
+    {
+        controlsWithAccessibleCue++;
+        continue;
+    }
+
+    var initializerLine = mainWindowSource.AsSpan(0, initializer.Index).Count('\n');
+    var followingLines = string.Join("\n", inputSourceLines.Skip(initializerLine + 1).Take(5));
+    var name = System.Text.RegularExpressions.Regex.Escape(initializer.Groups["name"].Value);
+    if (System.Text.RegularExpressions.Regex.IsMatch(
+            followingLines, $@"AutomationProperties\.SetName\(\s*{name}\s*,"))
+        controlsWithAccessibleCue++;
+}
+Check(variableInputInitializers.Count > 0 &&
+      controlsWithAccessibleCue == variableInputInitializers.Count,
+    $"Every variable text input and selector has a placeholder, header, or nearby UI Automation name ({controlsWithAccessibleCue}/{variableInputInitializers.Count})");
 Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparison.Ordinal) &&
       mainWindowSource.Contains("categoryCards", StringComparison.Ordinal) &&
       mainWindowSource.Contains("new ResponsiveWrapPanel", StringComparison.Ordinal) &&
