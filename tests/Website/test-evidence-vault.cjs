@@ -90,16 +90,22 @@ async function main() {
       this.attributes = new Map();
       this.style = {};
       this.value = '';
-      this.textContent = '';
+      this._textContent = '';
       this.disabled = false;
       this.files = [];
     }
+    get textContent() { return this._textContent + this.children.map(child => child.textContent || '').join(''); }
+    set textContent(value) { this._textContent = String(value); this.children = []; }
     append(...children) {
       for (const child of children) child.parentElement = this;
       this.children.push(...children);
       if (this.tagName === 'select' && !this.value && children[0]?.tagName === 'option') this.value = children[0].value;
     }
-    replaceChildren(...children) { this.children = children; }
+    replaceChildren(...children) {
+      for (const child of children) child.parentElement = this;
+      this.children = children;
+      this._textContent = '';
+    }
     setAttribute(name, value) { this.attributes.set(name, value); }
     addEventListener(name, callback, options) {
       const callbacks = this.listeners.get(name) || [];
@@ -153,12 +159,18 @@ async function main() {
   assert.equal(password.value, '', 'UI must clear the passphrase after encryption');
   assert.match(status.children[1].download, /^evidence-[0-9a-f-]+\.arve$/i, 'UI should offer a filename-safe encrypted download');
   const containerUrl = status.children[1].href;
+  const containerName = status.children[1].download;
   assert.ok(objectUrls.has(containerUrl), 'UI should keep the download available until the dialog closes or mode changes');
 
   const downloadedContainer = objectUrls.get(containerUrl);
   mode.value = 'decrypt';
   await mode.dispatch('change');
-  file.files = [fileFrom(downloadedContainer, status.children[1].download)];
+  file.files = [fileFrom(downloadedContainer, containerName)];
+  password.value = 'wrong passphrase';
+  await run.dispatch('click');
+  assert.equal(password.value, '', 'UI must clear the passphrase after a rejected decryption');
+  assert.equal(status.children.some(child => child.tagName === 'a'), false, 'UI must not expose a download after authentication fails');
+
   password.value = 'correct horse battery staple';
   await run.dispatch('click');
   assert.equal(password.value, '', 'UI must clear the passphrase after decryption');
