@@ -61,6 +61,9 @@ assert.equal(window.astatText('⌘　Arsenal'), '⌘　Арсенал');
 assert.equal(window.astatText('ASTATRADON / PLATFORM'), 'ASTATRADON / ПЛАТФОРМА');
 assert.equal(window.astatLocale, 'ru-RU');
 assert.equal(window.astatText('OSINT Fundamentals'), 'Основы OSINT');
+assert.equal(window.astatText('ASTATRADON / ARSENAL'), 'ASTATRADON / АРСЕНАЛ');
+assert.match(fs.readFileSync(path.join(root, 'src/demo.js'), 'utf8'), /demoLocation\.textContent\s*=\s*'ASTATRADON \/ ARSENAL'/,
+  'the homepage demo location label should stay aligned with the shared translation');
 assert.equal(window.astatText('PUBLIC GEO OBSERVATIONS'), 'ПУБЛИЧНЫЕ ГЕОГРАФИЧЕСКИЕ НАБЛЮДЕНИЯ');
 assert.equal(window.astatText('Intelligence World Map'), 'Карта мировой сетевой инфраструктуры');
 assert.equal(window.astatText('Markers show the reported location of network infrastructure only; they never represent a threat actor\'s physical location.'),

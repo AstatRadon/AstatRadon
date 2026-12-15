@@ -3275,6 +3275,6 @@ The already-open `qa-screen-current-20261215` guest window was read-only inspect
 
 ## Intelligence map Russian labels · 2026-12-15
 
-- The dynamic public map inserted three English labels after the shared locale had started observing page updates, but the Russian dictionary lacked those keys. Added Russian copy for the section label, map heading, and disclosure that markers refer to network infrastructure rather than threat actors.
-- Updated only the map page's locale cache key and extended the localization regression to tie the translations to the actual strings in `intelligence/map.js`. All 47 Website regression scripts and all 10 Website tool checks passed, including the API-embedded locale parity check; `git diff --check` is clean.
+- The homepage demo and public map inserted four English labels dynamically after the shared locale had started observing page updates, but the Russian dictionary lacked those keys. Added Russian copy for the homepage Arsenal label and the map's section label, heading, and disclosure that markers refer to network infrastructure rather than threat actors.
+- Updated only the map page's locale cache key and extended the localization regression to tie all four translations to their actual source strings. All 47 Website regression scripts and all 10 Website tool checks passed on current source, including the API-embedded locale parity check; `git diff --check` is clean. The deployed `dist/` snapshot and production website were not modified because the live legal publication gate remains unresolved.
 - Full Russian string review remains open. The canonical source changed; the deployed `dist/` snapshot and production website were not modified because the live legal publication gate remains unresolved.

@@ -49,6 +49,7 @@
     'ASTATRADON / PLATFORM': 'ASTATRADON / ПЛАТФОРМА',
     '● DEMO MODE': '● ДЕМО-РЕЖИМ',
     'Intelligence Map': 'Карта разведданных',
+    'ASTATRADON / ARSENAL': 'ASTATRADON / АРСЕНАЛ',
     'PUBLIC GEO OBSERVATIONS': 'ПУБЛИЧНЫЕ ГЕОГРАФИЧЕСКИЕ НАБЛЮДЕНИЯ',
     'Intelligence World Map': 'Карта мировой сетевой инфраструктуры',
     'Markers show the reported location of network infrastructure only; they never represent a threat actor\'s physical location.': 'Маркеры показывают только указанное расположение сетевой инфраструктуры и никогда не обозначают физическое местоположение злоумышленника.',
