@@ -13,7 +13,7 @@ for (const filename of ['control.js', 'action-dialogs.js', 'index.html', 'contro
   if (!fs.readFileSync(path.join(sourcePath, filename)).equals(fs.readFileSync(path.join(serverPath, filename))))
     throw new Error(`Control Center source/server asset mismatch: ${filename}`);
 }
-if (/(?<![\w$.])prompt\s*\(/.test(control)) throw new Error('Control Center must not use blocking native prompt dialogs.');
+if (/(?:^|[^.$\w])(?:window\.)?(?:prompt|confirm)\s*\(/.test(control)) throw new Error('Control Center must not use blocking native prompt or confirmation dialogs.');
 for (const [label, pattern, source] of [
   ['native dialog uses unique accessible title and description IDs', /setAttribute\('aria-labelledby', heading\.id\)[\s\S]*?setAttribute\('aria-describedby', hint\.id\)/, dialog],
   ['reasons use the server limit and multiline fields', /minLength:3,maxLength:500,type:'textarea'/, control],
