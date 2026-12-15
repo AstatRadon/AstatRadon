@@ -608,15 +608,18 @@ public sealed class MainWindow : Window
 
     private async Task BuildReleasesAsync()
     {
+        App.RecordDiagnosticStage("releases:build-start");
         var currentVersion = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "неизвестна";
         var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         var selectedChannel = await localStore.GetSettingAsync("updates:channel") ?? "Stable";
         if (selectedChannel is not ("Stable" or "Beta" or "Alpha")) selectedChannel = "Stable";
+        App.RecordDiagnosticStage("releases:channel-loaded");
         Card("ASTAT Releases", $"Текущая версия настольного приложения: {currentVersion}. Для проверки обновлений выбран канал: {LocalizeReleaseChannel(selectedChannel)}. Загрузка проверяет размер и SHA-256 по HTTPS-манифесту. Цифровая подпись пакета пока недоступна, поэтому автоматическая установка отключена.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
         {
             var releases = await api.GetPublicReleasesAsync();
+            App.RecordDiagnosticStage("releases:api-loaded");
             if (releases.Count == 0) Card("Нет опубликованных записей API", "Сервер не вернул историю релизов. Проверю отдельный HTTPS-манифест сайта, если он доступен.");
             ReleasePackageManifest? websitePackage = null;
             Uri? downloadRoot = null;
@@ -627,6 +630,7 @@ public sealed class MainWindow : Window
                     throw new InvalidOperationException("Манифест релизов загружается только с официального HTTPS-хоста.");
                 downloadRoot = apiUri.IsLoopback ? new Uri(apiUri, "download/") : new Uri("https://astatradon.online/download/");
                 websitePackage = await ReleaseDownloader.GetManifestAsync(downloadRoot);
+                App.RecordDiagnosticStage("releases:manifest-loaded");
             }
             catch (Exception ex) { Card("Манифест загрузки недоступен", Explain(ex)); }
 
@@ -639,6 +643,7 @@ public sealed class MainWindow : Window
                     release.TryGetProperty("sizeBytes", out var size) && size.TryGetInt64(out var bytes) && bytes == websitePackage.Size);
                 var selectedChannelMatches = string.Equals(websitePackage.Channel, selectedChannel, StringComparison.Ordinal);
                 Card("Текущий публичный пакет", $"{websitePackage.Version} · {LocalizeReleaseChannel(websitePackage.Channel)} · {websitePackage.Size / 1048576d:F1} MiB\nSHA-256: {websitePackage.Sha256}\n{(matchingApiRelease ? "Каталог API и сайт совпадают." : "Каталог API и манифест сайта расходятся.")} {(selectedChannelMatches ? "Канал соответствует выбору." : $"Выбран канал «{LocalizeReleaseChannel(selectedChannel)}»; пакет относится к другому каналу.")} Подпись издателя не проверяется; автоматической установки нет.");
+                App.RecordDiagnosticStage("releases:manifest-card-built");
                 if (matchingApiRelease && selectedChannelMatches)
                     AddReleaseDownloadControls(downloadRoot, websitePackage);
                 else
@@ -705,6 +710,7 @@ public sealed class MainWindow : Window
                     }
                 }));
             }
+            App.RecordDiagnosticStage("releases:cards-built");
         }
         catch (Exception ex) { Card("Каталог релизов недоступен", Explain(ex)); }
     }
