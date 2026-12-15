@@ -1355,6 +1355,12 @@ var darkContentDialogCount = System.Text.RegularExpressions.Regex.Matches(
     mainWindowSource, @"new\s+ContentDialog\s*\{\s*RequestedTheme\s*=\s*ElementTheme\.Dark").Count;
 Check(contentDialogCount > 0 && darkContentDialogCount == contentDialogCount,
     "Every Desktop ContentDialog explicitly follows the dark platform theme");
+var inputControlCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{").Count;
+var darkInputControlCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{\s*RequestedTheme\s*=\s*ElementTheme\.Dark").Count;
+Check(inputControlCount > 0 && darkInputControlCount == inputControlCount,
+    "Every Desktop text input and selector explicitly follows the dark theme, including dialog controls");
 Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparison.Ordinal) &&
       mainWindowSource.Contains("categoryCards", StringComparison.Ordinal) &&
       mainWindowSource.Contains("new ResponsiveWrapPanel", StringComparison.Ordinal) &&
