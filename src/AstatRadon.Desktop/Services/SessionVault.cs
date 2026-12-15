@@ -4,6 +4,7 @@ using System.Runtime.Versioning;
 using System.Text.Json;
 using System.Threading.Tasks;
 using AstatRadon.Core.Models;
+using AstatRadon.Infrastructure.Persistence;
 
 namespace AstatRadon.Desktop.Services;
 
@@ -14,7 +15,7 @@ public sealed class SessionVault
 	private readonly string path;
 	private readonly string temporaryPath;
 
-	public SessionVault() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon"))
+	public SessionVault() : this(AppDataDirectory.Resolve())
 	{
 	}
 

@@ -1532,3 +1532,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - No account, local investigation, server state, or production data was created or changed. This is one guest-mode viewport sample, not exhaustive role, DPI, or page coverage.
 - GitHub Quality run #784 (`49461163314`) passed both Windows Release/regression and PostgreSQL community authorization jobs, including Website/Control Center regressions and direct-message/closed-channel authorization integration.
 - No Website/API assets or production release data were changed. Production deployment remains gated by approved Terms/Privacy copy and final release acceptance.
+
+## 2026-12-15 · QA profile isolation
+
+- Implemented the explicit `--qa-profile` override across Desktop and Startup-owned local stores. Existing default profile paths remain unchanged.
+- Added Smoke checks for default-path preservation, both argument forms, traversal/duplicate rejection, no directory creation, and Startup forwarding.
+- Isolated Release builds for Desktop, Startup, and Smoke completed with 0 warnings/errors. Desktop Smoke and ServerChecks passed. The default solution build hit an open-file lock from a running Desktop process; no running copy was stopped.
+- The overarching 0.5.0 goal remains active; production release is still gated by manual acceptance and legal/security prerequisites.

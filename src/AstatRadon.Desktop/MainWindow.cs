@@ -1178,7 +1178,7 @@ public sealed class MainWindow : Window
                 if (selected is null) return;
                 var file = new FileInfo(selected.Path);
                 if (file.Length > AstatRadon.Infrastructure.Persistence.EvidenceVaultStore.MaxEvidenceBytes) { status.Text = "Доказательство больше лимита локального хранилища: 100 МиБ."; return; }
-                var vault = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "EvidenceVault");
+                var vault = Path.Combine(App.DataDirectory, "EvidenceVault");
                 Directory.CreateDirectory(vault);
                 destination = Path.Combine(vault, Guid.NewGuid().ToString("N") + ".arve");
                 var storedEvidence = await AstatRadon.Infrastructure.Persistence.EvidenceVaultStore.SaveEncryptedCopyAsync(selected.Path, destination);
@@ -1473,7 +1473,7 @@ public sealed class MainWindow : Window
         var expectedMatch = Regex.Match(record.Content, "(?m)^SHA-256: ([A-Fa-f0-9]{64})$");
         var pathMatch = Regex.Match(record.Content, "(?m)^Локальная копия: (.+)$");
         if (!expectedMatch.Success || !pathMatch.Success) return (false, "Запись не содержит корректной контрольной суммы или пути.");
-        var root = Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "EvidenceVault")) + Path.DirectorySeparatorChar;
+        var root = Path.GetFullPath(Path.Combine(App.DataDirectory, "EvidenceVault")) + Path.DirectorySeparatorChar;
         var path = Path.GetFullPath(pathMatch.Groups[1].Value.Trim());
         if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return (false, "Путь выходит за пределы локального Evidence Vault; файл не открывался.");
         if (!File.Exists(path)) return (false, "Локальная копия не найдена.");
@@ -4588,7 +4588,7 @@ try {
     {
         Card("Резервная копия локальных данных", "Архив содержит кейсы, заметки, настройки и зашифрованные файлы Evidence Vault. SQLite-часть архива целиком не шифруется — храните файл как конфиденциальный. DPAPI-привязка позволяет восстановить доказательства только под той же учётной записью Windows. Архив остаётся на выбранном диске и не отправляется на сервер.");
         var store = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
-        var vault = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "EvidenceVault");
+        var vault = Path.Combine(App.DataDirectory, "EvidenceVault");
         body.Children.Add(Button("Сохранить резервную копию…", async () =>
         {
             var picker = new FileSavePicker();

@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using AstatRadon.Core.Diagnostics;
 using AstatRadon.Infrastructure.Networking;
+using AstatRadon.Infrastructure.Persistence;
 
 internal sealed partial class Startup : Form
 {
@@ -22,6 +23,7 @@ internal sealed partial class Startup : Form
     readonly Button proceed = new Button();
     readonly bool inspect;
     readonly bool gatewayOnly;
+    readonly string? qaProfile;
     bool localReady;
     bool localChecksReady;
     static readonly Color Orange = Color.FromArgb(255, 77, 13);
@@ -39,7 +41,7 @@ internal sealed partial class Startup : Form
     [STAThread] static int Main(string[] args)
     {
         Application.EnableVisualStyles();
-        var window = new Startup(args.Contains("--inspect"),args.Contains("--gateway-only"));
+        var window = new Startup(args.Contains("--inspect"),args.Contains("--gateway-only"),args);
         Application.Run(window);
         return Environment.ExitCode;
     }
@@ -55,10 +57,11 @@ internal sealed partial class Startup : Form
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,uint flags);
 
-    Startup(bool inspection,bool onlyGateway)
+    Startup(bool inspection,bool onlyGateway,string[] arguments)
     {
         inspect = inspection;
         gatewayOnly = onlyGateway;
+        qaProfile = AppDataDirectory.GetQaProfileName(arguments);
         Text = "AstatRadon · Загрузка";
         BackColor = Color.FromArgb(8,8,12);
         ForeColor = Color.WhiteSmoke;
@@ -138,7 +141,7 @@ internal sealed partial class Startup : Form
     {
         // Legacy launcher sessions predate explicit Device Trust. Never restore them.
         LoginHandoff.ClearForNewLauncherStart();
-        string sessionPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon", "session.dat");
+        string sessionPath = Path.Combine(AppDataDirectory.Resolve(), "session.dat");
         foreach (string path in new[] { sessionPath, sessionPath + ".tmp" })
         {
             try { if (File.Exists(path)) File.Delete(path); }
@@ -210,6 +213,7 @@ internal sealed partial class Startup : Form
         try {
             var startInfo = new ProcessStartInfo(Path.Combine(DesktopPath,"AstatRadon.Desktop.exe")) {WorkingDirectory=DesktopPath};
             if (guestOffline) startInfo.ArgumentList.Add("--guest-offline");
+            if (qaProfile is not null) { startInfo.ArgumentList.Add("--qa-profile"); startInfo.ArgumentList.Add(qaProfile); }
             using(var app=Process.Start(startInfo) ?? throw new InvalidOperationException("Не удалось запустить клиент.")) {
                 var wait=Stopwatch.StartNew();
                 IntPtr hwnd;

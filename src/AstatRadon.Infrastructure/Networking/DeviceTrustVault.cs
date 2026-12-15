@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using AstatRadon.Infrastructure.Persistence;
 
 namespace AstatRadon.Infrastructure.Networking;
 
@@ -19,7 +20,7 @@ public sealed class DeviceTrustVault
 
     public DeviceTrustVault(string? storageDirectory = null)
     {
-        root = Path.GetFullPath(storageDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon"));
+        root = Path.GetFullPath(storageDirectory ?? AppDataDirectory.Resolve());
         credentialPath = Path.Combine(root, "device-trust.dat");
         installIdPath = Path.Combine(root, "install-id.txt");
     }

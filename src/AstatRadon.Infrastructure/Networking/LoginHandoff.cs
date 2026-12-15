@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Runtime.Versioning;
 using System.Text.Json;
 using AstatRadon.Core.Models;
+using AstatRadon.Infrastructure.Persistence;
 
 namespace AstatRadon.Infrastructure.Networking;
 
@@ -9,9 +10,7 @@ namespace AstatRadon.Infrastructure.Networking;
 [SupportedOSPlatform("windows")]
 public static class LoginHandoff
 {
-    private static readonly string PathName = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "AstatRadon", "login-handoff.dat");
+    private static readonly string PathName = Path.Combine(AppDataDirectory.Resolve(), "login-handoff.dat");
     private static readonly string ClaimPath = PathName + ".claim";
     private static readonly TimeSpan MaximumAge = TimeSpan.FromMinutes(2);
     private const int MaximumHandoffFileBytes = 1024 * 1024;

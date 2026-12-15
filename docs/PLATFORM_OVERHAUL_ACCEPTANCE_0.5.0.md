@@ -286,3 +286,10 @@ On 2026-12-15, the current-source isolated Desktop QA app accepted the designate
 - In the current isolated guest Desktop process, Overview displayed the guest welcome state, local-only investigation widgets, sign-in guidance for account and notifications, and the published update-channel summary.
 - Forum and News both opened their explicit “Нужен аккаунт ASTAT” state with a Gateway action. No sign-in was attempted and no account, local records, settings, or production data were changed.
 - This confirms three guest routes in one current process only; Nexus, all remaining routes, authenticated roles, accessibility speech, DPI variants, and exhaustive acceptance remain open.
+
+## Explicit isolated QA data profiles · 2026-12-15
+
+- Added `--qa-profile <name>` and `--qa-profile=<name>` to route Desktop, Startup Gateway, session handoff, device trust, session vault, evidence vault, and diagnostics into `%LOCALAPPDATA%\AstatRadon\QAProfiles\<name>`. Default launches still resolve to `%LOCALAPPDATA%\AstatRadon`.
+- Profile names are bounded and path-safe; missing, duplicate, traversal, and separator-containing names fail closed. Resolving a profile does not create its directory or modify data.
+- Isolated Release builds for Desktop, Startup, and Smoke passed with 0 warnings and 0 errors. Desktop Smoke and ServerChecks passed. The full solution’s default output build could not copy files because a running Desktop process held its output assemblies; builds were repeated successfully into isolated output folders without stopping or modifying that process.
+- No production website, API, account, or release data was changed. This provides a safer basis for later clean-profile UI QA; launch flow and complete acceptance remain to be rechecked.

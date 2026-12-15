@@ -16,8 +16,7 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
     private Window? window;
     public static bool GuestOfflineLaunch { get; private set; }
     public static IServiceProvider Services { get; private set; } = null!;
-    public static string DataDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon");
+    public static string DataDirectory { get; } = AppDataDirectory.Resolve();
 
     public App()
     {
@@ -26,7 +25,7 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.AddProvider(new SafeLogProvider(Path.Combine(DataDirectory, "events.log"))));
         services.AddSingleton(new LocalStore(Path.Combine(DataDirectory, "local.db")));
-        services.AddSingleton<DeviceTrustVault>();
+        services.AddSingleton(new DeviceTrustVault(DataDirectory));
         services.AddHttpClient<GitHubClient>(client => client.Timeout = TimeSpan.FromSeconds(20));
         services.AddSingleton(_ => new AccountClient(new HttpClient(AccountHttpHandler.CreateHandler()) { Timeout = TimeSpan.FromSeconds(20) }));
         services.AddSingleton(new AuthorizedHttpHeaderChecker(new HttpClient(new HttpClientHandler
@@ -34,7 +33,7 @@ public sealed partial class App : Microsoft.UI.Xaml.Application
             AllowAutoRedirect = false,
             UseCookies = false
         }) { Timeout = TimeSpan.FromSeconds(10) }));
-        services.AddSingleton<SessionVault>();
+        services.AddSingleton(new SessionVault(DataDirectory));
         services.AddSingleton(new ToolPackageStore(DataDirectory));
         services.AddSingleton<LinuxToolRunner>();
         services.AddSingleton(new AvatarStore(DataDirectory));

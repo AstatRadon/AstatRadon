@@ -76,6 +76,39 @@ static string FindRepositoryRoot()
 }
 
 var repositoryRoot = FindRepositoryRoot();
+var defaultAppDataDirectory = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon");
+var qaProfileName = "smoke-profile-" + Guid.NewGuid().ToString("N");
+Check(AppDataDirectory.Resolve(Array.Empty<string>()) == defaultAppDataDirectory,
+    "Default app data directory remains unchanged without a QA profile");
+Check(AppDataDirectory.Resolve(new[] { "--qa-profile", qaProfileName }) ==
+      Path.Combine(defaultAppDataDirectory, "QAProfiles", qaProfileName) &&
+      AppDataDirectory.Resolve(new[] { "--qa-profile=" + qaProfileName }) ==
+      Path.Combine(defaultAppDataDirectory, "QAProfiles", qaProfileName),
+    "Both QA profile argument forms resolve beneath the dedicated profile directory");
+foreach (var invalidProfileArguments in new[]
+         {
+             new[] { "--qa-profile" },
+             new[] { "--qa-profile", "../outside" },
+             new[] { "--qa-profile", "a/b" },
+             new[] { "--qa-profile", "one", "--qa-profile", "two" }
+         })
+{
+    var rejected = false;
+    try { _ = AppDataDirectory.Resolve(invalidProfileArguments); }
+    catch (ArgumentException) { rejected = true; }
+    if (!rejected) throw new InvalidOperationException("Unsafe QA profile arguments must be rejected.");
+}
+Check(!Directory.Exists(Path.Combine(defaultAppDataDirectory, "QAProfiles", qaProfileName)),
+    "Resolving a QA profile does not create or alter user data");
+var profileResolverSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Infrastructure", "Persistence", "AppDataDirectory.cs"));
+var qaDesktopAppSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Desktop", "App.xaml.cs"));
+var qaLauncherSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
+Check(profileResolverSource.Contains("QAProfiles", StringComparison.Ordinal) &&
+      qaDesktopAppSource.Contains("AppDataDirectory.Resolve()", StringComparison.Ordinal) &&
+      qaLauncherSource.Contains("startInfo.ArgumentList.Add(\"--qa-profile\")", StringComparison.Ordinal),
+    "Desktop data stores use the shared QA profile and the launcher forwards it");
 var startupWindowSource = File.ReadAllText(Path.Combine(
     repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var startupLauncherSource = File.ReadAllText(Path.Combine(
