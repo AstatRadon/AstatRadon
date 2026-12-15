@@ -332,3 +332,7 @@ Academy results now pass the matched course ID to Academy and open the matching 
 ## Portable Windows x64 candidate refreshed · 2026-12-15
 
 Built the self-contained Windows x64 Desktop package from current source commit `2e7c07fdc89bf1477cc113a9fc688265201cb41d` at `artifacts/AstatRadon-0.5.0-global-search-course-20261215-win-x64.zip` (149,594,472 bytes; SHA-256 `3A4C772568F42435A700BCA311CB643BABAEF3CBFACBE4E194C0422B995BB3B0`). Archive verification found 821 entries, all 543 Desktop manifest paths present with matching hashes, zero PDB files, and the launcher present. Interactive launcher inspection was deferred because the physical display target could not be verified. The package remains a local candidate: no current-source paired Website candidate, signing, installation, or deployment is claimed. Legal publication and owner acceptance gates remain open; no production state changed.
+
+## Current public release gate and route inventory · 2026-12-15
+
+The read-only production preflight passed all 17 nonlegal routes, both ready health endpoints, and the exact API/Website Beta manifest match (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). `/terms/` and `/privacy/` remain the only preflight failures, each HTTP 404. The Community route inventory also passed: all 81 Community and 67 Program method/path routes map one-to-one to explicit authorization probes. No production state changed; route mapping is not a substitute for authorization integration tests.

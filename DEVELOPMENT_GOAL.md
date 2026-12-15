@@ -1587,3 +1587,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Built the self-contained Windows x64 Desktop package from current source commit `2e7c07fdc89bf1477cc113a9fc688265201cb41d` into `artifacts/AstatRadon-0.5.0-global-search-course-20261215-win-x64.zip` (149,594,472 bytes; SHA-256 `3A4C772568F42435A700BCA311CB643BABAEF3CBFACBE4E194C0422B995BB3B0`).
 - Verified 821 archive entries, all 543 Desktop manifest paths present with matching SHA-256, no PDB files, and packaged `AstatRadon.exe` present. The launcher was not interactively opened because this inspection could not confirm which physical monitor it would occupy.
 - This is a local release candidate only. It has not been paired with a publishable current-source Website package, signed, installed, or deployed. Terms/Privacy publication and final owner acceptance remain open. No production service or data changed.
+
+## Public release gate and Community route recheck · 2026-12-15
+
+- Read-only production preflight passed all 17 nonlegal routes, both health checks (`ready`), and the API/Website release manifest comparison (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). `/terms/` and `/privacy/` both still return 404 and remain the only preflight failures. No production state changed.
+- `scripts/Test-CommunityRouteInventory.ps1` passed: all 81 Community and 67 Program method/path routes map one-to-one to explicit authorization probes. This static inventory confirms probe coverage; it does not replace the integration authorization tests.
