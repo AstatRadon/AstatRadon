@@ -373,3 +373,9 @@ The read-only production preflight passed all 17 nonlegal routes, both ready hea
 - Replaced URLhaus's duplicated partial IP-range check with the same strict global-address policy used by RDAP. This closes an IPv6 gap where IPv4-compatible addresses such as `::8.8.8.8` could be treated as public despite lying outside IPv6 global-unicast space.
 - Added the IPv4-compatible form to ServerChecks; current-source ServerChecks passed locally. GitHub Quality run #896 (`49506226363`) passed on source commit `582840bbfb1d9ff22ce869cac6f4b084969edda5`, including Release/security/Smoke/site checks and the comprehensive isolated PostgreSQL API suite. Three additional route-level IPv6 URLhaus probes were added in follow-up commit `4a555cb2a29ec7d3a4ca79d7a776d0ae11838181` and passed in GitHub Quality run #900 (`49507021803`).
 - No production service or data changed. The wider security audit and overall release acceptance remain open.
+
+## Support attachment input hardening coverage · 2026-12-15
+
+- Extended the isolated PostgreSQL API suite for support attachments: a Windows path-like name must be reduced to `safe-name.txt`; CR/LF filename injection, non-UTF-8 binary content, and a 131,073-byte payload that exceeds the decoded 128 KiB limit must return HTTP 400. Existing round-trip, executable-extension, cross-account, ticket-binding, and stored-hash checks remain in the same suite.
+- PowerShell syntax parsing passed locally. GitHub Quality run #904 (`49507931171`) passed on commit `8f25f20a95b4a4ad19930189daf814c7b2849f43`, including Windows Release/security/Smoke/site checks and the comprehensive isolated PostgreSQL API and authorization suites.
+- No production service or data changed; broader security and cross-role acceptance remain open.
