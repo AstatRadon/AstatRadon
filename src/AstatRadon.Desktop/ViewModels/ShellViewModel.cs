@@ -23,6 +23,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage;
@@ -31,6 +32,38 @@ namespace AstatRadon.Desktop.ViewModels;
 
 public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient account, SessionVault vault, DeviceTrustVault trustVault, ToolViewModel tool, AuthorizedHttpHeaderChecker headerChecker, ToolPackageStore packageStore, LinuxToolRunner linuxToolRunner, AvatarStore avatarStore, ILogger<ShellViewModel> logger) : ObservableObject
 {
+	private DispatcherQueue? uiDispatcher;
+
+	public void SetUiDispatcher(DispatcherQueue dispatcher) => uiDispatcher = dispatcher;
+
+	private Task OnUiThreadAsync(Action action)
+	{
+		var dispatcher = uiDispatcher;
+		if (dispatcher is null || dispatcher.HasThreadAccess)
+		{
+			action();
+			return Task.CompletedTask;
+		}
+
+		var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+		if (!dispatcher.TryEnqueue(() =>
+		{
+			try
+			{
+				action();
+				completion.TrySetResult(true);
+			}
+			catch (Exception exception)
+			{
+				completion.TrySetException(exception);
+			}
+		}))
+		{
+			completion.TrySetException(new InvalidOperationException("Не удалось очистить состояние аккаунта в интерфейсе."));
+		}
+		return completion.Task;
+	}
+
 	private readonly SemaphoreSlim accountGate = new SemaphoreSlim(1, 1);
 
 	private int activeOperations;
@@ -2033,7 +2066,7 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 			{
 				account.Restore(null);
 				try { await vault.SaveAsync(null); }
-				finally { ClearAuthenticatedUiState("Вы вышли из аккаунта на этом устройстве."); }
+				finally { await OnUiThreadAsync(() => ClearAuthenticatedUiState("Вы вышли из аккаунта на этом устройстве.")); }
 			}
 		}, "Сессия отозвана на сервере.");
 	}

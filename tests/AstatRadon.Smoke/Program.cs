@@ -1226,8 +1226,14 @@ var guestModeReset = mainWindowSource.IndexOf("guestMode = false;", logoutFinall
 var logoutOverview = mainWindowSource.IndexOf("page = \"Обзор\";", logoutUiStart, StringComparison.Ordinal);
 var logoutRender = mainWindowSource.IndexOf("RenderPage();", logoutFinally, StringComparison.Ordinal);
 Check(logoutUiStart >= 0 && logoutFinally > logoutUiStart && guestModeReset > logoutFinally &&
-      logoutOverview > guestModeReset && logoutRender > logoutOverview,
-    "Logout always rebuilds the Gateway view, including when server revocation reports an error");
+        logoutOverview > guestModeReset && logoutRender > logoutOverview &&
+        mainWindowSource.Contains("await OnUiThreadAsync(() =>", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("vm.SetUiDispatcher(DispatcherQueue)", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("private readonly Grid bodyHost = new();", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("Grid.SetColumn(body, gatewayScreen ? 1 : 0);", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("Grid.SetColumnSpan(body, gatewayScreen ? 1 : 3);", StringComparison.Ordinal) &&
+        !mainWindowSource.Contains("body.HorizontalAlignment = gatewayScreen", StringComparison.Ordinal),
+    "Logout always rebuilds the centered Gateway view without mutating its WinUI alignment");
 var logoutMethodStart = shellSource.IndexOf("private Task LogoutAsync()", StringComparison.Ordinal);
 var logoutMethodEnd = shellSource.IndexOf("private Task GenerateAsync()", logoutMethodStart, StringComparison.Ordinal);
 var logoutMethod = logoutMethodStart >= 0 && logoutMethodEnd > logoutMethodStart
@@ -1236,7 +1242,7 @@ var logoutMethod = logoutMethodStart >= 0 && logoutMethodEnd > logoutMethodStart
 Check(logoutMethod.Contains("finally", StringComparison.Ordinal) &&
       logoutMethod.Contains("account.Restore(null)", StringComparison.Ordinal) &&
       logoutMethod.Contains("try { await vault.SaveAsync(null); }", StringComparison.Ordinal) &&
-      logoutMethod.Contains("finally { ClearAuthenticatedUiState(", StringComparison.Ordinal) &&
+      logoutMethod.Contains("finally { await OnUiThreadAsync(() => ClearAuthenticatedUiState(", StringComparison.Ordinal) &&
       logoutMethod.Contains("await vault.SaveAsync(null)", StringComparison.Ordinal) &&
       logoutMethod.Contains("HasProfileAccount = false", StringComparison.Ordinal) &&
       logoutMethod.Contains("CanManageRoles = false", StringComparison.Ordinal) &&

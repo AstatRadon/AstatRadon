@@ -146,6 +146,7 @@ public sealed class MainWindow : Window
     private readonly DeviceTrustVault deviceTrustVault;
     private readonly CommunityApiClient api;
     private readonly StackPanel body = new();
+    private readonly Grid bodyHost = new();
     private ScrollViewer? bodyScrollViewer;
     private string? lastRenderedPage;
     private bool? lastRenderedGatewayScreen;
@@ -201,6 +202,7 @@ public sealed class MainWindow : Window
     public MainWindow(ShellViewModel vm, AccountClient account, DeviceTrustVault deviceTrustVault, CommunityApiClient api)
     {
         this.vm = vm; this.account = account; this.deviceTrustVault = deviceTrustVault; this.api = api;
+        vm.SetUiDispatcher(DispatcherQueue);
         toastText = new TextBlock { Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap, MaxWidth = 410 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(toastText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         toast = new Border
@@ -332,9 +334,12 @@ public sealed class MainWindow : Window
             {
                 // Local credentials are cleared even when server revocation fails. Always
                 // rebuild the page so an old privileged view cannot remain on screen.
-                guestMode = false;
-                page = "Обзор";
-                RenderPage();
+                await OnUiThreadAsync(() =>
+                {
+                    guestMode = false;
+                    page = "Обзор";
+                    RenderPage();
+                });
             }
         });
         accountMenu.Items.Add(myProfileItem);
@@ -347,7 +352,13 @@ public sealed class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(accountIdentity, DesktopText.Get("Shell.AccountMenu"));
         headerActions.Children.Add(accountIdentity);
         Grid.SetColumn(headerActions, 1); header.Children.Add(headerActions); Grid.SetRow(header, 0); main.Children.Add(header);
-        bodyScrollViewer = new ScrollViewer { Content = body, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(bodyScrollViewer, 1); main.Children.Add(bodyScrollViewer);
+        bodyHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bodyHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bodyHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(body, 0);
+        Grid.SetColumnSpan(body, 3);
+        bodyHost.Children.Add(body);
+        bodyScrollViewer = new ScrollViewer { Content = bodyHost, Padding = new Thickness(24), VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; Grid.SetRow(bodyScrollViewer, 1); main.Children.Add(bodyScrollViewer);
         Grid.SetColumn(main, 1); Grid.SetRow(main, 0); root.Children.Add(main);
         var context = new StackPanel { Background = Brush(UiTokens.ContextSurface), Padding = new Thickness(14, 22, 12, 12), Spacing = 8 };
         shellContext = context;
@@ -494,7 +505,8 @@ public sealed class MainWindow : Window
             ApplyResponsiveShellLayout(shellRoot.ActualWidth);
             if (shellHeader is not null) shellHeader.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
             status.Visibility = gatewayScreen ? Visibility.Collapsed : Visibility.Visible;
-            body.HorizontalAlignment = gatewayScreen ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            Grid.SetColumn(body, gatewayScreen ? 1 : 0);
+            Grid.SetColumnSpan(body, gatewayScreen ? 1 : 3);
             body.MaxWidth = gatewayScreen ? 540 : double.PositiveInfinity;
             if (constellationCanvas is not null) constellationCanvas.Visibility = gatewayScreen ? Visibility.Visible : Visibility.Collapsed;
             UpdateConstellationAnimation(gatewayScreen);
@@ -5726,6 +5738,33 @@ try {
             ShowToast(message, isError: true);
         }
     }
+    private Task OnUiThreadAsync(Action action)
+    {
+        if (DispatcherQueue.HasThreadAccess)
+        {
+            action();
+            return Task.CompletedTask;
+        }
+
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!DispatcherQueue.TryEnqueue(() =>
+        {
+            try
+            {
+                action();
+                completion.TrySetResult(true);
+            }
+            catch (Exception exception)
+            {
+                completion.TrySetException(exception);
+            }
+        }))
+        {
+            completion.TrySetException(new InvalidOperationException("Не удалось обновить интерфейс после выхода."));
+        }
+        return completion.Task;
+    }
+
     private static SolidColorBrush Brush(string value)
     {
         if (value.Length == 7) return new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, Convert.ToByte(value[1..3], 16), Convert.ToByte(value[3..5], 16), Convert.ToByte(value[5..7], 16)));
