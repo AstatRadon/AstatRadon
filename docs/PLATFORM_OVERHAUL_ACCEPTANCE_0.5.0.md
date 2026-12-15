@@ -202,3 +202,9 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 
 - The guest Updates page showed that the live Beta 0.5.0 catalog and download manifest match, while the locally selected Stable update-check channel has no releases; download controls stayed unavailable for the channel mismatch. No download or settings mutation occurred.
 - Clarified the card label to state that it is the channel selected for update checks. Desktop Smoke passed on current source. This focused usability fix does not close broader release or acceptance gates.
+
+## Guest global-search authorization behavior · 2026-12-15
+
+- A guest runtime search for “academy” returned its local Academy result while showing Forum, Nexus, and News as failed sources. Current endpoint source confirms these APIs require an account session, so the guest client was generating expected authorization denials and labeling them as service errors.
+- Current source now skips those calls for guests and displays a sign-in hint. Authenticated searches retain all three sources; local notes, Academy, and visible navigation remain searchable in guest mode.
+- Desktop Smoke passed with a regression for the authentication guard and guest hint. Runtime verification of the new wording is pending a fresh build; the package inspected on screen predates the fix. No account or user data changed.

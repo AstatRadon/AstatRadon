@@ -3172,3 +3172,9 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 
 - On the isolated guest Desktop package, the Updates page correctly matched the public API catalog and Website manifest to Beta 0.5.0, then blocked downloading because the saved update-check channel is Stable. It also correctly reported that the selected Stable channel has no published versions. No package was downloaded and no setting was changed.
 - The first card's “Канал” label could be read as describing the installed package rather than the selected update-check channel. Changed it to “Для проверки обновлений выбран канал”. Current-source Desktop Smoke passed after the text and regression assertion were updated. No public Website/API, package, account, or user data changed.
+
+## Guest global-search authorization behavior · 2026-12-15
+
+- On the isolated guest Desktop window on the 24-inch secondary display, read-only search for “academy” returned the Academy section but also reported Forum, Nexus, and News as failed sources. Source inspection confirmed these routes are account-protected; the failures were expected authorization denials rather than evidence of service outages.
+- Updated global search to query those server-backed sources only when an account session exists. Guest searches continue across visible sections, Academy, and local notes, and now explain that sign-in is needed to search Forum, Nexus, and News. This avoids unnecessary unauthorized API requests and misleading source-error status.
+- The full Desktop Smoke suite passed after adding a regression that verifies the authenticated guard precedes Forum search and that the guest sign-in hint is present. The inspected executable predates this change, so runtime confirmation of the updated wording awaits a fresh build. No account or user data was changed.

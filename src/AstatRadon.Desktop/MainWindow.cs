@@ -2018,33 +2018,36 @@ public sealed class MainWindow : Window
                     await Task.CompletedTask;
                 }));
             }
-            try
+            if (vm.HasProfileAccount)
             {
-                foreach (var topic in await api.GetForumTopicsAsync(term))
-                    hits.Add(new("Форум", topic.Title, $"{CommunityDisplayText.ForumCategory(topic.Category)} · {topic.Author} · {topic.Replies} ответов", async () =>
-                    {
-                        pendingForumSearch = term; page = "Forum"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
-                    }));
+                try
+                {
+                    foreach (var topic in await api.GetForumTopicsAsync(term))
+                        hits.Add(new("Форум", topic.Title, $"{CommunityDisplayText.ForumCategory(topic.Category)} · {topic.Author} · {topic.Replies} ответов", async () =>
+                        {
+                            pendingForumSearch = term; page = "Forum"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
+                        }));
+                }
+                catch { failures.Add("Форум"); }
+                try
+                {
+                    foreach (var message in await api.SearchMessagesAsync(term))
+                        hits.Add(new("Nexus", message.Author + " · #" + message.AstatId.ToString("D15"), message.Body, async () =>
+                        {
+                            channel = message.Channel ?? "general"; pendingNexusSearch = term; page = "Nexus"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
+                        }));
+                }
+                catch { failures.Add("Nexus"); }
+                try
+                {
+                    foreach (var news in (await api.GetNewsAsync()).Where(n => (n.Title + " " + n.Summary + " " + n.Body).Contains(term, StringComparison.OrdinalIgnoreCase)))
+                        hits.Add(new("Новости", news.Title, news.Summary, async () =>
+                        {
+                            pendingDispatchSearch = term; page = "Dispatch"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
+                        }));
+                }
+                catch { failures.Add("Новости"); }
             }
-            catch { failures.Add("Форум"); }
-            try
-            {
-                foreach (var message in await api.SearchMessagesAsync(term))
-                    hits.Add(new("Nexus", message.Author + " · #" + message.AstatId.ToString("D15"), message.Body, async () =>
-                    {
-                        channel = message.Channel ?? "general"; pendingNexusSearch = term; page = "Nexus"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
-                    }));
-            }
-            catch { failures.Add("Nexus"); }
-            try
-            {
-                foreach (var news in (await api.GetNewsAsync()).Where(n => (n.Title + " " + n.Summary + " " + n.Body).Contains(term, StringComparison.OrdinalIgnoreCase)))
-                    hits.Add(new("Новости", news.Title, news.Summary, async () =>
-                    {
-                        pendingDispatchSearch = term; page = "Dispatch"; dialog.Hide(); RenderPage(); await Task.CompletedTask;
-                    }));
-            }
-            catch { failures.Add("Новости"); }
             try
             {
                 var coursePath = Path.Combine(AppContext.BaseDirectory, "Academy", "courses.json");
@@ -2082,9 +2085,10 @@ public sealed class MainWindow : Window
                 card.Children.Add(Button("Открыть раздел", hit.Open));
                 hitsPanel.Children.Add(new Border { Child = card, BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8) });
             }
+            var accountSearchHint = vm.HasProfileAccount ? "" : " Войдите, чтобы искать по форуму, Nexus и новостям.";
             state.Text = hits.Count == 0
-                ? "Совпадений не найдено." + (failures.Count == 0 ? "" : " Недоступны: " + string.Join(", ", failures) + ".")
-                : $"Результатов: {hits.Count}. Источники с ошибкой: {(failures.Count == 0 ? "нет" : string.Join(", ", failures))}.";
+                ? "Совпадений не найдено." + (failures.Count == 0 ? "" : " Недоступны: " + string.Join(", ", failures) + ".") + accountSearchHint
+                : $"Результатов: {hits.Count}. Источники с ошибкой: {(failures.Count == 0 ? "нет" : string.Join(", ", failures))}." + accountSearchHint;
         }
         var runSearch = Button("Найти", SearchAsync);
         query.KeyDown += (_, args) =>
