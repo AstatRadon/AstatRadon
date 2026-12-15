@@ -395,6 +395,9 @@ public sealed class MainWindow : Window
         try
         {
             var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
+            // The first settings reads happen here, before ShellViewModel initialization.
+            // Ensure a clean install creates the SQLite schema before any UI reads it.
+            await localStore.InitializeAsync();
             rememberWindowSize = !string.Equals(await localStore.GetSettingAsync("ui:remember-window-size"), "false", StringComparison.OrdinalIgnoreCase);
             var widthDip = 1440;
             var heightDip = 920;

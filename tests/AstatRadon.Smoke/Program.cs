@@ -111,6 +111,12 @@ Check(profileResolverSource.Contains("QAProfiles", StringComparison.Ordinal) &&
     "Desktop data stores use the shared QA profile and the launcher forwards it");
 var startupWindowSource = File.ReadAllText(Path.Combine(
     repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var workspaceInitializationSource = startupWindowSource.Substring(
+    startupWindowSource.IndexOf("public async Task InitializeWorkspaceAsync()", StringComparison.Ordinal));
+Check(workspaceInitializationSource.IndexOf("await localStore.InitializeAsync()", StringComparison.Ordinal) >= 0 &&
+      workspaceInitializationSource.IndexOf("await localStore.InitializeAsync()", StringComparison.Ordinal) <
+      workspaceInitializationSource.IndexOf("localStore.GetSettingAsync", StringComparison.Ordinal),
+    "A fresh Desktop profile initializes its local SQLite schema before the first settings read");
 var startupLauncherSource = File.ReadAllText(Path.Combine(
     repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
 

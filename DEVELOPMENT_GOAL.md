@@ -1539,3 +1539,11 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Added Smoke checks for default-path preservation, both argument forms, traversal/duplicate rejection, no directory creation, and Startup forwarding.
 - Isolated Release builds for Desktop, Startup, and Smoke completed with 0 warnings/errors. Desktop Smoke and ServerChecks passed. The default solution build hit an open-file lock from a running Desktop process; no running copy was stopped.
 - The overarching 0.5.0 goal remains active; production release is still gated by manual acceptance and legal/security prerequisites.
+
+## Clean QA profile first-launch schema fix · 2026-12-15
+
+- Fresh-profile UI verification exposed that `MainWindow.InitializeWorkspaceAsync()` read the saved window-size setting before creating the local SQLite schema. Existing profiles concealed the ordering bug.
+- The Desktop now initializes `LocalStore` before its first setting read, and Smoke guards enforce that ordering.
+- Isolated Release builds for Desktop and Smoke passed with 0 warnings/errors; Desktop Smoke passed. A fresh fixed candidate launched with `--guest-offline --qa-profile codex-overhaul-fixed-20261215` and reached Arsenal in guest mode without the prior missing-`settings`-table error.
+- The test used its named QA profile. No credentials were entered and no production website, API, account, or default application profile was changed. GitHub CI and documentation checkpoint are pending.
+- This verifies clean-profile first launch only; broader release acceptance and the existing legal/security gates remain open.

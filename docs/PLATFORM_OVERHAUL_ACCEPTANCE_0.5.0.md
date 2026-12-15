@@ -293,3 +293,11 @@ On 2026-12-15, the current-source isolated Desktop QA app accepted the designate
 - Profile names are bounded and path-safe; missing, duplicate, traversal, and separator-containing names fail closed. Resolving a profile does not create its directory or modify data.
 - Isolated Release builds for Desktop, Startup, and Smoke passed with 0 warnings and 0 errors. Desktop Smoke and ServerChecks passed. The full solution’s default output build could not copy files because a running Desktop process held its output assemblies; builds were repeated successfully into isolated output folders without stopping or modifying that process.
 - No production website, API, account, or release data was changed. This provides a safer basis for later clean-profile UI QA; launch flow and complete acceptance remain to be rechecked.
+
+## Clean QA profile first-launch schema fix · 2026-12-15
+
+- Fresh-profile UI verification exposed that `MainWindow.InitializeWorkspaceAsync()` read the saved window-size setting before creating the local SQLite schema. Existing profiles concealed the ordering bug.
+- The Desktop now initializes `LocalStore` before its first setting read, and Smoke guards enforce that ordering.
+- Isolated Release builds for Desktop and Smoke passed with 0 warnings/errors; Desktop Smoke passed. A fresh fixed candidate launched with `--guest-offline --qa-profile codex-overhaul-fixed-20261215` and reached Arsenal in guest mode without the prior missing-`settings`-table error.
+- The test used its named QA profile. No credentials were entered and no production website, API, account, or default application profile was changed. GitHub CI and documentation checkpoint are pending.
+- This verifies clean-profile first launch only; broader release acceptance and the existing legal/security gates remain open.
