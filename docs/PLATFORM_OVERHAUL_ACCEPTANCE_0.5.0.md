@@ -224,3 +224,4 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 
 - The preflight was made compatible with Windows PowerShell 5.1 and PowerShell 7. Both shells now report the same read-only result: 17 nonlegal routes pass, both health checks are ready, and API/Website release metadata match; `/terms/` and `/privacy/` return 404 and remain the only preflight failures.
 - The legal-gate test passes in both shells, including draft rejection and version matching. No production service or data changed. Approved legal copy/publication and the other release acceptance gates remain open.
+- The fresh guest UI also showed all seven public status components as Operational at its latest snapshot; the history is explicitly labeled as sampled checks rather than uptime. Roadmap still contains the legacy unknown category `Tipes` and description `Asas`; these owner-managed production values were inspected but not changed.
