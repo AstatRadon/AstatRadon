@@ -262,3 +262,9 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - The archive contains 821 entries. All 543 Desktop manifest hashes match, every archive entry opens and decompresses successfully, and no PDB symbols are included. Packaged `AstatRadon.exe --inspect` exited 0.
 - The paired Website candidate builder correctly refused before creating a candidate because the Terms page and registration version remain unapproved. No site source, deployment snapshot, production Website/API/catalog, account, or user data was changed.
 - This refresh improves release readiness but does not close the paired-release, legal, TPM, MFA-key recovery, Narrator, exhaustive acceptance, or final owner-approval gates.
+
+## Refreshed portable candidate CI and guest status-page check · 2026-12-15
+
+- GitHub Quality run #830 (`49476160769`) passed for documentation checkpoint `20d966f040457376598ffce88060a1d571e0eee8`. Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, legal-gate verifier, Website/Control Center regressions, PostgreSQL route inventory, comprehensive API integration, direct messages, and closed-channel authorization all succeeded.
+- On the currently open guest Desktop QA window, navigating to System Status and refreshing loaded the public status snapshot. Website, API, authentication, community, database, mail, and downloads were reported operational; the download manifest displayed version 0.5.0. This is a guest-visible spot check, not an independent production release/deployment verification.
+- No authenticated session was used in this spot check and no account, release catalog, Website/API assets, production service, or application data was changed. Remaining legal, TPM, MFA-key recovery, Narrator, broad acceptance, and owner release gates remain open.
