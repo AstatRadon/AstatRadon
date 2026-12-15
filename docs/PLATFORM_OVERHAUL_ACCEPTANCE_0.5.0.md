@@ -102,3 +102,10 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - Opened the current-source guest Desktop QA package on the secondary QA display and navigated from Arsenal to Investigations. The empty local state and Evidence Vault DPAPI/current-Windows-profile disclosure were visible. No case, note, evidence, account, or production data was created or changed.
 - `Test-CommunityRouteInventory.ps1` passed: all 81 Community and 67 Program method/path routes map one-to-one to explicit authorization probes.
 - `AstatRadon.ServerChecks` completed locally with exit code 0. GitHub Quality run #723 (`49433008734`) for HEAD `fc62055745c18039c30146408c29fb1ab6b02cd0` completed successfully for both Windows Release/regression and PostgreSQL community authorization jobs. This confirms automated coverage only; manual and hardware acceptance gates remain open.
+
+## Release-gate refresh · 2026-12-15
+
+- Read-only public GET requests (response bodies discarded) returned HTTP 200 from `/health` and `/api/health`, and HTTP 404 from `/terms/` and `/privacy/`. The public API remains reachable; legal copy is still the gating issue for producing and publishing the paired release.
+- A fresh local `Get-Tpm` check reports `TpmPresent=False` and `TpmReady=False`. TPM-backed runtime acceptance still requires another TPM-ready Windows device.
+- The current verified 0.5.0 artifact is Desktop-only; a paired Website/server package cannot pass the legal-copy verifier while the legal documents are unapproved. No production service, file, release metadata, or user data was changed.
+- Documentation commit `cbabe356284171c71bdfaafb0e567a19df28afc3` is pushed to PR #59. GitHub Quality run #725 (`49434897565`) passed both Windows Release/regression and PostgreSQL community authorization jobs.
