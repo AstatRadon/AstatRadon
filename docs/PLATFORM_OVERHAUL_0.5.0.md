@@ -3224,3 +3224,8 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 ### Forum interactions · 2026-12-15
 
 Added account-scoped forum bookmarks, distinct-account topic views, and per-account emoji reactions to PostgreSQL and the authenticated API, with controls in Website and Desktop. Repeated views do not inflate totals, bookmark searches are private, and only the fixed reaction set is accepted. Release solution build, Desktop Smoke, all Website/Control Center regressions, and the 84 Community route inventory pass locally. GitHub Quality run #916 passed the PostgreSQL interaction scenarios and Windows Release/security/Smoke/Website checks. No production service or account was changed.
+
+## Current-source forum Desktop candidate · 2026-12-15
+
+- Built a fresh portable Windows x64 Desktop package from current source commit `37cc6c6b9ebf4f93090fa5ac0dfef0a77c0f7fdf`: `artifacts/AstatRadon-0.5.0-forum-interactions-20261215-win-x64.zip` (149,595,686 bytes; SHA-256 `5CAA30F3A3060C1556DB24BE1917B76C17AFEBB885E7DEC35C38A81C5B0DE5F5`). All 543 Desktop manifest hashes match, no PDB files are present, and the launcher is packaged. The package was not opened interactively while screen use is paused.
+- PR Quality run `49515496449` passed the Windows Release/security/Smoke/Website checks and PostgreSQL community authorization integration for this exact source revision. The Website candidate builder requires owner-approved Terms/Privacy pages and was not bypassed, so no paired public release or production change is claimed.
