@@ -15,7 +15,7 @@ assert.doesNotMatch(profileFunction, /\balert\s*\(/, 'profile preview must not u
 assert.match(profileFunction, /setAttribute\('aria-labelledby',heading\.id\)/, 'profile preview dialog must have an accessible name');
 assert.match(profileFunction, /about\.textContent=p\.about/, 'server-provided biography must render as text');
 assert.match(profileFunction, /displayRole\(p\.role\)/, 'profile role must use the localized role label');
-assert.match(html, /workspace\.js\?v=20261215-tool-help-a11y-r1/, 'Workspace script cache key must be refreshed');
+assert.match(html, /workspace\.js\?v=20261215-dispatch-loading-r1/, 'Workspace script cache key must be refreshed');
 for (const selector of ['.profilePreviewDialog dl', '.profilePreviewDialog dt', '.communityActionDialog :focus-visible'])
   assert.ok(css.includes(selector), `profile preview must style ${selector}`);
 for (const filename of ['workspace.js', 'workspace.css', 'index.html'])

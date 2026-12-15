@@ -25,7 +25,7 @@ for (const [label, pattern] of [
   ['edited message is bounded to 4,000 characters', /title:'Изменить сообщение',label:'Текст сообщения'[\s\S]*?minLength:1,maxLength:4000/],
   ['message deletion and user blocking require labelled confirmation', /Сообщение будет удалено из канала[\s\S]*?Снять блокировку с \$\{username\}\?[\s\S]*?Заблокировать/],
   ['Dispatch deletion explains the effect and labels its destructive action', /Удалить публикацию\?[\s\S]*?Официальная публикация будет удалена/],
-  ['dialog module loads before Workspace handlers', /community-dialogs\.js\?v=20261215-community-dialogs-r2[\s\S]*?workspace\.js\?v=20261215-tool-help-a11y-r1/],
+  ['dialog module loads before Workspace handlers', /community-dialogs\.js\?v=20261215-community-dialogs-r2[\s\S]*?workspace\.js\?v=20261215-dispatch-loading-r1/],
 ]) {
   const source = label.includes('bounded') || label.includes('deletion') ? workspace : label.includes('module') ? html : dialog;
   if (!pattern.test(source)) throw new Error(`Missing accessible Workspace dialog behavior: ${label}`);

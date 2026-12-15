@@ -507,3 +507,9 @@ Rebuilt from HEAD `4b700baf39603b4b589d4956409068a8122398f7`. The portable candi
 - Built a fresh portable Windows x64 candidate from `e49e0df`: `artifacts/AstatRadon-0.5.0-e49e0df-win-x64.zip` (149,600,866 bytes; SHA-256 `0A0E242351E2DE54111D79EB12D5531A5C2C6DFB405BF4FC894E8494F6088952`). All 543 Desktop manifest hashes match; the archive has 818 file entries and contains no PDB files.
 - Extracted the archive to a separate disposable QA directory and ran `AstatRadon.exe --inspect`; it exited 0, reported package dependencies present, and reached the public HTTPS `/health` endpoint. The active application/profile was not used. No account data, production content, service, or release catalog changed.
 - This is a local Beta candidate only. It has not been installed over the current app or published. The Website remains unpaired until approved Terms and Privacy pages are available.
+
+## Website Dispatch read-state and loading safety · 2026-12-15
+
+- Fixed the Website Workspace preload so signing in fetches news without marking it read. Opening Dispatch is the only action that records read receipts. Dispatch now shows an accessible loading/error state, ignores stale responses, and clears cached news when the session ends. The source and API-served copies are synchronized.
+- Added regressions for preload/read-receipt behavior, stale responses, accessible loading/errors, and clearing on expired/revoked sessions. All 64 Website and Control Center regression scripts passed; JavaScript syntax and Website/API source parity checks passed.
+- No production files, database state, user content, or release catalog were changed. This fix is source-only and requires the normal review, approved legal pages, and owner release acceptance before production publication.

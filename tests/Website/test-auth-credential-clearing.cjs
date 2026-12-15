@@ -52,6 +52,9 @@ function sessionContext(fetchImpl) {
   const elements = {
     '#login input[name=password]': { value: 'old-password' },
     '#login input[name=totpCode]': { value: '123456' },
+    '#news-list': { replaceChildren() { this.cleared = true; } },
+    '#news-count': { textContent: '2' },
+    '#new-news': { classList: { add(name) { this.hidden = name === 'hidden'; } } },
     '#app': { classList: { add() { this.hidden = true; }, remove() { this.hidden = false; } } },
     '#auth': { classList: { add() { this.hidden = true; }, remove() { this.hidden = false; } } },
     '#auth-msg': { textContent: '' }
@@ -68,7 +71,7 @@ function sessionContext(fetchImpl) {
     setTimeout
   };
   context.$ = selector => elements[selector];
-  const declarations = `let accessToken='old-access',refreshToken='old-refresh',currentUser='user',currentRole='Member',currentCapabilities={},chatStreamController=null,chatStreamGeneration=0,messageReloadTimer=null,chatFallbackTimer=null,refreshInFlight=null;`;
+  const declarations = `let accessToken='old-access',refreshToken='old-refresh',currentUser='user',currentRole='Member',currentCapabilities={},chatStreamController=null,chatStreamGeneration=0,messageReloadTimer=null,chatFallbackTimer=null,refreshInFlight=null,newsLoadGeneration=0;`;
   const source = [declarations, functionSource('clearSession', 'async function renewSession'), functionSource('renewSession', 'async function api'), functionSource('api', 'function toast')].join('\n');
   vm.runInNewContext(source, context);
   return context;
@@ -92,6 +95,10 @@ function response(status, body = {}) {
   assert.equal(expired.elements['#auth'].classList.hidden, false, 'login view must be shown');
   assert.equal(expired.elements['#login input[name=password]'].value, '', 'password input must be cleared');
   assert.equal(expired.elements['#login input[name=totpCode]'].value, '', 'one-time code input must be cleared');
+  assert.equal(expired.elements['#news-list'].cleared, true, 'revoked sessions must clear cached Dispatch cards');
+  assert.equal(expired.elements['#news-count'].textContent, '', 'revoked sessions must clear the unread news count');
+  assert.equal(expired.elements['#new-news'].classList.hidden, true, 'revoked sessions must hide owner-only news controls');
+  assert.equal(vm.runInNewContext('newsLoadGeneration', expired), 1, 'revoked sessions must invalidate pending news responses');
 
   let refreshCalls = 0;
   let protectedCalls = 0;

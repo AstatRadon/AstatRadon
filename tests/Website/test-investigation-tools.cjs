@@ -140,7 +140,7 @@ async function main() {
   const html = fs.readFileSync(path.resolve(__dirname, '../../sites/astatradon/src/workspace/index.html'), 'utf8');
   assert.equal(fs.readFileSync(path.join(serverWorkspaceRoot, 'index.html'), 'utf8'), html,
     'API-served Workspace HTML should match canonical Website source');
-  assert.match(html, /workspace\.js\?v=20261215-tool-help-a11y-r1/, 'Workspace script cache key should change when the script is updated');
+  assert.match(html, /workspace\.js\?v=20261215-dispatch-loading-r1/, 'Workspace script cache key should change when the script is updated');
   assert.match(html, /investigation-tools-ui\.js\?v=20261215-error-notice-r1/, 'Workspace should load the updated accessible tool dialog');
   assert.doesNotMatch(ui, /\balert\s*\(/, 'investigation tool errors must not block behind a native browser alert');
   assert.match(ui, /notice\.setAttribute\('role', 'alert'\)[\s\S]*?notice\.textContent = error\.message/, 'fallback tool errors should be announced safely as text');

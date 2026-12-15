@@ -14,7 +14,7 @@ assert.match(fn, /setAttribute\('aria-labelledby',h\.id\)/, 'Help dialog must ha
 assert.match(fn, /setAttribute\('aria-describedby',summary\.id\)/, 'Help dialog must expose its purpose');
 assert.match(fn, /summary\.textContent=purpose/, 'Tool purpose must render as text');
 assert.match(fn, /showModal\(\);close\.focus\(\)/, 'Initial focus must move into the modal');
-assert.match(html, /workspace\.js\?v=20261215-tool-help-a11y-r1/, 'Workspace cache key must change with the script');
+assert.match(html, /workspace\.js\?v=20261215-dispatch-loading-r1/, 'Workspace cache key must change with the script');
 for (const name of ['workspace.js', 'index.html'])
   assert.deepEqual(fs.readFileSync(path.join(sourceDir, name)), fs.readFileSync(path.join(serverDir, name)), `${name} must match API-served Workspace`);
 
