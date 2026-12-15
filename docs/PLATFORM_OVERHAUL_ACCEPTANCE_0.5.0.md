@@ -145,5 +145,7 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 
 - Fixed a privacy gap: a user's optional display name was always included in the public profile response, with no visibility control. The profile editor now has an explicit “Отображаемое имя” setting, and the public API applies it through the same bounded visibility filter as other profile fields.
 - Existing profile rows and older API clients receive `displayName: true` only when the preference is absent, preserving their previous behavior. The profile table default is updated additively; no user data is removed or overwritten where a preference already exists.
+- The public profile editor on both the Website and API-served Workspace now exposes and saves the same visibility option; a regression pins their source files byte-for-byte and verifies the editor loads and submits the value.
 - Current-source `AstatRadon.ServerChecks` and full `AstatRadon.Smoke` both exited 0. New regressions verify that the API accepts the bounded preference, preserves the legacy default during migration and older-client updates, and filters public display names through it.
+- All 47 Website and Control Center regression scripts passed after the cross-surface form change.
 - Production API/site deployment was not performed. The paired public release remains gated on approved Terms and Privacy pages and final acceptance.

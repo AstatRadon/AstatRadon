@@ -21,5 +21,8 @@ assert.match(workspace, /ui\.cancel\.onclick=\(\)=>/, 'tool runs should expose a
 assert.match(workspace, /ui\.progress\.hidden=false/, 'tool runs should expose progress while executing');
 assert.match(workspace, /enableToolResultActions\(ui,name,result\)/, 'actions should be enabled only after a successful result');
 assert.match(workspace, /button\.disabled=true/, 'result actions should begin disabled');
+assert.match(workspace, /const visLabels=\{displayName:'Отображаемое имя'/, 'Workspace profile editor should expose the display-name privacy preference');
+assert.match(workspace, /input\.checked=p\.visibility\?\.\[input\.dataset\.visibility\]===true/, 'Workspace should load the server-backed profile visibility state');
+assert.match(workspace, /visibility\[i\.dataset\.visibility\]=i\.checked/, 'Workspace should persist every exposed visibility preference');
 
 console.log('PASS Workspace copy, export, local-save actions and stale-result guard');
