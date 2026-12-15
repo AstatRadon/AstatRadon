@@ -22,6 +22,12 @@ Built a fresh portable Windows x64 Desktop package from current source commit `3
 - The older packaged launcher used in the preliminary spot check did not forward the QA switch. It was stopped after discovery and wrote startup diagnostics in the default application profile. The direct isolated rerun and this fresh package check used separate QA profiles. No sign-in, account/content/settings change, or production data change occurred.
 - This remains a focused guest sample, not broad role/page/DPI acceptance. Narrator, authenticated community interactions, hardware, legal approval, key recovery, and owner release acceptance remain open.
 
+## Desktop navigation tooltip spot check · 2026-12-15
+
+- Reopened the fresh candidate in its separate `tooltipqa1215` guest profile. The navigation control initially showed its expected accessible tooltip while the pointer rested over it; moving focus to the page dismissed it, and the tooltip did not remain over page content.
+- The Arsenal layout remained within the 1426×900 window with no horizontal clipping in the screenshot. No navigation, account, or data action was taken; this was a transient hover-state check and did not require a source change.
+- The matching GitHub Quality run for the last pushed documentation commit is pending; verify it before recording a result. Overall cross-page, scaling, Narrator, legal, key-recovery, and owner acceptance remain open.
+
 ## Evidence Vault UI regression · 2026-12-15
 
 The focused Website test now runs the mounted Evidence Vault UI wrapper in a single JavaScript realm, covering encrypt/download/decrypt, wrong-passphrase rejection without a download, authenticated filename and byte recovery, immediate passphrase clearing, visible authentication failure, and dialog cleanup of temporary download URLs. The local test passes, and GitHub Quality run #792 (`49464150527`) passed on commit `ca92b83f1001763f5b28dfa78aec07ff113812ad`. This adds automated UI-flow coverage; no production files or data changed.
