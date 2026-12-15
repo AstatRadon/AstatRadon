@@ -96,3 +96,9 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - Ran the current-source packaged Desktop on the approved secondary QA display and used its public HTTPS/TLS source check against the owned `astatradon.online` host. It returned HTTP 200; one DNS address (`94.237.60.209`) was checked, the certificate chain was trusted (`CN=astatradon.online`, Let's Encrypt), and expiry is 2027-02-26. HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, and Permissions-Policy were all present. The tool confirms it did not read the response body.
 - GitHub Quality run #712 (`49430438245`) passed both Windows release build/regression checks and PostgreSQL community authorization integration on commit `2e95b703a7add2ed4b8a350491fe3238142fd8ed`.
 - This check confirms a successful public HTTPS response at the time of the request; it does not close broader acceptance, legal approval, or paired-release gates. No production service, release metadata, site content, API data, or user account was changed.
+
+## Follow-up guest and route-authorization check · 2026-12-15
+
+- Opened the current-source guest Desktop QA package on the secondary QA display and navigated from Arsenal to Investigations. The empty local state and Evidence Vault DPAPI/current-Windows-profile disclosure were visible. No case, note, evidence, account, or production data was created or changed.
+- `Test-CommunityRouteInventory.ps1` passed: all 81 Community and 67 Program method/path routes map one-to-one to explicit authorization probes.
+- `AstatRadon.ServerChecks` completed locally with exit code 0. GitHub Quality run #723 (`49433008734`) for HEAD `fc62055745c18039c30146408c29fb1ab6b02cd0` completed successfully for both Windows Release/regression and PostgreSQL community authorization jobs. This confirms automated coverage only; manual and hardware acceptance gates remain open.
