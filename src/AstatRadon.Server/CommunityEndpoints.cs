@@ -105,6 +105,7 @@ internal static class CommunityEndpoints
         });
         app.MapGet("/forum/topics", async (HttpContext ctx,string? q,string? category,int? limit,bool? bookmarked,CancellationToken ct) =>
         {
+            ctx.Response.Headers.CacheControl="no-store";
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(category is not null&&!ForumCategories.Concat(LegacyForumCategories).Contains(category,StringComparer.Ordinal))return Results.BadRequest();
             var query=string.IsNullOrWhiteSpace(q)?null:q.Trim();if(query?.Length>100)return Results.BadRequest();var take=Math.Clamp(limit??30,1,50);
@@ -190,6 +191,7 @@ internal static class CommunityEndpoints
         });
         app.MapGet("/forum/topics/{id:long}/posts",async(HttpContext ctx,long id,CancellationToken ct)=>
         {
+            ctx.Response.Headers.CacheControl="no-store";
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             await using var cmd=db.CreateCommand("SELECT p.id,p.body,p.created_at,p.edited_at,a.name,a.public_id,a.role,p.author=$2 FROM astatradon.forum_posts p JOIN astatradon.accounts a ON a.id=p.author JOIN astatradon.forum_topics t ON t.id=p.topic WHERE p.topic=$1 AND p.deleted_at IS NULL AND t.deleted_at IS NULL ORDER BY p.created_at LIMIT 200");cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),body=rd.GetString(1),createdAt=rd.GetDateTime(2),editedAt=rd.IsDBNull(3)?(DateTime?)null:rd.GetDateTime(3),author=rd.GetString(4),astatId=rd.GetInt64(5),role=rd.GetString(6),own=rd.GetBoolean(7)});return rows.Count==0?Results.NotFound():Results.Ok(rows);
         });

@@ -1291,7 +1291,9 @@ $probe$;
     Assert-Status $forumTopicEdit 204 'Forum topic owner can edit own topic'
     $forumTopicEditDenied=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id) -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{category='OSINT Research';title='Unauthorized edit '+$suffix;body='Should not persist'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $forumTopicEditDenied 404 'Other account cannot edit topic'
-    $forumList=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $headers
+    $forumListResponse=Invoke-WebRequest ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $headers
+    if([string]$forumListResponse.Headers['Cache-Control'] -notmatch 'no-store'){throw 'Personalized forum topic list response was cacheable.'}
+    $forumList=$forumListResponse.Content|ConvertFrom-Json
     if(!(@($forumList)|Where-Object {$_.id -eq $forumTopic.id -and $_.own})){throw 'Forum topic missing from own filtered list.'};Write-Output 'PASS forum topic search and list'
     $forumOther=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $otherHeaders
     if(!(@($forumOther)|Where-Object {$_.id -eq $forumTopic.id -and $_.author -eq $username})){throw 'Shared forum topic was not visible to other members.'};Write-Output 'PASS shared forum topic visibility'
@@ -1322,7 +1324,9 @@ $probe$;
     Assert-Status $forumReplyEditDenied 404 'Other account cannot edit forum reply'
     $forumReplyEdit=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/posts/'+$forumReplyId) -Method Put -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body='Member response edited'}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $forumReplyEdit 204 'Forum reply owner can edit own reply'
-    $forumPosts=Invoke-RestMethod ($base+'forum/topics/'+$forumTopic.id+'/posts') -SkipCertificateCheck -Headers $headers
+    $forumPostsResponse=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/posts') -SkipCertificateCheck -Headers $headers
+    if([string]$forumPostsResponse.Headers['Cache-Control'] -notmatch 'no-store'){throw 'Personalized forum post list response was cacheable.'}
+    $forumPosts=$forumPostsResponse.Content|ConvertFrom-Json
     if(!(@($forumPosts)|Where-Object {$_.id -eq $forumReplyId -and $_.body -eq 'Member response edited' -and $_.editedAt})){throw 'Edited forum reply body or edit timestamp was not returned.'};Write-Output 'PASS forum reply edit persists an edit timestamp'
     $secondForumTopic=Invoke-RestMethod ($base+'forum/topics') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{category='OSINT Research';title='Forum parent isolation '+$suffix;body='Second fixture topic'}|ConvertTo-Json)
     $secondForumReply=Invoke-RestMethod ($base+'forum/topics/'+$secondForumTopic.id+'/posts') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{body='Reply belongs to second topic'}|ConvertTo-Json)
