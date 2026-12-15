@@ -5,6 +5,10 @@ Updated: 2026-12-15
 ## Evidence Vault UI regression · 2026-12-15
 
 The focused Website test now runs the mounted Evidence Vault UI wrapper in a single JavaScript realm, covering encrypt/download/decrypt, wrong-passphrase rejection without a download, authenticated filename and byte recovery, immediate passphrase clearing, visible authentication failure, and dialog cleanup of temporary download URLs. The local test passes, and GitHub Quality run #792 (`49464150527`) passed on commit `ca92b83f1001763f5b28dfa78aec07ff113812ad`. This adds automated UI-flow coverage; no production files or data changed.
+
+## Current-source Website regression recheck · 2026-12-15
+
+All 47 `tests/Website/*.cjs` regressions and all 10 `sites/astatradon/tools/test-*.cjs` checks passed locally. The public development/recovery disclosure scan covered 505 available public text files. This is a local current-source recheck, not a production deployment or independent CI run; no website/API files or production data changed.
 Source of requirements: the user-provided 31-section `ASTATRADON — GLOBAL DEVELOPMENT TASK`, Version 0.5.0 — Platform Overhaul.
 
 This matrix prevents implementation notes or narrow tests from being mistaken for full acceptance. “Implemented” means the feature exists in the source; it does not imply every role, screen size, device, and production path has been accepted. The overall objective remains open.
