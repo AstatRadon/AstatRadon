@@ -343,3 +343,7 @@ Built the self-contained Windows x64 Desktop package from current source commit 
 ## Current public release gate and route inventory · 2026-12-15
 
 The read-only production preflight passed all 17 nonlegal routes, both ready health endpoints, and the exact API/Website Beta manifest match (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). `/terms/` and `/privacy/` remain the only preflight failures, each HTTP 404. The Community route inventory also passed: all 81 Community and 67 Program method/path routes map one-to-one to explicit authorization probes. No production state changed; route mapping is not a substitute for authorization integration tests.
+
+## Latest read-only production recheck · 2026-12-15
+
+`scripts/Test-PublicSiteRelease.ps1` again returned HTTP 200 for all 13 nonlegal pages, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`. Both health endpoints reported `ready`; the API catalog matched the Website manifest at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. The only failures remain `/terms/` and `/privacy/` (HTTP 404). No production files or data changed; do not build or publish the paired release until approved legal copy is available.
