@@ -109,3 +109,9 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - A fresh local `Get-Tpm` check reports `TpmPresent=False` and `TpmReady=False`. TPM-backed runtime acceptance still requires another TPM-ready Windows device.
 - The current verified 0.5.0 artifact is Desktop-only; a paired Website/server package cannot pass the legal-copy verifier while the legal documents are unapproved. No production service, file, release metadata, or user data was changed.
 - Documentation commit `cbabe356284171c71bdfaafb0e567a19df28afc3` is pushed to PR #59. GitHub Quality run #725 (`49434897565`) passed both Windows Release/regression and PostgreSQL community authorization jobs.
+
+## Text-analysis workload sample · 2026-12-15
+
+- Measured the current `ToolEngine.Execute("analyze", ...)` core operation against generated 2,000,000-character input (the configured maximum), after one warm-up, for five repetitions. Each run returned the same 347,827-word count and a 455-character summary; elapsed times were 351–506 ms with a 354 ms median. Process CPU time was 437.5–546.9 ms per run.
+- The benchmark ran in a PowerShell test host with the Core assembly loaded, not inside the Desktop process. That host measured 163.8–166.3 MiB private memory and 219.3–223.1 MiB working set; those figures include the PowerShell runtime and must not be reported as Desktop memory.
+- This adds a repeatable CPU-heavy core sample, but does not measure Desktop rendering, startup, long-list interaction, or sustained/network workloads. No account or production data was used or changed.
