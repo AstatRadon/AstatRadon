@@ -151,8 +151,11 @@ internal static class AchievementProgression
         AchievementMetric.HelpfulVotes => m.HelpfulVotes >= d.Target,
         AchievementMetric.HelpfulReplies => m.HelpfulReplies >= d.Target,
         AchievementMetric.ProfileFields => m.ProfileFields >= d.Target,
-        AchievementMetric.WinterCourse => m.WinterCourse && DateTimeOffset.UtcNow < DateTimeOffset.Parse("2027-03-01T00:00:00Z"),
-        AchievementMetric.LaunchCohort => m.LaunchCohort && DateTimeOffset.UtcNow < DateTimeOffset.Parse("2027-01-01T00:00:00Z"),
+        // Eligibility is derived from the historical event timestamps and account ID in Metrics.
+        // Keep awards claimable after a season/cohort closes so eligible users are not penalized
+        // for opening the achievement page after the deadline.
+        AchievementMetric.WinterCourse => m.WinterCourse,
+        AchievementMetric.LaunchCohort => m.LaunchCohort,
         AchievementMetric.OwnerOnly => d.Key == "founder" && ownerAccountId == accountId,
         _ => false
     };

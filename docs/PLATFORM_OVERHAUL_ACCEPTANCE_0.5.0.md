@@ -515,3 +515,9 @@ Rebuilt from HEAD `4b700baf39603b4b589d4956409068a8122398f7`. The portable candi
 - GitHub Quality run #1003 (`49568682154`) passed Windows Release, NuGet advisory, ServerChecks, Desktop Smoke, legal-gate verification, all Website/Control Center regressions, and isolated PostgreSQL authorization integration for commit `443e30b5fafe6078981ad09ed926249bf1a1f702`.
 - A fresh read-only live preflight still passes the 13 nonlegal routes, both health checks (`ready`), and API/Website release-manifest parity. It reports only `/terms/` and `/privacy/` as HTTP 404. The public Workspace script remains the older deployed build and does not contain this fix; the candidate builder refuses publication without approved legal pages. No production files or data were changed.
 - No production files, database state, user content, or release catalog were changed. This fix is source-only and requires the normal review, approved legal pages, and owner release acceptance before production publication.
+
+## Historical seasonal achievement eligibility · 2026-12-15
+
+- Fixed award evaluation for `winter_learner` and `launch_cohort`: claims now depend on the verified course completion timestamp or account cohort metadata, not on the date the user later opens the achievement page. This preserves deadlines on the underlying qualifying event while allowing eligible users to claim afterward.
+- Added a ServerChecks regression guard for both historical eligibility rules. The full current-source ServerChecks run exited 0; it reported 64 complete, uniquely keyed achievements with Russian display translations and passed the new post-window claimability guard.
+- This changes API source only. The production website/API package was not published; existing site release gates (approved Terms and Privacy pages and owner release acceptance) remain in effect. No production service or data changed.

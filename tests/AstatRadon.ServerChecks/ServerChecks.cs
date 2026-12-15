@@ -560,6 +560,33 @@ internal static class ServerChecks
         }
         if (achievementCatalog.Count < 60)
             throw new InvalidOperationException($"Achievement catalog has {achievementCatalog.Count} definitions; at least 60 are required");
+        var metricsType = achievementType.GetNestedType("Metrics", System.Reflection.BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("Achievement metrics were not found");
+        var metricsConstructor = metricsType.GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+            .Single(constructor => constructor.GetParameters().Length == 16);
+        var historicalEligibility = metricsConstructor.Invoke([
+            0L, DateTimeOffset.UtcNow, 0, new HashSet<string>(StringComparer.Ordinal),
+            0, 0, 0, 0, 0, 0, 0, 0, 0, true, true, 0]);
+        var meetsCondition = achievementType.GetMethod("MeetsCondition", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            ?? throw new InvalidOperationException("Achievement condition evaluator was not found");
+        foreach (var code in new[] { "winter_learner", "launch_cohort" })
+        {
+            var definition = achievementCatalog[code]
+                ?? throw new InvalidOperationException($"Achievement '{code}' is missing");
+            if (meetsCondition.Invoke(null, [definition, historicalEligibility, Guid.NewGuid(), null]) is not true)
+                throw new InvalidOperationException($"Historically eligible achievement '{code}' could not be awarded after its availability window");
+        }
+        var achievementSource = File.ReadAllText(Path.Combine(serverSource, "AchievementProgression.cs"));
+        var historicalEligibilityStart = achievementSource.IndexOf("AchievementMetric.WinterCourse =>", StringComparison.Ordinal);
+        var historicalEligibilityEnd = achievementSource.IndexOf("AchievementMetric.OwnerOnly =>", historicalEligibilityStart, StringComparison.Ordinal);
+        if (historicalEligibilityStart < 0 || historicalEligibilityEnd <= historicalEligibilityStart)
+            throw new InvalidOperationException("Could not isolate seasonal and launch-cohort eligibility rules.");
+        var historicalEligibilitySource = achievementSource[historicalEligibilityStart..historicalEligibilityEnd];
+        if (!historicalEligibilitySource.Contains("AchievementMetric.WinterCourse => m.WinterCourse", StringComparison.Ordinal) ||
+            !historicalEligibilitySource.Contains("AchievementMetric.LaunchCohort => m.LaunchCohort", StringComparison.Ordinal) ||
+            historicalEligibilitySource.Contains("UtcNow", StringComparison.Ordinal))
+            throw new InvalidOperationException("Seasonal and launch-cohort eligibility must depend on verified event history, not the current date.");
+        Console.WriteLine("PASS seasonal and launch-cohort awards remain claimable from verified historical eligibility after their windows close");
         Console.WriteLine($"PASS achievement catalog has {achievementCatalog.Count} definitions with Russian titles and course conditions ({translatedAchievementTitles} translated)");
         var builtInRolePermissions = new Dictionary<string, HashSet<PlatformPermission>>(StringComparer.Ordinal)
         {
