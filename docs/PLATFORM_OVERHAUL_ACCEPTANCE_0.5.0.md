@@ -213,3 +213,9 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 
 - Published current source into an isolated QA directory and opened that exact executable on the 24-inch secondary monitor. In guest mode, “academy” returned one Academy result, showed zero failed sources, and displayed the sign-in hint for Forum, Nexus, and News.
 - The updated authorization behavior and copy are confirmed in the fresh executable. GitHub Quality run #805 (`49467202164`) passed for the source commit. No login, network-backed search, account, or production data was used or changed. Broader role/viewport acceptance and release gates listed above remain open.
+
+## Guest account gates and update catalog · 2026-12-15
+
+- On the same fresh isolated build at 1281×701, Support and Security showed account-required prompts, while Plans disclosed that payment processing is not connected and presented no invented prices.
+- The read-only Updates check matched the API catalog and Website manifest for Beta 0.5.0 (142.1 MiB; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). With Stable selected and no Stable releases published, the Beta download remained unavailable because the channel differs. No package was downloaded, no preference changed, and no account or production data was modified.
+- This adds a focused guest check only; authenticated and exhaustive viewport/role acceptance remains open.

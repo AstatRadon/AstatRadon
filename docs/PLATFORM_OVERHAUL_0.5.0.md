@@ -3183,3 +3183,9 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 
 - Published the current source to an isolated QA directory and opened that exact executable on the 24-inch secondary display; the existing Desktop process was left untouched. In guest mode, searching for “academy” returned one Academy result, reported no failed sources, and displayed the sign-in explanation for Forum, Nexus, and News.
 - This confirms the updated wording and behavior in the new executable. No login, network-backed search, account, or production data was used or changed. GitHub Quality run #805 (`49467202164`) passed on commit `4dacdac17a44d62d1615d195cb8bc8ddf9a566cb`. Public production deployment and the remaining 0.5.0 acceptance gates are still open.
+
+## Guest account gates and update catalog · fresh build · secondary display · 2026-12-15
+
+- Continued read-only visual inspection of the same isolated current-source executable at 1281×701 on the secondary display. Support and Security each showed the account-required message with a Gateway action. Plans explained that no payment catalog or processing is connected and showed no fabricated prices.
+- On Updates, pressed “Проверить обновления” (read-only catalog/manifest requests). The API and Website agreed on Beta 0.5.0, 142.1 MiB, and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. The saved Stable channel had no releases, and the Beta package was explicitly unavailable because its channel differed. No package was downloaded, no setting was changed, and no account or production data was modified.
+- These focused guest-flow observations do not constitute authenticated, role-wide, or full viewport acceptance.
