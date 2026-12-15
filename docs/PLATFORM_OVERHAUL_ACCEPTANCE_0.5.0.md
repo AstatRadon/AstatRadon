@@ -330,7 +330,11 @@ Desktop global search now explicitly reports when more than the 60 displayed car
 
 ## Global search opens the selected course · 2026-12-15
 
-Academy results now pass the matched course ID to Academy and open the matching lesson view directly, with the same index fallback used for ID-less catalog entries. Added a Smoke regression guard for the ID handoff and direct course open. Isolated Smoke and Desktop Release build passed (0 warnings, 0 errors). GUI confirmation is pending: the attempted fresh launch used the normal profile, was closed without interaction, and no credentials or user data were touched. Desktop/Smoke source only; no Website/API or production state changed.
+Academy results now pass the matched course ID to Academy and open the matching lesson view directly, with the same index fallback used for ID-less catalog entries. Added a Smoke regression guard for the ID handoff and direct course open. Isolated Smoke and Desktop Release build passed (0 warnings, 0 errors). Interactive confirmation is recorded below. Desktop/Smoke source only; no Website/API or production state changed.
+
+## Interactive guest search-to-lesson confirmation · 2026-12-15
+
+On the isolated guest QA window (1280×720), entered guest mode without credentials, opened global search, searched `OSINT Fundamentals`, and confirmed one Academy match with zero source errors. Selecting the result opened Academy; selecting `Начать урок` opened the matching `Основы OSINT` course lesson with its sections and knowledge-check question. This verifies the complete guest search → course → lesson route for one course. No sign-in, remote search, quiz answer, progress save, or production data change occurred. Broad cross-role and viewport acceptance, Narrator speech, TPM hardware, legal approval, and final release gates remain open.
 
 ## Portable Windows x64 candidate refreshed · 2026-12-15
 
