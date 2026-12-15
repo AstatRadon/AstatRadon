@@ -301,3 +301,9 @@ On 2026-12-15, the current-source isolated Desktop QA app accepted the designate
 - Isolated Release builds for Desktop and Smoke passed with 0 warnings/errors; Desktop Smoke passed. A fresh fixed candidate launched with `--guest-offline --qa-profile codex-overhaul-fixed-20261215` and reached Arsenal in guest mode without the prior missing-`settings`-table error.
 - The test used its named QA profile. No credentials were entered and no production website, API, account, or default application profile was changed. GitHub Quality run #853 (`49486694212`) passed on source checkpoint `9716fda550da8bd5621c506a84faddbe87f369d1`: Windows Release, ServerChecks, Desktop Smoke, legal-gate verifier, Website/Control Center regressions, and PostgreSQL API/community authorization integration.
 - This verifies clean-profile first launch only; broader release acceptance and the existing legal/security gates remain open.
+
+## Guest navigation acceptance · 2026-12-15
+
+- In the isolated clean-profile guest session, visually checked Overview, Nexus, Forum, News, and Academy. Overview showed local-only investigation widgets and explicit guest/session status. Nexus, Forum, and News each showed a clear account-required state with a Gateway action. Academy listed nine courses and its offline training challenges, marked progress as local while server progress is unavailable.
+- No account was used, no form was submitted, and no server or production data was changed. This is a guest-route spot check at one window size, not full page, role, keyboard, DPI, or accessibility acceptance.
+- GitHub Quality run #854 (`49487268513`) passed on documentation checkpoint `afe564867eb933b67036549c31f055afc3a08c77`, including Windows Release, ServerChecks, Desktop Smoke, legal-gate, website regressions, and PostgreSQL community authorization integration.
