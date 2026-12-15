@@ -351,3 +351,8 @@ The read-only production preflight passed all 17 nonlegal routes, both ready hea
 ## Guest Academy quiz boundary · 2026-12-15
 
 - On the isolated `guest-global-search-qa-20261215` Desktop window, opened the `Основы OSINT` lesson and inspected the knowledge-check prompt. Selecting an answer in guest mode displays: “Войдите в подтверждённый аккаунт, чтобы проверить ответ и сохранить прогресс.” The `Сохранить прогресс` button remains disabled. This confirms that guest mode does not grade or persist lesson progress; authenticated Academy acceptance remains open. No account, lesson progress, local data, or production state was changed.
+
+## GitHub Quality run #884 · 2026-12-15
+
+- Run `49502894114` passed on commit `c001966079256729e411f5b6dff0b5b1d05b362e`: Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, public legal-gate verification, Website/Control Center regressions, API route inventory, comprehensive PostgreSQL Community API integration, and direct-message/closed-channel authorization.
+- The legal-gate job passing means unapproved/missing Terms and Privacy pages remain enforced as a release block. This CI result does not authorize or perform a production release.
