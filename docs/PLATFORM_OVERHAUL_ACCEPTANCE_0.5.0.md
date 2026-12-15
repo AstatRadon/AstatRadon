@@ -63,6 +63,8 @@ On 2026-12-14 the isolated guest Desktop package was inspected on the additional
 
 On 2026-12-15, the current-source isolated Desktop QA package was observed at 1906×1033 on the secondary QA display. As guest, Nexus showed an account-required gate; Investigations was available locally and displayed its DPAPI/current-Windows-profile and separate-backup disclosures. No local record or production data was created or changed. This does not close authenticated Community flows or the overall acceptance gates.
 
+On 2026-12-15, the isolated guest Desktop Arsenal was used to run the system DNS lookup for the public test domain `example.com`. It displayed two IPv4 addresses and completed without changing account, investigation, or production data. This exposed a misleading completion label (“local analysis”) for a network DNS operation; the label now reads “system DNS.” The updated Desktop source built successfully in an isolated output directory with zero warnings and errors, and GitHub Quality run #699 passed the Windows Release build, ServerChecks, Desktop Smoke, legal-gate, Website/Control Center, and PostgreSQL community authorization jobs.
+
 ## Production preflight and CI confirmation · 2026-12-15
 
 - Fingerprint-pinned, read-only SSH found the five specifically approved legacy staging paths absent under `/srv/astatradon/staging`, so no deletion was performed. Active targets resolve to `/srv/astatradon/releases/site-20261214-intelligence-graph-zoom-r1/root` and `/opt/astatradon/releases/api-20261214-direct-messages-r1`. API, Nginx, and PostgreSQL are active; API restart count is 0. Root has 39,933,936 KiB available; `MemAvailable` is 1,178,504 KiB and swap is absent.
