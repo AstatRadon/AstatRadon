@@ -379,3 +379,10 @@ The read-only production preflight passed all 17 nonlegal routes, both ready hea
 - Extended the isolated PostgreSQL API suite for support attachments: a Windows path-like name must be reduced to `safe-name.txt`; CR/LF filename injection, non-UTF-8 binary content, and a 131,073-byte payload that exceeds the decoded 128 KiB limit must return HTTP 400. Existing round-trip, executable-extension, cross-account, ticket-binding, and stored-hash checks remain in the same suite.
 - PowerShell syntax parsing passed locally. GitHub Quality run #904 (`49507931171`) passed on commit `8f25f20a95b4a4ad19930189daf814c7b2849f43`, including Windows Release/security/Smoke/site checks and the comprehensive isolated PostgreSQL API and authorization suites.
 - No production service or data changed; broader security and cross-role acceptance remain open.
+
+## Imported tool archive validation · 2026-12-15
+
+- Hardened remote tool-package imports so the initial archive URL and every followed redirect must use HTTPS on port 443 and cannot contain user information. Redirects continue through the existing guarded connection path, which rejects non-public destination addresses.
+- Added Smoke coverage for unsafe initial and redirected URLs, plus a highly compressible 1,000,001-character ZIP member that must be rejected by the archive compression-ratio limit. The current-source Desktop Smoke suite passed locally.
+- GitHub Quality run #910 (`49510158941`) passed on commit `5b27e78d1899c20ed7f453d8363357e1d1a33a25`: Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, public legal-gate verification, Website/Control Center regressions, API route inventory, comprehensive isolated PostgreSQL API integration, and direct-message/closed-channel authorization.
+- No production service or data changed. Overall security review and product acceptance remain open.
