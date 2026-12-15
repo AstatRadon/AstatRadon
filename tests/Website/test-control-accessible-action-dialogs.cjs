@@ -35,7 +35,19 @@ class FakeElement {
   close(value = '') { this.returnValue = value; this.open = false; for (const callback of this.listeners.close ?? []) callback(); }
   focus() { this.focused = true; }
   reportValidity() { this.validated = true; return this.valid; }
-  click() { for (const callback of this.listeners.click ?? []) callback(); }
+  submit() {
+    const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    for (const callback of this.listeners.submit ?? []) callback(event);
+    return event;
+  }
+  click() {
+    for (const callback of this.listeners.click ?? []) callback();
+    if (this.tagName === 'button' && this.type === 'submit') {
+      let form = this.parent;
+      while (form && form.tagName !== 'form') form = form.parent;
+      form?.submit();
+    }
+  }
   find(tagName) { if (this.tagName === tagName) return this; for (const child of this.children) { const result = child.find?.(tagName); if (result) return result; } return null; }
 }
 function buttons(root) { const result = []; const visit = node => { if (node.tagName === 'button') result.push(node); for (const child of node.children) visit(child); }; visit(root); return result; }
@@ -53,6 +65,21 @@ function buttons(root) { const result = []; const visit = node => { if (node.tag
   buttons(modal)[1].click();
   if (await pending !== 'temporary-password' || password.value !== '' || !modal.removed)
     throw new Error('Control Center password value was not returned once and cleared on close.');
+
+  pending = window.astatControlDialogs.text({ title: 'Причина', label: 'Введите причину', minLength: 3, maxLength: 500 });
+  modal = body.children.at(-1);
+  const reason = modal.find('input');
+  const reasonForm = modal.find('form');
+  reason.value = 'ок';
+  reasonForm.valid = false;
+  const invalidSubmit = reasonForm.submit();
+  if (!invalidSubmit.defaultPrevented || !modal.open || !reasonForm.validated)
+    throw new Error('Invalid modal submission was not prevented and kept open for correction.');
+  reason.value = 'ошибка';
+  reasonForm.valid = true;
+  const enterSubmit = reasonForm.submit();
+  if (!enterSubmit.defaultPrevented || await pending !== 'ошибка' || !modal.removed)
+    throw new Error('Enter submission did not validate, stay in the dialog, and return the reason safely.');
 
   pending = window.astatControlDialogs.confirm('Удалить аккаунт?', 'Это действие необратимо.', 'Удалить');
   modal = body.children.at(-1);

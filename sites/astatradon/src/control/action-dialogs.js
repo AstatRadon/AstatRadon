@@ -45,9 +45,12 @@
       submit.type = confirmation ? 'button' : 'submit';
       submit.className = 'button primary';
       submit.textContent = confirmLabel;
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!confirmation && form.reportValidity()) dialog.close('submit');
+      });
       submit.addEventListener('click', () => {
         if (confirmation) dialog.close('confirm');
-        else if (form.reportValidity()) dialog.close('submit');
       });
       actions.append(cancel, submit);
       form.append(actions);
