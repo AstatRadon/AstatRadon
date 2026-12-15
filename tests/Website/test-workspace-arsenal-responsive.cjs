@@ -3,10 +3,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '../..');
-const sourceCss = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/workspace.css'), 'utf8');
-const servedCss = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/workspace.css'), 'utf8');
-const sourceHtml = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/index.html'), 'utf8');
-const servedHtml = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace/index.html'), 'utf8');
+const sourceDir = path.join(root, 'sites/astatradon/src/workspace');
+const servedDir = path.join(root, 'src/AstatRadon.Server/wwwroot/workspace');
+const sourceCss = fs.readFileSync(path.join(sourceDir, 'workspace.css'), 'utf8');
+const servedCss = fs.readFileSync(path.join(servedDir, 'workspace.css'), 'utf8');
+const sourceHtml = fs.readFileSync(path.join(sourceDir, 'index.html'), 'utf8');
+const servedHtml = fs.readFileSync(path.join(servedDir, 'index.html'), 'utf8');
 
 function collectWorkspaceFiles(directory, relativeDirectory = '') {
   const files = new Map();
@@ -24,8 +26,8 @@ function collectWorkspaceFiles(directory, relativeDirectory = '') {
   return files;
 }
 
-const sourceFiles = collectWorkspaceFiles(path.join(root, 'sites/astatradon/src/workspace'));
-const servedFiles = collectWorkspaceFiles(path.join(root, 'src/AstatRadon.Server/wwwroot/workspace'));
+const sourceFiles = collectWorkspaceFiles(sourceDir);
+const servedFiles = collectWorkspaceFiles(servedDir);
 assert.deepEqual([...sourceFiles.keys()].sort(), [...servedFiles.keys()].sort(),
   'Website source and API-served Community directory must contain the same files');
 for (const [relativePath, sourcePath] of sourceFiles) {
@@ -57,7 +59,16 @@ for (const [label, css] of [['Website', sourceCss], ['API-served Website', serve
   assert.match(css, /\.chat-panel textarea\{min-width:0\}/,
     `${label} should let the message editor shrink beside its submit button`);
 }
-assert.match(sourceHtml, /workspace\.css\?v=20261211-nexus-mobile-r1/);
-assert.match(servedHtml, /workspace\.css\?v=20261211-nexus-mobile-r1/);
+assert.match(sourceHtml, /workspace\.css\?v=20261215-workspace-identity-keyboard-r1/);
+assert.match(servedHtml, /workspace\.css\?v=20261215-workspace-identity-keyboard-r1/);
+const workspaceScript = fs.readFileSync(path.join(sourceDir, 'workspace.js'), 'utf8');
+assert.match(workspaceScript, /const author=document\.createElement\('button'\);author\.type='button';author\.className='identityLink'/,
+  'Nexus author profile controls must be keyboard accessible buttons');
+assert.match(workspaceScript, /author\.setAttribute\('aria-label',`Открыть профиль ASTAT Identity: \$\{m\.author\}`\)/,
+  'Nexus author profile buttons must have a descriptive accessible name');
+assert.match(sourceCss, /\.message-head \.identityLink\{[^}]*cursor:pointer/,
+  'Nexus author buttons must keep their visually integrated styling');
+assert.deepEqual(fs.readFileSync(path.join(sourceDir, 'workspace.js')), fs.readFileSync(path.join(servedDir, 'workspace.js')),
+  'Workspace author controls must match the API-served script');
 
 console.log(`PASS all ${sourceFiles.size} Community assets match byte-for-byte; Arsenal and Nexus responsive controls remain covered`);
