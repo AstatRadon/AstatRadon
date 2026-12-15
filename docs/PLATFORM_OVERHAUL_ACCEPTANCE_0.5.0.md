@@ -307,3 +307,8 @@ On 2026-12-15, the current-source isolated Desktop QA app accepted the designate
 - In the isolated clean-profile guest session, visually checked Overview, Nexus, Forum, News, and Academy. Overview showed local-only investigation widgets and explicit guest/session status. Nexus, Forum, and News each showed a clear account-required state with a Gateway action. Academy listed nine courses and its offline training challenges, marked progress as local while server progress is unavailable.
 - No account was used, no form was submitted, and no server or production data was changed. This is a guest-route spot check at one window size, not full page, role, keyboard, DPI, or accessibility acceptance.
 - GitHub Quality run #854 (`49487268513`) passed on documentation checkpoint `afe564867eb933b67036549c31f055afc3a08c77`, including Windows Release, ServerChecks, Desktop Smoke, legal-gate, website regressions, and PostgreSQL community authorization integration.
+
+## Guest global-search spot check · 2026-12-15
+
+- Opened global search from Academy, searched `OSINT`, and confirmed one local Academy result with its summary. The status explained that Forum, Nexus, and News require sign-in. Pressing Escape closed the search and returned focus to the Academy view.
+- No account, query to the remote service, form submission, or persistent data change was involved. This validates one local query and close-key flow only; authenticated cross-module indexing and accessibility speech remain unverified.
