@@ -37,6 +37,7 @@ for (const category of ['OSINT', 'Investigation', 'Network', 'Web Security', 'Fo
 }
 assert.match(workspace, /const displayTool=name=>toolLabels\[name\]\|\|name/);
 
+
 const implementationSet = workspace.match(/const implementedWorkspaceTools=new Set\(\[([^\]]*)\]\)/)?.[1];
 assert.ok(implementationSet, 'Workspace must keep an explicit set of tools with real actions');
 const implementedTools = new Set([...implementationSet.matchAll(/'([^']+)'/g)].map((match) => match[1]));
@@ -45,6 +46,15 @@ const runStart = workspace.indexOf('async function runTool(');
 assert.ok(renderStart >= 0 && runStart > renderStart, 'Tool rendering and execution must be present');
 const render = workspace.slice(renderStart, runStart);
 const execution = workspace.slice(runStart);
+assert.ok(implementedTools.has('ASTAT Public Profile'), 'ASTAT public profile lookup should be a real Workspace action');
+const profileViewStart = workspace.indexOf('function publicAstatProfileView(');
+const profileViewEnd = workspace.indexOf('\n', profileViewStart);
+assert.ok(profileViewStart >= 0 && profileViewEnd > profileViewStart, 'Public profile projection should be isolated for focused privacy tests');
+const publicProfileView = vm.runInNewContext(workspace.slice(profileViewStart, profileViewEnd) + ';publicAstatProfileView');
+const publicProfile = JSON.parse(JSON.stringify(publicProfileView({username:'analyst',astatId:42,role:'Member',createdAt:'2026-01-01',email:'private@example.test',about:'should remain hidden',github:'https://example.test/user',visibility:{about:false,github:true}})));
+assert.deepEqual(publicProfile, {username:'analyst',astatId:42,role:'Member',createdAt:'2026-01-01',github:'https://example.test/user'}, 'Only base fields and explicitly visible profile fields should be rendered; unrelated server fields stay excluded');
+
+assert.match(execution, /api\('\/profiles\/'\+encodeURIComponent\(v\),\{signal:controller\.signal\}\)/, 'ASTAT profile lookup should use the existing server-filtered endpoint and support cancellation');
 assert.match(render, /effectiveStatus=status==='Ready'&&!hasWorkspaceToolAction\(tool\)\?'Coming Soon':status/,
   'Catalog tools without real actions must be presented as Coming Soon');
 assert.match(render, /b\.disabled=effectiveStatus!=='Ready'/,

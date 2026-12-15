@@ -3265,3 +3265,10 @@ The already-open `qa-screen-current-20261215` guest window was read-only inspect
 
 - Rebuilt the portable Desktop package from HEAD `4b700baf39603b4b589d4956409068a8122398f7`: `artifacts/AstatRadon-0.5.0-qa415-20261215-win-x64.zip` (149,600,655 bytes; SHA-256 `83499DC40DE0D3EB92AA30EF8F19D2F5B4F556BACFDC2A5F785A7DCAC89D3439`). All 543 manifest-listed Desktop files match; the archive contains no PDB files. The packaged Startup launcher `--inspect` exited 0.
 - GitHub Quality run #946 (`49532789570`) passed on this documentation commit. Product sources are unchanged from the previously tested Dispatch update; this rebuild only refreshes package metadata for the exact current HEAD. It is a local Desktop candidate, not a paired release or production update.
+
+
+## Website Arsenal public-profile parity · 2026-12-15
+
+- Added the Website Workspace action “ASTAT Public Profile”, using the existing permission-filtered `/profiles/{username}` endpoint already used by the community profile preview. It accepts only an exact 1–40 character ASTAT username and runs only after an explicit click. The result projection includes the basic public fields and optional fields only when their visibility flag is true; email, IP, tokens, and unrequested response properties are excluded. Closing the tool cancels the request.
+- Added Russian input/output/network/privacy guidance, API/Website source parity, cache-busting asset update, and regression coverage for action wiring and field filtering. All 47 `tests/Website/*.cjs` checks passed; Release ServerChecks passed, including profile visibility safeguards.
+- No production Website/API deployment was performed. The existing `/terms/` and `/privacy/` 404 legal gates remain unresolved; broad acceptance remains open.

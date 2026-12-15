@@ -232,7 +232,7 @@ assert.match(workspaceClient, /\$\('#identity-name'\),`\$\{currentUser\} · \$\{
   'signed-in identity should display a localized role');
 assert.match(workspaceClient, /\$\{displayRole\(m\.role\)\} · \$\{m\.channel\}/,
   'community search results should display localized roles');
-assert.match(fs.readFileSync(path.join(root, 'workspace/index.html'), 'utf8'), /workspace\.js\?v=20261214-role-localization-r1/,
+assert.match(fs.readFileSync(path.join(root, 'workspace/index.html'), 'utf8'), /workspace\.js\?v=20261215-public-profile-r1/,
   'Workspace localization update should use a fresh script cache key');
 const controlClient = fs.readFileSync(path.join(root, 'control/control.js'), 'utf8');
 assert.match(controlClient, /const displaySupportLabel\s*=\s*\(value\)\s*=>\s*window\.astatText\?\.\(value\)\s*\?\?\s*value/,
