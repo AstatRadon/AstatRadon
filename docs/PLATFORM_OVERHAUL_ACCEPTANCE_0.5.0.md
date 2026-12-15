@@ -208,3 +208,8 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - A guest runtime search for “academy” returned its local Academy result while showing Forum, Nexus, and News as failed sources. Current endpoint source confirms these APIs require an account session, so the guest client was generating expected authorization denials and labeling them as service errors.
 - Current source now skips those calls for guests and displays a sign-in hint. Authenticated searches retain all three sources; local notes, Academy, and visible navigation remain searchable in guest mode.
 - Desktop Smoke passed with a regression for the authentication guard and guest hint. Runtime verification of the new wording is pending a fresh build; the package inspected on screen predates the fix. No account or user data changed.
+
+## Guest global-search fresh-build confirmation · 2026-12-15
+
+- Published current source into an isolated QA directory and opened that exact executable on the 24-inch secondary monitor. In guest mode, “academy” returned one Academy result, showed zero failed sources, and displayed the sign-in hint for Forum, Nexus, and News.
+- The updated authorization behavior and copy are confirmed in the fresh executable. GitHub Quality run #805 (`49467202164`) passed for the source commit. No login, network-backed search, account, or production data was used or changed. Broader role/viewport acceptance and release gates listed above remain open.
