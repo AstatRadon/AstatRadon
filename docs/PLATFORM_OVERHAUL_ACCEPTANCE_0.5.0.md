@@ -67,6 +67,8 @@ On 2026-12-15, the isolated guest Desktop Arsenal was used to run the system DNS
 
 After the DNS correction, a fresh portable Desktop candidate was built from the current source: `artifacts/AstatRadon-0.5.0-dns-status-20261215-win-x64.zip`, 149,588,918 bytes, SHA-256 `85363D1CA87B588EF8A1291D93F1FAE9D207DA36035514EAB58B900F553576B8`. Its archive contains 821 entries; all 543 Desktop manifest file hashes match, and it contains no PDBs or files with secret-like names. GitHub Quality run #701 (`49426132402`) passed. The paired Website candidate builder correctly refused to create a public candidate because the Terms page is marked unapproved. No production Website, API, release catalog, service, or database was changed; the matched public download therefore remains on the prior package pending legal approval and full release acceptance.
 
+Added a Desktop Smoke regression check that pins the DNS completion label to the system resolver operation. The full local `AstatRadon.Smoke` suite passed, including the new assertion.
+
 ## Production preflight and CI confirmation · 2026-12-15
 
 - Fingerprint-pinned, read-only SSH found the five specifically approved legacy staging paths absent under `/srv/astatradon/staging`, so no deletion was performed. Active targets resolve to `/srv/astatradon/releases/site-20261214-intelligence-graph-zoom-r1/root` and `/opt/astatradon/releases/api-20261214-direct-messages-r1`. API, Nginx, and PostgreSQL are active; API restart count is 0. Root has 39,933,936 KiB available; `MemAvailable` is 1,178,504 KiB and swap is absent.
