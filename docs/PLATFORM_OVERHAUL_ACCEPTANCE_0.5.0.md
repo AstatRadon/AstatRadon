@@ -9,6 +9,10 @@ The focused Website test now runs the mounted Evidence Vault UI wrapper in a sin
 ## Current-source Website regression recheck · 2026-12-15
 
 All 47 `tests/Website/*.cjs` regressions and all 10 `sites/astatradon/tools/test-*.cjs` checks passed locally. The public development/recovery disclosure scan covered 505 available public text files. This is a local current-source recheck, not a production deployment or independent CI run; no website/API files or production data changed.
+
+## Live Website and API preflight · 2026-12-15
+
+The current read-only `scripts/Test-PublicSiteRelease.ps1` run returned HTTP 200 for all 13 nonlegal pages, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; both health endpoints reported `ready`, the required security headers were present on checked routes, and the API Beta 0.5.0 catalog matched the Website manifest at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. Live `workspace/index.html` and `workspace/web-config-audit-ui.js` each matched the checked-out source byte-for-byte (SHA-256 `F0931EC2ABFE0062EAF41FB2A0EE8E44D69A894A91802C24139416CB040A2279` and `11B6A8856966AEE9A5A9498C14BE9926568C0535743D6B5A87C84038E51BCFDB`). `/terms/` and `/privacy/` remain HTTP 404; the read-only preflight therefore exits with those two known legal publication gates. No production service, file, account, database, or release metadata was changed.
 Source of requirements: the user-provided 31-section `ASTATRADON — GLOBAL DEVELOPMENT TASK`, Version 0.5.0 — Platform Overhaul.
 
 This matrix prevents implementation notes or narrow tests from being mistaken for full acceptance. “Implemented” means the feature exists in the source; it does not imply every role, screen size, device, and production path has been accepted. The overall objective remains open.
