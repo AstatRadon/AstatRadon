@@ -5385,9 +5385,10 @@ try {
                 foreach (var group in achievementProgress.GroupBy(item => item.Category))
                 {
                     var earnedInGroup = group.Count(item => item.EarnedAt is not null);
-                    string lines = string.Join("\n", group.Select(item => item.EarnedAt is DateTimeOffset earnedAt
-                        ? $"◇ {AchievementDisplayText.Title(item.Title)} · {AchievementDisplayText.Rarity(item.Rarity)} · получено {earnedAt.ToLocalTime():d}"
-                        : $"◇ {AchievementDisplayText.Title(item.Title)} · {item.Progress}/{item.Target}{(item.Seasonal ? " · сезонное" : item.Limited ? " · ограниченное" : "")} · {item.Condition}"));
+                    string lines = string.Join("\n", group.Select(item => $"{AchievementIconGlyph(item.Icon)} {AchievementDisplayText.Title(item.Title)}" +
+                        (item.EarnedAt is DateTimeOffset earnedAt
+                            ? $" · {AchievementDisplayText.Rarity(item.Rarity)} · получено {earnedAt.ToLocalTime():d}"
+                            : $" · {item.Progress}/{item.Target}{(item.Seasonal ? " · сезонное" : item.Limited ? " · ограниченное" : "")} · {item.Condition}")));
                     Card($"{group.Key} · {earnedInGroup}/{group.Count()}", lines);
                 }
                 Card("Прогресс достижений", $"Подтверждено сервером: {earnedCount} из {achievementProgress.Count}. Условия выполняются только на основе проверенных событий платформы.");
@@ -5395,12 +5396,23 @@ try {
             else
             {
                 foreach (var badge in progress.Achievements)
-                    Card($"⬡ {AchievementDisplayText.Title(badge.Title)} · {AchievementDisplayText.Rarity(badge.Rarity)}", badge.Description + $"\nПолучено: {badge.EarnedAt.ToLocalTime():d}");
+                    Card($"{AchievementIconGlyph(badge.Icon)} {AchievementDisplayText.Title(badge.Title)} · {AchievementDisplayText.Rarity(badge.Rarity)}", badge.Description + $"\nПолучено: {badge.EarnedAt.ToLocalTime():d}");
                 if (progress.Achievements.Count == 0) Card("Достижений пока нет", "Они появятся после подтверждённого события платформы.");
             }
         }
         catch (Exception ex) { Card("Данные достижений недоступны", Explain(ex)); }
     }
+
+    private static string AchievementIconGlyph(string? icon) => icon switch
+    {
+        "graduation-cap" => "🎓", "radar" => "◉", "code-xml" => "‹›", "shield-check" => "⬡",
+        "scan-eye" => "◉", "badge-check" => "✪", "bug" => "♧", "scan-search" => "⌕",
+        "calendar-check" => "▣", "crown" => "♛", "calendar-days" => "▦", "sparkles" => "✦",
+        "shield" => "⬢", "fingerprint" => "◎", "terminal" => "⌘", "flag-triangle-right" => "⚑",
+        "flag" => "⚑", "thumbs-up" => "↑", "heart-handshake" => "♡", "messages-square" => "▤",
+        "contact-round" => "◌", "snowflake" => "❄", "rocket" => "↗", "lock-keyhole" => "🔒",
+        _ => "◇"
+    };
 
     private async Task BuildSupportAsync()
     {

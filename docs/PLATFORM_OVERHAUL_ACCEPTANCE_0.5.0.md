@@ -2,6 +2,12 @@
 
 Updated: 2026-12-15
 
+## Achievement icon rendering · 2026-12-15
+
+- Desktop achievement progress and public web profiles now display the semantic icon configured by the server catalog. Unknown identifiers retain a readable fallback; the profile SVG remains accessible through the achievement title and rarity label. Both web profile source copies stay synchronized.
+- ServerChecks validates that every catalog icon is mapped by Desktop and both web clients, and confirms each render path consumes its icon value. Full ServerChecks passed (exit 0).
+- Source-only. No production service, website, account data, or release was changed; the existing legal and release gates still apply.
+
 ## Current-source forum Desktop candidate · 2026-12-15
 
 Built a fresh portable Windows x64 Desktop package from current source commit `37cc6c6b9ebf4f93090fa5ac0dfef0a77c0f7fdf`: `artifacts/AstatRadon-0.5.0-forum-interactions-20261215-win-x64.zip` (149,595,686 bytes; SHA-256 `5CAA30F3A3060C1556DB24BE1917B76C17AFEBB885E7DEC35C38A81C5B0DE5F5`). All 543 Desktop manifest hashes match, no PDB files are present, and the launcher is packaged. A later isolated UI spot check is recorded below. PR Quality run `49515496449` passed the Windows Release/security/Smoke/Website checks and PostgreSQL community authorization integration for this exact source revision. The public Website candidate builder requires owner-approved Terms and Privacy pages and was not bypassed; there is no paired release or production change.

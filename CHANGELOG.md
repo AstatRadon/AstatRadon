@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Achievement icon rendering
+
+- Desktop achievement progress and public web profiles now render the icon assigned by the verified server catalog instead of replacing it with a generic outline or initials.
+- ServerChecks verifies that each catalog icon has a renderer in both clients and that both surfaces actually consume the icon value.
+
 ## 0.5.0 — Historical seasonal achievement claims
 
 - Winter Learner and Launch Cohort eligibility now uses the verified completion/account history only. Eligible users can claim after the limited window closes, without extending the qualifying event period.

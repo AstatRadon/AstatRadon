@@ -543,6 +543,23 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Achievement title '{title}' has no Russian Desktop translation");
             translatedAchievementTitles++;
         }
+        var repositoryRoot = Path.GetFullPath(Path.Combine(sourceRoot, ".."));
+        var desktopAchievementUi = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+        var webProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "sites", "astatradon", "src", "profile", "profile.js"));
+        var websiteProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "website", "profile", "profile.js"));
+        foreach (var item in achievementCatalog.Values)
+        {
+            var icon = item!.GetType().GetProperty("Icon")?.GetValue(item) as string ?? string.Empty;
+            if (!desktopAchievementUi.Contains($"\"{icon}\" =>", StringComparison.Ordinal) ||
+                !webProfileUi.Contains(icon, StringComparison.Ordinal) ||
+                !websiteProfileUi.Contains(icon, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Achievement icon '{icon}' is not rendered by Desktop and both Web profile sources.");
+        }
+        if (!desktopAchievementUi.Contains("AchievementIconGlyph(item.Icon)", StringComparison.Ordinal) ||
+            !webProfileUi.Contains("ICON_GLYPHS[item.icon]", StringComparison.Ordinal) ||
+            !websiteProfileUi.Contains("ICON_GLYPHS[item.icon]", StringComparison.Ordinal))
+            throw new InvalidOperationException("Achievement progress and profile cards must display their catalog icon.");
+        Console.WriteLine("PASS every achievement catalog icon is rendered in Desktop and both Web profile sources");
         var courseConditions = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["course_ethical_hacking"] = "Завершите курс «Этичный взлом».",
