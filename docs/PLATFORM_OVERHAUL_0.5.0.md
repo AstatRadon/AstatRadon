@@ -3212,3 +3212,10 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 
 - In the isolated guest Desktop process on the secondary QA display, Overview showed its guest welcome, local-only widgets, account sign-in guidance, and update summary. Forum and News showed explicit account-required states with a Gateway action.
 - No sign-in was attempted; no account, local records, settings, or production data were changed. This is a three-route spot check, not full role/page acceptance.
+
+## Current-source portable candidate · 2026-12-15
+
+- Built a fresh self-contained Windows x64 Desktop package from source commit `af6b7aba91d54dd592c2bbf61df076c2a4d0729d`: `artifacts/AstatRadon-0.5.0-current-af6b7ab-20261215-win-x64.zip` (149,594,424 bytes; SHA-256 `634BD9A89B99A734E6750CB5742596A5C9AED5DE5C5A134ECE580D6873766F0F`).
+- Verified all 543 Desktop manifest file hashes against the archive with no mismatches; the archive contains no PDB files. The packaged launcher `--inspect` exited 0 without starting an account session.
+- The Website regressions for dynamic HTML sinks and Evidence Vault encryption/decryption, incorrect passphrase, filename privacy, local-only processing, and cleanup both passed.
+- This is a local Desktop candidate only. No current-source paired Website release or production publication is claimed; Terms/Privacy approval and final acceptance remain open. No production service, release catalog, account, or user data changed.

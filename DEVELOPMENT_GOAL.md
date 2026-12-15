@@ -1592,3 +1592,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - Read-only production preflight passed all 17 nonlegal routes, both health checks (`ready`), and the API/Website release manifest comparison (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). `/terms/` and `/privacy/` both still return 404 and remain the only preflight failures. No production state changed.
 - `scripts/Test-CommunityRouteInventory.ps1` passed: all 81 Community and 67 Program method/path routes map one-to-one to explicit authorization probes. This static inventory confirms probe coverage; it does not replace the integration authorization tests.
+
+## Current-source portable candidate · 2026-12-15
+
+- Built a fresh self-contained Windows x64 Desktop package from source commit `af6b7aba91d54dd592c2bbf61df076c2a4d0729d`: `artifacts/AstatRadon-0.5.0-current-af6b7ab-20261215-win-x64.zip` (149,594,424 bytes; SHA-256 `634BD9A89B99A734E6750CB5742596A5C9AED5DE5C5A134ECE580D6873766F0F`).
+- Verified all 543 Desktop manifest file hashes against the archive, no hash mismatches, no PDB files, and a packaged launcher. The isolated launcher `--inspect` exited 0 without starting an account session.
+- Re-ran focused Website checks: no dynamic `innerHTML` sinks in 28 canonical JavaScript files, and Evidence Vault encryption/decryption, wrong-passphrase handling, filename confidentiality, local-only processing, and cleanup tests passed.
+- This remains a local Desktop candidate, not an installed or published release. A paired current-source Website build and production publication remain gated by unapproved Terms/Privacy pages and final acceptance. No production service, release catalog, account, or user data changed.
