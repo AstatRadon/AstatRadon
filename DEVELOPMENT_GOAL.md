@@ -1564,3 +1564,8 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - On the isolated guest QA build on the 24-inch secondary display, searched for `OSINT`; the dialog reported one Academy result, zero source errors, and clearly stated that Forum, Nexus, and News require sign-in. Opening the result closed the dialog and left the user in Academy. No account login, external search, or user data change occurred.
 - GitHub Quality run #858 (`49488639330`) passed both Windows Release/security/Smoke/legal-gate/Website regression checks and the PostgreSQL community authorization integration suite, including direct-message and closed-channel authorization checks.
 - This confirms one guest search/navigation path and CI for the recorded source commit. Full cross-role/page acceptance, Narrator speech, TPM hardware acceptance, legal approval, and final release gates remain open. No production deployment or account/data change occurred.
+
+## Live release preflight recheck · 2026-12-15
+
+- Fresh read-only preflight: all 17 nonlegal public routes, both health endpoints (`ready`), the API release catalog, and the Website download manifest passed. The catalog and manifest remain exactly matched at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- `/terms/` and `/privacy/` still return HTTP 404. The preflight exits with those two release blockers only. No production service, files, release metadata, account, or user data changed. Do not publish unapproved legal drafts.

@@ -316,3 +316,7 @@ On 2026-12-15, the current-source isolated Desktop QA app accepted the designate
 ## Guest global-search result navigation and CI · 2026-12-15
 
 On the isolated guest QA build on the 24-inch secondary display, `OSINT` returned one Academy result, zero source errors, and a sign-in hint for Forum, Nexus, and News. Opening the result closed the dialog and kept the user in Academy. No account login, external search, or user data change occurred. GitHub Quality run #858 (`49488639330`) passed Windows Release/security/Smoke/legal-gate/Website regressions and PostgreSQL community authorization integration, including direct-message and closed-channel authorization checks. This is focused evidence only; full cross-role/page acceptance, Narrator speech, TPM hardware acceptance, legal approval, and final release gates remain open. No production state changed.
+
+## Live release preflight recheck · 2026-12-15
+
+A fresh read-only preflight passed all 17 nonlegal public routes, both health endpoints (`ready`), and exact API release catalog/Website manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). `/terms/` and `/privacy/` still return HTTP 404 and are the only reported failures. No production services, files, release metadata, accounts, or user data changed. Keep unapproved legal drafts unpublished.
