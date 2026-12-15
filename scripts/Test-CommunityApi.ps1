@@ -1392,6 +1392,15 @@ $probe$;
     Write-Output 'PASS denied cross-account support writes leave ticket unchanged'
     $unsupported=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{fileName='payload.exe';contentBase64=[Convert]::ToBase64String($attachmentBytes)}|ConvertTo-Json) -SkipHttpErrorCheck
     Assert-Status $unsupported 400 'Support executable attachment rejection'
+    $pathLikeUpload=Invoke-RestMethod ($base+'support/tickets/'+$ticket.id+'/attachments') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{fileName='..\..\safe-name.txt';contentBase64=[Convert]::ToBase64String($attachmentBytes)}|ConvertTo-Json)
+    if($pathLikeUpload.fileName -cne 'safe-name.txt'){throw "Support attachment filename was not reduced to a safe basename: $($pathLikeUpload.fileName)."};Write-Output 'PASS support attachment path-like filename is reduced to a safe basename'
+    $headerInjection=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{fileName="header`r`n.txt";contentBase64=[Convert]::ToBase64String($attachmentBytes)}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $headerInjection 400 'Support attachment CR/LF filename rejected'
+    $binaryUpload=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{fileName='binary.txt';contentBase64=[Convert]::ToBase64String([byte[]](0xff,0x00))}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $binaryUpload 400 'Support attachment non-UTF8 content rejected'
+    $oversizedAttachmentBytes=[byte[]]::new(131073);[Array]::Fill[byte]($oversizedAttachmentBytes,65)
+    $oversizedAttachment=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{fileName='oversized.txt';contentBase64=[Convert]::ToBase64String($oversizedAttachmentBytes)}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $oversizedAttachment 400 'Support attachment decoded-size limit enforced'
     $attachmentPath=Join-Path $tempDirectory ('astat-support-'+$suffix+'.txt')
     $attachmentDownload=Invoke-WebRequest ($base+'support/tickets/'+$ticket.id+'/attachments/'+$attachment.id) -SkipCertificateCheck -Headers $headers -OutFile $attachmentPath -PassThru
     Assert-Status $attachmentDownload 200 'Support attachment download'
