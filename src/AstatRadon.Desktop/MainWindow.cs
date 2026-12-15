@@ -2106,9 +2106,12 @@ public sealed class MainWindow : Window
                 hitsPanel.Children.Add(new Border { Child = card, BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8) });
             }
             var accountSearchHint = vm.HasProfileAccount ? "" : " Войдите, чтобы искать по форуму, Nexus и новостям.";
+            var resultSummary = hits.Count > 60
+                ? $"Показано 60 из {hits.Count} результатов."
+                : $"Результатов: {hits.Count}.";
             state.Text = hits.Count == 0
                 ? "Совпадений не найдено." + (failures.Count == 0 ? "" : " Недоступны: " + string.Join(", ", failures) + ".") + accountSearchHint
-                : $"Результатов: {hits.Count}. Источники с ошибкой: {(failures.Count == 0 ? "нет" : string.Join(", ", failures))}." + accountSearchHint;
+                : resultSummary + $" Источники с ошибкой: {(failures.Count == 0 ? "нет" : string.Join(", ", failures))}." + accountSearchHint;
         }
         var runSearch = Button("Найти", SearchAsync);
         query.KeyDown += (_, args) =>

@@ -1389,6 +1389,8 @@ Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordina
       mainWindowSource.Contains("api.SearchMessagesAsync(term)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("api.GetNewsAsync()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("store.SearchNotesAsync(term)", StringComparison.Ordinal) &&
+      globalSearchMethodSource.Contains("hits.Take(60)", StringComparison.Ordinal) &&
+      globalSearchMethodSource.Contains("Показано 60 из {hits.Count} результатов.", StringComparison.Ordinal) &&
       mainWindowSource.Contains("button.Visibility != Visibility.Visible", StringComparison.Ordinal) &&
       mainWindowSource.Contains("hits.Add(new(\"Раздел\"", StringComparison.Ordinal) &&
       communityEndpointsSource.Contains("channel=rd.GetString(11)", StringComparison.Ordinal),

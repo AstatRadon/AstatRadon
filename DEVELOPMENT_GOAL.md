@@ -1569,3 +1569,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - Fresh read-only preflight: all 17 nonlegal public routes, both health endpoints (`ready`), the API release catalog, and the Website download manifest passed. The catalog and manifest remain exactly matched at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
 - `/terms/` and `/privacy/` still return HTTP 404. The preflight exits with those two release blockers only. No production service, files, release metadata, account, or user data changed. Do not publish unapproved legal drafts.
+
+## Global search result-count clarity · 2026-12-15
+
+- Desktop global search renders at most 60 result cards. The status now says “Показано 60 из N результатов” when more matches exist, while retaining the simple total when all results are visible. This avoids implying that a truncated result list is complete.
+- Added a Desktop Smoke regression for the visible-results limit and truncation wording. Smoke passed. The full solution build initially hit a lock from the already-running QA Desktop process; the process was left untouched, and the isolated Desktop Release build completed with 0 warnings and 0 errors.
+- Only Desktop source and its regression guard changed; the public Website/API was not modified. No user or production data changed.

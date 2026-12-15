@@ -320,3 +320,7 @@ On the isolated guest QA build on the 24-inch secondary display, `OSINT` returne
 ## Live release preflight recheck · 2026-12-15
 
 A fresh read-only preflight passed all 17 nonlegal public routes, both health endpoints (`ready`), and exact API release catalog/Website manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). `/terms/` and `/privacy/` still return HTTP 404 and are the only reported failures. No production services, files, release metadata, accounts, or user data changed. Keep unapproved legal drafts unpublished.
+
+## Global search result-count clarity · 2026-12-15
+
+Desktop global search now explicitly reports when more than the 60 displayed cards matched, so the total is not mistaken for the number of visible results. Added a Smoke guard for the truncation message and 60-card limit; local Smoke passed. The standard solution build encountered a file lock from the already-running QA Desktop process and was stopped by its retry limit without closing that process; an isolated Desktop Release build then passed with 0 warnings and 0 errors. No public Website/API source or production data changed.
