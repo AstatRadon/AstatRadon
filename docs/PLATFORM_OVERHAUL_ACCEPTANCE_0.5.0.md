@@ -255,3 +255,10 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - GitHub Quality run #824 (`49474820373`) also passed both jobs on the later documentation checkpoint `7aa8a754e1d540eac215d90a14661a8a3137b24d`, including the same Windows, Website/Control Center, and PostgreSQL integration checks.
 - GitHub Quality run #826 (`49475258559`) passed on the current checkpoint `3750aa97500500a7a4220af82791164603e752bf`. Both jobs succeeded: Windows Release/security/Smoke/legal-gate/site regressions and PostgreSQL route inventory, comprehensive API suite, direct-message, and closed-channel authorization checks.
 - The API/Website release pairing and technical CI remain verified; legal approval, TPM runtime, independent MFA key recovery, spoken Narrator confirmation, exhaustive acceptance, and final owner release acceptance remain open.
+
+## Refreshed portable Desktop candidate · current source · 2026-12-15
+
+- Built a new self-contained Windows x64 Desktop package from the current source with `scripts/Build-PortableRelease.ps1`. Archive: `artifacts/AstatRadon-0.5.0-logout-fix-20261215-win-x64.zip`, 149,593,290 bytes, SHA-256 `E543E68228E122BC7DE73ACD892538D7857653290FDC978B7FAD4B02604DE97C`.
+- The archive contains 821 entries. All 543 Desktop manifest hashes match, every archive entry opens and decompresses successfully, and no PDB symbols are included. Packaged `AstatRadon.exe --inspect` exited 0.
+- The paired Website candidate builder correctly refused before creating a candidate because the Terms page and registration version remain unapproved. No site source, deployment snapshot, production Website/API/catalog, account, or user data was changed.
+- This refresh improves release readiness but does not close the paired-release, legal, TPM, MFA-key recovery, Narrator, exhaustive acceptance, or final owner-approval gates.
