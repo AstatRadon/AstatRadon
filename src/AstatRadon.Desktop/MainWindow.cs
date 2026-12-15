@@ -1205,7 +1205,7 @@ public sealed class MainWindow : Window
                     var confirmation = note.Kind == "Evidence"
                         ? $"{LocalNoteDisplayText.Title(note.Title)}\n\nБудет удалена только запись с контрольной суммой. Зашифрованная копия останется в локальном Evidence Vault, чтобы случайно не потерять данные."
                         : LocalNoteDisplayText.Title(note.Title);
-                    var ok = await new ContentDialog { Title = "Удалить локальную запись?", Content = confirmation, PrimaryButtonText = "Удалить запись", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
+                    var ok = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Удалить локальную запись?", Content = confirmation, PrimaryButtonText = "Удалить запись", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
                     if (ok == ContentDialogResult.Primary) { await store.DeleteNoteAsync(note.Id); await Refresh(); }
                 }));
                 card.Children.Add(row); list.Children.Add(card);
@@ -1406,7 +1406,7 @@ public sealed class MainWindow : Window
             }));
             row.Children.Add(Button("Удалить", async () =>
             {
-                var answer = await new ContentDialog { Title = "Удалить локальную сущность?", Content = LocalNoteDisplayText.Title(entity.Title), PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
+                var answer = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Удалить локальную сущность?", Content = LocalNoteDisplayText.Title(entity.Title), PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
                 if (answer == ContentDialogResult.Primary) { await store.DeleteNoteAsync(entity.Id); await BuildLocalEntityManagerAsync(store); }
             }));
             card.Children.Add(row); body.Children.Add(card);
@@ -1943,6 +1943,7 @@ public sealed class MainWindow : Window
         foreach (var item in checks) panel.Children.Add(item.Check);
         var dialog = new ContentDialog
         {
+            RequestedTheme = ElementTheme.Dark,
             Title = "Виджеты обзора",
             Content = panel,
             PrimaryButtonText = "Сохранить",
@@ -2084,7 +2085,7 @@ public sealed class MainWindow : Window
         var content = new StackPanel { Spacing = 10 };
         content.Children.Add(searchHeader); content.Children.Add(state);
         content.Children.Add(new ScrollViewer { Content = hitsPanel, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        dialog = new ContentDialog { Title = "Общий поиск", Content = content, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+        dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Общий поиск", Content = content, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
         dialog.Opened += (_, _) => query.Focus(FocusState.Programmatic);
         await dialog.ShowAsync();
     }
@@ -2494,6 +2495,7 @@ public sealed class MainWindow : Window
 
             var dialog = new ContentDialog
             {
+                RequestedTheme = ElementTheme.Dark,
                 Title = profile.DisplayName ?? profile.Username,
                 Content = new ScrollViewer { Content = content, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
                 PrimaryButtonText = "Открыть полный профиль",
@@ -2587,6 +2589,7 @@ public sealed class MainWindow : Window
 
         var dialog = new ContentDialog
         {
+            RequestedTheme = ElementTheme.Dark,
             Title = "Редактирование ASTAT Identity",
             Content = new ScrollViewer { Content = fields, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620 },
             PrimaryButtonText = "Сохранить профиль",
@@ -2626,6 +2629,7 @@ public sealed class MainWindow : Window
     {
         var answer = await new ContentDialog
         {
+            RequestedTheme = ElementTheme.Dark,
             Title = banner ? "Удалить баннер профиля?" : "Удалить аватар профиля?",
             Content = "Изображение будет удалено из общего профиля сайта и приложения.",
             PrimaryButtonText = "Удалить",
@@ -2910,8 +2914,8 @@ public sealed class MainWindow : Window
             var details = $"{toolDescriptions.GetValueOrDefault(id, "Инструмент обрабатывает данные выбранным способом.")}\n\nКатегория: {categoryLabel}\nДоступность: {ToolAvailabilityDisplayText.Label(item.State)}\nОперация: {(isNetwork ? "Сетевая" : "Локальная")}\n\nПример ввода: {example}\n\nЧто означает результат: результат описывает только проверенные данные и источник; он не доказывает личность, причинность или безопасность цели.\n\nОграничения: {permissionText}\n{apiRequirement}\n{dataText}";
             var dialog = new ContentDialog
             {
-                Title = "Справка · " + item.Label,
                 RequestedTheme = ElementTheme.Dark,
+                Title = "Справка · " + item.Label,
                 Background = Brush(UiTokens.Card),
                 Content = new ScrollViewer { Content = new TextBlock { Text = details, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) }, MaxHeight = 560 },
                 CloseButtonText = "Закрыть",
@@ -3243,6 +3247,7 @@ public sealed class MainWindow : Window
             if (viewModel.SelectedImportedPackage is not { } selected) return;
             var confirmation = await new ContentDialog
             {
+                RequestedTheme = ElementTheme.Dark,
                 Title = "Удалить импортированный ZIP?",
                 Content = $"Пакет «{selected.Name}» будет удалён из локального каталога.",
                 PrimaryButtonText = "Удалить пакет",
@@ -3279,6 +3284,7 @@ public sealed class MainWindow : Window
             }
             var confirmation = await new ContentDialog
             {
+                RequestedTheme = ElementTheme.Dark,
                 Title = "Запустить непроверенный код?",
                 Content = $"Файл: {viewModel.SelectedLinuxEntryFile}\nПакет: {selectedPackage.Name}\nДистрибутив: {viewModel.SelectedLinuxDistro}\n\nСкрипт получит права пользователя этого WSL-дистрибутива. Он может обращаться к доступным файлам Windows (в том числе через /mnt/c), файлам Linux и сети. AstatRadon не изолирует процесс. Продолжайте только если лично проверили источник и содержимое пакета.",
                 PrimaryButtonText = "Всё равно запустить",
@@ -4351,7 +4357,7 @@ try {
                 var details = $"{item.CreatedAt.ToLocalTime():g} · {kind}\n{item.DeviceName} · {item.OperatingSystem} · AstatRadon {item.AppVersion}\nIP: {item.IpAddress ?? "не определён"}";
                 list.Children.Add(new Border { Background = Brush(UiTokens.Card), BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Child = new TextBlock { Text = details, Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap } });
             }
-            var dialog = new ContentDialog { Title = "История входов", Content = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "История входов", Content = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
             await dialog.ShowAsync();
             foreach (var item in items.Where(x => x.ReadAt is null))
                 await account.MarkLoginHistoryReadAsync(item.Id);
@@ -4500,30 +4506,31 @@ try {
 
     private async Task<string?> PromptPasswordAsync(string title)
     {
-        var password=new PasswordBox{PlaceholderText="Пароль аккаунта",MinWidth=360};
-        var result=await new ContentDialog{Title=title,Content=password,PrimaryButtonText="Продолжить",CloseButtonText="Отмена",DefaultButton=ContentDialogButton.Primary,XamlRoot=Content.XamlRoot}.ShowAsync();
+        var password=new PasswordBox{RequestedTheme=ElementTheme.Dark,PlaceholderText="Пароль аккаунта",MinWidth=360};
+        var result=await new ContentDialog{ RequestedTheme = ElementTheme.Dark,Title=title,Content=password,PrimaryButtonText="Продолжить",CloseButtonText="Отмена",DefaultButton=ContentDialogButton.Primary,XamlRoot=Content.XamlRoot}.ShowAsync();
         return result==ContentDialogResult.Primary&&!string.IsNullOrWhiteSpace(password.Password)?password.Password:null;
     }
 
     private async Task<(string Password,string? TotpCode)?> PromptDeviceTrustEnrollmentAsync()
     {
-        var password=new PasswordBox{PlaceholderText="Пароль аккаунта",MinWidth=360};
-        var totp=new TextBox{PlaceholderText="Код приложения или резервный код (если MFA включена)",MinWidth=360,MaxLength=64};
-        var content=new StackPanel{Spacing=8};
+        var password=new PasswordBox{RequestedTheme=ElementTheme.Dark,PlaceholderText="Пароль аккаунта",MinWidth=360};
+        var totp=new TextBox{RequestedTheme=ElementTheme.Dark,PlaceholderText="Код приложения или резервный код (если MFA включена)",MinWidth=360,MaxLength=64};
+        var content=new StackPanel{RequestedTheme=ElementTheme.Dark,Spacing=8};
         content.Children.Add(new TextBlock{Text="Повторно подтвердите пароль. Если включена MFA, укажите свежий код или одноразовый резервный код.",TextWrapping=TextWrapping.Wrap,Foreground=Brush(UiTokens.MutedText)});
         content.Children.Add(password);content.Children.Add(totp);
-        var result=await new ContentDialog{Title="Доверять этому устройству",Content=content,PrimaryButtonText="Продолжить",CloseButtonText="Отмена",DefaultButton=ContentDialogButton.Primary,XamlRoot=Content.XamlRoot}.ShowAsync();
+        var result=await new ContentDialog{ RequestedTheme = ElementTheme.Dark,Title="Доверять этому устройству",Content=content,PrimaryButtonText="Продолжить",CloseButtonText="Отмена",DefaultButton=ContentDialogButton.Primary,XamlRoot=Content.XamlRoot}.ShowAsync();
         return result==ContentDialogResult.Primary&&!string.IsNullOrWhiteSpace(password.Password)?(password.Password,string.IsNullOrWhiteSpace(totp.Text)?null:totp.Text.Trim()):null;
     }
 
     private async Task<string?> PromptTrustedDeviceSecondFactorAsync()
     {
-        var code = new TextBox { PlaceholderText = "Код приложения или одноразовый резервный код", MinWidth = 360, MaxLength = 64 };
-        var content = new StackPanel { Spacing = 8 };
+        var code = new TextBox { RequestedTheme = ElementTheme.Dark, PlaceholderText = "Код приложения или одноразовый резервный код", MinWidth = 360, MaxLength = 64 };
+        var content = new StackPanel { RequestedTheme = ElementTheme.Dark, Spacing = 8 };
         content.Children.Add(new TextBlock { Text = "Ключ устройства подтверждён. Для завершения входа введите свежий фактор аккаунта.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
         content.Children.Add(code);
         var dialog = new ContentDialog
         {
+            RequestedTheme = ElementTheme.Dark,
             Title = "Дополнительная проверка",
             Content = content,
             PrimaryButtonText = "Проверить",
@@ -4691,7 +4698,7 @@ try {
                         {
                             var history = await account.GetProfessionalStatusHistoryAsync(id);
                             var lines = history.Count == 0 ? "История пока пуста." : string.Join("\n\n", history.Select(h => $"{h.GetProperty("createdAt").ToString()} · {h.GetProperty("actor").GetString()}\n{h.GetProperty("oldStatus").GetString()} → {h.GetProperty("newStatus").GetString()}\n{h.GetProperty("reason").GetString()}"));
-                            await new ContentDialog { XamlRoot = Content.XamlRoot, Title = $"История статуса · {name}", Content = new ScrollViewer { Content = new TextBlock { Text = lines, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, MaxHeight = 520 }, CloseButtonText = "Закрыть" }.ShowAsync();
+                            await new ContentDialog { RequestedTheme = ElementTheme.Dark, XamlRoot = Content.XamlRoot, Title = $"История статуса · {name}", Content = new ScrollViewer { Content = new TextBlock { Text = lines, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, MaxHeight = 520 }, CloseButtonText = "Закрыть" }.ShowAsync();
                         }
                         catch (Exception ex) { status.Text = "Не удалось загрузить историю: " + Safe(ex.Message); }
                     }));
@@ -4785,7 +4792,7 @@ try {
                             var history = await account.GetRoleHistoryAsync(key);
                             var text = history.Count == 0 ? "История пока пуста." : string.Join("\n\n", history.Select(item =>
                                 $"{item.GetProperty("action").GetString()} · {item.GetProperty("createdAt").ToString()} · {item.GetProperty("actor").GetString()}\n{(item.GetProperty("snapshot").ValueKind == JsonValueKind.Null ? "" : item.GetProperty("snapshot").ToString())}"));
-                            await new ContentDialog { Title = $"История роли · {title}", Content = new ScrollViewer { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, MaxHeight = 560 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
+                            await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = $"История роли · {title}", Content = new ScrollViewer { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, MaxHeight = 560 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot }.ShowAsync();
                         }
                         catch (Exception ex) { status.Text = "История роли: " + Explain(ex); }
                     }));
@@ -4802,7 +4809,7 @@ try {
                         }));
                         actions.Children.Add(Button("Удалить", async () =>
                         {
-                            var answer = await new ContentDialog { Title = "Удалить пользовательскую роль?", Content = $"{title} ({key}). Назначенную роль удалить нельзя.", PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
+                            var answer = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Удалить пользовательскую роль?", Content = $"{title} ({key}). Назначенную роль удалить нельзя.", PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
                             if (answer != ContentDialogResult.Primary) return;
                             try { await account.DeleteRoleAsync(key); status.Text = "Роль удалена; история изменений сохранена."; await LoadCatalog(); }
                             catch (Exception ex) { status.Text = "Удаление роли: " + Explain(ex); }
@@ -5159,7 +5166,7 @@ try {
             var subject = new TextBox { Header = "Тема", PlaceholderText = "Кратко опишите вопрос" };
             var message = new TextBox { Header = "Сообщение", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110, PlaceholderText = "Не отправляйте пароли, коды входа или секретные ключи." };
             var panel = new StackPanel { Spacing = 12 }; panel.Children.Add(picker); panel.Children.Add(priorityPicker); panel.Children.Add(subject); panel.Children.Add(message);
-            var dialog = new ContentDialog { Title = "Новое обращение", Content = panel, PrimaryButtonText = "Отправить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
+            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Новое обращение", Content = panel, PrimaryButtonText = "Отправить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot };
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
             try
             {
@@ -5258,7 +5265,7 @@ try {
                 if(assignees.SelectedItem is null)assignees.SelectedIndex=0;panel.Children.Add(new TextBlock{Text="Ответственный сотрудник",Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(assignees);
                 panel.Children.Add(Button("Сохранить статус, приоритет и назначение", async () => { var choice=assignees.SelectedItem as ComboBoxItem;var mode=choice?.Tag as string;var assigned=choice?.Tag is Guid chosen?chosen:(Guid?)null;var statusValue=(states.SelectedItem as ComboBoxItem)?.Tag as string??ticket.Status;var priorityValue=(priorities.SelectedItem as ComboBoxItem)?.Tag as string??ticket.Priority;await api.UpdateTicketAsync(ticket.Id,statusValue,priorityValue,assigned,string.Equals(mode,"clear",StringComparison.Ordinal)); page="Support";RenderPage(); }));
             }
-            var dialog = new ContentDialog { Title = "Обращение в поддержку", Content = new ScrollViewer { Content = panel, MaxHeight = 620 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+            var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Обращение в поддержку", Content = new ScrollViewer { Content = panel, MaxHeight = 620 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
             await dialog.ShowAsync();
         }
         catch (Exception ex) { status.Text = "Обращение: " + Explain(ex); }
@@ -5563,8 +5570,8 @@ try {
     private static string[] Split(string? s) => (s ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Take(30).ToArray();
     private static async Task<string?> Prompt(string title, string? initial = null)
     {
-        var box = new TextBox { Text = initial ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 42 };
-        var dialog = new ContentDialog { Title = title, Content = box, PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена", XamlRoot = App.Services.GetRequiredService<MainWindow>().Content.XamlRoot };
+        var box = new TextBox { RequestedTheme = ElementTheme.Dark, Text = initial ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 42 };
+        var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = title, Content = box, PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена", XamlRoot = App.Services.GetRequiredService<MainWindow>().Content.XamlRoot };
         return await dialog.ShowAsync() == ContentDialogResult.Primary ? box.Text : null;
     }
 }

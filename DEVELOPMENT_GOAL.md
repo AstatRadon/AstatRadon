@@ -1471,3 +1471,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 - Measured the current-source 0.5.0 Arsenal QA process at seven five-second intervals (30 seconds total) without interacting with the app. Working set stayed at 156.3 MiB; private memory ranged from 88.1 to 88.2 MiB; cumulative CPU changed by 0 seconds.
 - Recorded as a separate sample from the earlier process/build; no direct before/after regression claim is made. Startup latency, active tool workloads, long lists, repeated sessions, and network profiles remain open. No account or stored data was changed.
+
+## Desktop dialog theme consistency · 2026-12-15
+
+- Set every Desktop `ContentDialog` to the platform's dark theme and applied the same theme to transient text-entry controls in prompts and device-trust flows. This fixes the light native dialog/input appearance inside the dark application.
+- Added a Smoke guard requiring every `ContentDialog` initializer to specify `ElementTheme.Dark`, including a focused assertion for the generic prompt input.
+- Release Desktop build succeeded with 0 warnings and 0 errors; the full local Desktop Smoke suite passed. GitHub Quality run #728 (`49436042981`) passed both Windows release/regression and PostgreSQL community authorization jobs for source checkpoint `c07e954f335f54ed8e9ba5ee6e8f204a7f39de52`.
+- No account data, Website/API assets, or production services were changed. Full visual modal retest and broader DPI/accessibility/release acceptance remain open; the paired public release stays gated.

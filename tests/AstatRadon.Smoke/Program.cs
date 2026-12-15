@@ -1349,6 +1349,12 @@ Check(investigationArchiveSource.Contains("EvidenceVaultStore.VerifyEncryptedCop
       mainWindowSource.Contains(".arvbackup", StringComparison.Ordinal) &&
       mainWindowSource.Contains("InvestigationArchiveStore.ImportAsync", StringComparison.Ordinal),
     "Investigation archive validates encrypted evidence, bounds ZIP contents, rejects path links, and is wired to Desktop backup settings");
+var contentDialogCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+ContentDialog\s*\{").Count;
+var darkContentDialogCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+ContentDialog\s*\{\s*RequestedTheme\s*=\s*ElementTheme\.Dark").Count;
+Check(contentDialogCount > 0 && darkContentDialogCount == contentDialogCount,
+    "Every Desktop ContentDialog explicitly follows the dark platform theme");
 Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparison.Ordinal) &&
       mainWindowSource.Contains("categoryCards", StringComparison.Ordinal) &&
       mainWindowSource.Contains("new ResponsiveWrapPanel", StringComparison.Ordinal) &&
@@ -1363,6 +1369,7 @@ Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparis
       mainWindowSource.Contains("i · Справка", StringComparison.Ordinal) &&
       mainWindowSource.Contains("ShowToolHelpAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("RequestedTheme = ElementTheme.Dark", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var box = new TextBox { RequestedTheme = ElementTheme.Dark", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Background = Brush(UiTokens.Card)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Выполняется… Максимальное время", StringComparison.Ordinal) &&
       mainWindowSource.Contains("● Выполняется…", StringComparison.Ordinal) &&
