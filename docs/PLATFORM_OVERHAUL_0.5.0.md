@@ -3218,4 +3218,5 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - Built a fresh self-contained Windows x64 Desktop package from source commit `af6b7aba91d54dd592c2bbf61df076c2a4d0729d`: `artifacts/AstatRadon-0.5.0-current-af6b7ab-20261215-win-x64.zip` (149,594,424 bytes; SHA-256 `634BD9A89B99A734E6750CB5742596A5C9AED5DE5C5A134ECE580D6873766F0F`).
 - Verified all 543 Desktop manifest file hashes against the archive with no mismatches; the archive contains no PDB files. The packaged launcher `--inspect` exited 0 without starting an account session.
 - The Website regressions for dynamic HTML sinks and Evidence Vault encryption/decryption, incorrect passphrase, filename privacy, local-only processing, and cleanup both passed.
+- GitHub Quality run #875 (`49497044587`) passed Windows release/regression checks and PostgreSQL community authorization integration for the recorded checkpoint.
 - This is a local Desktop candidate only. No current-source paired Website release or production publication is claimed; Terms/Privacy approval and final acceptance remain open. No production service, release catalog, account, or user data changed.
