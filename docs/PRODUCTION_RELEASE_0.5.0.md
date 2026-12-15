@@ -1,3 +1,9 @@
+## Current-source forum Desktop candidate and live release preflight · 2026-12-15
+
+- Built a fresh portable Windows x64 Desktop package from source commit `37cc6c6b9ebf4f93090fa5ac0dfef0a77c0f7fdf`: `artifacts/AstatRadon-0.5.0-forum-interactions-20261215-win-x64.zip` (149,595,686 bytes; SHA-256 `5CAA30F3A3060C1556DB24BE1917B76C17AFEBB885E7DEC35C38A81C5B0DE5F5`). All 543 Desktop manifest hashes match, and there are no PDB files. It was not opened interactively while screen use is paused.
+- PR Quality run `49515496449` passed Windows Release/security/Smoke/Website regressions and PostgreSQL community authorization integration for the exact source commit.
+- Fresh read-only public preflight returned HTTP 200 for all 13 nonlegal pages, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; health was `ready`, and API/Website Beta manifest parity held at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. `/terms/` and `/privacy/` both returned HTTP 404. The website candidate gate was not bypassed; no production files, services, data, or release metadata changed.
+
 ## Current-source Desktop candidate · 2026-12-14
 
 - Built the self-contained Windows x64 Desktop package from current source commit `eef4cae3f1c6853a65a39b975a743a140293bd4d`: `artifacts/AstatRadon-0.5.0-overhaul-refresh-20261214-r1-win-x64.zip` (149,588,889 bytes; SHA-256 `D2720EFC3A63B4477A19506D63B13A829B5C87F2B73B0E46803732F2EF7F54E1`).
