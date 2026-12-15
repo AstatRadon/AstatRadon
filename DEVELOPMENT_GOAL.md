@@ -1459,3 +1459,10 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - The full local `AstatRadon.Smoke` suite passed after the source and regression assertion changes. Current-source guest-mode UI verification on the secondary QA display confirmed DNS resolution for `example.com` and the visible “Готово · системный DNS” status.
 - The public Website/API package was not changed because this Desktop-only update is not a matched release, and the legal-route release gate remains open. The source and verified candidate are in the draft PR; CI for the latest source is pending. Keep production unchanged until release gates close.
 - Built and checked `artifacts/AstatRadon-0.5.0-arsenal-status-20261215-win-x64.zip` from this source: 149,589,343 bytes, SHA-256 `1F11753325B1E47317CC7C777B93712E58C1C5D598770CA4F7200166ED2ABC11`; 818 file entries verified against the package folder, no mismatches, and no PDBs. Candidate remains unpublished pending the matched-site/legal gates.
+
+
+## HTTPS/TLS QA and CI · 2026-12-15
+
+- Current-source packaged Desktop HTTPS/TLS check against statradon.online returned HTTP 200, trusted Let's Encrypt certificate through 2027-02-26, one DNS address, and all six checked security headers; response body was not read. Completed in the current-source QA app on the secondary display.
+- GitHub Quality run #712 (49430438245) passed Windows release build/regression and PostgreSQL community authorization integration on 2e95b703a7add2ed4b8a350491fe3238142fd8ed.
+- This does not close the open legal, hardware, broad role/viewport, and final release-acceptance gates; production files/services were not changed.

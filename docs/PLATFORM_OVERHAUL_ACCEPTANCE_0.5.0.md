@@ -88,3 +88,9 @@ Added a Desktop Smoke regression check that pins the DNS completion label to the
 - The complete local `AstatRadon.Smoke` suite passed after the change. The fresh current-source package was also visually and functionally checked on the secondary QA display: `example.com` returned two IPv4 addresses and the status bar identified the system DNS resolver.
 - This is a Desktop-only change. The public Website/API catalogs remain on the previously matched release pending approved Terms and Privacy pages.
 - Current-source portable candidate: `artifacts/AstatRadon-0.5.0-arsenal-status-20261215-win-x64.zip`, 149,589,343 bytes, SHA-256 `1F11753325B1E47317CC7C777B93712E58C1C5D598770CA4F7200166ED2ABC11`. All 818 file entries match the extracted package by SHA-256; 0 mismatches and 0 PDB entries. Candidate remains unpublished.
+
+## HTTPS/TLS source check · current source · 2026-12-15
+
+- Ran the current-source packaged Desktop on the approved secondary QA display and used its public HTTPS/TLS source check against the owned `astatradon.online` host. It returned HTTP 200; one DNS address (`94.237.60.209`) was checked, the certificate chain was trusted (`CN=astatradon.online`, Let's Encrypt), and expiry is 2027-02-26. HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, and Permissions-Policy were all present. The tool confirms it did not read the response body.
+- GitHub Quality run #712 (`49430438245`) passed both Windows release build/regression checks and PostgreSQL community authorization integration on commit `2e95b703a7add2ed4b8a350491fe3238142fd8ed`.
+- This check confirms a successful public HTTPS response at the time of the request; it does not close broader acceptance, legal approval, or paired-release gates. No production service, release metadata, site content, API data, or user account was changed.
