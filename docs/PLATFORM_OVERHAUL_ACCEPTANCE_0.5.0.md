@@ -324,3 +324,7 @@ A fresh read-only preflight passed all 17 nonlegal public routes, both health en
 ## Global search result-count clarity · 2026-12-15
 
 Desktop global search now explicitly reports when more than the 60 displayed cards matched, so the total is not mistaken for the number of visible results. Added a Smoke guard for the truncation message and 60-card limit; local Smoke passed. The standard solution build encountered a file lock from the already-running QA Desktop process and was stopped by its retry limit without closing that process; an isolated Desktop Release build then passed with 0 warnings and 0 errors. No public Website/API source or production data changed.
+
+## Global search opens the selected course · 2026-12-15
+
+Academy results now pass the matched course ID to Academy and open the matching lesson view directly, with the same index fallback used for ID-less catalog entries. Added a Smoke regression guard for the ID handoff and direct course open. Isolated Smoke and Desktop Release build passed (0 warnings, 0 errors). GUI confirmation is pending: the attempted fresh launch used the normal profile, was closed without interaction, and no credentials or user data were touched. Desktop/Smoke source only; no Website/API or production state changed.

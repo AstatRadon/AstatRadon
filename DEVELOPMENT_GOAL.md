@@ -1575,3 +1575,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Desktop global search renders at most 60 result cards. The status now says “Показано 60 из N результатов” when more matches exist, while retaining the simple total when all results are visible. This avoids implying that a truncated result list is complete.
 - Added a Desktop Smoke regression for the visible-results limit and truncation wording. Smoke passed. The full solution build initially hit a lock from the already-running QA Desktop process; the process was left untouched, and the isolated Desktop Release build completed with 0 warnings and 0 errors.
 - Only Desktop source and its regression guard changed; the public Website/API was not modified. No user or production data changed.
+
+## Global search opens the selected course · 2026-12-15
+
+- Academy results now retain the matching course ID and open that course's lesson view directly instead of only opening the Academy list. When a catalog item has no ID, search uses the same index fallback as Academy rendering.
+- Added a Desktop Smoke regression guard for passing the result ID into Academy and opening the matching course. Isolated Smoke and Desktop Release build passed (0 warnings, 0 errors). A fresh GUI launch accidentally used the normal profile; it was closed without entering credentials or changing data, so runtime visual confirmation is still pending.
+- This change touches Desktop and Smoke only; no Website/API source or production data changed. The full goal and release gates remain open.

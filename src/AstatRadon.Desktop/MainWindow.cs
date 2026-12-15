@@ -197,6 +197,7 @@ public sealed class MainWindow : Window
     private string? pendingForumSearch;
     private string? pendingDispatchSearch;
     private string? pendingInvestigationSearch;
+    private string? pendingAcademyCourseId;
     private string? pendingAdminSearch;
 
     public MainWindow(ShellViewModel vm, AccountClient account, DeviceTrustVault deviceTrustVault, CommunityApiClient api)
@@ -2074,12 +2075,16 @@ public sealed class MainWindow : Window
                 if (File.Exists(coursePath))
                 {
                     using var courseDoc = JsonDocument.Parse(await File.ReadAllTextAsync(coursePath));
+                    var courseIndex = 0;
                     foreach (var course in courseDoc.RootElement.EnumerateArray())
                     {
                         var title = course.TryGetProperty("title", out var titleNode) ? titleNode.GetString() ?? "Курс" : "Курс";
                         var summary = course.TryGetProperty("summary", out var summaryNode) ? summaryNode.GetString() ?? "" : "";
+                        var courseId = course.TryGetProperty("id", out var courseIdNode) ? courseIdNode.GetString() : null;
+                        courseId ??= courseIndex.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        courseIndex++;
                         if ((title + " " + summary).Contains(term, StringComparison.OrdinalIgnoreCase))
-                            hits.Add(new("Академия", title, summary, async () => { page = "Academy"; dialog.Hide(); RenderPage(); await Task.CompletedTask; }));
+                            hits.Add(new("Академия", title, summary, async () => { pendingAcademyCourseId = courseId; page = "Academy"; dialog.Hide(); RenderPage(); await Task.CompletedTask; }));
                     }
                 }
                 else failures.Add("каталог Академии");
@@ -5164,8 +5169,14 @@ try {
                 var title = AcademyDisplayText.CourseTitle(course.GetProperty("title").GetString() ?? "Курс");
                 var level = course.GetProperty("level").GetString() ?? "INTRO";
                 var summary = course.GetProperty("summary").GetString() ?? "";
+                var courseId = course.GetProperty("id").GetString() ?? item.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (string.Equals(pendingAcademyCourseId, courseId, StringComparison.Ordinal))
+                {
+                    pendingAcademyCourseId = null;
+                    await OpenAcademyCourseAsync(course, courseId, completed, serverCompleted, local);
+                    return;
+                }
                 var card = new StackPanel { Background = Brush(UiTokens.Surface), Padding = new Thickness(15), Spacing = 7, Margin = new Thickness(0, 4, 0, 6) };
-                var courseId = course.GetProperty("id").GetString() ?? item.Index.ToString();
                 card.Children.Add(new TextBlock { Text = $"{(completed.Contains(courseId) ? "ЗАВЕРШЕНО  ·  " : "")}{AcademyDisplayText.CourseLevel(level)}", Foreground = Brush(UiTokens.AccentBright) });
                 card.Children.Add(new TextBlock { Text = title, FontSize = 18, Foreground = Brush(UiTokens.TextPrimary) });
                 card.Children.Add(new TextBlock { Text = summary, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.SummaryText) });

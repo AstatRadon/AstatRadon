@@ -1391,6 +1391,9 @@ Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordina
       mainWindowSource.Contains("store.SearchNotesAsync(term)", StringComparison.Ordinal) &&
       globalSearchMethodSource.Contains("hits.Take(60)", StringComparison.Ordinal) &&
       globalSearchMethodSource.Contains("Показано 60 из {hits.Count} результатов.", StringComparison.Ordinal) &&
+      globalSearchMethodSource.Contains("pendingAcademyCourseId = courseId", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("string.Equals(pendingAcademyCourseId, courseId, StringComparison.Ordinal)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await OpenAcademyCourseAsync(course, courseId, completed, serverCompleted, local)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("button.Visibility != Visibility.Visible", StringComparison.Ordinal) &&
       mainWindowSource.Contains("hits.Add(new(\"Раздел\"", StringComparison.Ordinal) &&
       communityEndpointsSource.Contains("channel=rd.GetString(11)", StringComparison.Ordinal),
