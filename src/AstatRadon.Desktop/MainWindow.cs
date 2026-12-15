@@ -591,7 +591,7 @@ public sealed class MainWindow : Window
         var localStore = App.Services.GetRequiredService<AstatRadon.Infrastructure.Persistence.LocalStore>();
         var selectedChannel = await localStore.GetSettingAsync("updates:channel") ?? "Stable";
         if (selectedChannel is not ("Stable" or "Beta" or "Alpha")) selectedChannel = "Stable";
-        Card("ASTAT Releases", $"Текущая версия настольного приложения: {currentVersion}. Канал: {LocalizeReleaseChannel(selectedChannel)}. Загрузка проверяет размер и SHA-256 по HTTPS-манифесту. Цифровая подпись пакета пока недоступна, поэтому автоматическая установка отключена.");
+        Card("ASTAT Releases", $"Текущая версия настольного приложения: {currentVersion}. Для проверки обновлений выбран канал: {LocalizeReleaseChannel(selectedChannel)}. Загрузка проверяет размер и SHA-256 по HTTPS-манифесту. Цифровая подпись пакета пока недоступна, поэтому автоматическая установка отключена.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
         {

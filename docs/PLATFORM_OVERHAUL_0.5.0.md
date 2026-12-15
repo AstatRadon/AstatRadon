@@ -3167,3 +3167,8 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - The live API catalog and Website manifest agree on the currently published Beta 0.5.0 archive: 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`, published 2026-12-05. This is the existing public package, not the separately prepared current-source candidate.
 - The Website and API health responses also include HSTS (`max-age=31536000`), CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and a Permissions-Policy disabling camera, microphone, and geolocation.
 - `/terms/` and `/privacy/` both return HTTP 404. No production service, file, database, or release metadata was changed; the approved legal copy and final paired-release gates remain open.
+
+## Desktop release-channel clarity · 2026-12-15
+
+- On the isolated guest Desktop package, the Updates page correctly matched the public API catalog and Website manifest to Beta 0.5.0, then blocked downloading because the saved update-check channel is Stable. It also correctly reported that the selected Stable channel has no published versions. No package was downloaded and no setting was changed.
+- The first card's “Канал” label could be read as describing the installed package rather than the selected update-check channel. Changed it to “Для проверки обновлений выбран канал”. Current-source Desktop Smoke passed after the text and regression assertion were updated. No public Website/API, package, account, or user data changed.
