@@ -103,7 +103,7 @@ internal static class CommunityEndpoints
             var correct = await GetAcademyAnswerAsync(db, request.CourseId, ct);
             return correct is null ? Results.NotFound() : Results.Ok(new { correct = request.AnswerIndex == correct.Value });
         });
-        app.MapGet("/forum/topics", async (HttpContext ctx,string? q,string? category,int? limit,CancellationToken ct) =>
+        app.MapGet("/forum/topics", async (HttpContext ctx,string? q,string? category,int? limit,bool? bookmarked,CancellationToken ct) =>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(category is not null&&!ForumCategories.Concat(LegacyForumCategories).Contains(category,StringComparer.Ordinal))return Results.BadRequest();
@@ -114,13 +114,19 @@ internal static class CommunityEndpoints
                 EXISTS(SELECT 1 FROM astatradon.forum_subscriptions fs WHERE fs.topic=t.id AND fs.account=$1),t.author=$1,t.tags,
                 (SELECT count(*)::int FROM astatradon.forum_votes v WHERE v.topic=t.id AND v.helpful),
                 (SELECT count(*)::int FROM astatradon.forum_votes v WHERE v.topic=t.id AND NOT v.helpful),
-                (SELECT v.helpful FROM astatradon.forum_votes v WHERE v.topic=t.id AND v.account=$1 LIMIT 1)
+                (SELECT v.helpful FROM astatradon.forum_votes v WHERE v.topic=t.id AND v.account=$1 LIMIT 1),
+                (SELECT count(*)::int FROM astatradon.forum_topic_views v WHERE v.topic=t.id),
+                EXISTS(SELECT 1 FROM astatradon.forum_bookmarks b WHERE b.topic=t.id AND b.account=$1),
+                COALESCE((SELECT json_agg(json_build_object('emoji',r.emoji,'count',r.reaction_count,'reacted',r.reacted))::text
+                          FROM (SELECT emoji,count(*) AS reaction_count,bool_or(account=$1) AS reacted
+                                FROM astatradon.forum_topic_reactions WHERE topic=t.id GROUP BY emoji) r),'[]')
                 FROM astatradon.forum_topics t JOIN astatradon.accounts a ON a.id=t.author
                 WHERE t.deleted_at IS NULL AND ($2::text IS NULL OR t.category=$2) AND ($3::text IS NULL OR t.title ILIKE '%'||$3||'%' OR t.body ILIKE '%'||$3||'%')
-                ORDER BY t.pinned DESC,t.updated_at DESC LIMIT $4
+                  AND ($4::boolean IS NULL OR EXISTS(SELECT 1 FROM astatradon.forum_bookmarks b WHERE b.topic=t.id AND b.account=$1)=$4)
+                ORDER BY t.pinned DESC,t.updated_at DESC LIMIT $5
                 """);
-            cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue((object?)category??DBNull.Value);cmd.Parameters.AddWithValue((object?)query??DBNull.Value);cmd.Parameters.AddWithValue(take);
-            await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),category=rd.GetString(1),title=rd.GetString(2),body=rd.GetString(3),pinned=rd.GetBoolean(4),locked=rd.GetBoolean(5),createdAt=rd.GetDateTime(6),updatedAt=rd.GetDateTime(7),author=rd.GetString(8),astatId=rd.GetInt64(9),role=rd.GetString(10),replies=rd.GetInt64(11),subscribed=rd.GetBoolean(12),own=rd.GetBoolean(13),tags=rd.GetFieldValue<string[]>(14),helpful=rd.GetInt32(15),notHelpful=rd.GetInt32(16),myVote=rd.IsDBNull(17)?(bool?)null:rd.GetBoolean(17)});return Results.Ok(rows);
+            cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue((object?)category??DBNull.Value);cmd.Parameters.AddWithValue((object?)query??DBNull.Value);cmd.Parameters.AddWithValue((object?)bookmarked??DBNull.Value);cmd.Parameters.AddWithValue(take);
+            await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),category=rd.GetString(1),title=rd.GetString(2),body=rd.GetString(3),pinned=rd.GetBoolean(4),locked=rd.GetBoolean(5),createdAt=rd.GetDateTime(6),updatedAt=rd.GetDateTime(7),author=rd.GetString(8),astatId=rd.GetInt64(9),role=rd.GetString(10),replies=rd.GetInt64(11),subscribed=rd.GetBoolean(12),own=rd.GetBoolean(13),tags=rd.GetFieldValue<string[]>(14),helpful=rd.GetInt32(15),notHelpful=rd.GetInt32(16),myVote=rd.IsDBNull(17)?(bool?)null:rd.GetBoolean(17),views=rd.GetInt32(18),bookmarked=rd.GetBoolean(19),reactions=JsonSerializer.Deserialize<JsonElement>(rd.GetString(20))});return Results.Ok(rows);
         });
         app.MapPost("/forum/topics",async(HttpContext ctx,ForumTopicRequest request,CancellationToken ct)=>
         {
@@ -202,6 +208,29 @@ internal static class CommunityEndpoints
         app.MapPut("/forum/topics/{id:long}/subscription",async(HttpContext ctx,long id,ForumSubscriptionRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();await using var cmd=db.CreateCommand(request.Subscribed?"INSERT INTO astatradon.forum_subscriptions(account,topic) SELECT $1,id FROM astatradon.forum_topics WHERE id=$2 AND deleted_at IS NULL ON CONFLICT DO NOTHING":"DELETE FROM astatradon.forum_subscriptions WHERE account=$1 AND topic=$2");cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(id);var count=await cmd.ExecuteNonQueryAsync(ct);return count==0&&!request.Subscribed?Results.NotFound():Results.NoContent();
+        });
+        app.MapPut("/forum/topics/{id:long}/bookmark",async(HttpContext ctx,long id,ForumBookmarkRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            await using(var exists=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.forum_topics WHERE id=$1 AND deleted_at IS NULL)",connection,tx)){exists.Parameters.AddWithValue(id);if(!Convert.ToBoolean(await exists.ExecuteScalarAsync(ct))){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            await using(var cmd=new NpgsqlCommand(request.Bookmarked?"INSERT INTO astatradon.forum_bookmarks(account,topic) VALUES($1,$2) ON CONFLICT DO NOTHING":"DELETE FROM astatradon.forum_bookmarks WHERE account=$1 AND topic=$2",connection,tx)){cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(id);await cmd.ExecuteNonQueryAsync(ct);}await tx.CommitAsync(ct);return Results.NoContent();
+        });
+        app.MapPost("/forum/topics/{id:long}/views",async(HttpContext ctx,long id,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            await using(var record=new NpgsqlCommand("INSERT INTO astatradon.forum_topic_views(topic,account) SELECT id,$2 FROM astatradon.forum_topics WHERE id=$1 AND deleted_at IS NULL ON CONFLICT DO NOTHING",connection,tx)){record.Parameters.AddWithValue(id);record.Parameters.AddWithValue(actor.Value.Id);await record.ExecuteNonQueryAsync(ct);}
+            await using(var exists=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.forum_topics WHERE id=$1 AND deleted_at IS NULL)",connection,tx)){exists.Parameters.AddWithValue(id);if(!Convert.ToBoolean(await exists.ExecuteScalarAsync(ct))){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            await using var count=new NpgsqlCommand("SELECT count(*)::int FROM astatradon.forum_topic_views WHERE topic=$1",connection,tx);count.Parameters.AddWithValue(id);var views=(int)(await count.ExecuteScalarAsync(ct)??0);await tx.CommitAsync(ct);return Results.Ok(new{views});
+        });
+        app.MapPost("/forum/topics/{id:long}/reactions",async(HttpContext ctx,long id,ForumReactionRequest request,CancellationToken ct)=>
+        {
+            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!AllowedMessageReactions.Contains(request.Emoji,StringComparer.Ordinal))return Results.BadRequest();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);int removed;
+            await using(var delete=new NpgsqlCommand("DELETE FROM astatradon.forum_topic_reactions WHERE topic=$1 AND account=$2 AND emoji=$3",connection,tx)){delete.Parameters.AddWithValue(id);delete.Parameters.AddWithValue(actor.Value.Id);delete.Parameters.AddWithValue(request.Emoji);removed=await delete.ExecuteNonQueryAsync(ct);}
+            if(removed==0){await using var insert=new NpgsqlCommand("INSERT INTO astatradon.forum_topic_reactions(topic,account,emoji) SELECT id,$2,$3 FROM astatradon.forum_topics WHERE id=$1 AND deleted_at IS NULL ON CONFLICT DO NOTHING",connection,tx);insert.Parameters.AddWithValue(id);insert.Parameters.AddWithValue(actor.Value.Id);insert.Parameters.AddWithValue(request.Emoji);if(await insert.ExecuteNonQueryAsync(ct)==0){await tx.RollbackAsync(ct);return Results.NotFound();}}
+            await tx.CommitAsync(ct);return Results.NoContent();
         });
         app.MapPost("/forum/topics/{id:long}/reports",async(HttpContext ctx,long id,ForumReportRequest request,CancellationToken ct)=>
         {
@@ -1409,6 +1438,8 @@ internal sealed record ForumTopicRequest(string Category,string? Title,string? B
 internal sealed record ForumVoteRequest(bool? Helpful);
 internal sealed record ForumPostRequest(string? Body);
 internal sealed record ForumSubscriptionRequest(bool Subscribed);
+internal sealed record ForumBookmarkRequest(bool Bookmarked);
+internal sealed record ForumReactionRequest(string Emoji);
 internal sealed record ForumReportRequest(string? Reason);
 internal sealed record ForumModerationRequest(bool Pinned,bool Locked,bool Deleted,string? Reason);
 internal sealed record ForumResolveRequest(string? Reason);

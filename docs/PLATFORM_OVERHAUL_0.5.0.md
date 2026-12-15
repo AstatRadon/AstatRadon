@@ -3220,3 +3220,7 @@ The static Website update changed only Academy HTML and the two Academy JavaScri
 - The Website regressions for dynamic HTML sinks and Evidence Vault encryption/decryption, incorrect passphrase, filename privacy, local-only processing, and cleanup both passed.
 - GitHub Quality run #875 (`49497044587`) passed Windows release/regression checks and PostgreSQL community authorization integration for the recorded checkpoint.
 - This is a local Desktop candidate only. No current-source paired Website release or production publication is claimed; Terms/Privacy approval and final acceptance remain open. No production service, release catalog, account, or user data changed.
+
+### Forum interactions · 2026-12-15
+
+Added account-scoped forum bookmarks, distinct-account topic views, and per-account emoji reactions to PostgreSQL and the authenticated API, with controls in Website and Desktop. Repeated views do not inflate totals, bookmark searches are private, and only the fixed reaction set is accepted. Release solution build, Desktop Smoke, all Website/Control Center regressions, and the 84 Community route inventory pass locally. The PostgreSQL interaction scenarios are covered in `scripts/Test-CommunityApi.ps1`; they await GitHub CI because this checkout has no isolated PostgreSQL service. No production service or account was changed.

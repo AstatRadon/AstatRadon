@@ -18,7 +18,7 @@ for (const [label, pattern] of [
 if (script.includes('innerHTML')) throw new Error('Forum profile preview must not inject server content as HTML.');
 if (!script.includes('item.textContent=`⬡ ${window.astatText?.(badge.title)??badge.title} · ${window.astatText?.(badge.rarity)??badge.rarity}`'))
   throw new Error('Forum profile preview must localize achievement titles and rarity labels.');
-if (!html.includes('forum.js?v=20261214-profile-preview-localization-r1'))
+if (!html.includes('forum.js?v=20261215-forum-interactions-r1'))
   throw new Error('Forum preview localization must use a cache-busted script URL.');
 for (const selector of ['.profilePreview::backdrop', '.profilePreviewHead', '.profilePreviewAvatar', '.profilePreviewFull']) {
   if (!styles.includes(selector)) throw new Error(`Missing profile preview styling: ${selector}`);

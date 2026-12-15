@@ -497,6 +497,9 @@ $probe$;
         @{method='Post';route='forum/topics';body='{"category":"General","title":"Authorization probe","body":"Authorization probe"}'},
         @{method='Put';route='forum/topics/1';body='{"category":"General","title":"Authorization probe","body":"Authorization probe"}'},
         @{method='Put';route='forum/topics/1/vote';body='{"helpful":true}'},
+        @{method='Put';route='forum/topics/1/bookmark';body='{"bookmarked":true}'},
+        @{method='Post';route='forum/topics/1/views';body='{}'},
+        @{method='Post';route='forum/topics/1/reactions';body='{"emoji":"👍"}'},
         @{method='Get';route='forum/topics/1/posts'},
         @{method='Post';route='forum/topics/1/posts';body='{"body":"Authorization probe"}'},
         @{method='Put';route='forum/topics/1/posts/1';body='{"body":"Authorization probe"}'},
@@ -1292,6 +1295,26 @@ $probe$;
     if(!(@($forumList)|Where-Object {$_.id -eq $forumTopic.id -and $_.own})){throw 'Forum topic missing from own filtered list.'};Write-Output 'PASS forum topic search and list'
     $forumOther=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString($suffix)) -SkipCertificateCheck -Headers $otherHeaders
     if(!(@($forumOther)|Where-Object {$_.id -eq $forumTopic.id -and $_.author -eq $username})){throw 'Shared forum topic was not visible to other members.'};Write-Output 'PASS shared forum topic visibility'
+    $firstView=Invoke-RestMethod ($base+'forum/topics/'+$forumTopic.id+'/views') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body '{}'
+    $repeatView=Invoke-RestMethod ($base+'forum/topics/'+$forumTopic.id+'/views') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body '{}'
+    if($firstView.views -ne 1 -or $repeatView.views -ne 1){throw 'Forum topic view count must be unique per account.'}
+    $secondView=Invoke-RestMethod ($base+'forum/topics/'+$forumTopic.id+'/views') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{}'
+    if($secondView.views -ne 2){throw 'Forum topic view count did not include a second account.'};Write-Output 'PASS forum topic views count distinct accounts only'
+    $bookmark=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/bookmark') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{bookmarked=$true}|ConvertTo-Json)
+    Assert-Status $bookmark 204 'Forum topic bookmark'
+    $savedTopics=Invoke-RestMethod ($base+'forum/topics?bookmarked=true') -SkipCertificateCheck -Headers $headers
+    if(!(@($savedTopics)|Where-Object {$_.id -eq $forumTopic.id -and $_.bookmarked -and $_.views -eq 2})){throw 'Forum bookmark filter or view total was not returned.'}
+    $otherSavedTopics=Invoke-RestMethod ($base+'forum/topics?bookmarked=true') -SkipCertificateCheck -Headers $otherHeaders
+    if(@($otherSavedTopics|Where-Object {$_.id -eq $forumTopic.id}).Count -ne 0){throw 'Forum bookmarks must be private to the account that saved them.'};Write-Output 'PASS private forum bookmarks and saved-topic filter'
+    $reaction=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/reactions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{emoji='👍'}|ConvertTo-Json)
+    Assert-Status $reaction 204 'Forum topic reaction'
+    $invalidReaction=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/reactions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{emoji='💣'}|ConvertTo-Json) -SkipHttpErrorCheck
+    Assert-Status $invalidReaction 400 'Forum topic rejects unsupported reactions'
+    $otherReaction=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/reactions') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{emoji='👍'}|ConvertTo-Json)
+    Assert-Status $otherReaction 204 'Second account forum topic reaction'
+    $reactionState=Invoke-RestMethod ($base+'forum/topics?q='+[uri]::EscapeDataString('Forum integration '+$suffix)) -SkipCertificateCheck -Headers $headers
+    $thumbsUp=@($reactionState|Where-Object {$_.id -eq $forumTopic.id})[0].reactions|Where-Object {$_.emoji -eq '👍'}
+    if(!$thumbsUp -or $thumbsUp.count -ne 2 -or !$thumbsUp.reacted){throw 'Forum reaction count or requesting-account state was incorrect.'};Write-Output 'PASS forum reactions count and account state'
     $forumReply=Invoke-WebRequest ($base+'forum/topics/'+$forumTopic.id+'/posts') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body='Member response fixture'}|ConvertTo-Json)
     Assert-Status $forumReply 201 'Forum reply create'
     $forumReplyId=($forumReply.Content|ConvertFrom-Json).id

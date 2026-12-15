@@ -527,6 +527,19 @@ if (args.Contains("--migrate"))
             topic bigint NOT NULL REFERENCES astatradon.forum_topics(id) ON DELETE CASCADE,
             account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             helpful boolean NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(topic,account));
+        CREATE TABLE IF NOT EXISTS astatradon.forum_bookmarks (
+            topic bigint NOT NULL REFERENCES astatradon.forum_topics(id) ON DELETE CASCADE,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(topic,account));
+        CREATE TABLE IF NOT EXISTS astatradon.forum_topic_views (
+            topic bigint NOT NULL REFERENCES astatradon.forum_topics(id) ON DELETE CASCADE,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            first_viewed_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(topic,account));
+        CREATE TABLE IF NOT EXISTS astatradon.forum_topic_reactions (
+            topic bigint NOT NULL REFERENCES astatradon.forum_topics(id) ON DELETE CASCADE,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            emoji text NOT NULL CHECK(emoji IN ('👍','❤️','😂','🎉','👀','🙏')),
+            created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(topic,account,emoji));
         CREATE TABLE IF NOT EXISTS astatradon.roadmap_items (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, title text NOT NULL CHECK(length(title) BETWEEN 3 AND 140),
             description text NOT NULL CHECK(length(description) BETWEEN 1 AND 2000), category text NOT NULL CHECK(length(category) BETWEEN 2 AND 50),
