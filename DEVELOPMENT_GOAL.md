@@ -1485,3 +1485,9 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - Rebuilt the isolated QA package with 0 warnings and 0 errors. The full local Desktop Smoke suite passed, including guards for all 63 text inputs/selectors and the focused popup resource keys.
 - Visual check on the secondary display at 1906×1033 confirmed the Investigations “Новый кейс” dialog has a dark input, readable text, and orange focus border. The dialog was canceled; no case or other data was written.
 - Updated the acceptance matrix to record this limited evidence. Narrator, broader DPI/resize, role coverage, and the remaining cross-platform/release gates remain open. No account data, Website/API assets, GitHub production release, or production service was changed.
+
+## Desktop input and selector names · 2026-12-15
+
+- Added purpose-specific Russian UI Automation names to previously unnamed dynamic selectors and fields in Arsenal, WSL, news, role administration, moderation, ranking, support, and generic edit prompts. The shared investigation editor now uses its visible field label as its automation name.
+- Extended Desktop Smoke to guard all 14 names. The isolated Release build completed with 0 warnings and 0 errors; the full local Desktop Smoke suite passed. GitHub Quality run #734 (`49440691428`) passed for the preceding popup theme fix.
+- This is source-level accessibility evidence; actual spoken Narrator output still needs manual acceptance. Website/API and production were not changed; the repository update is on the overhaul branch.

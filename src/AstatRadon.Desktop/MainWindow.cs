@@ -882,6 +882,7 @@ public sealed class MainWindow : Window
         _ = LoadCvesAsync();
 
         var iocProvider = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 200 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(iocProvider, "Провайдер для проверки IOC");
         iocProvider.Items.Add("URLhaus"); iocProvider.Items.Add("ThreatFox"); iocProvider.SelectedIndex = 0;
         var iocInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Публичный URL, SHA-256 или точный IOC", MaxLength = 2048, Width = 340 };
         var iocTypeFilter = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 180, PlaceholderText = "Тип угрозы" };
@@ -2355,6 +2356,7 @@ public sealed class MainWindow : Window
             var query = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 300, PlaceholderText = "Поиск по новостям", Text = pendingDispatchSearch ?? "" };
             pendingDispatchSearch = null;
             var filter = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 230, SelectedIndex = 0 }; filter.Items.Add(new ComboBoxItem { Content = "Все категории", Tag = "" }); foreach (var category in new[] { "Platform Update", "Security Advisory", "Announcement", "New Tools", "Maintenance", "Research" }) filter.Items.Add(new ComboBoxItem { Content = CommunityDisplayText.NewsCategory(category), Tag = category });
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(filter, "Фильтр категорий новостей");
             controls.Children.Add(query); controls.Children.Add(filter); body.Children.Add(controls);
             var list = new StackPanel { Spacing = 4 }; body.Children.Add(list);
             void Draw()
@@ -2523,6 +2525,7 @@ public sealed class MainWindow : Window
             var group = new StackPanel { Spacing = 4 };
             group.Children.Add(new TextBlock { Text = label, Foreground = Brush(UiTokens.LabelMuted) });
             var editor = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Text = initial ?? "", AcceptsReturn = multiline, TextWrapping = TextWrapping.Wrap, MinHeight = multiline ? 72 : 38 };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(editor, label);
             group.Children.Add(editor);
             fields.Children.Add(group);
             return editor;
@@ -3208,6 +3211,7 @@ public sealed class MainWindow : Window
         var distroPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Дистрибутив WSL", MinWidth = 180 };
         var entryPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Файл .py или .sh", MinWidth = 240 };
         var runtimePicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 140 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(runtimePicker, "Среда выполнения скрипта WSL");
         var runtimeStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextMuted), VerticalAlignment = VerticalAlignment.Center };
         var output = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Вывод WSL появится здесь", AcceptsReturn = true, IsReadOnly = true, MinHeight = 120, TextWrapping = TextWrapping.Wrap };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(packagePicker, "Импортированный Linux ZIP-пакет");
@@ -4841,6 +4845,7 @@ try {
                     var row = new StackPanel { Spacing = 7, Padding = new Thickness(12), Background = Brush(UiTokens.Card) };
                     row.Children.Add(new TextBlock { Text = $"{user.UserName} · #{user.AstatId:D15} · текущая роль: {string.Join(", ", user.Roles.Select(RoleCatalog.RussianName))}", Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap });
                     var role = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 220 };
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(role, $"Новая роль пользователя {user.UserName}");
                     foreach (var definition in roleCatalog.Where(item => item.GetProperty("assignable").GetBoolean()))
                     {
                         var key = definition.GetProperty("key").GetString() ?? "";
@@ -4917,6 +4922,7 @@ try {
                     if(user.IsBlocked&&!string.IsNullOrWhiteSpace(user.BlockReason))card.Children.Add(new TextBlock{Text="Причина блокировки: "+user.BlockReason,Foreground=Brush(UiTokens.Error),TextWrapping=TextWrapping.Wrap});
                     if(user.ReviewRequired&&!string.IsNullOrWhiteSpace(user.ReviewReason))card.Children.Add(new TextBlock{Text="Требуется проверка: "+user.ReviewReason,Foreground=Brush(UiTokens.WarningBright),TextWrapping=TextWrapping.Wrap});
                     var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};var action=new ComboBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),Width=190,SelectedIndex=0};
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(action, $"Действие модерации для {user.UserName}");
                     foreach(var item in new[]{("Предупредить","warn"),("Временная блокировка","suspend"),("Постоянная блокировка","block"),("Ограничить сообщения","mute"),("Снять ограничение","unmute"),("Снять блокировку","unblock"),("Отозвать сессии","revoke_sessions")})action.Items.Add(new ComboBoxItem{Content=item.Item1,Tag=item.Item2});
                     var duration=new TextBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),Width=80,Text="60",PlaceholderText="Минут"};var reason=new TextBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),Width=200,PlaceholderText="Причина, обязательна",MaxLength=500};row.Children.Add(action);row.Children.Add(duration);row.Children.Add(reason);
                     row.Children.Add(Button("Применить",async()=>
@@ -5097,9 +5103,11 @@ try {
             Card("ASTAT Rank", $"{LocalizeRank(progress.Rank)} · уровень {progress.Level} · {progress.Xp} XP · ещё {progress.XpToNextLevel} XP до следующего уровня");
             var rankFilters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 0, 0, 8) };
             var periodFilter = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 180, SelectedIndex = 0 };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(periodFilter, "Период рейтинга");
             periodFilter.Items.Add(new ComboBoxItem { Content = "Общий · всё время", Tag = "overall" });
             periodFilter.Items.Add(new ComboBoxItem { Content = "Сезон · текущий месяц", Tag = "season" });
             var directionFilter = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 170, SelectedIndex = 0 };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(directionFilter, "Раздел рейтинга");
             foreach (var item in new[] { ("Общее направление", "overall"), ("Академия", "academy"), ("Испытания CTF", "ctf"), ("Сообщество", "community") }) directionFilter.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
             rankFilters.Children.Add(periodFilter); rankFilters.Children.Add(directionFilter); body.Children.Add(rankFilters);
             var leaderboardText = new TextBlock { Text = "Загрузка рейтинга…", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) };
@@ -5159,6 +5167,7 @@ try {
         {
             var categories = new[] { ("Техническая проблема", "Technical"), ("Аккаунт", "Account"), ("Безопасность", "Security"), ("Предложение", "Suggestion"), ("Жалоба", "Report"), ("Обжалование блокировки", "Appeal") };
             var picker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), SelectedIndex = 0, MinWidth = 240 };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(picker, "Категория обращения в поддержку");
             foreach (var item in categories) picker.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
             var priorities = new[] { ("Обычный", "Normal"), ("Низкий", "Low"), ("Высокий", "High"), ("Срочный", "Urgent") };
             var priorityPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), SelectedIndex = 0, MinWidth = 240, Header = "Приоритет" };
@@ -5236,6 +5245,7 @@ try {
                     catch (Exception ex) { status.Text = "Не удалось переоткрыть обращение: " + Explain(ex); }
                 }));
                 var rating = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 200 };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(rating, "Оценка поддержки от 1 до 5");
                 for (var value = 1; value <= 5; value++) rating.Items.Add(new ComboBoxItem { Content = $"{value} / 5", Tag = value });
                 rating.SelectedItem = rating.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Rating));
                 panel.Children.Add(new TextBlock { Text = "Оценка поддержки", Foreground = Brush(UiTokens.TextMuted) });
@@ -5252,10 +5262,11 @@ try {
             if (vm.CanManageSupport)
             {
                 var states = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 200 };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(states, "Новый статус обращения");
                 foreach (var state in new[] { "Open", "In Progress", "Waiting for User", "Resolved", "Closed" }) states.Items.Add(new ComboBoxItem { Content = CommunityDisplayText.TicketStatus(state), Tag = state });
                 states.SelectedItem = states.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Status)); panel.Children.Add(new TextBlock{Text="Статус",Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(states);
-                var priorities=new ComboBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),MinWidth=200};foreach(var priority in new[]{"Low","Normal","High","Urgent"})priorities.Items.Add(new ComboBoxItem { Content = CommunityDisplayText.TicketPriority(priority), Tag = priority });priorities.SelectedItem=priorities.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Priority));panel.Children.Add(new TextBlock{Text="Приоритет",Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(priorities);
-                var assignees=new ComboBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),MinWidth=300};assignees.Items.Add(new ComboBoxItem{Content="Без изменений",Tag="keep"});assignees.Items.Add(new ComboBoxItem{Content="Снять ответственного",Tag="clear"});
+                var priorities=new ComboBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),MinWidth=200};Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(priorities, "Новый приоритет обращения");foreach(var priority in new[]{"Low","Normal","High","Urgent"})priorities.Items.Add(new ComboBoxItem { Content = CommunityDisplayText.TicketPriority(priority), Tag = priority });priorities.SelectedItem=priorities.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, ticket.Priority));panel.Children.Add(new TextBlock{Text="Приоритет",Foreground=Brush(UiTokens.TextMuted)});panel.Children.Add(priorities);
+                var assignees=new ComboBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),MinWidth=300};Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(assignees, "Ответственный за обращение");assignees.Items.Add(new ComboBoxItem{Content="Без изменений",Tag="keep"});assignees.Items.Add(new ComboBoxItem{Content="Снять ответственного",Tag="clear"});
                 try
                 {
                     foreach(var candidate in await api.GetSupportAssigneesAsync())assignees.Items.Add(new ComboBoxItem{Content=$"{candidate.Username} · #{candidate.AstatId:D15} · {RoleCatalog.RussianName(candidate.Role)}",Tag=candidate.Id});
@@ -5571,6 +5582,7 @@ try {
     private static async Task<string?> Prompt(string title, string? initial = null)
     {
         var box = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Text = initial ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 42 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, title);
         var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = title, Content = box, PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена", XamlRoot = App.Services.GetRequiredService<MainWindow>().Content.XamlRoot };
         return await dialog.ShowAsync() == ContentDialogResult.Primary ? box.Text : null;
     }

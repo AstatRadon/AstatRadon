@@ -1367,6 +1367,25 @@ Check(applicationResources.Contains("x:Key=\"TextControlBackgroundFocused\" Colo
       applicationResources.Contains("x:Key=\"ComboBoxBackgroundFocused\" Color=\"#111218\"", StringComparison.Ordinal) &&
       applicationResources.Contains("x:Key=\"TextControlForegroundFocused\" Color=\"#F1F3F5\"", StringComparison.Ordinal),
     "Application-level WinUI input-state resources keep focused popup controls dark and readable");
+var accessibleInputNames = new[]
+{
+    "SetName(iocProvider, \"Провайдер для проверки IOC\")",
+    "SetName(filter, \"Фильтр категорий новостей\")",
+    "SetName(runtimePicker, \"Среда выполнения скрипта WSL\")",
+    "SetName(editor, label)",
+    "SetName(role, $\"Новая роль пользователя {user.UserName}\")",
+    "SetName(action, $\"Действие модерации для {user.UserName}\")",
+    "SetName(periodFilter, \"Период рейтинга\")",
+    "SetName(directionFilter, \"Раздел рейтинга\")",
+    "SetName(picker, \"Категория обращения в поддержку\")",
+    "SetName(rating, \"Оценка поддержки от 1 до 5\")",
+    "SetName(states, \"Новый статус обращения\")",
+    "SetName(priorities, \"Новый приоритет обращения\")",
+    "SetName(assignees, \"Ответственный за обращение\")",
+    "SetName(box, title)"
+};
+Check(accessibleInputNames.All(name => mainWindowSource.Contains(name, StringComparison.Ordinal)),
+    "Dynamic selectors and text fields expose purpose-specific Russian UI Automation names");
 Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparison.Ordinal) &&
       mainWindowSource.Contains("categoryCards", StringComparison.Ordinal) &&
       mainWindowSource.Contains("new ResponsiveWrapPanel", StringComparison.Ordinal) &&
