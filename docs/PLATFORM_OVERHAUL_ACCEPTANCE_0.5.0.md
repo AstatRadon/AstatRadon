@@ -1,6 +1,10 @@
 # AstatRadon 0.5.0 specification acceptance matrix
 
 Updated: 2026-12-15
+
+## Evidence Vault UI regression · 2026-12-15
+
+The focused Website test now runs the mounted Evidence Vault UI wrapper, covering encrypt/download/decrypt, authenticated filename and byte recovery, immediate passphrase clearing, and dialog cleanup of temporary download URLs. The local test passes. This adds automated UI-flow coverage; GitHub CI confirmation is pending and no production files or data changed.
 Source of requirements: the user-provided 31-section `ASTATRADON — GLOBAL DEVELOPMENT TASK`, Version 0.5.0 — Platform Overhaul.
 
 This matrix prevents implementation notes or narrow tests from being mistaken for full acceptance. “Implemented” means the feature exists in the source; it does not imply every role, screen size, device, and production path has been accepted. The overall objective remains open.

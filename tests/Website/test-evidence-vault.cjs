@@ -81,6 +81,93 @@ async function main() {
     const apiServed = fs.readFileSync(path.join(serverWorkspaceRoot, filename));
     assert.deepEqual(apiServed, source, `API-served ${filename} should match the canonical Website source`);
   }
+
+  class Element {
+    constructor(tagName) {
+      this.tagName = tagName;
+      this.children = [];
+      this.listeners = new Map();
+      this.attributes = new Map();
+      this.style = {};
+      this.value = '';
+      this.textContent = '';
+      this.disabled = false;
+      this.files = [];
+    }
+    append(...children) {
+      for (const child of children) child.parentElement = this;
+      this.children.push(...children);
+      if (this.tagName === 'select' && !this.value && children[0]?.tagName === 'option') this.value = children[0].value;
+    }
+    replaceChildren(...children) { this.children = children; }
+    setAttribute(name, value) { this.attributes.set(name, value); }
+    addEventListener(name, callback, options) {
+      const callbacks = this.listeners.get(name) || [];
+      callbacks.push({ callback, once: options?.once === true });
+      this.listeners.set(name, callbacks);
+    }
+    async dispatch(name, event = {}) {
+      for (const entry of [...(this.listeners.get(name) || [])]) {
+        await entry.callback(event);
+        if (entry.once) this.listeners.set(name, (this.listeners.get(name) || []).filter(item => item !== entry));
+      }
+    }
+    showModal() { this.open = true; }
+    close() { this.open = false; void this.dispatch('close'); }
+    remove() {
+      this.removed = true;
+      if (this.parentElement) this.parentElement.children = this.parentElement.children.filter(child => child !== this);
+    }
+  }
+  const body = new Element('body');
+  const objectUrls = new Map();
+  let objectUrlNumber = 0;
+  const uiContext = vm.createContext({
+    Blob,
+    TextDecoder,
+    TextEncoder,
+    crypto: webcrypto,
+    astatEvidenceVault: vault,
+    document: {
+      body,
+      createElement: tagName => new Element(tagName),
+      createTextNode: text => ({ tagName: '#text', textContent: text }),
+    },
+    URL: {
+      createObjectURL: blob => { const url = `blob:test-${++objectUrlNumber}`; objectUrls.set(url, blob); return url; },
+      revokeObjectURL: url => objectUrls.delete(url),
+    },
+    window: { astatEvidenceVault: vault, runTool: () => { throw new Error('Other tools should be delegated unchanged.'); } },
+  });
+  vm.runInContext(ui, uiContext);
+  uiContext.window.runTool('Investigation', 'Evidence Vault');
+  const dialog = body.children[0];
+  const mode = dialog.children[2];
+  const file = dialog.children[3].children[0];
+  const password = dialog.children[4].children[0];
+  const status = dialog.children[5];
+  const [run, close] = dialog.children[6].children;
+  file.files = [original];
+  password.value = 'correct horse battery staple';
+  await run.dispatch('click');
+  assert.equal(password.value, '', 'UI must clear the passphrase after encryption');
+  assert.match(status.children[1].download, /^evidence-[0-9a-f-]+\.arve$/i, 'UI should offer a filename-safe encrypted download');
+  const containerUrl = status.children[1].href;
+  assert.ok(objectUrls.has(containerUrl), 'UI should keep the download available until the dialog closes or mode changes');
+
+  const downloadedContainer = objectUrls.get(containerUrl);
+  mode.value = 'decrypt';
+  await mode.dispatch('change');
+  file.files = [fileFrom(downloadedContainer, status.children[1].download)];
+  password.value = 'correct horse battery staple';
+  await run.dispatch('click');
+  assert.equal(password.value, '', 'UI must clear the passphrase after decryption');
+  assert.equal(status.children[1].download, original.name, 'UI should restore the authenticated original filename only after decryption');
+  assert.deepEqual(new Uint8Array(await objectUrls.get(status.children[1].href).arrayBuffer()), originalBytes);
+  await close.dispatch('click');
+  assert.equal(body.children.length, 0, 'Closing the dialog should remove it');
+  assert.equal(objectUrls.size, 0, 'Closing the dialog should revoke generated download URLs');
+
   console.log('PASS Evidence Vault encryption, authenticated integrity, filename privacy, and catalog wiring');
 }
 
