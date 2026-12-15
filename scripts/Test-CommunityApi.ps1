@@ -349,6 +349,10 @@ $probe$;
     Write-Output 'PASS cross-origin preflight grants no CORS access; cookie-only requests cannot authenticate or mutate session state'
     $unsafeUrlhausTargets=@(
         'http://127.0.0.1/',
+        'http://0x7f000001/',
+        'http://2130706433/',
+        'http://0177.0.0.1/',
+        'http://127.1/',
         'http://169.254.169.254/latest/meta-data/',
         'http://192.168.1.1/',
         'http://[::1]/',
