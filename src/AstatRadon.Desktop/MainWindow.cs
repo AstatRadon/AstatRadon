@@ -3154,7 +3154,7 @@ public sealed class MainWindow : Window
                     try { await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent)); }
                     catch (Exception ex) { status.Text = "Инструмент выполнен, но история не сохранена: " + Explain(ex); }
                 }
-                status.Text = entry.Item2 switch { "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
+                status.Text = entry.Item2 switch { "dns.lookup" => "Готово · системный DNS", "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово • локальный анализ" };
             }
             catch (OperationCanceledException) { output.Text = ""; status.Text = "Операция отменена или превысила лимит времени. Незавершённый результат не сохранён."; }
             catch (Exception ex)
