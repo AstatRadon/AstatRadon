@@ -261,7 +261,7 @@ $probe$;
     Write-Output "PASS all $($adminReadRoutes.Count) administrative read routes require an active session"
     $adminWriteRoutes=@(
         @{method='Put';route="account/admin/users/$fixtureId/professional-status";body='{"status":"Member","reason":"authorization probe"}'},
-        @{method='Post';route="account/admin/users/$fixtureId/notes";body='{"body":"authorization probe"}'},
+        @{method='Post';route="account/admin/users/$fixtureId/notes";body='{"note":"authorization probe"}'},
         @{method='Post';route='account/admin/professional-statuses';body='{"key":"fixture_status","title":"Fixture status","description":"Probe","color":"#ff5500","icon":"badge-check","displayPriority":10}'},
         @{method='Put';route='account/admin/professional-statuses/fixture_status';body='{"key":"fixture_status","title":"Fixture status","description":"Probe","color":"#ff5500","icon":"badge-check","displayPriority":10}'},
         @{method='Delete';route='account/admin/professional-statuses/fixture_status'},
