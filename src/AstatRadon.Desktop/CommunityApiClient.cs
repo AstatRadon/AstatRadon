@@ -137,6 +137,12 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<ModerationQueueItemDto>> GetModerationQueueAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ModerationQueueItemDto>>("account/admin/moderation/queue", ct);
 
+    public Task<IReadOnlyList<JsonElement>> GetModerationAppealsAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<JsonElement>>("account/admin/moderation/appeals", ct);
+
+    public Task ReviewModerationAppealAsync(long id,string decision,string response,CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post,$"account/admin/moderation/appeals/{id}/review",new{decision,response},ct);
+
     public Task ResolveChatReportAsync(long id, string reason, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Put, $"account/admin/community/reports/{id}", new { reason }, ct);
 

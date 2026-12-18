@@ -171,6 +171,8 @@
     'ACCESS CONTROL / AUDITED': 'КОНТРОЛЬ ДОСТУПА / АУДИТ',
     'PROFESSIONAL STATUS / AUDITED': 'СТАТУС СПЕЦИАЛИСТА / АУДИТ',
     'ACCOUNT SAFETY / MODERATOR+': 'БЕЗОПАСНОСТЬ АККАУНТА / МОДЕРАТОР И ВЫШЕ',
+    'ASTATRADON / ACCOUNT SAFETY': 'БЕЗОПАСНОСТЬ АККАУНТА ASTATRADON',
+    'APPEAL REVIEW': 'РАССМОТРЕНИЕ АПЕЛЛЯЦИЙ',
     'LIVE MODERATION QUEUE': 'ТЕКУЩАЯ ОЧЕРЕДЬ МОДЕРАЦИИ',
     'ACCOUNTABILITY / LAST 100': 'ЖУРНАЛ ДЕЙСТВИЙ / ПОСЛЕДНИЕ 100',
     'SERVICE STATUS': 'СОСТОЯНИЕ СЛУЖБ',

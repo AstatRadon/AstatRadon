@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Moderation appeals
+
+- Added a password- and MFA-verified appeals portal for restricted users. It returns current sanction details and appeal decisions without issuing a general account session; requests are rate limited and credentials are cleared client-side.
+- Added a server-authorized appeal queue and review flow to Website Control Center and native Desktop. Decisions are hierarchy-checked, audited, and an accepted appeal clears only the still-current sanction it references.
+- Added structured storage for appeals and links from the public site and Desktop sign-in.
+
 ## 0.5.0 — Audit event details
 
 - The Website Audit Center now opens an accessible details dialog for each event, including source category, actor, target, reason, before/after values and the successful server-recorded result. The existing permission gate, `no-store` responses, search, filters, pagination, and CSV/JSON export remain in place.

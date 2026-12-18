@@ -1608,6 +1608,7 @@ public sealed class MainWindow : Window
         body.Children.Add(privacy);
         body.Children.Add(Button("Открыть условия использования", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri("https://astatradon.online/terms/"))));
         body.Children.Add(Button("Открыть политику конфиденциальности", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri("https://astatradon.online/privacy/"))));
+        body.Children.Add(Button("Проверить ограничение или подать апелляцию", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri("https://astatradon.online/moderation-appeals/"))));
         var action = Button("Войти", async () =>
         {
             App.RecordDiagnosticStage("auth:desktop-submit");
@@ -5316,6 +5317,16 @@ try {
         {
             var reports=await api.GetReportsAsync();foreach(var r in reports){Card($"Жалоба чата #{r.Id} • #{r.MessageId} • {r.Channel}",$"Причина: {r.Reason}\n{r.Body}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу чата",async()=>{var reason=await Prompt("Решение модератора","Проверено");if(string.IsNullOrWhiteSpace(reason))return;try{await api.ResolveChatReportAsync(r.Id,reason);page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
             var forumReports=await api.GetForumReportsAsync();foreach(var r in forumReports){Card($"Форум • жалоба #{r.Id} • тема #{r.TopicId}",$"{r.Title}\nПричина: {r.Reason}\nОтправитель: {r.Reporter} • #{r.ReporterAstatId:D15}");body.Children.Add(Button("Закрыть жалобу",async()=>{try{await api.ResolveForumReportAsync(r.Id,"Проверено в модерации Desktop");page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));}
+            var appeals=await api.GetModerationAppealsAsync();Card("Апелляции",$"Ожидают решения: {appeals.Count}");
+            foreach(var appeal in appeals)
+            {
+                string Text(string name)=>appeal.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?value.GetString()??"":"";
+                long Number(string name)=>appeal.TryGetProperty(name,out var value)&&value.TryGetInt64(out var number)?number:0;
+                var name=Text("userName");var id=Number("id");var decision=new ComboBox{RequestedTheme=ElementTheme.Dark,Background=Brush(UiTokens.Canvas),Foreground=Brush(UiTokens.Text),BorderBrush=Brush(UiTokens.CardBorder),Width=140,SelectedIndex=0};
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(decision,$"Решение по апелляции пользователя {name}");decision.Items.Add(new ComboBoxItem{Content="Принять",Tag="accepted"});decision.Items.Add(new ComboBoxItem{Content="Отклонить",Tag="declined"});
+                var response=new TextBox{RequestedTheme=ElementTheme.Dark,Background=Brush(UiTokens.Canvas),Foreground=Brush(UiTokens.Text),BorderBrush=Brush(UiTokens.CardBorder),Width=280,MaxLength=1000,PlaceholderText="Ответ пользователю, обязателен"};Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(response,$"Ответ пользователю {name} по апелляции");
+                Card($"{name} · апелляция #{id} · {Text("sanction")}",$"Причина санкции: {Text("sanctionReason")}\n\n{Text("message")}\n\nОтправлено: {Text("submittedAt")}");var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};row.Children.Add(decision);row.Children.Add(response);row.Children.Add(Button("Сохранить решение",async()=>{var note=response.Text.Trim();if(note.Length<3){status.Text="Добавьте ответ пользователю.";return;}var confirmed=await new ContentDialog{RequestedTheme=ElementTheme.Dark,Title="Рассмотрение апелляции",Content=$"Сохранить решение для {name}?",PrimaryButtonText="Сохранить",CloseButtonText="Отмена",DefaultButton=ContentDialogButton.Primary,XamlRoot=Content.XamlRoot}.ShowAsync();if(confirmed!=ContentDialogResult.Primary)return;try{await api.ReviewModerationAppealAsync(id,(decision.SelectedItem as ComboBoxItem)?.Tag?.ToString()??"declined",note);status.Text="Решение сохранено в аудите.";page="Модерация";RenderPage();}catch(Exception ex){status.Text=Safe(ex.Message);}}));body.Children.Add(row);
+            }
             if(reports.Count==0&&forumReports.Count==0)Card("Очередь пуста","Новых жалоб нет.");
             await BuildUserModerationAsync();
         }

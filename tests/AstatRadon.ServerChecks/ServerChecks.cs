@@ -212,6 +212,24 @@ internal static class ServerChecks
             realPasswordVerification < 0)
             throw new InvalidOperationException("Unknown or inaccessible accounts must perform password-hash verification before the generic login rejection.");
         Console.WriteLine("PASS login performs a password-hash check for unknown or inaccessible accounts");
+        var appealsRouteStart = programSource.IndexOf("app.MapPost(\"/auth/moderation-appeals\"", StringComparison.Ordinal);
+        var appealsRouteEnd = programSource.IndexOf("app.MapGet(\"/account/admin/moderation/appeals\"", appealsRouteStart, StringComparison.Ordinal);
+        var appealsRoute = appealsRouteStart < 0 || appealsRouteEnd <= appealsRouteStart ? string.Empty : programSource[appealsRouteStart..appealsRouteEnd];
+        var appealReviewStart = programSource.IndexOf("app.MapPost(\"/account/admin/moderation/appeals/{id:long}/review\"", StringComparison.Ordinal);
+        var appealReviewEnd = programSource.IndexOf("app.MapGet(\"/account/admin/moderation/queue\"", appealReviewStart, StringComparison.Ordinal);
+        var appealReview = appealReviewStart < 0 || appealReviewEnd <= appealReviewStart ? string.Empty : programSource[appealReviewStart..appealReviewEnd];
+        if (!programSource.Contains("CREATE TABLE IF NOT EXISTS astatradon.moderation_appeals", StringComparison.Ordinal) ||
+            !programSource.Contains("moderation_appeals_one_pending", StringComparison.Ordinal) ||
+            !programSource.Contains("\"/auth/device/challenge\", \"/auth/device/login\", \"/auth/moderation-appeals\"", StringComparison.Ordinal) ||
+            !appealsRoute.Contains("VerifyHashedPassword", StringComparison.Ordinal) ||
+            !appealsRoute.Contains("TotpService.FindMatchingStep", StringComparison.Ordinal) ||
+            appealsRoute.Contains("INSERT INTO astatradon.sessions", StringComparison.Ordinal) ||
+            !appealsRoute.Contains("CacheControl=\"no-store\"", StringComparison.Ordinal) ||
+            !appealReview.Contains("PlatformPermission.ModerateCommunity", StringComparison.Ordinal) ||
+            !appealReview.Contains("RoleHierarchy.RankAsync", StringComparison.Ordinal) ||
+            !appealReview.Contains("moderation.appeal.{decision}", StringComparison.Ordinal))
+            throw new InvalidOperationException("Moderation appeals must use credential/MFA re-authentication without issuing a general session, be rate limited, and require authorized hierarchical review with audit.");
+        Console.WriteLine("PASS moderation appeals require password/MFA, issue no account session, are rate limited, and review is hierarchical/audited");
         var resendStart = programSource.IndexOf("app.MapPost(\"/auth/resend\"", StringComparison.Ordinal);
         if (resendStart < 0) throw new InvalidOperationException("Confirmation resend route was not found for the email-enumeration response guard.");
         var resendEnd = programSource.IndexOf("app.MapPost(\"/auth/forgot\"", resendStart, StringComparison.Ordinal);

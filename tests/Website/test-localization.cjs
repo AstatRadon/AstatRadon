@@ -113,7 +113,7 @@ const expectedPages = [
   'index.html', 'academy/index.html', 'achievements/index.html', 'control/index.html',
   'forum/index.html', 'intelligence/index.html', 'map/index.html', 'profile/index.html',
   'releases/index.html', 'reset/index.html', 'roadmap/index.html', 'status/index.html',
-  'support/index.html', 'tools/index.html', 'workspace/index.html'
+  'support/index.html', 'tools/index.html', 'workspace/index.html', 'moderation-appeals/index.html'
 ];
 assert.deepEqual(pages.map((page) => path.relative(root, page).replaceAll(path.sep, '/')).sort(),
   expectedPages.sort(), 'localization inventory must cover every public website entry page');

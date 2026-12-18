@@ -1,3 +1,7 @@
+## Moderation appeals · 2026-12-18
+
+Implemented a credential-verified appeal portal for accounts that cannot obtain normal sessions due to an active block or suspension. It requires the account password and consumes TOTP or a one-use recovery code when MFA is enabled, uses a strict authentication rate limit, issues no session, and returns current sanction details plus appeal history with `no-store`. The admin review queue is available in Website and native Desktop; backend permissions and role hierarchy are enforced, decisions are audited, and acceptance clears only the still-current sanction named by the appeal. Verification: 60 Website checks, 77 ServerChecks, 154 Desktop Smoke checks, and x64 Release builds passed with zero warnings/errors. A portable candidate is documented in CHANGELOG.md. The new additive PostgreSQL migration has not been applied and there was no live PostgreSQL integration test; production Website/API remain unchanged. Other Administration Overhaul requirements remain open.
+
 ## Audit Center event details · 2026-12-18
 
 Website audit rows now expose an accessible details dialog with result, category, actor, target, timestamp, reason and before/after values. Central API and source assets are mirrored with refreshed cache keys and validated compression. The full Website suite passed (59/59). Existing backend permissions and no-store behavior remain. Production was not deployed.

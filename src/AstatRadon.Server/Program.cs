@@ -110,7 +110,7 @@ var requestsPerMinute = builder.Configuration.GetValue("RateLimit:RequestsPerMin
 var authenticationThrottlePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/auth/register", "/auth/confirm", "/auth/resend", "/auth/forgot", "/auth/login", "/auth/reset",
-    "/auth/device/challenge", "/auth/device/login",
+    "/auth/device/challenge", "/auth/device/login", "/auth/moderation-appeals",
     "/account/device-trust/challenges/enroll", "/account/device-trust/enroll",
     "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable"
 };
@@ -395,6 +395,20 @@ if (args.Contains("--migrate"))
             muted_until timestamptz,
             review_required boolean NOT NULL DEFAULT false,
             review_reason text);
+        CREATE TABLE IF NOT EXISTS astatradon.moderation_appeals (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            sanction_event bigint NOT NULL REFERENCES astatradon.admin_audit(id) ON DELETE RESTRICT,
+            message text NOT NULL CHECK (length(message) BETWEEN 20 AND 2000),
+            status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','declined')),
+            response text,
+            submitted_at timestamptz NOT NULL DEFAULT now(),
+            reviewed_by uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,
+            reviewed_at timestamptz);
+        CREATE UNIQUE INDEX IF NOT EXISTS moderation_appeals_one_pending
+            ON astatradon.moderation_appeals(account,sanction_event) WHERE status='pending';
+        CREATE INDEX IF NOT EXISTS moderation_appeals_queue
+            ON astatradon.moderation_appeals(submitted_at,id) WHERE status='pending';
         CREATE TABLE IF NOT EXISTS astatradon.password_resets (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
@@ -2291,6 +2305,103 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
     await transaction.CommitAsync(ct);
     return Results.NoContent();
 });
+app.MapPost("/auth/moderation-appeals",async(HttpContext ctx,ModerationAppealAccessRequest request,CancellationToken ct)=>
+{
+    if(db is null)return Results.StatusCode(503);
+    var mode=request.Mode?.Trim().ToLowerInvariant();var email=request.Email?.Trim();var message=request.Message?.Trim();
+    if(mode is not ("status" or "submit")||string.IsNullOrWhiteSpace(email)||email.Length>254||
+       string.IsNullOrEmpty(request.Password)||request.Password.Length>256||
+       mode=="submit"&&(message is null||message.Length<20||message.Length>2000))return Results.BadRequest();
+    await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    Guid accountId;string passwordHash;byte[]? protectedTotp;
+    await using(var account=new NpgsqlCommand("SELECT a.id,a.password_hash,m.secret FROM astatradon.accounts a LEFT JOIN astatradon.account_mfa m ON m.account=a.id AND m.enabled_at IS NOT NULL WHERE lower(a.email)=lower($1) AND a.confirmed AND a.deleted_at IS NULL FOR UPDATE OF a",connection,transaction))
+    {
+        Add(account,email);await using var reader=await account.ExecuteReaderAsync(ct);
+        if(!await reader.ReadAsync(ct)){hasher.VerifyHashedPassword("invalid-login",dummyLoginHash,request.Password);return Results.Unauthorized();}
+        accountId=reader.GetGuid(0);passwordHash=reader.GetString(1);protectedTotp=reader.IsDBNull(2)?null:(byte[])reader[2];
+    }
+    if(hasher.VerifyHashedPassword(email,passwordHash,request.Password)==PasswordVerificationResult.Failed)return Results.Unauthorized();
+    if(protectedTotp is not null)
+    {
+        if(string.IsNullOrWhiteSpace(request.TotpCode))return Results.Json(new{code="totp_required",message="Введите код двухфакторной аутентификации или резервный код."},statusCode:StatusCodes.Status401Unauthorized);
+        byte[] secret;try{secret=TotpService.Unprotect(protectedTotp,cfg["Security:TotpEncryptionKey"]);}catch(Exception ex) when(ex is InvalidOperationException or CryptographicException){return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);}
+        try
+        {
+            var step=TotpService.FindMatchingStep(secret,request.TotpCode,DateTimeOffset.UtcNow);
+            if(step is long validStep){await using var consume=new NpgsqlCommand("UPDATE astatradon.account_mfa SET last_totp_step=$1 WHERE account=$2 AND enabled_at IS NOT NULL AND (last_totp_step IS NULL OR last_totp_step<$1)",connection,transaction);Add(consume,validStep,accountId);if(await consume.ExecuteNonQueryAsync(ct)!=1)return Results.Unauthorized();}
+            else{var recovery=NormalizeRecoveryCode(request.TotpCode);if(recovery is null)return Results.Unauthorized();await using var consume=new NpgsqlCommand("DELETE FROM astatradon.mfa_recovery_codes WHERE account=$1 AND code_hash=$2",connection,transaction);Add(consume,accountId,Digest(recovery));if(await consume.ExecuteNonQueryAsync(ct)!=1)return Results.Unauthorized();}
+        }
+        finally{CryptographicOperations.ZeroMemory(secret);}
+    }
+    if(mode=="submit")
+    {
+        long sanctionEvent;string sanctionAction;
+        await using(var sanction=new NpgsqlCommand("""
+            SELECT au.id,au.action FROM astatradon.moderation_state m
+            JOIN LATERAL (SELECT id,action FROM astatradon.admin_audit WHERE target=m.account AND action=CASE WHEN m.blocked THEN 'block' WHEN m.suspended_until>now() THEN 'suspend' ELSE 'mute' END ORDER BY created_at DESC,id DESC LIMIT 1) au ON true
+            WHERE m.account=$1 AND (m.blocked OR m.suspended_until>now() OR m.muted_until>now())
+            """,connection,transaction))
+        {Add(sanction,accountId);await using var reader=await sanction.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.Conflict(new{message="Активное ограничение для апелляции не найдено."});sanctionEvent=reader.GetInt64(0);sanctionAction=reader.GetString(1);}
+        long appealId;
+        await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.moderation_appeals(account,sanction_event,message) VALUES($1,$2,$3) ON CONFLICT(account,sanction_event) WHERE status='pending' DO UPDATE SET message=EXCLUDED.message RETURNING id",connection,transaction))
+        {Add(insert,accountId,sanctionEvent,message!);appealId=Convert.ToInt64(await insert.ExecuteScalarAsync(ct),System.Globalization.CultureInfo.InvariantCulture);}
+        await transaction.CommitAsync(ct);return Results.Accepted("/auth/moderation-appeals",new{id=appealId,status="pending",sanction=sanctionAction});
+    }
+    await using var list=new NpgsqlCommand("""
+        SELECT p.id,p.status,p.message,p.response,p.submitted_at,p.reviewed_at,au.action,au.reason
+        FROM astatradon.moderation_appeals p JOIN astatradon.admin_audit au ON au.id=p.sanction_event
+        WHERE p.account=$1 ORDER BY p.submitted_at DESC,p.id DESC LIMIT 50
+        """,connection,transaction);Add(list,accountId);await using var rows=await list.ExecuteReaderAsync(ct);var appeals=new List<object>();
+    while(await rows.ReadAsync(ct))appeals.Add(new{id=rows.GetInt64(0),status=rows.GetString(1),message=rows.GetString(2),response=rows.IsDBNull(3)?null:rows.GetString(3),submittedAt=rows.GetDateTime(4),reviewedAt=rows.IsDBNull(5)?(DateTime?)null:rows.GetDateTime(5),sanction=rows.GetString(6),sanctionReason=rows.GetString(7)});
+    await rows.DisposeAsync();object? activeSanction=null;
+    await using(var state=new NpgsqlCommand("SELECT CASE WHEN m.blocked THEN 'block' WHEN m.suspended_until>now() THEN 'suspend' WHEN m.muted_until>now() THEN 'mute' END,CASE WHEN m.blocked THEN m.block_reason WHEN m.suspended_until>now() THEN (SELECT reason FROM astatradon.admin_audit WHERE target=m.account AND action='suspend' ORDER BY created_at DESC,id DESC LIMIT 1) WHEN m.muted_until>now() THEN (SELECT reason FROM astatradon.admin_audit WHERE target=m.account AND action='mute' ORDER BY created_at DESC,id DESC LIMIT 1) END,CASE WHEN m.suspended_until>now() THEN m.suspended_until WHEN m.muted_until>now() THEN m.muted_until END FROM astatradon.moderation_state m WHERE m.account=$1 AND (m.blocked OR m.suspended_until>now() OR m.muted_until>now())",connection,transaction))
+    {Add(state,accountId);await using var current=await state.ExecuteReaderAsync(ct);if(await current.ReadAsync(ct))activeSanction=new{action=current.GetString(0),reason=current.IsDBNull(1)?null:current.GetString(1),expiresAt=current.IsDBNull(2)?(DateTime?)null:current.GetDateTime(2)};}
+    await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{activeSanction,appeals});
+});
+app.MapGet("/account/admin/moderation/appeals",async(HttpContext ctx,CancellationToken ct)=>
+{
+    if(db is null)return Results.StatusCode(503);var actor=await ReadAdminActor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await RolePermissions.HasAsync(db,actor.Value.Role,PlatformPermission.ModerateCommunity,ownerAccountId==actor.Value.Id,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var command=db.CreateCommand("""
+        SELECT p.id,p.account,a.name,a.public_id,p.message,p.submitted_at,au.action,au.reason
+        FROM astatradon.moderation_appeals p JOIN astatradon.accounts a ON a.id=p.account
+        JOIN astatradon.admin_audit au ON au.id=p.sanction_event
+        WHERE p.status='pending' AND a.deleted_at IS NULL ORDER BY p.submitted_at,p.id LIMIT 100
+        """);await using var reader=await command.ExecuteReaderAsync(ct);var items=new List<object>();
+    while(await reader.ReadAsync(ct))items.Add(new{id=reader.GetInt64(0),accountId=reader.GetGuid(1),userName=reader.GetString(2),astatId=reader.GetInt64(3),message=reader.GetString(4),submittedAt=reader.GetDateTime(5),sanction=reader.GetString(6),sanctionReason=reader.GetString(7)});
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(items);
+});
+app.MapPost("/account/admin/moderation/appeals/{id:long}/review",async(HttpContext ctx,long id,ModerationAppealReviewRequest request,CancellationToken ct)=>
+{
+    if(db is null)return Results.StatusCode(503);var decision=request.Decision?.Trim().ToLowerInvariant();var response=request.Response?.Trim();
+    if(id<=0||decision is not ("accepted" or "declined")||string.IsNullOrWhiteSpace(response)||response.Length<3||response.Length>1000)return Results.BadRequest();
+    var actor=await ReadAdminActor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await RolePermissions.HasAsync(db,actor.Value.Role,PlatformPermission.ModerateCommunity,ownerAccountId==actor.Value.Id,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    Guid accountId;string targetRole;long sanctionEvent;string sanctionAction;
+    await using(var find=new NpgsqlCommand("SELECT p.account,a.role,p.sanction_event,au.action FROM astatradon.moderation_appeals p JOIN astatradon.accounts a ON a.id=p.account JOIN astatradon.admin_audit au ON au.id=p.sanction_event WHERE p.id=$1 AND p.status='pending' AND a.deleted_at IS NULL FOR UPDATE OF p,a",connection,transaction))
+    {Add(find,id);await using var reader=await find.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.NotFound();accountId=reader.GetGuid(0);targetRole=reader.GetString(1);sanctionEvent=reader.GetInt64(2);sanctionAction=reader.GetString(3);}
+    if(accountId==actor.Value.Id||targetRole=="Owner"||await RoleHierarchy.RankAsync(db,targetRole,ct)>await RoleHierarchy.RankAsync(db,actor.Value.Role,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if(decision=="accepted")
+    {
+        await using var clear=new NpgsqlCommand("""
+            UPDATE astatradon.moderation_state m SET
+              blocked=CASE WHEN $2='block' THEN false ELSE m.blocked END,
+              block_reason=CASE WHEN $2='block' THEN NULL ELSE m.block_reason END,
+              suspended_until=CASE WHEN $2='suspend' THEN NULL ELSE m.suspended_until END,
+              muted_until=CASE WHEN $2='mute' THEN NULL ELSE m.muted_until END
+            WHERE m.account=$1 AND
+              (($2='block' AND m.blocked AND (SELECT id FROM astatradon.admin_audit WHERE target=$1 AND action='block' ORDER BY created_at DESC,id DESC LIMIT 1)=$3) OR
+               ($2='suspend' AND m.suspended_until>now() AND (SELECT id FROM astatradon.admin_audit WHERE target=$1 AND action='suspend' ORDER BY created_at DESC,id DESC LIMIT 1)=$3) OR
+               ($2='mute' AND m.muted_until>now() AND (SELECT id FROM astatradon.admin_audit WHERE target=$1 AND action='mute' ORDER BY created_at DESC,id DESC LIMIT 1)=$3))
+            """,connection,transaction);Add(clear,accountId,sanctionAction,sanctionEvent);await clear.ExecuteNonQueryAsync(ct);
+    }
+    await using(var update=new NpgsqlCommand("UPDATE astatradon.moderation_appeals SET status=$2,response=$3,reviewed_by=$4,reviewed_at=now() WHERE id=$1 AND status='pending'",connection,transaction))
+    {Add(update,id,decision,response,actor.Value.Id);if(await update.ExecuteNonQueryAsync(ct)!=1)return Results.Conflict();}
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,$2,$3,$4)",connection,transaction))
+    {Add(audit,actor.Value.Id,accountId,$"moderation.appeal.{decision}",$"Апелляция #{id}: {response}");await audit.ExecuteNonQueryAsync(ct);}
+    await transaction.CommitAsync(ct);return Results.NoContent();
+});
 app.MapGet("/account/admin/moderation/queue",async(HttpContext ctx,CancellationToken ct)=>
 {
     if(db is null)return Results.StatusCode(503);
@@ -3192,6 +3303,8 @@ record MfaEnrollRequest(string? Password);
 record RoleDefinitionRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[]? Permissions,bool Assignable);
 record ProfessionalStatusRequest(string? Status, string? Reason);
 record ProfessionalStatusDefinitionRequest(string? Key, string? Title, string? Description, string? Color, string? Icon, int DisplayPriority);
+record ModerationAppealAccessRequest(string? Mode,string? Email,string? Password,string? Message,string? TotpCode);
+record ModerationAppealReviewRequest(string? Decision,string? Response);
 record AdminUserNoteRequest(string? Note);
 record DeviceTrustEnrollRequest(Guid ChallengeId,string? Password,string? PublicKeySpki,string? Signature,string? Name,string? OperatingSystem,string? AppVersion,bool StrictIp=false,string? SidPseudonym=null,string? InstallationId=null,string? TotpCode=null);
 record DeviceTrustRevokeRequest(Guid DeviceId,string? Password);

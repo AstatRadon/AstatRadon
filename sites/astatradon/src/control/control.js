@@ -200,7 +200,7 @@ document.querySelectorAll('.nav-item[data-view]').forEach((button) => button.add
 $('#refresh-moderation').addEventListener('click',()=>loadModerationQueue().catch(e=>notify(e.message,true)));
 async function loadModerationQueue(){
   const rows=await api('/account/admin/moderation/queue'),root=$('#moderation-queue');root.replaceChildren();$('#moderation-count').textContent=String(rows.length);
-  if(!rows.length){root.append(element('div','empty','Активных предупреждений и ограничений нет.'));return}
+  if(!rows.length)root.append(element('div','empty','Активных предупреждений и ограничений нет.'));
   const actorRole=dataRole(),actorRank=rolePriorities.get(actorRole)||0,memberRank=rolePriorities.get('Member')||0;
   for(const item of rows){
     const card=element('article','user-row'),info=element('div'),title=element('strong','',`${item.name} · #${String(item.astatId).padStart(15,'0')} · ${window.astatRole?window.astatRole(item.role):item.role}`),states=[];
@@ -221,6 +221,18 @@ async function loadModerationQueue(){
     }
     root.append(card);
   }
+  const appealsRoot=$('#moderation-appeals');
+  try{
+    const appeals=await api('/account/admin/moderation/appeals');appealsRoot.replaceChildren();$('#appeal-count').textContent=String(appeals.length);
+    if(!appeals.length){appealsRoot.append(element('div','empty','Открытых апелляций нет.'));return}
+    for(const appeal of appeals){
+      const card=element('article','user-row'),info=element('div'),title=element('strong','',`${appeal.userName} · #${String(appeal.astatId).padStart(15,'0')} · ${appeal.sanction}`),meta=element('small','',new Date(appeal.submittedAt).toLocaleString('ru-RU')),reason=element('p','',`Причина санкции: ${appeal.sanctionReason}`),message=element('p','',appeal.message),controls=element('div','role-cell'),decision=element('select','role-select'),response=element('input','reason-input');
+      for(const [value,label] of [['accepted','Принять'],['declined','Отклонить']]){const option=element('option','',label);option.value=value;decision.add(option)}
+      response.placeholder='Ответ пользователю (обязателен)';response.maxLength=1000;
+      const submit=element('button','button secondary','Рассмотреть');submit.onclick=async()=>{if(response.value.trim().length<3){notify('Добавьте короткий ответ пользователю.',true);return}if(!await window.astatControlDialogs.confirm('Подтвердите решение',`${decision.value==='accepted'?'Принять':'Отклонить'} апелляцию ${appeal.userName}?`,'Сохранить'))return;try{await api(`/account/admin/moderation/appeals/${appeal.id}/review`,{method:'POST',body:JSON.stringify({decision:decision.value,response:response.value.trim()})});notify('Решение сохранено в журнале аудита.');await loadModerationQueue();await loadAudit()}catch(e){notify(e.message,true)}};
+      info.append(title,meta,reason,message);controls.append(decision,response,submit);card.append(info,controls);appealsRoot.append(card);
+    }
+  }catch(e){appealsRoot.replaceChildren(element('div','empty',`Апелляции недоступны: ${e.message}`));$('#appeal-count').textContent='!'}
 }
 
 const displaySupportLabel = (value) => window.astatText?.(value) ?? value;

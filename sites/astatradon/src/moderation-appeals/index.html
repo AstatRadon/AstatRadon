@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#08080c"><title>Апелляции модерации</title>
+  <link rel="stylesheet" href="/control/control.css?v=20261218-moderation-appeals-r1">
+  <style>
+    body{min-height:100vh;background:#08080c;color:#f5f5f7}.appeal-wrap{width:min(760px,calc(100% - 32px));margin:7vh auto}.appeal-head{margin-bottom:20px}.appeal-head .eyebrow{color:#ff4d0d}.appeal-head h1{font-size:30px;margin:6px 0}.appeal-head p{color:#9999aa}.appeal-panel{margin-bottom:14px}.appeal-panel label{display:block;color:#c4c4cc;margin:14px 0 6px;font-size:12px}.appeal-panel input,.appeal-panel textarea{width:100%;background:#0b0b10;color:#f5f5f7;border:1px solid #292932;border-radius:5px;padding:10px;font:inherit}.appeal-panel textarea{min-height:120px;resize:vertical}.appeal-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.appeal-result{white-space:pre-wrap;overflow-wrap:anywhere}.appeal-result article{padding:14px;border:1px solid #292932;border-radius:5px;background:#191920;margin-top:10px}.appeal-result h3{font-size:15px;margin:0 0 8px;color:#ff7045}.appeal-result p{margin:5px 0;color:#d2d2da}.appeal-result small{color:#9999aa}.notice{color:#9999aa;font-size:12px;margin-top:12px}
+  </style>
+</head>
+<body>
+  <main class="appeal-wrap">
+    <header class="appeal-head"><p class="eyebrow">ASTATRADON / ACCOUNT SAFETY</p><h1>Апелляция модерации</h1><p>Проверьте действующие ограничения, подайте апелляцию или посмотрите ответ команды. Здесь нельзя войти в сообщество: форма проверяет учётные данные только для этой операции.</p></header>
+    <form id="appeal-form" class="panel appeal-panel">
+      <label for="email">Электронная почта</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required>
+      <label for="password">Пароль аккаунта</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+      <label for="totp">Код TOTP или восстановления (если включена MFA)</label><input id="totp" name="totp" autocomplete="one-time-code" maxlength="32">
+      <label for="message">Объяснение апелляции</label><textarea id="message" name="message" maxlength="2000" minlength="20" placeholder="Опишите, какое решение вы просите пересмотреть и почему."></textarea>
+      <div class="appeal-actions"><button id="check-status" class="button secondary" type="button">Проверить ограничения и ответы</button><button class="button primary" type="submit">Подать апелляцию</button></div>
+      <p class="notice">Передача данных доступна только через HTTPS. Пароль, MFA-код и текст не сохраняются в браузере.</p><p id="status" class="message" role="status" aria-live="polite"></p>
+    </form>
+    <section class="panel appeal-panel"><h2>Состояние и история</h2><div id="results" class="appeal-result"><p class="notice">Введите данные аккаунта и нажмите «Проверить ограничения и ответы».</p></div></section>
+    <a class="button quiet" href="/">На главную</a>
+  </main>
+  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="appeals.js?v=20261218-moderation-appeals-r1" defer></script>
+</body>
+</html>
