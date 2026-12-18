@@ -259,7 +259,9 @@ $probe$;
         Assert-Status $unauthenticated 401 "Unauthenticated admin read is denied: $route"
     }
     Write-Output "PASS all $($adminReadRoutes.Count) administrative read routes require an active session"
-    $academyCatalogAuthorizationProbe='{"courses":'+(Get-Content (Join-Path $root 'website/academy/courses.json') -Raw)+'}'
+    $academyProbeCourses=@(Get-Content (Join-Path $root 'sites/astatradon/src/academy/courses.json') -Raw | ConvertFrom-Json)
+    foreach($course in $academyProbeCourses){$course|Add-Member -NotePropertyName correct -NotePropertyValue 0 -Force}
+    $academyCatalogAuthorizationProbe=ConvertTo-Json -InputObject @{courses=$academyProbeCourses} -Depth 30 -Compress
     $adminWriteRoutes=@(
         @{method='Put';route="account/admin/users/$fixtureId/professional-status";body='{"status":"Member","reason":"authorization probe"}'},
         @{method='Post';route="account/admin/users/$fixtureId/notes";body='{"note":"authorization probe"}'},

@@ -1,6 +1,6 @@
 ## PostgreSQL integration migration bootstrap · 2026-12-18
 
-Resolved fresh-database migration setup and additive catalog-count failures. The PostgreSQL suite then reached the unauthenticated admin-write matrix; corrected malformed note, role, professional-status, appeal-review, and Academy catalog payloads so those probes test authorization rather than request validation. API Release build, ServerChecks, Desktop Smoke, and all 63 Website checks passed locally. PostgreSQL CI rerun is still pending; previous failures came from malformed probe payloads, and one workflow checkout attempt hit a transient GitHub connection error. No production deployment.
+Resolved fresh-database migration setup and additive catalog-count failures. The PostgreSQL suite then reached the unauthenticated admin-write matrix; corrected malformed note, role, professional-status, appeal-review, and Academy catalog payloads (including server-only answer indexes) so those probes test authorization rather than request validation. API Release build, ServerChecks, Desktop Smoke, and all 63 Website checks passed locally. PostgreSQL CI rerun is still pending; previous failures came from malformed probe payloads, and one workflow checkout attempt hit a transient GitHub connection error. No production deployment.
 
 ## Moderation notifications · 2026-12-18
 
