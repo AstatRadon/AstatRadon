@@ -1,3 +1,6 @@
+## Transaction-locked release administration · 2026-12-18
+
+Release publish/edit/withdraw operations now lock and recheck the configured Owner within their mutation transactions. The release catalog change and audit record commit atomically, including version-conflict handling during edits. Added ServerChecks guards for all three routes. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
 ## Transaction-locked Roadmap administration · 2026-12-18
 
 Roadmap creation, editing and deletion now lock and recheck the configured Owner within the mutation transaction. Public roadmap changes and their audit records are committed atomically. Added ServerChecks guards for all three routes. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.

@@ -1,3 +1,7 @@
+## 0.5.0 — Transaction-locked release administration
+
+- Release publish/edit/withdraw now verify the configured Owner from the locked account row inside the mutation transaction.
+- Release catalog changes and audit records commit together; version-conflict handling remains intact. Added ServerChecks regression guards. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors.
 ## 0.5.0 — Transaction-locked Roadmap administration
 
 - Roadmap create/edit/delete now recheck the configured Owner from the locked account row inside the mutation transaction.
