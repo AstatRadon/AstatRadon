@@ -694,11 +694,11 @@ internal static class ServerChecks
             ["Owner"] = Enum.GetValues<PlatformPermission>().ToHashSet(),
             ["CoOwner"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
                 PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
-                PlatformPermission.PublishNews, PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
+                PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
                 PlatformPermission.ManageAcademy, PlatformPermission.ManageSecurity, PlatformPermission.ManageProfessionalStatuses],
             ["SuperAdministrator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
                 PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
-                PlatformPermission.PublishNews, PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
+                PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
                 PlatformPermission.ManageAcademy, PlatformPermission.ManageProfessionalStatuses],
             ["Admin"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
                 PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
@@ -711,7 +711,7 @@ internal static class ServerChecks
             ["Moderator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageSupport],
             ["SupportLead"] = [PlatformPermission.ManageSupport, PlatformPermission.ManageUsers],
             ["CommunityManager"] = [PlatformPermission.ManageCommunitySettings, PlatformPermission.ModerateCommunity],
-            ["ContentManager"] = [PlatformPermission.ManageContent, PlatformPermission.PublishNews],
+            ["ContentManager"] = [PlatformPermission.ManageContent],
             ["AcademyManager"] = [PlatformPermission.ManageAcademy],
             ["Auditor"] = [PlatformPermission.ViewAuditLogs],
             ["SupportAgent"] = [PlatformPermission.ManageSupport],
@@ -729,6 +729,12 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Built-in role permission policy is inconsistent for {role}/{permission}.");
         }
         Console.WriteLine("PASS the full built-in role permission matrix matches the seeded catalog and Owner identity is verified");
+        var rolePermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "RolePermissions.cs"));
+        if (!rolePermissionsSource.Contains("permission is PlatformPermission.ManagePlatform or PlatformPermission.PublishNews) return false;", StringComparison.Ordinal) ||
+            !rolePermissionsSource.Contains("permissions.Remove(nameof(PlatformPermission.PublishNews));", StringComparison.Ordinal) ||
+            !programSource.Contains("if (roleKey != \"Owner\") permissions = permissions.Where(permission => permission is not (nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews)))", StringComparison.Ordinal))
+            throw new InvalidOperationException("Only the verified Owner may retain or receive the critical news/platform permissions.");
+        Console.WriteLine("PASS only the configured Owner retains official-news and critical platform permissions, including stale role rows");
         foreach (var address in new[] { "127.0.0.1", "10.0.0.1", "169.254.169.254", "100.64.0.1", "192.0.0.1", "192.0.0.8", "192.0.0.170", "192.0.0.171", "192.0.0.255", "192.0.2.1", "::1", "::8.8.8.8", "fc00::1", "fe80::1", "2001:10::1", "2001:1f:ffff::1", "2001:db8::1", "::ffff:127.0.0.1" })
             if (PublicRdapHttpHandler.IsPublicAddress(IPAddress.Parse(address)))
                 throw new InvalidOperationException($"RDAP public-address filter accepted non-public address {address}");

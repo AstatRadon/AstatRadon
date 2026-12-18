@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Owner-only critical permissions
+
+- Restricted official news publishing and critical platform controls to the verified Owner account. Other role definitions no longer expose these permissions, including stale grants.
+
 ## 0.5.0 — Moderation appeals
 
 - Added a password- and MFA-verified appeals portal for restricted users. It returns current sanction details and appeal decisions without issuing a general account session; requests are rate limited and credentials are cleared client-side.

@@ -147,8 +147,8 @@ if (args.Contains("--migrate"))
             updated_at timestamptz NOT NULL DEFAULT now());
         INSERT INTO astatradon.platform_roles(role_key,title,description,color,icon,priority,permissions,is_system,assignable) VALUES
             ('Owner','Владелец платформы','Полный доступ владельца; защищённая системная роль.','#FF4B36','shield-star',600,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','ManagePlatform','PublishNews'],true,false),
-            ('CoOwner','Co-Owner','Совладелец с делегированными административными разрешениями.','#FB7185','shield-star',590,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','PublishNews','ManageSupport','ManageContent','ManageAcademy','ManageSecurity','ManageProfessionalStatuses'],true,true),
-            ('SuperAdministrator','Super Administrator','Главный администратор платформы.','#F97316','shield-check',550,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','PublishNews','ManageSupport','ManageContent','ManageAcademy','ManageProfessionalStatuses'],true,true),
+            ('CoOwner','Co-Owner','Совладелец с делегированными административными разрешениями.','#FB7185','shield-star',590,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','ManageSupport','ManageContent','ManageAcademy','ManageSecurity','ManageProfessionalStatuses'],true,true),
+            ('SuperAdministrator','Super Administrator','Главный администратор платформы.','#F97316','shield-check',550,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','ManageSupport','ManageContent','ManageAcademy','ManageProfessionalStatuses'],true,true),
             ('Admin','Legacy Administrator','Совместимость с существующими назначениями администратора.','#F97316','shield-check',500,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','ManageSupport'],true,true),
             ('Administrator','Administrator','Администрирование пользователей, ролей и настроек сообщества.','#F97316','shield-check',490,ARRAY['ModerateCommunity','ManageUsers','ManageAccounts','ManageRoles','ManageCommunitySettings','ViewAuditLogs','ManageSupport'],true,true),
             ('SecurityOfficer','Security Officer','Работа с безопасностью и журналами аудита.','#FB7185','shield',470,ARRAY['ManageSecurity','ViewAuditLogs'],true,true),
@@ -156,7 +156,7 @@ if (args.Contains("--migrate"))
             ('Moderator','Moderator','Модерация сообщества.','#EAB308','shield',400,ARRAY['ModerateCommunity','ManageUsers','ManageSupport'],true,true),
             ('SupportLead','Support Lead','Руководитель поддержки пользователей.','#22D3EE','life-buoy',380,ARRAY['ManageSupport','ManageUsers'],true,true),
             ('CommunityManager','Community Manager','Управление настройками сообщества и его публикациями.','#34D399','users',360,ARRAY['ManageCommunitySettings','ModerateCommunity'],true,true),
-            ('ContentManager','Content Manager','Публикация официальных материалов.','#A78BFA','file-text',340,ARRAY['ManageContent','PublishNews'],true,true),
+            ('ContentManager','Content Manager','Управление материалами платформы.','#A78BFA','file-text',340,ARRAY['ManageContent'],true,true),
             ('AcademyManager','Academy Manager','Управление учебными материалами и каталогом академии.','#60A5FA','graduation-cap',320,ARRAY['ManageAcademy'],true,true),
             ('Auditor','Auditor','Чтение журналов аудита.','#94A3B8','clipboard-list',300,ARRAY['ViewAuditLogs'],true,true),
             ('SupportAgent','Support Agent','Работа с обращениями поддержки.','#22D3EE','life-buoy',280,ARRAY['ManageSupport'],true,true),
@@ -1852,11 +1852,16 @@ app.MapGet("/account/admin/role-catalog", async (HttpContext ctx, CancellationTo
     await using var command = db.CreateCommand("SELECT role_key,title,description,color,icon,priority,permissions,is_system,assignable FROM astatradon.platform_roles ORDER BY priority DESC,role_key");
     await using var reader = await command.ExecuteReaderAsync(ct);
     var roles = new List<object>();
-    while (await reader.ReadAsync(ct)) roles.Add(new {
-        key = reader.GetString(0), title = reader.GetString(1), description = reader.GetString(2),
-        color = reader.GetString(3), icon = reader.GetString(4), priority = reader.GetInt32(5),
-        permissions = reader.GetFieldValue<string[]>(6), isSystem = reader.GetBoolean(7), assignable = reader.GetBoolean(8)
-    });
+    while (await reader.ReadAsync(ct)) {
+        var roleKey = reader.GetString(0);
+        var permissions = reader.GetFieldValue<string[]>(6);
+        if (roleKey != "Owner") permissions = permissions.Where(permission => permission is not (nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews))).ToArray();
+        roles.Add(new {
+            key = roleKey, title = reader.GetString(1), description = reader.GetString(2),
+            color = reader.GetString(3), icon = reader.GetString(4), priority = reader.GetInt32(5),
+            permissions, isSystem = reader.GetBoolean(7), assignable = reader.GetBoolean(8)
+        });
+    }
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(roles);
 });
