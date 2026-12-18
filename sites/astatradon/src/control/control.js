@@ -366,7 +366,10 @@ function renderUsers(users) {
     const cell = row.insertCell();
     const role = user.roles?.[0] || 'Guest';
     const label = element('span', 'badge-role', role); cell.append(label);
-    if (user.userName === currentUserName) continue;
+    const profile = element('button','button secondary','Карточка'); profile.type='button';
+    profile.setAttribute('aria-label',`Открыть карточку администратора: ${user.userName}`);
+    profile.addEventListener('click',()=>loadAdminUserDetail(user)); cell.append(profile);
+    if (user.userName === currentUserName) { const selfState=row.insertCell();selfState.className='state-cell';selfState.textContent='Текущий аккаунт';continue; }
     const actorRank = rolePriorities.get(currentRoleKey) || 0;
     const targetRank = rolePriorities.get(role) || 0;
     const stateCell = row.insertCell(); stateCell.className = 'state-cell';
@@ -420,6 +423,39 @@ function renderUsers(users) {
     details.append(history); cell.append(details);
   }
   container.append(table);
+}
+
+async function loadAdminUserDetail(user){
+  const root=$('#user-detail');root.classList.remove('hidden');root.replaceChildren(element('div','empty','Загружаю карточку пользователя…'));
+  try{
+    const data=await api(`/account/admin/users/${encodeURIComponent(user.accountId)}/detail`),account=data.account,permissions=data.permissions;
+    root.replaceChildren();
+    const header=element('div','panel-head'),title=element('h2','',`${account.userName} · ASTAT #${String(account.astatId).padStart(15,'0')}`),close=element('button','button secondary','Закрыть');close.type='button';close.onclick=()=>root.classList.add('hidden');header.append(title,close);root.append(header);
+    const state=account.blocked?'Заблокирован':account.reviewRequired?'Требует проверки':account.suspendedUntil&&new Date(account.suspendedUntil)>new Date()?`Приостановлен до ${new Date(account.suspendedUntil).toLocaleString('ru-RU')}`:account.mutedUntil&&new Date(account.mutedUntil)>new Date()?`Ограничен чат до ${new Date(account.mutedUntil).toLocaleString('ru-RU')}`:'Активен';
+    const fields=[`UUID: ${account.accountId}`,`Email подтверждён: ${account.emailConfirmed?'да':'нет'}`,`Роль: ${account.role}`,`Профессиональный статус: ${account.professionalStatus}`,`Регистрация: ${new Date(account.createdAt).toLocaleString('ru-RU')}`,`Состояние: ${state}`];
+    if(typeof account.email==='string')fields.splice(1,0,`Email: ${account.email}`);
+    if(account.lastActivity)fields.push(`Последняя активность: ${new Date(account.lastActivity).toLocaleString('ru-RU')}`);
+    if(typeof account.mfaEnabled==='boolean')fields.push(`MFA: ${account.mfaEnabled?'включена':'не включена'} · активные сессии: ${account.activeSessionCount}`);
+    if(account.blockReason)fields.push(`Причина блокировки: ${account.blockReason}`);if(account.reviewReason)fields.push(`Причина проверки: ${account.reviewReason}`);
+    root.append(element('p','',fields.join('\n')));
+    const addHistory=(heading,items,format)=>{const section=element('section','user-detail-history');section.append(element('h3','',heading));if(!Array.isArray(items)||!items.length)section.append(element('p','muted','Записей пока нет.'));else for(const item of items.slice(0,30))section.append(element('p','',format(item)));root.append(section)};
+    if(Array.isArray(data.sessions))addHistory('Активные сессии',data.sessions,item=>`${item.deviceName} · последняя активность ${new Date(item.lastSeenAt).toLocaleString('ru-RU')} · срок ${new Date(item.expiresAt).toLocaleString('ru-RU')}`);
+    if(permissions.canManageRoles||permissions.canViewAudit)addHistory('История ролей',data.roleHistory,item=>`${new Date(item.createdAt).toLocaleString('ru-RU')} · ${item.oldRole||'старое значение не сохранено'} → ${item.newRole||'значение не сохранено'} · ${item.actor} · ${item.reason}`);
+    if(permissions.canModerate||permissions.canViewAudit)addHistory('История модерации',data.moderationHistory,item=>`${new Date(item.createdAt).toLocaleString('ru-RU')} · ${item.actor} · ${item.action} · ${item.reason}`);
+    if(permissions.canManageStatuses)addHistory('Профессиональные статусы',data.professionalStatusHistory,item=>`${new Date(item.createdAt).toLocaleString('ru-RU')} · ${item.oldStatus} → ${item.newStatus} · ${item.actor} · ${item.reason}`);
+    const actorRank=rolePriorities.get(currentRoleKey)||0,targetRank=rolePriorities.get(account.role)||0;
+    const canRevokeSessions=(permissions.canManageAccounts===true&&actorRank>targetRank&&account.role!=='Owner')||(permissions.canModerate===true&&targetRank>0&&targetRank<=(rolePriorities.get('Member')||0));
+    if(user.userName!==currentUserName&&canRevokeSessions){
+      const revoke=element('button','button danger','Отозвать все сессии');revoke.type='button';revoke.onclick=async()=>{const reason=await window.astatControlDialogs.text({title:'Отозвать сессии пользователя',label:'Причина',description:'Пользователь выйдет со всех устройств; действие попадёт в аудит.',minLength:3,maxLength:500,confirmLabel:'Продолжить'});if(reason===null)return;if(!await window.astatControlDialogs.confirm('Подтвердите отзыв сессий',`Завершить все сессии ${user.userName}?`,'Отозвать'))return;try{await api('/account/admin/moderation',{method:'POST',body:JSON.stringify({userName:user.userName,action:'revoke_sessions',reason})});notify('Сессии отозваны и действие записано в аудит.');await loadAdminUserDetail(user);await refreshUsers()}catch(e){notify(e.message,true)}};root.append(revoke);
+    }
+    if(permissions.canManageAccounts){
+      const notesSection=element('section','user-detail-history');notesSection.append(element('h3','','Приватные административные заметки'));const noteList=element('div','');notesSection.append(noteList);
+      const renderNotes=notes=>{noteList.replaceChildren();if(!notes.length){noteList.append(element('p','muted','Заметок пока нет.'));return}for(const note of notes)noteList.append(element('p','',`${new Date(note.createdAt).toLocaleString('ru-RU')} · ${note.author}: ${note.note}`))};
+      renderNotes(await api(`/account/admin/users/${encodeURIComponent(user.accountId)}/notes`));
+      const form=document.createElement('form'),input=document.createElement('textarea');input.maxLength=2000;input.minLength=3;input.required=true;input.placeholder='Заметка видна только администраторам с правом управления аккаунтами';input.setAttribute('aria-label','Новая административная заметка');const save=element('button','button primary','Добавить заметку');save.type='submit';form.append(input,save);form.addEventListener('submit',async event=>{event.preventDefault();save.disabled=true;try{await api(`/account/admin/users/${encodeURIComponent(user.accountId)}/notes`,{method:'POST',body:JSON.stringify({note:input.value})});input.value='';renderNotes(await api(`/account/admin/users/${encodeURIComponent(user.accountId)}/notes`));notify('Заметка сохранена и записана в аудит.')}catch(e){notify(e.message,true)}finally{save.disabled=false}});notesSection.append(form);root.append(notesSection);
+    }
+    root.scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(error){root.replaceChildren(element('div','empty',error.message));}
 }
 
 let userPage = 1;

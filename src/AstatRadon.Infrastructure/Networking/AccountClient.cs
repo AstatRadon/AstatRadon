@@ -340,6 +340,23 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<AdminUserInfo>>(ct)) ?? new List<AdminUserInfo>();
 	}
 
+	public async Task<JsonElement> GetAdminUserDetailsAsync(Guid accountId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"account/admin/users/{accountId:D}/detail", null, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetAdminUserNotesAsync(Guid accountId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"account/admin/users/{accountId:D}/notes", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task AddAdminUserNoteAsync(Guid accountId, string note, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Post, $"account/admin/users/{accountId:D}/notes", JsonContent.Create(new { note }), ct)) { }
+	}
+
 	public async Task<JsonElement> AdminOverviewAsync(CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/overview", null, ct);

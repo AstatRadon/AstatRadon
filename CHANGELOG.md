@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Permission-scoped user detail cards
+
+- Desktop and Website admin directories now open a full account card with account identifiers, administrative and professional status, moderated state, authorized session summary, role/status/moderation history, and MFA state for account managers.
+- Added private administrator notes visible only to `ManageAccounts`; notes are append-only and their creation is recorded in admin audit without copying the note text into the audit reason. Session credentials and IP addresses are never returned by the detail endpoint.
+- Role changes now preserve old and new role keys through an additive PostgreSQL migration. Added Website, Smoke and ServerChecks regression coverage.
+
 ## 0.5.0 — Searchable admin user directory
 
 - The admin user list now supports account-state and role filters, server-side sorting, bounded 50-row pagination and total/page metadata. Requests use the existing permission-checked API; private responses remain `no-store`.

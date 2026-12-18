@@ -4905,6 +4905,62 @@ try {
                     card.Children.Add(new TextBlock { Text = $"{user.UserName} · #{user.AstatId:D15}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.Text) });
                     card.Children.Add(new TextBlock { Text = $"{user.Email} · {(user.EmailConfirmed ? "почта подтверждена" : "почта не подтверждена")} · {roles}\nСоздан: {user.CreatedAt.ToLocalTime():g} · предупреждений: {user.WarningCount}{(user.IsBlocked ? " · заблокирован" : "")}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
                     card.Children.Add(Button("Открыть модерацию аккаунта", () => { pendingAdminSearch = user.UserName; page = "Модерация"; RenderPage(); }));
+                    var detailPanel = new StackPanel { Spacing = 6, Visibility = Visibility.Collapsed };
+                    var detailButton = Button("Открыть карточку администратора", async () =>
+                    {
+                        detailPanel.Visibility = Visibility.Visible;
+                        detailPanel.Children.Clear();
+                        detailPanel.Children.Add(new TextBlock { Text = "Загрузка разрешённых данных…", Foreground = Brush(UiTokens.MutedText) });
+                        try
+                        {
+                            var detail = await account.GetAdminUserDetailsAsync(user.AccountId);
+                            var info = detail.GetProperty("account");
+                            var permissions = detail.GetProperty("permissions");
+                            var lines = new List<string>
+                            {
+                                $"ASTAT ID: #{AdminValue(info, "astatId")} · UUID: {AdminValue(info, "accountId")}",
+                                $"Роль: {RoleCatalog.RussianName(AdminValue(info, "role"))} · профессиональный статус: {AdminValue(info, "professionalStatus")}",
+                                $"Email подтверждён: {AdminValue(info, "emailConfirmed")} · регистрация: {AdminValue(info, "createdAt")}",
+                                $"Модерация: {AdminValue(info, "blocked")} · проверка: {AdminValue(info, "reviewRequired")} · предупреждений: {user.WarningCount}"
+                            };
+                            if (permissions.GetProperty("canManageAccounts").GetBoolean())
+                            {
+                                lines.Add($"Email: {AdminValue(info, "email")} · MFA включена: {AdminValue(info, "mfaEnabled")}");
+                                lines.Add($"Последняя активность: {AdminValue(info, "lastActivity")} · активных сессий: {AdminValue(info, "activeSessionCount")}");
+                            }
+                            detailPanel.Children.Clear();
+                            detailPanel.Children.Add(new TextBlock { Text = string.Join("\n", lines), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
+                            foreach (var group in new[] { ("Сессии", "sessions"), ("История ролей", "roleHistory"), ("История модерации", "moderationHistory"), ("История профессиональных статусов", "professionalStatusHistory") })
+                            {
+                                if (!detail.TryGetProperty(group.Item2, out var entries) || entries.ValueKind != System.Text.Json.JsonValueKind.Array || entries.GetArrayLength() == 0) continue;
+                                var recent = entries.EnumerateArray().Take(8).Select(entry =>
+                                {
+                                    if (group.Item2 == "sessions") return $"{AdminValue(entry, "deviceName")} · {AdminValue(entry, "lastSeenAt")} · истекает {AdminValue(entry, "expiresAt")}";
+                                    if (group.Item2 == "roleHistory") return $"{AdminValue(entry, "createdAt")} · {AdminValue(entry, "oldRole")} → {AdminValue(entry, "newRole")} · {AdminValue(entry, "reason")}";
+                                    if (group.Item2 == "professionalStatusHistory") return $"{AdminValue(entry, "createdAt")} · {AdminValue(entry, "oldStatus")} → {AdminValue(entry, "newStatus")} · {AdminValue(entry, "reason")}";
+                                    return $"{AdminValue(entry, "createdAt")} · {AdminValue(entry, "action")} · {AdminValue(entry, "reason")}";
+                                });
+                                detailPanel.Children.Add(new TextBlock { Text = group.Item1 + "\n" + string.Join("\n", recent), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
+                            }
+                            if (permissions.GetProperty("canManageAccounts").GetBoolean())
+                            {
+                                var notes = await account.GetAdminUserNotesAsync(user.AccountId);
+                                var noteList = notes.Take(10).Select(note => $"{AdminValue(note, "createdAt")} · {AdminValue(note, "author")}: {AdminValue(note, "note")}");
+                                var noteHistoryText = new TextBlock { Text = notes.Count == 0 ? "Административных заметок пока нет." : "Заметки\n" + string.Join("\n", noteList), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) };
+                                detailPanel.Children.Add(noteHistoryText);
+                                var noteInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Приватная административная заметка", PlaceholderText = "3–2000 символов", AcceptsReturn = true, MaxLength = 2000, MinHeight = 72 };
+                                detailPanel.Children.Add(noteInput);
+                                detailPanel.Children.Add(Button("Добавить заметку", async () =>
+                                {
+                                    try { await account.AddAdminUserNoteAsync(user.AccountId, noteInput.Text); noteInput.Text = ""; var updatedNotes = await account.GetAdminUserNotesAsync(user.AccountId); noteHistoryText.Text = updatedNotes.Count == 0 ? "Административных заметок пока нет." : "Заметки\n" + string.Join("\n", updatedNotes.Take(10).Select(note => $"{AdminValue(note, "createdAt")} · {AdminValue(note, "author")}: {AdminValue(note, "note")}")); status.Text = "Заметка сохранена и действие записано в аудит."; }
+                                    catch (Exception ex) { status.Text = "Не удалось сохранить заметку: " + Explain(ex); }
+                                }));
+                            }
+                        }
+                        catch (Exception ex) { detailPanel.Children.Clear(); detailPanel.Children.Add(new TextBlock { Text = "Карточка недоступна: " + Explain(ex), Foreground = Brush(UiTokens.MutedText) }); }
+                    });
+                    card.Children.Add(detailButton);
+                    card.Children.Add(detailPanel);
                     results.Children.Add(card);
                 }
             }

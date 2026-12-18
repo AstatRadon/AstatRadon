@@ -1,3 +1,7 @@
+## Admin user detail cards · 2026-12-18
+
+Desktop and Website now open an account detail card with capability-scoped email, active session metadata, MFA state, professional status, moderation state, and role/moderation/status history. `ManageAccounts` gates email/session/MFA details and append-only private notes; `ManageUsers`, moderation, audit, role and professional-status histories each retain their own permission checks. Session tokens and IPs are not returned. Role history now stores old/new role keys using additive PostgreSQL migration. Website regressions, ServerChecks, Desktop Smoke, Release x64 build, and the 821-entry ZIP validation passed; build had zero warnings/errors and no PDB files. Desktop archive `artifacts/AstatRadon-0.5.0-admin-card-20261218-win-x64.zip` SHA-256: `F92DF57635F0CD98E8D3683680F084DBA9C4BFB6EB8520E24C61347E26E9B877`. Production remains unchanged.
+
 ## Admin user directory · 2026-12-18
 
 Server-side account search now supports state and role filters, parameterized sorting, and bounded 50-row pagination with total-count headers. Website and API-served admin assets are synchronized, cache-busted, and compressed variants verified. Website regression tests, ServerChecks, Desktop Smoke, and the x64 Release build passed; build had zero warnings/errors. Production site/API remain unchanged pending the legal release gate.

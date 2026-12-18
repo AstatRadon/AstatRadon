@@ -1,3 +1,7 @@
+## Admin user detail cards · 2026-12-18
+
+The Website and native Desktop user directories now open server-backed detail cards with identifiers, state, role/professional history and permission-gated account activity. Session responses omit tokens and IPs. Private notes are append-only, limited to `ManageAccounts` and leave an audit event. Role changes persist old and new role values through additive PostgreSQL columns. Website regressions, ServerChecks, Desktop Smoke, Release x64 build, and the 821-entry ZIP validation passed; the build had zero warnings/errors and no PDB files. The matching Desktop candidate is `artifacts/AstatRadon-0.5.0-admin-card-20261218-win-x64.zip` (SHA-256 `F92DF57635F0CD98E8D3683680F084DBA9C4BFB6EB8520E24C61347E26E9B877`). Production files are untouched.
+
 ## Admin user directory · 2026-12-18
 
 The Control Center user directory now supports filters for account state and role, parameterized server-side sorting, 50-row pagination and server-provided result totals. The API continues to enforce ManageUsers and returns private results with `no-store`. Website regression tests, ServerChecks, Desktop Smoke and the x64 Release build passed. Publishing remains blocked by the Terms/Privacy draft gate and still requires release authorization.

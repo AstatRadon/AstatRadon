@@ -345,6 +345,8 @@ if (args.Contains("--migrate"))
             action text NOT NULL,
             reason text NOT NULL,
             created_at timestamptz NOT NULL DEFAULT now());
+        ALTER TABLE astatradon.role_audit ADD COLUMN IF NOT EXISTS old_role text;
+        ALTER TABLE astatradon.role_audit ADD COLUMN IF NOT EXISTS new_role text;
         CREATE INDEX IF NOT EXISTS role_audit_target_created
             ON astatradon.role_audit(target, created_at DESC);
         CREATE TABLE IF NOT EXISTS astatradon.admin_audit (
@@ -356,6 +358,14 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS admin_audit_target_created
             ON astatradon.admin_audit(target, created_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.admin_user_notes (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            author uuid NOT NULL REFERENCES astatradon.accounts(id),
+            note text NOT NULL CHECK (length(note) BETWEEN 3 AND 2000),
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS admin_user_notes_account_created
+            ON astatradon.admin_user_notes(account, created_at DESC);
         CREATE TABLE IF NOT EXISTS astatradon.moderation_state (
             account uuid PRIMARY KEY REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
             blocked boolean NOT NULL DEFAULT false,
@@ -2126,6 +2136,18 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
         Add(update, request.Role, targetId);
         await update.ExecuteNonQueryAsync(ct);
     }
+    await using (var roleAudit = new NpgsqlCommand("""
+        INSERT INTO astatradon.role_audit(actor,target,action,reason,old_role,new_role)
+        VALUES ($1,$2,'role_changed',$3,$4,$5)
+        """, connection, transaction))
+    {
+        var reason = string.IsNullOrWhiteSpace(request.Reason)
+            ? "Role changed through account administration API"
+            : request.Reason.Trim();
+        if (reason.Length > 500) reason = reason[..500];
+        Add(roleAudit, actorId, targetId, reason, targetRole, request.Role);
+        await roleAudit.ExecuteNonQueryAsync(ct);
+    }
     await using (var audit = new NpgsqlCommand("""
         INSERT INTO astatradon.admin_audit(actor, target, action, reason)
         VALUES ($1, $2, 'role_changed', $3)
@@ -2580,6 +2602,157 @@ app.MapGet("/account/admin/users", async (HttpContext ctx, string? query, int? p
     ctx.Response.Headers["X-Page-Size"] = size.ToString(System.Globalization.CultureInfo.InvariantCulture);
     return Results.Ok(users);
 });
+app.MapGet("/account/admin/users/{accountId:guid}/detail", async (Guid accountId, HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    var isOwner = ownerAccountId == actor.Value.Id;
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageUsers, isOwner, ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var canManageAccounts = await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageAccounts, isOwner, ct);
+    var canManageRoles = await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageRoles, isOwner, ct);
+    var canModerate = await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ModerateCommunity, isOwner, ct);
+    var canViewAudit = await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ViewAuditLogs, isOwner, ct);
+    var canManageStatuses = await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses, isOwner, ct);
+
+    string userName, email, role, professionalStatus;
+    long astatId;
+    bool emailConfirmed, blocked, reviewRequired, mfaEnabled;
+    DateTime createdAt;
+    string? blockReason, reviewReason;
+    DateTimeOffset? suspendedUntil, mutedUntil, lastActivity;
+    await using (var command = db.CreateCommand("""
+        SELECT a.public_id,a.name,a.email,a.confirmed,a.role,a.professional_status,a.created_at,
+               COALESCE(m.blocked,false),m.block_reason,m.suspended_until,m.muted_until,
+               COALESCE(m.review_required,false),m.review_reason,
+               COALESCE((SELECT max(s.last_seen_at) FROM astatradon.sessions s WHERE s.account=a.id),
+                        (SELECT max(h.created_at) FROM astatradon.account_login_history h WHERE h.account=a.id)),
+               EXISTS(SELECT 1 FROM astatradon.account_mfa f WHERE f.account=a.id AND f.enabled_at IS NOT NULL)
+        FROM astatradon.accounts a LEFT JOIN astatradon.moderation_state m ON m.account=a.id
+        WHERE a.id=$1 AND a.deleted_at IS NULL
+        """))
+    {
+        Add(command, accountId);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.NotFound();
+        astatId=reader.GetInt64(0); userName=reader.GetString(1); email=reader.GetString(2);
+        emailConfirmed=reader.GetBoolean(3); role=reader.GetString(4); professionalStatus=reader.GetString(5);
+        createdAt=reader.GetDateTime(6); blocked=reader.GetBoolean(7);
+        blockReason=reader.IsDBNull(8)?null:reader.GetString(8);
+        suspendedUntil=reader.IsDBNull(9)?null:reader.GetFieldValue<DateTimeOffset>(9);
+        mutedUntil=reader.IsDBNull(10)?null:reader.GetFieldValue<DateTimeOffset>(10);
+        reviewRequired=reader.GetBoolean(11); reviewReason=reader.IsDBNull(12)?null:reader.GetString(12);
+        lastActivity=reader.IsDBNull(13)?null:reader.GetFieldValue<DateTimeOffset>(13); mfaEnabled=reader.GetBoolean(14);
+    }
+
+    var sessions = new List<object>();
+    if (canManageAccounts)
+    {
+        await using var command = db.CreateCommand("""
+            SELECT device_name,created_at,last_seen_at,expires FROM astatradon.sessions
+            WHERE account=$1 AND refresh_until>now() ORDER BY last_seen_at DESC LIMIT 50
+            """);
+        Add(command, accountId);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) sessions.Add(new {
+            deviceName=reader.GetString(0), createdAt=reader.GetFieldValue<DateTimeOffset>(1),
+            lastSeenAt=reader.GetFieldValue<DateTimeOffset>(2), expiresAt=reader.GetFieldValue<DateTimeOffset>(3)
+        });
+    }
+
+    var moderationHistory = new List<object>();
+    if (canModerate || canViewAudit)
+    {
+        await using var command = db.CreateCommand("""
+            SELECT actor.name,audit.action,audit.reason,audit.created_at
+            FROM astatradon.admin_audit audit JOIN astatradon.accounts actor ON actor.id=audit.actor
+            WHERE audit.target=$1 AND ($2::boolean OR audit.action IN ('warn','block','unblock','suspend','mute','unmute'))
+            ORDER BY audit.created_at DESC,audit.id DESC LIMIT 100
+            """);
+        Add(command, accountId, canViewAudit);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) moderationHistory.Add(new {
+            actor=reader.GetString(0), action=reader.GetString(1), reason=reader.GetString(2), createdAt=reader.GetDateTime(3)
+        });
+    }
+
+    var roleHistory = new List<object>();
+    if (canManageRoles || canViewAudit)
+    {
+        await using var command = db.CreateCommand("""
+            SELECT COALESCE(actor.name,audit.actor::text),audit.old_role,audit.new_role,audit.reason,audit.created_at
+            FROM astatradon.role_audit audit LEFT JOIN astatradon.accounts actor ON actor.id=audit.actor
+            WHERE audit.target=$1 ORDER BY audit.created_at DESC,audit.id DESC LIMIT 100
+            """);
+        Add(command, accountId);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) roleHistory.Add(new {
+            actor=reader.GetString(0), oldRole=reader.IsDBNull(1)?null:reader.GetString(1),
+            newRole=reader.IsDBNull(2)?null:reader.GetString(2), reason=reader.GetString(3), createdAt=reader.GetDateTime(4)
+        });
+    }
+
+    var professionalStatusHistory = new List<object>();
+    if (canManageStatuses)
+    {
+        await using var command = db.CreateCommand("""
+            SELECT h.old_status,h.new_status,h.reason,h.created_at,COALESCE(actor.name,h.actor::text)
+            FROM astatradon.professional_status_audit h LEFT JOIN astatradon.accounts actor ON actor.id=h.actor
+            WHERE h.account_id=$1 ORDER BY h.created_at DESC,h.id DESC LIMIT 100
+            """);
+        Add(command, accountId);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) professionalStatusHistory.Add(new {
+            oldStatus=reader.GetString(0), newStatus=reader.GetString(1), reason=reader.GetString(2),
+            createdAt=reader.GetDateTime(3), actor=reader.GetString(4)
+        });
+    }
+
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(new {
+        account = new {
+            accountId, astatId, userName, email=canManageAccounts?email:null, emailConfirmed, role, professionalStatus,
+            createdAt, lastActivity=canManageAccounts?lastActivity:null, blocked, blockReason, suspendedUntil, mutedUntil,
+            reviewRequired, reviewReason, mfaEnabled=canManageAccounts?(bool?)mfaEnabled:null,
+            activeSessionCount=canManageAccounts?(int?)sessions.Count:null
+        },
+        permissions = new { canManageAccounts, canManageRoles, canModerate, canViewAudit, canManageStatuses },
+        sessions = canManageAccounts?sessions:null, moderationHistory, roleHistory, professionalStatusHistory
+    });
+});
+
+app.MapGet("/account/admin/users/{accountId:guid}/notes", async (Guid accountId, HttpContext ctx, CancellationToken ct) => {
+    if(db is null)return Results.StatusCode(503);
+    var actor=await ReadAdminActor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await RolePermissions.HasAsync(db,actor.Value.Role,PlatformPermission.ManageAccounts,ownerAccountId==actor.Value.Id,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var command=db.CreateCommand("""
+        SELECT note.id,note.note,note.created_at,author.name FROM astatradon.admin_user_notes note
+        JOIN astatradon.accounts author ON author.id=note.author
+        WHERE note.account=$1 ORDER BY note.created_at DESC,note.id DESC LIMIT 100
+        """);
+    Add(command,accountId);await using var reader=await command.ExecuteReaderAsync(ct);var notes=new List<object>();
+    while(await reader.ReadAsync(ct))notes.Add(new{id=reader.GetInt64(0),note=reader.GetString(1),createdAt=reader.GetDateTime(2),author=reader.GetString(3)});
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(notes);
+});
+
+app.MapPost("/account/admin/users/{accountId:guid}/notes", async (Guid accountId, HttpContext ctx, AdminUserNoteRequest request, CancellationToken ct) => {
+    if(db is null)return Results.StatusCode(503);
+    var note=request.Note?.Trim();if(string.IsNullOrWhiteSpace(note)||note.Length is <3 or >2000)return Results.BadRequest();
+    await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    var actor=await ReadLockedActor(connection,transaction,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await RolePermissions.HasAsync(db,actor.Value.Role,PlatformPermission.ManageAccounts,ownerAccountId==actor.Value.Id,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using(var target=new NpgsqlCommand("SELECT 1 FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",connection,transaction)){
+        Add(target,accountId);if(await target.ExecuteScalarAsync(ct) is null)return Results.NotFound();
+    }
+    await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.admin_user_notes(account,author,note) VALUES($1,$2,$3)",connection,transaction)){
+        Add(insert,accountId,actor.Value.Id,note);await insert.ExecuteNonQueryAsync(ct);
+    }
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,$2,'admin_note_added','Private administrative note added')",connection,transaction)){
+        Add(audit,actor.Value.Id,accountId);await audit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.NoContent();
+});
+
 app.MapGet("/account/admin/audit", async (HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
@@ -2840,6 +3013,7 @@ record Confirmation(string Token,string? Code);
 record MfaEnrollRequest(string? Password);
 record RoleDefinitionRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[]? Permissions,bool Assignable);
 record ProfessionalStatusRequest(string? Status, string? Reason);
+record AdminUserNoteRequest(string? Note);
 record DeviceTrustEnrollRequest(Guid ChallengeId,string? Password,string? PublicKeySpki,string? Signature,string? Name,string? OperatingSystem,string? AppVersion,bool StrictIp=false,string? SidPseudonym=null,string? InstallationId=null,string? TotpCode=null);
 record DeviceTrustRevokeRequest(Guid DeviceId,string? Password);
 record DeviceTrustRevokeAllRequest(string? Password);

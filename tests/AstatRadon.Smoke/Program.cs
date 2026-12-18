@@ -1345,6 +1345,13 @@ Check(adminOverviewUi.Contains("if (!vm.CanManageUsers)", StringComparison.Ordin
       adminOverviewUi.Contains("GetPublicSystemHealthAsync", StringComparison.Ordinal) &&
       adminOverviewUi.Contains("vm.CanViewAuditLogs", StringComparison.Ordinal),
     "Desktop Command Center follows its API permission and shows live queue, service-health, and authorized audit data");
+Check(mainWindowSource.Contains("Открыть карточку администратора", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetAdminUserDetailsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetAdminUserNotesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddAdminUserNoteAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("account/admin/users/{accountId:D}/detail", StringComparison.Ordinal) &&
+      accountClientSource.Contains("account/admin/users/{accountId:D}/notes", StringComparison.Ordinal),
+    "Native Desktop admin user cards show server-scoped session and audit details and support private admin notes");
 var moderationUiStart = mainWindowSource.IndexOf("private async Task BuildUserModerationAsync()", StringComparison.Ordinal);
 var moderationUiEnd = mainWindowSource.IndexOf("private async Task BuildAcademyAsync()", moderationUiStart, StringComparison.Ordinal);
 var moderationUi = moderationUiStart >= 0 && moderationUiEnd > moderationUiStart

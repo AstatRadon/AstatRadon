@@ -491,6 +491,25 @@ internal static class ServerChecks
             !usersSearchHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
             throw new InvalidOperationException("Admin user search must enforce ManageUsers, validate filters/sort fields, paginate with bound parameters, expose totals, and prevent private caching.");
         Console.WriteLine("PASS admin user search enforces access, safe filters/sorting, bounded pagination, totals, and no-store");
+        var userDetailStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/users/{accountId:guid}/detail\"", StringComparison.Ordinal);
+        var userDetailNextRoute = userDetailStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", userDetailStart + 1, StringComparison.Ordinal);
+        var userDetailHandler = userDetailStart < 0 ? string.Empty : roleAssignmentStart[userDetailStart..(userDetailNextRoute < 0 ? roleAssignmentStart.Length : userDetailNextRoute)];
+        if (!userDetailHandler.Contains("PlatformPermission.ManageUsers", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("PlatformPermission.ManageAccounts", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("PlatformPermission.ViewAuditLogs", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("PlatformPermission.ModerateCommunity", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("lastActivity=canManageAccounts?lastActivity:null", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("activeSessionCount=canManageAccounts?", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("SELECT device_name,created_at,last_seen_at,expires", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal) ||
+            userDetailHandler.Contains("s.access", StringComparison.Ordinal) || userDetailHandler.Contains("s.refresh", StringComparison.Ordinal))
+            throw new InvalidOperationException("User details must enforce ManageUsers, gate sensitive data by permissions, omit session credentials, and use no-store.");
+        Console.WriteLine("PASS administrative user details gate email, MFA, sessions and histories by capability and omit session secrets");
+        if (!programSource.Contains("ALTER TABLE astatradon.role_audit ADD COLUMN IF NOT EXISTS old_role text", StringComparison.Ordinal) ||
+            !programSource.Contains("INSERT INTO astatradon.role_audit(actor,target,action,reason,old_role,new_role)", StringComparison.Ordinal) ||
+            !programSource.Contains("CREATE TABLE IF NOT EXISTS astatradon.admin_user_notes", StringComparison.Ordinal))
+            throw new InvalidOperationException("Role transitions must retain old/new role values and admin notes require additive storage.");
+        Console.WriteLine("PASS role history preserves previous/new roles and administrative notes use additive storage");
         var safeReleaseUrls = new[]
         {
             "https://downloads.example.test/AstatRadon.zip",
