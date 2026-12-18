@@ -1,3 +1,7 @@
+## 0.5.0 — Transaction-locked public status incidents
+
+- Incident creation and resolution now recheck the configured Owner from the locked account row inside the mutation transaction.
+- Public status changes and their audit records commit together; added ServerChecks regression guards. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors.
 ## 0.5.0 — Transaction-locked community channel administration
 
 - Channel membership grants/removals and posting-policy changes now check `ManageCommunitySettings` from locked current role data inside their database transaction.

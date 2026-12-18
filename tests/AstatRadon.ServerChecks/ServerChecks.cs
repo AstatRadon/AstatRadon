@@ -595,6 +595,23 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Community channel administration mutation {routePath} must authorize from locked current role data and atomically audit its change.");
         }
         Console.WriteLine("PASS channel member and policy changes authorize and audit within a transaction-locked role snapshot");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPost(\"/account/admin/status/incidents\"",
+                     "app.MapPut(\"/account/admin/status/incidents/{id:long}/resolve\""
+                 })
+        {
+            var start = communitySource.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : communitySource.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : communitySource[start..(end < 0 ? communitySource.Length : end)];
+            if (!handler.Contains("LockedActor(connection,transaction,ctx,ct)", StringComparison.Ordinal) ||
+                !handler.Contains("IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId)", StringComparison.Ordinal) ||
+                !handler.Contains("admin_audit", StringComparison.Ordinal) ||
+                !handler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+                handler.Contains("Audit(db,actor.Value.Id", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Public status mutation {routePath} must verify the locked Owner and commit its audit record atomically.");
+        }
+        Console.WriteLine("PASS public incident creation and resolution recheck the locked Owner and atomically audit the change");
         foreach (var routePath in new[] { "app.MapPost(\"/account/admin/reset\"", "app.MapPost(\"/account/admin/delete\"" })
         {
             var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);

@@ -1,3 +1,6 @@
+## Transaction-locked public status incidents · 2026-12-18
+
+Public incident creation and resolution now lock and recheck the configured Owner account within the same transaction as the change. Audit records commit atomically with the incident mutation. Added ServerChecks guards for both routes. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
 ## Transaction-locked community channel administration · 2026-12-18
 
 Adding/removing members and changing channel policy now authenticate and authorize from the locked actor/role snapshot inside the same transaction. Channel policy and membership changes are paired atomically with audit records; target account and channel rows are locked where they are modified. Added ServerChecks regression guards. Verification is in progress; production remains unchanged.
