@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AstatRadon.Core.Models;
 using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Server;
@@ -689,49 +690,33 @@ internal static class ServerChecks
             throw new InvalidOperationException("Seasonal and launch-cohort eligibility must depend on verified event history, not the current date.");
         Console.WriteLine("PASS seasonal and launch-cohort awards remain claimable from verified historical eligibility after their windows close");
         Console.WriteLine($"PASS achievement catalog has {achievementCatalog.Count} definitions with Russian titles and course conditions ({translatedAchievementTitles} translated)");
-        var builtInRolePermissions = new Dictionary<string, HashSet<PlatformPermission>>(StringComparer.Ordinal)
+        var roleSeedStart = programSource.IndexOf("INSERT INTO astatradon.platform_roles", StringComparison.Ordinal);
+        var roleSeedEnd = programSource.IndexOf("ON CONFLICT(role_key)", roleSeedStart, StringComparison.Ordinal);
+        if (roleSeedStart < 0 || roleSeedEnd <= roleSeedStart)
+            throw new InvalidOperationException("The shared built-in role catalog seed could not be located.");
+        var roleSeedSource = programSource[roleSeedStart..roleSeedEnd];
+        var seededRoles = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var line in roleSeedSource.Split('\n'))
         {
-            ["Owner"] = Enum.GetValues<PlatformPermission>().ToHashSet(),
-            ["CoOwner"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
-                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
-                PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
-                PlatformPermission.ManageAcademy, PlatformPermission.ManageSecurity, PlatformPermission.ManageProfessionalStatuses],
-            ["SuperAdministrator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
-                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
-                PlatformPermission.ManageSupport, PlatformPermission.ManageContent,
-                PlatformPermission.ManageAcademy, PlatformPermission.ManageProfessionalStatuses],
-            ["Admin"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
-                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
-                PlatformPermission.ManageSupport],
-            ["Administrator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageAccounts,
-                PlatformPermission.ManageRoles, PlatformPermission.ManageCommunitySettings, PlatformPermission.ViewAuditLogs,
-                PlatformPermission.ManageSupport],
-            ["SecurityOfficer"] = [PlatformPermission.ViewAuditLogs, PlatformPermission.ManageSecurity],
-            ["SeniorModerator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers],
-            ["Moderator"] = [PlatformPermission.ModerateCommunity, PlatformPermission.ManageUsers, PlatformPermission.ManageSupport],
-            ["SupportLead"] = [PlatformPermission.ManageSupport, PlatformPermission.ManageUsers],
-            ["CommunityManager"] = [PlatformPermission.ManageCommunitySettings, PlatformPermission.ModerateCommunity],
-            ["ContentManager"] = [PlatformPermission.ManageContent],
-            ["AcademyManager"] = [PlatformPermission.ManageAcademy],
-            ["Auditor"] = [PlatformPermission.ViewAuditLogs],
-            ["SupportAgent"] = [PlatformPermission.ManageSupport],
-            ["Instructor"] = [PlatformPermission.ManageAcademy],
-            ["JuniorModerator"] = [PlatformPermission.ModerateCommunity],
-            ["Analyst"] = [],
-            ["Member"] = [],
-            ["Guest"] = []
-        };
-        foreach (var (role, permissions) in builtInRolePermissions)
-        foreach (var permission in Enum.GetValues<PlatformPermission>())
-        {
-            if (RolePermissions.Has(role, permission, isConfiguredOwner: role == "Owner") != permissions.Contains(permission) ||
-                (role == "Owner" && RolePermissions.Has(role, permission, isConfiguredOwner: false)))
-                throw new InvalidOperationException($"Built-in role permission policy is inconsistent for {role}/{permission}.");
+            var roleMatch = Regex.Match(line, @"^\s*\('(?<role>[^']+)'.*?ARRAY\[(?<permissions>[^\]]*)\](?:::\w+\[\])?,\s*(?:true|false),\s*(?:true|false)\)");
+            if (!roleMatch.Success) continue;
+            var permissions = Regex.Matches(roleMatch.Groups["permissions"].Value, "'(?<permission>[^']+)'")
+                .Select(match => match.Groups["permission"].Value).ToHashSet(StringComparer.Ordinal);
+            seededRoles.Add(roleMatch.Groups["role"].Value, permissions);
         }
-        Console.WriteLine("PASS the full built-in role permission matrix matches the seeded catalog and Owner identity is verified");
+        var expectedRoleKeys = new HashSet<string>(["Owner", "CoOwner", "SuperAdministrator", "Admin", "Administrator",
+            "SecurityOfficer", "SeniorModerator", "Moderator", "SupportLead", "CommunityManager", "ContentManager",
+            "AcademyManager", "Auditor", "SupportAgent", "Instructor", "JuniorModerator", "Analyst", "Member", "Guest"], StringComparer.Ordinal);
+        if (!expectedRoleKeys.SetEquals(seededRoles.Keys) ||
+            !seededRoles["Owner"].Contains(nameof(PlatformPermission.PublishNews)) ||
+            !seededRoles["Owner"].Contains(nameof(PlatformPermission.ManagePlatform)) ||
+            seededRoles.Where(pair => pair.Key != "Owner").Any(pair => pair.Value.Contains(nameof(PlatformPermission.PublishNews)) || pair.Value.Contains(nameof(PlatformPermission.ManagePlatform))))
+            throw new InvalidOperationException("The shared role catalog must include every built-in role and reserve critical news/platform permissions for Owner.");
+        Console.WriteLine($"PASS database role catalog defines {seededRoles.Count} built-in roles and reserves critical permissions for Owner");
         var rolePermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "RolePermissions.cs"));
         if (!rolePermissionsSource.Contains("permission is PlatformPermission.ManagePlatform or PlatformPermission.PublishNews) return false;", StringComparison.Ordinal) ||
             !rolePermissionsSource.Contains("permissions.Remove(nameof(PlatformPermission.PublishNews));", StringComparison.Ordinal) ||
+            rolePermissionsSource.Contains("public static bool Has(", StringComparison.Ordinal) ||
             !programSource.Contains("if (roleKey != \"Owner\") permissions = permissions.Where(permission => permission is not (nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews)))", StringComparison.Ordinal))
             throw new InvalidOperationException("Only the verified Owner may retain or receive the critical news/platform permissions.");
         Console.WriteLine("PASS only the configured Owner retains official-news and critical platform permissions, including stale role rows");

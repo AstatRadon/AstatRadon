@@ -3,6 +3,7 @@
 ## 0.5.0 — Owner-only critical permissions
 
 - Restricted official news publishing and critical platform controls to the verified Owner account. Other role definitions no longer expose these permissions, including stale grants.
+- Removed the duplicate hardcoded server permission matrix; authorization now reads the shared database role catalog.
 
 ## 0.5.0 — Moderation appeals
 
