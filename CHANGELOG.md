@@ -1,3 +1,7 @@
+## 0.5.0 — Refreshed Website regression checks
+
+- Brought the Website regression fixtures in line with the current reauthentication UI, asset cache key and page inventory; made the safe-text rendering assertion tolerate formatting whitespace.
+- All 10 Website test scripts passed; all 31 Website JavaScript files passed syntax checks. Desktop Smoke passed.
 ## 0.5.0 — Transaction-locked support administration
 
 - Support ticket updates now authorize the staff member and validate the assignee from transaction-locked role/account rows.

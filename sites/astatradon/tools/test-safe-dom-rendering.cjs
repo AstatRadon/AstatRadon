@@ -6,7 +6,7 @@ const control = fs.readFileSync(path.join(root, 'src/control/control.js'), 'utf8
 const map = fs.readFileSync(path.join(root, 'src/intelligence/map.js'), 'utf8');
 const tools = fs.readFileSync(path.join(root, 'src/tools/tools.js'), 'utf8');
 const intelligencePage = fs.readFileSync(path.join(root, 'src/intelligence/index.html'), 'utf8');
-assert.match(control, /container\.replaceChildren\(element\('div', 'empty', error\.message\)\)/);
+assert.match(control, /container\.replaceChildren\(element\('div',\s*'empty',\s*error\.message\)\)/);
 assert.doesNotMatch(control, /innerHTML|insertAdjacentHTML|outerHTML/);
 assert.match(map, /details\.replaceChildren\(emptyTitle,emptyText\)/);
 assert.match(map, /geoSection\.append/);

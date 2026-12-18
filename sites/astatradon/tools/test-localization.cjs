@@ -126,7 +126,7 @@ for (const label of ['Академия', 'Сообщество', 'РАНГ ASTAT
 const expectedPages = [
   'index.html', 'academy/index.html', 'achievements/index.html', 'control/index.html',
   'forum/index.html', 'intelligence/index.html', 'map/index.html', 'profile/index.html',
-  'releases/index.html', 'reset/index.html', 'roadmap/index.html', 'status/index.html',
+  'moderation-appeals/index.html', 'releases/index.html', 'reset/index.html', 'roadmap/index.html', 'status/index.html',
   'support/index.html', 'tools/index.html', 'workspace/index.html'
 ];
 assert.deepEqual(pages.map((page) => path.relative(path.join(root, 'src'), page).replaceAll(path.sep, '/')).sort(),

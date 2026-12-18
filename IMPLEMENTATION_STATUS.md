@@ -1,3 +1,6 @@
+## Refreshed Website regression checks · 2026-12-18
+
+Updated four stale Website test fixtures to match the current reauthentication dialog, 0.5.0 cache key, 16 public page entry points, and spacing-tolerant safe text rendering check. All 10 Website test scripts passed, all 31 Website JavaScript files passed syntax checks, Desktop Smoke passed, and the recent API/Desktop Release win-x64 builds had zero warnings/errors. No production deployment.
 ## Transaction-locked support administration · 2026-12-18
 
 Support ticket status, priority and assignee changes now lock the acting staff account and, when assigning, the target account. `ManageSupport` is verified from the locked role snapshot for both staff member and assignee. Ticket changes, audit records and related notifications remain in one transaction. Added ServerChecks regression guard. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.

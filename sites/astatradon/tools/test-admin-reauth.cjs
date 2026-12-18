@@ -8,8 +8,8 @@ for (const route of ['/account/admin/reset', '/account/admin/delete']) {
     throw new Error(`${route} must send the fresh administrator password proof`);
   }
 }
-const reset = /reset\.addEventListener\('click',[\s\S]*?window\.astatControlDialogs\.password\(/.test(source);
-const remove = /remove\.addEventListener\('click',[\s\S]*?window\.astatControlDialogs\.password\(/.test(source);
+const reset = /reset\.addEventListener\('click',[\s\S]*?window\.astatControlDialogs\.reauthentication\(/.test(source);
+const remove = /remove\.addEventListener\('click',[\s\S]*?window\.astatControlDialogs\.reauthentication\(/.test(source);
 if (!reset || !remove) {
   throw new Error('Both critical administrator actions must prompt for fresh password proof');
 }
