@@ -642,6 +642,49 @@ using (var releaseHttp = new HttpClient(releaseHandler))
     finally { if (Directory.Exists(releaseTestDirectory)) Directory.Delete(releaseTestDirectory, recursive: true); }
 }
 
+using (var publisherKey = RSA.Create(2048))
+{
+    var unsigned = new ReleasePackageManifest("0.5.0", "Beta", "AstatRadon-0.5.0.zip", releaseBytes.Length,
+        Convert.ToHexString(SHA256.HashData(releaseBytes)), ["part-0.bin"]);
+    var signature = Convert.ToBase64String(publisherKey.SignData(
+        ReleasePackageDownloader.GetSignaturePayload(unsigned), HashAlgorithmName.SHA256, RSASignaturePadding.Pss));
+    var signed = unsigned with { Signature = signature };
+    using var signedHttp = new HttpClient(new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+    {
+        RequestMessage = request,
+        Content = new ByteArrayContent(releaseBytes)
+    })));
+    var signedDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-signed-release-smoke-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var verifier = new ReleasePackageDownloader(signedHttp, trustedPublisherPublicKeyPem: publisherKey.ExportSubjectPublicKeyInfoPem());
+        var signedPath = await verifier.DownloadAndVerifyAsync(releaseRoot, signed, signedDirectory);
+        Check(File.Exists(signedPath), "Release downloader verifies the configured publisher RSA-PSS signature in addition to SHA-256");
+
+        var rejectedBadSignature = false;
+        try { await verifier.DownloadAndVerifyAsync(releaseRoot, signed with { Signature = Convert.ToBase64String(new byte[256]) }, signedDirectory); }
+        catch (InvalidDataException) { rejectedBadSignature = true; }
+        var rejectedUnsigned = false;
+        try { await verifier.DownloadAndVerifyAsync(releaseRoot, unsigned, signedDirectory); }
+        catch (InvalidDataException) { rejectedUnsigned = true; }
+        Check(rejectedBadSignature && rejectedUnsigned && Directory.GetFiles(signedDirectory, "*.download").Length == 0 &&
+              Directory.GetFiles(signedDirectory, "*.zip").Length == 1,
+            "Trusted release verification rejects altered or unsigned manifests and removes unverified files");
+
+        var unconfiguredVerifierRejectedSignedManifest = false;
+        try { await new ReleasePackageDownloader(signedHttp).DownloadAndVerifyAsync(releaseRoot, signed, signedDirectory); }
+        catch (InvalidDataException) { unconfiguredVerifierRejectedSignedManifest = true; }
+        Check(unconfiguredVerifierRejectedSignedManifest,
+            "Release downloader refuses to treat a signed manifest as trusted when no publisher key is configured");
+
+        var privateKeyRejected = false;
+        try { _ = new ReleasePackageDownloader(signedHttp, trustedPublisherPublicKeyPem: publisherKey.ExportRSAPrivateKeyPem()); }
+        catch (ArgumentException) { privateKeyRejected = true; }
+        Check(privateKeyRejected, "Release downloader configuration accepts only public publisher keys");
+    }
+    finally { if (Directory.Exists(signedDirectory)) Directory.Delete(signedDirectory, recursive: true); }
+}
+
 using (var intelCache = new IntelResponseCache(sizeLimitBytes: 2048, maxEntryBytes: 1024))
 {
     Check(IntelResponseCache.DefaultSizeLimitBytes == 16L * 1024 * 1024 &&
@@ -1799,8 +1842,8 @@ Check(mainWindowSource.Contains("private bool IsCurrentOverviewRender(int genera
 Check(mainWindowSource.Contains("Скачать и проверить пакет", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Отменить загрузку", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Открыть папку загрузок", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("Подпись издателя не проверяется; автоматической установки нет", StringComparison.Ordinal),
-    "Releases provides cancellable verified downloads and keeps unsigned packages manual");
+      mainWindowSource.Contains("Проверка RSA-подписи доступна после настройки доверенного ключа издателя", StringComparison.Ordinal),
+    "Releases provides cancellable SHA-256 downloads, optional trusted signature verification, and no auto-install");
 Check(mainWindowSource.Contains("public const string Surface = \"#111218\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("public const string Success = \"#32D583\"", StringComparison.Ordinal) &&
       mainWindowSource.Contains("public const string AccentBright = \"#FF7040\"", StringComparison.Ordinal) &&

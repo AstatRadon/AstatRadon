@@ -1,5 +1,13 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Release publisher signature verification
+
+- Added optional RSA-PSS/SHA-256 verification for release manifests. The signed payload is deterministic and covers version, channel, archive name, size, SHA-256, and ordered package parts.
+- When a trusted publisher public key is configured, missing or invalid signatures reject the package before it is moved into the download folder. A signed manifest is rejected if the client has no trusted key configured.
+- No publisher key is configured in this build and automatic installation remains disabled. Existing HTTPS/SHA-256 manual downloads remain available only for unsigned manifests until the trust key is provisioned.
+- Added smoke coverage for valid signatures, modified signatures, missing signatures, absent trust configuration, public-key-only PEM configuration, and rejected-file cleanup.
+- Website 61/61, ServerChecks, Desktop Smoke, API and Desktop Release win-x64 builds passed; build warnings/errors: 0. No live PostgreSQL integration test or production deployment.
+
 ## 0.5.0 — Step-up authentication for role administration
 
 - Custom role creation, editing and deletion, plus user role assignment, now require the current password and fresh MFA proof when MFA is enabled. Verification shares the mutation transaction; role deletion uses a POST action route so credentials never appear in URLs.

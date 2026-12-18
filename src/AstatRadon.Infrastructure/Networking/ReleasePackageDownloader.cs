@@ -11,7 +11,8 @@ public sealed record ReleasePackageManifest(
     string Name,
     long Size,
     string Sha256,
-    IReadOnlyList<string> Parts);
+    IReadOnlyList<string> Parts,
+    string? Signature = null);
 
 public sealed record ReleaseDownloadProgress(long BytesReceived, long TotalBytes, int PartNumber, int PartCount)
 {
@@ -27,13 +28,25 @@ public sealed class ReleasePackageDownloader
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
     private readonly HttpClient client;
     private readonly TimeSpan readTimeout;
+    private readonly string? trustedPublisherPublicKeyPem;
 
-    public ReleasePackageDownloader(HttpClient client, TimeSpan? readTimeout = null)
+    public ReleasePackageDownloader(HttpClient client, TimeSpan? readTimeout = null, string? trustedPublisherPublicKeyPem = null)
     {
         this.client = client ?? throw new ArgumentNullException(nameof(client));
         this.readTimeout = readTimeout ?? DefaultReadTimeout;
+        this.trustedPublisherPublicKeyPem = string.IsNullOrWhiteSpace(trustedPublisherPublicKeyPem) ? null : trustedPublisherPublicKeyPem;
         if (this.readTimeout <= TimeSpan.Zero || this.readTimeout == Timeout.InfiniteTimeSpan)
             throw new ArgumentOutOfRangeException(nameof(readTimeout), "The release response read timeout must be finite and positive.");
+        if (this.trustedPublisherPublicKeyPem is not null)
+        {
+            if (!this.trustedPublisherPublicKeyPem.Contains("-----BEGIN PUBLIC KEY-----", StringComparison.Ordinal) &&
+                !this.trustedPublisherPublicKeyPem.Contains("-----BEGIN RSA PUBLIC KEY-----", StringComparison.Ordinal))
+                throw new ArgumentException("The trusted publisher key must contain a public-key PEM block, never a private key.", nameof(trustedPublisherPublicKeyPem));
+            using var rsa = RSA.Create();
+            try { rsa.ImportFromPem(this.trustedPublisherPublicKeyPem); }
+            catch (CryptographicException ex) { throw new ArgumentException("The trusted publisher key must be a valid RSA public key in PEM format.", nameof(trustedPublisherPublicKeyPem), ex); }
+            if (rsa.KeySize < 2048) throw new ArgumentException("The trusted publisher RSA key must be at least 2048 bits.", nameof(trustedPublisherPublicKeyPem));
+        }
     }
 
     public async Task<ReleasePackageManifest> GetManifestAsync(Uri downloadRoot, CancellationToken cancellationToken = default)
@@ -126,6 +139,8 @@ public sealed class ReleasePackageDownloader
                     throw new InvalidDataException("SHA-256 пакета не совпадает с опубликованным манифестом.");
             }
 
+            VerifyPublisherSignature(manifest);
+
             File.Move(temporary, destination, overwrite: false);
             return destination;
         }
@@ -180,6 +195,51 @@ public sealed class ReleasePackageDownloader
         for (var index = 0; index < manifest.Parts.Count; index++)
             if (!string.Equals(manifest.Parts[index], $"part-{index}.bin", StringComparison.Ordinal))
                 throw new InvalidDataException("Список частей должен содержать последовательные имена part-0.bin, part-1.bin и далее.");
+    }
+
+    /// <summary>Returns the stable UTF-8 bytes that the publisher signs with RSA-PSS/SHA-256.</summary>
+    public static byte[] GetSignaturePayload(ReleasePackageManifest manifest)
+    {
+        ValidateManifest(manifest);
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("version", manifest.Version);
+            writer.WriteString("channel", manifest.Channel);
+            writer.WriteString("name", manifest.Name);
+            writer.WriteNumber("size", manifest.Size);
+            writer.WriteString("sha256", manifest.Sha256.ToUpperInvariant());
+            writer.WriteStartArray("parts");
+            foreach (var part in manifest.Parts) writer.WriteStringValue(part);
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+        return buffer.ToArray();
+    }
+
+    private void VerifyPublisherSignature(ReleasePackageManifest manifest)
+    {
+        if (trustedPublisherPublicKeyPem is null)
+        {
+            if (!string.IsNullOrWhiteSpace(manifest.Signature))
+                throw new InvalidDataException("Манифест содержит подпись, но доверенный ключ издателя не настроен.");
+            return; // SHA-256-only download remains manual; the application has no auto-install path.
+        }
+        if (string.IsNullOrWhiteSpace(manifest.Signature))
+            throw new InvalidDataException("Манифест релиза не содержит обязательную подпись издателя.");
+
+        if (manifest.Signature.Length > 1024)
+            throw new InvalidDataException("Подпись издателя превышает допустимую длину.");
+        byte[] signature;
+        try { signature = Convert.FromBase64String(manifest.Signature); }
+        catch (FormatException ex) { throw new InvalidDataException("Подпись издателя имеет некорректный формат.", ex); }
+        using var rsa = RSA.Create();
+        rsa.ImportFromPem(trustedPublisherPublicKeyPem);
+        if (signature.Length != rsa.KeySize / 8)
+            throw new InvalidDataException("Подпись издателя имеет некорректную длину.");
+        if (!rsa.VerifyData(GetSignaturePayload(manifest), signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss))
+            throw new InvalidDataException("Подпись издателя релиза недействительна.");
     }
 
     private static void ValidateDownloadRoot(Uri root)

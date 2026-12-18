@@ -617,7 +617,7 @@ public sealed class MainWindow : Window
         var selectedChannel = await localStore.GetSettingAsync("updates:channel") ?? "Stable";
         if (selectedChannel is not ("Stable" or "Beta" or "Alpha")) selectedChannel = "Stable";
         App.RecordDiagnosticStage("releases:channel-loaded");
-        Card("ASTAT Releases", $"Текущая версия настольного приложения: {currentVersion}. Для проверки обновлений выбран канал: {LocalizeReleaseChannel(selectedChannel)}. Загрузка проверяет размер и SHA-256 по HTTPS-манифесту. Цифровая подпись пакета пока недоступна, поэтому автоматическая установка отключена.");
+        Card("ASTAT Releases", $"Текущая версия настольного приложения: {currentVersion}. Для проверки обновлений выбран канал: {LocalizeReleaseChannel(selectedChannel)}. Загрузка проверяет размер и SHA-256 по HTTPS-манифесту. Проверка RSA-подписи доступна после настройки доверенного ключа издателя; пока ключ не настроен, автоматическая установка отключена.");
         body.Children.Add(Button("Проверить обновления", () => { page = "Releases"; RenderPage(); }));
         try
         {
@@ -705,7 +705,7 @@ public sealed class MainWindow : Window
                         await using var stream = new FileStream(selectedFile.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
                         var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
                         var matches = CryptographicOperations.FixedTimeEquals(Convert.FromHexString(actualHash), Convert.FromHexString(hash));
-                        Card(matches ? "SHA-256 совпадает" : "SHA-256 не совпадает", $"Выпуск {version} · {selectedFile.Name}\nВычислено: {actualHash}\nОпубликовано: {hash.ToUpperInvariant()}\nСовпадение хеша подтверждает целостность относительно каталога релизов; цифровую подпись издателя эта проверка не заменяет.");
+                        Card(matches ? "SHA-256 совпадает" : "SHA-256 не совпадает", $"Выпуск {version} · {selectedFile.Name}\nВычислено: {actualHash}\nОпубликовано: {hash.ToUpperInvariant()}\nСовпадение хеша подтверждает целостность относительно каталога релизов; без настроенного доверенного ключа подпись издателя не подтверждена.");
                     }
                     catch (Exception ex)
                     {
@@ -4332,7 +4332,7 @@ try {
                 catch (Exception ex) { status.Text = "Не удалось сохранить канал обновлений: " + Explain(ex); }
             };
             body.Children.Add(selector);
-            Card("Безопасная установка", "Автоматическая установка обновлений отключена. Проверяйте опубликованный SHA-256; цифровая подпись пакета пока не поддерживается.");
+            Card("Безопасная установка", "Автоматическая установка обновлений отключена. Проверяйте опубликованный SHA-256. Проверка подписи требует настроенного доверенного ключа издателя.");
             body.Children.Add(Button("Открыть выпуски", () => { page = "Releases"; RenderPage(); }));
         });
         await AddSettingsGroup("О программе", () => { Card("AstatRadon Intelligence Platform", $"Версия приложения {typeof(MainWindow).Assembly.GetName().Version?.ToString() ?? "не указана"}\nПодключение к API настроено в приложении."); return Task.CompletedTask; });
