@@ -1,0 +1,1612 @@
+# ASTATRADON 0.5.0 — COMPLETE PLATFORM OVERHAUL
+
+Updated: 2026-12-15
+
+## Active objective
+
+Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.5.0 — Platform Overhaul” while preserving existing data and avoiding unapproved destructive production changes. The specification covers the Desktop app, public Website, API, PostgreSQL/local storage, authentication and roles, user-facing modules, security, accessibility, localization, performance, documentation, release packaging, and verification. The detailed implementation record is in [docs/PLATFORM_OVERHAUL_0.5.0.md](docs/PLATFORM_OVERHAUL_0.5.0.md); the attached specification remains the source of the full requirement list.
+
+The section-by-section acceptance status for all 31 specification sections is tracked in [docs/PLATFORM_OVERHAUL_ACCEPTANCE_0.5.0.md](docs/PLATFORM_OVERHAUL_ACCEPTANCE_0.5.0.md); completion remains unproven while any listed acceptance gate is open.
+
+## Current verified state
+
+- 2026-12-15 achievement icon rendering: commit `f3848144f5575ac8b83d801ece923fe4c0403e2f` pushes the server catalog's icon to Desktop progress and both Web profile sources. ServerChecks verifies all 64 catalog icons are mapped/rendered; Desktop Release build and Smoke, the focused Website achievement test, full ServerChecks, and GitHub Quality run #1015 passed. A fresh Desktop package `artifacts/AstatRadon-0.5.0-achievement-icons-20261215-win-x64.zip` (149,601,501 bytes; SHA-256 `88F160F2FFC00CCFC97CE00DCBDBC38368179853B04E08EFE4CF6F2996AFA070`) has 543/543 manifest hashes, no PDB symbols, and packaged Startup `--inspect` exits 0. Production website and paired release remain gated; no production state changed.
+- 2026-12-15 Guest Dispatch update: commit `9de01374e35529f338126fc96c292572be7fa81a` is pushed to the working branch. Guests can see bounded public announcement summaries in Desktop; full bodies, read receipts, and archive still require authentication. The fresh portable package is `artifacts/AstatRadon-0.5.0-dispatch-public-qa3-20261215-win-x64.zip` (149,600,663 bytes; SHA-256 `4399ACA82D59FF0A838351129F37A482B800C5076CE5378C74F285E897DB3E3A`), with 543/543 manifest hashes verified. GitHub Quality run #940 (`49529908424`) passed both Windows release/security/Smoke/Website/legal-gate and PostgreSQL community integration jobs.
+- 2026-12-15 current-HEAD package refresh: rebuilt `artifacts/AstatRadon-0.5.0-qa415-20261215-win-x64.zip` from HEAD `4b700baf39603b4b589d4956409068a8122398f7` (149,600,655 bytes; SHA-256 `83499DC40DE0D3EB92AA30EF8F19D2F5B4F556BACFDC2A5F785A7DCAC89D3439`). All 543 Desktop manifest hashes match; no PDBs are present; Startup `--inspect` exits 0. Quality run #946 passed for the documentation commit; product sources are unchanged from the Dispatch update covered by #940.
+- 2026-12-15 read-only live preflight: all required nonlegal public pages, readiness endpoints, release API, and download manifest return HTTP 200; API and Website manifest agree at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. `/terms/` and `/privacy/` return 404, so production publication remains gated. No production service, content, release metadata, account, or user data changed.
+- 2026-12-15 Forum coverage update: added per-account topic reactions and bookmarks plus distinct-account view totals to PostgreSQL, the authenticated API, Website, and Desktop. The topic list exposes reaction state, bookmark filtering, and view counts; request handlers validate reactions and keep saved topics private to each account. Release solution build (0 warnings/errors), Desktop Smoke, all Website/Control Center regressions, and the 84-route Community inventory pass locally. The API/PostgreSQL integration assertions cover idempotent views, bookmark privacy/filtering, reaction state/counts, invalid emoji, and anonymous denial. GitHub Quality run #916 passed both PostgreSQL integration and Windows release/security/Smoke/Website checks. No production service or account was changed.
+- 2026-12-15 production recheck: `scripts/Test-PublicSiteRelease.ps1` confirmed all 17 nonlegal routes, ready health endpoints, required checked security headers, and API/Website Beta 0.5.0 manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). Live Workspace HTML and audit UI script also matched local source hashes exactly. Terms and Privacy still return 404, so the complete preflight remains gated. This was read-only; no production state changed.
+- 2026-12-15 current-source Website recheck: all 47 `tests/Website/*.cjs` regressions and all 10 `sites/astatradon/tools/test-*.cjs` checks passed locally. The public disclosure scan covered 505 available public text files. This was not a production deployment or independent CI run; website/API product files and production data were unchanged.
+- 2026-12-15 QA evidence correction: a read-only snapshot of a process under the `guest-global-search-qa-20261215` package path showed an authenticated Administrator state and primary-display origin X=163. No interaction or data mutation occurred. Desktop data is shared under `%LOCALAPPDATA%\AstatRadon`, so the folder name does not provide an isolated guest profile. This run is excluded from guest and secondary-display acceptance. Avoid foregrounding that window while the primary display is in use; continue independent source/release checks or use a freshly confirmed guest session on the secondary QA display.
+
+- Refreshed the current-source Windows x64 Desktop candidate from commit `eef4cae3f1c6853a65a39b975a743a140293bd4d`: `artifacts/AstatRadon-0.5.0-overhaul-refresh-20261214-r1-win-x64.zip`, 149,588,889 bytes, SHA-256 `D2720EFC3A63B4477A19506D63B13A829B5C87F2B73B0E46803732F2EF7F54E1`. ZIP validation found 818 entries, 543 Desktop manifest rows, zero hash mismatches, and no PDB files; the packaged launcher's `--inspect` exited 0 without starting an account session. It is a local Desktop candidate only; the Site candidate builder correctly remains gated by unapproved Terms/Privacy pages, so no unpaired package is being presented as a complete release.
+- Fresh read-only preflight on 2026-12-14: all 13 nonlegal public pages, `/health`, `/api/health`, `/api/releases`, and `/download/release.json` returned HTTP 200; both health endpoints are `ready`, and the API catalog exactly matches the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). `/terms/` and `/privacy/` still return 404, so preflight exits with those two known legal publication gates. Fingerprint-pinned read-only SSH reports 1,894,020 kB RAM, 1,169,936 kB available, 0 swap, 40,895,299,584 bytes root free; API/Nginx/PostgreSQL are active and API `NRestarts=0`. Memory now exceeds the documented 352 MiB deployment guard, but no production change was made.
+- Added a Desktop Smoke regression that extracts all Arsenal catalog operation IDs and verifies each maps to either an explicit Desktop dispatcher or a shared local-tool handler. The full Smoke suite passed locally, including the new assertion. Commit `f51b4d96ff22ea6bf03d4b00a8dc9c8158ee10af` is pushed to PR #59; GitHub Quality run #667 (`49408392387`) passed both Windows release/security/Smoke/Website checks and PostgreSQL community authorization integration. No Website assets or production services were changed.
+- Pushed documentation checkpoint `70e04c958679e39ba1c07daa988609dd3c723cbe`; GitHub Quality run #665 (`49405192582`) passed both Windows Release/security/Smoke/Website regressions and PostgreSQL community authorization integration. On the isolated 0.5.0 QA package, moved its window to the adjacent display, observed the available capture expand from 960×1032 to 1904×1032, and confirmed the wide Arsenal layout plus working sidebar navigation. A local text-analysis fixture returned the expected 16 code points, 3 words, and `alpha: 2` / `beta: 1`; the fixture was cleared and the package returned to Overview. This is a focused multi-display and local-tool spot check, not full DPI/Narrator or feature acceptance.
+- Draft PR #59 is open for review at https://github.com/AstatRadon/AstatRadon/pull/59. GitHub Quality run #663 (`49404251914`) passed for commit `b827da11e7e4665ebb9929b3f647126d076cf195`: Windows Release/security/Smoke/Website checks and PostgreSQL community authorization integration both succeeded. The PR is not merged and nothing was deployed by opening it; release gates below remain open.
+- The current source includes a strict trusted-device IP regression gate covering both challenge issuance and session creation, including IPv4-mapped IPv6 and invalid inputs. Release ServerChecks and Desktop Smoke pass.
+- GitHub Quality run #643 (`49372861094`) passed for source commit `ace48fba7f6cf18a0d03d5a8080b82abe4d5ce44`, including Windows Release/security/Smoke/Website regression checks and Linux PostgreSQL authorization integration.
+- Hardened Overview layout selection so negative and non-finite widths fall back to one column, and moved row/column index mapping into the pure policy for direct Smoke coverage. Smoke passed with the edge cases and 1/2/3-column position checks; isolated Desktop Release built with 0 warnings and 0 errors. Current-source guest windows visually confirmed all three card layouts on the secondary display. Quick actions now stack vertically below 820 DIP, and the compact state was rechecked after the fix; broader resize/DPI acceptance remains open.
+- The current-head comprehensive `scripts/Test-CommunityApi.ps1` run passed against a fresh PostgreSQL 16 cluster bound to loopback on port 55432. It covered database migrations and authorization matrices, authentication/session rotation, MFA and recovery, strict trusted-device/IP checks, community/Nexus, Forum, Dispatch, Support and attachments, Academy/CTF/XP, achievements, profile privacy/uploads, rate limits, and bounded public intelligence routes. The isolated test database was stopped after the run. No production service or account was used.
+- The full Release solution build passed with 0 warnings/errors using an isolated output directory because QA Desktop windows lock normal build outputs. The local QA archive is not the public download and has not been paired with a publishable Website candidate.
+- The read-only public preflight passed 17 non-legal routes and health/release-manifest checks. `/terms/` and `/privacy/` return 404; local legal copy is explicitly unapproved, so the release builder correctly refuses publication.
+- A fresh read-only public preflight on 2026-12-14 again confirmed the home page and 17 required non-legal routes, both health endpoints (`ready`), security headers, and exact API/catalog-to-download-manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). It exits with only the known `/terms/` and `/privacy/` HTTP 404s; no site/API content or release metadata was changed.
+- Fixed the Intelligence local graph at mobile widths: its SVG no longer forces a 700 px minimum, and the stylesheet uses a fresh cache key. Headless Chrome confirmed no overflow at 375, 500, and 768 px. All Website/Website-tool regressions passed locally; GitHub Quality run #655 (`49388334996`) passed. The static-only Website update is live at `/srv/astatradon/releases/site-20261214-intelligence-graph-responsive-r1/root`; live page/CSS hashes match the source, only those two files differ from the previous immutable root, and the root-only backup manifest and rollback link verify. Nginx syntax, HTTPS/CSP/HSTS, public route 200, API `ready`, and API restart count 0 were confirmed. API, PostgreSQL, account data, and release catalog were not changed.
+- Extended the local Intelligence graph with accessible zoom/pan, keyboard controls, cursor-anchored Ctrl+wheel, and responsive layout retaining 13 px labels. A headless browser with nine local fixture entities passed at 375/500/768 CSS px without horizontal overflow; zoom, reset, pan, and click suppression all passed. All 57 Website and Control Center regression scripts passed. Commit `f9047c453f4e1c14d42a7fd345bd3a9a355824f4` is pushed; GitHub Quality run #657 (`49393653476`) passed. The static-only update is live at `/srv/astatradon/releases/site-20261214-intelligence-graph-zoom-r1/root`, with verified exact four-file diff, matching live hashes, protected backup manifest, and rollback root. API health is `ready`, API restart count 0. Full 0.5.0 objective remains open.
+- On the isolated Guest QA copy on the 1904×1032 secondary display, Tab visibly focused a navigation item and Enter opened Investigations; UI Automation exposed its headings, local-only storage notice, search, and case actions. Returned the window to Settings; no case, account, or user data changed. Narrator speech and broader DPI acceptance remain open.
+- On the isolated Guest QA copy at 1904×1032, ran the local Arsenal text analyzer with the fixture `alpha beta alpha`; it returned 16 code points, 3 words, and frequencies `alpha: 2`, `beta: 1`. The tool was marked local, and the window was returned to Settings. No network request, login, history entry, or record change occurred. Other monitors are now also available for further QA at the user's direction.
+- Community sync now has a regression that compares every Website source asset with the API-served copy byte-for-byte, not only the HTML and stylesheet. All 12 current files matched, and all 46 Website regression scripts passed.
+- Recent work also verified the Windows Release build, Desktop Smoke, Website regressions, startup manifest, third-party notices, and dependency audit. These checks cover only their stated scope and do not establish full product acceptance.
+- Production Website and API were not changed by the latest QA/documentation update.
+- Improved Desktop Overview density: dashboard cards now reflow to one column below 640 px, two columns at 640–1119 px, and three columns at 1120 px or wider; the grid recalculates when the window changes size. The isolated Release build and Desktop Smoke passed, and the current guest Overview was visually checked on the secondary 1904×1032 QA monitor. No sign-in, production request with a mutation, Website/API deployment, or user-data change occurred. See the latest entry in `docs/PLATFORM_OVERHAUL_0.5.0.md`.
+- Follow-up visual resize QA confirmed the 2-column state on the same QA monitor after reducing the content width. The 1-column state has since been visually confirmed in the current-source guest window; full resize/DPI acceptance remains open.
+- Extracted the Overview column breakpoint choice into `OverviewCardLayoutPolicy` so the Desktop Smoke suite can exercise it directly. Runtime checks pass at 0, 639.99, 640, 1119.99, and 1120 DIP; Smoke passes, and the isolated Desktop Release build completes with 0 warnings/errors. The one-column visual check is now recorded below.
+- GitHub Quality run #640 (`49368398127`) passed for commit `fff21f461cbe471518363fb12041a05e3b10f42d`: Windows Release/security/Smoke/Website regressions and Linux PostgreSQL authorization integration all succeeded.
+- GitHub Quality run #643 (`49372861094`) passed for the exact-breakpoint-policy commit `ace48fba7f6cf18a0d03d5a8080b82abe4d5ce44`, covering Windows Release/security/Smoke/Website regressions and Linux PostgreSQL authorization integration.
+
+## Comprehensive API suite on current HEAD · 2026-12-14
+
+- Ran the current `scripts/Test-CommunityApi.ps1` against a newly initialized, local-only PostgreSQL 16 test cluster on `127.0.0.1:55432`; the suite exited successfully. It verified additive migrations, migration constraints, all declared route classifications and auth denial matrices, RBAC and custom-role hierarchy, password reset and session revocation, MFA encryption/recovery/replay behavior, strict trusted-device binding and IP checks, closed-channel and direct-message privacy, reports, support attachments and ratings, Academy/CTF/XP, all 64 achievements, profile privacy/image validation, throttling, and external-intelligence response contracts.
+- The older test cluster was PostgreSQL 18 data and the available local server binary was PostgreSQL 16, so it was left untouched. A separate fresh test directory was used and its database process was cleanly stopped after the run. No production database, account, API, or Website was used or changed.
+- GitHub Quality run #611 (`49332935476`) passed for the earlier current HEAD. Later CI work expanded the same coverage to Linux; it exposed platform-specific issues that are being fixed below.
+
+## Comprehensive API suite added to CI · 2026-12-14
+
+- Extended `scripts/Test-CommunityApi.ps1` to accept a dedicated external test database and find PostgreSQL/.NET tools on Windows or Linux. Added it to the isolated GitHub PostgreSQL integration job with a disposable test-only role; no production credentials or services are used.
+- Re-ran the expanded script locally against the stopped-after-use loopback test cluster; it exited successfully. One external RIPE ASN request returned 504 in the first run and was reported as provider degradation without fabricated data; the repeated run completed that request successfully.
+- GitHub run #613 passed its Windows job but exposed a Linux-only URL-policy bug: `/download/...` was interpreted as an absolute file URI before the relative download path was checked, so an otherwise valid Owner release request received HTTP 400. Reordered the checks to validate root-relative downloads before absolute HTTPS URLs.
+- GitHub run #615 passed that release-URL case and then exposed Windows-only `ECDsaCng` usage in the test harness. Replaced it with the portable .NET P-256 API. The full comprehensive suite then passed locally again against a fresh PostgreSQL 16 loopback cluster; it shut down cleanly. One RIPE ASN call returned 504 and was correctly reported as provider degradation. The updated cross-platform test harness still needs a new GitHub run.
+- GitHub run #616 then reached the image-validation API route and found the Linux server build omitted SkiaSharp's Linux native runtime assets when built without an explicit RuntimeIdentifier. Updated the server project to include those assets for ordinary Linux builds as well as `linux-x64` publishes. GitHub Quality run #617 passed both the Windows regression job and the full Linux PostgreSQL integration job, including image validation and device-trust checks. The production/legal/hardware acceptance gates below remain open.
+- The workstation reports no TPM (`TpmPresent=False`, `TpmReady=False`), so Device Trust hardware acceptance remains open pending a TPM-capable device.
+- On the current-source Desktop, the user-designated QA account signed in successfully against `https://astatradon.online`; the app reported the account name “Admins” and Administrator role. No admin section or action was opened. The session was signed out immediately and the app returned to guest mode with blank login fields. Authentication created the normal server-side sign-in/session records; no account, profile, settings, or other application data was changed.
+- That authenticated Overview exposed untranslated server achievement titles in the “Последние достижения” widget. Desktop now passes those titles through the existing Russian display map; Smoke covers the dashboard mapping and the observed “Launch Cohort”/“First Week” values. The full Desktop Smoke suite passed after the change. Website assets and production API/site state were not changed.
+- The achievement catalog also exposed internal course slugs in four public conditions (for example, `Курс ethical-hacking`). Course-ID localization now lives in the shared Core Academy display map; unknown IDs use a generic Russian condition rather than exposing internal keys. ServerChecks assert all four public conditions, while Desktop Smoke covers all nine course IDs and the unknown-ID fallback. Both Release checks passed locally. Production Website/API state is unchanged pending the remaining 0.5.0 release gates.
+- The Forum's compact public-profile preview was missing the full-profile achievement localization: featured badge titles and rarities appeared in English. The preview now uses the shared Website Russian text map, its script URL has a cache-busted version, and the behavior is covered by `test-forum-profile-preview.cjs`. The first CI run caught two older tests pinning the prior asset URL; updated both and reran the full Website/Control Center regression set successfully. GitHub Quality run #632 passed. The static change is now live at `/srv/astatradon/releases/site-20261214-forum-profile-preview-localization-r1/root`; live HTML/script hashes, health, security headers, API restart count, root-only backup, and rollback target are recorded in `docs/SITE_DEPLOYMENT.md`. The public release preflight still reports only the known unapproved `/terms/` and `/privacy/` routes. No API, database, or release-catalog changes were made.
+
+## Acceptance work still open
+
+- Obtain owner-approved Terms and Privacy content, publish both routes, and pass the shared legal release gate.
+- Prepared a code-backed internal review memo at [docs/LEGAL_REVIEW_FACTS_0.5.0.md](docs/LEGAL_REVIEW_FACTS_0.5.0.md) with observed data categories, disclosures, retention behavior, and decisions requiring the owner/legal reviewer. It does not approve or publish the draft legal pages.
+- Verify Device Trust on TPM-equipped hardware and independently recover the production MFA encryption key without exposing it in logs or chat.
+- Confirm spoken output with Narrator, and complete remaining keyboard, resize/DPI, multi-display, and user-flow acceptance.
+- Finish the full Desktop/Website/API feature and role audit against the attached specification; verify every available action and ensure results are real and safely bounded.
+- Build and verify the matched Desktop, Website, and API 0.5.0 release set, including hashes, upgrade/rollback instructions, live health and manifest parity.
+- Obtain final owner release acceptance before publishing a paired release or making production API/database changes.
+
+Do not mark this objective complete until each specification requirement has current evidence and all applicable release gates are closed. If a gate depends on owner input or unavailable hardware/infrastructure, keep it open and continue with independent technical work.
+
+---
+
+## Evidence Vault hardening published · 2026-12-14
+
+- Published immutable Website root `/srv/astatradon/releases/site-20261214-evidence-vault-buffer-wipe-r1/root`; `/srv/astatradon/current` resolves there. Rollback `/srv/astatradon/current.rollback-evidence-vault-buffer-wipe-20261214r1` targets `/srv/astatradon/releases/site-20261214-support-login-guard-r1/root`.
+- Root-only snapshot `/srv/astatradon/backups/site-evidence-vault-buffer-wipe-20261214r1` passed SHA-256 verification before and after the switch. The release differs from its predecessor only in `workspace/index.html`, `workspace/evidence-vault.js`, and `workspace/evidence-vault-ui.js`. Live hashes match source: HTML `B01171ED769C81899AACA2F349BF49B9CB9D5BCC1F7BF63A183E55010712535B`, JS `F8B64D991EDE1C716990A4BCF3773DA659C5E3EDAF437E2BD40E57802F084023`, UI `8A4722295F934C40FC81FB4AF4FB1BC6ABB032FE54F0CBBD233A33C4EC777B19`.
+- GitHub Quality run #596 (`49313770767`) passed Windows Release/regressions and PostgreSQL community authorization integration. Public preflight passed all 17 nonlegal routes; `/health` and `/api/health` report `ready`, CSP/HSTS are present, Nginx/API/PostgreSQL are active, and API restart count is 0. `/terms/` and `/privacy/` remain HTTP 404 pending approved legal copy. No API binary, database, account data, or release metadata changed.
+- Local API Release build and all 46 Website regressions passed. Broader 0.5.0 acceptance remains open, including legal approval, TPM runtime, independent MFA key recovery, spoken Narrator output, wider UI/role acceptance, and final owner release acceptance.
+
+## Desktop settings accessibility labels · 2026-12-14
+
+- Added explicit Automation names for the settings category filter, search field, and update channel; local Release build and Desktop Smoke checks passed.
+- Verified the exact current-source executable in guest mode. Windows UI Automation exposes «Категория настроек», «Поиск по настройкам», and «Канал обновлений». No login, settings mutation, or server/data change occurred. GitHub Quality run `49317798118` is in progress; the PostgreSQL authorization job passed and the Windows job is still running.
+- Website assets are unchanged because this is a Desktop-only accessibility update. Full 0.5.0 acceptance remains open.
+
+## Desktop credential-field localization · 2026-12-14
+
+- Localized the URLhaus and ThreatFox API-key field headers; added a Smoke regression covering both Russian names. Desktop Smoke passed, and the Release build passed with 0 warnings/errors in an isolated output directory because the open QA app locks the normal one.
+- GitHub Quality run #600 (`49318340560`) passed for the preceding documentation commit. Website assets, production services, and user data were not changed; broader 0.5.0 acceptance remains open.
+
+## Guest-mode Investigations and Settings visual pass · 2026-12-14
+
+- On the isolated `portable-community-0-5-0-registration-layout-final-20261214` Desktop package, inspected the 1920×1080 Guest Arsenal, Investigations, and Settings views. The local-only notice clearly says investigations and new Evidence Vault copies are stored on-device and identifies DPAPI's same-Windows-profile recovery boundary.
+- Opened and cancelled the New Case dialog; the empty local list remained unchanged. Settings navigation and Russian search for “резервная копия” returned the backup-information card; cleared the search afterward. Read-only inspection confirmed guest gates for account security, trusted devices, sessions, and notifications. No credentials were entered, no settings changed, and no backup was created/imported.
+- This adds a visual and UI Automation check for these guest paths only. It does not close authenticated/non-admin acceptance, full role/page review, accessibility speech, DPI, or final release gates.
+
+## Gateway focus verified with Windows UI Automation · 2026-12-14
+
+- Rechecked the current isolated Desktop 0.5.0.0 executable (SHA-256 `5AF204DA21CAC12AE4CB18FCE9893B978E98305BB5D124FC530E1D4F3F85CE51`) on DISPLAY2, the 24-inch secondary monitor. The visible keyboard sequence and Windows `AutomationElement.FocusedElement` agreed: Email → Password → «Показать пароль» → «Войти»; each queried control reported `HasKeyboardFocus=true`.
+- The earlier Email-after-Tab mismatch came from the `sky` screen snapshot's stale focused-element text, not the Windows UI Automation focus provider. Registration exposed username, email, password, confirmation, and both consent controls; Recovery exposed email and its send action. No credentials were entered, no form was submitted, and no account or production data changed.
+- Narrator speech was not independently heard or verified and remains open. This corrects the previous accessibility-provider diagnosis; broader UI, TPM, independent MFA-key recovery, legal approval, and final owner acceptance gates remain open.
+
+## Achievement catalog verification · 2026-12-14
+
+- Re-ran the existing local ServerChecks suite in Release mode with its database-unavailable test configuration. It passed and reported 64 unique achievement definitions, with complete metadata and Russian titles for all 64. Corrected two historical documentation counts that said 62.
+
+## Website Control Center compression parity · 2026-12-14
+
+- Rebuilt the stale gzip/Brotli variants for Control Center HTML and JavaScript from canonical Website sources. Added regression assertions for the Website copies; targeted localization check and all 46 Website regressions pass.
+- Live read-only HTTPS checks confirm the public Control Center HTML and script already match the canonical source, so no production site switch was needed. No server/API/database or user data changed.
+
+## Fresh guest Settings visual acceptance · 2026-12-14
+
+- Built and opened the current-source portable candidate `artifacts/AstatRadon-0.5.0-guest-settings-current-20261214-win-x64.zip` (149,585,638 bytes; SHA-256 `EF10ADE7E846FC4B64550B060F2FC28434CF5B02277FA550517B065B1384ACE8`). The Settings screen visibly exposes local preferences, data, API-key, backup, update-channel, and About sections in guest mode; server-backed security, device, session, and notification settings correctly require sign-in.
+- This updates the previous stale-package check from “visual confirmation pending” to fresh runtime evidence. No login, setting save, network operation, production service, or account data mutation occurred. Website source was unaffected; paired release gates remain open.
+
+## Dependency and public preflight recheck · 2026-12-14
+
+- NuGet vulnerability audit passed across all 8 solution projects, including transitive dependencies. Read-only public preflight passed every non-legal website route, readiness endpoint, and API/Website release catalog parity check.
+- The only public preflight failures remain `/terms/` and `/privacy/` (HTTP 404). Local pages are explicit legal drafts with unresolved owner details, so they remain unpublished pending approved copy.
+- All 46 Website regression scripts passed locally, including the legal publication guard and UI/security regression coverage.
+
+## Gateway initial keyboard focus · 2026-12-14
+
+- The fresh packaged Desktop showed its email field as focused in the automation snapshot, but no visible focus ring appeared until Tab moved focus to a different control. Set the Gateway email field to receive keyboard focus when loaded, so the first focus is visible and predictable.
+- Added a Desktop Smoke regression for the explicit keyboard-focus setup. `AstatRadon.Smoke` passed; the full Release solution build passed with 0 warnings and 0 errors; `git diff --check` passed.
+- Built isolated Desktop package `artifacts/AstatRadon-0.5.0-gateway-focus-20261214-win-x64.zip` (149,583,341 bytes; SHA-256 `9C6E5402C4D7379C1AE179DDAAF572B65373CA88907F689EF8EF20B4EA434A0E`). Live visual QA confirmed the initial outline is on Email and Tab moves it to Password. The Windows UI Automation snapshot still reports Email after that transition, so Narrator and assistive-technology focus announcements remain unverified.
+- This change is Desktop-only and does not change Website assets or API behavior; the production Website/API and user data were not touched. Full 0.5.0 release gates remain open.
+
+## Gateway focus GitHub CI · 2026-12-14
+
+- GitHub Actions Quality run #544 (`49254603500`) passed both Windows release build/regression checks and PostgreSQL community authorization integration for commit `02d4715b3f52553947fa3950d805de5dd22feb9b`.
+- The run verifies the committed source and automated checks; it does not verify Narrator speech or close the remaining 0.5.0 release gates.
+
+## Gateway and guest visual regression recheck · 2026-12-14
+
+- On the isolated test package, visual QA confirmed the initial email focus, Tab movement to Password, and Guest navigation into the local Arsenal without signing in or submitting data.
+- After Tab, the visible focus outline is on Password while the UI Automation snapshot still reports Email. This is a repeatable accessibility-provider/focus-report mismatch; spoken Narrator output remains unverified. No production service, account, or user data was touched.
+- GitHub Actions Quality run #546 (`49255625532`) passed Windows release build/regression checks and PostgreSQL community authorization integration for commit `0fec6e0343e8c16f0aec9ad07fe4eacfd0be3810`.
+
+## Bounded protected local files · 2026-12-13
+
+- Added bounded streaming reads for the DPAPI-protected Device Trust credential and one-use login handoff (1 MiB maximum). Oversized Device Trust data is discarded, and the one-use claim cleanup still removes oversized handoffs.
+- Desktop remembered-session reads now use the same 1 MiB ceiling and remove oversized files before returning to sign-in. Installation identifiers are limited to 64 bytes and repaired when malformed or oversized.
+- Local file hash, signature, EXIF, metadata, and log inspection enforce file-size ceilings while streaming, so a selected file cannot bypass the limit by changing during the read. Hash and metadata inspection use bounded streaming SHA-256, signature inspection reads only the prefix before hashing, and log summaries avoid per-line string and retained match allocations.
+- Windows `AstatRadon.Smoke` passed, including new oversized install-ID, credential, and session regressions; `git diff --check` passed. Website source was unaffected. Production services and user data were unchanged.
+
+## Nexus personal messaging · 2026-12-13
+
+- Added additive PostgreSQL storage and authenticated API routes for idempotent one-to-one dialogs, bounded message history, and sending. Reads and writes require participant membership; either-direction user blocks hide the dialog and deny history/send. Responses use `no-store`; control characters and bodies over 4,000 characters are rejected. No existing records are rewritten.
+- Added Desktop API/UI support and a responsive Workspace UI that appears only when the shared API supports direct dialogs. Both clients use the same backend records; private content is rendered as text and channel-only actions are suppressed.
+- Added Website regressions and isolated API integration assertions for self-dialog rejection, duplicate creation, participant delivery, outsider IDOR denial, reciprocal blocking, body bounds, and cache policy. The database-degraded ServerChecks pass for all new routes. Server and Desktop Release builds completed with zero warnings/errors; all 39 Website regressions passed.
+- Full PostgreSQL integration could not run in this worktree because `.tools/services/local-pg.xml` is absent. No production database/API was used or changed; no UI was opened. Deploying the paired API/UI remains gated until isolated DB integration, release recovery/preflight, and the required owner release approval.
+
+## Desktop global-search bound · 2026-12-13
+
+- The global search form now caps terms at 100 characters and reports the supported 2–100 range. This matches the limits of the authenticated Forum and Nexus search APIs, avoiding predictable partial-result errors on overlong input.
+- Added a Desktop Smoke regression for the input bound and validation. The Release Smoke run passed locally using an isolated artifacts directory; the initially attempted run lacked `ASTATRADON_REPO_ROOT`, then passed after setting the documented repository-root variable.
+## CI verification · 2026-12-13 20:10 UTC
+
+- GitHub Actions Quality run `49157708659` passed for commit `53971867228af592549c21b1236b3ef6230c449f`: Release build, server security checks, Desktop Smoke, and Website/Control Center regressions all succeeded.
+- The documentation-only release-checklist correction did not change Website source, production Website/API files, package metadata, or user data.
+## Release integrity and CI refresh · 2026-12-13 20:04 UTC
+
+- Streamed the published Beta 0.5.0 package from the live public HTTPS chunk endpoints without saving an archive. The reconstructed byte stream is 149,011,451 bytes and hashes to SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`, exactly matching both the public Website manifest and API release catalog. This verifies the actual published bytes; no production files were changed.
+- GitHub Quality run `49156959146` for commit `c3ca1039e4492451d304ee31a3237e8a97ce822b` completed successfully, including Release build, server security, Desktop smoke, and Website/Control Center regression checks.
+- The 0.5.0 release remains gated on TPM-backed runtime acceptance, independent recovery of the production MFA encryption key, spoken Narrator confirmation, and final owner acceptance.
+# AstatRadon 0.5.0 — Complete Platform Overhaul
+
+## Bounded Desktop crash diagnostics · 2026-12-14
+
+- Closed an unbounded local log-growth path: crash diagnostics now use a synchronized 128,000-byte rotation limit and retain only two segments. Smoke coverage passed.
+- Website/API assets were unaffected. The source change is local until GitHub CI passes; it will be included in the next verified Desktop package refresh.
+
+## Intelligence Map storage recovery · 2026-12-14
+
+- Fixed a data-loss path for oversized or damaged local maps: bounded transactional saves preserve the previous map on validation, quota, or storage-read failures. Explicit restore/export paths preserve recoverability.
+- GitHub Quality CI #497 passed all jobs. The static Website update is published with verified hashes, root-only backup and rollback target; all 17 public routes, health, headers, and release catalog parity passed. API restart count stayed 0.
+- Continue the cross-component security and localization review. Full paired-release acceptance still needs TPM-backed hardware verification, independent MFA-key recovery, spoken Narrator confirmation, and final owner acceptance.
+
+## Support attachment integrity · 2026-12-14
+
+- Desktop ticket attachment downloads are streamed with a 128 KiB ceiling, require a single valid SHA-256 response header, and verify content in constant time before persistence. Empty, oversized, or changed responses fail closed; transient buffers are zeroed.
+- Release build, Desktop Smoke, ServerChecks, the matched release-bundle verifier, and the read-only public preflight passed. The paired package hashes are recorded in the QA journal.
+- The Website source did not change; its refreshed release candidate embeds the new Desktop package. Production files and release metadata remain unchanged pending the documented 0.5.0 acceptance gates.
+
+## Matched release package refresh · 2026-12-14
+
+- Commit `618ea0345c130ef1eae7997e8da7479b300f542b` passed GitHub Actions Quality run #440, including Windows Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL integration.
+- Built a matched Desktop, Website-download, and server-preparation set for the latest bounded local-file changes. Exact archive hashes and bundle verification are recorded in `docs/QA_0.5.0_2026-12-13.md`.
+- The Website source was unaffected, so no production site deployment was needed. No production API, database, account, or release-catalog change occurred. Remaining external acceptance gates are TPM-backed runtime testing, independent recovery of the MFA key, spoken Narrator confirmation, and final owner release acceptance.
+
+## VPS capacity expanded · 2026-12-13 15:13 UTC
+
+- Fingerprint-pinned read-only SSH after the owner's capacity update reports `MemTotal=1,894,020 kB`, `MemAvailable=1,356,280 kB` (~1.29 GiB), no swap, and 42,570,252,288 bytes free on `/` (~39.7 GiB). The 352 MiB RAM and 1 GiB disk deployment preflight thresholds are now met.
+- API, Nginx, and PostgreSQL are active; API restart count is 0 and `MemoryCurrent=150,044,672` bytes. No production service or data changed.
+- The public 19-route preflight still passes; both health routes are `ready`, and API/Website release catalog parity remains exact (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- The capacity gate is cleared, but this is not release authorization: TPM runtime acceptance, independent MFA key recovery, spoken Narrator confirmation, and final release acceptance remain open. No candidate was deployed or published.
+
+## Full verification refresh · 2026-12-13 07:08 UTC
+
+- Rechecked the public release preflight: all 19 routes returned HTTP 200, both health routes were `ready`, required security headers were present, and the API catalog matched the Website manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- All 37 Website regressions, 8 Control Center regressions, ServerChecks, Desktop Smoke, Startup Manifest, Third-Party Notices, and matched release-bundle validation passed. The full eight-project Release build completed with 0 warnings and 0 errors; NuGet reported no vulnerable packages in the current configured source.
+- Visually rechecked the public homepage and status page. No broken homepage images were found. A browser viewport override did not take effect, so live narrow-viewport rendering remains unverified; the mobile-layout regression passed.
+- No Website source changed in this verification pass; no separate static-site publication was needed. Production API, database, accounts, and release catalog were not changed. Remaining external acceptance and VPS capacity gates stay open.
+
+## Packaged Gateway UI verified · 2026-12-13 06:45 UTC
+
+- Opened the matched `20261213-notes-ru-r1` packaged Desktop on both 1920×1080 displays. The empty login page fit each work area. On the secondary display, Login, Registration, and Recovery modes exposed their expected fields and controls; no credentials were entered and no forms were submitted.
+- Remaining acceptance barriers are external: VPS memory below 352 MiB, absent TPM hardware, independent production MFA-key recovery, spoken Narrator confirmation, and final owner acceptance.
+
+## VPS release gate rechecked · 2026-12-13 06:38 UTC
+
+- Fingerprint-pinned, read-only VPS sample still shows only 159 MiB available RAM (no swap), below the 352 MiB restart/deploy guard; API, Nginx, and PostgreSQL are active with zero API restarts. Public 19-route preflight and current Website/API catalog parity pass.
+- Keep the newly matched Desktop/Website/API release set unpublished until VPS capacity clears the guard and other acceptance gates close. Do not restart or switch production for this candidate.
+
+## Latest matched candidate · 2026-12-13 · Desktop local-record labels
+
+- Desktop, Website-download, and server-preparation candidates now match. Archive hashes, bundle counts, passing checks, and publication boundary are recorded in `docs/QA_0.5.0_2026-12-13.md`.
+- Website candidate includes the exact new Desktop archive in 12 reconstructable download chunks. `Test-ReleaseBundle.ps1` verified all 821 Desktop entries, all 398 API and 74 Website files, licenses, and the no-secret/no-PDB conditions.
+- Source and candidates are pushed/available on the working branch; do not switch production site/API pointers or public release metadata until the 352 MiB VPS capacity guard and remaining owner acceptance gates are met. TPM hardware test, independently restorable MFA key, Narrator speech confirmation, and final release acceptance remain open.
+
+## Static Website publication · 2026-12-13
+
+- Published the Roadmap legacy-category display safeguard as a static-only update at `/srv/astatradon/releases/site-20261213-roadmap-category-fallback-r1/root`. `/srv/astatradon/current` now points there; rollback link `/srv/astatradon/current.rollback-roadmap-category-fallback-20261213r1` targets `/srv/astatradon/releases/site-20261212-support-file-only-r1/root`.
+- Root-only backup: `/srv/astatradon/backups/site-roadmap-category-fallback-20261213r1`; all 11 prior files passed the backup `SHA256SUMS` check. Only Homepage/Roadmap/Control Center/localization assets and compressed Control Center copies were updated. No API binary/process, database, account data, release catalog, or Nginx configuration was changed; no service was restarted.
+- `nginx -t` passed before and after the switch. Post-publication `Test-PublicSiteRelease.ps1` passed all 19 route, health, security, and API/Website release catalog parity checks. Browser review confirmed the existing stored `Tipes` Roadmap value now displays as «Неизвестная категория» on Roadmap and the homepage preview; the source record remains unchanged.
+- GitHub Actions Quality runs #396 (`9aabfa2`), #397 (`82e4b73`), and #399 (`7a5cf57`) passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- API deployment/restart remains gated: available VPS memory is below the 352 MiB guard. API, Nginx, and PostgreSQL remained active.
+
+## Candidate UI and CI verification · 2026-12-13
+
+- Opened matched Desktop candidate `roadmap-category-fallback-20261213r1` on the 24-inch secondary display. Gateway and guest transition succeeded; localized navigation, Arsenal catalog, session gate, and footer rendered. No credentials or data were submitted. On the secondary-display candidate, opened Roadmap in guest mode and confirmed the live record renders «Неизвестная категория» with its existing status and priority. No login or data change.
+## Roadmap category contract and legacy display · 2026-12-13
+
+- Added one nine-value category catalog shared by API validation, the Owner Control Center form, and Russian Desktop labels. API writes now reject new unsupported values; legacy stored values remain unchanged and visible in the Owner editor.
+- Public Roadmap cards, the homepage preview, and Desktop show unsupported legacy values as «Неизвестная категория». Versioned the affected Website scripts and synchronized canonical Control Center assets with their API mirrors and gzip/Brotli variants.
+- Added runtime Website regression assertions for both public category fallback functions, including an unknown legacy key and a supported localized key; all 45 Website/Control Center regressions pass locally.
+- GitHub Actions Quality run #395 passed the Windows Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for `8cc7739`. Built matched Desktop, Website, and Linux server-preparation candidates and passed `Test-ReleaseBundle.ps1`; checksums are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`.
+- Release solution build passed with 0 warnings and 0 errors; ServerChecks passed (59 checks), Desktop Smoke passed (143 checks), and all 45 Website/Control Center regressions passed. The UI was visually opened in a local static preview; it rendered correctly, while its Roadmap API request returned expected 404 because that preview does not proxy the API.
+- Commits pushed to `codex/astatradon-investigations-layout-20261204`: `218a7b0`, `59e4c4f`, `d001cb1`, and `a9bafb7`. GitHub Actions Quality run #393 passed for checkpoint commit `bc2f8a7`, including the category validation, unknown-label fallback, cache-key updates, and checkpoint documentation.
+- The public Roadmap item with unsupported category remains unchanged in storage. The Website display safeguard has since been published as a static-only update (see the publication entry above); API deployment remains gated because VPS available memory is below 352 MiB.
+
+## RDAP IPv4 special-purpose address filter · 2026-12-13
+
+- Audited the RDAP outbound address policy against the current IANA IPv4 Special-Purpose Address Registry. Corrected filtering for `192.0.0.0/24`: deny the protocol-assignment block except globally reachable anycast addresses `.9` and `.10`; keep documentation `192.0.2.0/24` blocked.
+- Added negative and positive boundary tests. ServerChecks passed; full Release solution build passed with 0 warnings and 0 errors.
+- The change was pushed to the GitHub working branch in commit `c100a33`. No Website source changed because this is an API-only change; production API was not deployed or restarted.
+- GitHub Actions Quality run #383 passed. Refreshed the paired server preparation using the same verified Desktop/Website artifacts: `artifacts/AstatRadon-Server-Release-0.5.0-rdap-ipv4-20261213-r1-preparation.zip` (208,932,133 bytes; SHA-256 `0B87E1D08742BAC01A60651556F7ED0D25328A389C0B51ECC0E4B4A88AF10E51`). The API assembly hash is `3E7BDFC32E47B35D86C28D6111BFEB830C1B79FAF4D22C448F8A97BDFB67BCD2`.
+- Continue with remaining technical audit and release checks. External acceptance gates remain TPM-backed testing, independent MFA key recovery, spoken Narrator confirmation, sufficient VPS memory (352 MiB available), and final release acceptance.
+
+## VPS capacity recheck · 2026-12-12 04:54 UTC
+
+- Fingerprint-pinned read-only SSH still reports 884,039,680 bytes total RAM, 170,987,520 bytes available (~163 MiB), and no swap. Root filesystem has 2,099,347,456 bytes free. `astatradon-api.service`, Nginx, and PostgreSQL are active; API restart count is 0 and API `MemoryCurrent` is 216,109,056 bytes.
+- The expected 5 GiB RAM increase is not reflected in the VPS. Available memory remains below the 352 MiB deployment/restart guard, so the API candidate must remain unpublished and the API must not be restarted. This was a read-only check; no production files, services, accounts, or data changed.
+
+## Desktop and release verification · 2026-12-12
+
+- Full Release solution build passed from an isolated output directory with 0 warnings and 0 errors. Desktop Smoke, ServerChecks (standard invocation), all 36 Website regression scripts, and the read-only public-site preflight passed. The preflight confirmed all configured routes returned HTTP 200, both health endpoints were `ready`, and the API release catalog matched the public Website manifest at 149,011,451 bytes (`da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- The signed-out QA Desktop was visually checked across both 1920×1040 displays. Overview, Investigations, Academy, Settings and Forum rendered; Settings and Forum showed the expected account gate, and the inspected content had no horizontal clipping. No credentials were submitted and no account or local records were changed.
+- Windows `Get-Tpm` reports `TpmPresent=False` and `TpmReady=False`. Hardware-backed Device Trust acceptance cannot be performed on this workstation; software fallback behavior remains covered by Desktop Smoke.
+- GitHub Actions Quality run #348 passed for the RDAP fix. No Website source changed in this follow-up, and no production deployment or release catalog change was made. Existing VPS memory and final acceptance gates still apply.
+
+## Fresh validation and paired candidate · 2026-12-12
+
+- Re-ran the Release solution build serially (0 warnings/errors), Desktop Smoke, ServerChecks, and all 36 Website regressions. The initial parallel build attempt hit a shared `obj` file lock; the serial verification passed.
+- Verified the test login against the official API. It resolves to `Admins · Administrator`; no privileged pages or mutations were used. Signed out and confirmed the Gateway fields are empty.
+- Prepared local Website/Desktop/Server candidates. `tests/Test-ReleaseBundle.ps1` passed with 70 API files, 74 Website files, 9 API packages, 11 notices/licenses, no PDB or secrets, and exact Website chunk reconstruction of the Desktop archive. Server preparation: 158,991,646 bytes, SHA-256 `5C49C962FE5912C50F090543BA15DB247EE45CB65C1DED2C2985F666482E93D8`.
+- Startup-manifest and third-party notice checks passed; the vulnerability scan found no vulnerable packages across all eight solution projects.
+- No production files or data changed. Website source did not change; the API candidate remains unpublished because VPS memory is below the deployment/restart guard. TPM-backed validation, independent MFA key recovery, spoken Narrator confirmation, broader acceptance, VPS capacity, and final release acceptance remain open.
+
+## RDAP address filter follow-up · 2026-12-12
+
+- The outbound RDAP resolver's IPv6 filter now rejects the deprecated `2001:10::/28` ORCHIDv1 prefix as well as the existing non-public ranges. The IANA registry lists this block as deprecated; the check covers both ends of the `/28` range.
+- Added `2001:10::1` and `2001:1f:ffff::1` to the ServerChecks rejection set. `dotnet run --no-restore --project tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj --configuration Release` completed successfully (exit 0), including the loopback DNS-resolution block and HTTPS-only checks.
+- This is an API-only source change. No static Website, production API, release catalog, account, or user data was changed. Publish the paired API/Website release only after the documented VPS memory and acceptance gates are met.
+
+## Verification continuation · 2026-12-12
+
+- GitHub Actions Quality run #331 succeeded for the latest pushed documentation commit `f0f1e8a6ad3cf07d8416b627354f3a50c5271534`.
+- Re-ran all 35 Website/Control Center regression scripts successfully. Public read-only preflight returned HTTP 200 on all 17 configured routes, both health endpoints reported `ready`, and the published API catalog/Website manifest still match at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- Re-ran the cross-bundle verifier against Desktop `AstatRadon-0.5.0-win-x64-windowrestore-r1.zip` and the refreshed profile-status Website/Server candidates. It confirmed 821 Desktop entries, 37 NuGet packages, 40 notice/license files, 12 Website chunks reconstructing the exact 149,562,795-byte Desktop archive, and a Server prep with 398 API files, 74 Website files, 9 packages, 11 notices/licenses, no PDBs, and `secretsIncluded=false`.
+- NuGet vulnerability scan reported no vulnerable packages in all eight solution projects.
+- Read-only Desktop Gateway keyboard inspection: clicking the Password field and pressing Tab visibly moved the focus ring to Password then “Показать пароль”, while the Computer Use accessibility snapshot continued to report Email as focused. The same session contained three AstatRadon windows; selecting a different instance could return another instance's screenshot, so per-monitor screenshot attribution is unreliable. No credentials were entered, no form was submitted, and no application/account data changed. Narrator spoken output remains unverified; this finding is treated as an inconclusive capture/accessibility issue, not a confirmed application defect.
+- No production API/site release catalog or user data changed during these checks. API restart/deployment remains blocked by the documented VPS memory guard; TPM-backed testing, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance remain open release gates.
+- After CI #332 passed, the packaged 0.5.0 Desktop candidate successfully authenticated the owner-provided test account against the official API on the second-display test window. The account is an Admin; no admin action or account content was changed. Sign-out returned to the Gateway with both credential fields empty.
+
+## Profile feedback accessibility · 2026-12-12
+
+- Added polite, atomic `role="status"` announcements for Workspace profile save/error feedback in the canonical page and API-served mirror. Added regression checks for accessibility semantics and byte-for-byte source/mirror parity.
+- All 35 Website/Control Center regressions passed locally. GitHub Actions Quality run #327 passed Release build, ServerChecks, Desktop Smoke, and Website regressions for commit `170b2d0c4b66bb019df217a91f50382a200a5f58`.
+- Published the static Website update at `/srv/astatradon/releases/site-20261212-profile-status-a11y-r1/root`. Rollback symlink `/srv/astatradon/current.rollback-profile-status-a11y-r1` points to `/srv/astatradon/releases/site-20261211-ctf-support-session-r1/root`. Root-only backup `/srv/astatradon/backups/site-profile-status-a11y-r1-20261212` passed SHA-256 verification before switching.
+- Live `/workspace/index.html` SHA-256 is `AB45E883CEC36E1C23B6878AAA354448D9053B9A2D6B5DBBD358DB672A512526`; gzip-decoded bytes match. All 17 public route checks passed, health endpoints report `ready`, and API catalog/Website manifest remain matched at 149,011,451 bytes (`da09570a…`). API, Nginx, and PostgreSQL are active; no API restart, catalog change, or database change was made.
+- Refreshed the paired local 0.5.0 release candidate after the Website change. Website archive `artifacts/candidates/AstatRadon-Website-0.5.0-20261212-profile-status-a11y-r1-candidate.zip`: 148,877,163 bytes, SHA-256 `B6C93548C292D47A26E7378623FA0FD377B4908E173D67F0DA78EA1E84C28FD5`. Server preparation `artifacts/AstatRadon-Server-Release-0.5.0-20261212-profile-status-a11y-r1-preparation.zip`: 208,926,020 bytes, SHA-256 `89E3A4E5ABAD3EAC67C8D5285DBB0716F90A6A2F66C47188270CD7BA948D2D14`. Cross-bundle verification passed: 821 Desktop entries, 12 exact download chunks, 398 API files, 74 Website files, 9 API packages, 11 notice/license files, no PDB or secrets. Canonical, API-served, Website candidate, and Server candidate Workspace HTML hashes match.
+
+## Profile feedback retry reset · 2026-12-12
+
+- Cleared the previous profile error status at the start of each new submit, avoiding stale announcements on retries. Updated the Workspace script cache key and kept Website/API-served copies byte-identical. All 35 Website/Control Center regressions passed; GitHub Actions Quality run #330 passed Release build, ServerChecks, Desktop Smoke, and Website regressions for `b8c61195f9716ae71e77610e00e8b332c21be6c8`.
+- Published static root `/srv/astatradon/releases/site-20261212-profile-status-clear-r1/root`; rollback symlink `/srv/astatradon/current.rollback-profile-status-clear-r1` targets `/srv/astatradon/releases/site-20261212-profile-status-a11y-r1/root`. Root-only snapshot `/srv/astatradon/backups/site-profile-status-clear-r1-20261212` protects the previous Workspace HTML and script; both checksums verified before switching.
+- Live HTML SHA-256 is `AC279A0939134C3E61B2E2DC72BF9CFD94279E0F954D245EC22765707139B808`; gzip-decoded HTML matches. The versioned `workspace.js?v=20261212-profile-status-clear-r1` returns SHA-256 `E9DC6255193449FF4D6E2D0E4C1A0764634E48DD3BAEB439575058045F8FC67B`. All 17 public route checks passed; API, Nginx, and PostgreSQL are active; no service or account data changed.
+- Refreshed Website candidate: 148,877,165 bytes, SHA-256 `79FB23905AC63A39519CCF999EA5342A885FAD859674B1524731DB84441EEFEC`. Refreshed Server prep: 208,926,361 bytes, SHA-256 `EDB1C9E8CB765E831B229C8D2575A54346749B095ED044B8F0C0A585DB314B3B`. Cross-bundle verification passed with 12 matching Desktop chunks, 398 API files, 74 Website files, 9 API NuGet packages, 11 notices/licenses, and no PDB or secrets.
+
+## Paired release candidate sync · 2026-12-12
+
+- Corrected `sites/astatradon/src/download/release.json`, which still referenced the older visual-category-width Desktop archive. It now matches the current window-restore Desktop candidate: 149,562,795 bytes, SHA-256 `3A4B89953510BEDBE41E01D2FFCDB547A938360E9F8712D83C4FAABD0954FC56`.
+- Rebuilt the Website candidate from canonical source with all 12 download chunks and rebuilt its paired server package using the current RBAC API publish. Cross-bundle verifier passed: Desktop 821 entries/37 NuGet packages/40 notices/no PDB; Website chunks reconstruct the exact Desktop archive; Server prep has 398 API files, 74 Website files, 9 packages, 11 notices, matching manifests, no secrets and no PDB.
+- Website candidate `artifacts/candidates/AstatRadon-Website-0.5.0-20261212-rbac-assign-r1-candidate.zip`: 148,877,145 bytes, SHA-256 `FEB0028E6210B332A5F64534438F180A05328BB013E28DF42CA4CECD0F701A12`. Server prep `artifacts/AstatRadon-Server-Release-0.5.0-20261212-rbac-assign-r2-preparation.zip`: 208,925,594 bytes, SHA-256 `CC0D2F0E7E5AE957891D9B9FF9A44DEA254F0E4A8CE5385E63B6BD89289E3895`.
+- The release-catalog consistency regression passed. The candidate remains local because production API catalog still identifies the older published package and VPS RAM remains below the restart guard; no production files or services changed.
+
+## Read-only production recheck · 2026-12-12
+
+- `scripts/Test-PublicSiteRelease.ps1` passed all 17 public routes; `/health` and `/api/health` returned `ready`, and the Website release manifest matched API catalog (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). This was read-only.
+- Fingerprint-pinned SSH read-only sample: `MemAvailable=190,772 kB` (~186 MiB), no swap, 2,101,202,944 bytes free on `/`; API/Nginx/PostgreSQL active, API `NRestarts=0`, `MemoryCurrent=191,766,528` bytes. Capacity remains below the 352 MiB deployment/restart guard; no VPS state changed.
+- GitHub Actions Quality run #324 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions for documentation commit `5ecae696ef43ef9ec25d3c412dd212ed5b6be74b`. No Website assets changed, so the existing matched public package remains in place.
+- API restart/deployment remains gated by VPS memory; full release also awaits TPM-backed validation, independent MFA-key recovery, spoken Narrator confirmation, and final owner acceptance.
+
+## Verification continuation · 2026-12-12
+
+- Prepared a fresh self-contained Linux x64 API publish from the current RBAC source and a paired Server release archive. The bundle verifier passed: 398 API files, 74 Website files, 9 NuGet packages, 11 license/notice files; manifests match, `secretsIncluded=false`, and no PDB files. Archive `artifacts/AstatRadon-Server-Release-0.5.0-20261212-rbac-assign-r1-preparation.zip`: 208,925,050 bytes, SHA-256 `16079157AD5F696C3AF2DFBF290D60DAACF386365688E47FB870BF822E78B7D2`; API assembly SHA-256 `2FE9A2521A7DCDAFB3D5A04326E66D4D1AA6D6837C79F3238403AC81FE347518`. This is a local preparation package; no production host was contacted or changed.
+- The RBAC source update is commit `e44a9b1398fc1144bb4a482596c22c4351088f8b`; GitHub Actions Quality run #320 passed. Follow-up server package evidence is recorded in documentation commit `217ada3b44f07baee4ff05a4dee3d5e8e70b7e01`; GitHub Actions Quality run #323 passed all four CI checks.
+- Re-ran the complete Website and Control Center regression set locally: 43/43 scripts passed, including Evidence Vault encryption/integrity and release-catalog consistency checks.
+- Public read-only checks returned HTTP 200 for `/`, `/workspace/`, `/status/`, `/control/`, `/health`, `/api/health`, and `/api/releases`. The live Website manifest and API catalog agree on Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Visually inspected the open Desktop windows across both 1920×1080 monitors. Gateway forms were blank; no credentials or account changes were submitted. The Screen Narrator process is present, but spoken output is not independently verified.
+- Fingerprint-pinned read-only SSH on 2026-12-12 found 863,320 kB total RAM and 185,680 kB available (~181 MiB), 2,101,600,256 bytes free on `/`, API/Nginx/PostgreSQL active, API restart count 0, and API memory current 193,335,296 bytes. The five specifically approved staging paths were absent; no deletion was needed. No production service or data changed. Available RAM remains below the 352 MiB API deployment/restart guard.
+- The live `index.html`, Workspace, Control Center, Status, and Russian localization assets match current Website source. The local Website source and paired candidate now name the 149,562,795-byte Desktop archive (`3a4b8995…`), while the live Website manifest and API catalog still agree on the published 149,011,451-byte archive (`da09570a…`). Keep the candidate unpublished until the paired API catalog update and release gates are ready.
+- Open acceptance items remain TPM-backed validation, independent MFA-key recovery, spoken Narrator confirmation, broader signed-in/accessibility acceptance, available VPS memory at or above 352 MiB, and final release acceptance.
+
+## Role-assignment permission boundary · 2026-12-12
+
+- Closed an RBAC escalation gap: a manager can assign a lower-ranked role only when every permission on that role is already held by the manager. This also covers built-in roles whose capability sets do not follow rank order.
+- Added an isolated PostgreSQL/API regression proving `SuperAdministrator` receives HTTP 403 when assigning the broader `SecurityOfficer` role; the target role and success-audit log remain unchanged.
+- Full Community API/PostgreSQL integration suite passed (exit 0); ServerChecks passed (exit 0); Desktop Smoke passed (exit 0); Website and Control Center regressions passed 43/43; the changed API project built Release with 0 warnings and 0 errors.
+- The first default-path full solution build was blocked by Windows file locks from an already-open Desktop instance. A full Release solution build then passed from a separate ignored output path with 0 warnings and 0 errors; Desktop Smoke passed from that isolated build. A ServerChecks run from the nested output path exposed the harness's fixed source-path assumption, so ServerChecks was rerun from its standard output and passed (exit 0). The user's window was left open.
+- Visually checked the signed-out QA Gateway on both connected monitors and returned its QA window to the prior display. No credentials were entered. The isolated test PostgreSQL service was stopped after the run.
+- GitHub Actions Quality run #318 passed the full Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions for this change.
+- No production files or services were changed. The latest known VPS memory sample is below the 352 MiB deployment/restart guard, so production API rollout remains gated. The API fix and test evidence are synchronized to GitHub.
+
+## Multi-monitor recovery and release candidate · 2026-12-11
+
+- Fixed startup restoration so saved Desktop window coordinates stay within the nearest monitor work area. Added Smoke cases for overflow, negative coordinates, and invalid monitor geometry.
+- Release solution build passed with 0 warnings/errors; Desktop Smoke and ServerChecks passed; GitHub Actions Quality run #312 passed. Tested the signed-out Gateway on both connected 1920×1080 monitors (origins 7,0 and 1927,0); moved the window back to DISPLAY2.
+- Prepared portable Desktop candidate `artifacts/AstatRadon-0.5.0-win-x64-windowrestore-r1.zip` (149,562,795 bytes; SHA-256 `3A4B89953510BEDBE41E01D2FFCDB547A938360E9F8712D83C4FAABD0954FC56`) and matching Website download candidate `artifacts/candidates/AstatRadon-Website-0.5.0-windowrestore-r1-candidate.zip` (148,877,145 bytes; SHA-256 `692B751384CF82CA006B24F178A8710B2C56ED4944C5F2D78D959E940A73354A`).
+- Reconstructed the 149,562,795-byte Desktop archive from the Website candidate's 12 parts; manifest size/hash matched exactly. The archive has 821 entries and no PDB files.
+- Release-bundle verifier passed for Desktop, Website chunks, and 70-file API preparation; server prep SHA-256 `72DD93E68F92CE0232862309FE2043B886DB7FA5D37C8A6C2E372E7FE6782B88`, with `secretsIncluded=false` and no PDB. The API source did not change since the prior verified server package.
+- Visually checked Gateway keyboard Tab focus through all sign-in and guest controls on DISPLAY2 without submitting data. Spoken Narrator output remains unverified.
+- Added a Smoke guard for the actual `ResolvePixelPosition`/`MoveAndResize` startup integration; another isolated Release build and the updated Smoke suite passed.
+- GitHub Actions Quality run #316 passed this latest source checkpoint (Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions).
+- No production content or service changed; the VPS memory deployment guard remains in effect. Spoken Narrator output, TPM readiness, independent MFA key recovery, broader acceptance, and owner release acceptance remain open.
+
+## Latest QA continuation · 2026-12-11
+
+- Rebuilt paired Desktop, Website-download, and server-preparation QA artifacts from source `96087e2`; recorded package sizes and SHA-256 values in `docs/PRODUCTION_RELEASE_0.5.0.md`.
+- Release build, ServerChecks, Desktop Smoke, all 35 Website regressions, startup-manifest and notice checks, bundle reconstruction, and the 17-route public read-only preflight passed.
+- GitHub Actions Quality run #298 passed after the QA checkpoint documentation commit.
+- Fresh read-only production preflight passed all 17 configured routes, both health checks (`ready`), and API/site release-manifest parity: 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. The website is currently available; no production files or data were changed.
+- Fresh fingerprint-pinned read-only VPS check: `MemTotal=863,320 kB`, `MemAvailable=220,352 kB` (~215 MiB), no swap, 2,104,049,664 bytes free on `/`; API/Nginx/PostgreSQL active, API `NRestarts=0`, `MemoryCurrent=175,030,272` bytes. Public TLS `/health` is `ready` on build `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`. Available RAM remains below the 352 MiB deployment/restart guard; no production service or data changed.
+- On the two available 1920×1080 monitors, verified the packaged Desktop login surface on the primary display and an authenticated sign-in → Overview → Arsenal code-template → sign-out flow on the secondary display. The provided test account is shown as an Admin; no admin operation or account data was changed.
+- No production deployment was made. Current public release metadata remains matched; VPS memory is still below the 352 MiB deployment/restart guard. Spoken Narrator output, TPM readiness, independent MFA-key recovery, broader acceptance, and owner release acceptance remain open.
+
+## Verification continuation · 2026-12-12
+
+- Fixed the Academy CTF signed-out answer guidance to direct users to Support, where the tab-scoped session token is established. Node regressions `test-ctf-five-tiers.cjs` and `test-xp-history-labels.cjs` passed. Live public JavaScript and HTML hashes matched the published static candidate; a fresh Academy page and signed-out empty-answer submission visibly showed the corrected message. The earlier stale browser view was not representative of the fresh page.
+- Static site deployment is recorded in `docs/SITE_DEPLOYMENT.md`, with immutable root, rollback target, and backup. Public preflight passed and the published release archive/catalog stayed unchanged; API/database were not restarted.
+- GitHub Actions Quality run #291 passed for commit `72572aa69db49a1f6804a1bc592bb7cf4e096fdc` (Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions). Fresh fingerprint-pinned read-only VPS check after the planned 10th-day RAM change: `MemTotal=863,320 kB`, `MemAvailable=197,456 kB` (~193 MiB), no swap, 2,105,270,272 bytes free on `/`; API/Nginx/PostgreSQL active, API restart count 0. Host memory still does not reflect the planned 5 GiB increase and remains below the 352 MiB deployment/restart guard; no service or data changes were made.
+
+## Verification continuation · 2026-12-11 19:39 UTC
+
+- On the 24-inch secondary monitor, signed into the official Desktop app with the owner-provided test account, confirmed the Overview session, filtered Arsenal for `DNS`, and completed a local lookup of `example.com` (two IPv4 answers). Opened Academy and Forum; Forum showed no topics. Opened and cancelled the Support request form without submitting. Signed out and confirmed return to Gateway. No account content, course progress, support tickets, MFA, or device-trust settings were changed.
+- Public read-only checks: `/health` and `/api/health` reported `ready`; `/status/health` returned successfully.
+- Fresh fingerprint-pinned, read-only SSH sample: `MemAvailable=196,732 kB` (~192 MiB), no swap, 2,114,256,896 bytes free on `/`; API, Nginx, and PostgreSQL are active; API restart count is 0 and current memory is 183,533,568 bytes. This remains below the 352 MiB deployment/restart guard; no production restart or deployment was attempted.
+- Windows currently reports `TpmPresent=False` and `TpmReady=False`. The MFA key backup is DPAPI-bound to the current Windows profile; loss-independent restore is not yet verified. Narrator process presence does not verify spoken output. These acceptance gates remain open.
+- Desktop UI testing found that Arsenal's DNS help text claimed a shared API/cache although the handler calls Windows `Dns.GetHostAddressesAsync`; corrected the help text and added a Smoke source regression. Release build passed with 0 warnings/errors and Desktop Smoke passed, including the new assertion. The Website DNS tool already uses the shared API as described, so its independent behavior was left intact. No paired release/catalog update was published because production release activation remains gated by VPS memory below 352 MiB.
+
+## Current checkpoint · 2026-12-12
+
+- Verification continuation: Release solution build passed with 0 warnings/errors; ServerChecks passed (authorization gates, role hierarchy, MFA/device trust, throttling, bounded resources, and database-degraded behavior); Desktop Smoke passed; all 34 Website/Control Center regressions and all 8 Website-tool checks passed. The first parallel ServerChecks build hit a shared compiler file lock; the sequential rerun passed.
+- Isolated PostgreSQL integration run `scripts/Test-CommunityApi.ps1` passed end-to-end on a temporary copy of the stopped QA database, covering all 43 admin routes, private-account/community permissions, role delegation, session/device-token lifecycle, MFA, profile privacy/uploads, support, Nexus, Forum, Academy/CTF, and input bounds. The temporary server was stopped; the source QA database remains stopped and untouched.
+- `scripts/Run-LocalEmailIntegration.ps1` passed registration, email confirmation, resend/reset-code behavior, password reset, session revocation, and fresh login on the isolated clone with Mailpit. The initial attempt had mismatched QA service credentials and failed before account creation; a direct query confirmed no fixture remained. The clone and service processes were stopped afterward.
+- Stored paired release candidate recheck passed: Desktop ZIP has 821 entries, 37 NuGet packages, 40 license/notice files, no PDB; Website has 12 chunks that reconstruct the exact 149,558,787-byte Desktop archive; server prep manifests match 70 API and 74 Website files and 9 NuGet packages, with `secretsIncluded=false`, no PDB. Startup-manifest and third-party notice checks passed; current NuGet advisory scan found no vulnerable packages.
+- Fresh Windows/VPS gate check: both monitors are 1920×1080 (DISPLAY2 at x=1920). Windows TPM readiness reports `TpmReady=False`. Fingerprint-pinned read-only VPS sample: 884,039,680 bytes RAM total, 198,316,032 bytes available (~189 MiB), no swap, 2,110,013,440 bytes free on `/`; API/Nginx/PostgreSQL active, API `NRestarts=0`, `MemoryCurrent=189,906,944` bytes. The planned 5 GiB increase is not reflected in host memory; the 352 MiB API deployment/restart guard remains unmet.
+- On DISPLAY2, the official Desktop session was explicitly signed out after confirming the published Academy CTF evidence; the app returned to Gateway sign-in. No account/profile/content changes were made.
+- GitHub Actions Quality run #227 passed for documentation commit `167c3804d74d0082662a143bdea5ebc4fd58dad4`; run #225 passed for the preceding QA record. Run #226 was superseded and cancelled when the next documentation commit was pushed. No source code or production state changed in this verification pass.
+- Existing release gates remain: spoken Narrator confirmation, TPM hardware validation, independent MFA-key recovery, broader cross-component acceptance, VPS memory at or above the 352 MiB deployment threshold, and final owner acceptance.
+- The stored candidate archives remain QA artifacts, not the current production package. Public read-only preflight still confirms the live Beta 0.5.0 package is 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+
+## Previous checkpoint · 2026-12-11
+
+- Website Arsenal search is live with the accessible name «Поиск инструмента». CI run #210 passed the source change; run #211 passed the publication-evidence documentation. Live sign-in, Arsenal navigation, `DNS` filtering, and sign-out/session revocation were verified.
+- The live static root has a verified backup and rollback target. Production API is active and ready, with 203,144 kB available RAM (~198 MiB), no swap, and zero restarts; API deployment/restart remains gated below 352 MiB.
+- Two 1920×1080 displays are available; Desktop responsive resizing has been verified on display 2. Remaining gates include spoken Narrator confirmation, TPM hardware validation, independent MFA-key recovery, broader cross-component UI/security acceptance, and final owner acceptance.
+
+## Адаптивное окно Desktop · 2026-12-11
+
+- Исправлен пересчёт правой контекстной колонки при изменении фактического размера окна: теперь он запускается по `Grid.SizeChanged`, а не только при перерисовке страницы.
+- Добавлена Smoke-регрессия на динамический обработчик. Release-сборка прошла без предупреждений и ошибок; Desktop Smoke и ServerChecks завершились успешно.
+- В гостевом Arsenal при размере окна 1034×759 контекстная колонка скрыта; при разворачивании на широкий экран появляется, при возврате в узкое окно снова скрывается. Проверена тестовая сборка, данные не вводились.
+- Изменение только в Desktop и Smoke: production-сайт и API не менялись. GitHub Actions run #204 для коммита 1c9decc прошёл успешно; TPM, независимое восстановление MFA-ключа, порог памяти VPS и итоговая приёмка релиза остаются открытыми.
+## Desktop focus contrast · 2026-12-11
+
+- Fixed focused and pointer-over text input resources in the Desktop dark theme so Arsenal fields keep dark surfaces, readable text, and placeholders.
+- Added a Desktop Smoke assertion for focused-state theme resources. Release build passed with 0 warnings and 0 errors; Desktop Smoke passed.
+- Launched the candidate without submitting data and visually confirmed the focused Arsenal fields on DISPLAY1 and DISPLAY2. Moved and maximized the candidate on DISPLAY2; this does not close the separate native resize-acceptance gate.
+- No Website/API source or production state changed. No deployment was made; existing production release gates remain open.
+
+## Verification continuation · 2026-12-11
+
+- GitHub Actions Quality run #199 passed for commit `7407ddff6b4f4539031236a4a5f079a77efec93b`: Release build, server security checks, Desktop Smoke, and Website/Control Center regressions all succeeded.
+- On DISPLAY2 (1920×1080 at origin 1920,0), the portable Gateway login screen was visually checked; the user-provided test account signed in successfully and opened the authenticated Desktop overview. The account displayed the Administrator role and admin navigation. The test session was explicitly logged out and the app returned to an empty login form. No account settings, profile, platform content, or release metadata were changed; the expected authentication/session history may record the login and logout.
+- Candidate UI was maximized on DISPLAY2 and verified at 1920×1040 capture size. This confirms multi-monitor placement and one full-size layout pass; it does not close the separate 125% DPI, Narrator speech, resize-acceptance, non-admin production UI, TPM, independent MFA key recovery, VPS capacity, or final owner-acceptance gates.
+- After logout, guest entry opened the Desktop Arsenal with the account control disabled and no admin navigation. Local tools are labeled as local; no additional tool operation was submitted during this pass.
+- Read-only public probes at 2026-12-11 04:04 UTC returned HTTP 200 for `/`, `/workspace/`, `/health`, `/api/health`, `/status/`, and `/download/release.json`; both health routes reported `ready`. Website manifest and API catalog agree on Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- The candidate remains unpublished. No Website/API production release or VPS change was made; preserve the 352 MiB deployment memory guard.
+
+## Server/Desktop verification · 2026-12-10 19:44 UTC
+
+- Locally ran `AstatRadon.ServerChecks` and `AstatRadon.Smoke` in Release configuration; both exited successfully. Coverage includes authorization/rate limits, MFA and Device Trust, degraded database behavior, download integrity, local data preservation, localization, and Desktop startup/accessibility guards.
+- GitHub Actions Quality checks run 148 passed for commit `4c4dd0077081905a632067cd208b96d0caf60547`, including Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regression scripts.
+- No production deployment or account/data mutation was performed. Remaining hardware and production acceptance gates are still open.
+
+## Verification continuation · 2026-12-10 19:39 UTC
+
+- GitHub Actions Quality checks run 147 passed for commit `bda9bd86d002ca66ad5ca451e80b990d1a759515`: Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- Ran the same Website and Control Center regression scripts locally; all 38 passed. `scripts/Test-PublicSiteRelease.ps1` passed all 17 routes, both health checks (`ready`), and API catalog/Website manifest agreement (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Screen inventory found two 1920×1080 displays. The production website was reviewed on DISPLAY1; Desktop candidate windows were visible on both displays, including one on DISPLAY2. UI Automation exposed the Desktop login fields/buttons, but a keyboard traversal request hung and was reset without submitting a form. Keyboard/Narrator acceptance remains open.
+- No application source or production data changed. Production memory was last measured at 171 MiB available at 19:31 UTC, below the 352 MiB deployment guard; the local candidate remains unpublished and all external release gates stay open.
+
+## Current status · 2026-12-10 19:31 UTC
+
+- Fresh public release preflight passed all 17 routes. `/health` and `/api/health` report `ready`; the API Release catalog matches the Website manifest at Beta 0.5.0, 149,011,451 bytes, SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Browser review on DISPLAY1 (1920×1080) confirmed the outage banner is cleared, news and roadmap load, and the download control is enabled with “Каталог API и пакет согласованы”. The local Arsenal JSON tool was manually exercised with valid/invalid input and Clear.
+- Fingerprint-pinned read-only SSH at 19:31 UTC found API, Nginx, and PostgreSQL active; `MemTotal=863320 kB`, `MemAvailable=175556 kB` (~171 MiB), no swap, and 2,725,236,736 bytes available on `/`. systemd reports `NRestarts=0` for the currently loaded unit. Memory remains below the 352 MiB deployment guard. We did not restart or modify production.
+- The outage recorded below is historical; the API recovered before this latest check. Keep deployments/restarts gated until capacity is sufficient and all release acceptance gates close.
+
+## Outage diagnosis and recovery · 2026-12-10 (historical snapshots)
+
+- Latest read-only VPS check at 17:07 UTC: API inactive; `/health` and `/api/health` return 502. Nginx and PostgreSQL are active; RAM remains 843 MiB total, about 233 MiB available, no swap, and ~2.9 GiB free disk. No API restart or production mutation was performed.
+- Corrected the OOM incident account: the kernel killed the API during global memory pressure, and systemd automatically restarted it. The new process then received a clean stop at 06:42:46 UTC. An apt-driven systemd re-exec followed at 06:43:01, but the exact initiator of that clean API stop is not logged; do not attribute it to `OOMPolicy=stop` as a proven cause.
+- Checked the live Gateway, main Website, and public `/status/` page on the available displays. They report the backend outage; public health cards show Website working, API unavailable, and hidden components unknown. The Website Arsenal's local JSON formatter worked without the API. Desktop local-tool access from the unauthenticated Gateway was not verified. Authenticated Member flow cannot be verified until API recovery.
+- Production API is currently inactive after a kernel OOM kill; on the latest read-only check the VPS had 843 MiB RAM total, 230 MiB available, and no swap. Nginx and PostgreSQL are active. Do not restart the API before a fresh capacity preflight meets the documented memory guard.
+- Published a static-only homepage availability notice at `/srv/astatradon/releases/site-20261210-api-outage-banner-r1/root`. The page checks `/health`, announces server-function downtime accessibly, links to System Status, and says local tools remain available. Release root was cloned from the previous active root; exact previous homepage assets and root pointer are preserved under `/srv/astatradon/backups/site-api-outage-banner-20261210r1`; rollback link is `/srv/astatradon/current.rollback-api-outage-banner-20261210r1`.
+- Public checks: `/`, the versioned homepage JavaScript and CSS, and `/status/` returned HTTP 200; `/api/health` remains HTTP 502. Browser inspection confirmed the notice appears with API outage. A prior browser cache initially served old HTML; the new cache-busted address showed the new page. This is a notice only, not API recovery.
+- All 37 Website and Website-tool regressions passed, including unavailable/ready/degraded status behavior and stale-cache-busting compatibility. Candidate ZIP SHA-256: `3BE029D41F7016BF451279C862004FCFC5B53524DCB8D8FB8971E8658473FAF1`.
+- The latest GitHub Actions `Quality checks` run for commit `3004cf1b73f5bafdee9829bbbefcb5962640c6e2` completed successfully (run 111). A fresh NuGet vulnerability scan found no vulnerable packages in any of the eight solution projects, including transitive dependencies.
+
+## Objective
+
+Finish the supplied 0.5.0 platform-overhaul specification across Desktop, Website, API, security, usability, documentation, and release preparation. Preserve user data and keep production changes within already authorized scope.
+
+## Working rules
+
+- Continue implementation beyond any single completed section; carry this checklist forward between work sessions.
+- For every software update, update the main Website and the GitHub working branch. Do not publish the full 0.5.0 release until all acceptance gates below are closed.
+- Keep Website, Desktop, and API release artifacts compatible; record test and package evidence in `docs/PLATFORM_OVERHAUL_0.5.0.md` and `docs/PRODUCTION_RELEASE_0.5.0.md`.
+- Use all available displays for testing when the user requests it; otherwise keep screen-based review on the designated second 24-inch display. Record the display and resolution for visual checks.
+- Do not include credentials, tokens, private keys, or recovery material in source, logs, or reports.
+
+## Completed technical milestones
+
+- Core Desktop redesign and navigation, local investigations, Academy/CTF flows, account/security features, notifications, and Workspace dashboards have implementation and regression records in the platform-overhaul log.
+- Website modules, localization, admin workflows, responsive behavior, release downloads, and content features have implementation and regression records in the platform-overhaul log.
+- API authentication/session controls, role permissions, support/community ownership boundaries, SQL parameterization, release URL validation, and no-store handling for authenticated/account responses have implementation and test records.
+- Paired Desktop, Website, and server candidates have been assembled and checksum-verified; full release publication remains gated.
+- 2026-12-09 CI milestone: added a Windows Release build and regression workflow. Its first run exposed CRLF assumptions in Arsenal guidance and compressed-asset assertions; both checks now tolerate equivalent CRLF/LF text. The follow-up Actions run `48400970768` passed build (0 warnings/errors), ServerChecks, Desktop smoke, and all 36 Website/Control Center scripts. Changes are pushed on the overhaul branch; production was not changed.
+- VPS capacity and memory vary; the latest 2026-12-09 static Website publication check found about 3.03 GiB free disk but only about 20 MiB available RAM and no swap. Recheck both immediately before a paired publication; do not restart/deploy the API while memory remains below its guard.
+- Latest work: persistent Stable/Beta/Alpha selection and Russian channel labels in Desktop; Alpha is exposed on the public Website Releases filter. The site change is live with a root-only backup and rollback target; the API catalog still matches the public Beta 0.5.0 manifest. Full Desktop publication remains gated.
+
+## Open acceptance gates
+
+- Backend role/permission and cross-account ownership checks pass ServerChecks plus the full isolated Community API/PostgreSQL integration suite. Member-role signed-in Desktop and Website UI checks have passed on isolated local fixtures. Production identity/key recovery remains open.
+- Display 2 at 125% scaling and the Gateway keyboard path have been reviewed. Desktop resize is now verified on DISPLAY2: at 1100×780 the context column is absent, and at 1700×900 it returns. Remaining visual/accessibility check: confirm Narrator speech.
+- Verify TPM-backed device trust on a TPM-equipped Windows machine.
+- Demonstrate independent recovery of the production MFA encryption key, including restore after loss of the original Windows profile.
+- Production API catalog and Website manifest currently agree; refreshed candidate hashes are verified in the local paired bundle. Publish/reconcile the selected candidate only after remaining acceptance gates and owner approval.
+- The latest VPS sample on 2026-12-11 reported 179,328 kB available RAM (~175 MiB), no swap, and about 2.54 GiB free on `/`. Recheck immediately before any package switch and keep API deployments/restarts gated until at least 352 MiB is available.
+- Obtain final owner acceptance after the remaining visual, security, and runtime checks.
+
+## Next work
+
+1. Continue source-level security and authorization review; add focused regression coverage for each concrete gap found.
+2. Keep the Website and GitHub branch synchronized with every software change; record exact checks and remaining gates.
+3. Resume screen-based acceptance on the specified display when it is available, then close external hardware and production gates as infrastructure permits.
+
+## Current checkpoint
+
+- 2026-12-11 00:48 UTC read-only VPS capacity recheck: API/Nginx/PostgreSQL active, API restart count 0, `MemAvailable=167,694,336` bytes (~160 MiB), no swap, and 2,425,176,064 bytes free on `/`. The 352 MiB guard remains unmet; no restart/deployment was attempted. Evidence is in `docs/QA_0.5.0_2026-12-09.md`.
+
+- 2026-12-11 00:44 UTC public read-only recheck: `/`, `/workspace/`, `/health`, `/api/health`, and `/status/` returned HTTP 200; both health routes were `ready` on build `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`. HSTS/CSP/nosniff/no-referrer were present on homepage, Workspace, and Status. This is not a VPS memory check and does not close deployment gates.
+
+- 2026-12-11 local Website Member UI acceptance: signed into the isolated HTTPS Website/API using a synthetic Member fixture in a cloned, loopback-only PostgreSQL database. Profile showed the Member role and hid email; navigation exposed only Member sections, and Arsenal showed no administrative controls. Logout reported server-session revocation. Test API and PostgreSQL are stopped; the isolated clone is retained for follow-up. No production account, data, or service was touched. Evidence is recorded in `docs/QA_0.5.0_2026-12-09.md` and the platform-overhaul/release logs.
+
+- 2026-12-09 Nexus brand website update is live at `/srv/astatradon/releases/site-20261209-nexus-brand-r1/root`; rollback is `/srv/astatradon/current.rollback-nexus-brand-20261209r1`. The 18-asset static patch and unchanged r10e release manifest were hash-verified; Nginx syntax and public `/`, `/workspace/`, `/control/`, localization, and `/health` checks passed. No API/database/package change or service restart occurred. Production evidence is in `docs/PLATFORM_OVERHAUL_0.5.0.md`; commit `6df3aca` is pushed. Browser visual review was stopped by Escape and remains open.
+- External acceptance remains open: TPM-equipped hardware is unavailable here; independent MFA-key recovery outside this Windows profile has not been demonstrated; signed-in non-admin/accessibility/DPI visual review and final paired-release acceptance are incomplete. Keep full release publication gated.
+- Verification follow-up on 2026-12-09: all 28 canonical Website regressions and `AstatRadon.ServerChecks` passed. Live HTTPS `/`, `/control/`, `/health`, `/api/health`, and `/api/releases` returned 200; API health reports `ready`, and homepage/Control Center/API health have CSP and HSTS headers. `Get-Tpm` again reports no TPM present or ready on this host.
+- Additional regression follow-up: all 8 Website-tool checks and the complete Desktop Smoke suite passed against the current source checkout; results and coverage areas are recorded in the platform-overhaul log.
+
+- 2026-12-09 continuation: the complete Community API/PostgreSQL integration suite passed on an isolated local cluster, including MFA-protected Device Trust enrollment and recovery-code replay/consumption cases. Signed-in Desktop review on the second 24-inch display verified a public DNS lookup and opened Investigations, Nexus, Forum, and Settings; logout returned to Gateway. Settings exposed HTTP 502 responses for profile/security requests and platform settings; later public probes were healthy. The first Profile screenshot was taken immediately after navigation and was not checked again after loading. Read-only VPS journal inspection confirmed an API OOM restart during the review window, though it does not identify the request behind each 502. No manual production restart or change was made. Evidence is in `docs/PLATFORM_OVERHAUL_0.5.0.md`. The review does not close non-admin, accessibility/DPI, TPM, independent MFA-key recovery, or final acceptance gates.
+- 2026-12-09 VPS follow-up: read-only SSH journal confirms the kernel OOM-killed the API at 15:50 UTC; systemd restarted it (restart counter 37). Host had 843 MiB RAM total, 51 MiB available, and no swap; API, PostgreSQL, and Nginx are active now. This confirms memory pressure as a live risk, though not the exact cause of each UI 502. No VPS changes were made. Keep API deployment/restart gated pending the planned RAM increase and fresh capacity check.
+
+- 2026-12-09 production availability recovery: Nginx had stopped after the kernel OOM killer terminated a worker. Config syntax passed; API and PostgreSQL stayed active. Restarted only Nginx once; public `/`, `/health`, and `/control/` returned HTTP 200. Nginx used 5 MiB at the immediate sample; host still has no swap and about 37 MiB available RAM. No API/database/config/content change. Documented in the platform-overhaul log; continue monitoring and recheck after the planned RAM upgrade.
+
+- 2026-12-09 MFA throttling hardening: MFA enroll/confirm/disable are now covered by the stricter 10-per-minute-per-IP-and-endpoint auth limiter. ServerChecks and API Release build passed (0 warnings/errors); the paired server bundle passed verification and its hashes are recorded in the platform-overhaul and production-release logs. No production API deployment while VPS memory is about 37 MiB available; backend-only change does not require a Website static update.
+
+- 2026-12-09 dependency security audit: `dotnet list AstatRadon.sln package --vulnerable --include-transitive` reported no vulnerable packages across all eight projects using the live NuGet advisory source. No npm dependency manifests are present. Results are recorded in the platform-overhaul log.
+
+- 2026-12-09 MFA limiter bypass fix: ASP.NET accepted mixed-case/trailing-slash forms that previously created a separate or absent rate-limit bucket. Paths are now normalized before membership checks and partitioning. Test-host regression, ServerChecks, API Release build (0 warnings/errors), and paired r2 bundle verification passed. Production API remains undeployed until VPS memory is increased.
+
+- 2026-12-09 post-recovery release reconciliation: public Website, Control Center, health, API health, API release catalog, and download manifest all returned HTTP 200; API reports `ready`. Live Beta 0.5.0 catalog and manifest agree on the published archive size and SHA-256. Detailed values are in the platform-overhaul log.
+
+- 2026-12-09 token/CORS audit: confirmation and password-reset tokens stay in URL fragments, are removed from browser history, and are POSTed in request bodies; canonical and API-served client copies match. No CORS middleware/header configuration was found. New targeted regression passed and evidence is in the platform-overhaul log.
+
+- 2026-12-09 packaging scope review: the project builds a portable Windows x64 ZIP and has no supported MSI/MSIX installer project. Recorded the conditional installer requirement and supported format in the production release record.
+
+- 2026-12-09 Desktop imported-tool downloader security follow-up: closed a DNS rebinding gap by validating and connecting to the exact same resolved public IP in `SocketsHttpHandler.ConnectCallback`; also rejects reserved/documentation IP ranges. Desktop Smoke, Release solution build (0 warnings/errors), all 27 Website tests, all 8 Website-tool tests, ServerChecks, and paired release-bundle verification passed. Desktop/Website/server candidates are staged at the exact paths and hashes in `docs/PRODUCTION_RELEASE_0.5.0.md`. The open Desktop process was not closed; the isolated build checkout avoided its file lock. Production Website/API/catalog/package remain unchanged pending the remaining acceptance gates.
+
+- 2026-12-09 Control Center role-gating follow-up: kept the signed-in shell hidden until `/account/profile` capabilities are applied, and made Newsroom/Academy/Support visibility fail closed for absent or non-boolean grants. Updated canonical Website source and API static mirrors, including all six plain/gzip/Brotli assets and script cache key. All 27 Website and 8 Website-tool checks passed (35/35). Final immutable root is `site-20261209-role-gate-r2`, with a verified six-file root-only backup and rollback to the prior known-good site. Negotiated gzip response, live script, API readiness, and unchanged catalog/manifest were verified. GitHub evidence is pushed; broader release acceptance gates remain open.
+
+- 2026-12-09 public-disclosure audit: `node tests/Website/test-public-development-disclosure.cjs` passed across 161 Website/Desktop user-facing text sources; no development-tool or source-recovery disclosures were found. No website change was needed.
+- 2026-12-09 Desktop idle sample: source Release guest session used 140.3 MiB working set / 80.2 MiB private memory with 0.000 s CPU delta over five idle seconds. Treat as one snapshot only; startup and active-workload profiling remain unverified.
+- 2026-12-09 DISPLAY2 responsive/keyboard check: the separate source Release build (assembly version 1.0.0, not the packaged 0.5.0 candidate) kept Gateway and guest Arsenal readable at 960×1040; cards wrapped and the context pane was hidden. Tab/Enter reached guest mode; local Academy/CTF opened without running tools or submitting answers. The visible focus moved, but captured UI Automation focus stayed on email, so screen-reader synchronization, signed-in narrow-width UI, and alternate DPI scales remain open. Window restored to 1920×1040.
+- 2026-12-09 live release recheck: homepage, API health, API release catalog, and Website manifest returned HTTP 200; health reports `ready`. Beta 0.5.0 API catalog and Website manifest match at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. The public package and metadata remain unchanged.
+
+- 2026-12-09 Website DOM safety follow-up: replaced admin search loading/error HTML strings with text-node DOM construction; removed the remaining `details.innerHTML` static reset in the investigation map; and built the public-tools hash/Base64 option lists with DOM nodes. Added `sites/astatradon/tools/test-safe-dom-rendering.cjs` to guard the dynamic content paths. Published as immutable Website release `site-20261209-safe-dom-r1`; rollback target and verified backup are recorded in `docs/SITE_DEPLOYMENT.md`. API, database, release catalog, and Desktop package were unchanged.
+
+- Working branch: `codex/astatradon-investigations-layout-20261204`.
+- Latest pushed implementation checkpoint before the current change: `5fb388a` (`Record Website and Desktop acceptance checks`).
+- Latest implementation: authenticated Nexus account block/unblock, reciprocal channel/search filtering, Identity management, and additive production migration. Validated by 482 isolated API/PostgreSQL PASS assertions, all 25 Website checks, ServerChecks, a zero-warning full Release solution build, and fresh paired candidate integrity checks. External DNS/RDAP providers returned HTTP 504 during five integration probes. Website/API delta is live with verified rollback targets; Desktop release catalog/package remains unchanged.
+- The full 0.5.0 release is not accepted or published; the open gates above remain outstanding.
+
+- 2026-12-07 follow-up: source review found blocked-account message IDs could still be emitted through an already-open Nexus event stream. Added per-event session/access/block checks. Release build (0 warnings/errors), ServerChecks, all 25 Website checks, and 483 isolated API/PostgreSQL PASS assertions completed; the SSE regression passed. Five external DNS/RDAP probes degraded on HTTP 504. Test fixtures were removed and PostgreSQL stopped. API deployed with a rollback target; Desktop release remains unchanged. Full 0.5.0 acceptance gates remain open.
+- 2026-12-07 read-only release check: streamed all 12 currently published Website ZIP chunks (149,011,451 bytes; SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). The hash and size match both the Website manifest and API Beta 0.5.0 catalogue row. This is the existing public package, not Desktop r3 (`149,550,256` bytes; SHA-256 `DABBF0606AF5C440179EC113738E210B00545547E48CDD207996571ABF6C33B2`); final candidate replacement remains gated.
+- 2026-12-07 Desktop visual follow-up: launched the current portable candidate `portable-community-0-5-0-overhaul-20261207r3` and moved its window to DISPLAY2 (`24W_LCD_TV`, 1920×1080 at x=1920). The Gateway sign-in screen rendered with all three modes (sign-in, registration, recovery), password/TOTP inputs, resend-confirmation action, and a confirmed API connection; the temporary preview was closed afterward. No credentials were entered. This verifies only the unauthenticated Gateway screen; signed-in flows, keyboard traversal, resize/DPI behavior, and TPM hardware remain open.
+- 2026-12-07 Gateway keyboard pass: on DISPLAY2 the unauthenticated sign-in screen accepted Tab navigation through the auth-mode buttons and form controls; visible focus was observed on Login, Recovery, the email field, and password-visibility toggle. No text was entered and no form was submitted. This is a narrow pass only; the WebView did not expose a usable accessibility tree in the desktop capture, and full keyboard traversal across signed-in screens remains open.
+- 2026-12-08 Desktop security follow-up: fixed stale server-derived profile, role permissions, moderation notices, and admin search results remaining visible after API 401. The cleanup path is shared by session invalidation, moderation-status polling, and logout. Desktop Smoke passed all emitted checks; full Release solution build passed with 0 warnings/errors. Change is local until candidate package and remaining release gates are reconciled.
+
+- 2026-12-08 XP history usability update: localized Academy, CTF, and forum XP event labels in Desktop and Website; replaced the obsolete Desktop “API update pending” message with a retryable availability message. All 26 Website regressions, Desktop Smoke, Release build (0 warnings/errors), candidate bundle integrity, and live Website/API catalog reconciliation passed. Published only the two Academy static assets to immutable site root `site-20261208-xp-history-labels-r1`; kept the current Desktop package/catalog unchanged and retained a verified rollback link to `site-20261207-nexus-blocks-r1`. The first static r1 deployment was superseded by r2 after review caught an unmapped beginner CTF source; r2 now maps all five CTF tiers. Authenticated Desktop review, independent MFA key recovery, TPM runtime, and final release acceptance remain open.
+
+- 2026-12-08 XP history correction r2: mapped ctf_beginner (along with the other four CTF tiers) in the Website source, added a regression check, and republished the two Academy assets at /srv/astatradon/releases/site-20261208-xp-history-labels-r2/root; rollback points to r1. HTTPS checks returned 200 for homepage, Academy, cache-busted script, API health, API catalogue, and public manifest; served JS hash matches source. The public 0.5.0 Beta catalogue/manifest remains synchronized to the existing package (149,011,451 bytes; SHA-256 DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669), and the new 0.5.0 candidate remains unpublished. Website tests 26/26, Desktop Smoke, Release build 0 warnings/errors, and Test-ReleaseBundle.ps1 passed. r2 candidate hashes and production evidence are recorded in the release log. GitHub sync is pending this commit.
+
+- 2026-12-08 authorization audit follow-up: closed a role-assignment edge case that allowed targeting a confirmed soft-deleted account. Added `deleted_at IS NULL`; a ServerChecks regression also verifies that deleted users remain excluded and the existing hierarchy/Owner protections stay in place. ServerChecks passed and the full Release build completed with 0 warnings/errors. Published the tested Linux API DLL to `/opt/astatradon/releases/api-20261208-role-deleted-target-r1`; root-only rollback DLL backup and `/opt/astatradon/current.rollback-role-deleted-target-r1` retain the prior build. First health probe during restart returned 502; retry returned `ready` with the exact candidate build hash. Public `/`, Academy, API health/catalog, and download manifest checks returned 200; anonymous role assignment returned 401; public release metadata remains matched and unchanged. Candidate server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-role-deleted-target-r1-20261208-preparation.zip` · 208,853,275 bytes · SHA-256 `5BEC7CC02203CB01958195D9FD33DC3C7154D952DC6012804B838A7BF42CE173`. VPS free space after deployment: 3,703,234,560 bytes. Source and this deployment record are being committed and pushed.- 2026-12-09 Desktop Overview crash regression: reproduced WinUI `COMException` in `UIElementCollection.Add` while inserting the overview's multi-control loading skeleton. Replaced that risky placeholder with a lightweight accessible loading card and kept UI action failures inside the guarded error path. Rebuilt Release with 0 warnings/errors; Desktop Smoke passed; manually launched the new build, switched guest mode Arsenal → Overview → Arsenal → Overview, and confirmed the dashboard loaded each time without an error toast or process exit. This is a local source fix only; no package, website, API, production data, or public release catalog changed. Remaining 0.5.0 acceptance gates are still open.
+
+- 2026-12-09 signed-in Desktop follow-up: cleared the stale guest-mode status on successful login and isolated the progression crash to WinUI `COMException 0x80004005` when appending the Overview `ProgressBar` to `UIElementCollection`. Removed that control; the rank card still shows XP and XP remaining. The account progression request succeeds and recent achievements render. Local diagnostics retain only request stages and sanitized failure categories/status codes/HRESULTs. Full Release build passed with 0 warnings/errors; Desktop Smoke and ServerChecks passed; rebuilt authenticated Overview was manually verified on the second display with rank, achievements, and connected session visible, with no error card. No Website/API/server/package/release catalog or account data changes were made.
+
+- 2026-12-09 Website XSS/DOM review and release check: moved Control Center search states, Investigation Map reset content, and hash/Base64 selectors to DOM text construction; added a regression guard and updated asset cache keys. Eight Website tests, syntax checks for 23 JavaScript files, and `git diff --check` passed. Published site `site-20261209-safe-dom-r1`; root-only backup and rollback target are verified in `docs/SITE_DEPLOYMENT.md`. Public homepage, Control Center, map, tools, their versioned scripts, and API health all returned 200; API health reports `ready`. Website manifest and API Beta 0.5.0 catalog match on SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669` and size 149,011,451 bytes. Current Desktop candidate reviewed on the second display: signed-in Overview and Arsenal rendered correctly; no admin catalogs were opened. GitHub implementation commits: `b613d0c`, `73c17db`, and `e6b4570`.
+
+- 2026-12-09 final local verification refresh: `AstatRadon.ServerChecks` completed successfully, including admin authorization gates, soft-deleted role-target rejection, loopback-only proxy trust, strict P-256 Device Trust validation, all 64 unique achievement definitions, the role-permission catalog, and authentication failure behavior. `dotnet build AstatRadon.sln -c Release --no-restore` then passed with 0 warnings and 0 errors. The isolated Community/PostgreSQL suite was not rerun because this checkout does not contain its local service credentials/runtime (`.tools/services`); earlier isolated suite evidence remains in `docs/PLATFORM_OVERHAUL_0.5.0.md`. Acceptance gates remain open.
+
+- 2026-12-09 asset parity follow-up: corrected stale cache-version assumptions in two Website regression checks and refreshed compressed API Control Center mirrors from canonical Website sources after decompression checks found drift. Website regression suites passed 26/26 and 8/8; Desktop Smoke and ServerChecks passed; Release solution build passed with 0 warnings/errors. No API deployment or public 0.5.0 release was made. Remaining acceptance gates are still open.
+
+- Refreshed local paired release preparation after fixing API compressed asset drift: artifact DD560B54AC9DF1B9A2A4AB6B8EF044691B6A35A469AC91C7CCCB9DB7B0A5A0AE, 208,830,194 bytes. Cross-bundle verification passed (821 Desktop entries, 12 Website chunks, 398 API files, 74 Website files) and all four compressed API Control Center mirrors match canonical website sources after decompression. No release was published; acceptance gates remain open.
+
+- Desktop screen review continuation: inspected the signed-in Arsenal on DISPLAY2 (`24W_LCD_TV`, 1920×1080) after maximizing; categories, search, cards, and context panel were visible without clipping. No admin catalogs opened. Visible keyboard focus advanced from search to the first action and favorite button with Tab, but the UI Automation tree reported a stale focus element; full traversal and screen-reader focus synchronization remain unverified. DPI-scale variation and TPM-backed device verification still need the right environment.
+
+- Hardware gate evidence: Windows reports TpmPresent=False on this workstation, so TPM-backed device trust remains unverified pending access to a TPM-equipped test machine.
+
+- 2026-12-09 full Community API/PostgreSQL integration suite passed on the verified isolated TestLab loopback cluster. Post-run checks confirmed zero temporary fixture accounts/sessions/support tickets and no test API listener. Read-only live reconciliation: API ready; Website manifest and API 0.5.0 Beta catalog match on SHA-256 DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669 and size 149,011,451 bytes. Existing published package only; refreshed candidate remains unpublished. Signed-in UI ownership review and hardware/owner gates remain open.
+
+- 2026-12-09 production Control Center parity rechecked via HTTPS: /control/ and versioned script return 200; live JS hash F167DC0B6B5266A812DDDFE82B51A747715A33A4911ADD2CD88366B74134060E equals canonical source, and deployed HTML uses the safe-dom cache key. No deployment was needed. Backend ownership tests pass; signed-in non-admin UI review remains open.
+
+- 2026-12-09 Workspace session expiry hardening: centralized session invalidation now clears both tokens and user capabilities, aborts the Nexus stream/timers, clears the password field, and hides the protected app after failed refresh or a retried 401. Concurrent API 401s share one refresh attempt. Website and API-served copies are byte-identical. Runtime regression verifies expiry cleanup and parallel refresh; all 34 Website/tool regression scripts passed, JavaScript syntax and diff checks passed. Published immutable static site `site-20261209-session-expiry-r1`; root-only snapshot and rollback are recorded in `docs/SITE_DEPLOYMENT.md`. Live homepage, Workspace, updated script, release catalog/manifest, and API health returned 200; live script SHA-256 matches source. API reports ready; release digest/size stayed unchanged. Full 0.5.0 acceptance gates remain open.
+
+- 2026-12-09 Workspace accessibility update: tool dialog inputs and mode selectors now have explicit accessible names; the result panel is a polite atomic status region and announces when a tool starts. The API-served copy remains byte-identical. All 34 Website/tool regressions, Workspace syntax, and diff checks passed. Published immutable site `site-20261209-tool-a11y-r1`; root-only snapshot and rollback target are recorded in `docs/SITE_DEPLOYMENT.md`. Live homepage, Workspace, versioned script, API health/catalog, and download manifest returned 200; live JS SHA-256 matches source. API/Nginx/PostgreSQL are active and health is ready; release metadata and package hash are unchanged. This improves the Website only and does not close Desktop, TPM, recovery, or owner-acceptance gates.
+
+## Paired candidate refresh · Workspace accessibility · 2026-12-09
+
+- Rebuilt the Website candidate from the current site and the previously verified Desktop archive. Website archive: `artifacts/AstatRadon-Website-0.5.0-tool-a11y-20261209r1-candidate.zip` · 148,863,986 bytes · SHA-256 `8AAD737A49465AA321FED22483CAAE3853CE5E9A8B00BDF6D6043EC89DE76C09`.
+- Refreshed server preparation: `artifacts/AstatRadon-Server-Release-0.5.0-tool-a11y-20261209r1-preparation.zip` · 208,831,698 bytes · SHA-256 `59DA038643A3208312F4BAB4C9D0D8576C25E46CCFED5EF348EF4F83EF12D8F1`.
+- Bundle verifier passed: Desktop 821 entries, Website 12 chunks reconstructing the exact 149,551,225-byte Desktop candidate, and server prep 398 API plus 74 Website files; no secrets or PDBs. The API source was unchanged and reused from the previous verified preparation. This is local staging only; production release metadata and downloads remain unchanged.
+
+## Regex Worker cleanup · 2026-12-09
+
+- Regex Tester now revokes its temporary Blob URL when the browser refuses Worker construction, while preserving the existing timeout/termination cleanup. Added a runtime regression for both successful execution and blocked startup; all 35 Website/tool regressions, JavaScript syntax, and diff checks passed.
+- Deployed static Website root `/srv/astatradon/releases/site-20261209-regex-worker-r1/root`; prior root is retained by `/srv/astatradon/current.rollback-regex-worker-20261209`. Root-only snapshot `/srv/astatradon/backups/site-regex-worker-20261209` verified. Candidate/live SHA-256: Workspace HTML `BAB9865BCCE94274A274B5BE5B61795847E51C374D7760305D854430E6D37408`; Workspace JS `65CE73032D0C97B18454748FC8BE4D50D58C804547C05E1DFA67BBA20EFC8D38`. Nginx syntax passed and API/Nginx/PostgreSQL are active. Main page, Workspace, cache-versioned JS, API health/catalog and release manifest returned HTTP 200; API health is `ready` and served JS hash matches source.
+- Refreshed local paired preparation, verified 821 Desktop entries, 12 Website chunks reconstructing the unchanged 149,551,225-byte Desktop archive, and 398 API plus 74 Website files; no secrets/PDBs. Website candidate `artifacts/AstatRadon-Website-0.5.0-regex-worker-20261209r1-candidate.zip` · 148,864,019 bytes · SHA-256 `4B858CFBB7D850D73C21FF985D485C96C5C0918508A4114DDBFB9467384D36F1`. Server prep `artifacts/AstatRadon-Server-Release-0.5.0-regex-worker-20261209r1-preparation.zip` · 208,832,019 bytes · SHA-256 `47B8A75318116EAC97F5ECC0EB35948D0E737912323F3C61C79A15C9C393DF42`.
+- Production release metadata/downloads, API binaries, database/account data and Desktop package were not changed. Full acceptance remains gated.
+
+- 2026-12-09 Desktop responsive-shell follow-up: fixed a page-navigation path that restored the right context pane after the window had been resized below the 1280-DIP breakpoint. The shared layout now applies the current responsive width on each page render and keeps the pane hidden on ASTAT Gateway. Desktop Smoke passed with the new regression assertion; the full Release solution build passed with 0 warnings/errors. Portable Desktop, paired Website, and server-preparation candidates are refreshed and cross-verified; production release metadata remains gated.
+- Candidate refresh completed: Desktop 149,549,889 bytes (`4BC974A46742CCA3FD34E6D841C4E366E50725857D6C7633F28436D4DDCCECBD`); paired Website 148,862,328 bytes (`18DFFEEAA5910C1B74D14747175AE411C0A5AE94D82AEE678CFCD85CB609C3A5`); server preparation 208,831,023 bytes (`4C11CB962FB49F963086358D0CE19865470602FE8F7948C82D3944C187AD1176`). Bundle verification passed; API was reused unchanged. Public Website download metadata and full release remain unchanged.
+
+- 2026-12-09 Desktop update-channel follow-up: Settings now save Stable/Beta/Alpha locally; Releases filters history and version checks by the selected channel. Invalid stored values fall back to Stable; package installation remains manual until signature verification is supported. Full Release build passed (0 warnings/errors), all Desktop Smoke checks passed, and paired Desktop/Website/server candidates were refreshed and verified. Nothing was published to production. New checkpoint is recorded in `docs/PLATFORM_OVERHAUL_0.5.0.md` and `docs/PRODUCTION_RELEASE_0.5.0.md`.
+
+- 2026-12-09 Website release filter follow-up: added the API-supported Alpha channel to the public Releases filter and regression-tested Alpha selection. All 27 Website checks passed; the live site was updated with a root-only backup and rollback target, and public routes/API checks returned HTTP 200. Paired Website/server candidate bundles were refreshed. Production release metadata stayed unchanged. Details: `docs/SITE_DEPLOYMENT.md` and `docs/PRODUCTION_RELEASE_0.5.0.md`.
+
+- 2026-12-09 API resource-safety follow-up: profile image validation now serializes expensive Skia decodes and rejects concurrent image-bearing requests with a one-second retry hint, protecting the low-memory VPS from burst memory pressure. ServerChecks, all 28 Website checks, all 8 Website-tool checks, Linux x64 API publish, and cross-bundle verification passed. Candidate hash and non-deployment rationale are recorded in the release logs; production remains unchanged until VPS RAM is increased.
+
+- 2026-12-09 login timing hardening: unknown/ineligible account attempts now verify against a randomly salted dummy password hash before returning the same generic 401, reducing email enumeration by timing. ServerChecks, API Release build (0 warnings/errors), Linux x64 publish, and cross-bundle verification passed. The isolated PostgreSQL integration environment was absent; no production API or static Website update was made because the VPS remains memory-constrained.
+
+- 2026-12-09 confirmation-resend privacy: SMTP failure for an eligible account now returns the same generic 202 as unknown/ineligible addresses; failed delivery rolls back the pending token update. ServerChecks, API Release build, Linux publish, and candidate integrity checks passed. End-to-end SMTP failure test infrastructure was unavailable; production and static Website remain unchanged.
+
+- 2026-12-09 registration mail-failure privacy: first-registration confirmation failures now also return the same generic 202 as duplicate-email outcomes while rolling back the uncommitted account. ServerChecks guards registration and resend response behavior; Release build and the superseding paired server candidate passed. Production API was not restarted due to low VPS memory.
+
+- 2026-12-09 production availability recheck: public homepage and Control Center remain HTTP 200, but `/releases`, health routes, and API catalog return 502. A read-only VPS check found about 68 MB available RAM, no swap, and a recent OOM-killed PostgreSQL worker. No additional SSH sessions, service restart, database operation, or API deployment was attempted under this pressure. See the platform-overhaul incident entry; restore only after a safe memory/recovery path is available.
+
+- 2026-12-09 Desktop release-channel localization: Stable/Beta/Alpha now display in Russian while internal channel keys remain unchanged. Selection is restored after options are populated. Full Release build and all Desktop Smoke assertions passed; refreshed local paired candidates and verified bundle contents. Production package metadata remains unchanged.
+
+- 2026-12-09 Desktop release downloads now require selected-channel equality and API plus Website agreement on channel, version, size, and SHA-256; regression checks pass. Full Release build passed (0 warnings/errors), Desktop Smoke passed, and the paired Website/server bundles verified (821 Desktop entries, 12 reconstructed Website chunks, 398 API + 74 Website files; no secrets/PDBs). New candidates remain local staging; public metadata unchanged. See docs/PLATFORM_OVERHAUL_0.5.0.md.
+
+- 2026-12-09 Cross-suite checkpoint: Release build (0 warnings/errors), Desktop Smoke, all 27 Website checks, ServerChecks, isolated PostgreSQL/API integration (488 PASS assertions, exit 0), and Mailpit account/email/recovery flows passed. Integration fixtures were cleaned by the harness; production mail/data were not used. Broader visual/hardware/security recovery and owner acceptance gates remain open.
+
+- 2026-12-09 Rebuilt the channel-matched-download release after commit a29001 to align embedded Desktop product provenance with source. New r2 Desktop/Website/server candidate manifests verify (821 Desktop entries, 12 chunks, 398 API + 74 Website files; no secrets/PDBs). Public Beta catalog unchanged.
+
+- 2026-12-09 Second-display smoke: on DISPLAY2 (1920×1080), Gateway → Profile → Releases navigation and test-account sign-in/sign-out worked. The window was a historical FinalCheck binary (1.0.0), not candidate 0.5.0; its Releases view reported catalog unavailable although public /releases and /api/releases each returned HTTP 200. Track current-candidate re-test as open; no user data or admin settings were modified.
+
+- 2026-12-09 Gate recheck: homepage, Releases, API health/catalog, and download manifest all returned HTTP 200; Alpha remains in the live Releases filter. .NET JSON deserialization confirms the API's two records and exact Beta 0.5.0 manifest match. Dependency audit found no vulnerable packages across all eight projects. Host has no TPM, so hardware-backed Device Trust acceptance remains open; current candidate remains staged.
+
+- 2026-12-09 Release-catalog regression: Desktop Smoke now verifies `AccountClient.GetPublicReleasesAsync()` requests `https://astatradon.online/releases` and parses a representative Beta 0.5.0 record including size and SHA-256. Desktop Smoke passed. This does not substitute for visual testing of the current candidate; that gate remains open.
+
+- 2026-12-09 DISPLAY2 signed-in acceptance follow-up: current portable 0.5.0 candidate successfully signed in the test account and displayed the API/Website-matched Beta package. Stable channel selection correctly disabled the Beta download; restored local channel to Stable. On a separate source build, Settings and read-only Admin Overview, user lookup, role catalog, moderation queue, and audit history loaded; signed out afterward. Off-screen menu automation was unreliable, while visible/maximized navigation worked. Login audit records remain by design. TPM-equipped validation, independent MFA key recovery, full non-admin/accessibility/DPI review, and owner acceptance remain open; no production release was published.
+
+## Admin-route authorization audit regression · 2026-12-09
+
+- Source-level review found the ServerChecks route scanner treated any later `Authorization` string in Program.cs as proof that the final admin endpoint had authentication. Tightened route-boundary extraction, added an explicit trailing-helper fixture, and now recognize only in-handler actor/token retrieval plus a concrete permission/owner check. The platform-settings path now correctly counts `ReadLockedActor` and its configured-Owner identity check.
+- `dotnet run --project tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj --configuration Release` passed all checks, including the complete admin-route inventory, role hierarchy/Owner protections, TOTP/Device Trust policy, and fail-closed endpoint checks. `git diff --check` passed.
+- The audit did not find an API authorization bypass. This changes only regression coverage; no Website, API runtime, database, or production service was changed.
+
+## 2026-12-09 continuation checkpoint
+
+- Reduced the server public-intelligence response cache from 64 MiB total/4 MiB per entry to 16 MiB/2 MiB. Responses over 2 MiB still return but are not retained. Smoke tests assert these limits; full Release build, Desktop Smoke, ServerChecks, and isolated Community API/PostgreSQL/Mailpit integration passed in this source state.
+- Refreshed and bundle-verified `artifacts/AstatRadon-Server-Release-0.5.0-db-pool-20261209r4-preparation.zip` (158,901,236 bytes, SHA-256 `9DB45E9C63D8910ECA26E5AB88D890DE56A125C8B1D3BE117ADCE0E44B2A9CE8`). API DLL SHA-256 `86E61F6420A6DC362CEA9C9D9133066E728665A71ECE40FDC282613016E39265`. The verifier confirmed 69 API files, 74 Website files, 821 Desktop entries, matching manifests/hashes, and no secret/PDB entries.
+- Current public HTTPS checks returned 200 for `/`, `/control/`, `/health`, `/api/health`, and `/api/releases`. This supersedes the older same-day 502 observation. No production service or data changed. The refreshed API candidate remains un-deployed pending release safety gates.
+- Fresh NuGet vulnerability scan reported no vulnerable packages in all eight solution projects.
+- GitHub branch contains `629bba1` for the cache cap and `3f7b6ba` for evidence. Static Website source did not change in this API-only update, so no unrelated Website publication was made.
+- Continue: second-display signed-in visual/accessibility/DPI acceptance (only if the intended 24-inch display can be positively identified), TPM-backed Device Trust on suitable hardware, independent MFA key recovery outside this Windows profile, production resource recheck after the scheduled VPS RAM change, then final owner acceptance.
+## Achievement localization coverage · 2026-12-09
+
+- Cross-checked the server achievement catalog against exact keys in the Russian localization dictionary: 64 extracted English title candidates were all present; none lacked a translation. The Website source dictionary and API-served dictionary have identical SHA-256 hashes, keeping public-profile and API presentation aligned.
+- ServerChecks independently enforces at least 60 unique achievement definitions and validates required metadata. No source change was needed for this audit.
+## Achievement catalog localization regression · 2026-12-09
+
+- Extended ServerChecks to require a Russian Desktop title for every server-defined achievement. It passed and reported 64 unique definitions with metadata and 64 translated titles.
+- Extended the Website localization test to derive all achievement titles from the server catalog and require a Russian Website label for each. The targeted test passed; all 28 Website regression checks passed afterward.
+- This adds a cross-component regression guard; no API, Website, or Desktop runtime behavior changed. Website deployment was not needed.
+## VPS capacity recheck and localization guard · 2026-12-09
+
+- Read-only SSH used the previously verified host fingerprint and the existing user-provided key. Website, API, PostgreSQL, and Nginx services were active. The server has 843 MiB RAM total, only 28 MiB available, and no swap; root filesystem has 2.9 GiB free. This confirms that API deployment/restart is still unsafe despite current public health checks returning HTTP 200. No production service, file, or database was changed.
+- Added regression checks requiring every server achievement title to exist in both the Desktop Russian label map and Website localization map. `AstatRadon.ServerChecks` passed and reported 64 unique achievements/64 Russian Desktop titles. All 28 Website checks passed, including all 64 Website title mappings.
+- The 0.5.0 candidate's Gateway was visibly confirmed on the identified 24-inch `DISPLAY2` and showed the expected required sign-in screen. Further sign-in interaction was interrupted by the user's Escape key; this remains a partial visual acceptance result.
+## Profile image pixel budget · 2026-12-09
+
+- Reduced the accepted profile-image decode cap from 8,388,608 to 2,097,152 pixels while retaining the existing 4096-pixel per-side ceiling and PNG/JPEG/WebP support. A maximum-size 32-bit bitmap now requires about 8 MiB of raw pixel memory rather than about 32 MiB, before decoder overhead.
+- `AstatRadon.ServerChecks` validates a real small PNG and verifies an over-budget 2048×1025 PNG header is rejected before decode. Full Release solution build passed with zero warnings/errors; ServerChecks passed; all 28 Website regressions passed; Linux x64 server publish and cross-bundle verification passed.
+- Prepared `artifacts/AstatRadon-Server-Release-0.5.0-profile-image-budget-20261209r1-preparation.zip`: 158,902,407 bytes; SHA-256 `26CF11E1D915B660CB0D31D539CA813EE125BBE1B1E950C93CF5EE5ACFBB3C6D`. API DLL SHA-256 `C9E6090C35E84B2F58533A636CD7EE2967139D622B1DD4829058E493D7C715D3`. Cross-bundle verification confirmed 69 API files, 74 Website files, 821 Desktop entries, matching manifests, and no secret/PDB entries.
+- Not deployed: the last read-only VPS check found 28 MiB available RAM and no swap despite active services and healthy public endpoints. No Website assets changed in this API-only update.
+
+## Profile image HTTP regression · 2026-12-09
+
+- Extended `scripts/Test-CommunityApi.ps1` with an HTTP-level authenticated profile upload using a 2048×1025 PNG header. The API returned HTTP 400 under the 2,097,152-pixel budget before image decoding.
+- The complete isolated Community API/PostgreSQL/Mailpit integration suite passed: 491 assertions, including valid PNG/JPEG/WebP uploads, malformed-image rejection, over-dimension and over-pixel-budget rejection, and authentication/session controls. The dedicated local PostgreSQL instance was stopped cleanly after the run.
+- The test changes and this evidence update do not change runtime binaries. Production remains untouched; VPS memory limits still block deployment. Website source did not change.
+
+## Public release consistency recheck · 2026-12-09
+
+- Read-only HTTPS checks returned HTTP 200 for `/`, `/control/`, `/health`, `/api/health`, `/api/releases`, and `/download/release.json`; API health reports `ready`.
+- The live Beta 0.5.0 API catalog and Website manifest agree on the 149,011,451-byte archive and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. No production files or data were changed.
+- The 0.5.0 overhaul remains active; TPM, independent MFA-key recovery, signed-in non-admin/accessibility/DPI acceptance, and the final paired-release gates remain open.
+
+## Desktop test-account flow · 2026-12-09
+
+- Signed into the current Desktop candidate with the user-provided test account. The Gateway reached the authenticated dashboard, loaded server-backed profile data, and showed the account role as Administrator. Opened the account menu, signed out, and verified the app returned to its login screen.
+- No settings or user data were changed. This validates the authenticated path for this account, but it does not count as non-admin authorization/UI acceptance; that gate remains open.
+
+## Desktop admin-navigation policy · 2026-12-09
+
+- Centralized Desktop administrative navigation visibility around server-computed `AccountCapabilities`; each admin page maps to its specific grant, no profile/capabilities fail closed, and logout clears the capability snapshot.
+- Added direct policy regression coverage for all seven admin pages, guest/missing-capability states, unrelated grants, and unknown routes. Full Release solution build passed with 0 warnings/errors; Desktop Smoke passed 107 checks.
+- Refreshed and cross-verified local candidates: Desktop `artifacts/AstatRadon-0.5.0-admin-nav-20261209r1-win-x64.zip` (149,552,996 bytes; SHA-256 `50C5E6DF88D0C8BA7DD20A9223229F8F4362D77DBF85934B830EAB4C019B5AD6`); Website `artifacts/candidates/admin-nav-20261209r1/AstatRadon-Website-0.5.0-admin-nav-20261209r1-candidate.zip` (148,866,299 bytes; SHA-256 `0E74C98C393129DA79BCED9D31BE112F6EFBA5A9A090855B237A365416BF157A`); server preparation `artifacts/AstatRadon-Server-Release-0.5.0-admin-nav-20261209r1-preparation.zip` (158,878,097 bytes; SHA-256 `9728ADF6E7890E62379FAE3A83FA00B294A329AD2474C63362A7BD1FE8EC95D0`). Cross-bundle verification passed (821 Desktop entries, 12 exact Website chunks, 69 API files, 74 Website files; no secrets/PDBs).
+- This candidate is not deployed. The Website source did not change; its candidate package only carries the matching Desktop archive. Non-admin visual acceptance and the existing hardware/recovery/final-owner gates remain open.
+
+## Latest continuation · 2026-12-09
+
+- Control Center Newsroom/Support data loaders now fail closed on missing/non-boolean capability grants, matching their navigation gates. All 28 Website and 8 Website-tool regression checks passed. Published static root `site-20261209-capability-fetch-r1` with a hash-verified root-only snapshot and rollback to `site-20261209-nexus-brand-r1`; live HTML/JS matched the candidate and homepage/health/API health/download manifest returned 200. API and database were not changed. GitHub synchronization is the current step.
+- Availability follow-up after the static site publication: public `/health`, `/api/health`, and `/api/releases` later returned HTTP 502 while `/`, `/control/`, and the download manifest returned 200. Read-only SSH confirmed ~45 MiB available RAM, zero swap, and kernel OOM evidence for the API worker; Nginx/API/PostgreSQL report active. No API restart/change was made; wait for the planned VPS memory increase before API deployment.
+
+### Control Center session expiry · 2026-12-09
+
+- Implemented and deployed fail-closed session expiration in the Control Center. Concurrent refreshes share one request; invalid renewals clear protected UI, session tokens, credential fields, and stale account identity. Initial capability loading cannot reveal the shell after expiry.
+- All 28 Website and 8 Website-tool checks passed, including runtime expiry and concurrent-refresh tests. Static assets were published with a hash-verified root-only snapshot and rollback. Homepage, Control Center, and cache-versioned assets return HTTP 200.
+- API availability remains an open production issue: `/health` timed out and `/api/health` plus `/api/releases` returned HTTP 502; the VPS reported 22 MiB available RAM and no swap. No API restart or data change was performed. Continue the 0.5.0 work while keeping API deployments gated.
+
+### Support attachment session path · 2026-12-09
+
+- Closed a direct-fetch bypass that left the Control Center UI visible when a Support attachment request received 401. Binary downloads now use the shared authenticated response handler, which refreshes once and clears protected state if the renewed request remains unauthorized.
+- All 28 Website and 8 Website-tool checks passed, including the attachment refresh-and-retry runtime test. Published `site-20261209-control-expiry-r2` with an exact six-file snapshot and rollback to r1; live HTML/JavaScript hashes match the staged assets.
+- API availability remains an open issue; no API restart or data change was made while the VPS has low memory and no swap. Full 0.5.0 TPM, external MFA-key recovery, signed-in role/UI acceptance, and owner-approval gates are still open.
+
+- Post-publication read-only check later found `/`, `/control/`, the versioned Control Center script, `/api/health`, `/api/releases`, and `/download/release.json` all returning 200. Beta 0.5.0 API catalog and Website manifest still agree at 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`. Nginx/API/PostgreSQL are active; VPS available RAM was about 30 MiB with no swap. No service restart or release change was made.
+
+- Refreshed the paired local 0.5.0 candidates after the Website fix: the Website archive contains 12 chunks reconstructing the exact Desktop archive; the server preparation verifies 69 API and 74 Website files with no secrets/PDBs. `Test-ReleaseBundle.ps1` passed. Candidate hashes and sizes are in `docs/PRODUCTION_RELEASE_0.5.0.md`; nothing was published to the public release catalog.
+
+### Device Trust MFA enrollment · 2026-12-09
+
+- Device Trust enrollment now requires a fresh TOTP or one-use recovery code when MFA is enabled. Replayed TOTP steps are rejected; factor consumption and device creation commit together; the input is bounded and enrollment is under the stricter auth limiter. Desktop prompts for the optional factor and the server conditionally requires it.
+- Release build: 0 warnings/errors. ServerChecks and Desktop Smoke passed. Public API health returned `ready`. Community API/PostgreSQL integration was not run because `.tools/services` is absent in this checkout; endpoint-level fixture coverage remains open.
+- Matching Desktop, Website, and Server candidates are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`. Bundle verification passed (821 Desktop entries, 12 exact Website chunks, 70 API files, 74 Website files, no secrets/PDBs). Public release remains gated.
+- Visual sign-in did not close the UI gate: the old review instance ended in guest mode, and the freshly launched candidate window did not expose an accessibility tree. Continue with a verifiable signed-in non-admin review, keyboard/DPI checks, and all outstanding TPM/recovery gates.
+- 2026-12-09 Desktop Identity UX follow-up: added an accessible loading state and stale-navigation response guard. Release build, Desktop Smoke, ServerChecks, all 27 canonical Website regressions, all 8 Website-tool checks, and bundle verification passed. Refreshed local Desktop/Website/server candidates are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`; public files and VPS remain unchanged. Authenticated visual confirmation remains open; remaining TPM, independent MFA-key recovery, non-admin/accessibility/DPI, capacity, and owner-acceptance gates still prevent full publication.
+- 2026-12-09 Desktop Russian localization follow-up: centralized shell, navigation, context, language guidance, and Arsenal display labels in a Desktop resource file; localized breadcrumbs while preserving internal route/catalog keys. Release build and Desktop Smoke passed; ServerChecks, 28 Website regressions, 8 Website-tool checks, and bundle verifier passed during this cycle. Local matching Desktop/Website/server candidates r5 and hashes are recorded in `docs/PRODUCTION_RELEASE_0.5.0.md`. Visual spot check covered Gateway, guest Arsenal, and Overview on the secondary display; other pages and accessibility/DPI acceptance remain open. Public site/API/VPS were not changed while release and memory gates remain open.
+
+## Продолжение визуальной проверки · 2026-12-09
+
+- На локальном Desktop r5 дополнительно просмотрена «Карта разведданных»: интерфейс и предупреждения об отправке данных отображаются по-русски, в гостевом режиме видны 30 публичных записей CISA/NVD. Описания CVE показаны на языке исходного внешнего каталога; они не являются строками интерфейса.
+- В этом запуске CUA не смогла выполнить клики по навигации: для окна на дополнительном дисплее не разрешилась геометрия координат. Tab не позволил подтвердить перемещение фокуса. Это ограничение средства управления; полный визуальный/клавиатурный обход всех страниц остаётся незавершённым.
+
+- 2026-12-09 API memory-hardening update: removed unbounded IP/path partition limiter caches in favor of fixed arrays of 4,096 buckets; collisions share limits and fail stricter. Added tests for 100,000 distinct identities, route normalization, reset, and concurrency. Full Release build (0 warnings/errors), Desktop Smoke, ServerChecks, 28 Website tests, 8 Website-tool checks, and paired release-bundle verification passed. New local server candidate and exact hashes are documented in `docs/PRODUCTION_RELEASE_0.5.0.md`. Inspected the current guest map plus existing Arsenal and admin Identity windows across the available monitors. Public Website/API were not altered; deployment remains blocked by the latest VPS low-memory/OOM evidence.
+- 2026-12-09 visual follow-up: verified navigation on current r5 guest window on the secondary display by opening Overview and Arsenal from a fresh screenshot; Russian labels, guest state, catalog, and DNS tool description rendered. The map screen was also observed. Three AstatRadon windows were inspected across monitors; older authenticated/Arsenal windows were not counted as current-build acceptance. Full route, accessibility, DPI, and non-admin role review remain open.
+- 2026-12-09 full guest-route smoke on current r5: navigated Overview, Arsenal, Investigations, Intelligence Map, Nexus, Forum, News, Academy, Achievements, Profile, Plans, Support, Releases, GitHub, Roadmap, System Status, and Settings. Local pages loaded; shared/account pages correctly showed the sign-in gate. Map loaded 42 public CVE records and displayed its source/data-sharing notice. Releases showed the Beta package while Stable had no matching release and downloads remained disabled. System Status displayed an operational snapshot at 19:01. The GitHub page reports that its official URL is not configured in platform settings; this is a production metadata item, not an accepted candidate change. This was guest-mode route testing only; no forms, tools, or account data were changed. Authenticated non-admin, keyboard/screen-reader, and alternate-DPI acceptance remain open.
+- 2026-12-09 Gateway visual check on the same candidate: opened the login screen and verified Russian sign-in labels, the API endpoint disclosure, and Device Trust/MFA explanation. Initial focus was on the email field. No credentials were entered and the authentication flow was not submitted; keyboard traversal beyond the initial focus remains unverified.
+- 2026-12-09 Achievement API end-to-end verification: made the fixture runner accept an explicit PostgreSQL data-directory path so it can safely target the isolated test cluster outside this checkout. The API returned 64 unique catalog entries with hidden metadata masked; the authenticated fixture earned the expected course/CTF/profile awards, progress stayed bounded, and repeat reads did not change XP or award history. Cleanup left accounts, sessions, profiles, XP events, course completions, CTF completions, and achievement rows at zero. The test API stopped and the isolated PostgreSQL service was left running. No production service or data changed.
+
+## Desktop Arsenal live DNS smoke · 2026-12-09
+
+- On the current r5 guest build on DISPLAY2 (1920×1080), navigated Overview → Arsenal and verified the visible Russian catalog and tool descriptions. Entered the public test hostname `example.com` and ran the selected DNS tool through the shared API; the result returned two IPv4 answers (`104.20.23.154`, `172.66.147.243`). This confirms the end-to-end guest UI → API → DNS result path for a public hostname only. No account data, local investigation, or production configuration was changed.
+- The execution control is below the result/source area and requires scrolling to reach; it was visible at the bottom of the page after scrolling. Wider accessibility, keyboard traversal, alternate DPI, authenticated non-admin UI, TPM hardware, independent MFA recovery, and owner release acceptance remain open.
+- Compact-window spot check on DISPLAY2: restored the r5 Desktop to approximately 1420×753 and inspected the scrolled Arsenal result section. Text fields and result actions fit the available width without horizontal overflow; the long tool catalog remains vertically scrollable. Returned the window to maximized Overview. This is a window-size spot check only; alternate DPI and full responsive/accessibility acceptance remain open.
+- Read-only live service recheck after the UI smoke: homepage, `/api/health`, `/api/releases`, and `/download/release.json` each returned HTTP 200. No production service, configuration, or data was changed.
+
+## Read-only release and VPS recheck · 2026-12-09
+
+- The targeted Website Control Center capability-gating regression passed. Newsroom, Academy, and Support visibility require literal server grants; no Website source change was needed.
+- Public homepage, Control Center, API health, API release catalog, and download manifest all returned HTTP 200; API health reported `ready`. Beta 0.5.0 catalog and manifest agree on 149,011,451 bytes and SHA-256 `DA09570A40F1729B1B0728DFE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`.
+- Read-only VPS inspection found Nginx, API, and PostgreSQL active, 2.7 GB disk available, 162 MiB available RAM, and no swap. Do not restart or deploy the API until added capacity is verified and stable.
+- The five previously approved `release-0.4.83-20261130{b,c,e,f,g}` staging directories are already absent. No deletion was needed and no other server files were changed.
+- The current r5 review on DISPLAY2 rechecked Overview, Arsenal, Investigations, and Forum. A later multi-route automation call timed out; prior full guest-route smoke evidence remains in the checkpoint above, but this attempt adds no route acceptance. Keyboard/screen-reader, full DPI/resize, signed-in non-admin, TPM, independent MFA-key recovery, and owner release acceptance remain open.
+
+- 2026-12-09 quality continuation: Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, all 28 canonical Website and 8 Website-tool/Control Center regressions, release-bundle verifier, Startup Manifest, and third-party notice checks passed. NuGet's current vulnerability feed reported no known vulnerable packages across all eight projects. Both displays enumerate at 1920×1080, with DISPLAY2 to the right. Reviewed the three open Desktop windows; current-build UI acceptance remains limited to the already-recorded r5 checks, while the older UIReview Arsenal window's scrolling and lower actions were merely observed. The isolated Community API/PostgreSQL fixture is absent from this checkout, so integration was not rerun. No production or Website assets changed. See `docs/PLATFORM_OVERHAUL_0.5.0.md`.
+
+- 2026-12-09 CI supply-chain hardening: pinned checkout v4.2.2, setup-dotnet v4.3.1, and setup-node v4.4.0 to their official repository commit SHAs; checkout no longer persists its token in the worktree. No Website assets or production components changed.
+
+- 2026-12-09 Device Trust cleanup: current-device and global trust revocation now also clear the separately persisted Remember Me session. Added Desktop Smoke regression; Smoke passed; Release solution build passed with 0 warnings/errors; GitHub Actions run 48411470845 passed all nine steps. Refreshed paired Desktop/Website/server-preparation candidates and verified manifests/chunks; exact hashes and remaining VPS publication gate are in `docs/PLATFORM_OVERHAUL_0.5.0.md`. Fresh candidate visually reached Gateway on the secondary display and confirmed API connectivity. Authorized test-account login succeeded (Administrator role); sign-out returned to Gateway. No profile data changed or trusted device enrolled. Production site/API unchanged because memory preflight remains below threshold.
+
+## Live website smoke and docs CI · 2026-12-10
+
+- Public GET smoke: `/`, `/tools/`, `/intelligence/`, `/forum/`, `/academy/`, `/profile/`, `/achievements/`, `/workspace/`, `/roadmap/`, `/releases/`, `/status/`, `/support/`, and `/control/` all returned HTTP 200. `/api/health` and `/api/releases` also returned HTTP 200; health reports `ready` with build hash `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`.
+- Browser accessibility snapshot on the public homepage confirmed 0.5.0 Beta download metadata, all primary routes, and the notice that catalog/package are aligned.
+- GitHub Actions Quality run `48443045643` for docs commit `9da9955e962d36de60d94e12d889fd6ff5271307` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- No production code, content, API, or database was changed in this check. Website remains live and aligned with its published 0.5.0 Beta package. Further paired publication is still held by the VPS memory preflight.
+
+## Arsenal category layout · 2026-12-10
+
+- DISPLAY1 and DISPLAY2 are both 1920×1080. The portable 0.5.0 candidate was reviewed on both screens: at 1783×950 and 1920×1040 the Russian «Программирование» category stays on one line. The category panel now enforces a 185 px minimum card width with 13 px labels. Guest mode was used; no credentials or account forms were submitted.
+- Release solution build passed with 0 warnings/errors, and Desktop Smoke passed with the new layout regression. All 28 Website regression scripts passed against the refreshed candidate manifest. The paired bundle verifier passed: Desktop has 821 entries/37 NuGet packages; Website has 12 exact chunks matching the Desktop ZIP; server prep has 70 API and 74 Website files, `secretsIncluded=false`, and no PDB.
+- New local paired candidate r1: Desktop 149,556,936 bytes, SHA-256 `58E6E50F2EE3DB67A768FD57E6B44FAFA2847DCA33D1EBD45CB7A7BCE3E0D925`; Website 148,869,385 bytes, SHA-256 `B607C12EA25A1F8638C8C4FA6C8E6CC00490C2D9447912709B45E2DD1BEC820A`; server preparation 158,927,975 bytes, SHA-256 `0C067CB7A6AA851C35D5D9FC4A31F3E0C9C6E75BDF483C114A46851D4E549880`.
+- Public Website and API were not changed. The current live Website remains aligned with its published 0.5.0 Beta package; the new paired candidate is local until all acceptance gates and the VPS memory preflight permit publication.
+
+## API authorization rerun · 2026-12-10
+
+- `scripts/Test-CommunityApi.ps1` completed successfully against the existing loopback TestLab PostgreSQL cluster. It validated explicit authorization classification for all 67 API method/path routes and all 73 Community endpoints, plus all 43 administrative routes, 20 private account routes, delegated roles, MFA/TOTP/recovery-code replay, Device Trust, session revocation, and cross-account ownership.
+- Nexus, Forum, Dispatch, Support, Academy/CTF, Rank/achievements, profile privacy/media, DNS/RDAP, password reset, and authentication throttling checks passed. Post-run checks found no generated test accounts or Dispatch posts; temporary API port 17052 was closed and the pre-existing PostgreSQL service remained running.
+- API authorization matrix is verified. Broader Desktop/Website/migration/update/tool-flow audit remains open; TPM hardware execution, independent production MFA-key recovery, alternate DPI/screen-reader acceptance, VPS memory preflight, and owner release acceptance remain open.
+
+## Read-only public release gate · 2026-12-10
+
+- Added `scripts/Test-PublicSiteRelease.ps1` for the repeatable credential-free live preflight. It passed all 17 public route checks; the homepage, Control Center and health endpoints supplied HSTS, CSP and `nosniff`; `/health` and `/api/health` were `ready`.
+- The live API Beta 0.5.0 catalog exactly matched the Website manifest: 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. No production state changed.
+- Full-release gates remain open: non-admin UI acceptance, Narrator and full DPI review, TPM hardware, independent MFA key recovery, VPS capacity, and owner release acceptance. Do not publish the unreleased candidate until those gates close.
+
+## Local regression and Gateway accessibility checkpoint · 2026-12-10
+
+- Re-ran the complete Windows workflow locally on the current checkout: `AstatRadon.ServerChecks` passed, `AstatRadon.Smoke` passed, and all 36 Website/Control Center regression scripts passed.
+- GitHub Actions for current PR #57 head `6ab4433a85437d74ea839474ddd6a8513166d362` completed all three Windows jobs successfully with zero annotations.
+- Checked the newly packaged `--gateway-only` window using UI Automation. Email, password, TOTP/recovery fields, login/register/recovery actions, and the accessible `Статус ASTAT Gateway` status bar are present. The no-credential UI was visually checked on both active 1920×1080 monitors; its layout stayed centered. The temporary test window was closed.
+- Live-region announcement through Narrator is still unverified. Full-size and alternate-DPI acceptance, ordinary non-admin UI acceptance, TPM hardware, independent MFA recovery, production memory gate, and owner release acceptance remain open. No account credentials or server requests were used in this latest Gateway check; production state was not changed.
+
+## Production API outage diagnosis · 2026-12-10
+
+- Fresh visual and HTTP checks: `/`, `/control/`, and `/download/release.json` return HTTP 200; `/health`, `/api/health`, `/api/releases`, and `/releases` return HTTP 502. The homepage disables the release download and labels dynamic news/roadmap unavailable.
+- Fingerprint-pinned read-only VPS inspection found Nginx and PostgreSQL active, `astatradon-api.service` inactive, and a failed localhost health connection. The unit restart count is 51. Journal evidence shows the kernel OOM-killed the API at 06:42 UTC; systemd started it again and the process then received a clean stop. A nearby apt-driven systemd re-exec provides context, but the log does not establish that `OOMPolicy=stop` caused this separate stop.
+- At 15:09 UTC the VPS had 863320 kB total RAM, 237010944 bytes MemAvailable, no swap, and about 3.04 GB free on `/`. A later snapshot was 258856 kB MemAvailable. Both remain below the 352 MiB deployment/restart gate; 5 GB of added RAM is not reflected in the host snapshot.
+- No production files, services, database, or release metadata were changed by us during diagnosis; the OOM/systemd actions were automatic. Do not start/restart API until capacity is above the existing guard and stable; recovery and current public route status remain open.
+
+## Homepage outage notice follow-up · 2026-12-10
+
+- The published static homepage now retries the API health check every 30 seconds. Its warning clears automatically when the API reports `ready`, so an already-open page recovers without a manual reload.
+- Website behavior checks pass for outage, periodic retry, recovery, ready, and degraded responses. Live browser inspection confirmed the r2 page and visible outage notice. Website remains available; `/api/health` is still HTTP 502 and the API remains stopped pending the 352 MiB memory gate.
+- Candidate bundle: `artifacts/candidates/AstatRadon-Website-0.5.0-api-outage-banner-20261210r2-candidate.zip`, SHA-256 `A32DA0689B98219794F351C28898B7B2646D40652BFBF55E7CC230DBE6B17CFE`. Active site root: `/srv/astatradon/releases/site-20261210-api-outage-banner-r2/root`; rollback symlink points to r1.
+- Refreshed and verified the paired local preparation set: Desktop 149,556,936 bytes (`58E6E50F2EE3DB67A768FD57E6B44FAFA2847DCA33D1EBD45CB7A7BCE3E0D925`); Website 148,869,801 bytes (`A32DA0689B98219794F351C28898B7B2646D40652BFBF55E7CC230DBE6B17CFE`); Server prep 158,930,466 bytes (`51488F165E4F34083640E640B9FC066601FCB806C05DCEEED9345466D1BAC39`). Bundle verification passed: 821 Desktop entries, 12 exact Website chunks, 70 API files, 74 Website files, `secretsIncluded=false`, and no PDB.
+- After the r2 commit, all three GitHub Actions Quality runs (IDs `48583829246`, `48583843044`, `48583861150`) passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. All 29 canonical Website scripts also passed locally.
+- Launched the latest portable Desktop candidate in guest mode. At 1920×1080, ASTAT Gateway rendered normally and accurately reported platform unavailability while retaining local-tool availability. No credentials were submitted. The API remains HTTP 502; fingerprint-pinned host inspection reports 242 MiB available RAM and no swap, below the 352 MiB restart guard.
+- The five previously approved `release-0.4.83-20261130{b,c,e,f,g}` staging directory names were not present in the inspected VPS paths (`/srv`, `/var/www`, `/opt`, `/tmp`, `/root`). No removal was performed; continue cleanup only if their exact current locations can be verified.
+
+## Local release and display verification · 2026-12-10
+
+- Rebuilt the full solution in Release: 0 warnings, 0 errors. `AstatRadon.ServerChecks`, `AstatRadon.Smoke`, and all 37 Website/Control Center regression scripts passed.
+- Windows reports two active 1920×1080 displays. The portable Desktop Gateway was launched in guest mode and rendered at 1920×1080; it reported the API as unavailable. No credentials were entered. Website `/tools/` also rendered and its JSON formatter successfully processed a local test object with the API down. Direct access to Desktop local tools from its unauthenticated Gateway was not verified. The CUA accessibility snapshot became unavailable for this window, so Narrator acceptance remains open.
+- The live in-app browser viewport override did not change its 1105×901 viewport; mobile-width visual acceptance could not be completed through that surface. The automated narrow-layout regressions passed. Full resize and alternate-DPI acceptance remains open.
+- Fresh public HTTPS checks: `/` and `/releases/` returned 200; `/health` and `/api/health` returned 502. No production service, release, or data was changed. API restart remains gated on a fresh host memory preflight above 352 MiB.
+
+- 2026-12-10 VPS read-only follow-up: pinned SSH fingerprint confirmed; MemAvailable 215372 kB (~210 MiB), no swap, root filesystem has 3036397568 bytes free. Nginx and PostgreSQL are active; astatradon-api is inactive (NRestarts=51), and localhost port 7043 refuses connections. Public / returns 200 while /health and /api/health return 502. The 352 MiB capacity guard remains unmet; no restart, service, database, or file changes were made.
+
+- A follow-up live accessibility check verified the production outage banner exposes `role=status` and `aria-live=polite`, provides the System Status link, and keeps the release ZIP download disabled while the API is unavailable. Gateway reports the outage on its sign-in screen; Desktop local-tool access from that unauthenticated state remains unverified. No credentials were entered. Narrator speech and signed-in Member review remain open.
+- Read-only TPM preflight reports no TPM present on this workstation; TPM-backed runtime acceptance requires a TPM-equipped test host.
+- Both push-triggered Quality checks for the synchronized branch commit `8d20624ed694f205d8e35806ef504fd297f39f3e` passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+
+## Повторный локальный прогон 0.5.0 · 2026-12-10
+
+- На исходном коммите `3093c08f7d0ede0dd888d7357f65bee8d77ca394` завершён полный `Test-CommunityApi.ps1` против отдельной копии PostgreSQL на `A:`. Все 494 проверки прошли; ошибок и деградированных внешних ответов в журнале нет. Матрица участника подтвердила 403 на все 16 административных GET и 27 административных изменений; проверены MFA, Device Trust, сессии, владение данными, Nexus, Forum, Support, Academy, ограничения запросов и прочие API-контракты.
+- `AstatRadon.ServerChecks`, `AstatRadon.Smoke` и все 37 регрессионных сценариев Website/Control Center завершились с кодом 0. Результаты сценариев сохранены на `A:\AstatRadon-TestLab\member-ui-qa-20261210-suite.log`.
+- Тестовый API остановлен сценарием проверки; отдельный PostgreSQL-клон после проверки штатно остановлен. Клон и исходный QA-набор оставлены на `A:` для сохранения тестовых данных. Рабочая копия, публичная база и продакшен не менялись.
+- Результат закрывает повторный автоматизированный API/security/regression прогон; он не заменяет визуальный вход в текущую сборку под ролью Member. Остаются открытыми signed-in UI/клавиатура и Narrator, физический тест TPM, независимое восстановление MFA-ключа, capacity gate VPS (352 MiB), развёртывание API и финальное принятие релиза.
+
+## VPS capacity recheck after planned memory-upgrade date · 2026-12-10 15:49 UTC
+
+- Fingerprint-pinned read-only SSH still reports `MemAvailable=206140 kB` (~201 MiB), no swap, ~2.83 GiB free disk, Nginx/PostgreSQL active, API inactive (`NRestarts=51`), and no listener on port 7043. The planned 5 GB memory increase is not reflected in the host snapshot.
+- Fresh public GETs: homepage 200; `/api/health` and `/health` 502. Website remains available while dynamic server-backed features are unavailable.
+- The 352 MiB memory guard remains unmet. No API restart, deploy, service, production file, database, or release metadata change was made.
+
+## Детализация OOM на VPS · 2026-12-10 16:00 UTC
+
+- Новое read-only чтение kernel/systemd journal: в 06:42 UTC `unattended-upgr` запустил global OOM killer; ядро завершило `AstatRadon.Server` с RSS около 95 MiB и shared memory около 34 MiB. В журнале systemd для той 12-часовой сессии указан peak 174.1 MiB.
+- Unit ограничен `MemoryMax=314572800` байт (300 MiB), `Restart=on-failure`, эффективный `OOMPolicy=stop`; swap отсутствует. API ниже unit memory cap, но был выбран глобальным OOM на 843 MiB хосте. После OOM systemd автоматически перезапустил API; новый процесс завершился чисто в 06:42:46 UTC. Журнал не доказывает, что эту отдельную остановку вызвал `OOMPolicy`.
+- В 06:43:01 systemd выполнил re-exec после запроса от `apt-daily-upgrade.service`; рядом перезапустились несколько системных служб. Это связывает остановку по времени с обновлением, но точный инициатор остановки API в 06:42:46 не записан. Текущий 502 вызван недоступностью API; исходный OOM произошёл из-за нехватки общей памяти хоста, а не подтверждённого превышения лимита API. Unit, хост или API нами не менялись; запуск остаётся закрыт до увеличения и повторной проверки памяти.
+
+## Progress update · 2026-12-10
+
+- Latest GitHub Actions Quality checks (run 126, commit `80baea792d29210ee9234b4954e82f73a107db68`) passed.
+- Fresh public status-page review at 17:24 UTC confirmed the website and release manifest are available, while API-backed service status remains unavailable/unknown. VPS memory remains below the 352 MiB guard, so API recovery and production release remain gated.
+- Open acceptance gates: signed-in Member review and assistive-technology/alternate-DPI checks, TPM runtime on suitable hardware, independent MFA recovery, VPS capacity recovery, and owner release acceptance.
+
+## Desktop QA and VPS recheck · 2026-12-10
+
+- Tested the isolated Desktop QA build across the available displays, including a maximized 1920×1040 view. Gateway Login, Registration, and Recovery modes showed the expected fields and controls. No account credentials were entered and no form was submitted.
+- Keyboard focus was independently checked with Windows UI Automation: the focused control matched the visible selection when moving from the mode selector to the email field. The `sky` accessibility snapshot reported a stale focus target in this check; Narrator speech and full assistive-technology acceptance remain unverified.
+- Read-only VPS recheck at 18:58 UTC: API, Nginx, and PostgreSQL active; API restart count 0; 181 MiB available RAM, no swap, and 2.6 GiB free disk. Public `/health`, `/api/health`, and `/status/` returned HTTP 200. No API restart/deploy was performed because available memory remains below the 352 MiB guard.
+- Local Release build completed with 0 warnings and 0 errors; ServerChecks, Desktop Smoke, and all 38 Website/Control Center regression scripts passed. NuGet vulnerability scan found no vulnerable packages in the eight solution projects. GitHub Quality run 136 passed for commit `91a010ca8b4233c438eb3912547f2963aff4abfa`.
+
+## Второй дисплей и VPS · 2026-12-10
+
+- Публичный System Status осмотрен в Chrome на втором дисплее при ширине окна 931 px и высоте 1013 px: навигация, заголовок, семь карточек состояния и история не обрезаны по горизонтали. UI Automation показывает именованные карточки и отдельные элементы списка с датой, статусом и числом сохранённых проверок.
+- Страница показывала актуальную проверку 19:44 по Europe/Budapest: сайт, API, аутентификация, сообщество, база данных, почта и загрузки отвечают. Read-only HTTPS GET главной страницы, `/health`, `/api/health` и `/status/` вернул HTTP 200.
+- Fingerprint-pinned read-only VPS check в 19:12 UTC: 843 MiB RAM всего, 181 MiB доступно, swap нет, на `/` свободно 2.54 GiB; API/Nginx/PostgreSQL активны, API restart count 0, MemoryCurrent около 138 MiB. Порт 7043 слушается только на loopback. Увеличения RAM на хосте пока нет; порог 352 MiB не достигнут, API не перезапускался и не развёртывался.
+
+## Локальный API и тестовый вход · 2026-12-10
+
+- Повторно собран сервер Release и пройден полный `Test-CommunityApi.ps1` на отдельной копии PostgreSQL с loopback-портами 55433/17053: код 0, 494 PASS, 0 FAIL/ERROR. Оба тестовых процесса штатно остановлены; отчёт оставлен в `A:\AstatRadon-TestLab\api-current-head-qa-20261210-r3.log`, копия БД сохранена. Production API и рабочие данные не менялись.
+- В Desktop QA выполнен вход и выход с предоставленной тестовой учётной записью. Вход успешен, сервер вернул роль Administrator. Сессию закрыл; проверка Member UI остаётся открытой, так как эта учётная запись не является Member.
+- На странице публичного System Status в Chrome все семь компонентов отображались как работающие. В Desktop QA после Tab визуальная рамка переместилась с email на следующее поле, но accessibility snapshot продолжил сообщать email как сфокусированный элемент. Screen-reader проверка остаётся открытой; никаких административных действий не выполнялось.
+- VPS не перезапускался и не обновлялся; прошлый read-only замер давал около 181 MiB доступной памяти, ниже 352 MiB guard. TPM, независимое восстановление MFA-ключа, Member UI, полная доступность и release-acceptance остаются открытыми.
+
+## Повторная проверка сайта и экранов · 2026-12-10 19:47 CET
+
+- Credential-free `scripts/Test-PublicSiteRelease.ps1`: все 17 публичных маршрутов вернули HTTP 200; `/health` и `/api/health` сообщили `ready`. Размер пакета Beta 0.5.0 и SHA-256 в API и Website manifest совпали (`149011451` байт; `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). Проверка только читала публичные данные.
+- Визуально на доступных экранах проверены Gateway и публичный сайт. Главная страница осмотрена в оконном представлении примерно 931×1013 и на полном экране 1920×1040; основная навигация и первый экран не обрезаны. Переход в `/workspace/` корректно показал форму входа, а UI Automation обнаружила подписанные поля электронной почты, пароля и кода TOTP/восстановления, кнопку входа и ссылку возврата на сайт. Вход не выполнялся.
+- Это подтверждает доступность публичного сайта и health endpoints на время проверки, но не закрывает релизные ворота по обычному Member UI, Narrator/полной доступности, TPM, независимому восстановлению MFA, ёмкости VPS и приёмке владельца. Сайт и API не перезапускались и не публиковались.
+
+## Проверка двух мониторов и фактического клавиатурного фокуса · 2026-12-10 19:51 CET
+
+- Подтверждена конфигурация Windows: DISPLAY1 и DISPLAY2 — по 1920×1080. Тестовый Desktop Gateway переведён на DISPLAY2; Chrome с публичной страницей `/workspace/` оставлен на DISPLAY1. На обоих экранах формы и основной контент помещаются в окне.
+- В тестовом Gateway клавиша Tab после клика в поле электронной почты перевела видимую рамку фокуса на поле пароля. Системный UI Automation для PID 8664 независимо подтвердил `Электронная почта: HasKeyboardFocus=False`, `Пароль: HasKeyboardFocus=True`. Snapshot инструмента `sky` ошибочно оставил в отчёте старое поле email; это расхождение средства захвата, а не фактического системного фокуса. Речь Narrator по-прежнему не проверена.
+- GitHub Actions Quality checks run 140 для коммита `8893085f958641998d02b6294d0ccb7768154ca0` завершился успешно: Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions.
+
+## Проверка TPM и CI · 2026-12-10 19:55 CET
+
+- GitHub Actions Quality checks run 141 для коммита `4536fddb9eb144ea37655628a237b31b5bdbb451` завершился успешно: Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions.
+- Локальная read-only проверка `Get-Tpm` сообщает `TpmPresent=False`, `TpmReady=False`. На этом компьютере нельзя выполнить требуемое подтверждение TPM/Hardware-backed key runtime; для этого нужен совместимый тестовый компьютер или корректно настроенная виртуальная TPM.
+- Публичные маршруты и сайт проверены на обоих дисплеях, но Member UI ожидает отдельную обычную тестовую роль: имеющийся тестовый аккаунт — Admin. Narrator, независимое восстановление MFA, порог памяти VPS и итоговая приёмка релиза остаются открытыми.
+
+## Клавиатурный проход по веб-форме · 2026-12-10 19:57 CET
+
+- На DISPLAY1 проверен Tab-порядок формы `/workspace/`: электронная почта → пароль → код TOTP/восстановления → кнопка «Войти». На каждом шаге видимая рамка и Windows UI Automation `HasKeyboardFocus` совпадали; имена полей и кнопки доступны в UIA-дереве.
+- Инструментальный снимок `sky` всё время ошибочно сообщал адресную строку Chrome как focused element, хотя системная UIA и экран подтверждали реальный фокус страницы. Форма оставлена пустой, запрос входа не отправлялся. Narrator speech остаётся не проверенным.
+
+## Два дисплея и версия Desktop QA · 2026-12-10
+
+- Для проверки использованы оба дисплея 1920×1080: Desktop Gateway на DISPLAY2, Chrome на DISPLAY1. Вход тестовым аккаунтом вернул роль Administrator, выход закрыл сессию. Desktop System Health показал доступность всех семи компонентов. Публичный сайт и health-маршруты отвечали.
+- Обнаружено, что прямая Desktop QA-сборка без release-параметров показывала стандартную .NET-версию `1.0.0`, хотя опубликованный архив 0.5.0 был корректно помечен `0.5.0.0`. Задана версия проекта `0.5.0` и добавлена smoke-регрессия; явная передача версии при сборке релиза сохранена.
+- Проверка: Desktop Release собран без предупреждений и ошибок, версия сборки `0.5.0.0`; полный Desktop Smoke прошёл, включая новую проверку. Production-сервисы и данные не менялись. Главный сайт уже показывает `0.5.0 Beta`, поэтому отдельная правка его содержимого для этой локальной метаинформации не нужна.
+
+## Исправление ошибок инструментов Arsenal · 2026-12-10
+
+- В свежей Desktop QA-сборке обнаружены две проблемы интерфейса: при ошибке парсера показывались необработанные английские технические сведения, а предыдущий результат мог оставаться видимым во время нового запуска или после его ошибки. Теперь результат очищается перед каждым запуском; ошибки JSON/XML, локальных файлов, формата и сети отображаются кратко по-русски без внутренних деталей исключения.
+- Desktop Smoke прошёл с новыми регрессиями для русских сообщений и очистки старого результата. Release-сборка Desktop успешна без предупреждений и ошибок. Новый пакет был открыт в гостевом режиме Windows: форматирование JSON прошло, а невалидный повторный запуск очистил предыдущий вывод и показал ожидаемую русскую подсказку.
+- Созданы парные локальные кандидаты: Desktop `artifacts/AstatRadon-0.5.0-tool-errors-20261210r1.zip` (149 558 367 байт; SHA-256 `d630a5e27308abb1971111701cce09ff685724b7dbd0ef2f4d9c592bbc58e0e5`), Website `artifacts/candidates/AstatRadon-Website-0.5.0-tool-errors-20261210r1-candidate.zip` (SHA-256 `21AEFAACDBCC72DE9EF5FAEB4D395E2909935D775EECFA2EAC9D54BAF1167637`), server preparation `artifacts/AstatRadon-Server-Release-0.5.0-tool-errors-20261210r1-preparation.zip` (SHA-256 `BBE6C33AE0113748DE773654DE732D17BC8FB677B971BE83555C37644D9BE683`). Проверка комплекта прошла: 821 запись Desktop, 398 API-файлов, 74 Website-файла; манифесты совпадают, секретов и PDB нет.
+- Это только локальная парная подготовка. Исходники Website и поведение API не менялись; production-сайт/API, каталог релизов, база и данные аккаунтов не изменялись.
+
+## 2026-12-10 · Arsenal responsive layout
+
+- Исправлено переполнение Arsenal на узком окне: карточки используют адаптивные колонки, текст переносится, кнопки не выходят за границы. Website CSS и копия API идентичны; cache key обновлён.
+- Проверки: 40 Website/Control Center regression scripts, Release build, ServerChecks, Desktop Smoke, публичный read-only preflight и `git diff --check` прошли. Визуально проверены 1920×1080 и 501 px, горизонтальной прокрутки нет. Сейчас доступен только один физический монитор.
+- Подготовлен Website ZIP-кандидат r1 SHA-256 `748822F45075298B5709CC233158DCAF2494404100FE77309DD23C470F940A54`; его статическая публикация выполнена с backup и rollback-ссылкой. API не перезапускался.
+
+## 2026-12-11 · Arsenal shell overflow follow-up
+
+- Уже после публикации первого варианта browser viewport 501 px показал, что оболочка сохраняет ширину 557 px из-за min-content grid track. Исправление карточек само по себе этого не ловило.
+- Заменил mobile track на `minmax(0,1fr)`, ограничил sidebar/navigation, обновил cache key и regression assertion. Website и API-served CSS идентичны; кандидат r2 SHA-256 `000529802C56BD8398B30F77039D4514B3B92EAAB1B1C486FEB27C9AF990E231`.
+- r2 опубликован после зелёных CI run 168–170. Live viewport проверки на 320, 375, 501, 768, 800, 801 и 1280 px подтвердили отсутствие горизонтального overflow, одну колонку до 801 px, две при 1280 px и кнопки внутри карточек. Предыдущий r1 сохранён для отката, резервная копия и манифест проверены, тестовая сессия завершена. 19 публичных preflight-проверок прошли, Nginx и API здоровы, API restart count 0; каталог и пользовательские данные не менялись.
+
+## Проверка двух дисплеев и CI · 2026-12-11
+
+- Windows перечисляет два дисплея: DISPLAY1 и DISPLAY2, оба 1920×1080. Скриншот тестового окна AstatRadon Desktop захвачен на DISPLAY2 (рабочий прямоугольник экрана начинается с X=1920); отдельно проверено окно на DISPLAY1. Предыдущая запись «второго физического монитора нет» была снимком иной сессии и больше не описывает текущую конфигурацию.
+- На DISPLAY2 видны Arsenal, карточки локальных инструментов и корректная строка состояния «Требуется вход»; локальный анализёр остаётся доступен без авторизованной серверной сессии. На DISPLAY1 присутствовали Gateway и форма авторизации; никаких данных входа не вводилось и запрос не отправлялся. Неразрешённые проверки Narrator и не-admin аккаунта остаются открытыми.
+- GitHub Actions Quality checks run 171 для `f269143b28fe19956755049d1cafb5ba7d97c759` завершился успешно: Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions.
+- Этот этап изменил только документацию. Сайт уже содержит актуальную сборку Arsenal wrap r2; никаких дополнительных production-файлов, сервисов, базы данных, аккаунтов или release manifest не меняли.
+
+## Проверка изменения размера окна · 2026-12-11
+
+- На DISPLAY2 инициирована проверка Desktop window-resize через системное меню окна. В момент проверки приложение отображало локальные Arsenal-карточки и строку «Требуется вход».
+- Вызов захвата после клавиатурного изменения размера завис; компьютерный помощник сообщил, что уже выполняется активный запрос. Повторный захват и безопасное восстановление окна через этот помощник недоступны, поэтому результат responsive-проверки окна не засчитывается. Никаких дополнительных действий с приложением или production не выполнялось.
+- GitHub Actions Quality checks run 172 для `7a68e796346c837323d54ecf34d692b4a656e744` прошёл Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions. Код приложения не изменялся.
+
+## Повторный аудит NuGet · 2026-12-11
+
+- Выполнена проверка `dotnet list AstatRadon.sln package --vulnerable --include-transitive` с источником advisory `https://api.nuget.org/v3/index.json`.
+- Во всех восьми проектах решения (`Core`, `Application`, `Infrastructure`, `Desktop`, `Server`, `ServerChecks`, `Smoke`, `Startup`) уязвимых прямых и транзитивных пакетов не обнаружено. Это снимок advisory на момент проверки, не гарантия отсутствия будущих уязвимостей.
+- Рабочие файлы пользователя в recovery/ не менялись; проверка приложения и production не выполняла.
+
+## API profile visibility hardening · 2026-12-11
+
+- Added a bounded allowlist for the public profile visibility map; unknown fields are rejected before database persistence.
+- Release build and all local ServerChecks, Desktop Smoke, Website regression scripts, PowerShell parsing, and isolated Community API integration checks passed. The integration case confirmed HTTP 400 for an unknown key while preserving existing featured badges and public links. Temporary test API/PostgreSQL services were stopped.
+- No production API or static site deployment was performed. Static Website content was unchanged, and the VPS API restart remains gated by available memory.
+
+## Проверка тестового входа и двух дисплеев · 2026-12-11
+
+- Вход на основной сайт тестовой записью прошёл; интерфейс показывает роль Admin. Административные операции не выполнялись. Выход подтвердил отзыв серверной сессии; пароль очищен из формы.
+- На узком окне Chrome около 500 px в Nexus наблюдалась горизонтальная прокрутка всей страницы; в полноэкранном режиме 1920 px она исчезла. Эмулятор viewport не применил заданную ширину, поэтому первопричина пока не подтверждена и исправление не сделано.
+- На втором дисплее Desktop проверены гостевой Arsenal, локальный JSON-форматтер и отсутствие авторизованной сессии. Дополнительный CSS сайт не требовал; production API по-прежнему защищён порогом памяти VPS.
+
+## Продолжение overhaul: Nexus и двух дисплеев · 2026-12-11
+
+- Исправлено реальное горизонтальное переполнение Nexus на мобильной ширине. Фикс опубликован в immutable Website release `site-20261211-nexus-mobile-r1`, проверен на узком окне Chrome: viewport/client/document = 500/500/500 px. Сайт доступен; rollback и root-only snapshot описаны в `docs/SITE_DEPLOYMENT.md`.
+- GitHub branch `codex/astatradon-investigations-layout-20261204` обновлена commit `f068246a1356413c259b16ffda0533de81366b48`. Quality checks run 177 запущен; дождаться результата.
+- Проверки этого этапа: Release build (0 warnings/errors), ServerChecks, Desktop Smoke, все 32 Website-регрессии, изолированная Community API/PostgreSQL интеграция на QA-копии, все 17 публичных маршрутов и production catalog/manifest alignment. API не перезапускался, `NRestarts=0`; память VPS 179,328 kB ниже порога 352 MiB, поэтому API release/restart не выполнять.
+- На DISPLAY2 видны гостевой Desktop Arsenal и результат локального JSON форматирования. Попытка повторить изменение размера не дала подтверждённого изменения габаритов; resize acceptance остаётся открытой. На DISPLAY1 выполнена проверка браузерного Nexus при 500 px. Тестовая учётная запись не входила в Desktop; production data не менялись.
+- Следующие доступные пункты после run 177: отдельный доступностный проход с подтверждённой речью Narrator; повторная проверка изменения размера окна после таймаута управления экраном; TPM runtime на TPM-ready Windows; независимое восстановление production MFA encryption key; дождаться минимум 352 MiB доступной RAM до любого API deployment/restart; paired-release и финальная owner acceptance.
+- Run 177 завершился успешно: Release build, ServerChecks, Desktop Smoke и Website/Control Center regressions прошли.
+- Member-role UI gate закрыт: отдельная тестовая запись прошла Desktop sign-in и проверку ограниченной навигации на изолированных локальных API/PostgreSQL 2026-12-10; временная запись и локальная сессия удалены. Подробности — `docs/QA_0.5.0_2026-12-09.md`, «Member-role Desktop acceptance · 2026-12-10».
+- Два дисплея 1920×1080 задействованы; Nexus mobile CSS уже опубликован. Текущая проверенная VPS-память — 179,328 kB, ниже порога 352 MiB; API не перезапускать и не развёртывать.
+
+- 2026-12-11 01:03 UTC verification refresh: Release build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, all 32 Website regressions, and all 8 Arsenal tool regressions passed. The read-only public preflight passed all 13 routes, both ready health endpoints, and matching Beta 0.5.0 API/Website manifests (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). Evidence is recorded in `docs/QA_0.5.0_2026-12-09.md`; production was not changed. Remaining external acceptance gates are still open.
+
+- 2026-12-11 01:09 UTC release preflight refresh: the selected Desktop/Website/server candidate passed `tests/Test-ReleaseBundle.ps1`; startup-manifest and third-party-license tests passed; GitHub Actions run 184 succeeded. The pinned read-only VPS sample showed 153,012 kB available (~149 MiB), no swap, and all services active; the five owner-approved staging paths were already absent. No production changes were made. See `docs/QA_0.5.0_2026-12-09.md` for exact archive and manifest evidence.
+
+- 2026-12-11 01:13 UTC: NuGet vulnerability scan found no vulnerable direct or transitive packages across all eight solution projects. GitHub Actions run 185 passed all quality jobs for the preceding QA update. See `docs/QA_0.5.0_2026-12-09.md`.
+
+- 2026-12-11 01:17 UTC: public availability preflight passed all 13 Website routes, both ready health endpoints, and matching published API/Website Beta 0.5.0 metadata. The fingerprint-pinned VPS sample shows 186,420 kB available (~182 MiB), below the 352 MiB restart/deployment guard; all services are active and API restart count is 0. No production changes were made. See `docs/QA_0.5.0_2026-12-09.md`.
+
+- 2026-12-11 01:31 UTC: repeated public preflight passed; API and Website release metadata still match. Fingerprint-pinned VPS follow-up showed 196,001,792 bytes available (~196 MiB), no swap, 2,424,709,120 bytes free on `/`, and all services active with API restart count 0. Removed inspected, unused project artifacts older than two days from `/tmp` only; preserved the latest staging assets and all release, rollback, backup, log, API, database, and website data. This reclaimed about 45 MiB; available RAM remains below the 352 MiB guard. Targeted review found no unguarded candidate among 43 administrative API routes. Two 1920×1080 displays are present, but UI capture is currently bound to the user's active game, so no visual acceptance was claimed. See `docs/QA_0.5.0_2026-12-09.md`.
+
+## Verification continuation · 2026-12-11 01:37 UTC
+
+- Quality run 188 for the current overhaul commit passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions.
+- Two displays are attached. A Desktop resize attempt was interrupted by physical Escape before any changed window dimensions could be confirmed. This is not a passing resize check; Narrator speech and the resize acceptance gate remain open.
+- Targeted Workspace catalog review confirmed that a tool lacking an action handler is marked unavailable and disabled. No source or production change was made.
+
+## Production availability and memory recheck · 2026-12-11 01:39 UTC
+
+- The read-only public preflight passed all 13 Website routes, both health routes (`ready`), API releases, and the download manifest. Website/API Beta 0.5.0 metadata still agrees on 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- VPS currently has 204,872 kB (~200 MiB) available, no swap, and about 2.26 GiB free on `/`; API/Nginx/PostgreSQL are active and API restart count is 0. The expected memory increase is not reflected yet. API restart/deployment remains gated below 352 MiB.
+
+## Progress update · 2026-12-11
+
+- Separated Workspace Research Notes from Case Manager local storage, preserving existing cases; added runtime regression and refreshed the Website/API Workspace cache key.
+- All 40 Website/Control Center regressions passed. GitHub Actions Quality run 191 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. Code commit `ddc80fb8c11230d39660aa862b0cdc1f73e368c2` is pushed.
+- Published a static-only Website root with a verified root backup and rollback target. Live hashes match candidates; public routes and health/catalog/manifest checks passed. API/database/account/release metadata were untouched. VPS RAM remains below the 352 MiB API restart/deployment guard.
+- The broad overhaul remains in progress: Narrator speech confirmation, TPM-backed runtime, independent MFA recovery, sufficient VPS RAM before API deployment/restart, and final owner acceptance remain open. Desktop resize was subsequently verified on DISPLAY2 at 1100×780 and 1700×900.
+
+## Fresh verification · 2026-12-11 02:05 UTC
+
+- Public release preflight passed all 17 Website, health, API catalog, and download-manifest endpoints; health was `ready` and published Beta 0.5.0 metadata stayed aligned.
+- `Get-Tpm` reports `TpmPresent=False` on this host; TPM-backed runtime testing needs another TPM-equipped Windows system.
+- GitHub Actions Quality run 192 for the prior documentation update was still in progress at this timestamp. No production service or data changed.
+
+## Local and CI verification · 2026-12-11
+
+- Release build succeeded with 0 warnings/errors in an isolated output directory while leaving the active Desktop process running. ServerChecks (51), Desktop Smoke (123), 32 Website regressions, and 8 Website-tool regressions all passed.
+- Public read-only preflight passed all 17 routes; health was `ready` and published Beta 0.5.0 metadata stayed aligned.
+- GitHub Actions Quality runs 192 and 193 passed. This Windows host has no TPM, so hardware-backed Device Trust acceptance remains open. Production was not changed.
+
+## Continuation · 2026-12-11 · Gateway and release gates
+
+- Fixed Gateway scroll restoration on page/mode changes; Release build had 0 warnings/errors, Desktop Smoke passed 124 checks, and GitHub Quality run 195 passed. Public Website preflight passed all 17 routes and matching Beta package metadata. Commits `57ed7e4` and `08ddfab` are on the working branch; run 197 passed.
+- Read-only capture of the still-running pre-fix process reproduced Gateway at 100.66 DIP with its logo clipped. The patched process has not been visually confirmed; the active War Thunder window was left undisturbed. Both 1920×1080 displays are detected and AstatRadon responds on DISPLAY2.
+- TPM is absent and Narrator is not running on this host. Fingerprint-pinned VPS check: ~202.6 MiB available RAM, no swap, API/Nginx/PostgreSQL active, API restart count 0; below the 352 MiB deployment/restart guard. No production writes, deletions, or restarts were performed.
+- Next: safely launch and visually verify the patched Gateway on DISPLAY2 when the game is no longer active; then continue the source authorization audit. Keep TPM, independent MFA key recovery, VPS capacity, and owner-acceptance gates open.
+
+## Candidate packaging and visual check · 2026-12-11
+
+- Added an isolated build-output option to portable packaging after the existing Desktop process locked the shared build files. Added a smoke assertion for its containment guard and made Smoke resolve the repository root for isolated test outputs.
+- The isolated Smoke build passed with 0 warnings/errors and 125 checks. The cross-archive verifier confirmed the Desktop, 12-chunk Website and server-preparation manifests match; server prep has no PDB or secrets. Candidate hashes and evidence are recorded in `docs/QA_0.5.0_2026-12-09.md`.
+- Launched the packaged candidate on DISPLAY1 (1920×1080): Gateway loaded, showed the complete logo, and confirmed the platform connection. The second display visual pass remains open. The interrupted attempt did not submit the form; a follow-up read-only check found the email field empty.
+- The local candidate is unpublished. CI run 198 passed on the prior commit; these packaging/test harness changes still need a push and new CI run. Production Website/API/database/account/release metadata remain unchanged.
+
+## Arsenal screen-reader names · 2026-12-11
+
+- Исправлено отсутствие доступного имени у фильтра Arsenal: UI Automation теперь объявляет «Фильтр отображения инструментов»; категории и выбранный инструмент также получили локализованные имена.
+- Добавлена Smoke-регрессия. Изолированная Release-сборка прошла без предупреждений/ошибок; Desktop Smoke и ServerChecks завершились с кодом 0. Живое дерево UI Automation тестового окна подтвердило имя фильтра. Проверка реального озвучивания Narrator не подтверждена.
+- Публичные 17 URL и оба health endpoint ранее прошли preflight. Изменения касаются только Desktop; production-сайт/API не изменялись. Открыты обязательные TPM/MFA/VPS/приёмочные gates.
+
+## Desktop session-vault cleanup · 2026-12-11
+
+- Исправлено хранилище запоминаемой сессии: выход удаляет основной файл и остаток прерванной записи; неудачная запись очищает временный файл; открытые и защищённые буферы очищаются после использования. Каталог создаётся перед сохранением.
+- Windows Smoke прошёл: DPAPI-защита на диске, восстановление в текущем сеансе приложения, очистка обоих файлов при выходе и удаление временного файла после ошибки записи. Сборка Smoke: 0 предупреждений и ошибок; полный Smoke завершился успешно.
+- На обоих дисплеях ранее подтверждены компоновка и адаптация рабочего окна; в текущей живой сессии визуально проверен Arsenal и фильтр `DNS`. Состояние аккаунта не менялось. Production сайт/API не менялись; TPM, независимое восстановление MFA-ключа, запас памяти VPS и финальная приёмка остаются открытыми.
+
+## Production and release preflight · 2026-12-11 05:56 UTC
+
+- Fingerprint-pinned, read-only VPS check: 884,039,680 bytes RAM total; 203,022,336 bytes available (~194 MiB); 681,017,344 bytes swap total with 71,335,936 bytes free; 2,261,168,128 bytes free on `/`. API, Nginx, and PostgreSQL are active; API restart count is 0 and API memory current is 164,524,032 bytes. API deploy/restart remains gated below 352 MiB available RAM.
+- `scripts/Test-PublicSiteRelease.ps1` passed all 17 routes, security headers on protected entry points, both `ready` health endpoints, and Beta 0.5.0 API catalog/Website manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfE5A4A477E69C0BDBFB6C0875D88A188EDFC0C669`). No production state was changed.
+## Desktop resize on DISPLAY2 · 2026-12-11
+
+- Successfully changed the running test window from 1100×780 to 1700×900 on DISPLAY2 using the native Windows window-position/size API. UI Automation tree confirmed the right context column was absent at the narrow width and returned at the wide width; the Arsenal navigation, cards, and named filter remained available.
+- GitHub Actions Quality run #205 passed for commit `1c9c966bba65fef8f952f2329f86f9c810d8ddca`. Desktop Smoke passed 127 checks locally; ServerChecks exited 0.
+- Narrator was stopped after inspection; UI Automation naming is verified, spoken output remains unconfirmed. TPM, independent MFA key recovery, VPS memory guard, and final acceptance remain open.
+## Website Arsenal search accessibility · 2026-12-11
+
+- Added `type="search"` and the explicit accessible name «Поиск инструмента» to the Workspace Arsenal search field, in both the canonical Website source and API-served static copy.
+- Added regression assertions for the accessible name and source/API HTML parity. The 40-script Website/Control Center suite passed; local browser runtime reported the label through `getByLabel` (one matching field).
+- Prepared a static page candidate at `artifacts/site-arsenal-search-a11y-20261211/workspace/index.html`, SHA-256 `24C9C1803833F0E866EA9C8CE6C265C01762631DB603B4388ECBB74C1BEEFAD5`. It was derived from the live public page and differs only by the input accessibility attributes. CI run #210 passed; the static page is live with a verified backup and rollback target, and live account testing confirmed the accessible search and successful sign-out. The paired 0.5.0 Desktop/API release remains gated.
+
+## Полный локальный прогон 0.5.0 · 2026-12-11
+
+- Подготовлены согласованные кандидаты: Desktop `artifacts/AstatRadon-0.5.0-overhaul-20261211-arsenal-a11y-r1-win-x64.zip` (149,558,787 bytes; SHA-256 `a35af155fc4ef69c3245e3b3d351d8e256007f1334c93a309d8e2c01438c2437`), Website archive `artifacts/candidates/AstatRadon-Website-0.5.0-20261211-arsenal-a11y-r2-candidate.zip` (148,871,833 bytes; SHA-256 `1a82d13f9c4c2ec9fe7f928abfb578012afadbb94b3f554b3214760628949fc2`) and server preparation `artifacts/AstatRadon-Server-Release-0.5.0-20261211-arsenal-a11y-r1-preparation.zip` (158,971,283 bytes; SHA-256 `6d6ebe8cfcbdde4338dc851689175cbdcaf24a7d485240483d7e1783a740bb7`). Cross-bundle verification passed; Website chunks reconstruct the Desktop archive; server package contains no secrets or PDBs.
+- Release build passed (0 warnings/errors); Desktop Smoke and ServerChecks passed; all 32 Website tests, startup manifest and third-party notice checks passed. Release bundle verifier passed. Read-only public preflight passed all 17 URLs, both health checks and security header checks.
+- Desktop was visually checked across two 1920×1080 monitors. Authorized test-account sign-in to the official API succeeded; sign-out was confirmed and the app returned to the login screen. No profile, course, award, or admin data was modified.
+- The new candidate remains unpublished. The live Website/API release manifest still describes the previous matched artifact (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). Production release remains gated pending TPM-ready hardware, real Narrator spoken validation, independent MFA key recovery, VPS capacity of at least 352 MiB available RAM, and final owner acceptance. Details: `docs/PRODUCTION_RELEASE_0.5.0.md`.
+
+- 2026-12-11 dependency check: `dotnet list AstatRadon.sln package --vulnerable --include-transitive` completed against NuGet.org with no vulnerable packages reported in any of the eight solution projects. This read-only audit did not change package versions or production state; evidence is in `docs/QA_0.5.0_2026-12-09.md`.
+
+- 2026-12-11 integration refresh: the complete Community API/PostgreSQL suite passed against a separate loopback-only copy of the TestLab snapshot (all temporary accounts/releases cleaned; both API and PostgreSQL stopped; original snapshot retained). Covered route authorization, role permission boundaries, MFA/Device Trust, session revocation/replay, and cross-account ownership across Community, Forum, Support, profiles, and learning progress. GitHub Actions Quality run #216 passed the Release build, ServerChecks, Desktop Smoke, and Website regressions for commit `82cac23756e1c89ed7205fab44de47b5d5e0c281`. Evidence and retained-clone location are in `docs/QA_0.5.0_2026-12-09.md`.
+
+- 2026-12-11 live refresh: all 17 public Website/API/release URLs returned HTTP 200; `/health` and `/api/health` were `ready`, and API catalog/Website Beta manifest remain matched. Fingerprint-pinned, read-only VPS sample showed ~195 MiB available RAM, no swap, active API/Nginx/PostgreSQL, and zero API restarts; the 352 MiB deployment guard remains closed. GitHub Quality run #217 passed the complete CI suite. Evidence is in `docs/QA_0.5.0_2026-12-09.md`.
+
+- 2026-12-11 second-monitor guest UI continuation: on the 24-inch 1920×1080 display, visually checked Desktop Arsenal, Investigations, Academy, Nexus, Forum, News, and Profile. Local pages loaded; account-synced pages correctly required sign-in and the account menu stayed disabled. No credentials, challenge answers, network IOC, or server/account changes. The individual guest-page navigation pass is complete; external acceptance gates remain open.
+
+- 2026-12-11 07:41 UTC live refresh: all 17 public Website/API/release routes passed with matching Beta manifests; health endpoints were ready. VPS had 221,244 kB (~216 MiB) available, no swap, all services active and API restart count 0—still below the 352 MiB gate. Quality run #229 passed for commit `577a2367bd47bbfcc528570a385af3a8d9d4dc1c`.
+
+## Desktop Arsenal input guidance · 2026-12-11
+
+- When a selected text-based tool is launched with an empty input, Desktop now scrolls the shared input field into view, focuses it, and explains what to enter before retrying. This prevents a generic validation failure when the field is far below the tool catalog.
+- Release solution build passed with 0 warnings/errors; Desktop Smoke passed, including the new regression assertion. On the second 24-inch 1920×1080 display, live UI Automation confirmed empty DNS launch focused the visible input and showed the guidance. Entering `example.com` then returned two IPv4 addresses through the Windows system resolver.
+- This is a Desktop-only source change, so the public website was not redeployed; it remains on the previously verified site candidate. Only the Desktop implementation, Smoke assertion, and this progress note are included in the repository update.
+- Follow-up Arsenal audit found that `code.template` also needs a non-empty language name. Added it to the same input guidance; isolated Release build completed with 0 warnings/errors, Desktop Smoke and ServerChecks passed. The first in-place build attempt was blocked by the open test app, so the full solution build was redirected to `artifacts/validation` without closing the app.
+- GitHub Actions Quality run #295 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. Public preflight passed all 17 URLs, both health checks (`ready`), and API/site manifest parity. Launched the isolated build on DISPLAY2 and verified the untouched Gateway; the guest-mode click could not be completed, so no additional UI behavior is claimed. No account or production data changed.
+- Added a specific language placeholder and `Python` example for `code.template`; Release solution build passed with 0 warnings/errors and Desktop Smoke passed. This remains a Desktop-only change; the public Website was not modified.
+
+## RBAC concurrency hardening · 2026-12-12
+
+- Role assignment now reads the actor, target, and requested role permissions, priorities, and assignable state from one PostgreSQL transaction while locking the role definitions. Concurrent edits can no longer make an assignment pass with stale permissions or hierarchy values.
+- Added an HTTP/PostgreSQL regression that holds an uncommitted permission expansion, attempts assignment concurrently, and verifies the API waits for the role update, returns 403, leaves the target as Member, and creates no success audit event.
+- Full Release solution build passed with 0 warnings/errors. ServerChecks passed 57 assertions, Desktop Smoke passed 140 assertions, all 43 Website/Control Center regression scripts passed, and the complete isolated Community API/PostgreSQL suite passed 504 assertions (exit 0). The race regression returned 403 after 7.85 seconds. Test accounts, roles, and API sessions were cleaned; the isolated PostgreSQL copy was stopped.
+- Visually inspected the open Gateway and signed-out Desktop windows across three available display windows; guest Investigations and the login form rendered with empty credentials. No account data was changed.
+- The change is API-only, so the public static Website does not require a matching source change. No production service or release metadata was changed; the documented 352 MiB VPS deployment guard remains closed.
+
+- 2026-12-11 Device Trust throttle regression: extended ServerChecks to assert that both /auth/device/challenge and /auth/device/login stay on the strict authentication limiter. Full ServerChecks run passed, including auth/MFA/device-trust, bounded throttling, and database-degraded checks. This is a test-only change; the already-verified public Website/API manifests remain matched and production was not changed.
+
+- 2026-12-11 21:30 UTC verification closeout: Device Trust challenge/login throttling regression passed ServerChecks; Desktop Smoke, all 43 Website/Control Center scripts, and public 17-route/API manifest preflight passed. GitHub Quality run #302 passed for b0061ab430e2fc987eb451ec76dad9383a2b8cb5. No public Website source change or production data/service change.
+
+- 2026-12-11 21:43 UTC: rechecked VPS capacity (about 188 MiB available, no swap; services active, API restart count 0), TPM (not present/ready), and WSL (not installed). Repeated public preflight passed all 17 routes and Beta manifest parity; NuGet scan reported no vulnerable packages. Gateway keyboard/visibility control was checked without entering credentials; automation focus metadata disagreed with the visible focus ring, so Narrator acceptance remains open. Production was not changed.
+
+- 2026-12-11 21:50 UTC: strengthened ServerChecks from static route-list assertions to live TestServer rate-limit enforcement for both Device Trust login endpoints, including mixed-case, trailing-slash, and encoded-path variants. Three requests reach the database-degraded handler and the next receives 429; the full local ServerChecks run passed. Gateway login, registration, and recovery forms plus keyboard focus were visually checked without credentials or submission. Quality runs #306 and #307 passed their complete CI suites; #307 covers commit 0a21c486259ba8ab4bb9ec6737a4d8ad0fc49919. No production changes.
+
+- 2026-12-12 QA refresh: isolated full Release build passed with 0 warnings/errors; Desktop Smoke passed 140 checks; ServerChecks passed 57; all 35 Website scripts passed; public 17-route preflight and paired archive verifier passed. Website source and production state were unchanged. Detailed evidence is in `docs/QA_0.5.0_2026-12-09.md`.
+
+- 2026-12-12 DISPLAY2 visual pass on the fresh Release build: signed-out Gateway, guest Arsenal, focused visible DNS input, successful public `example.com` system-resolver result (2 addresses), then guest Overview. No account or production data changed. GitHub Quality run #334 passed; detailed evidence is in the QA log.
+- 2026-12-12 signed-in UI follow-up: guest Academy and its isolated CTF content rendered; Nexus and Forum correctly asked for sign-in. The designated test account authenticated and the server identified it as `Admins · Administrator`; no admin page or mutation was accessed, and the session was immediately logged out. This Admin sign-in does not represent Member behavior; the separate isolated Member UI acceptance had already passed on 2026-12-10 and is not an open gate.
+- 2026-12-12 public homepage demo pass: Arsenal demo rendered and locally formatted JSON, computed the expected SHA-256 for `abc`, decoded the embedded Base64 exercise marker, and showed a useful parse error for malformed JSON. No production state or website source changed; evidence is in the QA log.
+- 2026-12-12 responsive website pass: homepage, Arsenal, Academy, and Workspace login had no horizontal overflow at 320, 375, 768, 1024, or 1920 px. At 320 px the primary controls and text remained visible. Evidence is in the QA log.
+- GitHub Quality runs #337 and #338 passed; #338 covers the responsive QA documentation commit. Website source and production deployment were unchanged.
+
+
+## Continuation · 2026-12-12 · dual-display QA
+
+- Two active 1920×1080 displays verified. Checked current Release QA Gateway on DISPLAY2 and a separate QA instance on DISPLAY1 at 1440×760. The sign-in view scrolls to expose all bottom controls at reduced window height; fields remained empty.
+- Tab visibly moved focus from email to password after explicit focus, while the accessibility bridge still reported email. This is inconclusive UIA/Narrator reporting, not a confirmed product defect; spoken Narrator output remains unverified.
+- Public read-only preflight passed all 17 configured routes, both health checks were ready, and API/Website manifests matched. GitHub Quality run #339 passed all checks for commit 5017e50f7e5525ef1452e128d0a946d501c89286.
+- No site/API/account changes. Continue implementation against open checklist items; keep TPM, independent MFA recovery, Narrator speech, adequate VPS RAM, and final owner acceptance gates open.
+- 2026-12-12 official-site Arsenal audit pass: authenticated using the designated test account, confirmed the Admin role, opened no admin sections, and signed out. The browser-only header audit passed its safe sample and raised 8 expected warnings for risky CORS, cookie, duplicate framing header, and omissions. No URL fetch or production/account write occurred; the temporary local preview was stopped. Evidence is in `docs/QA_0.5.0_2026-12-09.md`.
+- 2026-12-12 fresh read-only public preflight: all 13 site pages plus `/health`, `/api/health`, `/api/releases`, and `/download/release.json` passed; both health endpoints ready; Website/API package manifest matched at 149,011,451 bytes and SHA-256 `da09570a…`. Website Workspace script matches the embedded server copy exactly. Current Desktop QA fields stayed blank; an overlapping Chrome window made one screenshot unsuitable as full-layout evidence. No production writes. See QA log.
+- 2026-12-12 official Control Center localization runtime check: signed in with the designated test account; backend confirmed Admin role. Navigation, overview, card labels and statuses rendered in Russian through the shared localization map. No admin sections or mutations; signed out and verified the login form returned. No production data changed. See QA log.
+
+### DISPLAY2 interactive QA · 2026-12-12
+
+Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manually checked on DISPLAY2 at 1920×1080. SHA-256(`abc`) matched the known vector; malformed Base64 returned a clear validation message without disrupting the app. No account data or investigation records were changed. GitHub Quality run #354 passed on the pre-documentation commit. Website source and production state were unchanged.
+
+## Extended QA · 2026-12-12
+
+- Extended QA completed: Release solution build (0 warnings/errors), ServerChecks, Desktop Smoke, all 44 Website/Control Center regressions, and the full Community API/PostgreSQL integration suite passed. Integration ran against a disposable PostgreSQL 18 clone and a temporary loopback API; both were stopped and the test ports are closed.
+- DISPLAY2 guest Overview, Nexus sign-in gate, and local Arsenal were manually checked. Public 17-route preflight passed; Website/API manifests matched exactly. Test account was identified as Admin and signed out; no admin pages or production writes were used.
+- GitHub Quality run #355 passed for the preceding QA documentation commit. Website/API source did not change in this update; no republish or production API rollout was needed.
+- Open acceptance gates remain documented in `docs/QA_0.5.0_2026-12-09.md`: TPM-backed trust, independent MFA recovery, spoken Narrator confirmation, sufficient VPS RAM for API rollout/restart, and final owner acceptance. The isolated Member-role Desktop and Website UI checks are complete; the Admin QA login is not counted for that gate.
+
+## Fresh verification · 2026-12-12 · dual-display workstation
+
+- Rechecked display topology: DISPLAY1 and DISPLAY2 are both active at 1920×1080. The current QA Desktop window is 1920×1040; its Gateway email field showed the same focus in the visible UI and UI Automation tree. Guest mode, Overview, Academy, and the Nexus sign-in gate rendered correctly. No lesson answers, account credentials, or community writes were submitted.
+- Release solution build passed with 0 warnings and 0 errors; ServerChecks passed 57 assertions; Desktop Smoke passed 140 assertions; all 44 Website/Control Center scripts passed (91 `PASS` assertions); public preflight passed all 19 route/health/catalog checks and manifest parity (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- This is verification/documentation only. Website source and production state were unchanged, so there was no website republish or API rollout. Production API remains behind the documented VPS memory guard. Remaining acceptance gates are TPM-ready hardware validation, actual Windows Narrator speech validation, independent recovery of the production MFA encryption key, at least 352 MiB available VPS RAM before deployment/restart, an observed interactive Desktop resize pass, and final owner acceptance. Member UI acceptance is complete.
+
+## VPS capacity recheck · 2026-12-12 05:18 UTC
+
+- Fingerprint-pinned read-only SSH confirmed the expected host key and the documented root key. All three production services (API, Nginx, PostgreSQL) are active; API `NRestarts=0`, `MemoryCurrent=216,104,960` bytes. Host reports 884,039,680 bytes total RAM, 179,363,840 bytes available (~171 MiB), no swap, and 2,099,179,520 bytes free on `/`.
+- The root filesystem has about 1.96 GiB free, and available RAM remains below the 352 MiB deployment/restart guard. No service, file, database, account, or release metadata was changed; the API candidate remains local.
+
+## Responsive shell layout regression · 2026-12-12
+
+- Extracted the context-pane decision into `ShellLayoutPolicy`, used by the Desktop shell and linked into Desktop Smoke. The regression checks both sides of the 1280-DIP breakpoint, Gateway suppression, and non-finite widths.
+- Release Desktop build passed with 0 warnings and 0 errors. Desktop Smoke passed 141 assertions, including the new runtime policy check.
+- Tried a direct resize on the secondary-display QA window. The Computer Use capture reported that the window crop was outside the captured monitor, so the interactive resize outcome is inconclusive and remains an open acceptance gate. The QA app may be outside the visible capture area; no further UI actions were sent.
+- No Website source or production state changed. No site publication or API deployment was needed.
+
+### Paired release candidate and regression rerun · 2026-12-12
+
+- Built a matching local Desktop/Website/server-preparation candidate for the responsive shell policy change. `Test-ReleaseBundle.ps1` verified all 821 Desktop entries, exact reconstruction from 12 Website chunks, 70 API files, 74 Website files, complete license inventories, and no PDBs or secrets.
+- Release solution build passed with 0 warnings and 0 errors; ServerChecks, Desktop Smoke (141 checks), startup manifest and third-party notice checks passed; all 44 Website/Control Center regressions passed.
+- Public read-only preflight passed all 19 routes; both health endpoints are ready and the live API/Website manifests match. No production publishing or API restart occurred.
+- The second display is active, but window resize acceptance remains open because the UI capture failed. Remaining gates are TPM validation, spoken Narrator confirmation, independent MFA key recovery, VPS RAM >=352 MiB before API rollout/restart, and final owner acceptance.
+
+## Desktop window restore fix and dual-display verification · 2026-12-13
+
+- Fixed Startup so it no longer forces the Desktop window maximized on every launch; the saved, work-area-clamped size can be used. Added a Desktop Smoke regression check for the launcher behavior.
+- On DISPLAY2 (24-inch, 1920×1080; 1920×1040 work area), the local guest Desktop rendered the Arsenal workspace and accessibility tree. Keyboard resizing succeeded and stayed within the work area. Mouse drag remained inconclusive. The test window was returned to 1920×1040.
+- Release solution build passed with 0 warnings/errors; Desktop Smoke passed with the new assertion; release bundle verification passed. Desktop archive SHA-256 `048038AFC56F4297DE3F3A650F1B3BEDF0F452C75C4FE11D441851A9F0AB623F`; paired Website candidate SHA-256 `49D7761F0BF8F64B8709CC233158DCAF2494404100FE77309DD23C470F8698F2`; server preparation SHA-256 `563C2BA964E14629E9307F3DC717F5EF3F16C8F9BE9B177D0028057EB0785794`.
+- GitHub Actions Quality run #365 passed for commit `1d7b6d52241db6fbdc75e2cde969fecb65b2fbe9`. Changes and QA evidence are pushed to the overhaul branch.
+- No production website, API, database, release catalog, or account data changed. Do not publish the paired download candidate while the live API catalog is still on the previous package and VPS memory remains below the 352 MiB rollout/restart guard.
+- Interactive resize acceptance is closed for keyboard operation; mouse drag remains unverified. TPM-backed validation, spoken Narrator confirmation, independent MFA key recovery, VPS capacity, and final owner acceptance remain open.
+
+## Live preflight refresh · 2026-12-13 03:25 UTC
+
+- Fingerprint-pinned read-only SSH: `MemTotal=863,320 kB`, `MemAvailable=188,980 kB` (~184.6 MiB), no swap, and 2,270,756,864 bytes free on `/`. API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=209,469,440` bytes. The planned 5 GiB RAM increase is still not reflected. The 352 MiB API deployment/restart guard remains unmet; no production state changed.
+- `scripts/Test-PublicSiteRelease.ps1` passed all 19 route/health/catalog checks. Both health endpoints are `ready`; API catalog and Website manifest match at 149,011,451 bytes (`da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- TPM inventory remains `TpmPresent=False`, `TpmReady=False`. Paired candidate publication stays gated by VPS capacity and the remaining acceptance requirements.
+- Rechecked the five previously approved staging paths under `/srv/astatradon/staging`; all (`release-0.4.83-20261130b/c/e/f/g`) are absent, so no cleanup was needed. They are not active targets and no other server files were changed.
+- Fresh NuGet audit (`dotnet list AstatRadon.sln package --vulnerable --include-transitive`) reported no vulnerable packages across all eight solution projects.
+
+## Verification continuation · 2026-12-13
+
+- Fresh public preflight passed all 19 routes/health/catalog checks. For 11 representative public/API routes, `Cache-Control` and the six security headers each appeared exactly once after the Nginx reload.
+- Release solution build completed with 0 warnings and 0 errors. ServerChecks, Desktop Smoke, all 45 Website/Control Center regressions, StartupManifest, and ThirdPartyNotices checks passed.
+- Manual DISPLAY2 check on the 24-inch 1920×1080 display: Desktop navigation opened Academy with all nine courses and CTF tasks; System Status rendered its latest snapshot and all seven public components as operational. Navigation remained responsive after maximizing the window.
+- Test-account sign-in reached Nexus and sign-out confirmed server-session revocation. The UI showed the role label `Admin`; verify that this test account is intended to have that role during owner acceptance. No role, profile, post, lesson, or account data was changed.
+- Production Nginx security-header de-duplication is live and passed the public checks. No API restart or release package switch occurred.
+- Remaining acceptance gates: TPM-backed validation on capable hardware, independent MFA key recovery, VPS available RAM at least 352 MiB before API rollout/restart, and final owner acceptance.
+
+## Paired candidate verification and capacity · 2026-12-13 03:51 UTC
+
+- `Test-ReleaseBundle.ps1` passed for the matched 0.5.0 Desktop, Website, and server-preparation archives: 821 Desktop entries, 37 NuGet packages, 40 Desktop notice/license files; 12 Website chunks reconstruct the Desktop ZIP exactly; 70 API files, 74 Website files, and 8 server packages with 9 notice/license files match the server manifest. No PDBs or server secrets.
+- Fresh fingerprint-pinned SSH: `MemAvailable=181,280 kB` (~177 MiB), no swap, API `MemoryCurrent=198,553,600` bytes; API/Nginx/PostgreSQL active, API `NRestarts=0`; `/` has 2,270,441,472 bytes free. The VPS remains below the 352 MiB API restart/deploy guard.
+- Production Nginx snippet SHA-256 remains `2b1f3d733fcfc1c044bd2ebcd921c1ff3b31bda7e4aeb0f8695e41d2fa39f158`.
+
+## Continuation · 2026-12-13 · Desktop sign-in and API throttling
+
+- On DISPLAY2, the designated test account signed in successfully as `Admins · Administrator`; Settings, Academy, and Releases were reviewed read-only, then the account was signed out and the Gateway returned to blank credential fields. No content or profile data was changed. Closing the login-history dialog marked its unread notifications viewed. The history contained repeated entries labeled “Unknown device” and older `1.0.0` app versions; owner review is recommended, with no attribution or revocation performed.
+- Releases and login history returned HTTP 429. Code review found global rate limiting ran before static-file handling, charging website assets against the API quota. Static files now bypass API throttling, the general API default is 120 requests per minute, authentication retains its stricter configured limit, and throttled API responses return `Retry-After: 60`.
+- Added an isolated regression confirming three CSS requests remain successful with a two-request API limit, while the third dynamic API request is still rejected with 429 and Retry-After. ServerChecks, Desktop Smoke, and the full Release solution build passed locally; GitHub Quality run #374 passed its Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions. Commit `ffd882c69e17140c271455a938c869f69f1be4a8` is on the development branch.
+- No production deployment was attempted. The API rollout guard remains at 352 MiB available RAM; the latest read-only VPS check was below that threshold. Website static content and its release catalog were not changed. Continue after CI; TPM, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance remain open.
+- Refreshed the local paired 0.5.0 release preparation from this API code: Desktop `window-restore-20261213`, Website `rate-limit-20261213`, Server prep `api-throttle-20261213`. `Test-ReleaseBundle.ps1` passed with 821 Desktop entries, 12 exact download chunks, 70 API/74 Website files, notices complete, no secrets or PDBs. Server prep ZIP SHA-256 `34C1CB9D55EBCB62925097BB111669AF3D611744B1764E4CE90E76AE11D8D657`. Candidate remains local; the production memory guard and acceptance requirements still prevent deployment.
+- Fixed the matching Desktop failure display too: public release-catalog HTTP 429 responses now use the shared Russian API error message instead of raw `HttpRequestException` text. Added a Desktop Smoke regression; Release solution build (0 warnings/errors) and Smoke passed. Rebuilt and reverified the exact paired Desktop/Website/server-prep candidates; latest Server prep SHA-256 `8890F6B49536E7EDD0D8E7D1682359F51ABCAFB1DD1AFEA336ED5D14CE02ECA0`. All candidates remain local pending deployment gates.
+- Ran that refreshed Desktop candidate on the 24-inch secondary display and verified Updates: the UI reports matching public API/Website manifests, identifies the package as Beta, and blocks download on Stable with a clear channel explanation. GitHub Quality run #377 passed for commit `ba2180d5d2cb407341ebb8c17419368f46bff953`. Production remains unchanged; VPS capacity and acceptance gates still block API rollout.
+- GitHub Quality run #378 passed the Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. Fresh public preflight passed all 19 route, health, security-header, and catalog-parity checks. Public Website/API remain unchanged; the latest local API/Website candidates have not been published because the rollout gates remain open.
+- On the refreshed Desktop candidate, guest Academy showed all nine courses and isolated CTF tasks; the OSINT lesson and knowledge check rendered, and guest progress saving remained disabled. No answer or progress was submitted. GitHub Quality run #379 passed all checks for the previous QA record commit. Continue with the remaining external acceptance and VPS capacity gates before production rollout.
+- GitHub Quality run #380 passed Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions. Fresh read-only VPS check still shows only ~179.6 MiB available RAM, no swap, and active API/Nginx/PostgreSQL; the API has not restarted. Keep deployment blocked below the 352 MiB guard.
+
+## Accessibility follow-up · 2026-12-13
+
+- On the current 0.5.0 Desktop guest Academy window, started Windows Narrator and inspected the available UI Automation tree. A Tab press moved the visible focus ring from the focused CTF answer field to the sidebar Overview control; the following Tab advanced the visible ring to Arsenal and exposed its tooltip. The automation tree continued to report the original answer field, while a later capture bound to a different app window showed its sign-in control. Because two same-titled Desktop windows were open and capture/window binding did not stay aligned, this pass cannot establish whether the focus discrepancy belongs to the app or the automation.
+- Keyboard traversal is visually confirmed for these two navigation items only. Audible Narrator speech was not independently confirmed, and full traversal/activation of controls remains open. No answer, login, profile, or progress was submitted or changed.
+- GitHub Quality run #385 passed all checks for commit `788b2697f9d7f887ba926f9882d52f0f29eefe65`.
+
+## Extended packaged-app and release verification · 2026-12-13 06:50 UTC
+
+- On the packaged 0.5.0 candidate, tested the local URL encoder/decoder and Base64 converter on DISPLAY2; `Astat test!` encoded as `Astat%20test%21` and decoded back, and `hello` encoded as `aGVsbG8=`. Guest Overview and the nine-course Academy/isolated CTF content rendered; Nexus, Forum, News, Achievements, and Profile showed an explicit sign-in gate.
+- The owner-designated test account authenticated against the configured official API and was presented as `Admins · Администратор`, consistent with prior QA records. Checked only the overview/navigation, then signed out and verified the Gateway returned with blank credential fields. No privileged page or account/content mutation was performed; normal sign-in/session history events were generated.
+- Release solution build succeeded with 0 warnings/errors in an isolated output directory because an already-open Desktop process held the shared build output files. ServerChecks and Desktop Smoke passed; all 45 website regressions (37 `tests/Website` and 8 website-source scripts) passed; StartupManifest, ThirdPartyNotices, `git diff --check`, and the 0.5.0 `Test-ReleaseBundle.ps1` passed.
+- Fresh public preflight passed all 19 route, health, security-header, and API/Website catalog-parity checks. Public release metadata remains the previous matched package; no production website, API, release catalog, or database content was changed.
+- GitHub Quality run #408 passed for commit `f22dbbf2bedfcc6b90e050213ff94c54cb4b5fb7`. Outstanding gates remain: VPS RAM before API restart/deployment, TPM-capable device validation, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance.
+
+## Live refresh · 2026-12-13 05:22 UTC
+
+- Fresh fingerprint-pinned, read-only SSH: `MemTotal=863,320 kB`, `MemAvailable=183,324 kB` (~179 MiB), `SwapTotal=0`; root filesystem has 2,269,896,704 bytes available. API, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=200,024,064` bytes. The 352 MiB deployment/restart guard remains unmet; no VPS state changed.
+- `Test-PublicSiteRelease.ps1` passed all 19 Website/API routes, health checks, and catalog parity: 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- GitHub Quality run #387 passed the Windows Release build and regression checks for `d26c74e751ab1aa0b0861d8a8b20bd880e186365`.
+
+## Live public-site recheck · 2026-12-13 19:41 UTC
+
+- Re-ran `scripts/Test-PublicSiteRelease.ps1` read-only after the earlier login-screen HTTP 502 report. All 19 public Website/API routes returned HTTP 200; `/health` and `/api/health` reported `ready`; required HSTS, CSP, and `nosniff` headers passed; the API release catalog and Website manifest still match Beta 0.5.0 at 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- This confirms current public availability only; it does not prove that the earlier transient 502 is fixed at every client/network or authorize a release switch. No production service, release metadata, or user data was changed.
+
+## Desktop API destination policy · 2026-12-13 19:47 UTC
+
+- Closed a credential-routing gap in `AccountClient.Configure`: the network layer now independently enforces the product's HTTPS allowlist (official `astatradon.online` host tree or loopback for development) and rejects URL user information, query, and fragment components. The Settings UI already applied this policy; direct callers and previously stored values now receive the same enforcement before credentials or tokens can be sent.
+- Added Desktop Smoke coverage for accepted apex/subdomain/loopback addresses and rejected external/lookalike hosts, HTTP, user information, query, and fragment values.
+- Verification passed: full Release solution build (0 warnings/errors), Desktop Smoke, ServerChecks, and all 45 Website/Control Center regressions. Website source did not change; production and release artifacts remain unchanged.
+- The documentation-only parent commit's GitHub Quality run #413 and the code-change run #414 both passed. The verified change is commit `11efc19791c2176a86c01b8634326a551c8effda`, pushed to the development branch.
+
+## Paired candidate refresh · 2026-12-13 19:54 UTC
+
+- GitHub Quality run #414 passed for commit `11efc19791c2176a86c01b8634326a551c8effda`: NuGet audit, Release build, ServerChecks, Desktop Smoke, and Website/Control Center regressions all succeeded.
+- Rebuilt the Desktop package with the API-destination validation and generated a matching Website archive containing its 12 download chunks. `Test-ReleaseBundle.ps1` passed: Desktop has 821 entries, 37 NuGet packages, 40 license/notice files, and no PDB; Website chunks reconstruct the 149,565,326-byte Desktop archive; the paired Server prep verifies 398 API files, 74 Website files, 8 server packages, 9 license/notice files, `secretsIncluded=false`, and no PDB.
+- Candidate hashes: Desktop 149,565,326 bytes, `862187bdf8731aa8f7391c09e314e878ed18262a171b50839204c804b5b80bb4`; Website 148,880,709 bytes, `132d05c39a48ad0b7b41ff0535b8d42bf6dd920b66ec4c23c7c5855c04854da9`; Server preparation 208,913,854 bytes, `6d45b9837a09b8374d445a6cf25456710f56df55dc08e82eeccf9b9b18020511`.
+- These are local preparation artifacts only. The canonical source and production Website/API catalog were not changed; the public catalog still refers to its prior paired package. Keep publication gated on VPS memory, TPM-backed runtime validation, independent MFA key recovery, spoken Narrator confirmation, and final owner acceptance.
+
+## VPS capacity and hardware-gate refresh · 2026-12-13 20:00 UTC
+
+- Fingerprint-pinned read-only SSH after the capacity expansion reports `MemTotal=1,894,020 kB`, `MemAvailable=1,268,380 kB` (~1.21 GiB), no swap, and 42,568,859,648 bytes free on `/` (~39.6 GiB). The 352 MiB RAM and 1 GiB disk preflight thresholds are satisfied.
+- `astatradon-api`, Nginx, and PostgreSQL are active; API `NRestarts=0`, `MemoryCurrent=253,661,184` bytes. Local API health reports `ready`, build `DAE366F62AAC97D8A19398D46CFEA31DB07E0416F7BF38034E1389D141ADDD70`. No production service, file, account, database, or release metadata was changed.
+- `Test-PublicSiteRelease.ps1` again passed all 19 routes, both health checks, security headers, and API/Website catalog parity: currently published Beta 0.5.0 package 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- Windows `Get-Tpm` reports `TpmPresent=False` and `TpmReady=False`; this workstation cannot provide the requested TPM hardware runtime acceptance. No screen was opened. Independent recovery of the production MFA encryption key, spoken Narrator confirmation, and final owner acceptance remain open. The capacity gate itself is now met; release publication is still gated by the remaining acceptance items.
+
+## Nexus closed channels · 2026-12-13
+
+- Added an additive `is_closed` channel flag and a unique PostgreSQL membership table. Existing channels default to open. Server checks now enforce both the existing role threshold and explicit membership for closed-channel discovery, message history and mutations, SSE events, and search.
+- Added permission-checked Control Center operations to list closed-channel candidates, list members, and add/remove membership by ASTAT ID. Grants and removals are audited; administrative channel/member responses are `no-store`. Desktop and Workspace display a lock label.
+- Verification: Release solution build passed with 0 warnings and 0 errors; ServerChecks passed including no-PostgreSQL fail-closed probes; Desktop Smoke passed; all 40 Website regressions and 8 Website-source regressions passed; PowerShell integration test parsed; `git diff --check` passed. GitHub Quality run #428 passed this initial implementation.
+- A follow-up audit found a race between channel closure/member removal and message mutations. Sends, edits, deletes, pins, reactions, and reports now recheck access under the channel row lock; membership removal locks the same row. The isolated API integration script now verifies revoked-member discovery, history, send, edit, delete, reaction, and report denial.
+- Verification after the race fix: Release solution build passed with 0 warnings and 0 errors; ServerChecks, Desktop Smoke, all 40 Website regressions, all 8 Website-source regressions, PowerShell parsing, and `git diff --check` passed. The full PostgreSQL integration could not run because `.tools/services/local-pg.xml` and local `psql`/`pg_ctl`/Docker are unavailable. Follow-up GitHub Quality run #429 passed the Release build, ServerChecks, Desktop Smoke, and all Website/Control Center regressions. The full PostgreSQL integration could not run locally because `.tools/services/local-pg.xml` and local `psql`/`pg_ctl`/Docker are unavailable. Production API, database, and published Website were not changed.
+- Added a dedicated GitHub Actions job using a disposable PostgreSQL 16 service and temporary HTTPS certificate. The test migrates the empty database, seeds three isolated accounts/sessions, and exercises closed-channel discovery, history, event stream, sends, search, member grants/revocation, edit/delete/reaction/report denial, and pin denial after the owner's membership is removed. CI Quality run #433 passed both the PostgreSQL integration job and all Windows Release, ServerChecks, Desktop Smoke, and Website/Control Center regression jobs. The fixture rows are cleaned up and the service container is removed by CI. Verification code and workflow are on the overhaul branch; production API, database, and published Website were not changed.
+
+## Local forensic file limits · 2026-12-13
+
+- Desktop `File Hash Analyzer` now uses asynchronous streaming SHA-256, keeping memory use independent of file size; it rechecks the opened stream against the 100 MiB limit. EXIF rejects files above 20 MiB before allocating file contents.
+- Website/Workspace validates local file count (20), per-file size (100 MiB), and combined batch size (200 MiB) before reading; it also checks the actual buffer length. EXIF checks its 20 MiB limit before `arrayBuffer()`. Processing remains local and sends no file bytes to the server.
+- Mirrored Website and API-served Workspace sources and advanced the script cache key. Added runtime limit assertions in Website regressions and Desktop Smoke.
+- Verification: full Release solution build passed with 0 warnings/errors; Desktop Smoke passed; ServerChecks passed; all 45 Website and Control Center regressions passed; `node --check` and `git diff --check` passed. Production Website/API and release artifacts were not changed.
+
+## Matched file-safety candidate · 2026-12-13
+
+- Built the updated Desktop portable package and Website chunk candidate; built a self-contained Linux x64 API candidate and prepared a matched server package.
+- `Test-ReleaseBundle.ps1` passed: Desktop 821 entries; Website chunks reconstruct its archive; 404 API and 76 Website files match manifests; 9 API packages and 11 license/notice files; no PDBs or secrets. Added explicit self-contained-runtime checks to both the preparation script and cross-bundle verifier after identifying that a framework-dependent API package could otherwise pass.
+- Artifact hashes and sizes are recorded in `docs/QA_0.5.0_2026-12-13.md`. These are local preparation artifacts; production remains unchanged.
+## All Desktop diagnostic logs bounded · 2026-12-14
+
+- Routed startup breadcrumbs, Gateway failure logging, and the general warning/error log through a shared Core byte-bounded rotating writer. Gateway and crash logs use a 128,000-byte segment cap; the event log is capped at 1,000,000 bytes per segment, categories at 160 characters, and exception messages/formatted user data remain excluded.
+- Desktop Smoke passed, including a 6,000-event rotation check, exact per-segment bounds, category truncation, and the existing crash-log rotation and sensitive-data checks. `git diff --check` passed.
+- Local-only source and tests; no Website/API changes, production changes, or user data changes.
+## Shared bounded diagnostics · CI verification · 2026-12-14
+
+- Moved the byte-bounded rotating writer into Core and applied it to Desktop crash/breadcrumb/event logs plus Startup Gateway and inspection diagnostics. Source scan confirms the only remaining `AppendAllText` call is inside that shared bounded writer.
+- Release build, ServerChecks, Desktop Smoke, Website/Control Center regressions, and isolated PostgreSQL authorization integration passed in GitHub Quality run #503 for `f220fb7f24b1fe1965761dabffc19523ee351e1d`. The Startup Release build also passed locally with 0 warnings and 0 errors.
+- No Website assets or production services/data were changed; the remaining production and hardware acceptance gates remain documented below.
+## Workspace local preference resilience · 2026-12-14
+
+- Guarded Arsenal favorites and recent tools against malformed, oversized, unavailable, and quota-limited `localStorage`. Broken preference data stays untouched; the Workspace remains usable and shows a localized save error.
+- Added byte/item/field bounds, browser regressions for preserve-on-failure behavior, and exact parity checks for the API-served Workspace assets. All 43 Website/Control Center regression scripts passed locally. GitHub Quality run #505 passed Windows Release/regression and PostgreSQL community authorization integration.
+- Published static Website root `/srv/astatradon/releases/site-20261214-workspace-safe-preferences-r1/root`. All 17 public routes and ready health endpoints pass; live HTML, `workspace.js`, and `preferences.js` match tested SHA-256 hashes. The root-only backup manifest and rollback target are verified; Nginx/API/PostgreSQL are active and API restart count is 0.
+- This static Workspace improvement is complete. It does not complete or release 0.5.0; hardware TPM, independent MFA key recovery, accessibility, and final owner acceptance gates remain open.
+
+## Fresh Desktop Gateway accessibility check · 2026-12-14
+
+- Published the current Desktop source to the isolated, ignored QA output `artifacts/ui-qa-0.5.0-b56f167-20261214` on drive A: and launched it across the available two-display setup. The app opened directly to the ASTAT Gateway login screen with automatic device trust off. No credentials were entered, no login was submitted, and the window was closed after inspection.
+- Screenshot evidence confirmed keyboard Tab focus moved successively from email to password, Show password, and Sign in. The UI Automation snapshot continued to report the email field as focused at each step, contradicting the visible focus ring. This is a reproducible accessibility-reporting defect or automation-provider mismatch and needs source-level diagnosis; audible Narrator behavior remains unverified.
+- The owner-provided test account signed in successfully against `https://astatradon.online` from this freshly published Desktop build; the main workspace and connected-session status loaded. The server reported the account role as Administrator. Signed out successfully and returned to Gateway; no profile, role, content, or preference changes were made.
+- The local hardware query still reports `TpmPresent=False` and `TpmReady=False`. TPM validation requires another device; production MFA key recovery and final owner acceptance also remain open.
+
+## Fresh guest authorization gate and live release preflight · 2026-12-14
+
+- On the current isolated Desktop QA build, the signed-out Gateway showed empty email/password fields, then Guest mode opened the Russian Arsenal with authenticated account controls disabled. Opening Profile displayed “Нужен аккаунт ASTAT” and an explicit Gateway button. No credentials were entered and no account or server state was changed.
+- Improved `scripts/Test-PublicSiteRelease.ps1` to aggregate all failures instead of stopping at the first missing route. PowerShell parsing and the legal-route regression passed. The live read-only run confirmed main pages/API health and release catalog parity, and exposed both currently missing legal routes: `/terms/` and `/privacy/` return 404. The public package remains the matched Beta 0.5.0 archive (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- Commit `66b0016764d1ccd12a068af005f7197c7b79c2b9` was pushed to the development branch. GitHub Quality run #533 passed the Windows Release build, ServerChecks, Desktop Smoke, legal-route gate regression, Website/Control Center regressions, and isolated PostgreSQL authorization integration.
+- Do not publish a Website/API/Desktop release from this worktree until owner-approved Terms/Privacy copy is supplied and the shared approval gate passes. Remaining global gates include broader cross-component audit, hardware TPM validation on capable hardware, independent production MFA-key recovery, actual Narrator speech confirmation, and final owner acceptance.
+
+## Dedicated Desktop leaderboard navigation · 2026-12-14
+
+- Closed a direct navigation gap in the attached specification: user rankings now have their own Russian, authenticated Desktop navigation page rather than being nested under Achievements. The rank page keeps the existing server-backed period/direction filters, personal progression, and XP history; Achievements now focuses on awards and progress.
+- Desktop Smoke passed, including new checks for the navigation label, route, and sign-in gate. `dotnet build src/AstatRadon.Desktop/AstatRadon.Desktop.csproj -c Release --no-restore` passed with 0 warnings and 0 errors. `git diff --check` passed.
+- This is Desktop-only; Website and API production state were not touched. Remaining 0.5.0 blockers persist: owner-approved legal copy, TPM device validation, independent MFA encryption-key recovery, audible Narrator verification, full remaining cross-component/visual audit, and final owner acceptance.
+
+## Gateway focus reporting follow-up · 2026-12-14
+
+- Reproduced the previously reported focus mismatch on the isolated Desktop QA build: after clicking the email field and pressing Tab, the visible keyboard focus ring moves to Password, while the Windows UI Automation snapshot still identifies Email as the focused control. No credentials were entered and no sign-in was submitted.
+- The evidence confirms a mismatch between visual focus and the automation provider's reported focus, but does not yet distinguish an app accessibility-peer defect from a Windows/automation bridge defect. No speculative focus workaround was added; implementation diagnosis and independent Narrator verification remain open.
+- The same QA session confirmed the signed-out Profile gate and that the isolated QA build is on the application screen. No Website/API production state or user data changed.
+
+## Dedicated Desktop account security navigation · 2026-12-14
+
+- Added a separate Russian “Безопасность” destination to the Account navigation and account menu. It is gated through the existing account check and combines server-backed login history, trusted-device registration/revocation, active-session revocation, and the saved security-notification preference.
+- Updated security actions to refresh the page they were launched from, so actions from the new Security destination do not unexpectedly return to general Settings. The existing Settings categories remain available.
+- Desktop Smoke passed with new assertions for the dedicated localized/authenticated route, account-menu link, grouped security content, and navigation contract. The Release build completed with 0 warnings and 0 errors. `git diff --check` passed.
+- This change affects Desktop only. No Website/API production state, account data, database, or running service was touched.
+
+## Gateway keyboard focus recheck · 2026-12-14
+
+- Rechecked the current isolated Desktop QA build with blank credentials. Pressing Tab moves the visible outline from Email to Password and then to “Показать пароль”; the UI Automation snapshot continues to report Email as focused after both transitions. No account data was entered or submitted.
+- Recorded the focus-report mismatch in `docs/PLATFORM_OVERHAUL_0.5.0.md`. The evidence is from the Windows UI Automation snapshot and does not prove what Narrator speaks. Narrator output remains unverified; no speculative focus workaround was made.
+
+## CTF hint quality follow-up · 2026-12-14
+
+- Live `/academy/ctf.json` confirmed the hard authentication-pattern challenge's visible hint disclosed `password-spray`, its expected answer. Reworded it to direct learners to compare unique account and fingerprint counts without naming the classification; kept the canonical Website catalog and legacy mirror identical.
+- Strengthened `test-ctf-five-tiers.cjs` to require evidence-focused wording and forbid the answer in the hint. The full Release solution build passed with 0 warnings/errors, ServerChecks and Desktop Smoke passed, and all 54 Website/Control Center scripts passed. The source change was initially local; its subsequent static-only production publication is recorded below. API and database state were not changed.
+
+## Current Desktop QA build mismatch · 2026-12-14
+
+- The running `artifacts/monitor-qa-20261214` window's sidebar omits the current-source `Рейтинг пользователей` and `Безопасность` destinations. Current-source Desktop Smoke checks both routes, but the live screenshot is from a stale QA artifact and cannot serve as visual acceptance of the latest branch. Rebuild and visually recheck a fresh isolated QA package before closing Desktop acceptance.
+- The stale session remained in guest mode; no lesson answers or account data were submitted.
+
+## Fresh Desktop QA package · 2026-12-14
+
+- Built and launched the isolated `ctf-hint-qa-20261214` package. Visual and UI Automation review confirmed the current sidebar includes the dedicated “Рейтинг пользователей” and “Безопасность” pages, and the Academy challenge hint now asks learners to compare unique account and fingerprint counts without disclosing the classification.
+- Signed in with the user-provided QA account to verify the production Gateway flow; authentication succeeded. The app displayed “Admins” / Administrator, matching the privileged QA identity recorded in the earlier multi-display verification. I treated it as a privileged test account, did not open administration pages or submit challenge answers, and signed out. Member-level acceptance requires a separate least-privilege fixture.
+- The package reports Desktop version 0.5.0 and Beta 0.5.0 in the catalog. GitHub Quality run #540 for `c6d34cf` completed successfully. This was isolated UI QA only; no production Website/API assets, account settings, or data were changed. Paired 0.5.0 release gates remain open.
+
+## Static Website CTF hint correction · 2026-12-14
+
+- Published the corrected `/academy/ctf.json` as a static-only site root after CI #540 passed. The immutable new root differs from its predecessor only at that file. Root-only backup `/srv/astatradon/backups/site-ctf-hint-20261214r1` and its SHA-256 manifest verify; rollback points to `/srv/astatradon/releases/site-20261214-workspace-safe-preferences-r1/root`.
+- The live catalog returns HTTP 200 and exactly matches source SHA-256 `ABEEE92F3746114B296CD96EFECA54D901A39BEB90E64FC56CB63EE8837EF19B`; the answer is no longer present in the hint. All 17 public route checks, API health, service health, release-catalog parity, and `nginx -t` passed. API restart count remained 0; API, PostgreSQL, account data, Nginx configuration, release catalog, and Desktop package were unchanged.
+- `/terms/` and `/privacy/` still return 404, so the complete paired 0.5.0 release remains gated. The static CTF correction does not close that gate.
+## Verification continuation · 2026-12-14
+
+- Fresh local verification passed: all 46 Website regression scripts; the complete Desktop Smoke suite (including multi-monitor work-area placement, privacy-preserving local tooling, accessibility wiring, and recovery protections); and ServerChecks in database-degraded mode. A first ServerChecks process ended abnormally after its startup/probe phase; an immediate clean rerun exited 0 and completed the authentication failure-path checks. Treat only the successful rerun as passing evidence.
+- `git diff --check` passed. No source, production Website/API, database, account, or release-catalog changes were made in this verification pass.
+- Full 0.5.0 acceptance remains open: TPM runtime validation, independent MFA key recovery, spoken Narrator confirmation, approval of legal document text/routes, end-to-end owner acceptance, and paired release publication gates. The automated test suite does not satisfy those external acceptance items.
+
+## Public release gate recheck · 2026-12-14
+
+- Fresh read-only public preflight returned HTTP 200 for 17 of 19 required routes, including both `ready` health endpoints; the public API release catalog still matches the Website download manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`).
+- `/terms/` and `/privacy/` both returned HTTP 404. The preflight therefore correctly failed with exactly these two issues. Local legal drafts are explicitly unapproved; do not publish them as accepted policy without owner/legal approval. The production Website, API, database, accounts, and release catalog were not changed.
+
+## Desktop authentication failure-path hardening · 2026-12-14
+
+- Both standard sign-in and restricted-account retry now defer session persistence until profile loading succeeds. If the profile request or local profile setup fails after authentication, the Desktop clears the in-memory session, cached authenticated UI state, and protected session vault before reporting failure.
+- The Desktop Smoke suite passed after adding a regression assertion for this path. This is a local Desktop change only; no production Website/API, account, or release catalog was changed.
+
+## Gateway registration consent layout · 2026-12-14
+
+- Gave the Terms and Privacy checkboxes explicit accessible names, spacing, and Tab order; moved the document links and submit button below both consents. Shortened the visible link captions so they fit on one line while retaining the full document description for accessibility.
+- The first QA package used an older Startup launcher because the portable package script was given a previously built launcher folder. Built the current launcher with `scripts/Build-Startup.ps1 -VersionName registration-layout-final-20261214 -Inspect` and passed it explicitly into the fresh portable build.
+- Visual QA of the new package shows both separate consent boxes, one-line document links, and the submit button below them. The connected-platform status was visible. The form remained blank; neither consent was checked and no account was created. Keyboard traversal was not confirmed in this pass because Windows accessibility/input capture became unavailable.
+- `Build-Startup.ps1 -Inspect`, Desktop Smoke, and `git diff --check` passed. The isolated package is `artifacts/AstatRadon-0.5.0-registration-layout-final-20261214-win-x64.zip` (SHA-256 `351AB88EB7C9FE4208C87C39D5111A4C2DBB312CC8B89C4542544A802BE07CE8`). This is local QA output, not a signed/public release. No production service, account, Website, API, database, or release catalog was changed.
+- Commit `f59656752bbf70896578c7222555787ea64dc45e` was pushed to GitHub. Quality run #579 (`49293470422`) passed the Windows Release/regression job and PostgreSQL community authorization integration.
+
+## Desktop file signature localization · 2026-12-14
+
+- The bounded local file signature inspector returned English display names for PNG, JPEG, GIF, PDF, ZIP, Windows PE, ELF, and RAR files. Replaced these with Russian names while retaining the standard format abbreviations and existing byte-signature detection behavior.
+- Added a Desktop Smoke regression check that covers every supported display label and forbids the known English strings. Release Smoke passed (167 checks, exit code 0); `git diff --check` passed. This is Desktop-only; Website and production data were unaffected.
+## Desktop QA artifact freshness · 2026-12-14
+
+- GitHub Actions Quality run `49295919145` passed both Windows release/regression and PostgreSQL community authorization jobs for commit `a2d71623f8bb8291dfc8d231eb255cee530f9e53`.
+- A guest-mode visual spot check was made against the already-open `artifacts/monitor-qa-20261214` executable (SHA-256 `B1F1E38D45589CE3C6DA846B658C1A2381AD116E84B89C631630AF6D19EC13B8`, file timestamp 2026-12-14 07:54 UTC). It showed the Settings sign-in gate, but that binary predates the current source checkout and is not valid evidence against the current guest Settings implementation. Current source Smoke guard and CI pass verify that local Settings remain available to guests; fresh packaged visual confirmation is still pending. No login, network tool, preference change, or account data mutation occurred.
+- This Desktop-only verification note does not change Website assets. The paired production release remains gated; no main-site deployment was made.
+
+## GitHub CI · Control Center compression parity · 2026-12-14
+
+- GitHub Actions Quality run `49300995056` passed for commit `ed3c31177ea4033dc0a1fbafffa8e6065133307d`: Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, legal release guard, Website/Control Center regressions, and PostgreSQL community authorization integration all succeeded.
+- This confirms the compressed Control Center asset parity fix and regression coverage. It does not close external 0.5.0 acceptance gates; no production site, API, database, release catalog, or user data was changed.
+
+## Secondary-display narrow-window acceptance · 2026-12-14
+
+- Used Windows Snap on the isolated current-source guest Settings QA window (window ID `6948318`) on the secondary QA display to inspect the approximately half-width layout. At this width the context pane is removed, navigation remains scrollable, and Overview cards plus Arsenal category/tool cards wrap without horizontal scrolling or clipped content. Both pages navigated successfully in guest mode.
+- Restored the window to maximized and returned it to Settings. The local “remember window size” preference is enabled again. No tool was run, no credentials or user data were entered, and no server/API request or setting change was made beyond temporarily toggling and restoring the test preference.
+- This confirms narrow-width visual behavior for Overview and Arsenal only. Other pages, DPI scales, and accessibility announcements remain outside this check; release acceptance remains open.
+
+## Gateway screen and route-authorization recheck · 2026-12-14
+
+- On the available QA display, the isolated Gateway registration screen rendered correctly. Switched to the sign-in view and moved keyboard focus from Email toward Password; the app displayed its Caps Lock warning. The UI Automation snapshot returned no focused element/tree for this window, so this does not verify Narrator speech or resolve the previously observed accessibility-provider mismatch. No credentials were entered and no form was submitted.
+- `scripts/Test-CommunityRouteInventory.ps1` passed: all 81 Community and 67 Program.cs method/path routes map one-to-one to explicit authorization probes. This is source-level classification coverage; the latest PostgreSQL integration evidence remains the GitHub Quality runs already recorded above.
+- The Gateway window was left on the blank sign-in screen. No Website/API production assets, server state, account data, or local user data changed.
+
+## VPS and public preflight recheck · 2026-12-14
+
+- Fresh fingerprint-pinned SSH found the approved five staging-copy paths already absent, active API/Nginx/PostgreSQL services, 1,205,892 kB available memory (~1.15 GiB), no swap, and 41,499,045,888 bytes free on `/`. Active API and Website symlinks point at the 2026-12-14 releases. No cleanup or production mutation was needed.
+- Read-only public preflight passed 17/19 routes; both health endpoints are ready, and the API/Website Beta 0.5.0 catalog agrees at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- `/terms/` and `/privacy/` remain HTTP 404. Their local versions are unapproved drafts, so legal publication remains blocked. No credentials or key material were recorded, and no production state changed.
+
+## CI verification · 2026-12-14
+
+- GitHub Actions Quality run #590 (`49304638905`) passed for commit `84c37b4d73b3bd52ad7b5afce444afe19c20a2c5`: PostgreSQL community authorization integration, Windows Release build, NuGet advisory scan, ServerChecks, Desktop Smoke, legal release guard, and Website/Control Center regressions.
+- The run verifies the documented source checkpoint; it does not close the unapproved legal-page, TPM hardware, independent MFA-key recovery, Narrator speech, or final owner-acceptance gates.
+## Shared strict TLS certificate policy · 2026-12-14
+
+- Centralized the two custom certificate-validation callbacks in `TlsCertificatePolicy`; both still accept only `SslPolicyErrors.None`. Added direct Smoke checks covering no error, name mismatch, chain error, missing certificate, and combined errors.
+- `dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release` completed successfully, including the new policy check and existing Desktop regression suite. The preceding GitHub Quality run #592 passed Windows Release/regressions and PostgreSQL community authorization integration; CI for this exact follow-up is pending.
+- Desktop/Infrastructure source only; Website assets and production services/data were not changed. Legal routes, TPM runtime, independent MFA key recovery, spoken Narrator output, broader acceptance, and paired release gates remain open.
+
+## Authorized TLS probe DNS pinning · 2026-12-14
+
+- The authorized TLS probe now resolves the scope hostname once and connects only to an address from that resolution, while preserving the original hostname for SNI and certificate-name validation. It tries the returned addresses without doing a second DNS lookup.
+- Added an executable loopback test that injects a deterministic resolver and confirms one resolution and a connection to its exact returned address. The full Desktop Smoke run passed, including this regression.
+- GitHub Quality run #594 (`49311201555`) passed Windows Release, server security, Desktop Smoke, legal gate, Website/Control Center regressions, and PostgreSQL community authorization integration for commit `546a3558553370b5b0dbfec9179efd20af46cf63`. Website assets and production services/data were not changed; broad 0.5.0 acceptance remains open.
+## Workspace Evidence Vault buffer cleanup · 2026-12-14
+
+- The Website Evidence Vault's PBKDF2 input bytes, decrypted/encrypted plaintext buffers, temporary metadata, and the password field are now cleared after use, including failed decrypts and size mismatches. The dialog prevents accidental closure while an operation is running. Added tests for buffer wiping, input-size integrity, UI cleanup, and exact API-served asset parity.
+- API Release build passed with zero warnings/errors; all 46 Website regressions passed locally. Website/API mirrors are synchronized. GitHub CI and live static-site publication with a verified backup and rollback target are pending. The change does not alter account data, API behavior, or release metadata.
+
+## Desktop settings localization and QA release candidate · 2026-12-14
+
+- Localized the URLhaus and ThreatFox API key field names in Russian and added Smoke coverage. Smoke passed; the isolated Desktop Release build completed with zero warnings and errors.
+- Created the QA-only portable archive `artifacts/AstatRadon-0.5.0-settings-localization-qa-20261214-win-x64.zip` (149,586,610 bytes; SHA-256 `A5CC1F8E4BE3C2D400BFC599FF9F012871695DBADF97F58685F3AA017F1BAF1C`).
+- GitHub Quality run #601 (`49319666662`) passed the Windows Release/regression and PostgreSQL community authorization integration jobs.
+- The Website release-candidate builder refused to create a public candidate because Terms and Privacy pages are not approved. Production Website/API remain unchanged, and the QA archive is not the published download. Legal approval, release acceptance, hardware-specific TPM, independent MFA key recovery, and Narrator speech remain open.
+
+## Portable package guard checks · 2026-12-14
+
+- The startup-manifest test passed: an optional Server directory may be omitted, while a missing required Desktop directory fails clearly.
+- The third-party-notice test passed: NuGet license expressions/files, notices, project URLs, and copyright are carried into packages, while missing declared license files are rejected.
+- No production change was made; public Website candidate creation remains gated on owner-approved legal copy.
+
+## Public preflight after QA archive build · 2026-12-14
+
+- Read-only release preflight passed all 17 non-legal routes; both health endpoints are ready. Website and API release metadata match at 149,011,451 bytes, SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- The only failing routes are `/terms/` and `/privacy/` (404), because local legal copy remains unapproved. Production was not changed; the new Desktop archive is QA-only.
+
+## Fresh multi-surface validation · 2026-12-14
+
+- The complete ServerChecks suite passed, including fail-closed database-degraded behavior and strict trusted-device IP normalization. Desktop Smoke passed, including accessibility, multi-monitor work-area, security, and local-data regression checks. All 46 Website/Control Center regression scripts passed.
+- The full Release solution build passed with 0 warnings and 0 errors using an isolated output directory. The standard output directory was locked by an already-running QA Desktop process; the isolated build avoided closing or disturbing any QA window.
+- A read-only UI Automation probe against an older Gateway process reported accessibility state unavailable. This does not resolve Narrator speech or establish current-source visual acceptance. No credentials were entered and no account, server, or production Website data changed.
+- Built a fresh QA-only portable 0.5.0 Windows x64 archive at `artifacts/AstatRadon-0.5.0-validation-20261214r1-win-x64.zip` (149,586,829 bytes; SHA-256 `39F9255C29E6BB52F3AC2BC0F745DD7314EEE1431261C3C5BD3B4439BA871805`). Startup manifest and third-party notice checks passed; the package has no PDB files and includes the required startup manifest and licenses. It is not the public download.
+- GitHub Quality run #610 passed Release build, server security, Desktop Smoke, legal release guard, Website/Control Center regressions, and PostgreSQL community authorization integration. Live read-only preflight confirmed 17 nonlegal routes and health endpoints ready, with Website/API release metadata in sync. `/terms/` and `/privacy/` still return 404 because their local drafts are unapproved.
+- Public release gates remain open for owner-approved Terms/Privacy copy, TPM hardware validation, independent MFA key recovery, Narrator speech, broader acceptance, and final owner approval. No production Website/API state changed.
+
+## Workspace tool progress and cancellation · 2026-12-14
+
+- Added an explicit Cancel control and accessible progress indicator to long-running Workspace tools. Closing a tool dialog also cancels its active operation.
+- File inspection and EXIF reads now use cancellable FileReader operations and report per-file progress. Shared intelligence API calls receive a per-run cancellation signal and retain their 16-second timeout. Regex Worker computations now terminate when cancelled.
+- Kept the Website and API-served Workspace sources byte-for-byte synchronized. Updated regression expectations for the cancellable flow.
+- JavaScript syntax check, all 46 Website and 9 Control Center regression scripts, and Website/API source parity checks passed. Added a focused Worker-cancellation lifecycle regression. Production Website/API remain unchanged; this is a feature-branch development update.
+- GitHub Quality run #623 (`49348532911`) passed Release build, server security, Desktop Smoke, public release guard, Website/Control Center regressions, and PostgreSQL community authorization integration for commit `147070d9aa116e2659347e38f9beab1b83da0f22`.
+- GitHub Quality run #624 (`49349494335`) passed the same full CI matrix for the progress-log update. A fresh, read-only visual/UI Automation check of the current-source 0.5.0 Desktop confirmed the Russian navigation and Settings controls render and expose accessibility names in guest mode; no settings or account data changed.
+
+## CI and QA display recheck · 2026-12-14
+
+- GitHub Quality run #633 (`49359389605`) passed for current HEAD `0445808954de0b0d241afcc833ee669dd456a4a8`. Both Windows Release/regression and PostgreSQL community authorization integration jobs succeeded, including the public legal release guard and comprehensive API suite.
+- A read-only screenshot of the current-source 0.5.0 Desktop showed the guest Settings page on the separate QA display at 1904×1032. The 32-inch YouTube display was not selected or manipulated. No UI input, account action, setting change, or data mutation occurred.
+- This confirms the latest committed CI and one visual state only; it does not close the remaining full feature/role audit, spoken Narrator, DPI/resize, TPM, legal approval, MFA-key recovery, or release acceptance gates.
+
+## Fresh Desktop QA package and guest visual check · 2026-12-14
+
+- Built a portable Desktop package from the latest source into isolated output directories: `artifacts/AstatRadon-0.5.0-display-qa-20261214-win-x64.zip`, 149,587,014 bytes, SHA-256 `79F9F256E5D8C5DC49226BAFF1D77234881751D8A36BE5813DF8DF49910B249D`. Startup manifest and third-party notice guards passed; the package excludes PDB files.
+- The complete Desktop Smoke suite passed, including dashboard achievement display mapping, Gateway, guest authorization, session cleanup, DPI/work-area clamping, and accessibility declarations. The current-source package opened to Gateway, confirmed the HTTPS platform connection, and displayed the Russian Arsenal catalog in guest mode on the QA display.
+- An earlier Overview screenshot showed English achievement titles, but its source executable predates the achievement localization commit. That observation is not evidence of a current-source defect. Dashboard runtime rendering remains unverified because the available test account resolves to an Administrator role; no administration page or operation was accessed, and the session was signed out.
+- This is a local QA package only. The public Website/API release remains gated; no production Website/API, account, database, or release catalog was changed.
+
+## Support category localization · 2026-12-14
+
+- Localized the six canonical support ticket categories in Desktop ticket cards while preserving the English API keys; added reverse mapping for localized values.
+- Extended Desktop Smoke assertions for the mapping and UI wiring. The full Desktop Smoke suite passed, and `git diff --check` reported no whitespace errors.
+- This Desktop-only change does not alter Website/API behavior or production data. The separate Website/API release gates remain open.
+
+## System Status history localization · 2026-12-14
+
+- The System Status history cards previously displayed raw English component names and status values even though the current status cards already used the shared Russian mapping. History now uses the same component/status display map and preserves unknown future values.
+- The full Desktop Smoke suite passed with source-wiring assertions for both mappings. No Website/API or production data changed.
+
+## Roadmap Control Center localization · 2026-12-14
+
+- Localized Roadmap category, status, and priority labels in the Owner Control Center form and list with the shared Website Russian dictionary. Canonical values remain explicit option values and are still sent unchanged to the API.
+- Updated and synchronized the API-served HTML/JavaScript copies and regenerated Website/API gzip and Brotli variants. All 46 Website regression scripts, the dedicated capability-gating test, JavaScript syntax check, compression/source parity checks, and `git diff --check` passed.
+- Production SSH preflight confirmed the expected active immutable site root, available storage, active Nginx/API/PostgreSQL services, and API health `ready`. Published the tested static-only change with a verified root-only backup and rollback target. Live hashes match the candidate; the public preflight passes every nonlegal route and release-manifest parity, with only the known unapproved `/terms/` and `/privacy/` routes still returning 404. Deployment details are in `docs/SITE_DEPLOYMENT.md`.
+- GitHub Quality run #638 (`49364509237`) passed for the published source commit. The broad 0.5.0 audit and its legal, hardware, MFA recovery, accessibility, and final acceptance gates remain open.
+- Academy local progress now validates stored data and refuses to overwrite corrupted, oversized, or inaccessible browser storage. The new focused regression and JavaScript syntax checks pass; the full Website/Control Center set passed all 56 scripts. Production static Website deployment completed at site-20261214-academy-progress-preserve-20261214r1; GitHub Quality run #647 passed. The full formal release remains gated on /terms/ and /privacy/ (HTTP 404).
+
+## Desktop minimum resize width · 2026-12-14
+
+- The live shell allowed manual resizing below the width that its three-column header could support. `ShellLayoutPolicy` now defines a 760-DIP minimum; the Desktop applies it through the active `OverlappedPresenter`, converting to physical pixels from the current XAML rasterization scale and refreshing after monitor/scale changes. Saved dimensions below the minimum are rejected, and the resize-save handler no longer records undersized values.
+- Added DPI-scale and invalid-scale policy assertions plus source-wiring checks to Desktop Smoke. The full Smoke suite passed. The Release Desktop build passed with zero warnings and errors in an isolated output directory because a separate existing QA instance held the normal build output open.
+- On the current-source QA copy, Windows stopped resizing at approximately 956 physical pixels on the scaled display (about 760 DIP). The guest Arsenal header and controls remained in bounds; vertical navigation scrolled, and context remained hidden at that width. The test copy was returned to full size and closed. No account or production data changed.
+- This closes only the minimum-width resize case. Broader DPI, monitor migration, keyboard, Narrator, feature/role, and full 0.5.0 release acceptance remain open. No Website/API files or production services were changed.
+
+## Guest access boundary visual check · 2026-12-15
+
+- On the isolated current-source Desktop QA package, the unauthenticated Nexus route displayed “Нужен аккаунт ASTAT” and offered to open Gateway. The local Investigations page remained available and disclosed that cases stay on-device, new Evidence Vault copies are DPAPI-protected and scoped to the current Windows profile, and those files need separate backup from SQLite.
+- Checked on the secondary QA display at 1906×1033. No case, note, or evidence was created; no credentials were entered; no account or production data was changed. Navigation changed only within the local QA app.
+- This confirms two guest-mode route boundaries and the local-data disclosure. It does not replace authenticated Community flows, broad feature/role/viewport acceptance, or the remaining TPM, MFA-key recovery, Narrator, legal, and release gates.
+
+## Production preflight and CI confirmation · 2026-12-15
+
+- Fingerprint-pinned, read-only SSH found the five specifically approved legacy staging paths absent under `/srv/astatradon/staging`, so no deletion was performed. Active targets resolve to `/srv/astatradon/releases/site-20261214-intelligence-graph-zoom-r1/root` and `/opt/astatradon/releases/api-20261214-direct-messages-r1`. API, Nginx, and PostgreSQL are active; API restart count is 0. Root has 39,933,936 KiB available; `MemAvailable` is 1,178,504 KiB and swap is absent.
+- Public `/health` and `/api/health` returned `ready`. `/download/release.json` and `/api/releases` both advertise Beta 0.5.0 at 149,011,451 bytes with SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`. `/terms/` and `/privacy/` both still return 404, so approved legal copy remains a release gate. No production service, file, database, or release metadata was changed.
+- GitHub Quality run #694 (`49422796239`) passed on commit `b739656ae136fd21e671a95a0b86e74bfc2cc61b`: Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, legal-gate enforcement, Website/Control Center regressions, API route inventory, comprehensive Community API integration, and PostgreSQL direct-message/closed-channel authorization. Automated checks passing does not approve the paired production release.
+
+## Arsenal completion status follow-up · 2026-12-15
+
+- Corrected the Arsenal completion status for common network tools and changed the unclassified-operation fallback from the inaccurate “local analysis” claim to a neutral completion message.
+- The full local `AstatRadon.Smoke` suite passed after the source and regression assertion changes. Current-source guest-mode UI verification on the secondary QA display confirmed DNS resolution for `example.com` and the visible “Готово · системный DNS” status.
+- The public Website/API package was not changed because this Desktop-only update is not a matched release, and the legal-route release gate remains open. The source and verified candidate are in the draft PR; CI for the latest source is pending. Keep production unchanged until release gates close.
+- Built and checked `artifacts/AstatRadon-0.5.0-arsenal-status-20261215-win-x64.zip` from this source: 149,589,343 bytes, SHA-256 `1F11753325B1E47317CC7C777B93712E58C1C5D598770CA4F7200166ED2ABC11`; 818 file entries verified against the package folder, no mismatches, and no PDBs. Candidate remains unpublished pending the matched-site/legal gates.
+
+
+## HTTPS/TLS QA and CI · 2026-12-15
+
+- Current-source packaged Desktop HTTPS/TLS check against astatradon.online returned HTTP 200, trusted Let's Encrypt certificate through 2027-02-26, one DNS address, and all six checked security headers; response body was not read. Completed in the current-source QA app on the secondary display.
+- GitHub Quality run #712 (49430438245) passed Windows release build/regression and PostgreSQL community authorization integration on 2e95b703a7add2ed4b8a350491fe3238142fd8ed.
+- This does not close the open legal, hardware, broad role/viewport, and final release-acceptance gates; production files/services were not changed.
+
+## Repeated passive performance sample · 2026-12-15
+
+- Measured the current-source 0.5.0 Arsenal QA process at seven five-second intervals (30 seconds total) without interacting with the app. Working set stayed at 156.3 MiB; private memory ranged from 88.1 to 88.2 MiB; cumulative CPU changed by 0 seconds.
+- Recorded as a separate sample from the earlier process/build; no direct before/after regression claim is made. Startup latency, active tool workloads, long lists, repeated sessions, and network profiles remain open. No account or stored data was changed.
+
+## Desktop dialog theme consistency · 2026-12-15
+
+- Set every Desktop `ContentDialog` to the platform's dark theme and applied the same theme to transient text-entry controls in prompts and device-trust flows. This fixes the light native dialog/input appearance inside the dark application.
+- Added a Smoke guard requiring every `ContentDialog` initializer to specify `ElementTheme.Dark`, including a focused assertion for the generic prompt input.
+- Release Desktop build succeeded with 0 warnings and 0 errors; the full local Desktop Smoke suite passed. GitHub Quality run #728 (`49436042981`) passed both Windows release/regression and PostgreSQL community authorization jobs for source checkpoint `c07e954f335f54ed8e9ba5ee6e8f204a7f39de52`.
+- No account data, Website/API assets, or production services were changed. Full visual modal retest and broader DPI/accessibility/release acceptance remain open; the paired public release stays gated.
+
+## Desktop popup input visual regression · 2026-12-15
+
+- A focused check found that setting each input's dark theme still left the focused text box in a ContentDialog white. Added application-level WinUI input-state resources for popup trees and explicit dark surface, readable text, and border brushes to every Desktop text input and selector.
+- Rebuilt the isolated QA package with 0 warnings and 0 errors. The full local Desktop Smoke suite passed, including guards for all 63 text inputs/selectors and the focused popup resource keys.
+- Visual check on the secondary display at 1906×1033 confirmed the Investigations “Новый кейс” dialog has a dark input, readable text, and orange focus border. The dialog was canceled; no case or other data was written.
+- Updated the acceptance matrix to record this limited evidence. Narrator, broader DPI/resize, role coverage, and the remaining cross-platform/release gates remain open. No account data, Website/API assets, GitHub production release, or production service was changed.
+
+## Desktop input and selector names · 2026-12-15
+
+- Added purpose-specific Russian UI Automation names to previously unnamed dynamic selectors and fields in Arsenal, WSL, news, role administration, moderation, ranking, support, and generic edit prompts. The shared investigation editor now uses its visible field label as its automation name.
+- Extended Desktop Smoke to guard all 14 new names and every variable input/selector for a placeholder, header, or nearby UI Automation name; the check covers all 75 initializers. The isolated Release build completed with 0 warnings and 0 errors; the full local Desktop Smoke suite passed.
+- Read the live Windows UI Automation tree on the isolated guest QA app: the Gateway email/password fields, Arsenal category selector, and catalog search expose their user-facing names. A source scan also confirmed all 75 variable input/selector initializers have a placeholder, header, or explicit automation name.
+- All 47 local Website regression scripts passed with exit code 0. GitHub Quality run #738 (`49441593869`) passed its Windows Release/regression and PostgreSQL community authorization jobs for checkpoint `b08dc5413ebc3aed174ffc61b7b89e2d8f690d7b`.
+- This is source-level and UI Automation evidence; actual spoken Narrator output still needs manual acceptance. Website/API assets and production were not changed.
+
+## Desktop compact-width visual check · 2026-12-15
+
+- On the secondary display, snapped the current-source guest QA app to a 960×1040 px window and inspected Arsenal. Navigation remained reachable by scrolling; the category cards, display filter, catalog search, and tool cards showed no horizontal clipping. Restored the window to its original maximized size afterward.
+- The view was read-only: no sign-in, external tool launch, preference change, or data write. This is one compact-width spot check, not exhaustive DPI, resize, or role acceptance.
+- GitHub Quality run #740 (`49442308928`) passed Windows Release/regression and PostgreSQL community authorization jobs for source checkpoint `ca8d98b4a7d314ef39655ad6084ef3f704d2ba68`.
+
+## Profile visibility change · CI and release status · 2026-12-15
+
+- The public display-name visibility control is implemented across Desktop, API, and Website Workspace. PostgreSQL integration verifies visibility for guests, other users, and the owner, and confirms older clients retain their prior public default without changing unrelated profile visibility.
+- GitHub Quality run #772 (`49456464244`) passed Windows Release/regression and PostgreSQL integration on source checkpoint `f4811d79452e344780c740246374c2aa70b6402d`. Documentation checkpoint `1bd27dcf1d88d415daac871ef7a62a2afc8c05b3` then passed full GitHub Quality run #774 (`49456888492`), including Windows Release build, ServerChecks, Desktop Smoke, legal gate, Website regressions, and PostgreSQL integration.
+- The source and acceptance evidence are pushed to PR #59. No production deploy or release was performed; approved legal pages and remaining manual acceptance are still open.
+
+## Profile privacy candidate spot check · 2026-12-15
+
+- Built isolated Windows x64 candidate from source checkpoint `f4811d79452e344780c740246374c2aa70b6402d`; archive `artifacts/AstatRadon-0.5.0-profile-privacy-20261215-qa.zip` is 149,592,281 bytes with SHA-256 `07EDE3E3291EF02A786B6143AD56664EEC553765E86DA7E329BB9E0278B98163`.
+- Opened the candidate in guest mode on the secondary 1920×1080 display and confirmed the Gateway-to-guest transition, explicit guest-only session state, and Arsenal layout at 1280×720. No credentials were entered, no network tool was run, and no account or server data was changed.
+- GitHub Quality run #776 (`49457433726`) passed for documentation checkpoint `cdb252eb7b5578fc37047561287b8dacd82a15e6`. This reran Windows Release, security, Desktop Smoke, legal-gate, Website/Control Center regression, and PostgreSQL community authorization jobs.
+- This candidate spot check does not exercise the authenticated profile editor or all pages/roles/DPI settings. Production publishing remains gated by approved Terms/Privacy pages and final acceptance; TPM runtime, independent MFA key recovery, and spoken Narrator confirmation remain open.
+
+## Profile editor focused-input theme correction · 2026-12-15
+
+- Fixed the focused display-name input in the authenticated profile editor: the popup-scoped text-control resources now preserve the dark surface, readable foreground and placeholder, and orange focus border.
+- Built a fresh isolated Windows x64 candidate from the current worktree: `artifacts/AstatRadon-0.5.0-profile-dark-input-qa-20261215.zip` (149,592,343 bytes; SHA-256 `CA76273CB918CAE19EC334729DB6E0E3B32EFAC160BF4B02E76CD5371FB77227`). Desktop Smoke passed after adding a source guard for popup-scoped focused-state resources.
+- On the 24-inch secondary display, signed into the designated test account, opened the profile editor, and visually confirmed the focused display-name field remains dark with a clear orange outline. Cancelled without saving and signed out; no profile data was changed.
+- GitHub Quality run #780 (`49460162725`) passed the Windows Release build, NuGet advisory check, ServerChecks, Desktop Smoke, legal-gate verifier, Website/Control Center regressions, and PostgreSQL community authorization integration for commit `641faf9ea723d20ae68c2ed67a8ca8cbf2c41f22`.
+- Follow-up documentation checkpoint `b79886bb93095148fc013228a280097e9d64f11a` passed GitHub Quality run #782 (`49460629701`) with the same Windows and PostgreSQL jobs green.
+- This does not close full profile-role/accessibility acceptance or the other 0.5.0 gates. Website/API assets and production data were not changed; approved legal copy and final owner release approval are still required before publication.
+
+## Guest Overview and Forum viewport spot check · 2026-12-15
+
+- Rechecked the isolated guest Desktop candidate in a 1280×720 window. Entered guest mode without credentials, confirmed the Overview welcome state, quick actions, and two-column dashboard widgets, then opened Forum and confirmed its explicit Gateway sign-in prompt. The side navigation scrolled independently from page content.
+- No account, local investigation, server state, or production data was created or changed. This is one guest-mode viewport sample, not exhaustive role, DPI, or page coverage.
+- GitHub Quality run #784 (`49461163314`) passed both Windows Release/regression and PostgreSQL community authorization jobs, including Website/Control Center regressions and direct-message/closed-channel authorization integration.
+- No Website/API assets or production release data were changed. Production deployment remains gated by approved Terms/Privacy copy and final release acceptance.
+
+## 2026-12-15 · QA profile isolation
+
+- Implemented the explicit `--qa-profile` override across Desktop and Startup-owned local stores. Existing default profile paths remain unchanged.
+- Added Smoke checks for default-path preservation, both argument forms, traversal/duplicate rejection, no directory creation, and Startup forwarding.
+- Isolated Release builds for Desktop, Startup, and Smoke completed with 0 warnings/errors. Desktop Smoke and ServerChecks passed. The default solution build hit an open-file lock from a running Desktop process; no running copy was stopped.
+- The overarching 0.5.0 goal remains active; production release is still gated by manual acceptance and legal/security prerequisites.
+
+## Clean QA profile first-launch schema fix · 2026-12-15
+
+- Fresh-profile UI verification exposed that `MainWindow.InitializeWorkspaceAsync()` read the saved window-size setting before creating the local SQLite schema. Existing profiles concealed the ordering bug.
+- The Desktop now initializes `LocalStore` before its first setting read, and Smoke guards enforce that ordering.
+- Isolated Release builds for Desktop and Smoke passed with 0 warnings/errors; Desktop Smoke passed. A fresh fixed candidate launched with `--guest-offline --qa-profile codex-overhaul-fixed-20261215` and reached Arsenal in guest mode without the prior missing-`settings`-table error.
+- The test used its named QA profile. No credentials were entered and no production website, API, account, or default application profile was changed. GitHub Quality run #853 (`49486694212`) passed on source checkpoint `9716fda550da8bd5621c506a84faddbe87f369d1`: Windows Release, ServerChecks, Desktop Smoke, legal-gate verifier, Website/Control Center regressions, and PostgreSQL API/community authorization integration.
+- Follow-up read-only UI acceptance on the fresh fixed QA window confirmed guest status, rendered Academy and Arsenal, and opened/closed the DNS tool help. Arsenal loaded without the earlier missing-`settings` SQLite error; help disclosed that the entered domain is sent to the Windows DNS resolver. Returned to Academy without submitting a challenge answer or changing account, favorites, or history. An older still-running QA package continues to show the historical schema error and is not the fixed candidate.
+- This verifies clean-profile first launch only; broader release acceptance and the existing legal/security gates remain open.
+
+## Guest navigation acceptance · 2026-12-15
+
+- In the isolated clean-profile guest session, visually checked Overview, Nexus, Forum, News, and Academy. Overview showed local-only investigation widgets and explicit guest/session status. Nexus, Forum, and News each showed a clear account-required state with a Gateway action. Academy listed nine courses and its offline training challenges, marked progress as local while server progress is unavailable.
+- No account was used, no form was submitted, and no server or production data was changed. This is a guest-route spot check at one window size, not full page, role, keyboard, DPI, or accessibility acceptance.
+- GitHub Quality run #854 (`49487268513`) passed on documentation checkpoint `afe564867eb933b67036549c31f055afc3a08c77`, including Windows Release, ServerChecks, Desktop Smoke, legal-gate, website regressions, and PostgreSQL community authorization integration.
+
+## Guest global-search spot check · 2026-12-15
+
+- Opened global search from Academy, searched `OSINT`, and confirmed one local Academy result with its summary. The status explained that Forum, Nexus, and News require sign-in. Pressing Escape closed the search and returned focus to the Academy view.
+- No account, query to the remote service, form submission, or persistent data change was involved. This validates one local query and close-key flow only; authenticated cross-module indexing and accessibility speech remain unverified.
+
+## Guest global-search result navigation and CI · 2026-12-15
+
+- On the isolated guest QA build on the 24-inch secondary display, searched for `OSINT`; the dialog reported one Academy result, zero source errors, and clearly stated that Forum, Nexus, and News require sign-in. Opening the result closed the dialog and left the user in Academy. No account login, external search, or user data change occurred.
+- GitHub Quality run #858 (`49488639330`) passed both Windows Release/security/Smoke/legal-gate/Website regression checks and the PostgreSQL community authorization integration suite, including direct-message and closed-channel authorization checks.
+- This confirms one guest search/navigation path and CI for the recorded source commit. Full cross-role/page acceptance, Narrator speech, TPM hardware acceptance, legal approval, and final release gates remain open. No production deployment or account/data change occurred.
+
+## Live release preflight recheck · 2026-12-15
+
+- Fresh read-only preflight: all 17 nonlegal public routes, both health endpoints (`ready`), the API release catalog, and the Website download manifest passed. The catalog and manifest remain exactly matched at 149,011,451 bytes and SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`.
+- `/terms/` and `/privacy/` still return HTTP 404. The preflight exits with those two release blockers only. No production service, files, release metadata, account, or user data changed. Do not publish unapproved legal drafts.
+
+## Global search result-count clarity · 2026-12-15
+
+- Desktop global search renders at most 60 result cards. The status now says “Показано 60 из N результатов” when more matches exist, while retaining the simple total when all results are visible. This avoids implying that a truncated result list is complete.
+- Added a Desktop Smoke regression for the visible-results limit and truncation wording. Smoke passed. The full solution build initially hit a lock from the already-running QA Desktop process; the process was left untouched, and the isolated Desktop Release build completed with 0 warnings and 0 errors.
+- Only Desktop source and its regression guard changed; the public Website/API was not modified. No user or production data changed.
+
+## Global search opens the selected course · 2026-12-15
+
+- Academy results now retain the matching course ID and open that course's lesson view directly instead of only opening the Academy list. When a catalog item has no ID, search uses the same index fallback as Academy rendering.
+- Added a Desktop Smoke regression guard for passing the result ID into Academy and opening the matching course. Isolated Smoke and Desktop Release build passed (0 warnings, 0 errors). A fresh GUI launch accidentally used the normal profile; it was closed without entering credentials or changing data, so runtime visual confirmation is still pending.
+- This change touches Desktop and Smoke only; no Website/API source or production data changed. The full goal and release gates remain open.
+
+## Portable Windows x64 candidate refresh · 2026-12-15
+
+- Built the self-contained Windows x64 Desktop package from current source commit `2e7c07fdc89bf1477cc113a9fc688265201cb41d` into `artifacts/AstatRadon-0.5.0-global-search-course-20261215-win-x64.zip` (149,594,472 bytes; SHA-256 `3A4C772568F42435A700BCA311CB643BABAEF3CBFACBE4E194C0422B995BB3B0`).
+- Verified 821 archive entries, all 543 Desktop manifest paths present with matching SHA-256, no PDB files, and packaged `AstatRadon.exe` present. The launcher was not interactively opened because this inspection could not confirm which physical monitor it would occupy.
+- This is a local release candidate only. It has not been paired with a publishable current-source Website package, signed, installed, or deployed. Terms/Privacy publication and final owner acceptance remain open. No production service or data changed.
+
+## Public release gate and Community route recheck · 2026-12-15
+
+- Read-only production preflight passed all 17 nonlegal routes, both health checks (`ready`), and the API/Website release manifest comparison (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). `/terms/` and `/privacy/` both still return 404 and remain the only preflight failures. No production state changed.
+- `scripts/Test-CommunityRouteInventory.ps1` passed: all 81 Community and 67 Program method/path routes map one-to-one to explicit authorization probes. This static inventory confirms probe coverage; it does not replace the integration authorization tests.
+
+## Current-source portable candidate · 2026-12-15
+
+- Built a fresh self-contained Windows x64 Desktop package from source commit `af6b7aba91d54dd592c2bbf61df076c2a4d0729d`: `artifacts/AstatRadon-0.5.0-current-af6b7ab-20261215-win-x64.zip` (149,594,424 bytes; SHA-256 `634BD9A89B99A734E6750CB5742596A5C9AED5DE5C5A134ECE580D6873766F0F`).
+- Verified all 543 Desktop manifest file hashes against the archive, no hash mismatches, no PDB files, and a packaged launcher. The isolated launcher `--inspect` exited 0 without starting an account session.
+- Re-ran focused Website checks: no dynamic `innerHTML` sinks in 28 canonical JavaScript files, and Evidence Vault encryption/decryption, wrong-passphrase handling, filename confidentiality, local-only processing, and cleanup tests passed.
+- GitHub Quality run #875 (`49497044587`) passed both Windows release/regression and PostgreSQL community authorization integration jobs for this checkpoint.
+- This remains a local Desktop candidate, not an installed or published release. A paired current-source Website build and production publication remain gated by unapproved Terms/Privacy pages and final acceptance. No production service, release catalog, account, or user data changed.
+- 2026-12-15 forum API defense-in-depth: topic and post list handlers now set `Cache-Control: no-store` explicitly; isolated PostgreSQL integration asserts the header on both personalized reads. Shared middleware already set this for Bearer-authenticated requests, so no prior cache exposure was found. Local server build and PowerShell parsing passed; both GitHub CI runs passed for commit `2b6249c827dc0ac139307634767fb15240ebe2c3`. Production was unchanged.
+- 2026-12-15 current-source package refresh: built `artifacts/AstatRadon-0.5.0-forum-interactions-20261215-win-x64.zip` from HEAD `37cc6c6b9ebf4f93090fa5ac0dfef0a77c0f7fdf` (149,595,686 bytes; SHA-256 `5CAA30F3A3060C1556DB24BE1917B76C17AFEBB885E7DEC35C38A81C5B0DE5F5`). All 543 Desktop manifest hashes match and the archive contains no PDB files. PR Quality run `49515496449` passed Windows and PostgreSQL jobs for this exact source. Interactive launch was deferred per the user's screen-use restriction; the Website candidate gate was not bypassed because Terms/Privacy approval is outstanding. No production service or data changed.
+
+- 2026-12-15: Fixed historical claimability for the seasonal Winter Learner and limited Launch Cohort achievements. Eligibility uses event/account history, so late viewing does not forfeit a qualifying award. ServerChecks passed, including a regression guard and validation of all 64 catalog definitions/translations. Source is committed to PR #59; production publication remains gated by approved Terms/Privacy pages and final owner acceptance.

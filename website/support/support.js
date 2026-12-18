@@ -5,7 +5,7 @@ async function api(path,options={}){
   const send=token=>fetch(path,{...options,headers:{...(options.headers||{}),...(token?{Authorization:'Bearer '+token}:{}),...(options.body?{'Content-Type':'application/json'}:{})}});
   let response=await send(access);
   if(response.status===401&&refresh){const renewed=await fetch('/auth/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:refresh})});if(renewed.ok){const data=await renewed.json();access=data.accessToken;refresh=data.refreshToken;sessionStorage.setItem('astat-access',access);sessionStorage.setItem('astat-refresh',refresh);response=await send(access)}}
-  if(!response.ok){let detail='Запрос не выполнен ('+response.status+').';try{const data=await response.json();if(data.message)detail=data.message}catch{}throw Error(detail)}
+  if(!response.ok){const messages={400:'Проверьте введённые данные.',408:'Сервер не получил ответ вовремя (HTTP 408). Повторите позже.',500:'На сервере произошла ошибка (HTTP 500). Попробуйте позже.',502:'Шлюз API временно недоступен (HTTP 502). Попробуйте позже.',503:'API временно недоступен (HTTP 503). Попробуйте позже.',504:'API не ответил вовремя (HTTP 504). Попробуйте позже.'};let detail=messages[response.status]||'Запрос не выполнен ('+response.status+').';if(!messages[response.status])try{const data=await response.json();if(data.message)detail=data.message}catch{}throw Error(detail)}
   return response.status===204?null:response.json();
 }
 async function signedIn(){if(!access)return;try{currentUser=await api('/account/profile');authSection.hidden=true;workspace.hidden=false;await loadTickets()}catch{clearSession()}}

@@ -1,7 +1,8 @@
-param([int]$Port=17044,[int]$PgPort=55432,[string]$ServicesPath='')
+param([int]$Port=17044,[int]$PgPort=55432,[string]$ServicesPath='',[string]$PgDataDirectory='')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $services=if([string]::IsNullOrWhiteSpace($ServicesPath)){Join-Path $root '.tools/services'}else{[IO.Path]::GetFullPath($ServicesPath)}
+$pgData=if([string]::IsNullOrWhiteSpace($PgDataDirectory)){Join-Path $services 'devdata'}else{[IO.Path]::GetFullPath($PgDataDirectory)}
 $credential=Import-Clixml (Join-Path $services 'local-pg.xml')
 $password=$credential.GetNetworkCredential().Password
 $env:PGPASSWORD=$password
@@ -24,7 +25,7 @@ $api=$null;$apiLog=Join-Path $env:TEMP 'astatradon-achievements-api-test.log';$a
 function Invoke-Sql([string]$Sql){& $psql -X -w -h 127.0.0.1 -p $PgPort -U astat_dev -d postgres -v ON_ERROR_STOP=1 -c $Sql|Out-Null;if($LASTEXITCODE -ne 0){throw 'Isolated PostgreSQL fixture operation failed.'}}
 try {
     if(!(Test-Path $serverDll)){throw 'Build the Release solution before running this integration check.'}
-    $pg=Join-Path $services 'pgsql/bin/pg_ctl.exe';& $pg -D (Join-Path $services 'devdata') status *> $null
+    $pg=Join-Path $services 'pgsql/bin/pg_ctl.exe';& $pg -D $pgData status *> $null
     if($LASTEXITCODE -ne 0){throw 'The isolated local PostgreSQL test service is not running.'}
     & dotnet $serverDll --migrate;if($LASTEXITCODE -ne 0){throw 'Local test database migration failed.'}
     $seed=@"
@@ -37,7 +38,9 @@ INSERT INTO astatradon.academy_completions(account,course,score) VALUES
 ('$fixtureId','network-security',100),('$fixtureId','web-security',100),('$fixtureId','linux-fundamentals',100),
 ('$fixtureId','programming',100),('$fixtureId','ctf-challenges',100),('$fixtureId','digital-privacy',100);
 INSERT INTO astatradon.academy_ctf_completions(account,challenge,difficulty,score) VALUES
-('$fixtureId','lab-auth-source','Easy',100),('$fixtureId','lab-evidence-sha256','Medium',250),('$fixtureId','lab-auth-pattern','Hard',500);
+('$fixtureId','lab-base64-warmup','Beginner',50),('$fixtureId','lab-auth-source','Easy',100),
+('$fixtureId','lab-evidence-sha256','Medium',250),('$fixtureId','lab-auth-pattern','Hard',500),
+('$fixtureId','lab-auth-timeline','Expert',750);
 "@
     Invoke-Sql $seed
     $api=Start-Process -FilePath (Get-Command dotnet.exe).Source -ArgumentList @('"'+$serverDll+'"') -WorkingDirectory (Join-Path $root 'src/AstatRadon.Server') -WindowStyle Hidden -PassThru -RedirectStandardOutput $apiLog -RedirectStandardError $apiError
@@ -48,25 +51,29 @@ INSERT INTO astatradon.academy_ctf_completions(account,challenge,difficulty,scor
     $catalogResponse=Invoke-WebRequest ($base+'achievements/catalog') -SkipCertificateCheck
     $catalog=ConvertFrom-Json -InputObject $catalogResponse.Content -NoEnumerate
     if($catalog.Count -lt 60 -or @($catalog.code|Select-Object -Unique).Count -ne $catalog.Count){throw "Expected at least 60 unique achievement entries; received $($catalog.Count)."}
-    if(@($catalog|Where-Object {$_.hidden -and ($_.code -match 'founder|responsible|partner|contribution|beta|developer' -or $_.title -ne 'Скрытое достижение' -or $_.criteria -or $_.icon -ne 'hidden')}).Count){throw 'Hidden achievement metadata was exposed.'}
+    if(@($catalog|Where-Object {$_.hidden -and ($_.code -match 'founder|responsible|partner|contribution|beta|developer' -or $_.title -ne 'Скрытое достижение' -or $_.condition -ne 'Скрытое условие' -or $_.icon -ne 'lock-keyhole')}).Count){throw 'Hidden achievement metadata was exposed.'}
     Write-Output "PASS public achievement catalog ($($catalog.Count) entries; hidden metadata masked)"
-    $unauthorized=Invoke-WebRequest ($base+'account/achievements/progress') -SkipCertificateCheck -SkipHttpErrorCheck
+    $unauthorized=Invoke-WebRequest ($base+'account/progression') -SkipCertificateCheck -SkipHttpErrorCheck
     if([int]$unauthorized.StatusCode -ne 401){throw "Anonymous progress returned HTTP $($unauthorized.StatusCode), expected 401."}
-    $beforeResponse=Invoke-WebRequest ($base+'account/achievements/progress') -SkipCertificateCheck -Headers $headers
-    $before=ConvertFrom-Json -InputObject $beforeResponse.Content -NoEnumerate
-    if($before.Count -ne $catalog.Count -or @($before|Where-Object {$_.manual -and ($null -ne $_.progress -or $null -ne $_.target)}).Count){throw 'Authenticated progress catalog/manual boundaries are invalid.'}
-    Write-Output 'PASS authenticated progress and Owner-only manual award boundaries'
-    $evaluation=Invoke-RestMethod ($base+'account/achievements/evaluate') -Method Post -SkipCertificateCheck -Headers $headers
-    $required=@('community_three_years','rank_recruit','rank_operator','rank_analyst','rank_specialist','rank_legend','academy_analyst','academy_specialist','academy_graduate','investigator','ethical_hacker','forensics_analyst','network_hunter','cyber_defender','linux_operator','code_master','ctf_student','ctf_first_flag','ctf_all_labs','ctf_auth_source','ctf_evidence_sha256','ctf_auth_pattern','ctf_difficulty_easy','ctf_difficulty_medium','ctf_difficulty_hard','profile_complete','season_2026_q4_1000','season_2026_q4_2500','field_ready')
-    foreach($code in $required){if(@($evaluation.awarded) -notcontains $code){throw "Verified fixture conditions did not award '$code'."}}
-    $again=Invoke-RestMethod ($base+'account/achievements/evaluate') -Method Post -SkipCertificateCheck -Headers $headers
-    if(@($again.awarded).Count){throw 'Achievement evaluation is not idempotent.'}
-    $afterResponse=Invoke-WebRequest ($base+'account/achievements/progress') -SkipCertificateCheck -Headers $headers
-    $after=ConvertFrom-Json -InputObject $afterResponse.Content -NoEnumerate
-    $allLabs=@($after|Where-Object {$_.code -eq 'ctf_all_labs'});$invalidPercent=@($after|Where-Object {$null -ne $_.percent -and ($_.percent -lt 0 -or $_.percent -gt 100)})
-    if($allLabs.Count -ne 1 -or !$allLabs[0].earned -or $allLabs[0].progress -ne 3 -or $allLabs[0].target -ne 3 -or $allLabs[0].percent -ne 100 -or $invalidPercent.Count){throw "Achievement progress invalid: all-labs=$($allLabs|ConvertTo-Json -Compress); invalid percentages=$($invalidPercent.Count)."}
-    if(@($after|Where-Object {$_.hidden -and $_.earned -and $_.title -eq 'Скрытое достижение'}).Count){throw 'Earned hidden achievements did not reveal their earned metadata.'}
-    Write-Output "PASS server-verified award conditions, idempotency, earned dates, and bounded progress ($(@($after|Where-Object {$_.earned}).Count)/$($after.Count))"
+    $before=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
+    $progress=@($before.achievementProgress)
+    if($progress.Count -ne $catalog.Count){throw 'Authenticated progress catalog does not match the public catalog.'}
+    $concealed=@($progress|Where-Object {$_.hidden -and $null -eq $_.earnedAt})
+    if(@($concealed|Where-Object {$null -ne $_.code -or $_.title -ne 'Скрытое достижение' -or $_.condition -ne 'Скрытое условие' -or $_.icon -ne 'lock-keyhole'}).Count){throw 'Un-earned hidden progress exposed its original metadata.'}
+    if(@($before.achievements|Where-Object {$_.code -in @('early_access','bug_hunter','founder')}).Count){throw 'A non-owner fixture received an owner-only achievement.'}
+    Write-Output 'PASS authenticated progress catalog, hidden-condition privacy, and Owner-only award boundaries'
+    $required=@('tenure_1095','xp_5000','academy_9','first_trace','investigator','network_hunter','code_master','cyber_defender','digital_ghost','course_ethical_hacking','course_digital_forensics','course_linux_fundamentals','course_ctf_challenges','ctf_1','ctf_2','ctf_5','ctf_beginner_1','ctf_easy_1','ctf_medium_1','ctf_hard_1','ctf_expert_1','profile_10','winter_learner')
+    $earnedCodes=@($before.achievements|ForEach-Object {$_.code})
+    foreach($code in $required){if($earnedCodes -notcontains $code){throw "Verified fixture conditions did not award '$code'."}}
+    $allLabs=@($progress|Where-Object {$_.code -eq 'ctf_5'})
+    $invalidProgress=@($progress|Where-Object {$_.progress -lt 0 -or $_.progress -gt $_.target})
+    if($allLabs.Count -ne 1 -or $null -eq $allLabs[0].earnedAt -or $allLabs[0].progress -ne 5 -or $allLabs[0].target -ne 5 -or $invalidProgress.Count){throw "Achievement progress invalid: all-labs=$($allLabs|ConvertTo-Json -Compress); out-of-range=$($invalidProgress.Count)."}
+    if(@($progress|Where-Object {$_.hidden -and $null -ne $_.earnedAt -and $_.title -eq 'Скрытое достижение'}).Count){throw 'Earned hidden achievements did not reveal their earned metadata.'}
+    $snapshot=@($before.achievements|Sort-Object code|ForEach-Object {"$($_.code)|$($_.earnedAt)"}) -join "`n"
+    $again=Invoke-RestMethod ($base+'account/progression') -SkipCertificateCheck -Headers $headers
+    $repeatSnapshot=@($again.achievements|Sort-Object code|ForEach-Object {"$($_.code)|$($_.earnedAt)"}) -join "`n"
+    if($again.xp -ne $before.xp -or $repeatSnapshot -cne $snapshot){throw 'Repeated progression reads changed XP or achievement award history.'}
+    Write-Output "PASS verified achievement conditions, repeat-read idempotency, earned metadata, and bounded progress ($(@($progress|Where-Object {$null -ne $_.earnedAt}).Count)/$($progress.Count))"
 }
 finally {
     if($api -and !$api.HasExited){Stop-Process -Id $api.Id -Force;Wait-Process -Id $api.Id -Timeout 5 -ErrorAction SilentlyContinue}

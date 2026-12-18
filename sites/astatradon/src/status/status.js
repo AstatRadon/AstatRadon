@@ -1,6 +1,7 @@
 const componentsRoot = document.querySelector('#components');
 const checked = document.querySelector('#checked');
 const historyRoot = document.querySelector('#health-history');
+const historyStatus = document.querySelector('#health-history-status');
 const allowedStates = new Set(['Operational', 'Degraded', 'Maintenance', 'Outage', 'Unknown']);
 const tr = (value) => window.astatText?.(value) ?? value;
 
@@ -81,13 +82,14 @@ async function refresh() {
 
 async function loadHealthHistory() {
   historyRoot.replaceChildren();
+  historyStatus.textContent = 'Загружается история проверок…';
   try {
     const response = await timeoutFetch('/status/health/history?days=30');
     if (!response.ok) throw new Error(String(response.status));
     const data = await response.json();
     const samples = Array.isArray(data.samples) ? data.samples : [];
     if (!samples.length) {
-      historyRoot.textContent = 'История проверок пока накапливается.';
+      historyStatus.textContent = 'История проверок пока накапливается.';
       return;
     }
     const grouped = new Map();
@@ -109,6 +111,8 @@ async function loadHealthHistory() {
       name.textContent = tr(component);
       const track = document.createElement('div');
       track.className = 'healthTrack';
+      track.setAttribute('role', 'list');
+      track.setAttribute('aria-label', `${tr(component)} — проверки за последние 30 дней`);
       let total = 0;
       let operational = 0;
       const now = new Date();
@@ -126,7 +130,10 @@ async function loadHealthHistory() {
         }
         bar.className = 'healthSample';
         bar.dataset.state = state;
-        bar.title = `${key}: ${tr(state)}${items.length ? ` · проверок: ${items.length}` : ' · проверка не сохранена'}`;
+        const sampleLabel = `${key}: ${tr(state)}${items.length ? ` · проверок: ${items.length}` : ' · проверка не сохранена'}`;
+        bar.setAttribute('role', 'listitem');
+        bar.setAttribute('aria-label', sampleLabel);
+        bar.title = sampleLabel;
         track.append(bar);
       }
       const summary = document.createElement('span');
@@ -135,8 +142,9 @@ async function loadHealthHistory() {
       row.append(name, track, summary);
       historyRoot.append(row);
     }
+    historyStatus.textContent = `История за 30 дней загружена для ${grouped.size} компонентов.`;
   } catch {
-    historyRoot.textContent = 'История проверок временно недоступна.';
+    historyStatus.textContent = 'История проверок временно недоступна.';
   }
 }
 

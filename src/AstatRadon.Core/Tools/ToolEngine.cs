@@ -239,12 +239,8 @@ public static partial class ToolEngine
 			}
 			return node?.DeepClone();
 		}
-		JsonObject sorted = new JsonObject();
-		foreach (KeyValuePair<string, JsonNode?> property in source.OrderBy(p => p.Key, StringComparer.Ordinal))
-		{
-			sorted[property.Key] = Sort(property.Value);
-		}
-		return sorted;
+		return new JsonObject(from p in source.OrderBy((KeyValuePair<string, JsonNode?> p) => p.Key, StringComparer.Ordinal)
+			select KeyValuePair.Create(p.Key, Sort(p.Value)));
 	}
 
 	private static string ValidateJson(string text)
@@ -351,11 +347,12 @@ public static partial class ToolEngine
 	{
 		string text = input.Trim();
 		bool flag = MailAddress.TryCreate(text, out MailAddress? result) && result is not null && result.Address.Equals(text, StringComparison.OrdinalIgnoreCase) && text.Length <= 254;
+		string? domain = flag ? result!.Host : null;
 		return JsonSerializer.Serialize(new
 		{
 			input = text,
 			formatValid = flag,
-			domain = (flag && result is not null ? result.Host : null),
+			domain,
 			notice = "Проверен только синтаксис; существование ящика или его владельца это не подтверждает."
 		}, new JsonSerializerOptions
 		{

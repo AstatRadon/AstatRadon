@@ -10,6 +10,7 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.5.0</Version>
     <LangVersion>14.0</LangVersion>
     <AssemblyName>AstatRadon.Desktop</AssemblyName>
     <RootNamespace>AstatRadon.Desktop</RootNamespace>
@@ -22,10 +23,10 @@
     <ProjectReference Include="../AstatRadon.Infrastructure/AstatRadon.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="../../website/academy/courses.json" Link="Academy/courses.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../website/academy/ctf.json" Link="Academy/ctf.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../website/intelligence/world-map.svg" Link="Intelligence/world-map.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../website/intelligence/world-country-labels.json" Link="Intelligence/world-country-labels.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../sites/astatradon/src/academy/courses.json" Link="Academy/courses.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../sites/astatradon/src/academy/ctf.json" Link="Academy/ctf.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../sites/astatradon/src/intelligence/world-map.svg" Link="Intelligence/world-map.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../sites/astatradon/src/intelligence/world-country-labels.json" Link="Intelligence/world-country-labels.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.4" />

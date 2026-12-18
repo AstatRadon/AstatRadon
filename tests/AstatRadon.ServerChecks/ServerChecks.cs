@@ -1,55 +1,1440 @@
 using System.Net;
+using System.Net.Sockets;
+using System.Diagnostics;
 using System.Text.Json;
-using AstatRadon.Server;
+using System.Text.RegularExpressions;
 using AstatRadon.Core.Models;
 using AstatRadon.Infrastructure.Networking;
+using AstatRadon.Server;
+using AstatRadon.Server.Security;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
 
 internal static class ServerChecks
 {
+    private static string FindSourceRoot()
+    {
+        var configuredRoot = Environment.GetEnvironmentVariable("ASTATRADON_REPO_ROOT");
+        if (!string.IsNullOrWhiteSpace(configuredRoot))
+        {
+            var configuredSource = Path.Combine(Path.GetFullPath(configuredRoot), "src");
+            if (File.Exists(Path.Combine(configuredSource, "AstatRadon.Server", "Program.cs"))) return configuredSource;
+            throw new DirectoryNotFoundException("ASTATRADON_REPO_ROOT does not contain the AstatRadon source tree.");
+        }
+
+        for (var directory = new DirectoryInfo(Directory.GetCurrentDirectory()); directory is not null; directory = directory.Parent)
+        {
+            var source = Path.Combine(directory.FullName, "src");
+            if (File.Exists(Path.Combine(source, "AstatRadon.Server", "Program.cs")) &&
+                File.Exists(Path.Combine(source, "AstatRadon.Desktop", "App.xaml.cs"))) return source;
+        }
+        throw new DirectoryNotFoundException("Could not locate the AstatRadon source tree. Set ASTATRADON_REPO_ROOT to the repository root.");
+    }
+
     private static async Task Main()
     {
-        CheckKevCatalog();
-        await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(
-            builder => builder.UseContentRoot(Path.GetFullPath("../../../../../src/AstatRadon.Server", AppContext.BaseDirectory)).UseSetting("ConnectionStrings:Accounts", ""));
+        using (var accountHandler = AccountHttpHandler.CreateHandler())
+            if (accountHandler.AllowAutoRedirect || accountHandler.UseCookies)
+                throw new InvalidOperationException("Account HTTP handler must reject redirects and cookies.");
+        Console.WriteLine("PASS account HTTP handler rejects redirects and cookies");
+        var sourceRoot = FindSourceRoot();
+        var desktopAppSource = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Desktop", "App.xaml.cs"));
+        var gatewaySource = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Startup", "Gateway.cs"));
+        if (!desktopAppSource.Contains("new HttpClient(AccountHttpHandler.CreateHandler())", StringComparison.Ordinal) ||
+            !gatewaySource.Contains("new(AccountHttpHandler.CreateHandler())", StringComparison.Ordinal))
+            throw new InvalidOperationException("Desktop and startup Gateway account clients must use the hardened transport.");
+        Console.WriteLine("PASS Desktop and startup Gateway use the hardened account transport");
+        var serverSource = Path.GetFullPath(Path.Combine(sourceRoot, "AstatRadon.Server"));
+        var programSource = File.ReadAllText(Path.Combine(serverSource, "Program.cs"));
+        var migrationStart = programSource.IndexOf("if (args.Contains(\"--migrate\"))", StringComparison.Ordinal);
+        var migrationEnd = migrationStart < 0 ? -1 : programSource.IndexOf("if (configuredOwnerId is Guid ownerId)", migrationStart, StringComparison.Ordinal);
+        if (migrationStart < 0 || migrationEnd <= migrationStart)
+            throw new InvalidOperationException("Could not isolate the PostgreSQL migration block for the destructive-DDL guard.");
+        var migrationSource = programSource[migrationStart..migrationEnd];
+        if (System.Text.RegularExpressions.Regex.IsMatch(migrationSource,
+                @"\b(?:DROP\s+(?:TABLE|COLUMN|SCHEMA|DATABASE)|TRUNCATE(?:\s+TABLE)?)\b",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            throw new InvalidOperationException("The PostgreSQL migration block must not drop tables/columns/schemas/databases or truncate user data.");
+        if (!migrationSource.Contains("UPDATE astatradon.profiles SET visibility=visibility || '{\"displayName\":true}'::jsonb WHERE NOT (visibility ? 'displayName')", StringComparison.Ordinal))
+            throw new InvalidOperationException("The display-name preference migration must preserve existing values and only backfill missing settings.");
+        Console.WriteLine("PASS PostgreSQL migrations reject destructive table/column/schema drops and truncation");
+        var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
+        using (var publicIntelHandler = PublicIntelHttpHandler.CreateHandler())
+            if (publicIntelHandler.AllowAutoRedirect || publicIntelHandler.UseCookies)
+                throw new InvalidOperationException("Public intelligence HTTP handler must reject redirects and cookies.");
+        Console.WriteLine("PASS public intelligence HTTP handler rejects redirects and cookies");
+        if (TotpService.ToBase32(vectorSecret) != "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" ||
+            TotpService.CodeFor(vectorSecret, 1) != "287082" ||
+            TotpService.FindMatchingStep(vectorSecret, "287082", DateTimeOffset.FromUnixTimeSeconds(59)) != 1 ||
+            TotpService.FindMatchingStep(vectorSecret, "00000x", DateTimeOffset.FromUnixTimeSeconds(59)) is not null)
+            throw new InvalidOperationException("RFC 6238 TOTP verification failed");
+        Console.WriteLine("PASS RFC 6238 TOTP vector and malformed-code rejection");
+        var boundedLimiter = new BoundedWindowRateLimiter(bucketCount: 64);
+        if (boundedLimiter.BucketCount != 64 ||
+            !boundedLimiter.TryAcquire("same-client", 2, TimeSpan.FromSeconds(30)) ||
+            !boundedLimiter.TryAcquire("same-client", 2, TimeSpan.FromSeconds(30)) ||
+            boundedLimiter.TryAcquire("same-client", 2, TimeSpan.FromSeconds(30)))
+            throw new InvalidOperationException("Bounded rate limiter did not enforce its per-window permit limit.");
+        for (var index = 0; index < 100_000; index++)
+            boundedLimiter.TryAcquire($"untrusted-{index}", int.MaxValue, TimeSpan.FromMinutes(1));
+        if (boundedLimiter.BucketCount != 64)
+            throw new InvalidOperationException("Rate-limit memory grew with attacker-controlled identities.");
+        Console.WriteLine("PASS rate limiter enforces fixed-window limits with bounded storage for 100,000 distinct identities");
+        var collisionLimiter = new BoundedWindowRateLimiter(bucketCount: 1);
+        if (!collisionLimiter.TryAcquire("client-one", 1, TimeSpan.FromMinutes(1)) ||
+            collisionLimiter.TryAcquire("client-two", 1, TimeSpan.FromMinutes(1)))
+            throw new InvalidOperationException("A bounded bucket collision unexpectedly bypassed the rate limit.");
+        Console.WriteLine("PASS bounded rate-limit bucket collisions fail closed");
+        var programRateLimit = programSource.IndexOf("var requestsPerMinute = builder.Configuration.GetValue(\"RateLimit:RequestsPerMinute\", 120)", StringComparison.Ordinal);
+        var staticFiles = programSource.IndexOf("app.UseStaticFiles();", StringComparison.Ordinal);
+        var generalThrottle = programSource.IndexOf("if (!throttle.TryAcquire(ctx.Connection.RemoteIpAddress?.ToString() ?? \"local\", requestsPerMinute", StringComparison.Ordinal);
+        if (programRateLimit < 0 || staticFiles < 0 || generalThrottle <= staticFiles ||
+            !programSource.Contains("ctx.Response.Headers.RetryAfter = \"60\";", StringComparison.Ordinal))
+            throw new InvalidOperationException("Static files must bypass API throttling, with a usable default and Retry-After response.");
+        await using (var staticRateLimitHost = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseContentRoot(Path.Combine(sourceRoot, "AstatRadon.Server"))
+                .UseSetting("ConnectionStrings:Accounts", "")
+                .UseSetting("RateLimit:RequestsPerMinute", "2");
+        }))
+        using (var staticRateLimitHttp = staticRateLimitHost.CreateClient(new() { BaseAddress = new Uri("https://localhost") }))
+        {
+            for (var requestIndex = 0; requestIndex < 3; requestIndex++)
+            {
+                using var staticResponse = await staticRateLimitHttp.GetAsync("/control/control.css");
+                if (staticResponse.StatusCode != HttpStatusCode.OK)
+                    throw new InvalidOperationException($"Static asset request {requestIndex + 1} was incorrectly rate limited: {staticResponse.StatusCode}");
+            }
+            using var firstLimitedApiRequest = await staticRateLimitHttp.GetAsync("/intel/providers");
+            using var secondLimitedApiRequest = await staticRateLimitHttp.GetAsync("/intel/providers");
+            using var rejectedApiRequest = await staticRateLimitHttp.GetAsync("/intel/providers");
+            if (firstLimitedApiRequest.StatusCode != HttpStatusCode.OK || secondLimitedApiRequest.StatusCode != HttpStatusCode.OK ||
+                rejectedApiRequest.StatusCode != HttpStatusCode.TooManyRequests ||
+                rejectedApiRequest.Headers.RetryAfter?.Delta != TimeSpan.FromSeconds(60))
+                throw new InvalidOperationException("Dynamic API rate limiting did not preserve its configured limit and Retry-After response.");
+        }
+        Console.WriteLine("PASS static website assets bypass API throttling while dynamic API requests retain bounded rate limits and Retry-After");
+        var concurrentLimiter = new BoundedWindowRateLimiter(bucketCount: 1);
+        var concurrentAccepted = 0;
+        Parallel.For(0, 1_000, _ =>
+        {
+            if (concurrentLimiter.TryAcquire("parallel-client", 100, TimeSpan.FromMinutes(1)))
+                Interlocked.Increment(ref concurrentAccepted);
+        });
+        if (concurrentAccepted != 100)
+            throw new InvalidOperationException($"Concurrent rate limit accepted {concurrentAccepted} requests instead of 100.");
+        Console.WriteLine("PASS concurrent callers cannot exceed a bounded bucket's permit limit");        var expiringLimiter = new BoundedWindowRateLimiter(bucketCount: 2);
+        if (!expiringLimiter.TryAcquire("expiry", 1, TimeSpan.FromMilliseconds(30)) ||
+            expiringLimiter.TryAcquire("expiry", 1, TimeSpan.FromMilliseconds(30)))
+            throw new InvalidOperationException("Rate limiter did not close the active window.");
+        await Task.Delay(50);
+        if (!expiringLimiter.TryAcquire("expiry", 1, TimeSpan.FromMilliseconds(30)))
+            throw new InvalidOperationException("Rate limiter did not reset after the configured window.");
+        Console.WriteLine("PASS rate limiter resets after its fixed time window");        foreach (var (total, size, expected) in new[] { (0, 12, 0), (12, 12, 0), (13, 12, 1), (42, 12, 30), (8, 8, 0), (20, 8, 12) })
+            if (NvdResultWindow.StartIndex(total, size) != expected)
+                throw new InvalidOperationException($"NVD latest-result window mismatch for total={total}, pageSize={size}.");
+        if (!ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(-1, 12)) ||
+            !ThrowsArgumentOutOfRange(() => NvdResultWindow.StartIndex(10, 0)))
+            throw new InvalidOperationException("NVD latest-result window must reject invalid bounds.");
+        foreach (var (json, hasExpected, expected) in new[]
+        {
+            ("{\"totalResults\":42,\"vulnerabilities\":[]}", true, 42),
+            ("{\"totalResults\":0,\"vulnerabilities\":[]}", true, 0),
+            ("{\"vulnerabilities\":[{},{}]}", false, 0),
+            ("{\"totalResults\":\"invalid\",\"vulnerabilities\":[{}]}", false, 0),
+            ("{\"totalResults\":-1,\"vulnerabilities\":[{},{}]}", false, 0),
+            ("{\"totalResults\":2147483648,\"vulnerabilities\":[]}", false, 0),
+            ("null", false, 0)
+        })
+        {
+            using var document = JsonDocument.Parse(json);
+            if (NvdResultWindow.TryReadTotalResults(document.RootElement, out var actual) != hasExpected || actual != expected)
+                throw new InvalidOperationException($"NVD result count parsing mismatch for {json}.");
+        }
+        Console.WriteLine("PASS NVD CVE window selects the newest bounded results and validates pagination bounds");
+        var databaseDefaults = new Npgsql.NpgsqlConnectionStringBuilder(DatabaseConnectionPolicy.Configure(
+            "Host=127.0.0.1;Port=55432;Database=astat_test;Username=test;Password=secret;Application Name=AstatRadon.Tests",
+            null));
+        if (databaseDefaults.MinPoolSize != 0 || databaseDefaults.MaxPoolSize != DatabaseConnectionPolicy.DefaultMaxPoolSize ||
+            databaseDefaults.ConnectionIdleLifetime != DatabaseConnectionPolicy.IdleConnectionLifetimeSeconds ||
+            databaseDefaults.ConnectionPruningInterval != DatabaseConnectionPolicy.ConnectionPruningIntervalSeconds ||
+            databaseDefaults.ApplicationName != "AstatRadon.Tests" || databaseDefaults.Password != "secret")
+            throw new InvalidOperationException("PostgreSQL connection policy must preserve supplied credentials while bounding idle and concurrent pooled connections.");
+        var raisedDatabaseLimit = new Npgsql.NpgsqlConnectionStringBuilder(DatabaseConnectionPolicy.Configure(
+            "Host=127.0.0.1;Database=astat_test;Username=test;Password=secret", "120"));
+        var minimumDatabaseLimit = new Npgsql.NpgsqlConnectionStringBuilder(DatabaseConnectionPolicy.Configure(
+            "Host=127.0.0.1;Database=astat_test;Username=test;Password=secret", "0"));
+        if (raisedDatabaseLimit.MaxPoolSize != DatabaseConnectionPolicy.MaximumConfiguredPoolSize || minimumDatabaseLimit.MaxPoolSize != 1)
+            throw new InvalidOperationException("PostgreSQL pool size configuration must remain within safe bounds.");
+        Console.WriteLine("PASS PostgreSQL pool defaults bound concurrent connections, prune idle connections, and clamp configured limits");
+        var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
+        foreach (var clientName in new[] { "NvdIntel", "CisaKev", "CertTransparency" })
+        {
+            var clientStart = programSource.IndexOf($"AddHttpClient(\"{clientName}\"", StringComparison.Ordinal);
+            var clientEnd = clientStart < 0 ? -1 : programSource.IndexOf('\n', clientStart);
+            var clientRegistration = clientStart < 0 ? string.Empty : programSource[clientStart..(clientEnd < 0 ? programSource.Length : clientEnd)];
+            if (!clientRegistration.Contains("ConfigurePrimaryHttpMessageHandler(()=>PublicIntelHttpHandler.CreateHandler())", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Public intelligence client {clientName} must use the redirect- and cookie-disabled handler.");
+        }
+        Console.WriteLine("PASS NVD, CISA KEV, and Certificate Transparency clients use the redirect-safe public intelligence handler");
+        var communityEndpointSource = File.ReadAllText(Path.Combine(serverSource, "CommunityEndpoints.cs"));
+        if (!communityEndpointSource.Contains("RoadmapDisplayText.IsValidCategory(r.Category?.Trim())", StringComparison.Ordinal))
+            throw new InvalidOperationException("Roadmap writes must reject categories outside the shared localized category catalog.");
+        Console.WriteLine("PASS Roadmap writes require a supported category instead of accepting arbitrary labels");
+        var mfaEnrollStart = programSource.IndexOf("app.MapPost(\"/account/mfa/enroll\"", StringComparison.Ordinal);
+        var mfaEnrollEnd = programSource.IndexOf("app.MapPost(\"/account/mfa/confirm\"", mfaEnrollStart, StringComparison.Ordinal);
+        if (mfaEnrollStart < 0 || mfaEnrollEnd <= mfaEnrollStart)
+            throw new InvalidOperationException("MFA enrollment route was not found for the re-authentication guard.");
+        var mfaEnrollSource = programSource[mfaEnrollStart..mfaEnrollEnd];
+        var passwordInput = mfaEnrollSource.IndexOf("request.Password", StringComparison.Ordinal);
+        var passwordCheck = mfaEnrollSource.IndexOf("VerifyHashedPassword", StringComparison.Ordinal);
+        var secretGeneration = mfaEnrollSource.IndexOf("TotpService.CreateSecret()", StringComparison.Ordinal);
+        if (passwordInput < 0 || passwordCheck < passwordInput || secretGeneration < passwordCheck)
+            throw new InvalidOperationException("MFA enrollment must verify the account password before generating or persisting a TOTP secret.");
+        Console.WriteLine("PASS MFA enrollment re-authenticates the account password before creating a pending secret");
+        var loginStart = programSource.IndexOf("app.MapPost(\"/auth/login\"", StringComparison.Ordinal);
+        if (loginStart < 0)
+            throw new InvalidOperationException("Login route was not found for the account-enumeration timing guard.");
+        var loginEnd = programSource.IndexOf("app.MapPost(\"/auth/refresh\"", loginStart, StringComparison.Ordinal);
+        if (loginEnd <= loginStart)
+            throw new InvalidOperationException("Login route was not found for the account-enumeration timing guard.");
+        var loginSource = programSource[loginStart..loginEnd];
+        var missingAccountBranch = loginSource.IndexOf("if (!await reader.ReadAsync(ct))", StringComparison.Ordinal);
+        var dummyPasswordVerification = loginSource.IndexOf("hasher.VerifyHashedPassword(\"invalid-login\",dummyLoginHash,r.Password)", StringComparison.Ordinal);
+        var missingAccountUnauthorized = missingAccountBranch < 0 ? -1 : loginSource.IndexOf("return Results.Unauthorized()", missingAccountBranch, StringComparison.Ordinal);
+        var realPasswordVerification = loginSource.IndexOf("hasher.VerifyHashedPassword(reader.GetString(1),reader.GetString(2),r.Password)", StringComparison.Ordinal);
+        if (!programSource.Contains("var dummyLoginHash = hasher.HashPassword(\"invalid-login\"", StringComparison.Ordinal) ||
+            missingAccountBranch < 0 || dummyPasswordVerification < missingAccountBranch || missingAccountUnauthorized < dummyPasswordVerification ||
+            realPasswordVerification < 0)
+            throw new InvalidOperationException("Unknown or inaccessible accounts must perform password-hash verification before the generic login rejection.");
+        Console.WriteLine("PASS login performs a password-hash check for unknown or inaccessible accounts");
+        var appealsRouteStart = programSource.IndexOf("app.MapPost(\"/auth/moderation-appeals\"", StringComparison.Ordinal);
+        var appealsRouteEnd = programSource.IndexOf("app.MapGet(\"/account/admin/moderation/appeals\"", appealsRouteStart, StringComparison.Ordinal);
+        var appealsRoute = appealsRouteStart < 0 || appealsRouteEnd <= appealsRouteStart ? string.Empty : programSource[appealsRouteStart..appealsRouteEnd];
+        var appealReviewStart = programSource.IndexOf("app.MapPost(\"/account/admin/moderation/appeals/{id:long}/review\"", StringComparison.Ordinal);
+        var appealReviewEnd = programSource.IndexOf("app.MapGet(\"/account/admin/moderation/queue\"", appealReviewStart, StringComparison.Ordinal);
+        var appealReview = appealReviewStart < 0 || appealReviewEnd <= appealReviewStart ? string.Empty : programSource[appealReviewStart..appealReviewEnd];
+        if (!programSource.Contains("CREATE TABLE IF NOT EXISTS astatradon.moderation_appeals", StringComparison.Ordinal) ||
+            !programSource.Contains("moderation_appeals_one_pending", StringComparison.Ordinal) ||
+            !programSource.Contains("\"/auth/device/challenge\", \"/auth/device/login\", \"/auth/moderation-appeals\"", StringComparison.Ordinal) ||
+            !appealsRoute.Contains("VerifyHashedPassword", StringComparison.Ordinal) ||
+            !appealsRoute.Contains("TotpService.FindMatchingStep", StringComparison.Ordinal) ||
+            appealsRoute.Contains("INSERT INTO astatradon.sessions", StringComparison.Ordinal) ||
+            !appealsRoute.Contains("CacheControl=\"no-store\"", StringComparison.Ordinal) ||
+            !appealReview.Contains("ReadLockedActor(connection,transaction,ctx,ct)", StringComparison.Ordinal) ||
+            !appealReview.Contains("PlatformPermission.ModerateCommunity", StringComparison.Ordinal) ||
+            !appealReview.Contains("assignmentAuthority.TargetPriority>assignmentAuthority.ActorPriority", StringComparison.Ordinal) ||
+            !appealReview.Contains("AdminReauthentication.VerifyAsync", StringComparison.Ordinal) ||
+            !appealReview.Contains("moderation.appeal.{decision}", StringComparison.Ordinal))
+            throw new InvalidOperationException("Moderation appeals must use credential/MFA re-authentication without issuing a general session, be rate limited, and require authorized hierarchical review with audit.");
+        Console.WriteLine("PASS moderation appeals require password/MFA, issue no account session, are rate limited, and review is hierarchical/audited");
+        var resendStart = programSource.IndexOf("app.MapPost(\"/auth/resend\"", StringComparison.Ordinal);
+        if (resendStart < 0) throw new InvalidOperationException("Confirmation resend route was not found for the email-enumeration response guard.");
+        var resendEnd = programSource.IndexOf("app.MapPost(\"/auth/forgot\"", resendStart, StringComparison.Ordinal);
+        if (resendEnd <= resendStart) throw new InvalidOperationException("Confirmation resend route boundary was not found.");
+        var resendSource = programSource[resendStart..resendEnd];
+        var mailFailureBranch = resendSource.IndexOf("!await SendConfirmation(address,token,code,ct)", StringComparison.Ordinal);
+        var genericMailFailureResponse = mailFailureBranch < 0 ? -1 : resendSource.IndexOf("return Results.Accepted()", mailFailureBranch, StringComparison.Ordinal);
+        if (mailFailureBranch < 0 || genericMailFailureResponse < mailFailureBranch)
+            throw new InvalidOperationException("Confirmation resend must keep its generic accepted response when an eligible address cannot be mailed.");
+        Console.WriteLine("PASS confirmation resend preserves a generic response when email delivery fails");
+        var registerStart = programSource.IndexOf("app.MapPost(\"/auth/register\"", StringComparison.Ordinal);
+        if (registerStart < 0) throw new InvalidOperationException("Registration route was not found for the email-enumeration response guard.");
+        var registerEnd = programSource.IndexOf("app.MapGet(\"/confirm\"", registerStart, StringComparison.Ordinal);
+        if (registerEnd <= registerStart) throw new InvalidOperationException("Registration route boundary was not found.");
+        var registerSource = programSource[registerStart..registerEnd];
+        var memberRoleDefault = programSource.IndexOf(
+            "ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'Member'",
+            StringComparison.Ordinal);
+        var accountInsertStart = registerSource.IndexOf(
+            "INSERT INTO astatradon.accounts(",
+            StringComparison.Ordinal);
+        var accountInsertColumnsEnd = accountInsertStart < 0
+            ? -1
+            : registerSource.IndexOf(')', accountInsertStart);
+        if (memberRoleDefault < 0 || accountInsertColumnsEnd <= accountInsertStart)
+            throw new InvalidOperationException("Self-service registration must use the Member database default role.");
+        var registrationColumns = registerSource[
+            (accountInsertStart + "INSERT INTO astatradon.accounts(".Length)..accountInsertColumnsEnd];
+        if (registrationColumns.Split(',').Any(column =>
+                string.Equals(column.Trim(), "role", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Self-service registration must not choose an account role.");
+        Console.WriteLine("PASS self-service registration cannot assign a privileged role and defaults to Member");
+        foreach (var requiredConsent in new[]
+        {
+            "!r.AcceptedTerms", "!r.AcceptedPrivacy", "r.TermsVersion != LegalDocumentVersions.Terms",
+            "r.PrivacyVersion != LegalDocumentVersions.Privacy", "terms_accepted_at", "terms_version",
+            "privacy_accepted_at", "privacy_version"
+        })
+            if (!registerSource.Contains(requiredConsent, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Registration must validate and persist legal consent: {requiredConsent}");
+        Console.WriteLine("PASS registration requires both current legal document versions and persists consent timestamps and versions");
+        var registrationMailFailure = registerSource.IndexOf("if (!await SendConfirmation(r.Email.Trim(),token,code,ct))", StringComparison.Ordinal);
+        var genericRegistrationMailResponse = registrationMailFailure < 0 ? -1 : registerSource.IndexOf("return Results.Accepted()", registrationMailFailure, StringComparison.Ordinal);
+        if (registrationMailFailure < 0 || genericRegistrationMailResponse < registrationMailFailure)
+            throw new InvalidOperationException("Registration must use its generic accepted response when confirmation email delivery fails.");
+        Console.WriteLine("PASS registration preserves a generic response when email delivery fails");
+        var authenticationThrottleStart = programSource.IndexOf("var authenticationThrottlePaths = new HashSet<string>", StringComparison.Ordinal);
+        var authenticationThrottleEnd = programSource.IndexOf("var authenticationThrottle =", authenticationThrottleStart, StringComparison.Ordinal);
+        if (authenticationThrottleStart < 0 || authenticationThrottleEnd <= authenticationThrottleStart)
+            throw new InvalidOperationException("Authentication rate-limit route list was not found.");
+        var authenticationThrottleSource = programSource[authenticationThrottleStart..authenticationThrottleEnd];
+        foreach (var path in new[] { "/account/mfa/enroll", "/account/mfa/confirm", "/account/mfa/disable" })
+            if (!authenticationThrottleSource.Contains($"\"{path}\"", StringComparison.Ordinal))
+                throw new InvalidOperationException($"MFA endpoint {path} must use the stricter authentication rate limit.");
+        foreach (var path in new[]
+        {
+            "/auth/device/challenge", "/auth/device/login",
+            "/account/device-trust/challenges/enroll", "/account/device-trust/enroll"
+        })
+            if (!authenticationThrottleSource.Contains($"\"{path}\"", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Trusted-device endpoint {path} must use the stricter authentication rate limit.");
+        Console.WriteLine("PASS MFA and trusted-device endpoints use the stricter authentication rate limit");
+        if (!programSource.Contains("new BoundedWindowRateLimiter()", StringComparison.Ordinal) || programSource.Contains("PartitionedRateLimiter.Create", StringComparison.Ordinal))
+            throw new InvalidOperationException("API rate limiting must use bounded, fixed-memory storage.");
+        Console.WriteLine("PASS API rate limiter uses fixed-memory bounded buckets");
+        var trustEnrollStart = programSource.IndexOf("app.MapPost(\"/account/device-trust/enroll\"", StringComparison.Ordinal);
+        var trustEnrollEnd = programSource.IndexOf("app.MapGet(\"/account/device-trust\"", trustEnrollStart, StringComparison.Ordinal);
+        if (trustEnrollStart < 0 || trustEnrollEnd <= trustEnrollStart)
+            throw new InvalidOperationException("Trusted-device enrollment route was not found for the MFA guard.");
+        var trustEnrollSource = programSource[trustEnrollStart..trustEnrollEnd];
+        var trustPasswordCheck = trustEnrollSource.IndexOf("VerifyHashedPassword", StringComparison.Ordinal);
+        var trustMfaLookup = trustEnrollSource.IndexOf("account_mfa WHERE account=$1 AND enabled_at IS NOT NULL", StringComparison.Ordinal);
+        var trustMfaCheck = trustEnrollSource.IndexOf("TotpService.FindMatchingStep", StringComparison.Ordinal);
+        var trustRecoveryCheck = trustEnrollSource.IndexOf("DELETE FROM astatradon.mfa_recovery_codes", StringComparison.Ordinal);
+        var trustEnrollmentCreate = trustEnrollSource.IndexOf("INSERT INTO astatradon.trusted_devices", StringComparison.Ordinal);
+        if (trustPasswordCheck < 0 || trustMfaLookup < trustPasswordCheck || trustMfaCheck < trustMfaLookup || trustRecoveryCheck < trustMfaCheck || trustEnrollmentCreate < trustRecoveryCheck ||
+            !trustEnrollSource.Contains("request.TotpCode", StringComparison.Ordinal) || !trustEnrollSource.Contains("request.TotpCode?.Length>64", StringComparison.Ordinal) || !trustEnrollSource.Contains("last_totp_step<$1", StringComparison.Ordinal))
+            throw new InvalidOperationException("Trusted-device enrollment must verify password, enforce enabled MFA with replay protection or a one-use recovery code, then create the trusted device.");
+        Console.WriteLine("PASS trusted-device enrollment re-authenticates with MFA when enabled and consumes factors atomically before saving the device");
+        var trustChallengeStart = programSource.IndexOf("app.MapPost(\"/auth/device/challenge\"", StringComparison.Ordinal);
+        var trustChallengeEnd = programSource.IndexOf("app.MapPost(\"/auth/device/login\"", trustChallengeStart, StringComparison.Ordinal);
+        var trustLoginEnd = programSource.IndexOf("app.MapPost(\"/account/revoke-all\"", trustChallengeEnd, StringComparison.Ordinal);
+        if (trustChallengeStart < 0 || trustChallengeEnd <= trustChallengeStart || trustLoginEnd <= trustChallengeEnd)
+            throw new InvalidOperationException("Trusted-device challenge and login routes were not found for strict-IP checks.");
+        var trustChallengeSource = programSource[trustChallengeStart..trustChallengeEnd];
+        var trustLoginSource = programSource[trustChallengeEnd..trustLoginEnd];
+        if (!trustChallengeSource.Contains("strict&&!TrustedDeviceIp.SameIp(boundIp,remoteIp)", StringComparison.Ordinal) ||
+            !trustLoginSource.Contains("strict&&!TrustedDeviceIp.SameIp(boundIp,remoteIp)", StringComparison.Ordinal))
+            throw new InvalidOperationException("Strict trusted-device IP binding must be checked before challenge issuance and session creation.");
+        var trustIpPolicy = typeof(Program).Assembly.GetType("AstatRadon.Server.Security.TrustedDeviceIp", throwOnError: true)!;
+        var sameIp = trustIpPolicy.GetMethod("SameIp", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            ?? throw new InvalidOperationException("Trusted-device IP comparison was not found.");
+        foreach (var (left, right, expected) in new (string? Left, string? Right, bool Expected)[]
+        {
+            ("192.0.2.7", "192.0.2.7", true),
+            ("192.0.2.7", "192.0.2.8", false),
+            ("::ffff:192.0.2.7", "192.0.2.7", true),
+            ("2001:db8::7", "2001:db8::7", true),
+            ("not-an-ip", "192.0.2.7", false),
+            (null, "192.0.2.7", false)
+        })
+            if (sameIp.Invoke(null, [left, right]) is not bool actual || actual != expected)
+                throw new InvalidOperationException($"Trusted-device IP comparison mismatch for '{left}' and '{right}'.");
+        Console.WriteLine("PASS strict trusted-device IP is checked on challenge and login, with mapped IPv4 normalization and fail-closed invalid inputs");
+        var communitySource = File.ReadAllText(Path.Combine(serverSource, "CommunityEndpoints.cs"));
+        var profileRouteStart = communitySource.IndexOf("app.MapPut(\"/account/profile\"", StringComparison.Ordinal);
+        var profileRouteEnd = communitySource.IndexOf("app.MapGet(\"/profiles/{username}\"", profileRouteStart, StringComparison.Ordinal);
+        if (profileRouteStart < 0 || profileRouteEnd <= profileRouteStart)
+            throw new InvalidOperationException("Profile update route was not found for the image decode concurrency guard.");
+        var profileRouteSource = communitySource[profileRouteStart..profileRouteEnd];
+        if (!profileRouteSource.Contains("ProfileImageValidationGate.Wait(0)", StringComparison.Ordinal) ||
+            !profileRouteSource.Contains("ProfileImageValidationGate.Release()", StringComparison.Ordinal) ||
+            !profileRouteSource.Contains("Results.StatusCode(429)", StringComparison.Ordinal) ||
+            !profileRouteSource.Contains("RetryAfter=\"1\"", StringComparison.Ordinal) ||
+            !profileRouteSource.Contains("visibility.TryAdd(\"displayName\",true)", StringComparison.Ordinal))
+            throw new InvalidOperationException("Profile image validation must reject concurrent decodes, release its gate, and preserve the display-name default for older clients.");
+        var communityType = typeof(Program).Assembly.GetType("AstatRadon.Server.CommunityEndpoints", throwOnError: true)!;
+        var visibilityValidator = communityType.GetMethod("ValidProfileVisibility", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            ?? throw new InvalidOperationException("Profile visibility validator was not found.");
+        if (visibilityValidator.Invoke(null, [null]) is not true ||
+            visibilityValidator.Invoke(null, [new Dictionary<string, bool> { ["about"] = true, ["activity"] = false }]) is not true ||
+            visibilityValidator.Invoke(null, [new Dictionary<string, bool> { ["displayName"] = false }]) is not true ||
+            visibilityValidator.Invoke(null, [new Dictionary<string, bool> { ["about"] = true, ["internalFlag"] = true }]) is not false ||
+            visibilityValidator.Invoke(null, [Enumerable.Range(0, 14).ToDictionary(index => $"unknown{index}", _ => true)]) is not false)
+            throw new InvalidOperationException("Profile visibility must accept supported settings and reject unknown or oversized dictionaries.");
+        Console.WriteLine("PASS profile visibility accepts only the bounded allowlist of public fields");
+        var publicProfileStart = communitySource.IndexOf("app.MapGet(\"/profiles/{username}\"", StringComparison.Ordinal);
+        var publicProfileEnd = communitySource.IndexOf("app.MapGet(\"/dispatch/public\"", publicProfileStart, StringComparison.Ordinal);
+        if (publicProfileStart < 0 || publicProfileEnd <= publicProfileStart ||
+            !communitySource[publicProfileStart..publicProfileEnd].Contains("displayName=optional(4,\"displayName\")", StringComparison.Ordinal))
+            throw new InvalidOperationException("Public profile display names must be filtered through the displayName visibility preference.");
+        Console.WriteLine("PASS public profile display names honor the explicit privacy preference");
+        var publicDispatchStart = communitySource.IndexOf("app.MapGet(\"/dispatch/public\"", StringComparison.Ordinal);
+        var publicDispatchEnd = communitySource.IndexOf("app.MapGet(\"/dispatch\"", publicDispatchStart + 1, StringComparison.Ordinal);
+        var publicDispatchRoute = publicDispatchStart < 0 || publicDispatchEnd <= publicDispatchStart
+            ? ""
+            : communitySource[publicDispatchStart..publicDispatchEnd];
+        if (publicDispatchRoute.Length == 0 ||
+            !publicDispatchRoute.Contains("LIMIT 8", StringComparison.Ordinal) ||
+            !publicDispatchRoute.Contains("n.summary", StringComparison.Ordinal) ||
+            !publicDispatchRoute.Contains("n.pinned", StringComparison.Ordinal) ||
+            publicDispatchRoute.Contains("Actor(db", StringComparison.Ordinal) ||
+            publicDispatchRoute.Contains("n.body", StringComparison.Ordinal) ||
+            publicDispatchRoute.Contains("news_reads", StringComparison.Ordinal))
+            throw new InvalidOperationException("Public Dispatch must return only the bounded announcement preview without requiring an account or exposing full bodies/read receipts.");
+        Console.WriteLine("PASS public Dispatch exposes only eight safe announcement previews without account data");
+        var imageGate = (SemaphoreSlim?)communityType.GetField("ProfileImageValidationGate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null)
+            ?? throw new InvalidOperationException("Profile image validation concurrency gate was not initialized.");
+        if (!imageGate.Wait(0)) throw new InvalidOperationException("Profile image validation gate should start available.");
+        try
+        {
+            if (imageGate.Wait(0)) throw new InvalidOperationException("Profile image validation gate allowed a concurrent decode.");
+        }
+        finally { imageGate.Release(); }
+        var imageValidator = communityType.GetMethod("ValidImageData", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            ?? throw new InvalidOperationException("Profile image validator was not found.");
+        using (var bitmap = new SKBitmap(32, 32))
+        using (var image = SKImage.FromBitmap(bitmap))
+        using (var encoded = image.Encode(SKEncodedImageFormat.Png, 100))
+        {
+            var validImageDataUri = "data:image/png;base64," + Convert.ToBase64String(encoded.ToArray());
+            var oversizedHeader = new byte[24];
+            Convert.FromHexString("89504E470D0A1A0A").CopyTo(oversizedHeader, 0);
+            new byte[] { 0, 0, 0, 13 }.CopyTo(oversizedHeader, 8);
+            "IHDR"u8.CopyTo(oversizedHeader.AsSpan(12));
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(oversizedHeader.AsSpan(16, 4), 2048);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(oversizedHeader.AsSpan(20, 4), 1025);
+            var oversizedImageDataUri = "data:image/png;base64," + Convert.ToBase64String(oversizedHeader);
+            if (imageValidator.Invoke(null, [validImageDataUri, 512_000]) is not true ||
+                imageValidator.Invoke(null, [oversizedImageDataUri, 512_000]) is not false)
+                throw new InvalidOperationException("Profile image validator must accept valid content and reject over-budget pixel dimensions before decoding.");
+        }
+        Console.WriteLine("PASS profile image validation enforces a 2-megapixel decode budget, rejects oversized dimensions early, and serializes decodes");
+        const string sqlInterpolationPattern = @"(?:new\s+NpgsqlCommand|CreateCommand|CommandText\s*=)\s*\(\s*\$|CommandText\s*=\s*\$|\b(?:var|string)\s+sql\s*=\s*\$";
+        var sqlInterpolationRegex = new System.Text.RegularExpressions.Regex(sqlInterpolationPattern, System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        var interpolatedSqlSamples = new[]
+        {
+            "new NpgsqlCommand($\"SELECT {value}\")",
+            "connection.CreateCommand($\"SELECT {value}\")",
+            "command.CommandText = $\"SELECT {value}\";",
+            "var sql = $\"SELECT {value}\";",
+            "string sql = $\"SELECT {value}\";"
+        };
+        if (interpolatedSqlSamples.Any(sample => !sqlInterpolationRegex.IsMatch(sample)) ||
+            sqlInterpolationRegex.IsMatch("const string sql = \"SELECT value\";"))
+            throw new InvalidOperationException("SQL interpolation source guard did not recognize its regression fixtures.");
+        var interpolatedSql = sqlSourceFiles.FirstOrDefault(path =>
+        {
+            var source = File.ReadAllText(path);
+            return sqlInterpolationRegex.IsMatch(source);
+        });
+        if (interpolatedSql is not null)
+            throw new InvalidOperationException($"Interpolated SQL command text is not allowed: {Path.GetFileName(interpolatedSql)}");
+        Console.WriteLine("PASS API SQL command text uses static statements and bound parameters");
+        var routePattern = new System.Text.RegularExpressions.Regex(
+            @"app\.Map(?:Get|Post|Put|Delete|Patch)\s*\(\s*\""(/account/admin[^\"" ]*)\""",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        var nextRoutePattern = new System.Text.RegularExpressions.Regex(
+            @"app\.Map(?:Get|Post|Put|Delete|Patch)\s*\(",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        const string routeBoundaryFixture = "app.MapGet(\"/account/admin/test\", () => { return Results.Ok(); });\nstatic string TrailingHelper() => ctx.Request.Headers.Authorization.ToString();";
+        var fixtureRoute = routePattern.Match(routeBoundaryFixture);
+        if (!fixtureRoute.Success || ExtractRouteHandler(routeBoundaryFixture, fixtureRoute, nextRoutePattern)
+                .Contains("Authorization", StringComparison.Ordinal))
+            throw new InvalidOperationException("Administrative route source inspection must stop at the route handler boundary.");
+        var unguardedAdminRoutes = new List<string>();
+        foreach (var path in sqlSourceFiles)
+        {
+            var source = File.ReadAllText(path);
+            var routes = routePattern.Matches(source);
+            foreach (System.Text.RegularExpressions.Match route in routes)
+            {
+                var handler = ExtractRouteHandler(source, route, nextRoutePattern);
+                var routePath = route.Groups[1].Value;
+                var delegatesAuthorization = routePath.StartsWith("/account/admin/news", StringComparison.Ordinal) &&
+                                             handler.Contains("SaveNews(", StringComparison.Ordinal);
+                var hasAuthenticatedActor = handler.Contains("Actor(", StringComparison.Ordinal) ||
+                                            handler.Contains("ReadAdminActor(", StringComparison.Ordinal) ||
+                                            handler.Contains("ReadLockedActor(", StringComparison.Ordinal) ||
+                                            handler.Contains("Request.Headers.Authorization", StringComparison.Ordinal) || delegatesAuthorization;
+                var hasPermissionGate = handler.Contains("HasPermission(", StringComparison.Ordinal) ||
+                                        handler.Contains("RolePermissions.HasAsync(", StringComparison.Ordinal) ||
+                                        handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.", StringComparison.Ordinal) ||
+                                        handler.Contains("IsOwner(", StringComparison.Ordinal) ||
+                                        (handler.Contains("actor.Value.Role!=\"Owner\"", StringComparison.Ordinal) &&
+                                         handler.Contains("ownerAccountId != actor.Value.Id", StringComparison.Ordinal)) || delegatesAuthorization;
+                if (!hasAuthenticatedActor || !hasPermissionGate)
+                    unguardedAdminRoutes.Add($"{Path.GetFileName(path)}:{routePath}");
+            }
+        }
+        if (unguardedAdminRoutes.Count != 0)
+            throw new InvalidOperationException($"Administrative API routes need explicit authentication and permission checks: {string.Join(", ", unguardedAdminRoutes)}");
+        Console.WriteLine("PASS all account administration routes include authentication and an authorization gate");
+        var mutableAuditApiStatements = new List<string>();
+        var mutableAuditPattern = new System.Text.RegularExpressions.Regex(
+            @"\b(?:UPDATE\s+astatradon\.admin_audit|DELETE\s+FROM\s+astatradon\.admin_audit|TRUNCATE(?:\s+TABLE)?\s+astatradon\.admin_audit)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        foreach (var path in sqlSourceFiles)
+        {
+            var source = File.ReadAllText(path);
+            foreach (System.Text.RegularExpressions.Match mutation in mutableAuditPattern.Matches(source))
+                mutableAuditApiStatements.Add($"{Path.GetFileName(path)}:{mutation.Value}");
+        }
+        if (mutableAuditApiStatements.Count != 0)
+            throw new InvalidOperationException($"Ordinary API code must not update, delete, or truncate immutable audit events: {string.Join(", ", mutableAuditApiStatements)}");
+        Console.WriteLine("PASS ordinary API code never updates, deletes, or truncates administrative audit events");
+        var roleAssignmentStart = serverSource is not null
+            ? File.ReadAllText(Path.Combine(serverSource, "Program.cs"))
+            : throw new InvalidOperationException("Server source directory was not found");
+        var roleAssignmentRoute = roleAssignmentStart.IndexOf("app.MapPost(\"/account/admin/roles\"", StringComparison.Ordinal);
+        var roleAssignmentNextRoute = roleAssignmentRoute < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", roleAssignmentRoute + 1, StringComparison.Ordinal);
+        var roleAssignmentHandler = roleAssignmentRoute < 0 ? string.Empty : roleAssignmentStart[roleAssignmentRoute..(roleAssignmentNextRoute < 0 ? roleAssignmentStart.Length : roleAssignmentNextRoute)];
+        if (!roleAssignmentHandler.Contains("AND deleted_at IS NULL", StringComparison.Ordinal) ||
+            !roleAssignmentHandler.Contains("requestedPriority >= actorPriority", StringComparison.Ordinal) ||
+            !roleAssignmentHandler.Contains("assignment.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles))", StringComparison.Ordinal) ||
+            !roleAssignmentHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal) ||
+            !roleAssignmentHandler.Contains("AdminReauthentication.VerifyAsync(connection, transaction", StringComparison.Ordinal))
+            throw new InvalidOperationException("Role assignment must recheck locked permissions, require step-up proof, exclude deleted targets, and preserve hierarchy/Owner protections.");
+        Console.WriteLine("PASS role assignment rechecks locked permissions, requires step-up proof, excludes deleted targets, and preserves hierarchy/Owner protections");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPost(\"/account/admin/role-definitions\"",
+                     "app.MapPut(\"/account/admin/role-definitions/{roleKey}\"",
+                     "app.MapPost(\"/account/admin/role-definitions/{roleKey}/delete\""
+                 })
+        {
+            var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : roleAssignmentStart[start..(end < 0 ? roleAssignmentStart.Length : end)];
+            if (!handler.Contains("ReadLockedActor(connection, transaction, ctx, ct)", StringComparison.Ordinal) ||
+                !handler.Contains("ReadAssignmentSnapshotAsync(connection, transaction", StringComparison.Ordinal) ||
+                !handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles))", StringComparison.Ordinal) ||
+                !handler.Contains("AdminReauthentication.VerifyAsync(connection, transaction", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Role definition mutation {routePath} must authorize from locked current role data and verify the actor again.");
+            if (routePath.Contains("/delete", StringComparison.Ordinal) &&
+                !handler.Contains("rolePriority >= authority.ActorPriority", StringComparison.Ordinal))
+                throw new InvalidOperationException("Deleting a role must not let an administrator remove an equal or higher-priority role.");
+        }
+        Console.WriteLine("PASS role definition mutations lock current actor/role permissions and enforce hierarchy for deletion");
+        var moderationRoute = roleAssignmentStart.IndexOf("app.MapPost(\"/account/admin/moderation\"", StringComparison.Ordinal);
+        var moderationNextRoute = moderationRoute < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", moderationRoute + 1, StringComparison.Ordinal);
+        var moderationHandler = moderationRoute < 0 ? string.Empty : roleAssignmentStart[moderationRoute..(moderationNextRoute < 0 ? roleAssignmentStart.Length : moderationNextRoute)];
+        if (!moderationHandler.Contains("action is \"block\" or \"unblock\" or \"revoke_sessions\"", StringComparison.Ordinal) ||
+            !moderationHandler.Contains("AdminReauthentication.VerifyAsync(connection, transaction", StringComparison.Ordinal) ||
+            !moderationHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Permanent blocking, unblocking, and session revocation must require step-up proof and retain Owner protection.");
+        Console.WriteLine("PASS permanent moderation and session revocation require step-up proof and preserve Owner protection");
+        if (!moderationHandler.Contains("ReadModerationSnapshotAsync(", StringComparison.Ordinal) ||
+            !moderationHandler.Contains("connection, transaction, actorRole, targetRole", StringComparison.Ordinal) ||
+            !moderationHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ModerateCommunity))", StringComparison.Ordinal) ||
+            !moderationHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAccounts))", StringComparison.Ordinal) ||
+            moderationHandler.Contains("RolePermissions.HasAsync(db, actorRole", StringComparison.Ordinal) ||
+            moderationHandler.Contains("RoleHierarchy.RankAsync(db,", StringComparison.Ordinal))
+            throw new InvalidOperationException("Moderation authorization must use a transaction-locked role permission and hierarchy snapshot.");
+        Console.WriteLine("PASS moderation reads actor permissions and role hierarchy from the locked transaction snapshot");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPost(\"/account/admin/professional-statuses\"",
+                     "app.MapPut(\"/account/admin/professional-statuses/{statusKey}\"",
+                     "app.MapDelete(\"/account/admin/professional-statuses/{statusKey}\"",
+                     "app.MapPut(\"/account/admin/users/{accountId:guid}/professional-status\""
+                 })
+        {
+            var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : roleAssignmentStart[start..(end < 0 ? roleAssignmentStart.Length : end)];
+            if (!handler.Contains("ReadLockedActor(connection, transaction, ctx, ct)", StringComparison.Ordinal) ||
+                !handler.Contains("ReadAssignmentSnapshotAsync(connection, transaction", StringComparison.Ordinal) ||
+                !handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageProfessionalStatuses))", StringComparison.Ordinal) ||
+                handler.Contains("RolePermissions.HasAsync(db,", StringComparison.Ordinal) ||
+                !handler.Contains("await transaction.CommitAsync(ct)", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Professional-status mutation {routePath} must use transaction-locked authorization and commit with its audited mutation.");
+        }
+        Console.WriteLine("PASS professional-status mutations authorize from locked current role data inside their audit transactions");
+        var adminNoteStart = roleAssignmentStart.IndexOf("app.MapPost(\"/account/admin/users/{accountId:guid}/notes\"", StringComparison.Ordinal);
+        var adminNoteEnd = adminNoteStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", adminNoteStart + 1, StringComparison.Ordinal);
+        var adminNoteHandler = adminNoteStart < 0 ? string.Empty : roleAssignmentStart[adminNoteStart..(adminNoteEnd < 0 ? roleAssignmentStart.Length : adminNoteEnd)];
+        if (!adminNoteHandler.Contains("ReadLockedActor(connection,transaction,ctx,ct)", StringComparison.Ordinal) ||
+            !adminNoteHandler.Contains("ReadAssignmentSnapshotAsync(connection,transaction", StringComparison.Ordinal) ||
+            !adminNoteHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAccounts))", StringComparison.Ordinal) ||
+            !adminNoteHandler.Contains("FOR UPDATE", StringComparison.Ordinal) ||
+            !adminNoteHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !adminNoteHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            adminNoteHandler.Contains("RolePermissions.HasAsync(db,actor.Value.Role", StringComparison.Ordinal))
+            throw new InvalidOperationException("Private admin notes must authorize from locked role data and commit the target check, note, and audit together.");
+        Console.WriteLine("PASS private user notes authorize from transaction-locked role data and commit with an audit record");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPut(\"/account/admin/forum/reports/{id:long}\"",
+                     "app.MapPut(\"/account/admin/forum/topics/{id:long}\"",
+                     "app.MapPut(\"/account/admin/community/reports/{id:long}\""
+                 })
+        {
+            var start = communitySource.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : communitySource.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : communitySource[start..(end < 0 ? communitySource.Length : end)];
+            var usesLockedSnapshot = routePath.Contains("forum/topics/", StringComparison.Ordinal)
+                ? handler.Contains("ReadModerationSnapshotAsync(connection,tx", StringComparison.Ordinal)
+                : handler.Contains("ReadAssignmentSnapshotAsync(connection,tx", StringComparison.Ordinal);
+            if (!handler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+                !usesLockedSnapshot ||
+                !handler.Contains("PlatformPermission.ModerateCommunity", StringComparison.Ordinal) ||
+                !handler.Contains("admin_audit", StringComparison.Ordinal) ||
+                !handler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+                handler.Contains("HasPermission(db,actor.Value.Id", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Community moderation mutation {routePath} must use transaction-locked authorization and audit its committed change.");
+        }
+        var forumTopicModerationStart = communitySource.IndexOf("app.MapPut(\"/account/admin/forum/topics/{id:long}\"", StringComparison.Ordinal);
+        var forumTopicModerationEnd = forumTopicModerationStart < 0 ? -1 : communitySource.IndexOf("app.Map", forumTopicModerationStart + 1, StringComparison.Ordinal);
+        var forumTopicModeration = forumTopicModerationStart < 0 ? string.Empty : communitySource[forumTopicModerationStart..(forumTopicModerationEnd < 0 ? communitySource.Length : forumTopicModerationEnd)];
+        if (!forumTopicModeration.Contains("ReadModerationSnapshotAsync(connection,tx", StringComparison.Ordinal) ||
+            !forumTopicModeration.Contains("FOR UPDATE OF t,a", StringComparison.Ordinal) ||
+            !forumTopicModeration.Contains("targetRole!=\"Owner\"", StringComparison.Ordinal) ||
+            !forumTopicModeration.Contains("actor.Value.Id==targetId", StringComparison.Ordinal))
+            throw new InvalidOperationException("Forum topic moderation must lock the target, enforce hierarchy and Owner/self protections from current role data.");
+        Console.WriteLine("PASS forum/community report and topic moderation lock current authorization and commit audited changes");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPut(\"/account/admin/community/channels/{slug}/members/{astatId:long}\"",
+                     "app.MapDelete(\"/account/admin/community/channels/{slug}/members/{astatId:long}\"",
+                     "app.MapPut(\"/account/admin/community/channels/{slug}\""
+                 })
+        {
+            var start = communitySource.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : communitySource.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : communitySource[start..(end < 0 ? communitySource.Length : end)];
+            if (!handler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+                !handler.Contains("ReadAssignmentSnapshotAsync(connection,tx", StringComparison.Ordinal) ||
+                !handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageCommunitySettings))", StringComparison.Ordinal) ||
+                !handler.Contains("admin_audit", StringComparison.Ordinal) ||
+                !handler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+                handler.Contains("HasPermission(db,actor.Value.Id", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Community channel administration mutation {routePath} must authorize from locked current role data and atomically audit its change.");
+        }
+        Console.WriteLine("PASS channel member and policy changes authorize and audit within a transaction-locked role snapshot");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPost(\"/account/admin/status/incidents\"",
+                     "app.MapPut(\"/account/admin/status/incidents/{id:long}/resolve\""
+                 })
+        {
+            var start = communitySource.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : communitySource.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : communitySource[start..(end < 0 ? communitySource.Length : end)];
+            if (!handler.Contains("LockedActor(connection,transaction,ctx,ct)", StringComparison.Ordinal) ||
+                !handler.Contains("IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId)", StringComparison.Ordinal) ||
+                !handler.Contains("admin_audit", StringComparison.Ordinal) ||
+                !handler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+                handler.Contains("Audit(db,actor.Value.Id", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Public status mutation {routePath} must verify the locked Owner and commit its audit record atomically.");
+        }
+        Console.WriteLine("PASS public incident creation and resolution recheck the locked Owner and atomically audit the change");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPost(\"/account/admin/roadmap\"",
+                     "app.MapPut(\"/account/admin/roadmap/{id:long}\"",
+                     "app.MapDelete(\"/account/admin/roadmap/{id:long}\""
+                 })
+        {
+            var start = communitySource.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : communitySource.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : communitySource[start..(end < 0 ? communitySource.Length : end)];
+            if (!handler.Contains("LockedActor(connection,transaction,ctx,ct)", StringComparison.Ordinal) ||
+                !handler.Contains("IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId)", StringComparison.Ordinal) ||
+                !handler.Contains("admin_audit", StringComparison.Ordinal) ||
+                !handler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+                handler.Contains("Audit(db,actor.Value.Id", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Roadmap mutation {routePath} must verify the locked Owner and commit its audit record atomically.");
+        }
+        Console.WriteLine("PASS roadmap create, edit, and delete recheck the locked Owner and atomically audit the change");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPost(\"/account/admin/releases\"",
+                     "app.MapPut(\"/account/admin/releases/{id:long}\"",
+                     "app.MapDelete(\"/account/admin/releases/{id:long}\""
+                 })
+        {
+            var start = communitySource.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : communitySource.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : communitySource[start..(end < 0 ? communitySource.Length : end)];
+            if (!handler.Contains("LockedActor(connection,transaction,ctx,ct)", StringComparison.Ordinal) ||
+                !handler.Contains("IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId)", StringComparison.Ordinal) ||
+                !handler.Contains("admin_audit", StringComparison.Ordinal) ||
+                !handler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+                handler.Contains("Audit(db,actor.Value.Id", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Release mutation {routePath} must verify the locked Owner and atomically audit its change.");
+        }
+        Console.WriteLine("PASS release publish, edit, and withdrawal recheck the locked Owner and atomically audit the change");
+        var academyCatalogStart = communitySource.IndexOf("app.MapPut(\"/account/admin/academy/catalog\"", StringComparison.Ordinal);
+        var academyCatalogEnd = academyCatalogStart < 0 ? -1 : communitySource.IndexOf("app.Map", academyCatalogStart + 1, StringComparison.Ordinal);
+        var academyCatalogHandler = academyCatalogStart < 0 ? string.Empty : communitySource[academyCatalogStart..(academyCatalogEnd < 0 ? communitySource.Length : academyCatalogEnd)];
+        if (!academyCatalogHandler.Contains("LockedActor(connection, tx, ctx, ct)", StringComparison.Ordinal) ||
+            !academyCatalogHandler.Contains("ReadAssignmentSnapshotAsync(connection, tx", StringComparison.Ordinal) ||
+            !academyCatalogHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAcademy))", StringComparison.Ordinal) ||
+            !academyCatalogHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !academyCatalogHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            academyCatalogHandler.Contains("HasPermission(db, actor.Value.Id", StringComparison.Ordinal))
+            throw new InvalidOperationException("Academy catalog updates must authorize from locked current role data and commit the catalog and audit together.");
+        Console.WriteLine("PASS Academy catalog updates authorize from locked role data and atomically audit the change");
+        var saveNewsStart = communitySource.IndexOf("private static async Task<IResult> SaveNews(", StringComparison.Ordinal);
+        var saveNewsEnd = saveNewsStart < 0 ? -1 : communitySource.IndexOf("private static bool SafeHttps", saveNewsStart, StringComparison.Ordinal);
+        var saveNewsHandler = saveNewsStart < 0 ? string.Empty : communitySource[saveNewsStart..(saveNewsEnd < 0 ? communitySource.Length : saveNewsEnd)];
+        if (!saveNewsHandler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+            !saveNewsHandler.Contains("ReadAssignmentSnapshotAsync(connection,tx", StringComparison.Ordinal) ||
+            !saveNewsHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.PublishNews))", StringComparison.Ordinal) ||
+            !saveNewsHandler.Contains("AdminReauthentication.VerifyAsync(connection,tx", StringComparison.Ordinal) ||
+            !saveNewsHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !saveNewsHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            saveNewsHandler.Contains("HasPermission(db,actor.Value.Id", StringComparison.Ordinal))
+            throw new InvalidOperationException("Official news create/edit must authorize and verify the actor inside the transaction that commits the audited change.");
+        var newsDeleteStart = communitySource.IndexOf("app.MapPost(\"/account/admin/news/{id:long}/delete\"", StringComparison.Ordinal);
+        var newsDeleteEnd = newsDeleteStart < 0 ? -1 : communitySource.IndexOf("app.Map", newsDeleteStart + 1, StringComparison.Ordinal);
+        var newsDeleteHandler = newsDeleteStart < 0 ? string.Empty : communitySource[newsDeleteStart..(newsDeleteEnd < 0 ? communitySource.Length : newsDeleteEnd)];
+        if (!newsDeleteHandler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+            !newsDeleteHandler.Contains("ReadAssignmentSnapshotAsync(connection,tx", StringComparison.Ordinal) ||
+            !newsDeleteHandler.Contains("AdminReauthentication.VerifyAsync(connection,tx", StringComparison.Ordinal) ||
+            !newsDeleteHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !newsDeleteHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            newsDeleteHandler.Contains("HasPermission(db,actor.Value.Id", StringComparison.Ordinal))
+            throw new InvalidOperationException("Official news deletion must authorize and verify the actor inside its audited transaction.");
+        Console.WriteLine("PASS official news create/edit/delete authorize and reauthenticate inside their audit transactions");
+        var achievementAwardStart = communitySource.IndexOf("app.MapPost(\"/account/admin/achievements/{target:guid}\"", StringComparison.Ordinal);
+        var achievementAwardEnd = achievementAwardStart < 0 ? -1 : communitySource.IndexOf("app.Map", achievementAwardStart + 1, StringComparison.Ordinal);
+        var achievementAwardHandler = achievementAwardStart < 0 ? string.Empty : communitySource[achievementAwardStart..(achievementAwardEnd < 0 ? communitySource.Length : achievementAwardEnd)];
+        if (!achievementAwardHandler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+            !achievementAwardHandler.Contains("IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId)", StringComparison.Ordinal) ||
+            !achievementAwardHandler.Contains("FOR UPDATE", StringComparison.Ordinal) ||
+            !achievementAwardHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !achievementAwardHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            !achievementAwardHandler.Contains("Results.Conflict", StringComparison.Ordinal) ||
+            achievementAwardHandler.Contains("var actor=await Actor(db,ctx,ct)", StringComparison.Ordinal))
+            throw new InvalidOperationException("Manual achievement grants must recheck the locked Owner, lock the target, and distinguish duplicate grants while auditing atomically.");
+        Console.WriteLine("PASS manual achievement grants lock the Owner and target and atomically audit grants");
+        var supportUpdateStart = communitySource.IndexOf("app.MapPut(\"/account/admin/support/tickets/{id:long}\"", StringComparison.Ordinal);
+        var supportUpdateEnd = supportUpdateStart < 0 ? -1 : communitySource.IndexOf("app.Map", supportUpdateStart + 1, StringComparison.Ordinal);
+        var supportUpdateHandler = supportUpdateStart < 0 ? string.Empty : communitySource[supportUpdateStart..(supportUpdateEnd < 0 ? communitySource.Length : supportUpdateEnd)];
+        if (!supportUpdateHandler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("ReadAssignmentSnapshotAsync(connection,tx", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageSupport))", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("authority.RequestedPermissions.Contains(nameof(PlatformPermission.ManageSupport))", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("FOR UPDATE", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            supportUpdateHandler.Contains("HasPermission(db,actor.Value.Id", StringComparison.Ordinal))
+            throw new InvalidOperationException("Support ticket changes must lock and recheck actor and assignee permissions before the audited transaction commits.");
+        Console.WriteLine("PASS support ticket changes lock current actor/assignee permissions and commit audit plus notifications atomically");
+        foreach (var routePath in new[] { "app.MapPost(\"/account/admin/reset\"", "app.MapPost(\"/account/admin/delete\"" })
+        {
+            var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : roleAssignmentStart[start..(end < 0 ? roleAssignmentStart.Length : end)];
+            if (!handler.Contains("ReadLockedActor(connection, transaction, ctx, ct)", StringComparison.Ordinal) ||
+                !handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAccounts))", StringComparison.Ordinal) ||
+                !handler.Contains("AdminReauthentication.VerifyAsync(connection, transaction", StringComparison.Ordinal) ||
+                !handler.Contains("targetAuthority.ActorPriority", StringComparison.Ordinal) ||
+                !handler.Contains("targetAuthority.TargetPriority", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Critical account operation {routePath} must use locked permissions, role hierarchy, and password/MFA step-up verification.");
+        }
+        Console.WriteLine("PASS administrative password reset and account deletion require locked ManageAccounts, role hierarchy, and step-up verification");
+        var roleHierarchyStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/role-hierarchy\"", StringComparison.Ordinal);
+        var roleHierarchyNextRoute = roleHierarchyStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", roleHierarchyStart + 1, StringComparison.Ordinal);
+        var roleHierarchyHandler = roleHierarchyStart < 0 ? string.Empty : roleAssignmentStart[roleHierarchyStart..(roleHierarchyNextRoute < 0 ? roleAssignmentStart.Length : roleHierarchyNextRoute)];
+        if (!roleHierarchyHandler.Contains("ReadAdminActor(db, ctx, ct)", StringComparison.Ordinal) ||
+            !roleHierarchyHandler.Contains("PlatformPermission.ManageUsers", StringComparison.Ordinal) ||
+            !roleHierarchyHandler.Contains("PlatformPermission.ModerateCommunity", StringComparison.Ordinal) ||
+            !roleHierarchyHandler.Contains("SELECT role_key,priority FROM astatradon.platform_roles", StringComparison.Ordinal) ||
+            !roleHierarchyHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Role hierarchy must use authenticated server data and require a moderation or user-management capability.");
+        Console.WriteLine("PASS role hierarchy uses authenticated server priorities and requires moderation or user-management access");
+        var overviewStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/overview\"", StringComparison.Ordinal);
+        var overviewNextRoute = overviewStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", overviewStart + 1, StringComparison.Ordinal);
+        var overviewHandler = overviewStart < 0 ? string.Empty : roleAssignmentStart[overviewStart..(overviewNextRoute < 0 ? roleAssignmentStart.Length : overviewNextRoute)];
+        if (!overviewHandler.Contains("PlatformPermission.ManageUsers", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("PlatformPermission.ModerateCommunity", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("PlatformPermission.ManageSupport", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("PlatformPermission.ViewAuditLogs", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("chat_reports WHERE resolved_at IS NULL", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("support_tickets WHERE status IN", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("recentAdminEvents = recentEvents", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Command Center metrics must use live data, respect per-queue permissions, and prevent private response caching.");
+        Console.WriteLine("PASS Command Center reports, support, moderation, audit and private-cache controls use live server data and capabilities");
+        var usersSearchStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/users\"", StringComparison.Ordinal);
+        var usersSearchNextRoute = usersSearchStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", usersSearchStart + 1, StringComparison.Ordinal);
+        var usersSearchHandler = usersSearchStart < 0 ? string.Empty : roleAssignmentStart[usersSearchStart..(usersSearchNextRoute < 0 ? roleAssignmentStart.Length : usersSearchNextRoute)];
+        if (!usersSearchHandler.Contains("PlatformPermission.ManageUsers", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("status is not (\"all\" or \"active\" or \"blocked\" or \"suspended\" or \"muted\" or \"review\" or \"unconfirmed\")", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("sortKey is not (\"name\" or \"email\" or \"role\" or \"created\")", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("roleFilter.Length > 64", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("a.confirmed=true", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("LIMIT $6 OFFSET $7", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("X-Total-Count", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Admin user search must enforce ManageUsers, validate filters/sort fields, paginate with bound parameters, expose totals, and prevent private caching.");
+        Console.WriteLine("PASS admin user search enforces access, safe filters/sorting, bounded pagination, totals, and no-store");
+        var auditStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/audit\"", StringComparison.Ordinal);
+        var auditNextRoute = auditStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", auditStart + 1, StringComparison.Ordinal);
+        var auditHandler = auditStart < 0 ? string.Empty : roleAssignmentStart[auditStart..(auditNextRoute < 0 ? roleAssignmentStart.Length : auditNextRoute)];
+        if (!auditHandler.Contains("PlatformPermission.ViewAuditLogs", StringComparison.Ordinal) ||
+            !auditHandler.Contains("query.Length > 120 || actionFilter.Length > 80", StringComparison.Ordinal) ||
+            !auditHandler.Contains("LIMIT $3 OFFSET $4", StringComparison.Ordinal) ||
+            !auditHandler.Contains("X-Total-Count", StringComparison.Ordinal) ||
+            !auditHandler.Contains("audit.old_role,audit.new_role", StringComparison.Ordinal) ||
+            !auditHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Audit Center must retain ViewAuditLogs, bound search and page size, return role changes, and prevent private caching.");
+        Console.WriteLine("PASS Audit Center enforces access, bounded filters, pagination, role before/after values and no-store");
+        var userDetailStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/users/{accountId:guid}/detail\"", StringComparison.Ordinal);
+        var userDetailNextRoute = userDetailStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", userDetailStart + 1, StringComparison.Ordinal);
+        var userDetailHandler = userDetailStart < 0 ? string.Empty : roleAssignmentStart[userDetailStart..(userDetailNextRoute < 0 ? roleAssignmentStart.Length : userDetailNextRoute)];
+        if (!userDetailHandler.Contains("PlatformPermission.ManageUsers", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("PlatformPermission.ManageAccounts", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("PlatformPermission.ViewAuditLogs", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("PlatformPermission.ModerateCommunity", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("lastActivity=canManageAccounts?lastActivity:null", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("activeSessionCount=canManageAccounts?", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("SELECT device_name,created_at,last_seen_at,expires", StringComparison.Ordinal) ||
+            !userDetailHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal) ||
+            userDetailHandler.Contains("s.access", StringComparison.Ordinal) || userDetailHandler.Contains("s.refresh", StringComparison.Ordinal))
+            throw new InvalidOperationException("User details must enforce ManageUsers, gate sensitive data by permissions, omit session credentials, and use no-store.");
+        Console.WriteLine("PASS administrative user details gate email, MFA, sessions and histories by capability and omit session secrets");
+        if (!programSource.Contains("ALTER TABLE astatradon.role_audit ADD COLUMN IF NOT EXISTS old_role text", StringComparison.Ordinal) ||
+            !programSource.Contains("INSERT INTO astatradon.role_audit(actor,target,action,reason,old_role,new_role)", StringComparison.Ordinal) ||
+            !programSource.Contains("CREATE TABLE IF NOT EXISTS astatradon.admin_user_notes", StringComparison.Ordinal))
+            throw new InvalidOperationException("Role transitions must retain old/new role values and admin notes require additive storage.");
+        Console.WriteLine("PASS role history preserves previous/new roles and administrative notes use additive storage");
+        var safeReleaseUrls = new[]
+        {
+            "https://downloads.example.test/AstatRadon.zip",
+            "/download/release.json",
+            "/download/releases/AstatRadon-0.5.0.zip?source=official"
+        };
+        var unsafeReleaseUrls = new[]
+        {
+            "javascript:alert(1)", "http://downloads.example.test/file.zip", "//downloads.example.test/file.zip",
+            "https://trusted.example.test@evil.example.test/file.zip", "/download/../control/index.html",
+            "/download/%2e%2e/control/index.html", "/download/%252e%252e/control/index.html",
+            "/download/folder\\..\\control", "/download//control", "/download/./control", "/download/"
+        };
+        if (safeReleaseUrls.Any(url => !ReleaseDownloadUrlPolicy.IsSafe(url)) || unsafeReleaseUrls.Any(url => ReleaseDownloadUrlPolicy.IsSafe(url)) ||
+            ReleaseDownloadUrlPolicy.IsSafe(null) || ReleaseDownloadUrlPolicy.IsSafe(" /download/release.json"))
+            throw new InvalidOperationException("Release download URL validation accepted an unsafe value or rejected a supported URL.");
+        Console.WriteLine("PASS release download URLs reject escaped traversal, misleading authorities, and unsupported paths");
+        var forwardedOptions = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions();
+        LoopbackForwardedHeaders.Configure(forwardedOptions);
+        if (forwardedOptions.ForwardedHeaders != (Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto) ||
+            forwardedOptions.ForwardLimit != 1 || forwardedOptions.KnownIPNetworks.Count != 0 || forwardedOptions.KnownProxies.Count != 2 ||
+            !forwardedOptions.KnownProxies.Contains(System.Net.IPAddress.Loopback) || !forwardedOptions.KnownProxies.Contains(System.Net.IPAddress.IPv6Loopback))
+            throw new InvalidOperationException("Forwarded-header trust must be limited to a single loopback proxy hop.");
+        var proxyBuilder = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder();
+        proxyBuilder.WebHost.UseTestServer();
+        proxyBuilder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(LoopbackForwardedHeaders.Configure);
+        var proxyApp = proxyBuilder.Build();
+        proxyApp.Use(async (context, next) =>
+        {
+            if (context.Request.Path == "/untrusted") context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.9");
+            await next();
+        });
+        proxyApp.UseForwardedHeaders();
+        proxyApp.Run(async context => await context.Response.WriteAsync($"{context.Connection.RemoteIpAddress}|{context.Request.Scheme}"));
+        await proxyApp.StartAsync();
+        var proxyClient = proxyApp.GetTestClient();
+        var trustedRequest = new HttpRequestMessage(HttpMethod.Get, "/trusted");
+        trustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-For", "192.0.2.77, 198.51.100.5");
+        trustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");
+        var trustedResponse = await proxyClient.SendAsync(trustedRequest);
+        var trustedProjection = await trustedResponse.Content.ReadAsStringAsync();
+        var untrustedRequest = new HttpRequestMessage(HttpMethod.Get, "/untrusted");
+        untrustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-For", "198.51.100.5");
+        untrustedRequest.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");
+        var untrustedResponse = await proxyClient.SendAsync(untrustedRequest);
+        var untrustedProjection = await untrustedResponse.Content.ReadAsStringAsync();
+        await proxyApp.StopAsync();
+        await proxyApp.DisposeAsync();
+        if (trustedProjection != "198.51.100.5|https" || untrustedProjection != "203.0.113.9|http")
+            throw new InvalidOperationException("Forwarded-header middleware accepted an untrusted proxy or more than one hop.");
+        Console.WriteLine("PASS forwarded client metadata trusts only one IPv4/IPv6 loopback proxy hop");
+        var deviceProof = System.Text.Encoding.UTF8.GetBytes("device-trust-test-proof");
+        using (var p256 = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256))
+        using (var p384 = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP384))
+        {
+            var p256Spki = p256.ExportSubjectPublicKeyInfo();
+            var p256Signature = p256.SignData(deviceProof, System.Security.Cryptography.HashAlgorithmName.SHA256);
+            var p384Spki = p384.ExportSubjectPublicKeyInfo();
+            var p384Signature = p384.SignData(deviceProof, System.Security.Cryptography.HashAlgorithmName.SHA256);
+            if (!DeviceTrustSignatureVerifier.VerifyP256(p256Spki, deviceProof, p256Signature) ||
+                DeviceTrustSignatureVerifier.VerifyP256(p384Spki, deviceProof, p384Signature) ||
+                DeviceTrustSignatureVerifier.VerifyP256(p256Spki.Concat(new byte[] { 0 }).ToArray(), deviceProof, p256Signature) ||
+                DeviceTrustSignatureVerifier.VerifyP256(new byte[] { 1, 2, 3 }, deviceProof, p256Signature))
+                throw new InvalidOperationException("Device Trust signature verification accepted an unsupported or malformed key.");
+        }
+        Console.WriteLine("PASS Device Trust accepts complete P-256 proofs and rejects other curves, trailing SPKI data, and malformed keys");
+        var achievementType = typeof(TotpService).Assembly.GetType("AstatRadon.Server.AchievementProgression")
+            ?? throw new InvalidOperationException("Achievement progression catalog was not found");
+        var achievementCatalog = achievementType.GetProperty("Catalog", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            ?.GetValue(null) as System.Collections.IDictionary
+            ?? throw new InvalidOperationException("Achievement catalog could not be inspected");
+        var rarityValues = new HashSet<string>(["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Unique"], StringComparer.Ordinal);
+        var translatedAchievementTitles = 0;
+        foreach (var item in achievementCatalog.Values)
+        {
+            if (item is null) throw new InvalidOperationException("Achievement catalog contains a null definition");
+            var definitionType = item.GetType();
+            string ReadText(string name) => definitionType.GetProperty(name)?.GetValue(item) as string ?? string.Empty;
+            var title = ReadText("Title");
+            if (string.IsNullOrWhiteSpace(ReadText("Code")) || string.IsNullOrWhiteSpace(ReadText("Title")) ||
+                string.IsNullOrWhiteSpace(ReadText("Description")) || string.IsNullOrWhiteSpace(ReadText("Category")) ||
+                string.IsNullOrWhiteSpace(ReadText("Condition")) || string.IsNullOrWhiteSpace(ReadText("Icon")) ||
+                !rarityValues.Contains(ReadText("Rarity")))
+                throw new InvalidOperationException("Achievement catalog contains an incomplete or unsupported definition");
+            if (string.Equals(AchievementDisplayText.Title(title), title, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Achievement title '{title}' has no Russian Desktop translation");
+            translatedAchievementTitles++;
+        }
+        var repositoryRoot = Path.GetFullPath(Path.Combine(sourceRoot, ".."));
+        var desktopAchievementUi = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+        var webProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "sites", "astatradon", "src", "profile", "profile.js"));
+        var websiteProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "website", "profile", "profile.js"));
+        foreach (var item in achievementCatalog.Values)
+        {
+            var icon = item!.GetType().GetProperty("Icon")?.GetValue(item) as string ?? string.Empty;
+            if (!desktopAchievementUi.Contains($"\"{icon}\" =>", StringComparison.Ordinal) ||
+                !webProfileUi.Contains(icon, StringComparison.Ordinal) ||
+                !websiteProfileUi.Contains(icon, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Achievement icon '{icon}' is not rendered by Desktop and both Web profile sources.");
+        }
+        if (!desktopAchievementUi.Contains("AchievementIconGlyph(item.Icon)", StringComparison.Ordinal) ||
+            !webProfileUi.Contains("ICON_GLYPHS[item.icon]", StringComparison.Ordinal) ||
+            !websiteProfileUi.Contains("ICON_GLYPHS[item.icon]", StringComparison.Ordinal))
+            throw new InvalidOperationException("Achievement progress and profile cards must display their catalog icon.");
+        Console.WriteLine("PASS every achievement catalog icon is rendered in Desktop and both Web profile sources");
+        var courseConditions = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["course_ethical_hacking"] = "Завершите курс «Этичный взлом».",
+            ["course_digital_forensics"] = "Завершите курс «Цифровая криминалистика».",
+            ["course_linux_fundamentals"] = "Завершите курс «Основы Linux».",
+            ["course_ctf_challenges"] = "Завершите курс «Задания CTF»."
+        };
+        foreach (var (code, expectedCondition) in courseConditions)
+        {
+            var definition = achievementCatalog[code]
+                ?? throw new InvalidOperationException($"Achievement '{code}' is missing");
+            var actualCondition = definition.GetType().GetProperty("Condition")?.GetValue(definition) as string;
+            if (!string.Equals(actualCondition, expectedCondition, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Achievement '{code}' has unexpected or untranslated condition '{actualCondition}'");
+        }
+        if (achievementCatalog.Count < 60)
+            throw new InvalidOperationException($"Achievement catalog has {achievementCatalog.Count} definitions; at least 60 are required");
+        var metricsType = achievementType.GetNestedType("Metrics", System.Reflection.BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("Achievement metrics were not found");
+        var metricsConstructor = metricsType.GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+            .Single(constructor => constructor.GetParameters().Length == 16);
+        var historicalEligibility = metricsConstructor.Invoke([
+            0L, DateTimeOffset.UtcNow, 0, new HashSet<string>(StringComparer.Ordinal),
+            0, 0, 0, 0, 0, 0, 0, 0, 0, true, true, 0]);
+        var meetsCondition = achievementType.GetMethod("MeetsCondition", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            ?? throw new InvalidOperationException("Achievement condition evaluator was not found");
+        foreach (var code in new[] { "winter_learner", "launch_cohort" })
+        {
+            var definition = achievementCatalog[code]
+                ?? throw new InvalidOperationException($"Achievement '{code}' is missing");
+            if (meetsCondition.Invoke(null, [definition, historicalEligibility, Guid.NewGuid(), null]) is not true)
+                throw new InvalidOperationException($"Historically eligible achievement '{code}' could not be awarded after its availability window");
+        }
+        var achievementSource = File.ReadAllText(Path.Combine(serverSource, "AchievementProgression.cs"));
+        var historicalEligibilityStart = achievementSource.IndexOf("AchievementMetric.WinterCourse =>", StringComparison.Ordinal);
+        var historicalEligibilityEnd = achievementSource.IndexOf("AchievementMetric.OwnerOnly =>", historicalEligibilityStart, StringComparison.Ordinal);
+        if (historicalEligibilityStart < 0 || historicalEligibilityEnd <= historicalEligibilityStart)
+            throw new InvalidOperationException("Could not isolate seasonal and launch-cohort eligibility rules.");
+        var historicalEligibilitySource = achievementSource[historicalEligibilityStart..historicalEligibilityEnd];
+        if (!historicalEligibilitySource.Contains("AchievementMetric.WinterCourse => m.WinterCourse", StringComparison.Ordinal) ||
+            !historicalEligibilitySource.Contains("AchievementMetric.LaunchCohort => m.LaunchCohort", StringComparison.Ordinal) ||
+            historicalEligibilitySource.Contains("UtcNow", StringComparison.Ordinal))
+            throw new InvalidOperationException("Seasonal and launch-cohort eligibility must depend on verified event history, not the current date.");
+        Console.WriteLine("PASS seasonal and launch-cohort awards remain claimable from verified historical eligibility after their windows close");
+        Console.WriteLine($"PASS achievement catalog has {achievementCatalog.Count} definitions with Russian titles and course conditions ({translatedAchievementTitles} translated)");
+        var roleSeedStart = programSource.IndexOf("INSERT INTO astatradon.platform_roles", StringComparison.Ordinal);
+        var roleSeedEnd = programSource.IndexOf("ON CONFLICT(role_key)", roleSeedStart, StringComparison.Ordinal);
+        if (roleSeedStart < 0 || roleSeedEnd <= roleSeedStart)
+            throw new InvalidOperationException("The shared built-in role catalog seed could not be located.");
+        var roleSeedSource = programSource[roleSeedStart..roleSeedEnd];
+        var seededRoles = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var line in roleSeedSource.Split('\n'))
+        {
+            var roleMatch = Regex.Match(line, @"^\s*\('(?<role>[^']+)'.*?ARRAY\[(?<permissions>[^\]]*)\](?:::\w+\[\])?,\s*(?:true|false),\s*(?:true|false)\)");
+            if (!roleMatch.Success) continue;
+            var permissions = Regex.Matches(roleMatch.Groups["permissions"].Value, "'(?<permission>[^']+)'")
+                .Select(match => match.Groups["permission"].Value).ToHashSet(StringComparer.Ordinal);
+            seededRoles.Add(roleMatch.Groups["role"].Value, permissions);
+        }
+        var expectedRoleKeys = new HashSet<string>(["Owner", "CoOwner", "SuperAdministrator", "Admin", "Administrator",
+            "SecurityOfficer", "SeniorModerator", "Moderator", "SupportLead", "CommunityManager", "ContentManager",
+            "AcademyManager", "Auditor", "SupportAgent", "Instructor", "JuniorModerator", "Analyst", "Member", "Guest"], StringComparer.Ordinal);
+        if (!expectedRoleKeys.SetEquals(seededRoles.Keys) ||
+            !seededRoles["Owner"].Contains(nameof(PlatformPermission.PublishNews)) ||
+            !seededRoles["Owner"].Contains(nameof(PlatformPermission.ManagePlatform)) ||
+            seededRoles.Where(pair => pair.Key != "Owner").Any(pair => pair.Value.Contains(nameof(PlatformPermission.PublishNews)) || pair.Value.Contains(nameof(PlatformPermission.ManagePlatform))))
+            throw new InvalidOperationException("The shared role catalog must include every built-in role and reserve critical news/platform permissions for Owner.");
+        Console.WriteLine($"PASS database role catalog defines {seededRoles.Count} built-in roles and reserves critical permissions for Owner");
+        var securityPoliciesStart = programSource.IndexOf("app.MapGet(\"/account/admin/security-policies\"", StringComparison.Ordinal);
+        var securityPoliciesEnd = programSource.IndexOf("app.MapGet(\"/account/admin/role-hierarchy\"", securityPoliciesStart, StringComparison.Ordinal);
+        var securityPoliciesRoute = securityPoliciesStart < 0 || securityPoliciesEnd <= securityPoliciesStart ? string.Empty : programSource[securityPoliciesStart..securityPoliciesEnd];
+        var securityPolicyModel = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Core", "Models", "AdminSecurityPolicySnapshot.cs"));
+        if (!seededRoles["SecurityOfficer"].Contains(nameof(PlatformPermission.ManageSecurity)) ||
+            !securityPoliciesRoute.Contains("PlatformPermission.ManageSecurity", StringComparison.Ordinal) ||
+            !securityPoliciesRoute.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal) ||
+            !securityPolicyModel.Contains("bool TotpEncryptionConfigured", StringComparison.Ordinal) ||
+            !securityPolicyModel.Contains("bool ConfiguredOwnerIdentityPresent", StringComparison.Ordinal) ||
+            !securityPolicyModel.Contains("IReadOnlyList<string> AuthenticationRateLimitedEndpoints", StringComparison.Ordinal) ||
+            Regex.IsMatch(securityPolicyModel, "TotpEncryptionKey|SecretKey|Password|Token", RegexOptions.IgnoreCase) ||
+            !securityPoliciesRoute.Contains("authenticationThrottlePaths.Order", StringComparison.Ordinal) ||
+            !programSource.Contains("CanManageSecurity: await RolePermissions.HasAsync", StringComparison.Ordinal))
+            throw new InvalidOperationException("Security policy visibility must follow the shared ManageSecurity permission and disclose only a no-store configuration snapshot.");
+        Console.WriteLine("PASS security-policy snapshot uses ManageSecurity, no-store, server-effective limits, and no secret values");
+        var legacyAdminPermissions = new HashSet<string>([nameof(PlatformPermission.ModerateCommunity), nameof(PlatformPermission.ManageUsers),
+            nameof(PlatformPermission.ManageAccounts), nameof(PlatformPermission.ManageRoles), nameof(PlatformPermission.ManageCommunitySettings),
+            nameof(PlatformPermission.ViewAuditLogs), nameof(PlatformPermission.ManageSupport)], StringComparer.Ordinal);
+        if (!legacyAdminPermissions.SetEquals(seededRoles["Admin"]) ||
+            !programSource.Contains("SELECT id,NULL,'Member','Analyst','Migrated from legacy Analyst account role'", StringComparison.Ordinal) ||
+            !programSource.Contains("UPDATE astatradon.accounts SET professional_status='Analyst',role='Member' WHERE role='Analyst';", StringComparison.Ordinal))
+            throw new InvalidOperationException("Legacy Administrator permissions and Analyst professional identity must survive the role migration.");
+        Console.WriteLine("PASS Legacy Administrator keeps its administrative grants and Analyst accounts keep Analyst status without gaining privileges");
+        if (communityEndpointSource.Contains("private static readonly string[] Roles", StringComparison.Ordinal) ||
+            !communityEndpointSource.Contains("SELECT role_key FROM astatradon.platform_roles WHERE role_key<>'Analyst' AND priority<=$1", StringComparison.Ordinal) ||
+            !communityEndpointSource.Contains("UNION SELECT status_key AS key FROM astatradon.professional_statuses", StringComparison.Ordinal) ||
+            !communityEndpointSource.Contains("roles.Contains(\"Owner\",StringComparer.Ordinal)", StringComparison.Ordinal) ||
+            !communityEndpointSource.Contains("SELECT professional_status FROM astatradon.accounts WHERE id=$1 FOR SHARE", StringComparison.Ordinal))
+            throw new InvalidOperationException("Community channel access and post policies must resolve current role/status catalogs and keep Owner protected.");
+        Console.WriteLine("PASS channel visibility and selected-post policies resolve live role and professional-status catalogs");
+        var rolePermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "RolePermissions.cs")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        if (!rolePermissionsSource.Contains("permission is PlatformPermission.ManagePlatform or PlatformPermission.PublishNews) return false;", StringComparison.Ordinal) ||
+            !rolePermissionsSource.Contains("var actorPermissions = actorRole == \"Owner\"\n            ? actorIsConfiguredOwner ? Enum.GetNames<PlatformPermission>().ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal)\n            : roles.TryGetValue(actorRole, out var actor) ? actor.Permissions.ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);", StringComparison.Ordinal) ||
+            !rolePermissionsSource.Contains("actorPermissions.Remove(nameof(PlatformPermission.ManagePlatform));", StringComparison.Ordinal) ||
+            !rolePermissionsSource.Contains("actorPermissions.Remove(nameof(PlatformPermission.PublishNews));", StringComparison.Ordinal) ||
+            rolePermissionsSource.Contains("public static bool Has(", StringComparison.Ordinal) ||
+            !programSource.Contains("if (roleKey != \"Owner\") permissions = permissions.Where(permission => permission is not (nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews))).ToArray();", StringComparison.Ordinal))
+            throw new InvalidOperationException("Only the verified Owner may retain or receive the critical news/platform permissions.");
+        Console.WriteLine("PASS only the configured Owner retains official-news and critical platform permissions, including stale role rows");
+        var reauthenticationSource = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Server", "Security", "AdminReauthentication.cs"));
+        var reauthCommunitySource = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Server", "CommunityEndpoints.cs"));
+        var platformSettingsStart = programSource.IndexOf("app.MapPut(\"/account/admin/platform-settings\"", StringComparison.Ordinal);
+        var platformSettingsEnd = programSource.IndexOf("var monitorStop", platformSettingsStart, StringComparison.Ordinal);
+        var platformSettingsHandler = platformSettingsStart >= 0 && platformSettingsEnd > platformSettingsStart
+            ? programSource[platformSettingsStart..platformSettingsEnd]
+            : string.Empty;
+        if (platformSettingsHandler.Length == 0 || !platformSettingsHandler.Contains("AdminReauthentication.VerifyAsync", StringComparison.Ordinal) ||
+            !reauthCommunitySource.Contains("AdminReauthentication.VerifyAsync(connection,tx,actor.Value.Id,request.ReauthPassword,request.ReauthTotpCode", StringComparison.Ordinal) ||
+            !reauthenticationSource.Contains("FOR UPDATE", StringComparison.Ordinal) ||
+            !reauthenticationSource.Contains("last_totp_step", StringComparison.Ordinal) ||
+            !reauthenticationSource.Contains("DELETE FROM astatradon.mfa_recovery_codes", StringComparison.Ordinal) ||
+            !File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Core", "Models", "PlatformSettingsRequest.cs")).Contains("ReauthTotpCode", StringComparison.Ordinal))
+            throw new InvalidOperationException("Critical official platform and news changes must require a locked, replay-resistant password and optional MFA reauthentication proof.");
+        Console.WriteLine("PASS official platform settings and news writes/deletes require fresh password and, when enabled, single-use MFA proof");
+        foreach (var address in new[] { "127.0.0.1", "10.0.0.1", "169.254.169.254", "100.64.0.1", "192.0.0.1", "192.0.0.8", "192.0.0.170", "192.0.0.171", "192.0.0.255", "192.0.2.1", "::1", "::8.8.8.8", "fc00::1", "fe80::1", "2001:10::1", "2001:1f:ffff::1", "2001:db8::1", "::ffff:127.0.0.1" })
+            if (PublicRdapHttpHandler.IsPublicAddress(IPAddress.Parse(address)))
+                throw new InvalidOperationException($"RDAP public-address filter accepted non-public address {address}");
+        foreach (var address in new[] { "8.8.8.8", "192.0.0.9", "192.0.0.10", "2606:4700:4700::1111" })
+            if (!PublicRdapHttpHandler.IsPublicAddress(IPAddress.Parse(address)))
+                throw new InvalidOperationException($"RDAP public-address filter rejected global address {address}");
+
+        var privateResolutionUsed = false;
+        using (var rdapHandler = PublicRdapHttpHandler.CreateHandler((host, _) =>
+               {
+                   privateResolutionUsed = host == "registry.example";
+                   return Task.FromResult(new[] { IPAddress.Loopback });
+               }))
+        using (var rdapClient = new HttpClient(rdapHandler) { Timeout = TimeSpan.FromSeconds(2) })
+        {
+            try
+            {
+                using var _ = await rdapClient.GetAsync("https://registry.example/ip/8.8.8.8");
+                throw new InvalidOperationException("RDAP connected to a registry hostname resolved to loopback.");
+            }
+            catch (HttpRequestException) when (privateResolutionUsed) { }
+        }
+
+        var nonStandardPortResolved = false;
+        using (var rdapHandler = PublicRdapHttpHandler.CreateHandler((_, _) =>
+               {
+                   nonStandardPortResolved = true;
+                   return Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") });
+               }))
+        using (var rdapClient = new HttpClient(rdapHandler) { Timeout = TimeSpan.FromSeconds(2) })
+        {
+            try
+            {
+                using var _ = await rdapClient.GetAsync("https://registry.example:444/ip/8.8.8.8");
+                throw new InvalidOperationException("RDAP opened a non-standard HTTPS port.");
+            }
+            catch (HttpRequestException) when (!nonStandardPortResolved) { }
+        }
+        Console.WriteLine("PASS RDAP connects only to public IPs on HTTPS port 443 and blocks loopback DNS resolution");
+
+        if (AstatRankProgression.LevelForXp(-1) != 1 ||
+            AstatRankProgression.LevelForXp(99) != 1 ||
+            AstatRankProgression.LevelForXp(100) != 2 ||
+            AstatRankProgression.LevelForXp(224) != 2 ||
+            AstatRankProgression.LevelForXp(225) != 3 ||
+            AstatRankProgression.XpToNextLevel(0) != 100 ||
+            AstatRankProgression.XpToNextLevel(99) != 1 ||
+            AstatRankProgression.XpToNextLevel(100) != 125 ||
+            AstatRankProgression.XpToNextLevel(225) != 150)
+            throw new InvalidOperationException("Nonlinear XP level thresholds are inconsistent.");
+        var ranks = new[] { "Recruit", "Intern", "Operator", "Researcher", "Analyst", "SeniorAnalyst", "Specialist", "Expert", "LeadExpert", "Master", "EliteSpecialist", "Legend" };
+        for (var index = 0; index < ranks.Length; index++)
+        {
+            var level = index switch { 0 => 1, 1 => 5, 2 => 10, 3 => 15, 4 => 20, 5 => 30, 6 => 40, 7 => 50, 8 => 60, 9 => 70, 10 => 80, _ => 90 };
+            if (AstatRankProgression.RankForLevel(level) != ranks[index])
+                throw new InvalidOperationException($"Rank mapping for level {level} is inconsistent.");
+        }
+        Console.WriteLine("PASS nonlinear XP thresholds and all twelve ASTAT ranks");
+        try
+        {
+            _ = TotpService.Protect(vectorSecret, null);
+            throw new InvalidOperationException("TOTP secret protection succeeded without a configured key");
+        }
+        catch (InvalidOperationException error) when (error.Message.Contains("not configured", StringComparison.Ordinal)) { }
+        Console.WriteLine("PASS TOTP secret protection fails closed without server key");
+        var encryptionKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        try
+        {
+            _ = TotpService.Protect(vectorSecret.AsSpan(1), encryptionKey);
+            throw new InvalidOperationException("TOTP secret protection accepted a non-standard secret size");
+        }
+        catch (ArgumentException) { }
+        var encryptedSecret = TotpService.Protect(vectorSecret, encryptionKey);
+        var decryptedSecret = TotpService.Unprotect(encryptedSecret, encryptionKey);
+        try
+        {
+            if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(vectorSecret, decryptedSecret))
+                throw new InvalidOperationException("TOTP secret encryption round-trip failed");
+        }
+        finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(decryptedSecret); }
+        var wrongKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        try
+        {
+            _ = TotpService.Unprotect(encryptedSecret, wrongKey);
+            throw new InvalidOperationException("TOTP secret decryption accepted a different key");
+        }
+        catch (System.Security.Cryptography.CryptographicException) { }
+        var shortSecret = new byte[19];
+        var shortNonce = System.Security.Cryptography.RandomNumberGenerator.GetBytes(12);
+        var shortTag = new byte[16];
+        var shortCipher = new byte[shortSecret.Length];
+        var rawKey = Convert.FromBase64String(encryptionKey);
+        try
+        {
+            using (var aes = new System.Security.Cryptography.AesGcm(rawKey, 16))
+                aes.Encrypt(shortNonce, shortSecret, shortCipher, shortTag);
+            var malformedSecret = new byte[shortNonce.Length + shortTag.Length + shortCipher.Length];
+            shortNonce.CopyTo(malformedSecret, 0);
+            shortTag.CopyTo(malformedSecret, shortNonce.Length);
+            shortCipher.CopyTo(malformedSecret, shortNonce.Length + shortTag.Length);
+            try
+            {
+                _ = TotpService.Unprotect(malformedSecret, encryptionKey);
+                throw new InvalidOperationException("TOTP secret decryption accepted a non-standard secret size");
+            }
+            catch (System.Security.Cryptography.CryptographicException) { }
+            finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(malformedSecret); }
+        }
+        finally
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortSecret);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortNonce);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortTag);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(shortCipher);
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(rawKey);
+        }
+        try
+        {
+            _ = TotpService.Protect(vectorSecret, Convert.ToBase64String(new byte[31]));
+            throw new InvalidOperationException("TOTP secret protection accepted a short key");
+        }
+        catch (InvalidOperationException error) when (error.Message.Contains("32 bytes", StringComparison.Ordinal)) { }
+        try
+        {
+            _ = TotpService.Unprotect(encryptedSecret.AsSpan(0, 27), encryptionKey);
+            throw new InvalidOperationException("TOTP secret decryption accepted truncated data");
+        }
+        catch (System.Security.Cryptography.CryptographicException) { }
+        foreach (var tamperOffset in new[] { 0, 12, 28 })
+        {
+            var tampered = encryptedSecret.ToArray();
+            tampered[tamperOffset] ^= 0xff;
+            try
+            {
+                _ = TotpService.Unprotect(tampered, encryptionKey);
+                throw new InvalidOperationException($"Tampered TOTP ciphertext at offset {tamperOffset} was accepted");
+            }
+            catch (System.Security.Cryptography.CryptographicException) { }
+            finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(tampered); }
+        }
+        if (TotpService.CreateRecoveryCode() is not { Length: 32 } recoveryCode || recoveryCode.Any(c => !Uri.IsHexDigit(c) || char.IsLower(c)))
+            throw new InvalidOperationException("TOTP recovery code format is invalid");
+        System.Security.Cryptography.CryptographicOperations.ZeroMemory(encryptedSecret);
+        Console.WriteLine("PASS AES-GCM TOTP key validation, round-trip, and tamper rejection; recovery code format");
+
+        using (var kevCatalog = JsonDocument.Parse("""
+        {"vulnerabilities":[
+          {"cveID":"CVE-2025-0001","vendorProject":"Acme","product":"Portal","vulnerabilityName":"Portal injection","dateAdded":"2025-01-03","shortDescription":"Acme portal flaw","dueDate":"2025-01-10","knownRansomwareCampaignUse":"Unknown"},
+          {"cveID":"CVE-2025-0002","vendorProject":"Other","product":"Agent","vulnerabilityName":"Agent issue","dateAdded":"2025-01-02","shortDescription":"Other vendor issue","dueDate":"2025-01-09","knownRansomwareCampaignUse":"Known"}
+        ]}
+        """))
+        {
+            var normalizedKev = KnownExploitedVulnerabilities.NormalizeCatalog(kevCatalog.RootElement);
+            var allKev = KnownExploitedVulnerabilities.Filter(normalizedKev, "", DateTimeOffset.UnixEpoch);
+            var filteredKev = KnownExploitedVulnerabilities.Filter(normalizedKev, "ACME", DateTimeOffset.UnixEpoch);
+            if (allKev.GetProperty("results").GetArrayLength() != 2 ||
+                allKev.GetProperty("results")[0].GetProperty("id").GetString() != "CVE-2025-0001" ||
+                filteredKev.GetProperty("results").GetArrayLength() != 1 ||
+                filteredKev.GetProperty("results")[0].GetProperty("source").GetString() != "CISA KEV")
+                throw new InvalidOperationException("CISA KEV catalog filtering or ordering failed.");
+        }
+        Console.WriteLine("PASS CISA KEV cached-catalog projection and query filtering");
+
+        using var challengeHttp = new HttpClient(new StaticResponseHandler(
+            new HttpResponseMessage(HttpStatusCode.Unauthorized)
+            {
+                Content = new StringContent("{\"code\":\"totp_required\",\"message\":\"Введите код второго фактора.\"}", System.Text.Encoding.UTF8, "application/json")
+            }));
+        var challengeClient = new AccountClient(challengeHttp);
+        challengeClient.Configure("https://localhost/");
+        try
+        {
+            await challengeClient.LoginAsync(new LoginRequest("mfa@example.test", "password"));
+            throw new InvalidOperationException("MFA challenge response was treated as a successful login");
+        }
+        catch (AccountApiException error) when (error.StatusCode == HttpStatusCode.Unauthorized && error.Message == "Введите код второго фактора.") { }
+        if (challengeClient.Session is not null) throw new InvalidOperationException("MFA challenge unexpectedly created a client session");
+        Console.WriteLine("PASS API client exposes MFA login challenge and stays signed out");
+
+        using var logoutHttp = new HttpClient(new StaticResponseHandler(
+            new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            {
+                Content = new StringContent("API unavailable")
+            }));
+        var logoutClient = new AccountClient(logoutHttp);
+        logoutClient.Configure("https://localhost/");
+        logoutClient.Restore(new SessionResponse("access-token", "refresh-token", DateTimeOffset.UtcNow.AddMinutes(5)));
+        try
+        {
+            await logoutClient.LogoutAsync();
+            throw new InvalidOperationException("Unavailable logout endpoint was treated as successful server revocation");
+        }
+        catch (AccountApiException error) when (error.StatusCode == HttpStatusCode.ServiceUnavailable) { }
+        if (logoutClient.Session is not null)
+            throw new InvalidOperationException("Failed server logout retained local session credentials");
+        Console.WriteLine("PASS failed server logout clears local credentials while surfacing API unavailability");
+
+        if (OperatingSystem.IsWindows())
+        {
+            var trustRoot = Path.Combine(Path.GetTempPath(), "AstatRadon-Trust-Rotation-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(trustRoot);
+            var trustVault = new DeviceTrustVault(trustRoot);
+            using (var trustKey = trustVault.CreateKeyPair())
+                await trustVault.SaveAsync(Guid.NewGuid(), "old-trust-token", trustKey, null, false);
+            var trustHandler = new TrustRotationFailureHandler(trustRoot);
+            using var trustHttp = new HttpClient(trustHandler);
+            var trustClient = new AccountClient(trustHttp);
+            trustClient.Configure("https://localhost/");
+            try
+            {
+                await trustClient.LoginTrustedDeviceAsync(trustVault);
+                throw new InvalidOperationException("A failed rotated trust-token write was treated as successful login");
+            }
+            catch (IOException) { }
+            if (trustClient.Session is not null || !trustHandler.LogoutAttempted)
+                throw new InvalidOperationException("Failed trust-token persistence retained a session or did not attempt server revocation");
+            File.Delete(trustRoot);
+            Console.WriteLine("PASS trusted-device token persistence failure clears session and revokes issued refresh token");
+        }
+
+        foreach (var (status, expectedMessage) in new[]
+        {
+            (HttpStatusCode.BadGateway, "Шлюз не получил корректный ответ от API"),
+            (HttpStatusCode.ServiceUnavailable, "API временно недоступен"),
+            (HttpStatusCode.GatewayTimeout, "API не ответил вовремя"),
+            (HttpStatusCode.InternalServerError, "На сервере произошла ошибка")
+        })
+            await AssertPublicApiFailure(status, expectedMessage);
+
+        var nvdHandler = new NvdResponseHandler(
+            "{\"vulnerabilities\":[{}]}",
+            "{\"totalResults\":0,\"vulnerabilities\":[]}");
+        var statusCheckHandler = new StatusCheckHandler();
+        await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseContentRoot(Path.Combine(sourceRoot, "AstatRadon.Server"))
+                .UseSetting("ConnectionStrings:Accounts", "")
+                .UseSetting("PublicOrigin", "https://status-check.test")
+                .UseSetting("AuthenticationRateLimit:RequestsPerMinute", "3")
+                .ConfigureTestServices(services => services.AddHttpClient("NvdIntel")
+                    .ConfigurePrimaryHttpMessageHandler(() => nvdHandler)
+                    .Services.AddHttpClient("PublicStatusCheck")
+                    .ConfigurePrimaryHttpMessageHandler(() => statusCheckHandler));
+        });
         using var http = host.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        using (var malformedNvd = await http.GetAsync("/intel/cve"))
+            if (malformedNvd.StatusCode != HttpStatusCode.BadGateway)
+                throw new InvalidOperationException($"NVD response without required totalResults returned {malformedNvd.StatusCode}");
+        using (var validEmptyNvd = await http.GetAsync("/intel/cve"))
+            if (validEmptyNvd.StatusCode != HttpStatusCode.OK)
+                throw new InvalidOperationException($"NVD response with zero totalResults returned {validEmptyNvd.StatusCode}");
+        Console.WriteLine("PASS NVD endpoint rejects unpageable upstream responses and accepts a valid empty result page");
         using var health = await http.GetAsync("/health");
         if (health.StatusCode != HttpStatusCode.ServiceUnavailable)
             throw new InvalidOperationException($"Health returned {health.StatusCode}");
         Console.WriteLine("PASS health returns 503 without database");
+        using var publicStatusFirst = await http.GetAsync("/status/health");
+        using var publicStatusSecond = await http.GetAsync("/status/health");
+        using var firstStatusJson = await System.Text.Json.JsonDocument.ParseAsync(await publicStatusFirst.Content.ReadAsStreamAsync());
+        using var secondStatusJson = await System.Text.Json.JsonDocument.ParseAsync(await publicStatusSecond.Content.ReadAsStreamAsync());
+        if (publicStatusFirst.StatusCode != HttpStatusCode.OK || publicStatusSecond.StatusCode != HttpStatusCode.OK ||
+            statusCheckHandler.RequestCount != 2 ||
+            firstStatusJson.RootElement.GetProperty("checkedAt").GetDateTimeOffset() != secondStatusJson.RootElement.GetProperty("checkedAt").GetDateTimeOffset())
+            throw new InvalidOperationException("Public status did not reuse its cached snapshot and external checks.");
+        Console.WriteLine("PASS public status coalesces external and database health work for 30 seconds");
+
+        foreach (var mfaPath in new[] { "/account/mfa/confirm", "/ACCOUNT/MFA/CONFIRM/", "/account/mfa/%63onfirm" })
+        {
+            using var allowedMfaAttempt = await http.PostAsync(mfaPath,
+                new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+            if (allowedMfaAttempt.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"MFA route variant {mfaPath} did not reach the protected endpoint: {allowedMfaAttempt.StatusCode}");
+        }
+        using (var throttledMfaAttempt = await http.PostAsync("/account/mfa/confirm",
+                   new StringContent("{}", System.Text.Encoding.UTF8, "application/json")))
+            if (throttledMfaAttempt.StatusCode != HttpStatusCode.TooManyRequests)
+                throw new InvalidOperationException($"MFA endpoint did not enforce the configured limit across route variants: {throttledMfaAttempt.StatusCode}");
+        Console.WriteLine("PASS MFA endpoint rate limit is enforced across encoded, mixed-case, and trailing-slash route variants");
+
+        foreach (var (label, paths, canonicalPath) in new[]
+        {
+            ("Device Trust challenge", new[] { "/auth/device/challenge", "/AUTH/DEVICE/CHALLENGE/", "/auth/device/%63hallenge" }, "/auth/device/challenge"),
+            ("Device Trust login", new[] { "/auth/device/login", "/AUTH/DEVICE/LOGIN/", "/auth/device/%6cogin" }, "/auth/device/login")
+        })
+        {
+            foreach (var path in paths)
+            {
+                using var allowedDeviceAttempt = await http.PostAsync(path,
+                    new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+                if (allowedDeviceAttempt.StatusCode != HttpStatusCode.ServiceUnavailable)
+                    throw new InvalidOperationException($"{label} route variant {path} did not reach the protected endpoint: {allowedDeviceAttempt.StatusCode}");
+            }
+            using var throttledDeviceAttempt = await http.PostAsync(canonicalPath,
+                new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+            if (throttledDeviceAttempt.StatusCode != HttpStatusCode.TooManyRequests)
+                throw new InvalidOperationException($"{label} endpoint did not enforce the configured limit across route variants: {throttledDeviceAttempt.StatusCode}");
+            Console.WriteLine($"PASS {label} rate limit is enforced across encoded, mixed-case, and trailing-slash route variants");
+        }
+
+        var failedDatabaseProbe = await DatabaseReadiness.IsReadyAsync(_ => throw new Npgsql.NpgsqlException("Simulated unavailable PostgreSQL"), CancellationToken.None);
+        if (failedDatabaseProbe) throw new InvalidOperationException("Database readiness accepted a failed PostgreSQL probe");
+        var healthTimeout = Stopwatch.StartNew();
+        var slowDatabaseProbe = await DatabaseReadiness.IsReadyAsync(ct => Task.Delay(Timeout.InfiniteTimeSpan, ct), CancellationToken.None);
+        healthTimeout.Stop();
+        if (slowDatabaseProbe || healthTimeout.Elapsed < TimeSpan.FromSeconds(2) || healthTimeout.Elapsed > TimeSpan.FromSeconds(4))
+            throw new InvalidOperationException($"Database readiness timeout returned {slowDatabaseProbe} after {healthTimeout.Elapsed}");
+        Console.WriteLine("PASS health database probes fail closed on PostgreSQL errors and time out within three seconds");
+
+        using var unavailableDatabasePortReservation = new TcpListener(System.Net.IPAddress.Loopback, 0);
+        unavailableDatabasePortReservation.Start();
+        var unavailableDatabasePort = ((System.Net.IPEndPoint)unavailableDatabasePortReservation.LocalEndpoint).Port;
+        unavailableDatabasePortReservation.Stop();
+        await using var unavailableDatabaseHost = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseContentRoot(Path.Combine(sourceRoot, "AstatRadon.Server"))
+                .UseSetting("ConnectionStrings:Accounts", $"Host=127.0.0.1;Port={unavailableDatabasePort};Username=health-test;Password=health-test;Database=health-test;Timeout=2;Command Timeout=3;Pooling=false"));
+        using var unavailableDatabaseHttp = unavailableDatabaseHost.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        foreach (var route in new[] { "/health", "/api/health" })
+        {
+            using var unavailableDatabaseHealth = await unavailableDatabaseHttp.GetAsync(route);
+            if (unavailableDatabaseHealth.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"API failed to start gracefully when PostgreSQL was unavailable: {route} returned {unavailableDatabaseHealth.StatusCode}");
+        }
+        Console.WriteLine("PASS API starts in degraded mode and both health routes return 503 when PostgreSQL is unavailable");
+
+        using var reactionUnavailable = await http.PostAsync("/community/messages/1/reactions",
+            new StringContent("{\"emoji\":\"👍\"}", System.Text.Encoding.UTF8, "application/json"));
+        if (reactionUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new InvalidOperationException($"Nexus reaction mutation without a database returned {reactionUnavailable.StatusCode}");
+        Console.WriteLine("PASS Nexus reaction mutation fails closed when the database is unavailable");
+
+        foreach (var route in new (HttpMethod Method, string Path, string Body)[]
+        {
+            (HttpMethod.Get, "/community/professional-status-catalog", ""),
+            (HttpMethod.Get, "/community/channels", ""),
+            (HttpMethod.Get, "/community/channels/general/messages", ""),
+            (HttpMethod.Get, "/community/channels/general/events", ""),
+            (HttpMethod.Post, "/community/channels/general/messages", "{\"body\":\"probe\"}"),
+            (HttpMethod.Get, "/community/search?q=probe", ""),
+            (HttpMethod.Get, "/account/admin/community/channels", ""),
+            (HttpMethod.Get, "/account/admin/community/channels/general/members", ""),
+            (HttpMethod.Put, "/account/admin/community/channels/general/members/1", "{}"),
+            (HttpMethod.Delete, "/account/admin/community/channels/general/members/1", ""),
+            (HttpMethod.Put, "/account/admin/community/channels/general", "{\"postMode\":\"Everyone\",\"allowedRoles\":[],\"isClosed\":true}")
+        })
+        {
+            using var request = new HttpRequestMessage(route.Method, route.Path);
+            if (route.Body.Length > 0)
+                request.Content = new StringContent(route.Body, System.Text.Encoding.UTF8, "application/json");
+            using var unavailable = await http.SendAsync(request);
+            if (unavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"Closed-channel route {route.Method} {route.Path} without a database returned {unavailable.StatusCode}");
+        }
+        Console.WriteLine("PASS community role/status catalogs, channel reads, events, sends, search, and closed-membership administration fail closed without PostgreSQL");
+
+        foreach (var route in new (HttpMethod Method, string Path)[]
+        {
+            (HttpMethod.Get, "/community/blocks"),
+            (HttpMethod.Get, "/community/blocks/1"),
+            (HttpMethod.Post, "/community/blocks/1"),
+            (HttpMethod.Delete, "/community/blocks/1")
+        })
+        {
+            using var request = new HttpRequestMessage(route.Method, route.Path);
+            if (route.Method == HttpMethod.Post)
+                request.Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+            using var unavailable = await http.SendAsync(request);
+            if (unavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"Nexus block route {route.Method} {route.Path} without a database returned {unavailable.StatusCode}");
+        }
+        Console.WriteLine("PASS Nexus block routes fail closed when the database is unavailable");
+
+        foreach (var route in new (HttpMethod Method, string Path, string Body)[]
+        {
+            (HttpMethod.Get, "/community/dialogs", ""),
+            (HttpMethod.Post, "/community/dialogs", "{\"recipientAstatId\":1}"),
+            (HttpMethod.Get, "/community/dialogs/1/messages", ""),
+            (HttpMethod.Post, "/community/dialogs/1/messages", "{\"body\":\"probe\"}")
+        })
+        {
+            using var request = new HttpRequestMessage(route.Method, route.Path);
+            if (route.Body.Length > 0)
+                request.Content = new StringContent(route.Body, System.Text.Encoding.UTF8, "application/json");
+            using var unavailable = await http.SendAsync(request);
+            if (unavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+                throw new InvalidOperationException($"Nexus direct-message route {route.Method} {route.Path} without a database returned {unavailable.StatusCode}");
+        }
+        Console.WriteLine("PASS Nexus direct-message routes fail closed when the database is unavailable");
+
+        using var reopenUnavailable = await http.PostAsync("/support/tickets/1/reopen",
+            new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+        if (reopenUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new InvalidOperationException($"Support ticket reopen without a database returned {reopenUnavailable.StatusCode}");
+        Console.WriteLine("PASS support ticket reopen fails closed when the database is unavailable");
+        using var ratingUnavailable = await http.PutAsync("/support/tickets/1/rating",
+            new StringContent("{\"rating\":5}", System.Text.Encoding.UTF8, "application/json"));
+        if (ratingUnavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
+            throw new InvalidOperationException($"Support ticket rating without a database returned {ratingUnavailable.StatusCode}");
+        Console.WriteLine("PASS support ticket rating fails closed when the database is unavailable");
 
         var client = new AccountClient(http);
         client.Configure(http.BaseAddress!.AbsoluteUri);
-        var registration = new RegisterRequest("check_user", "check@example.test", "Example-Only-92!", true);
+        var registration = new RegisterRequest("check_user", "check@example.test", "Example-Only-92!", true, true,
+            LegalDocumentVersions.Terms, LegalDocumentVersions.Privacy);
         await Expect(HttpStatusCode.BadRequest, () => client.RegisterAsync(registration with { AcceptedTerms = false }));
+        await Expect(HttpStatusCode.BadRequest, () => client.RegisterAsync(registration with { AcceptedPrivacy = false }));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.RegisterAsync(registration));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.LoginAsync(new LoginRequest(registration.Email, registration.Password)));
+        await Expect(HttpStatusCode.ServiceUnavailable, () => client.RequestResetAsync(registration.Email));
         if (client.Session is not null) throw new InvalidOperationException("Unexpected session");
         Console.WriteLine("PASS rejected login leaves client signed out");
-    }
-
-
-    private static void CheckKevCatalog()
-    {
-        using var fixture = JsonDocument.Parse("""
-            {"vulnerabilities":[
-              {"cveID":"CVE-2025-0001","vendorProject":"Acme","product":"Widget","vulnerabilityName":"Older issue","dateAdded":"2025-01-02","shortDescription":"Old entry"},
-              {"cveID":"CVE-2025-0002","vendorProject":"Other","product":"Acme Suite","vulnerabilityName":"Newer issue","dateAdded":"2025-02-03","shortDescription":"New entry"}
-            ]}
-            """);
-        var catalog = KnownExploitedVulnerabilities.NormalizeCatalog(fixture.RootElement);
-        var filtered = KnownExploitedVulnerabilities.Filter(catalog, "acme", DateTimeOffset.UtcNow);
-        var results = filtered.GetProperty("results");
-        if (results.GetArrayLength() != 2 || results[0].GetProperty("id").GetString() != "CVE-2025-0002" ||
-            results[1].GetProperty("source").GetString() != "CISA KEV")
-            throw new InvalidOperationException("CISA KEV catalog filtering or newest-first ordering failed.");
-
-        var narrowed = KnownExploitedVulnerabilities.Filter(catalog, "older", DateTimeOffset.UtcNow)
-            .GetProperty("results");
-        if (narrowed.GetArrayLength() != 1 || narrowed[0].GetProperty("id").GetString() != "CVE-2025-0001")
-            throw new InvalidOperationException("CISA KEV catalog query filtering failed.");
-        Console.WriteLine("PASS CISA KEV normalized catalog query filtering and ordering");
     }
 
     private static async Task Expect(HttpStatusCode expected, Func<Task> action)
@@ -61,6 +1446,109 @@ internal static class ServerChecks
             return;
         }
         throw new InvalidOperationException($"Expected {expected}");
+    }
+
+    private static string ExtractRouteHandler(string source, System.Text.RegularExpressions.Match route,
+        System.Text.RegularExpressions.Regex nextRoutePattern)
+    {
+        var next = nextRoutePattern.Match(source, route.Index + route.Length);
+        var handlerEnd = next.Success ? next.Index : source.Length;
+        if (!next.Success)
+        {
+            var closing = source.IndexOf("});", route.Index, StringComparison.Ordinal);
+            if (closing >= 0) handlerEnd = closing + 3;
+        }
+        return source[route.Index..handlerEnd];
+    }
+
+    private static async Task AssertPublicApiFailure(HttpStatusCode status, string expectedMessage)
+    {
+        using var http = new HttpClient(new StaticResponseHandler(
+            new HttpResponseMessage(status) { Content = new StringContent("upstream failure") }));
+        var client = new AccountClient(http);
+        client.Configure("https://localhost/");
+        try
+        {
+            await client.GetPublicAsync<JsonElement>("status/health");
+        }
+        catch (AccountApiException error) when (error.StatusCode == status &&
+            error.Message.Contains(expectedMessage, StringComparison.Ordinal) &&
+            !error.Message.Contains("Проверьте введённые данные", StringComparison.Ordinal))
+        {
+            Console.WriteLine($"PASS HTTP {(int)status} is reported as a server-side availability error");
+            return;
+        }
+        throw new InvalidOperationException($"HTTP {(int)status} was not explained as a server-side availability error.");
+    }
+
+    private sealed class StaticResponseHandler(HttpResponseMessage response) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(response);
+    }
+
+    private sealed class TrustRotationFailureHandler(string vaultRoot) : HttpMessageHandler
+    {
+        public bool LogoutAttempted { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri?.AbsolutePath;
+            if (path == "/auth/device/challenge")
+                return Task.FromResult(Json("{\"challengeId\":\"11111111-1111-1111-1111-111111111111\",\"challenge\":\"AQID\",\"expiresInSeconds\":120}"));
+            if (path == "/auth/device/login")
+            {
+                Directory.Delete(vaultRoot, recursive: true);
+                File.WriteAllText(vaultRoot, "force credential storage failure");
+                return Task.FromResult(Json("{\"accessToken\":\"one-time-access\",\"refreshToken\":\"0123456789012345678901234567890123456789012\",\"expiresAt\":\"2030-01-01T00:00:00Z\",\"trustToken\":\"rotated-trust-token\",\"deviceId\":\"11111111-1111-1111-1111-111111111111\"}"));
+            }
+            if (path == "/auth/logout")
+            {
+                LogoutAttempted = true;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }
+
+        private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json")
+        };
+    }
+
+    private sealed class StatusCheckHandler : HttpMessageHandler
+    {
+        private int requestCount;
+        public int RequestCount => Volatile.Read(ref requestCount);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref requestCount);
+            var body = request.RequestUri?.AbsolutePath == "/download/release.json"
+                ? "{\"version\":\"test\",\"parts\":[{}]}"
+                : "ok";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+    }
+
+    private static bool ThrowsArgumentOutOfRange(Action action)
+    {
+        try { action(); return false; }
+        catch (ArgumentOutOfRangeException) { return true; }
+    }
+}
+
+internal sealed class NvdResponseHandler(params string[] responses) : HttpMessageHandler
+{
+    private int _index;
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var index = Interlocked.Increment(ref _index) - 1;
+        var body = responses[Math.Min(index, responses.Length - 1)];
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json")
+        });
     }
 }
 
