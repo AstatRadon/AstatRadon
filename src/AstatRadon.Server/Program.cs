@@ -2579,14 +2579,12 @@ app.MapPost("/account/admin/reset", async (HttpContext ctx, AdminResetRequest re
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageAccounts, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
-    await using (var verify = new NpgsqlCommand("SELECT email,password_hash FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL", connection, transaction))
-    {
-        Add(verify, actor.Value.Id);
-        await using var reader = await verify.ExecuteReaderAsync(ct);
-        if (!await reader.ReadAsync(ct) || hasher.VerifyHashedPassword(reader.GetString(0), reader.GetString(1), request.Password) == PasswordVerificationResult.Failed)
-            return Results.Unauthorized();
-    }
+    var authority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, transaction, actor.Value.Role, actor.Value.Role,
+        actor.Value.Role, ownerAccountId == actor.Value.Id, ct);
+    if (!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAccounts))) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var reauthentication = await AdminReauthentication.VerifyAsync(connection, transaction, actor.Value.Id,
+        request.Password, request.TotpCode, hasher, cfg["Security:TotpEncryptionKey"], ct);
+    if (AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure) return reauthenticationFailure;
     Guid targetId; string email; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,email,role FROM astatradon.accounts
@@ -2598,8 +2596,9 @@ app.MapPost("/account/admin/reset", async (HttpContext ctx, AdminResetRequest re
         if (!await reader.ReadAsync(ct)) return Results.NotFound();
         targetId=reader.GetGuid(0); email=reader.GetString(1); targetRole=reader.GetString(2);
     }
-    if (actor.Value.Id == targetId || targetRole == "Owner" ||
-        await RoleHierarchy.RankAsync(db, actor.Value.Role, ct) <= await RoleHierarchy.RankAsync(db, targetRole, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var targetAuthority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, transaction, actor.Value.Role, targetRole,
+        targetRole, ownerAccountId == actor.Value.Id, ct);
+    if (actor.Value.Id == targetId || targetRole == "Owner" || targetAuthority.ActorPriority <= targetAuthority.TargetPriority) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using (var rateCheck = new NpgsqlCommand("""
         SELECT count(*) FROM astatradon.admin_audit
         WHERE target=$1 AND action='password_reset_started' AND created_at>now()-interval '1 hour'
@@ -2640,14 +2639,12 @@ app.MapPost("/account/admin/delete", async (HttpContext ctx, AdminDeleteRequest 
     await using var transaction = await connection.BeginTransactionAsync(ct);
     var actor = await ReadLockedActor(connection, transaction, ctx, ct);
     if (actor is null) return Results.Unauthorized();
-    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageAccounts, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
-    await using (var verify = new NpgsqlCommand("SELECT email,password_hash FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL", connection, transaction))
-    {
-        Add(verify, actor.Value.Id);
-        await using var reader = await verify.ExecuteReaderAsync(ct);
-        if (!await reader.ReadAsync(ct) || hasher.VerifyHashedPassword(reader.GetString(0), reader.GetString(1), request.Password) == PasswordVerificationResult.Failed)
-            return Results.Unauthorized();
-    }
+    var authority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, transaction, actor.Value.Role, actor.Value.Role,
+        actor.Value.Role, ownerAccountId == actor.Value.Id, ct);
+    if (!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAccounts))) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var reauthentication = await AdminReauthentication.VerifyAsync(connection, transaction, actor.Value.Id,
+        request.Password, request.TotpCode, hasher, cfg["Security:TotpEncryptionKey"], ct);
+    if (AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure) return reauthenticationFailure;
     Guid targetId; string targetRole;
     await using (var target = new NpgsqlCommand("""
         SELECT id,role FROM astatradon.accounts
@@ -2659,8 +2656,9 @@ app.MapPost("/account/admin/delete", async (HttpContext ctx, AdminDeleteRequest 
         if (!await reader.ReadAsync(ct)) return Results.NotFound();
         targetId=reader.GetGuid(0); targetRole=reader.GetString(1);
     }
-    if (actor.Value.Id==targetId || targetRole=="Owner" ||
-        await RoleHierarchy.RankAsync(db, actor.Value.Role, ct)<=await RoleHierarchy.RankAsync(db, targetRole, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var targetAuthority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, transaction, actor.Value.Role, targetRole,
+        targetRole, ownerAccountId == actor.Value.Id, ct);
+    if (actor.Value.Id==targetId || targetRole=="Owner" || targetAuthority.ActorPriority<=targetAuthority.TargetPriority) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var anonymizedName="deleted-"+targetId.ToString("N");
     var anonymizedEmail=$"deleted+{targetId:N}@invalid.astatradon.local";
     await using (var audit = new NpgsqlCommand("""

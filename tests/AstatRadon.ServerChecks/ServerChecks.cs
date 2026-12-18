@@ -507,6 +507,19 @@ internal static class ServerChecks
             !moderationHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal))
             throw new InvalidOperationException("Permanent blocking, unblocking, and session revocation must require step-up proof and retain Owner protection.");
         Console.WriteLine("PASS permanent moderation and session revocation require step-up proof and preserve Owner protection");
+        foreach (var routePath in new[] { "app.MapPost(\"/account/admin/reset\"", "app.MapPost(\"/account/admin/delete\"" })
+        {
+            var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : roleAssignmentStart[start..(end < 0 ? roleAssignmentStart.Length : end)];
+            if (!handler.Contains("ReadLockedActor(connection, transaction, ctx, ct)", StringComparison.Ordinal) ||
+                !handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAccounts))", StringComparison.Ordinal) ||
+                !handler.Contains("AdminReauthentication.VerifyAsync(connection, transaction", StringComparison.Ordinal) ||
+                !handler.Contains("targetAuthority.ActorPriority", StringComparison.Ordinal) ||
+                !handler.Contains("targetAuthority.TargetPriority", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Critical account operation {routePath} must use locked permissions, role hierarchy, and password/MFA step-up verification.");
+        }
+        Console.WriteLine("PASS administrative password reset and account deletion require locked ManageAccounts, role hierarchy, and step-up verification");
         var roleHierarchyStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/role-hierarchy\"", StringComparison.Ordinal);
         var roleHierarchyNextRoute = roleHierarchyStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", roleHierarchyStart + 1, StringComparison.Ordinal);
         var roleHierarchyHandler = roleHierarchyStart < 0 ? string.Empty : roleAssignmentStart[roleHierarchyStart..(roleHierarchyNextRoute < 0 ? roleAssignmentStart.Length : roleHierarchyNextRoute)];
