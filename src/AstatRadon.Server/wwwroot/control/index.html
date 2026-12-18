@@ -26,6 +26,7 @@
         <button class="nav-item" data-view="users"><span>◎</span>Users</button>
         <button class="nav-item" data-view="roles" hidden><span>♙</span>Roles &amp; Permissions</button>
         <button class="nav-item" data-view="professional-statuses" hidden><span>◇</span>Professional Statuses</button>
+        <button class="nav-item" data-view="security-policies" hidden><span>⛨</span>Security Policies</button>
         <button class="nav-item" data-view="moderation"><span>⊘</span>Moderation</button>
         <button class="nav-item" data-view="community"><span>⌘</span>Community</button>
         <button class="nav-item" data-view="newsroom"><span>▤</span>Newsroom</button>
@@ -124,6 +125,11 @@
           <form id="release-form" class="panel settings-form"><input name="id" type="hidden"><label>Версия<input name="version" maxlength="40" required></label><label>Канал<select name="channel"><option>Stable</option><option>Beta</option><option>Alpha</option><option>Experimental</option></select></label><label>Заголовок<input name="title" maxlength="140" required></label><label>Примечания<textarea name="notes" maxlength="8000" required></textarea></label><label>HTTPS URL загрузки<input name="downloadUrl" type="url" maxlength="1000" required></label><label>SHA-256<input name="sha256" pattern="[A-Fa-f0-9]{64}" minlength="64" maxlength="64" required></label><label>Размер в байтах<input name="sizeBytes" type="number" min="1" max="4294967296" required></label><label>Минимальная ОС<input name="minOs" maxlength="80" required></label><button id="release-submit" class="button primary">Опубликовать релиз</button><button id="release-cancel" type="button" class="button secondary hidden">Отменить редактирование</button></form>
           <div id="release-list" class="panel table-panel"><div class="empty">Публичная история релизов.</div></div>
         </section>
+        <section id="view-security-policies" class="view hidden">
+          <div class="page-head"><div><p class="eyebrow">ПОЛИТИКИ СЕРВЕРА / ТЕКУЩИЕ ПАРАМЕТРЫ</p><h1>Security Policies</h1><p>Только фактическая конфигурация сервера. Секреты и ключи не отображаются.</p></div><button id="refresh-security-policies" class="button secondary">↻ Обновить</button></div>
+          <p id="security-policies-status" class="message" role="status" aria-live="polite">Загрузка текущих политик…</p>
+          <div id="security-policies-data" class="stats" aria-live="polite"></div>
+        </section>
         <section id="view-settings" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">OWNER ONLY / PUBLIC METADATA</p><h1>Platform Settings</h1><p>Эти контакты будут передаваться клиенту и показываться пользователям.</p></div></div>
           <form id="settings-form" class="panel settings-form">
@@ -141,6 +147,6 @@
       </div>
     </section>
   </div>
-  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="action-dialogs.js?v=20261218-admin-reauth-r6" defer></script><script src="control.js?v=20261218-dynamic-channel-catalog-r1" defer></script>
+  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="action-dialogs.js?v=20261218-admin-reauth-r6" defer></script><script src="control.js?v=20261218-admin-security-policies-r1" defer></script>
 </body>
 </html>

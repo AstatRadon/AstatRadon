@@ -77,6 +77,7 @@
     'Overview': 'Обзор',
     'Users': 'Пользователи',
     'Roles & Permissions': 'Роли и разрешения',
+    'Security Policies': 'Политики безопасности',
     'Professional Statuses': 'Профессиональные статусы',
     'Moderation': 'Модерация',
     'Community': 'Сообщество',

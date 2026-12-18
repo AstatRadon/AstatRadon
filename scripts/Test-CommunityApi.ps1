@@ -248,6 +248,7 @@ $probe$;
         'account/admin/professional-statuses/users?query=fixture',
         'account/admin/releases',
         'account/admin/role-catalog',
+        'account/admin/security-policies',
         'account/admin/role-hierarchy',
         'account/admin/role-definitions/custom_missing/history',
         'account/admin/support/assignees',
@@ -679,7 +680,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 78){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 79){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'
@@ -781,7 +782,7 @@ $probe$;
     Write-Output 'PASS role catalog access is permission-gated and exposes protected-role metadata'
     $capabilityMap=@{
         canModerateCommunity='ModerateCommunity';canManageUsers='ManageUsers';canManageRoles='ManageRoles';
-        canViewAuditLogs='ViewAuditLogs';canManagePlatform='ManagePlatform';canPublishNews='PublishNews';
+        canViewAuditLogs='ViewAuditLogs';canManagePlatform='ManagePlatform';canPublishNews='PublishNews';canManageSecurity='ManageSecurity';
         canManageSupport='ManageSupport';canManageProfessionalStatuses='ManageProfessionalStatuses'
     }
     foreach($catalogRole in $adminRoleCatalog){
@@ -790,6 +791,14 @@ $probe$;
         foreach($capability in $capabilityMap.GetEnumerator()){
             $expectedCapability=($catalogRole.key -ne 'Owner') -and (@($catalogRole.permissions) -contains $capability.Value)
             if([bool]$roleProfile.capabilities.($capability.Key) -ne $expectedCapability){throw "Role capability mismatch for $($catalogRole.key)/$($capability.Key)."}
+        }
+        $securityPolicies=Invoke-WebRequest ($base+'account/admin/security-policies') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+        $expectedSecurityPolicyStatus=if(($catalogRole.key -ne 'Owner') -and (@($catalogRole.permissions) -contains 'ManageSecurity')){200}else{403}
+        Assert-Status $securityPolicies $expectedSecurityPolicyStatus "ManageSecurity gates security-policy snapshot for $($catalogRole.key)"
+        if($expectedSecurityPolicyStatus -eq 200){
+            $securityPolicyBody=$securityPolicies.Content|ConvertFrom-Json
+            if($securityPolicyBody.apiRequestsPerMinute -lt 1 -or $securityPolicyBody.authenticationRequestsPerMinute -lt 1 -or !$securityPolicyBody.authenticationRateLimitedEndpoints -or $securityPolicies.Headers['Cache-Control'] -notmatch 'no-store'){throw "Security-policy snapshot is incomplete or cacheable for $($catalogRole.key)."}
+            if($securityPolicyBody.PSObject.Properties.Name -match 'TotpEncryptionKey|Secret|Password|Token'){throw 'Security-policy snapshot exposed secret material.'}
         }
         if($roleProfile.capabilities.isOwner){throw "Unconfigured test account was marked as Owner for role $($catalogRole.key)."}
     }

@@ -1842,7 +1842,8 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
         IsOwner: isOwner,
         CanManageAcademy: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageAcademy, isOwner, ct),
         CanManageAccounts: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageAccounts, isOwner, ct),
-        CanManageCommunitySettings: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageCommunitySettings, isOwner, ct));
+        CanManageCommunitySettings: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageCommunitySettings, isOwner, ct),
+        CanManageSecurity: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageSecurity, isOwner, ct));
     return Results.Ok(new ProfileResponse(accountId.ToString(),accountName,email,true,"BASIC",createdAt,[role],AstatId:publicId,Capabilities:capabilities,ProfessionalStatus:professionalStatus));
 });
 app.MapGet("/account/admin/role-catalog", async (HttpContext ctx, CancellationToken ct) => {
@@ -1866,6 +1867,21 @@ app.MapGet("/account/admin/role-catalog", async (HttpContext ctx, CancellationTo
     }
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(roles);
+});
+
+app.MapGet("/account/admin/security-policies", async (HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageSecurity, ownerAccountId == actor.Value.Id, ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(new AdminSecurityPolicySnapshot(
+        Math.Clamp(requestsPerMinute, 1, 10000),
+        Math.Clamp(authenticationRequestsPerMinute, 1, 10000),
+        !string.IsNullOrWhiteSpace(cfg["Security:TotpEncryptionKey"]),
+        ownerAccountId.HasValue,
+        authenticationThrottlePaths.Order(StringComparer.Ordinal).ToArray()));
 });
 
 app.MapGet("/account/admin/role-hierarchy", async (HttpContext ctx, CancellationToken ct) => {

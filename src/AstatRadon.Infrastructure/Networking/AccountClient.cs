@@ -321,6 +321,13 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<PlatformSettingsResponse>(ct);
 	}
 
+	public async Task<AdminSecurityPolicySnapshot> GetAdminSecurityPoliciesAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/security-policies", null, ct);
+		return await response.Content.ReadFromJsonAsync<AdminSecurityPolicySnapshot>(ct)
+			?? throw new InvalidDataException("Сервер не вернул политики безопасности.");
+	}
+
 	public async Task<IReadOnlyList<JsonElement>> GetPublicReleasesAsync(CancellationToken ct = default(CancellationToken))
 	{
 		using HttpResponseMessage response = await client.GetAsync(CreateRequestUri("releases"), ct);

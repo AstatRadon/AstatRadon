@@ -971,6 +971,21 @@ internal static class ServerChecks
             seededRoles.Where(pair => pair.Key != "Owner").Any(pair => pair.Value.Contains(nameof(PlatformPermission.PublishNews)) || pair.Value.Contains(nameof(PlatformPermission.ManagePlatform))))
             throw new InvalidOperationException("The shared role catalog must include every built-in role and reserve critical news/platform permissions for Owner.");
         Console.WriteLine($"PASS database role catalog defines {seededRoles.Count} built-in roles and reserves critical permissions for Owner");
+        var securityPoliciesStart = programSource.IndexOf("app.MapGet(\"/account/admin/security-policies\"", StringComparison.Ordinal);
+        var securityPoliciesEnd = programSource.IndexOf("app.MapGet(\"/account/admin/role-hierarchy\"", securityPoliciesStart, StringComparison.Ordinal);
+        var securityPoliciesRoute = securityPoliciesStart < 0 || securityPoliciesEnd <= securityPoliciesStart ? string.Empty : programSource[securityPoliciesStart..securityPoliciesEnd];
+        var securityPolicyModel = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Core", "Models", "AdminSecurityPolicySnapshot.cs"));
+        if (!seededRoles["SecurityOfficer"].Contains(nameof(PlatformPermission.ManageSecurity)) ||
+            !securityPoliciesRoute.Contains("PlatformPermission.ManageSecurity", StringComparison.Ordinal) ||
+            !securityPoliciesRoute.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal) ||
+            !securityPolicyModel.Contains("bool TotpEncryptionConfigured", StringComparison.Ordinal) ||
+            !securityPolicyModel.Contains("bool ConfiguredOwnerIdentityPresent", StringComparison.Ordinal) ||
+            !securityPolicyModel.Contains("IReadOnlyList<string> AuthenticationRateLimitedEndpoints", StringComparison.Ordinal) ||
+            Regex.IsMatch(securityPolicyModel, "TotpEncryptionKey|SecretKey|Password|Token", RegexOptions.IgnoreCase) ||
+            !securityPoliciesRoute.Contains("authenticationThrottlePaths.Order", StringComparison.Ordinal) ||
+            !programSource.Contains("CanManageSecurity: await RolePermissions.HasAsync", StringComparison.Ordinal))
+            throw new InvalidOperationException("Security policy visibility must follow the shared ManageSecurity permission and disclose only a no-store configuration snapshot.");
+        Console.WriteLine("PASS security-policy snapshot uses ManageSecurity, no-store, server-effective limits, and no secret values");
         var legacyAdminPermissions = new HashSet<string>([nameof(PlatformPermission.ModerateCommunity), nameof(PlatformPermission.ManageUsers),
             nameof(PlatformPermission.ManageAccounts), nameof(PlatformPermission.ManageRoles), nameof(PlatformPermission.ManageCommunitySettings),
             nameof(PlatformPermission.ViewAuditLogs), nameof(PlatformPermission.ManageSupport)], StringComparer.Ordinal);

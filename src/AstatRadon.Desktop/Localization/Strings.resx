@@ -28,6 +28,7 @@
   <data name="Navigation.Release Management" xml:space="preserve"><value>Управление выпусками</value></data>
   <data name="Navigation.Account Security" xml:space="preserve"><value>Безопасность аккаунта</value></data>
   <data name="Navigation.Official Contacts" xml:space="preserve"><value>Официальные контакты</value></data>
+  <data name="Navigation.Security Policies" xml:space="preserve"><value>Политики безопасности</value></data>
   <data name="Navigation.Moderation" xml:space="preserve"><value>Модерация</value></data>
   <data name="Navigation.Admin Overview" xml:space="preserve"><value>Панель управления</value></data>
   <data name="Navigation.Users" xml:space="preserve"><value>Пользователи</value></data>

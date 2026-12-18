@@ -124,7 +124,7 @@ public sealed class MainWindow : Window
         ("NavigationGroup.Development", ["Academy", "Achievements", "Leaderboard"]),
         ("NavigationGroup.Account", ["Identity", "Security", "Account Security", "Plans", "Support"]),
         ("NavigationGroup.System", ["Releases", "GitHub", "Roadmap", "System Status", "Settings", "Local Storage", "API Integrations", "Release Management"]),
-        ("NavigationGroup.Admin", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Community Settings", "Moderation", "Audit Logs", "Platform Admin", "Official Contacts"])
+        ("NavigationGroup.Admin", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Security Policies", "Community Settings", "Moderation", "Audit Logs", "Platform Admin", "Official Contacts"])
     ];
     private static readonly (string Key, string Label)[] OverviewWidgets =
     [
@@ -296,7 +296,7 @@ public sealed class MainWindow : Window
                 b.Click += (_, _) => _ = Run(() =>
                 {
                     App.RecordDiagnosticStage("navigation:click");
-                    page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Account Security" => "Безопасность аккаунта", "Local Storage" => "Локальное хранилище", "API Integrations" => "Интеграции API", "Release Management" => "Управление выпусками", "Official Contacts" => "Официальные контакты", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "Professional Statuses" => "Профессиональные статусы", "Community Settings" => "Настройки сообщества", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item };
+                    page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Account Security" => "Безопасность аккаунта", "Local Storage" => "Локальное хранилище", "API Integrations" => "Интеграции API", "Release Management" => "Управление выпусками", "Official Contacts" => "Официальные контакты", "Security Policies" => "Политики безопасности", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "Professional Statuses" => "Профессиональные статусы", "Community Settings" => "Настройки сообщества", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item };
                     RenderPage();
                     return Task.CompletedTask;
                 });
@@ -552,6 +552,7 @@ public sealed class MainWindow : Window
             case "Роли и разрешения": if (RequireAccount()) _ = Run(BuildAdminRolesAsync); break;
             case "Профессиональные статусы": if (RequireAccount()) _ = Run(BuildProfessionalStatusesAsync); break;
             case "Настройки сообщества": if (RequireAccount()) _ = Run(BuildCommunitySettingsAsync); break;
+            case "Политики безопасности": if (RequireAccount()) _ = Run(BuildAdminSecurityPoliciesAsync); break;
             case "Журнал аудита": if (RequireAccount()) _ = Run(BuildAdminAuditAsync); break;
             case "Управление платформой": if (RequireAccount() && vm.IsOwner) _ = Run(BuildPlatformAdminAsync); break;
             case "Официальные контакты": if (RequireAccount() && vm.IsOwner) _ = Run(BuildSettingsAsync); break;
@@ -4248,6 +4249,33 @@ try {
         }
     }
 
+    private async Task BuildAdminSecurityPoliciesAsync()
+    {
+        if (vm.ServerCapabilities?.CanManageSecurity != true)
+        {
+            Card("Недостаточно прав", "Просмотр политик безопасности требует разрешения ManageSecurity.");
+            return;
+        }
+
+        Card("Политики безопасности сервера", "Сводка показывает эффективную конфигурацию API. Значения секретов не передаются. Изменение инфраструктурных лимитов выполняется через конфигурацию сервера.");
+        try
+        {
+            var snapshot = await account.GetAdminSecurityPoliciesAsync();
+            Card("Ограничение запросов", $"API: {snapshot.ApiRequestsPerMinute} запросов в минуту на клиентский адрес.\nАутентификация и MFA: {snapshot.AuthenticationRequestsPerMinute} запросов в минуту на маршрут и клиентский адрес.");
+            Card("Защита учётных данных", snapshot.TotpEncryptionConfigured
+                ? "Шифрование секретов MFA настроено. Ключ скрыт и не возвращается клиентам."
+                : "Ключ шифрования MFA не настроен. Сервер не сможет безопасно хранить секреты второго фактора.");
+            Card("Критическая идентичность", snapshot.ConfiguredOwnerIdentityPresent
+                ? "В конфигурации сервера задана идентичность Owner для критических операций."
+                : "Идентичность Owner не настроена. Критические Owner-only операции должны оставаться закрыты.");
+            Card("Защищённые маршруты аутентификации", string.Join("\n", snapshot.AuthenticationRateLimitedEndpoints));
+        }
+        catch (Exception ex)
+        {
+            Card("Не удалось загрузить политики безопасности", Safe(ex.Message));
+        }
+    }
+
     private async Task BuildSettingsAsync()
     {
         var settingsCategories = page switch
@@ -6153,7 +6181,7 @@ try {
         "Nexus" => "◉", "Forum" => "▤", "Dispatch" => "▣", "Identity" => "◌", "Security" => "⛨",
         "Academy" => "⌂", "Achievements" => "⬡", "Leaderboard" => "♜", "Releases" => "↓", "Plans" => "◈",
         "Support" => "✉", "GitHub" => "⌘", "Roadmap" => "↗", "System Status" => "●",
-        "Settings" => "⚙", "Local Storage" => "▣", "API Integrations" => "⌘", "Release Management" => "↓", "Account Security" => "⛨", "Official Contacts" => "✉", "Moderation" => "⚑", "Admin Overview" => "▦", "Users" => "◉", "Roles & Permissions" => "♙", "Professional Statuses" => "◇", "Community Settings" => "⌘", "Audit Logs" => "≡", "Platform Admin" => "⚙", _ => "•"
+        "Settings" => "⚙", "Local Storage" => "▣", "API Integrations" => "⌘", "Release Management" => "↓", "Account Security" => "⛨", "Official Contacts" => "✉", "Security Policies" => "⛨", "Moderation" => "⚑", "Admin Overview" => "▦", "Users" => "◉", "Roles & Permissions" => "♙", "Professional Statuses" => "◇", "Community Settings" => "⌘", "Audit Logs" => "≡", "Platform Admin" => "⚙", _ => "•"
     };
     private sealed record GlobalSearchHit(string Source, string Title, string Summary, Func<Task> Open);
 
@@ -6183,6 +6211,8 @@ try {
         "Release Management" => DesktopText.Get("Navigation.Release Management"),
         "Account Security" => DesktopText.Get("Navigation.Account Security"),
         "Official Contacts" => DesktopText.Get("Navigation.Official Contacts"),
+        "Security Policies" => DesktopText.Get("Navigation.Security Policies"),
+        "Политики безопасности" => DesktopText.Get("Navigation.Security Policies"),
         "Настройки" => DesktopText.Get("Navigation.Settings"),
         "Moderation" => DesktopText.Get("Navigation.Moderation"),
         "Модерация" => DesktopText.Get("Navigation.Moderation"),

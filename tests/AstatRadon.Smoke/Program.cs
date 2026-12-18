@@ -185,6 +185,7 @@ var rolesCapabilities = noAdminCapabilities with { CanManageRoles = true };
 var auditCapabilities = noAdminCapabilities with { CanViewAuditLogs = true };
 var statusesCapabilities = noAdminCapabilities with { CanManageProfessionalStatuses = true };
 var communitySettingsCapabilities = noAdminCapabilities with { CanManageCommunitySettings = true };
+var securityPolicyCapabilities = noAdminCapabilities with { CanManageSecurity = true };
 var ownerCapabilities = noAdminCapabilities with { IsOwner = true };
 Check(AdminNavigationPolicy.CanAccess("Admin Overview", true, moderatorCapabilities) &&
       AdminNavigationPolicy.CanAccess("Moderation", true, moderatorCapabilities) &&
@@ -195,6 +196,8 @@ Check(AdminNavigationPolicy.CanAccess("Admin Overview", true, moderatorCapabilit
       AdminNavigationPolicy.CanAccess("Audit Logs", true, auditCapabilities) &&
       AdminNavigationPolicy.CanAccess("Platform Admin", true, ownerCapabilities) &&
       AdminNavigationPolicy.CanAccess("Official Contacts", true, ownerCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Security Policies", true, securityPolicyCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Security Policies", true, moderatorCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Official Contacts", true, moderatorCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Users", false, usersCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Users", true, null) &&
@@ -204,6 +207,7 @@ Check(AdminNavigationPolicy.CanAccess("Admin Overview", true, moderatorCapabilit
       AdminNavigationPolicy.IsAdministrativeItem("Audit Logs") &&
       AdminNavigationPolicy.IsAdministrativeItem("Community Settings") &&
       AdminNavigationPolicy.IsAdministrativeItem("Official Contacts") &&
+      AdminNavigationPolicy.IsAdministrativeItem("Security Policies") &&
       !AdminNavigationPolicy.IsAdministrativeItem("Arsenal"),
     "Desktop admin navigation maps each page to its exact server capability and fails closed for guests, missing grants, and unknown routes");
 
@@ -913,7 +917,7 @@ var requiredDesktopTextKeys = new[]
     "Navigation.Plans", "Navigation.Support", "Navigation.GitHub", "Navigation.Settings", "Navigation.Moderation",
     "Navigation.Admin Overview", "Navigation.Users", "Navigation.Roles & Permissions", "Navigation.Professional Statuses",
     "Navigation.Audit Logs", "Navigation.Platform Admin", "Navigation.Local Storage", "Navigation.API Integrations",
-    "Navigation.Release Management", "Navigation.Account Security", "Navigation.Official Contacts", "NavigationGroup.Workspace", "NavigationGroup.Community",
+    "Navigation.Release Management", "Navigation.Account Security", "Navigation.Official Contacts", "Navigation.Security Policies", "NavigationGroup.Workspace", "NavigationGroup.Community",
     "NavigationGroup.Development", "NavigationGroup.Account", "NavigationGroup.System", "NavigationGroup.Admin",
     "Shell.Tagline", "Shell.Context", "Shell.Platform", "Shell.ConnectionDescription", "Shell.Session", "Shell.Arsenal",
     "Shell.LocalOperations", "Shell.Account", "Shell.Unauthenticated", "Shell.Owner", "Shell.SignInRequired",
@@ -1330,10 +1334,13 @@ Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", String
 Check(mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Security\", \"Account Security\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.System\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\", \"Local Storage\", \"API Integrations\", \"Release Management\"])", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Community Settings\", \"Moderation\", \"Audit Logs\", \"Platform Admin\", \"Official Contacts\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Security Policies\", \"Community Settings\", \"Moderation\", \"Audit Logs\", \"Platform Admin\", \"Official Contacts\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("\"Безопасность аккаунта\" => new[] { \"Безопасность\", \"Доверенные устройства\", \"Активные сессии\", \"Уведомления\" }") &&
       mainWindowSource.Contains("\"Интеграции API\" => new[] { \"Сеть\", \"API-ключи\" }") &&
       mainWindowSource.Contains("\"Официальные контакты\" => new[] { \"Официальные контакты\" }") &&
+      mainWindowSource.Contains("GetAdminSecurityPoliciesAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("snapshot.AuthenticationRequestsPerMinute", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Политики безопасности\": if (RequireAccount()) _ = Run(BuildAdminSecurityPoliciesAsync); break;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("case \"Управление платформой\": if (RequireAccount() && vm.IsOwner) _ = Run(BuildPlatformAdminAsync); break;", StringComparison.Ordinal),
     "Desktop navigation groups profile/support under account and updates/GitHub under system while preserving community and gated administration");
 Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&

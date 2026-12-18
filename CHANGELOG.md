@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## Server Security Policies
+
+Added a permission-gated Security Policies view to the native Desktop and Website Control Center. Administrators with `ManageSecurity` can review effective API and authentication rate limits, protected authentication routes, MFA encryption readiness, and Owner identity configuration. The server returns no key material and marks this snapshot as non-cacheable.
+
 ## Administration integration fixture corrections
 
 Corrected the Owner-only Roadmap probe to use a valid category, ensuring it reaches the authorization check. The PostgreSQL test cleanup now removes role-audit rows for fixture actors/targets before deleting their accounts, respecting the audit foreign key.

@@ -99,6 +99,7 @@ async function showApp(data) {
   const canModerate = capabilities.canModerateCommunity === true;
   const canManageRoles = capabilities.canManageRoles === true;
   const canManageStatuses = capabilities.canManageProfessionalStatuses === true;
+  const canManageSecurity = capabilities.canManageSecurity === true;
   const canAudit = capabilities.canViewAuditLogs === true;
   const isOwner = capabilities.isOwner === true;
   activeCapabilities = capabilities;
@@ -117,6 +118,7 @@ async function showApp(data) {
   }
   document.querySelector('[data-view="roles"]').hidden = !canManageRoles;
   document.querySelector('[data-view="professional-statuses"]').hidden = !canManageStatuses;
+  document.querySelector('[data-view="security-policies"]').hidden = !canManageSecurity;
   document.querySelector('[data-view="audit"]').hidden = !canAudit;
   document.querySelector('[data-view="settings"]').hidden = !isOwner;
   document.querySelector('[data-view="newsroom"]').hidden = capabilities.canPublishNews !== true;
@@ -131,6 +133,7 @@ async function showApp(data) {
   login.classList.add('hidden'); app.classList.remove('hidden');
   loadOverviewHealth().catch((e) => notify(e.message, true));
   if (canAudit) loadAudit().catch((e) => notify(e.message, true));
+  if (canManageSecurity) loadSecurityPolicies().catch((e) => notify(e.message, true));
   if (isOwner) loadSettings().catch((e) => notify(e.message, true));
   if (capabilities.canPublishNews === true) loadNewsroom().catch((e) => notify(e.message, true));
   if (capabilities.canManageSupport === true) loadSupport().catch((e) => notify(e.message, true));
@@ -196,6 +199,7 @@ document.querySelectorAll('.nav-item[data-view]').forEach((button) => button.add
   if (button.dataset.view === 'audit') loadAudit().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'health') loadHealth().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'settings') loadSettings().catch((e) => notify(e.message, true));
+  if (button.dataset.view === 'security-policies') loadSecurityPolicies().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'community') loadCommunity().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'moderation') loadModerationQueue().catch((e) => notify(e.message, true));
   if (button.dataset.view === 'newsroom') loadNewsroom().catch((e) => notify(e.message, true));
@@ -607,6 +611,46 @@ async function loadHealth() {
 
 $('#refresh-audit').addEventListener('click', () => loadAudit().catch((e) => notify(e.message, true)));
 $('#refresh-health').addEventListener('click', () => loadHealth().then(() => notify('Проверка завершена.')).catch((e) => notify(e.message, true)));
+async function loadSecurityPolicies() {
+  const status = $('#security-policies-status'), root = $('#security-policies-data');
+  root.replaceChildren();
+  if (activeCapabilities.canManageSecurity !== true) {
+    status.textContent = 'Для просмотра требуется разрешение ManageSecurity.';
+    return;
+  }
+  status.textContent = 'Загрузка текущих политик…';
+  const snapshot = await api('/account/admin/security-policies');
+  const card = (title, value) => {
+    const item = element('article', 'panel');
+    item.append(element('h2', '', title), element('p', 'muted', value));
+    return item;
+  };
+  const perMinute = value => Number.isSafeInteger(value) && value >= 0 ? `${value.toLocaleString('ru-RU')} запросов в минуту` : 'Сервер не предоставил значение';
+  root.append(
+    card('Ограничение API', perMinute(snapshot.apiRequestsPerMinute)),
+    card('Аутентификация и MFA', perMinute(snapshot.authenticationRequestsPerMinute)),
+    card('Шифрование секретов MFA', snapshot.totpEncryptionConfigured === true
+      ? 'Настроено. Ключ шифрования не передаётся клиенту.'
+      : 'Не настроено. Безопасное сохранение секретов MFA недоступно.'),
+    card('Идентичность Owner', snapshot.configuredOwnerIdentityPresent === true
+      ? 'Задана в серверной конфигурации.'
+      : 'Не задана. Критические операции должны оставаться закрыты.')
+  );
+  const endpoints = Array.isArray(snapshot.authenticationRateLimitedEndpoints)
+    ? snapshot.authenticationRateLimitedEndpoints.filter(value => typeof value === 'string' && value.length <= 160)
+    : [];
+  const routes = element('article', 'panel');
+  routes.append(element('h2', '', 'Защищённые маршруты аутентификации'));
+  if (endpoints.length) {
+    const list = document.createElement('ul');
+    for (const route of endpoints) list.append(element('li', '', route));
+    routes.append(list);
+  } else routes.append(element('p', 'muted', 'Список маршрутов не предоставлен.'));
+  root.append(routes);
+  status.textContent = 'Показаны текущие серверные значения. Изменение инфраструктурных лимитов выполняется через конфигурацию сервера.';
+}
+
+$('#refresh-security-policies').addEventListener('click',()=>loadSecurityPolicies().catch(e=>notify(e.message,true)));
 async function loadSettings(){
   const settings=await api('/platform/settings');
   $('#setting-email').value=settings.supportEmail||'';$('#setting-github').value=settings.officialGitHubUrl||'';
