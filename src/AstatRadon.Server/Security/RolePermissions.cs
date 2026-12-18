@@ -31,6 +31,46 @@ public static class RolePermissions
         bool RequestedAssignable,
         bool RequestedExists);
 
+    public sealed record ModerationSnapshot(
+        HashSet<string> ActorPermissions,
+        int ActorPriority,
+        int TargetPriority,
+        int MemberPriority);
+
+    /// <summary>Reads actor permissions and all relevant hierarchy ranks under locks held until the mutation commits.</summary>
+    public static async Task<ModerationSnapshot> ReadModerationSnapshotAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, string actorRole, string targetRole,
+        bool actorIsConfiguredOwner, CancellationToken ct)
+    {
+        var roles = new Dictionary<string, (string[] Permissions, int Priority)>(StringComparer.Ordinal);
+        await using (var command = new NpgsqlCommand("""
+            SELECT role_key, permissions, priority
+            FROM astatradon.platform_roles
+            WHERE role_key = ANY($1)
+            ORDER BY role_key
+            FOR UPDATE
+            """, connection, transaction))
+        {
+            command.Parameters.AddWithValue(new[] { actorRole, targetRole, "Member" }.Distinct(StringComparer.Ordinal).ToArray());
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                roles[reader.GetString(0)] = (reader.GetFieldValue<string[]>(1), reader.GetInt32(2));
+        }
+
+        var actorPermissions = actorRole == "Owner"
+            ? actorIsConfiguredOwner ? Enum.GetNames<PlatformPermission>().ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal)
+            : roles.TryGetValue(actorRole, out var actor) ? actor.Permissions.ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
+        if (actorRole != "Owner" || !actorIsConfiguredOwner)
+        {
+            actorPermissions.Remove(nameof(PlatformPermission.ManagePlatform));
+            actorPermissions.Remove(nameof(PlatformPermission.PublishNews));
+        }
+        return new ModerationSnapshot(actorPermissions,
+            roles.TryGetValue(actorRole, out var actorDefinition) ? actorDefinition.Priority : 0,
+            roles.TryGetValue(targetRole, out var targetDefinition) ? targetDefinition.Priority : 0,
+            roles.TryGetValue("Member", out var memberDefinition) ? memberDefinition.Priority : 0);
+    }
+
     /// <summary>Reads authorization data while holding row locks until the caller's transaction ends.</summary>
     public static async Task<AssignmentSnapshot> ReadAssignmentSnapshotAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, string actorRole, string targetRole, string requestedRole,

@@ -507,6 +507,14 @@ internal static class ServerChecks
             !moderationHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal))
             throw new InvalidOperationException("Permanent blocking, unblocking, and session revocation must require step-up proof and retain Owner protection.");
         Console.WriteLine("PASS permanent moderation and session revocation require step-up proof and preserve Owner protection");
+        if (!moderationHandler.Contains("ReadModerationSnapshotAsync(", StringComparison.Ordinal) ||
+            !moderationHandler.Contains("connection, transaction, actorRole, targetRole", StringComparison.Ordinal) ||
+            !moderationHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ModerateCommunity))", StringComparison.Ordinal) ||
+            !moderationHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAccounts))", StringComparison.Ordinal) ||
+            moderationHandler.Contains("RolePermissions.HasAsync(db, actorRole", StringComparison.Ordinal) ||
+            moderationHandler.Contains("RoleHierarchy.RankAsync(db,", StringComparison.Ordinal))
+            throw new InvalidOperationException("Moderation authorization must use a transaction-locked role permission and hierarchy snapshot.");
+        Console.WriteLine("PASS moderation reads actor permissions and role hierarchy from the locked transaction snapshot");
         foreach (var routePath in new[] { "app.MapPost(\"/account/admin/reset\"", "app.MapPost(\"/account/admin/delete\"" })
         {
             var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);

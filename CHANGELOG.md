@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Transaction-locked moderation authorization
+
+- Moderation actions now lock the current role catalog entries for the actor, target and Member role, then authorize permissions and hierarchy from that single transaction snapshot.
+- Missing target/Member role definitions fail closed; an account with an Owner role label receives Owner authority only when its ID matches the configured Owner identity.
+- Added ServerChecks coverage against out-of-transaction permission and priority lookups for moderation actions.
+- ServerChecks passed; API and Desktop Release win-x64 builds passed with zero warnings and errors. No live PostgreSQL concurrency test was performed.
+
 ## 0.5.0 — Release publisher signature verification
 
 - Added optional RSA-PSS/SHA-256 verification for release manifests. The signed payload is deterministic and covers version, channel, archive name, size, SHA-256, and ordered package parts.

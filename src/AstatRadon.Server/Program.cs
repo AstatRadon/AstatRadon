@@ -2500,10 +2500,13 @@ app.MapPost("/account/admin/moderation", async (HttpContext ctx, ModerationReque
         if (!await reader.ReadAsync(ct)) return Results.NotFound();
         targetId = reader.GetGuid(0); targetRole = reader.GetString(1);
     }
-    var targetPriorityForModeration = await RoleHierarchy.RankAsync(db, targetRole, ct);
-    var moderator = await RolePermissions.HasAsync(db, actorRole, PlatformPermission.ModerateCommunity, ownerAccountId == actorId, ct) && targetPriorityForModeration <= await RoleHierarchy.RankAsync(db, "Member", ct);
-    var administrator = await RolePermissions.HasAsync(db, actorRole, PlatformPermission.ManageAccounts, ownerAccountId == actorId, ct) &&
-                        await RoleHierarchy.RankAsync(db, actorRole, ct) > targetPriorityForModeration;
+    var authority = await RolePermissions.ReadModerationSnapshotAsync(
+        connection, transaction, actorRole, targetRole, ownerAccountId == actorId, ct);
+    var targetPriorityForModeration = authority.TargetPriority;
+    var moderator = authority.ActorPermissions.Contains(nameof(PlatformPermission.ModerateCommunity)) &&
+                    targetPriorityForModeration > 0 && authority.MemberPriority > 0 && targetPriorityForModeration <= authority.MemberPriority;
+    var administrator = authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAccounts)) &&
+                        targetPriorityForModeration > 0 && authority.ActorPriority > targetPriorityForModeration;
     if (actorId == targetId || targetRole == "Owner" || !(moderator || administrator)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     if (action is "block" or "unblock" or "revoke_sessions")
