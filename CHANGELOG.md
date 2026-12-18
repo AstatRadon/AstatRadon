@@ -4,6 +4,10 @@
 
 Website and Desktop now load the community role filter options from the authenticated shared API catalog. Custom roles can be selected in channel history and search, while the existing grouped filters remain available.
 
+## Community channel role policies
+
+The Control Center now loads channel publication choices from the shared role and professional-status catalogs. Custom roles and professional statuses can be selected without a fixed role list; the server validates every saved choice and prevents channel policies from granting Owner access.
+
 ## Administrative improvements
 
 Version 0.5.0 advances shared account administration, moderation, professional status management, and audit workflows across Website, API, and native Desktop. Sensitive operations remain subject to server-side authorization and audit recording.

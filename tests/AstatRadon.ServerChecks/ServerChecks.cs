@@ -979,6 +979,13 @@ internal static class ServerChecks
             !programSource.Contains("UPDATE astatradon.accounts SET professional_status='Analyst',role='Member' WHERE role='Analyst';", StringComparison.Ordinal))
             throw new InvalidOperationException("Legacy Administrator permissions and Analyst professional identity must survive the role migration.");
         Console.WriteLine("PASS Legacy Administrator keeps its administrative grants and Analyst accounts keep Analyst status without gaining privileges");
+        if (communityEndpointSource.Contains("private static readonly string[] Roles", StringComparison.Ordinal) ||
+            !communityEndpointSource.Contains("SELECT role_key FROM astatradon.platform_roles WHERE role_key<>'Analyst' AND priority<=$1", StringComparison.Ordinal) ||
+            !communityEndpointSource.Contains("UNION SELECT status_key AS key FROM astatradon.professional_statuses", StringComparison.Ordinal) ||
+            !communityEndpointSource.Contains("roles.Contains(\"Owner\",StringComparer.Ordinal)", StringComparison.Ordinal) ||
+            !communityEndpointSource.Contains("SELECT professional_status FROM astatradon.accounts WHERE id=$1 FOR SHARE", StringComparison.Ordinal))
+            throw new InvalidOperationException("Community channel access and post policies must resolve current role/status catalogs and keep Owner protected.");
+        Console.WriteLine("PASS channel visibility and selected-post policies resolve live role and professional-status catalogs");
         var rolePermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "RolePermissions.cs"));
         if (!rolePermissionsSource.Contains("permission is PlatformPermission.ManagePlatform or PlatformPermission.PublishNews) return false;", StringComparison.Ordinal) ||
             !rolePermissionsSource.Contains("actorPermissions.Remove(nameof(PlatformPermission.ManagePlatform));", StringComparison.Ordinal) ||
@@ -1334,6 +1341,7 @@ internal static class ServerChecks
 
         foreach (var route in new (HttpMethod Method, string Path, string Body)[]
         {
+            (HttpMethod.Get, "/community/professional-status-catalog", ""),
             (HttpMethod.Get, "/community/channels", ""),
             (HttpMethod.Get, "/community/channels/general/messages", ""),
             (HttpMethod.Get, "/community/channels/general/events", ""),
@@ -1353,7 +1361,7 @@ internal static class ServerChecks
             if (unavailable.StatusCode != HttpStatusCode.ServiceUnavailable)
                 throw new InvalidOperationException($"Closed-channel route {route.Method} {route.Path} without a database returned {unavailable.StatusCode}");
         }
-        Console.WriteLine("PASS Nexus channel reads, events, sends, search, and closed-membership administration fail closed without PostgreSQL");
+        Console.WriteLine("PASS community role/status catalogs, channel reads, events, sends, search, and closed-membership administration fail closed without PostgreSQL");
 
         foreach (var route in new (HttpMethod Method, string Path)[]
         {

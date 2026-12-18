@@ -21,7 +21,6 @@ internal static class CommunityEndpoints
     };
     private const long MaximumProfileImagePixels = 2_097_152;
     private static readonly string[] NewsCategories = ["Platform Update", "Security Advisory", "Announcement", "New Tools", "Maintenance", "Research"];
-    private static readonly string[] Roles = ["Owner", "Admin", "Moderator", "Analyst", "Member", "Guest"];
     private static readonly string[] AllowedMessageReactions = ["👍", "❤️", "😂", "🎉", "👀", "🙏"];
     private static readonly string[] ForumCategories = ["General", "OSINT Research", "Red Team", "Blue Team", "Digital Forensics", "Programming", "Tool Requests", "Bug Reports", "Showcase"];
     private static readonly string[] LegacyForumCategories = ["Research", "Questions", "Tools", "Security", "Community"];
@@ -372,7 +371,7 @@ internal static class CommunityEndpoints
             await using var cmd = db.CreateCommand("SELECT c.slug,c.title,c.post_mode,c.is_closed FROM astatradon.chat_channels c WHERE " +
                 "(array_position($1::text[],c.access_role) IS NOT NULL OR $2='Owner') AND " +
                 "(NOT c.is_closed OR EXISTS(SELECT 1 FROM astatradon.chat_channel_members m WHERE m.channel=c.slug AND m.account=$3)) ORDER BY c.created_at");
-            cmd.Parameters.AddWithValue(Roles.Where(r => ChannelRoleRank(r) <= actorRank).ToArray());
+            cmd.Parameters.AddWithValue(await ChannelAccessRolesAsync(db, actorRank, ct));
             cmd.Parameters.AddWithValue(actorRole);
             cmd.Parameters.AddWithValue(actor.Value.Id);
             await using var rd = await cmd.ExecuteReaderAsync(ct); var rows = new List<object>();
@@ -383,17 +382,33 @@ internal static class CommunityEndpoints
         {
             if (db is null) return Results.StatusCode(503);
             if (await Actor(db, ctx, ct) is null) return Results.Unauthorized();
-            await using var cmd = db.CreateCommand("SELECT role_key,title,color,icon,priority FROM astatradon.platform_roles ORDER BY priority DESC,role_key");
+            await using var cmd = db.CreateCommand("SELECT role_key,title,color,icon,priority,assignable FROM astatradon.platform_roles ORDER BY priority DESC,role_key");
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             var roles = new List<object>();
             while (await reader.ReadAsync(ct)) roles.Add(new
             {
                 key = reader.GetString(0), title = reader.GetString(1), color = reader.GetString(2),
-                icon = reader.GetString(3), priority = reader.GetInt32(4)
+                icon = reader.GetString(3), priority = reader.GetInt32(4), assignable = reader.GetBoolean(5)
             });
             ctx.Response.Headers.CacheControl = "no-store";
             ctx.Response.Headers.XContentTypeOptions = "nosniff";
             return Results.Ok(roles);
+        });
+        app.MapGet("/community/professional-status-catalog", async (HttpContext ctx, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            if (await Actor(db, ctx, ct) is null) return Results.Unauthorized();
+            ctx.Response.Headers.CacheControl = "no-store";
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            await using var command = db.CreateCommand("SELECT status_key,title,color,icon,display_priority FROM astatradon.professional_statuses ORDER BY display_priority DESC,status_key");
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            var statuses = new List<object>();
+            while (await reader.ReadAsync(ct)) statuses.Add(new
+            {
+                key = reader.GetString(0), title = reader.GetString(1), color = reader.GetString(2),
+                icon = reader.GetString(3), priority = reader.GetInt32(4)
+            });
+            return Results.Ok(statuses);
         });
         app.MapGet("/community/blocks", async (HttpContext ctx, CancellationToken ct) =>
         {
@@ -642,9 +657,8 @@ internal static class CommunityEndpoints
             var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);
             if(!await CanRead(db,channel,actor.Value.Id,actorRole,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             if(request.Body is null || request.Body.Trim().Length is <1 or >4000 || request.Body.Any(c=>char.IsControl(c)&&c is not '\n' and not '\r' and not '\t')) return Results.BadRequest();
-            var actorRank=await RoleHierarchy.RankAsync(db,actorRole,ct);
-            if(await IsProfessionalStatusAsync(db,actor.Value.Id,"Analyst",ct))actorRank=Math.Max(actorRank,300);
-            var readableChannelRoles=Roles.Where(r=>ChannelRoleRank(r)<=actorRank).ToArray();
+            var actorRank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
+            var readableChannelRoles=await ChannelAccessRolesAsync(db,actorRank,ct);
             await using (var mute=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.moderation_state WHERE account=$1 AND muted_until>now())"))
             { mute.Parameters.AddWithValue(actor.Value.Id); if((bool)(await mute.ExecuteScalarAsync(ct)??false))return Results.StatusCode(423); }
             await using var connection=await db.OpenConnectionAsync(ct);
@@ -657,11 +671,12 @@ internal static class CommunityEndpoints
             // same transaction after locking the channel row, so it sees committed changes.
             if(!await CanRead(connection,transaction,channel,actor.Value.Id,readableChannelRoles,ct))
             { await transaction.RollbackAsync(ct); return Results.StatusCode(StatusCodes.Status403Forbidden); }
-            var canPost=actorRole=="Owner" || mode switch { "Everyone"=>actorRank>=ChannelRoleRank("Member"),
+            var memberRoleRank=await ChannelRolePriorityAsync(db,"Member",ct);
+            var professionalStatus=await ReadProfessionalStatusAsync(connection,transaction,actor.Value.Id,ct);
+            var canPost=actorRole=="Owner" || mode switch { "Everyone"=>memberRoleRank>0&&actorRank>=memberRoleRank,
                 "Admin"=>await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageCommunitySettings,ct),
                 "Moderator"=>await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct),
-                "Selected"=>allowed.Contains(actorRole,StringComparer.Ordinal) ||
-                    (allowed.Contains("Analyst",StringComparer.Ordinal) && await IsProfessionalStatusAsync(db,actor.Value.Id,"Analyst",ct)), _=>false };
+                "Selected"=>allowed.Contains(actorRole,StringComparer.Ordinal) || allowed.Contains(professionalStatus,StringComparer.Ordinal), _=>false };
             if(!canPost)return Results.StatusCode(StatusCodes.Status403Forbidden);
             if(request.ReplyTo is long reply)
             { await using var check=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.chat_messages WHERE id=$1 AND channel=$2 AND deleted_at IS NULL)",connection,transaction);check.Parameters.AddWithValue(reply);check.Parameters.AddWithValue(channel);if(!(bool)(await check.ExecuteScalarAsync(ct)??false))return Results.BadRequest(); }
@@ -675,7 +690,7 @@ internal static class CommunityEndpoints
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(request.Body is null||request.Body.Trim().Length is <1 or >4000)return Results.BadRequest();
             var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
-            var readableRoles=Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray();
+            var readableRoles=await ChannelAccessRolesAsync(db,rank,ct);
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
             string? channel;
             await using(var lookup=new NpgsqlCommand("SELECT channel FROM astatradon.chat_messages WHERE id=$1 AND author=$2 AND deleted_at IS NULL",connection,tx))
@@ -692,7 +707,7 @@ internal static class CommunityEndpoints
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
-            var readableRoles=Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray();
+            var readableRoles=await ChannelAccessRolesAsync(db,rank,ct);
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
             Guid author;string channel;
             await using(var lookup=new NpgsqlCommand("SELECT author,channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL",connection,tx))
@@ -710,7 +725,7 @@ internal static class CommunityEndpoints
         app.MapPost("/community/messages/{id:long}/pin", async(HttpContext ctx,long id,PinRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
-            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);var readableRoles=Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray();
+            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);var readableRoles=await ChannelAccessRolesAsync(db,rank,ct);
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);string? channel;
             await using(var lookup=new NpgsqlCommand("SELECT channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL",connection,tx)){lookup.Parameters.AddWithValue(id);channel=(string?)await lookup.ExecuteScalarAsync(ct);}
             if(channel is null){await tx.RollbackAsync(ct);return Results.NotFound();}
@@ -725,7 +740,7 @@ internal static class CommunityEndpoints
             var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(!AllowedMessageReactions.Contains(request.Emoji,StringComparer.Ordinal))return Results.BadRequest();
             var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
-            var readableRoles=Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray();
+            var readableRoles=await ChannelAccessRolesAsync(db,rank,ct);
             await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
             string? channel;
             await using(var read=new NpgsqlCommand("SELECT channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL",connection,transaction))
@@ -754,7 +769,7 @@ internal static class CommunityEndpoints
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
             if(request.Reason is null||request.Reason.Trim().Length is <3 or >500)return Results.BadRequest();
-            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);var readableRoles=Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray();
+            var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);var rank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);var readableRoles=await ChannelAccessRolesAsync(db,rank,ct);
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);string? channel;
             await using(var lookup=new NpgsqlCommand("SELECT channel FROM astatradon.chat_messages WHERE id=$1 AND deleted_at IS NULL",connection,tx)){lookup.Parameters.AddWithValue(id);channel=(string?)await lookup.ExecuteScalarAsync(ct);}
             if(channel is null){await tx.RollbackAsync(ct);return Results.NotFound();}
@@ -772,7 +787,7 @@ internal static class CommunityEndpoints
             await using var cmd=db.CreateCommand("SELECT m.id,m.reply_to,m.body,m.created_at,m.edited_at,m.pinned,a.name,a.public_id,a.role,(m.author=$5) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END,m.channel,a.professional_status,COALESCE((SELECT json_agg(json_build_object('emoji',r.emoji,'count',r.reaction_count,'reacted',r.reacted))::text FROM (SELECT emoji,count(*) AS reaction_count,bool_or(account=$5) AS reacted FROM astatradon.chat_message_reactions WHERE message=m.id GROUP BY emoji) r),'[]') FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author JOIN astatradon.chat_channels c ON c.slug=m.channel LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE m.deleted_at IS NULL AND m.body ILIKE '%'||$1||'%' AND ($2::text IS NULL OR m.channel=$2) AND array_position($3::text[],c.access_role) IS NOT NULL AND (NOT c.is_closed OR EXISTS(SELECT 1 FROM astatradon.chat_channel_members cm WHERE cm.channel=c.slug AND cm.account=$5)) AND (cardinality($4::text[])=0 AND cardinality($6::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($6::text[])) AND NOT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE (b.blocker=$5 AND b.blocked=m.author) OR (b.blocker=m.author AND b.blocked=$5)) ORDER BY m.pinned DESC,m.created_at DESC LIMIT 50");
             var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);
             var actorRank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
-            cmd.Parameters.AddWithValue(q.Trim());cmd.Parameters.AddWithValue((object?)channel??DBNull.Value);cmd.Parameters.AddWithValue(Roles.Where(r=>ChannelRoleRank(r)<=actorRank).ToArray());cmd.Parameters.AddWithValue(resolvedRoleFilter.Roles);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(resolvedRoleFilter.ProfessionalStatuses);
+            cmd.Parameters.AddWithValue(q.Trim());cmd.Parameters.AddWithValue((object?)channel??DBNull.Value);cmd.Parameters.AddWithValue(await ChannelAccessRolesAsync(db,actorRank,ct));cmd.Parameters.AddWithValue(resolvedRoleFilter.Roles);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(resolvedRoleFilter.ProfessionalStatuses);
             await using var rd=await cmd.ExecuteReaderAsync(ct);var list=new List<object>();while(await rd.ReadAsync(ct))list.Add(new{id=rd.GetInt64(0),replyTo=rd.IsDBNull(1)?(long?)null:rd.GetInt64(1),body=rd.GetString(2),createdAt=rd.GetDateTime(3),editedAt=rd.IsDBNull(4)?(DateTime?)null:rd.GetDateTime(4),pinned=rd.GetBoolean(5),author=rd.GetString(6),astatId=rd.GetInt64(7),role=rd.GetString(8),own=rd.GetBoolean(9),avatar=rd.IsDBNull(10)?null:rd.GetString(10),channel=rd.GetString(11),professionalStatus=rd.GetString(12),reactions=JsonSerializer.Deserialize<JsonElement>(rd.GetString(13))});return Results.Ok(list);
         });
         app.MapPut("/account/profile",async(HttpContext ctx,ProfileUpdateRequest request,CancellationToken ct)=>
@@ -955,7 +970,7 @@ internal static class CommunityEndpoints
             await using(var audit=connection.CreateCommand()){audit.Transaction=tx;audit.CommandText="INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,'chat_channel_member_removed',$2)";audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"{slug}: {astatId}");await audit.ExecuteNonQueryAsync(ct);}await tx.CommitAsync(ct);return Results.NoContent();});
         app.MapPut("/account/admin/community/channels/{slug}",async(HttpContext ctx,string slug,ChannelPolicyRequest request,CancellationToken ct)=>
         {if(db is null)return Results.StatusCode(503);
-            var allowed=request.AllowedRoles??[];if(request.PostMode is not("Everyone" or "Admin" or "Moderator" or "Selected")||allowed.Any(r=>!Roles.Contains(r))||allowed.Contains("Owner"))return Results.BadRequest();
+            var allowed=request.AllowedRoles??[];if(request.PostMode is not("Everyone" or "Admin" or "Moderator" or "Selected")||!await AreValidChannelPostRolesAsync(db,allowed,ct))return Results.BadRequest();
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
             var actor=await LockedActor(connection,tx,ctx,ct);if(actor is null)return Results.Unauthorized();
             var authority=await RolePermissions.ReadAssignmentSnapshotAsync(connection,tx,actor.Value.Role,actor.Value.Role,actor.Value.Role,ownerAccountId==actor.Value.Id,ct);
@@ -1453,7 +1468,6 @@ internal static class CommunityEndpoints
     private static async Task Audit(NpgsqlDataSource db,Guid actor,string target,string action,string reason,CancellationToken ct){await using var cmd=db.CreateCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,$2,$3)");cmd.Parameters.AddWithValue(actor);cmd.Parameters.AddWithValue(action);cmd.Parameters.AddWithValue($"{target} · {reason}");await cmd.ExecuteNonQueryAsync(ct);}
     private static string? Clean(string? value)=>string.IsNullOrWhiteSpace(value)?null:value.Trim();
     private static string Reason(string? reason)=>string.IsNullOrWhiteSpace(reason)?"Community policy enforcement":reason.Trim()[..Math.Min(500,reason.Trim().Length)];
-    private static int ChannelRoleRank(string role)=>role switch { "Analyst"=>300,_=>RoleHierarchy.Rank(role) };
     private static bool IsOwner(Guid accountId,string role,Guid? ownerAccountId)=>ownerAccountId==accountId&&role=="Owner";
     private static string EffectiveRole(Guid accountId,string role,Guid? ownerAccountId)=>role=="Owner"&&!IsOwner(accountId,role,ownerAccountId)?"Member":role;
     private static Task<bool> HasPermission(NpgsqlDataSource db,Guid accountId,string role,Guid? ownerAccountId,PlatformPermission permission,CancellationToken ct)=>
@@ -1509,7 +1523,7 @@ internal static class CommunityEndpoints
     {
         var rank=await ChannelRankAsync(db,accountId,role,ct);
         await using var cmd=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.chat_channels c WHERE c.slug=$1 AND array_position($2::text[],c.access_role) IS NOT NULL AND (NOT c.is_closed OR EXISTS(SELECT 1 FROM astatradon.chat_channel_members m WHERE m.channel=c.slug AND m.account=$3)))");
-        cmd.Parameters.AddWithValue(channel);cmd.Parameters.AddWithValue(Roles.Where(r=>ChannelRoleRank(r)<=rank).ToArray());cmd.Parameters.AddWithValue(accountId);
+        cmd.Parameters.AddWithValue(channel);cmd.Parameters.AddWithValue(await ChannelAccessRolesAsync(db,rank,ct));cmd.Parameters.AddWithValue(accountId);
         return (bool)(await cmd.ExecuteScalarAsync(ct)??false);
     }
     private static async Task<bool> CanRead(NpgsqlConnection connection,NpgsqlTransaction transaction,string channel,Guid accountId,string[] readableRoles,CancellationToken ct)
@@ -1520,12 +1534,45 @@ internal static class CommunityEndpoints
     }
     private static async Task<int> ChannelRankAsync(NpgsqlDataSource db,Guid accountId,string role,CancellationToken ct)
     {
-        var rank=await RoleHierarchy.RankAsync(db,role,ct);
+        var rank=await ChannelRolePriorityAsync(db,role,ct);
         await using var status=db.CreateCommand("SELECT professional_status FROM astatradon.accounts WHERE id=$1");
         status.Parameters.AddWithValue(accountId);
         if(await status.ExecuteScalarAsync(ct) is string professionalStatus && professionalStatus=="Analyst")
             rank=Math.Max(rank,300);
         return rank;
+    }
+    private static async Task<int> ChannelRolePriorityAsync(NpgsqlDataSource db,string role,CancellationToken ct)
+    {
+        if(string.IsNullOrWhiteSpace(role))return 0;
+        await using var command=db.CreateCommand("SELECT priority FROM astatradon.platform_roles WHERE role_key=$1");
+        command.Parameters.AddWithValue(role);
+        return await command.ExecuteScalarAsync(ct) is int priority?priority:0;
+    }
+    private static async Task<string[]> ChannelAccessRolesAsync(NpgsqlDataSource db,int rank,CancellationToken ct)
+    {
+        await using var command=db.CreateCommand("SELECT role_key FROM astatradon.platform_roles WHERE role_key<>'Analyst' AND priority<=$1 ORDER BY priority,role_key");
+        command.Parameters.AddWithValue(rank);
+        await using var reader=await command.ExecuteReaderAsync(ct);
+        var roles=new List<string>();
+        while(await reader.ReadAsync(ct))roles.Add(reader.GetString(0));
+        await reader.CloseAsync();
+        if(rank>=300)roles.Add("Analyst");
+        return roles.ToArray();
+    }
+    private static async Task<bool> AreValidChannelPostRolesAsync(NpgsqlDataSource db,string[] roles,CancellationToken ct)
+    {
+        if(roles.Length>100||roles.Any(string.IsNullOrWhiteSpace)||roles.Contains("Owner",StringComparer.Ordinal))return false;
+        var distinct=roles.Distinct(StringComparer.Ordinal).ToArray();
+        if(distinct.Length!=roles.Length)return false;
+        await using var command=db.CreateCommand("SELECT count(*) FROM (SELECT role_key AS key FROM astatradon.platform_roles UNION SELECT status_key AS key FROM astatradon.professional_statuses) AS entries WHERE key=ANY($1)");
+        command.Parameters.AddWithValue(distinct);
+        return await command.ExecuteScalarAsync(ct) is long count&&count==distinct.Length;
+    }
+    private static async Task<string> ReadProfessionalStatusAsync(NpgsqlConnection connection,NpgsqlTransaction transaction,Guid accountId,CancellationToken ct)
+    {
+        await using var command=new NpgsqlCommand("SELECT professional_status FROM astatradon.accounts WHERE id=$1 FOR SHARE",connection,transaction);
+        command.Parameters.AddWithValue(accountId);
+        return await command.ExecuteScalarAsync(ct) as string??string.Empty;
     }
     private static async Task<bool> IsProfessionalStatusAsync(NpgsqlDataSource db,Guid accountId,string statusKey,CancellationToken ct)
     {

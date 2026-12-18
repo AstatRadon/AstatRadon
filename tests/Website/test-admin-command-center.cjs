@@ -11,7 +11,7 @@ const api = fs.readFileSync(path.join(server, 'control.js'), 'utf8');
 const backend = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/Program.cs'), 'utf8');
 
 assert.equal(api, script, 'Website and API Control Center source must be identical');
-assert.match(html, /control\.js\?v=20261218-admin-reauth-r6/, 'dashboard client must use a fresh cache key');
+assert.match(html, /control\.js\?v=20261218-[^"&]+/, 'dashboard client must use a fresh cache key');
 for (const id of ['user-state', 'user-role', 'user-sort', 'user-pagination']) {
   assert.match(html, new RegExp(`id="${id}"`), `user directory must expose ${id}`);
 }

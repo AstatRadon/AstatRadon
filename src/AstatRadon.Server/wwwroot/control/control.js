@@ -293,7 +293,10 @@ $('#refresh-incidents').addEventListener('click',()=>loadIncidents().catch(e=>no
 $('#incident-form').addEventListener('submit',async e=>{e.preventDefault();const d=new FormData(e.currentTarget),body={component:d.get('component'),status:d.get('status'),title:d.get('title'),message:d.get('message'),startsAt:d.get('startsAt')?new Date(d.get('startsAt')).toISOString():null,endsAt:d.get('endsAt')?new Date(d.get('endsAt')).toISOString():null};try{await api('/account/admin/status/incidents',{method:'POST',body:JSON.stringify(body)});e.currentTarget.reset();notify('Статус опубликован и записан в аудит.');await loadIncidents();await loadAudit()}catch(err){notify(err.message,true)}});
 
 async function loadCommunity() {
-  const channels = dataRole() === 'Moderator' ? [] : await api('/account/admin/community/channels');
+  const isModerator = dataRole() === 'Moderator';
+  const [channels, roleCatalog, statusCatalog] = isModerator ? [[], [], []] : await Promise.all([
+    api('/account/admin/community/channels'), api('/community/role-catalog'), api('/community/professional-status-catalog')
+  ]);
   const root = $('#channel-policies'); root.replaceChildren();
   if (dataRole() === 'Moderator') {
     const note = document.createElement('p'); note.textContent = 'Модератор может просматривать жалобы, но изменять режим публикации может только Admin или Owner.'; root.append(note);
@@ -304,13 +307,23 @@ async function loadCommunity() {
     for (const [value,label] of [['Everyone','Все участники'],['Admin','Только администрация'],['Moderator','Модераторы и выше'],['Selected','Выбранные роли']]) {
       const option = document.createElement('option'); option.value = value; option.textContent = label; option.selected = channel.postMode === value; select.append(option);
     }
-    const roles = document.createElement('input'); roles.placeholder = 'Роли через запятую: Analyst, Member'; roles.value = (channel.allowedRoles || []).join(', '); roles.setAttribute('aria-label',`Роли с правом публикации в канале ${channel.title}`);
-    roles.hidden = channel.postMode !== 'Selected'; select.onchange = () => roles.hidden = select.value !== 'Selected';
+    const roles = document.createElement('select'); roles.multiple = true; roles.size = 6; roles.className = 'channel-policy-roles'; roles.setAttribute('aria-label',`Разрешённые роли и статусы для публикации в канале ${channel.title}`);
+    const choices = new Map();
+    for (const candidate of roleCatalog) if (candidate.assignable && candidate.key !== 'Owner') choices.set(candidate.key,{title:candidate.title,kind:'Роль'});
+    for (const status of statusCatalog) {
+      const current = choices.get(status.key);
+      choices.set(status.key,{title:current?`${current.title} / ${status.title}`:status.title,kind:current?'Роль или статус':'Профессиональный статус'});
+    }
+    const selectedRoles = new Set(channel.allowedRoles || []);
+    for (const [key,choice] of choices) { const option = document.createElement('option'); option.value = key; option.textContent = `${choice.kind}: ${choice.title} · ${key}`; option.selected = selectedRoles.has(key); roles.append(option); }
+    roles.setAttribute('aria-describedby',`channel-policy-hint-${channel.slug}`);
+    const roleHint = element('small','hint','Можно выбрать несколько значений; Owner всегда сохраняет доступ.'); roleHint.id = `channel-policy-hint-${channel.slug}`;
+    roles.hidden = channel.postMode !== 'Selected'; roleHint.hidden = roles.hidden; select.onchange = () => { roles.hidden = select.value !== 'Selected'; roleHint.hidden = roles.hidden; };
     const closedLabel = document.createElement('label'); closedLabel.className = 'channel-closed-toggle';
     const closed = document.createElement('input'); closed.type = 'checkbox'; closed.checked = channel.isClosed === true; closed.setAttribute('aria-label',`Закрытый канал ${channel.title}`);
     closedLabel.append(closed,document.createTextNode('Закрытый канал'));
     const save = document.createElement('button'); save.className = 'button secondary'; save.textContent = 'Сохранить';
-    save.onclick = async () => { try { await api(`/account/admin/community/channels/${encodeURIComponent(channel.slug)}`, {method:'PUT', body:JSON.stringify({postMode:select.value,allowedRoles:roles.value.split(',').map(x=>x.trim()).filter(Boolean),isClosed:closed.checked})}); channel.isClosed=closed.checked; name.textContent=`${channel.title}${channel.isClosed?' · закрытый':''}`; notify(`Настройки канала ${channel.title} сохранены`); } catch(e) { notify(e.message,true); } };
+    save.onclick = async () => { try { await api(`/account/admin/community/channels/${encodeURIComponent(channel.slug)}`, {method:'PUT', body:JSON.stringify({postMode:select.value,allowedRoles:Array.from(roles.selectedOptions,option=>option.value),isClosed:closed.checked})}); channel.isClosed=closed.checked; name.textContent=`${channel.title}${channel.isClosed?' · закрытый':''}`; notify(`Настройки канала ${channel.title} сохранены`); } catch(e) { notify(e.message,true); } };
     const memberPanel = document.createElement('div'); memberPanel.className = 'channel-members';
     const memberTitle = element('b','','Участники закрытого канала');
     const memberForm = document.createElement('div'); memberForm.className = 'channel-member-form';
@@ -319,7 +332,7 @@ async function loadCommunity() {
     const memberList = document.createElement('div'); memberList.className='channel-member-list';
     const loadMembers = async () => { const members=await api(`/account/admin/community/channels/${encodeURIComponent(channel.slug)}/members`); memberList.replaceChildren(); if(!members.length){memberList.append(element('p','muted','Список участников пуст.'));return} for(const member of members){const item=element('div','channel-member'),label=element('span','',`${member.username} · #${String(member.astatId).padStart(15,'0')}`),remove=element('button','button quiet','Убрать');remove.type='button';remove.onclick=async()=>{try{await api(`/account/admin/community/channels/${encodeURIComponent(channel.slug)}/members/${member.astatId}`,{method:'DELETE'});notify(`${member.username} удалён из закрытого канала`);await loadMembers()}catch(e){notify(e.message,true)}};item.append(label,remove);memberList.append(item)} };
     addMember.onclick=async()=>{const id=Number(astatId.value);if(!Number.isSafeInteger(id)||id<1){notify('Укажи действительный ASTAT ID.',true);return}addMember.disabled=true;try{await api(`/account/admin/community/channels/${encodeURIComponent(channel.slug)}/members/${id}`,{method:'PUT'});astatId.value='';notify('Участник добавлен в закрытый канал и действие записано в аудит.');await loadMembers()}catch(e){notify(e.message,true)}finally{addMember.disabled=false}};
-    memberForm.append(astatId,addMember);memberPanel.append(memberTitle,memberForm,memberList);row.append(name,select,roles,closedLabel,save,memberPanel);root.append(row); loadMembers().catch(e=>{memberList.append(element('p','muted',e.message))});
+    memberForm.append(astatId,addMember);memberPanel.append(memberTitle,memberForm,memberList);row.append(name,select,roles,roleHint,closedLabel,save,memberPanel);root.append(row); loadMembers().catch(e=>{memberList.append(element('p','muted',e.message))});
   }
   const [reports,forumReports] = await Promise.all([api('/account/admin/community/reports'),api('/account/admin/forum/reports')]);
   const list = $('#community-reports'); list.replaceChildren();

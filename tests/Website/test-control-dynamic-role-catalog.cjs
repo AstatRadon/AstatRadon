@@ -13,6 +13,7 @@ for (const [label, pattern, source] of [
   ['role priorities come from the persisted server catalog', /SELECT role_key,priority FROM astatradon\.platform_roles ORDER BY priority DESC,role_key/, api],
   ['Control Center keeps the server role key and loads actual hierarchy', /currentRoleKey = data\.currentRole[\s\S]*?api\('\/account\/admin\/role-hierarchy'\)[\s\S]*?rolePriorities = new Map\(/, webControl],
   ['role assignment uses the server catalog and assignable priorities', /candidate\.assignable === true[\s\S]*?candidate\.priority < actorRank[\s\S]*?candidate\.priority !== targetRank/, webControl],
+  ['channel policies load role and professional-status catalogs', /api\('\/community\/role-catalog'\)[\s\S]*?api\('\/community\/professional-status-catalog'\)[\s\S]*?candidate\.assignable[\s\S]*?statusCatalog[\s\S]*?selectedOptions/, webControl],
   ['moderation uses server role priorities and server-computed capabilities', /rolePriorities\.get\(item\.role\)[\s\S]*?activeCapabilities\.canManageAccounts[\s\S]*?activeCapabilities\.canModerateCommunity/, webControl],
   ['profile exposes the server-computed ManageAccounts capability', /bool CanManageAccounts = false/, profile],
 ]) if (!pattern.test(source)) throw new Error(`Missing dynamic RBAC behavior: ${label}`);

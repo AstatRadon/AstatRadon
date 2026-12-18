@@ -816,13 +816,40 @@ $probe$;
     $customAssignment=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role=$roleKey;reason='custom role integration'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $customAssignment 204 'Administrator assigns an assignable custom role'
     $roleCatalog=Invoke-RestMethod ($base+'community/role-catalog') -SkipCertificateCheck -Headers $headers
-    if(@($roleCatalog|Where-Object {$_.key -eq $roleKey -and $_.title -eq 'Test Operations'}).Count -ne 1){throw 'Community role catalog did not expose the current custom role metadata.'}
+    if(@($roleCatalog|Where-Object {$_.key -eq $roleKey -and $_.title -eq 'Test Operations' -and $_.assignable}).Count -ne 1){throw 'Community role catalog did not expose the current custom role metadata.'}
+    $professionalStatusCatalogRoute=@{method='Get';route='community/professional-status-catalog'}
+    Assert-Status (Invoke-WebRequest ($base+$professionalStatusCatalogRoute.route) -SkipCertificateCheck -SkipHttpErrorCheck) 401 'Unauthenticated professional-status catalog access is denied'
+    $professionalStatusCatalog=Invoke-RestMethod ($base+$professionalStatusCatalogRoute.route) -SkipCertificateCheck -Headers $headers
+    if(@($professionalStatusCatalog|Where-Object {$_.key -eq 'Analyst' -and $_.title -eq 'Analyst'}).Count -ne 1){throw 'Shared professional-status catalog did not expose the Analyst status.'}
     $customMessage=Invoke-RestMethod ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body="custom-role-filter-$suffix"}|ConvertTo-Json -Compress)
     $customRoleMessages=Invoke-RestMethod ($base+"community/channels/general/messages?roleFilter=role%3A$roleKey") -SkipCertificateCheck -Headers $headers
     if(@($customRoleMessages|Where-Object {$_.id -eq $customMessage.id}).Count -ne 1){throw 'Nexus custom-role filter did not return the matching author message.'}
     $customRoleSearch=Invoke-RestMethod ($base+"community/search?q=custom-role-filter-$suffix&roleFilter=role%3A$roleKey") -SkipCertificateCheck -Headers $headers
     if(@($customRoleSearch|Where-Object {$_.id -eq $customMessage.id}).Count -ne 1){throw 'Nexus search custom-role filter did not return the matching author message.'}
     Write-Output 'PASS community role catalog and Nexus history/search filters include assigned custom roles'
+    $customChannel='customrole_'+$suffix
+    Invoke-Sql "INSERT INTO astatradon.chat_channels(slug,title,access_role,post_mode,allowed_roles) VALUES('$customChannel','Custom role policy fixture','$roleKey','Everyone',ARRAY[]::text[])"
+    try{
+        $customChannelPolicy=@{postMode='Selected';allowedRoles=@($roleKey);isClosed=$false}|ConvertTo-Json -Compress
+        $customChannelPolicyResponse=Invoke-WebRequest ($base+"account/admin/community/channels/$customChannel") -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $customChannelPolicy -SkipHttpErrorCheck
+        Assert-Status $customChannelPolicyResponse 204 'Channel policy accepts a catalog-backed custom role'
+        $customRoleChannels=Invoke-RestMethod ($base+'community/channels') -SkipCertificateCheck -Headers $otherHeaders
+        if(@($customRoleChannels|Where-Object {$_.slug -eq $customChannel}).Count -ne 1){throw 'An assigned custom role could not discover a channel protected by that role.'}
+        $customChannelMessage=Invoke-RestMethod ($base+"community/channels/$customChannel/messages") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body="custom-channel-role-$suffix"}|ConvertTo-Json -Compress)
+        if(!$customChannelMessage.id){throw 'A selected custom role could not post to its configured channel.'}
+        $ownerChannelPolicy=@{postMode='Selected';allowedRoles=@('Owner');isClosed=$false}|ConvertTo-Json -Compress
+        $ownerChannelPolicyResponse=Invoke-WebRequest ($base+"account/admin/community/channels/$customChannel") -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $ownerChannelPolicy -SkipHttpErrorCheck
+        Assert-Status $ownerChannelPolicyResponse 400 'Owner cannot be granted through a channel allowlist'
+        Invoke-Sql "UPDATE astatradon.accounts SET professional_status='Analyst' WHERE id='$otherFixtureId'"
+        $analystChannelPolicy=@{postMode='Selected';allowedRoles=@('Analyst');isClosed=$false}|ConvertTo-Json -Compress
+        $analystChannelPolicyResponse=Invoke-WebRequest ($base+"account/admin/community/channels/$customChannel") -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $analystChannelPolicy -SkipHttpErrorCheck
+        Assert-Status $analystChannelPolicyResponse 204 'Channel policy accepts a catalog-backed professional status'
+        $analystChannelMessage=Invoke-RestMethod ($base+"community/channels/$customChannel/messages") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body="custom-channel-status-$suffix"}|ConvertTo-Json -Compress)
+        if(!$analystChannelMessage.id){throw 'A selected professional status could not post to its configured channel.'}
+        Write-Output 'PASS dynamic channel visibility, custom-role posting, professional-status posting, and Owner allowlist protection'
+    } finally {
+        Invoke-Sql "DELETE FROM astatradon.chat_messages WHERE channel='$customChannel'; DELETE FROM astatradon.chat_channels WHERE slug='$customChannel'; UPDATE astatradon.accounts SET professional_status='Member' WHERE id='$otherFixtureId'"
+    }
     $customProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $otherHeaders
     if(!$customProfile.capabilities.canModerateCommunity -or !$customProfile.capabilities.canManageUsers -or $customProfile.capabilities.canManageRoles){throw 'Custom role capabilities did not match its stored permissions.'}
     $customModerationQueue=Invoke-WebRequest ($base+'account/admin/community/reports') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck

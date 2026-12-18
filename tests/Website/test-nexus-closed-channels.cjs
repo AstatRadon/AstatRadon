@@ -78,7 +78,7 @@ for (const check of [
   'Removed closed-channel member cannot react',
   'Removed closed-channel member cannot report hidden message',
 ]) assert.ok(integration.includes(check), `Missing isolated closed-channel integration assertion: ${check}`);
-assert.ok(serverChecks.includes('Nexus channel reads, events, sends, search, and closed-membership administration fail closed without PostgreSQL'),
+assert.ok(serverChecks.includes('community role/status catalogs, channel reads, events, sends, search, and closed-membership administration fail closed without PostgreSQL'),
   'Closed-channel routes must fail closed when PostgreSQL is unavailable');
 
 console.log('PASS Nexus closed channels use additive storage, administrative membership, and server-side access checks');
