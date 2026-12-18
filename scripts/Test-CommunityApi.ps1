@@ -259,6 +259,7 @@ $probe$;
         Assert-Status $unauthenticated 401 "Unauthenticated admin read is denied: $route"
     }
     Write-Output "PASS all $($adminReadRoutes.Count) administrative read routes require an active session"
+    $academyCatalogAuthorizationProbe='{"courses":'+(Get-Content (Join-Path $root 'website/academy/courses.json') -Raw)+'}'
     $adminWriteRoutes=@(
         @{method='Put';route="account/admin/users/$fixtureId/professional-status";body='{"status":"Member","reason":"authorization probe"}'},
         @{method='Post';route="account/admin/users/$fixtureId/notes";body='{"note":"authorization probe"}'},
@@ -274,7 +275,7 @@ $probe$;
         @{method='Post';route='account/admin/reset';body='{"userName":"fixture","reason":"authorization probe","password":"authorization probe"}'},
         @{method='Post';route='account/admin/delete';body='{"userName":"fixture","confirmation":"fixture","reason":"authorization probe","password":"authorization probe"}'},
         @{method='Put';route='account/admin/platform-settings';body='{"supportEmail":"","officialGitHubUrl":"","officialWebsiteUrl":"","platformName":""}'},
-        @{method='Put';route='account/admin/academy/catalog';body='{"courses":[]}'},
+        @{method='Put';route='account/admin/academy/catalog';body=$academyCatalogAuthorizationProbe},
         @{method='Put';route='account/admin/forum/reports/1';body='{"reason":"authorization probe"}'},
         @{method='Put';route='account/admin/forum/topics/1';body='{"pinned":false,"locked":false,"deleted":false,"reason":"authorization probe"}'},
         @{method='Post';route='account/admin/roadmap';body='{"title":"Fixture","description":"Probe","category":"Test","status":"Planned","priority":"Normal"}'},

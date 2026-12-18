@@ -2,7 +2,7 @@
 
 ## Migration and authorization CI reliability
 
-The API now skips ordinary database readiness reads when invoked solely to apply schema migrations, avoiding misleading degraded-startup errors on a fresh test database. PostgreSQL integration checks accept additive growth in the professional-status catalog while still requiring its core catalogs and protected Owner metadata. The unauthenticated write matrix now uses valid payloads for account notes, custom roles/statuses, and appeal reviews so it measures the authentication boundary rather than rejecting malformed input first.
+The API now skips ordinary database readiness reads when invoked solely to apply schema migrations, avoiding misleading degraded-startup errors on a fresh test database. PostgreSQL integration checks accept additive growth in the professional-status catalog while still requiring its core catalogs and protected Owner metadata. The unauthenticated write matrix now uses valid payloads for account notes, custom roles/statuses, appeal reviews, and the complete Academy catalog so it measures the authentication boundary rather than rejecting malformed input first.
 
 ## Moderation notifications
 
