@@ -30,3 +30,4 @@ Version 0.5.0 advances shared account administration, moderation, professional s
 - Corrected the delegated role integration probe: official news publishing is Owner-only, so ContentManager must be denied despite content-management capabilities.
 - Replaced the stale exact professional-status count with an explicit assertion for all 14 statuses required by the administration specification.
 - Normalized line endings in the RBAC source guard so it behaves consistently on Linux and Windows CI runners.
+- Updated custom-role integration probes to provide required step-up proof and call the actual POST role-deletion route.

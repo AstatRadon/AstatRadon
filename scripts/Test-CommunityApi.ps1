@@ -812,7 +812,7 @@ $probe$;
     Write-Output 'PASS professional status assignment is separately authorized, returned in profile, and audited'
     Invoke-Sql "UPDATE astatradon.accounts SET role='Admin' WHERE id='$fixtureId'"
     $roleKey='custom_testops_'+$suffix
-    $customRole=@{key=$roleKey;title='Test Operations';description='Temporary integration role';color='#22AA77';icon='shield-check';priority=450;permissions=@('ModerateCommunity','ManageUsers');assignable=$true}|ConvertTo-Json -Compress
+    $customRole=@{key=$roleKey;title='Test Operations';description='Temporary integration role';color='#22AA77';icon='shield-check';priority=450;permissions=@('ModerateCommunity','ManageUsers');assignable=$true;reauthPassword=$fixturePassword}|ConvertTo-Json -Compress
     $roleCreate=Invoke-WebRequest ($base+'account/admin/role-definitions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $customRole -SkipHttpErrorCheck
     Assert-Status $roleCreate 201 'Administrator creates a scoped custom role'
     $roleElevate=@{key='custom_testelevated';title='Invalid';description='Cannot receive owner privilege';color='#FF0000';icon='shield';priority=450;permissions=@('ManagePlatform');assignable=$true}|ConvertTo-Json -Compress
@@ -864,7 +864,7 @@ $probe$;
     Assert-Status $customModerationQueue 200 'Custom ModerateCommunity permission grants community moderation access'
     $customCatalogDenied=Invoke-WebRequest ($base+'account/admin/role-catalog') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
     Assert-Status $customCatalogDenied 403 'Custom role without ManageRoles cannot administer roles'
-    $customUpdate=@{title='Test Operations Updated';description='Updated temporary integration role';color='#118855';icon='shield';priority=400;permissions=@('ManageUsers');assignable=$true}|ConvertTo-Json -Compress
+    $customUpdate=@{title='Test Operations Updated';description='Updated temporary integration role';color='#118855';icon='shield';priority=400;permissions=@('ManageUsers');assignable=$true;reauthPassword=$fixturePassword}|ConvertTo-Json -Compress
     $roleUpdate=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $customUpdate -SkipHttpErrorCheck
     Assert-Status $roleUpdate 204 'Administrator edits a custom role without increasing priority'
     $rolePriorityIncrease=@{title='Test Operations Updated';description='Priority must remain capped';color='#118855';icon='shield';priority=450;permissions=@('ManageUsers');assignable=$true}|ConvertTo-Json -Compress
@@ -874,7 +874,8 @@ $probe$;
     if($customProfile.capabilities.canModerateCommunity -or !$customProfile.capabilities.canManageUsers){throw 'Custom role permission edits were not applied to subsequent authorization checks.'}
     $customModerationDenied=Invoke-WebRequest ($base+'account/admin/community/reports') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
     Assert-Status $customModerationDenied 403 'Role priority alone does not grant moderation access'
-    $assignedRoleDelete=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey) -Method Delete -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    $roleDeleteBody=@{reauthPassword=$fixturePassword}|ConvertTo-Json -Compress
+    $assignedRoleDelete=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey+'/delete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $roleDeleteBody -SkipHttpErrorCheck
     Assert-Status $assignedRoleDelete 409 'Assigned custom role cannot be deleted'
     $customHistory=Invoke-RestMethod ($base+'account/admin/role-definitions/'+$roleKey+'/history') -SkipCertificateCheck -Headers $headers
     if(@($customHistory|Where-Object {$_.action -eq 'created'}).Count -ne 1 -or @($customHistory|Where-Object {$_.action -eq 'updated'}).Count -ne 1){throw 'Custom role create/edit history was not recorded.'}
@@ -917,7 +918,7 @@ $probe$;
     Assert-Status $peerRoleAttempt 403 'Administrator cannot assign peer-level role'
     $validRoleChange=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Guest';reason='integration role assignment'}|ConvertTo-Json -Compress)
     Assert-Status $validRoleChange 204 'Administrator can assign a lower role'
-    $customRoleDelete=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey) -Method Delete -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    $customRoleDelete=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey+'/delete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $roleDeleteBody -SkipHttpErrorCheck
     Assert-Status $customRoleDelete 204 'Unassigned custom role can be deleted'
     $customHistory=Invoke-RestMethod ($base+'account/admin/role-definitions/'+$roleKey+'/history') -SkipCertificateCheck -Headers $headers
     if(@($customHistory|Where-Object {$_.action -eq 'deleted'}).Count -ne 1){throw 'Custom role deletion was not retained in history.'}
