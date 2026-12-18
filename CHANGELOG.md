@@ -32,3 +32,4 @@ Version 0.5.0 advances shared account administration, moderation, professional s
 - Normalized line endings in the RBAC source guard so it behaves consistently on Linux and Windows CI runners.
 - Updated custom-role integration probes to provide required step-up proof and call the actual POST role-deletion route.
 - Added step-up proof to successful role-assignment integration probes, matching the API's critical-action requirement.
+- Added step-up proof to the invalid custom-role priority probe so it reaches the priority rule rather than correctly stopping at reauthentication.

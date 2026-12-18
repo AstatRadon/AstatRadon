@@ -867,7 +867,7 @@ $probe$;
     $customUpdate=@{title='Test Operations Updated';description='Updated temporary integration role';color='#118855';icon='shield';priority=400;permissions=@('ManageUsers');assignable=$true;reauthPassword=$fixturePassword}|ConvertTo-Json -Compress
     $roleUpdate=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $customUpdate -SkipHttpErrorCheck
     Assert-Status $roleUpdate 204 'Administrator edits a custom role without increasing priority'
-    $rolePriorityIncrease=@{title='Test Operations Updated';description='Priority must remain capped';color='#118855';icon='shield';priority=450;permissions=@('ManageUsers');assignable=$true}|ConvertTo-Json -Compress
+    $rolePriorityIncrease=@{title='Test Operations Updated';description='Priority must remain capped';color='#118855';icon='shield';priority=450;permissions=@('ManageUsers');assignable=$true;reauthPassword=$fixturePassword}|ConvertTo-Json -Compress
     $rolePriorityIncreaseAttempt=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey) -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $rolePriorityIncrease -SkipHttpErrorCheck
     Assert-Status $rolePriorityIncreaseAttempt 400 'Administrator cannot increase an existing custom role priority'
     $customProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $otherHeaders
