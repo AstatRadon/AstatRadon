@@ -29,3 +29,4 @@ Version 0.5.0 advances shared account administration, moderation, professional s
 - Updated the same suite's Program endpoint count to the verified 78 method/path routes.
 - Corrected the delegated role integration probe: official news publishing is Owner-only, so ContentManager must be denied despite content-management capabilities.
 - Replaced the stale exact professional-status count with an explicit assertion for all 14 statuses required by the administration specification.
+- Normalized line endings in the RBAC source guard so it behaves consistently on Linux and Windows CI runners.

@@ -986,7 +986,7 @@ internal static class ServerChecks
             !communityEndpointSource.Contains("SELECT professional_status FROM astatradon.accounts WHERE id=$1 FOR SHARE", StringComparison.Ordinal))
             throw new InvalidOperationException("Community channel access and post policies must resolve current role/status catalogs and keep Owner protected.");
         Console.WriteLine("PASS channel visibility and selected-post policies resolve live role and professional-status catalogs");
-        var rolePermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "RolePermissions.cs"));
+        var rolePermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "RolePermissions.cs")).Replace("\r\n", "\n", StringComparison.Ordinal);
         if (!rolePermissionsSource.Contains("permission is PlatformPermission.ManagePlatform or PlatformPermission.PublishNews) return false;", StringComparison.Ordinal) ||
             !rolePermissionsSource.Contains("var actorPermissions = actorRole == \"Owner\"\n            ? actorIsConfiguredOwner ? Enum.GetNames<PlatformPermission>().ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal)\n            : roles.TryGetValue(actorRole, out var actor) ? actor.Permissions.ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);", StringComparison.Ordinal) ||
             !rolePermissionsSource.Contains("actorPermissions.Remove(nameof(PlatformPermission.ManagePlatform));", StringComparison.Ordinal) ||
