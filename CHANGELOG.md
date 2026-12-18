@@ -1,3 +1,8 @@
+## 0.5.0 — Transaction-locked community channel administration
+
+- Channel membership grants/removals and posting-policy changes now check `ManageCommunitySettings` from locked current role data inside their database transaction.
+- Channel changes and audit records commit together; channel/target rows are locked for coordinated updates.
+- Added ServerChecks regression guards for all three routes. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors.
 ## 0.5.0 — Transaction-locked private admin notes
 
 - Private user-note creation now authorizes `ManageAccounts` from the current locked role snapshot within the same transaction as the target check, note and audit record.

@@ -1,3 +1,6 @@
+## Transaction-locked community channel administration · 2026-12-18
+
+Adding/removing members and changing channel policy now authenticate and authorize from the locked actor/role snapshot inside the same transaction. Channel policy and membership changes are paired atomically with audit records; target account and channel rows are locked where they are modified. Added ServerChecks regression guards. Verification is in progress; production remains unchanged.
 ## Transaction-locked private admin notes · 2026-12-18
 
 Private user-note creation now checks `ManageAccounts` from the locked actor/role snapshot inside the note transaction, after locking the target account. The note, target check and audit record commit atomically. Added a ServerChecks regression guard. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.

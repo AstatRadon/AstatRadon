@@ -576,6 +576,25 @@ internal static class ServerChecks
             !forumTopicModeration.Contains("actor.Value.Id==targetId", StringComparison.Ordinal))
             throw new InvalidOperationException("Forum topic moderation must lock the target, enforce hierarchy and Owner/self protections from current role data.");
         Console.WriteLine("PASS forum/community report and topic moderation lock current authorization and commit audited changes");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPut(\"/account/admin/community/channels/{slug}/members/{astatId:long}\"",
+                     "app.MapDelete(\"/account/admin/community/channels/{slug}/members/{astatId:long}\"",
+                     "app.MapPut(\"/account/admin/community/channels/{slug}\""
+                 })
+        {
+            var start = communitySource.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : communitySource.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : communitySource[start..(end < 0 ? communitySource.Length : end)];
+            if (!handler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+                !handler.Contains("ReadAssignmentSnapshotAsync(connection,tx", StringComparison.Ordinal) ||
+                !handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageCommunitySettings))", StringComparison.Ordinal) ||
+                !handler.Contains("admin_audit", StringComparison.Ordinal) ||
+                !handler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+                handler.Contains("HasPermission(db,actor.Value.Id", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Community channel administration mutation {routePath} must authorize from locked current role data and atomically audit its change.");
+        }
+        Console.WriteLine("PASS channel member and policy changes authorize and audit within a transaction-locked role snapshot");
         foreach (var routePath in new[] { "app.MapPost(\"/account/admin/reset\"", "app.MapPost(\"/account/admin/delete\"" })
         {
             var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);
