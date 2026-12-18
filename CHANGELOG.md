@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Transaction-locked professional-status permissions
+
+- Custom status catalog create/edit/delete and user status assignment now authenticate and authorize against the actor's current role while role permissions are locked in the same transaction as the mutation/audit.
+- User status assignment locks the target account before locking role rows, keeping the actor/target/role lock order consistent with account-role administration.
+- Added ServerChecks coverage for all four mutation routes.
+- ServerChecks passed; API and Desktop Release win-x64 builds passed with zero warnings and errors. No live PostgreSQL concurrency test was performed.
+
 ## 0.5.0 — Transaction-locked moderation authorization
 
 - Moderation actions now lock the current role catalog entries for the actor, target and Member role, then authorize permissions and hierarchy from that single transaction snapshot.

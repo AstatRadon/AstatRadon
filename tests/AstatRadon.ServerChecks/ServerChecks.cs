@@ -515,6 +515,25 @@ internal static class ServerChecks
             moderationHandler.Contains("RoleHierarchy.RankAsync(db,", StringComparison.Ordinal))
             throw new InvalidOperationException("Moderation authorization must use a transaction-locked role permission and hierarchy snapshot.");
         Console.WriteLine("PASS moderation reads actor permissions and role hierarchy from the locked transaction snapshot");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPost(\"/account/admin/professional-statuses\"",
+                     "app.MapPut(\"/account/admin/professional-statuses/{statusKey}\"",
+                     "app.MapDelete(\"/account/admin/professional-statuses/{statusKey}\"",
+                     "app.MapPut(\"/account/admin/users/{accountId:guid}/professional-status\""
+                 })
+        {
+            var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : roleAssignmentStart[start..(end < 0 ? roleAssignmentStart.Length : end)];
+            if (!handler.Contains("ReadLockedActor(connection, transaction, ctx, ct)", StringComparison.Ordinal) ||
+                !handler.Contains("ReadAssignmentSnapshotAsync(connection, transaction", StringComparison.Ordinal) ||
+                !handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageProfessionalStatuses))", StringComparison.Ordinal) ||
+                handler.Contains("RolePermissions.HasAsync(db,", StringComparison.Ordinal) ||
+                !handler.Contains("await transaction.CommitAsync(ct)", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Professional-status mutation {routePath} must use transaction-locked authorization and commit with its audited mutation.");
+        }
+        Console.WriteLine("PASS professional-status mutations authorize from locked current role data inside their audit transactions");
         foreach (var routePath in new[] { "app.MapPost(\"/account/admin/reset\"", "app.MapPost(\"/account/admin/delete\"" })
         {
             var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);

@@ -1920,16 +1920,17 @@ app.MapGet("/account/admin/professional-statuses/{statusKey}/history", async (st
 
 app.MapPost("/account/admin/professional-statuses", async (HttpContext ctx, ProfessionalStatusDefinitionRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
-    var actor = await ReadAdminActor(db, ctx, ct);
-    if (actor is null) return Results.Unauthorized();
-    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
-            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (!IsValidProfessionalStatusDefinition(request, creating: true)) return Results.BadRequest(new { error = "invalid_professional_status" });
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    var actor = await ReadLockedActor(connection, transaction, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    var authority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, transaction, actor.Value.Role, actor.Value.Role,
+        actor.Value.Role, ownerAccountId == actor.Value.Id, ct);
+    if (!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageProfessionalStatuses))) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var key = request.Key!.Trim();
     var snapshot = JsonSerializer.Serialize(new { key, title = request.Title!.Trim(), description = request.Description!.Trim(),
         color = request.Color!.ToUpperInvariant(), icon = request.Icon!.Trim(), request.DisplayPriority, isSystem = false });
-    await using var connection = await db.OpenConnectionAsync(ct);
-    await using var transaction = await connection.BeginTransactionAsync(ct);
     await using (var insert = new NpgsqlCommand("""
         INSERT INTO astatradon.professional_statuses(status_key,title,description,color,icon,display_priority,is_system)
         VALUES($1,$2,$3,$4,$5,$6,false)
@@ -1945,14 +1946,15 @@ app.MapPost("/account/admin/professional-statuses", async (HttpContext ctx, Prof
 
 app.MapPut("/account/admin/professional-statuses/{statusKey}", async (string statusKey, HttpContext ctx, ProfessionalStatusDefinitionRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
-    var actor = await ReadAdminActor(db, ctx, ct);
-    if (actor is null) return Results.Unauthorized();
-    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
-            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (!IsValidCustomProfessionalStatusKey(statusKey) || !IsValidProfessionalStatusDefinition(request, creating: false))
         return Results.BadRequest(new { error = "invalid_professional_status" });
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
+    var actor = await ReadLockedActor(connection, transaction, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    var authority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, transaction, actor.Value.Role, actor.Value.Role,
+        actor.Value.Role, ownerAccountId == actor.Value.Id, ct);
+    if (!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageProfessionalStatuses))) return Results.StatusCode(StatusCodes.Status403Forbidden);
     string? before;
     await using (var current = new NpgsqlCommand("""
         SELECT jsonb_build_object('key',status_key,'title',title,'description',description,'color',color,'icon',icon,
@@ -1978,13 +1980,14 @@ app.MapPut("/account/admin/professional-statuses/{statusKey}", async (string sta
 
 app.MapDelete("/account/admin/professional-statuses/{statusKey}", async (string statusKey, HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
-    var actor = await ReadAdminActor(db, ctx, ct);
-    if (actor is null) return Results.Unauthorized();
-    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
-            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (!IsValidCustomProfessionalStatusKey(statusKey)) return Results.BadRequest(new { error = "system_status_immutable" });
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
+    var actor = await ReadLockedActor(connection, transaction, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    var authority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, transaction, actor.Value.Role, actor.Value.Role,
+        actor.Value.Role, ownerAccountId == actor.Value.Id, ct);
+    if (!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageProfessionalStatuses))) return Results.StatusCode(StatusCodes.Status403Forbidden);
     string? snapshot;
     await using (var current = new NpgsqlCommand("""
         SELECT jsonb_build_object('key',status_key,'title',title,'description',description,'color',color,'icon',icon,
@@ -2035,15 +2038,13 @@ app.MapGet("/account/admin/professional-statuses/users", async (HttpContext ctx,
 app.MapPut("/account/admin/users/{accountId:guid}/professional-status", async (Guid accountId, HttpContext ctx,
     ProfessionalStatusRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
-    var actor = await ReadAdminActor(db, ctx, ct);
-    if (actor is null) return Results.Unauthorized();
-    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
-            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var key = request.Status?.Trim();
     var reason = request.Reason?.Trim();
     if (string.IsNullOrWhiteSpace(key) || reason is null || reason.Length is < 3 or > 500) return Results.BadRequest();
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
+    var actor = await ReadLockedActor(connection, transaction, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
     string oldStatus;
     await using (var read = new NpgsqlCommand("SELECT a.professional_status FROM astatradon.accounts a JOIN astatradon.professional_statuses s ON s.status_key=$2 WHERE a.id=$1 AND a.deleted_at IS NULL FOR UPDATE OF a", connection, transaction)) {
         Add(read, accountId, key);
@@ -2051,6 +2052,9 @@ app.MapPut("/account/admin/users/{accountId:guid}/professional-status", async (G
         if (old is not string value) return Results.NotFound();
         oldStatus = value;
     }
+    var authority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, transaction, actor.Value.Role, actor.Value.Role,
+        actor.Value.Role, ownerAccountId == actor.Value.Id, ct);
+    if (!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageProfessionalStatuses))) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (oldStatus == key) return Results.NoContent();
     await using (var update = new NpgsqlCommand("UPDATE astatradon.accounts SET professional_status=$2 WHERE id=$1", connection, transaction)) {
         Add(update, accountId, key);

@@ -1,3 +1,7 @@
+## Transaction-locked professional-status permissions · 2026-12-18
+
+Professional status catalog create/edit/delete and user status assignment now authenticate the actor under a database transaction, lock the actor account and current role definition, then apply `ManageProfessionalStatuses` from the locked permission snapshot. The user assignment locks its target account before role rows. Mutation data and status-history audit remain in the same transaction. Added ServerChecks guards for all four routes. ServerChecks passed; API and Desktop Release win-x64 builds passed with zero warnings and errors. The test host exercised degraded-database behavior; no live PostgreSQL concurrency test was performed.
+
 ## Transaction-locked moderation authorization · 2026-12-18
 
 Moderation actions now read the actor's current permission set plus actor, target and Member priorities from the shared role catalog using row locks inside the same transaction as the moderation mutation and audit write. A concurrent permission removal or hierarchy change cannot leave the action authorized by a stale lookup. Missing role definitions fail closed; an account merely labeled Owner is not granted Owner privileges unless its ID matches the configured Owner. Added a ServerChecks regression guard. ServerChecks passed; API and Desktop Release win-x64 builds passed with zero warnings and errors. The test host exercised degraded-database behavior; no live PostgreSQL concurrency test was available.
