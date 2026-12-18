@@ -91,8 +91,8 @@ public static class RolePermissions
                 roles[reader.GetString(0)] = (reader.GetFieldValue<string[]>(1), reader.GetInt32(2), reader.GetBoolean(3));
         }
 
-        var actorPermissions = actorRole == "Owner" && actorIsConfiguredOwner
-            ? Enum.GetNames<PlatformPermission>().ToHashSet(StringComparer.Ordinal)
+        var actorPermissions = actorRole == "Owner"
+            ? actorIsConfiguredOwner ? Enum.GetNames<PlatformPermission>().ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal)
             : roles.TryGetValue(actorRole, out var actor) ? actor.Permissions.ToHashSet(StringComparer.Ordinal) : new(StringComparer.Ordinal);
         if (actorRole != "Owner" || !actorIsConfiguredOwner)
         {
