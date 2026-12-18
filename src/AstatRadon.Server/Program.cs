@@ -2446,19 +2446,65 @@ app.MapGet("/account/admin/overview", async (HttpContext ctx, CancellationToken 
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
     if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageUsers, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var isOwner = ownerAccountId == actor.Value.Id;
+    var canModerate = await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ModerateCommunity, isOwner, ct);
+    var canManageSupport = await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageSupport, isOwner, ct);
+    var canViewAudit = await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ViewAuditLogs, isOwner, ct);
     await using var command = db.CreateCommand("""
         SELECT count(*)::bigint,
                count(*) FILTER (WHERE confirmed)::bigint,
                count(*) FILTER (WHERE created_at >= now() - interval '7 days')::bigint,
                (SELECT count(*)::bigint FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account
-                WHERE s.expires > now() AND a.deleted_at IS NULL)
+                WHERE s.expires > now() AND a.deleted_at IS NULL),
+               CASE WHEN $1::boolean THEN (SELECT count(*)::bigint FROM astatradon.chat_reports WHERE resolved_at IS NULL) +
+                                           (SELECT count(*)::bigint FROM astatradon.forum_reports WHERE resolved_at IS NULL) END,
+               CASE WHEN $2::boolean THEN (SELECT count(*)::bigint FROM astatradon.support_tickets WHERE status IN ('Open','In Progress','Waiting for User')) END,
+               CASE WHEN $1::boolean THEN (SELECT count(*)::bigint FROM astatradon.moderation_state
+                    WHERE blocked OR review_required OR suspended_until > now() OR muted_until > now()) END,
+               CASE WHEN $1::boolean THEN (SELECT count(*)::bigint FROM astatradon.admin_audit
+                    WHERE action='warn' AND created_at >= now() - interval '30 days') END
         FROM astatradon.accounts WHERE deleted_at IS NULL
         """);
+    Add(command, canModerate, canManageSupport);
     await using var reader = await command.ExecuteReaderAsync(ct);
     await reader.ReadAsync(ct);
+    var totalUsers = reader.GetInt64(0);
+    var confirmedUsers = reader.GetInt64(1);
+    var newUsersLast7Days = reader.GetInt64(2);
+    var activeSessions = reader.GetInt64(3);
+    var openReports = reader.IsDBNull(4) ? (long?)null : reader.GetInt64(4);
+    var openSupportTickets = reader.IsDBNull(5) ? (long?)null : reader.GetInt64(5);
+    var activeModerationCases = reader.IsDBNull(6) ? (long?)null : reader.GetInt64(6);
+    var recentWarningsLast30Days = reader.IsDBNull(7) ? (long?)null : reader.GetInt64(7);
+    await reader.DisposeAsync();
+    List<object>? recentEvents = null;
+    if (canViewAudit)
+    {
+        recentEvents = [];
+        await using var audit = db.CreateCommand("""
+            SELECT event.id, actor.name, target.name, event.action, event.reason, event.created_at
+            FROM (
+                SELECT id, actor, target, action, reason, created_at FROM astatradon.admin_audit
+                UNION ALL
+                SELECT id, actor, target, action, reason, created_at FROM astatradon.role_audit
+            ) event
+            JOIN astatradon.accounts actor ON actor.id=event.actor
+            LEFT JOIN astatradon.accounts target ON target.id=event.target
+            ORDER BY event.created_at DESC, event.id DESC
+            LIMIT 8
+            """);
+        await using var auditReader = await audit.ExecuteReaderAsync(ct);
+        while (await auditReader.ReadAsync(ct)) recentEvents.Add(new {
+            id = auditReader.GetInt64(0), actor = auditReader.GetString(1),
+            target = auditReader.IsDBNull(2) ? "Удалённый аккаунт" : auditReader.GetString(2),
+            action = auditReader.GetString(3), reason = auditReader.GetString(4), createdAt = auditReader.GetDateTime(5)
+        });
+    }
+    ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(new {
-        totalUsers = reader.GetInt64(0), confirmedUsers = reader.GetInt64(1),
-        newUsersLast7Days = reader.GetInt64(2), activeSessions = reader.GetInt64(3),
+        totalUsers, confirmedUsers, newUsersLast7Days, activeSessions,
+        openReports, openSupportTickets, activeModerationCases, recentWarningsLast30Days,
+        recentAdminEvents = recentEvents,
         currentUser = actor.Value.Name, currentRole = actor.Value.Role, buildHash,
         serverTime = DateTimeOffset.UtcNow
     });

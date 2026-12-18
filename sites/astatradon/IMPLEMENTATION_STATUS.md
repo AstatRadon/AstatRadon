@@ -1,8 +1,13 @@
+## Command Center dashboard · 2026-12-18
+
+- Added live open complaint, support, moderation-case and recent-warning counts to the server dashboard. Counts are withheld unless the actor has the matching capability; recent admin events are returned only to audit readers. Private overview responses use `no-store`.
+- Website Control Center renders real service-health components from `/status/health`. Desktop dashboard access now matches the API's `ManageUsers` permission and shows queue, service-health and audit summaries only where authorized.
+- Website and API-served Control Center assets are byte-identical; compressed variants passed source-hash validation. Portable x64 archive `artifacts/AstatRadon-0.5.0-command-center-20261218-win-x64.zip` built successfully (SHA-256 `BD46738CD3CA74F50E9ACF645AD56B75767E0FDCE667B9D53F7E0C6CA5320A8B). The site source remains local pending legal-page approval and release authorization.
 ## Administration overhaul · 2026-12-18
 
 - Desktop user moderation and Website Control Center now read assignable roles and role priorities from authenticated server endpoints. The server exposes moderation/account-management capabilities and protects its role hierarchy response with `no-store`.
 - Desktop Smoke, Website behavior, and ServerChecks coverage added. Compressed Website/server Control Center variants and browser cache versions are synchronized and verified against their sources.
-- Local candidate only. Production deployment, public-site changes and GitHub publication remain pending owner authorization and release gates.
+- The changes are committed and pushed to `codex/astatradon-investigations-layout-20261204` (`081bdfe`; no merge to `main`). The main site and production API remain unchanged; publishing the site is blocked by the Terms/Privacy draft gate.
 ## 2026-12-01 · Platform Overhaul 0.5.0 local candidate
 
 - Updated the public website source version and download manifest to the matching 0.5.0 Desktop candidate. Candidate build output is isolated under `artifacts/`; maintained `src/` and the existing `dist/` are not overwritten.

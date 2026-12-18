@@ -465,6 +465,19 @@ internal static class ServerChecks
             !roleHierarchyHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
             throw new InvalidOperationException("Role hierarchy must use authenticated server data and require a moderation or user-management capability.");
         Console.WriteLine("PASS role hierarchy uses authenticated server priorities and requires moderation or user-management access");
+        var overviewStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/overview\"", StringComparison.Ordinal);
+        var overviewNextRoute = overviewStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", overviewStart + 1, StringComparison.Ordinal);
+        var overviewHandler = overviewStart < 0 ? string.Empty : roleAssignmentStart[overviewStart..(overviewNextRoute < 0 ? roleAssignmentStart.Length : overviewNextRoute)];
+        if (!overviewHandler.Contains("PlatformPermission.ManageUsers", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("PlatformPermission.ModerateCommunity", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("PlatformPermission.ManageSupport", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("PlatformPermission.ViewAuditLogs", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("chat_reports WHERE resolved_at IS NULL", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("support_tickets WHERE status IN", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("recentAdminEvents = recentEvents", StringComparison.Ordinal) ||
+            !overviewHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Command Center metrics must use live data, respect per-queue permissions, and prevent private response caching.");
+        Console.WriteLine("PASS Command Center reports, support, moderation, audit and private-cache controls use live server data and capabilities");
         var safeReleaseUrls = new[]
         {
             "https://downloads.example.test/AstatRadon.zip",

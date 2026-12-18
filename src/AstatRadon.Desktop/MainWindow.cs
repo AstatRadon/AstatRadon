@@ -4841,14 +4841,45 @@ try {
     }
     private async Task BuildAdminOverviewAsync()
     {
-        if (!vm.CanModerateCommunity) { Card("Доступ ограничен", "Сервер не предоставил разрешение на просмотр сводки."); return; }
+        if (!vm.CanManageUsers) { Card("Доступ ограничен", "Сервер не предоставил разрешение на просмотр сводки."); return; }
         Card("Центр управления", "Показатели загружены из авторизованного API. Действия модерации, управления ролями и настройки платформы доступны по отдельным правам.");
         try
         {
             var overview = await account.AdminOverviewAsync();
             Card("Аккаунты", $"Всего: {AdminValue(overview, "totalUsers")}\nПодтверждены: {AdminValue(overview, "confirmedUsers")}\nНовые за 7 дней: {AdminValue(overview, "newUsersLast7Days")}");
             Card("Сессии", $"Активны: {AdminValue(overview, "activeSessions")}\nСерверное время: {AdminValue(overview, "serverTime")}");
+            if (vm.CanModerateCommunity)
+                Card("Модерация и жалобы", $"Открытые жалобы: {AdminValue(overview, "openReports")}\nДействующие ограничения: {AdminValue(overview, "activeModerationCases")}\nПредупреждения за 30 дней: {AdminValue(overview, "recentWarningsLast30Days")}");
+            if (vm.CanManageSupport)
+                Card("Поддержка", $"Открытые обращения: {AdminValue(overview, "openSupportTickets")}");
             Card("Текущая учётная запись", $"{AdminValue(overview, "currentUser")} · {RoleCatalog.RussianName(AdminValue(overview, "currentRole"))}");
+            try
+            {
+                var health = await api.GetPublicSystemHealthAsync();
+                if (health.TryGetProperty("components", out var components) && components.ValueKind == JsonValueKind.Array)
+                {
+                    var lines = components.EnumerateArray().Select(component =>
+                    {
+                        var name = AdminValue(component, "name");
+                        var state = AdminValue(component, "status");
+                        var message = AdminValue(component, "message");
+                        return $"{name}: {state}{(message == "—" ? "" : " · " + message)}";
+                    });
+                    Card("Состояние сервисов", string.Join("\n", lines));
+                }
+                else Card("Состояние сервисов", "Сервер не предоставил данные компонентов.");
+            }
+            catch (Exception ex) { Card("Состояние сервисов", "Проверка недоступна: " + Explain(ex)); }
+            if (vm.CanViewAuditLogs)
+            {
+                try
+                {
+                    var events = await account.AdminAuditAsync();
+                    var recent = events.Take(6).Select(entry => $"{AdminValue(entry, "createdAt")} · {AdminValue(entry, "action")}\n{AdminValue(entry, "actor")} → {AdminValue(entry, "target")}\n{AdminValue(entry, "reason")}");
+                    Card("Последние административные события", events.Count == 0 ? "Административных событий пока нет." : string.Join("\n\n", recent));
+                }
+                catch (Exception ex) { Card("Журнал аудита недоступен", Explain(ex)); }
+            }
         }
         catch (Exception ex) { Card("Сводка недоступна", Explain(ex)); }
     }

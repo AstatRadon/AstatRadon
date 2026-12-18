@@ -1332,6 +1332,19 @@ Check(mainWindowSource.Contains("BuildAdminOverviewAsync", StringComparison.Ordi
       mainWindowSource.Contains("Создание и настройка пользовательской роли", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Разрешения", StringComparison.Ordinal),
     "Desktop administrative role UI loads, creates, edits, assigns, deletes, and audits server-backed roles");
+var adminOverviewStart = mainWindowSource.IndexOf("private async Task BuildAdminOverviewAsync()", StringComparison.Ordinal);
+var adminOverviewEnd = mainWindowSource.IndexOf("private async Task BuildAdminUsersAsync()", adminOverviewStart, StringComparison.Ordinal);
+var adminOverviewUi = adminOverviewStart >= 0 && adminOverviewEnd > adminOverviewStart
+    ? mainWindowSource[adminOverviewStart..adminOverviewEnd]
+    : "";
+Check(adminOverviewUi.Contains("if (!vm.CanManageUsers)", StringComparison.Ordinal) &&
+      !adminOverviewUi.Contains("if (!vm.CanModerateCommunity)", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("openReports", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("openSupportTickets", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("activeModerationCases", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("GetPublicSystemHealthAsync", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("vm.CanViewAuditLogs", StringComparison.Ordinal),
+    "Desktop Command Center follows its API permission and shows live queue, service-health, and authorized audit data");
 var moderationUiStart = mainWindowSource.IndexOf("private async Task BuildUserModerationAsync()", StringComparison.Ordinal);
 var moderationUiEnd = mainWindowSource.IndexOf("private async Task BuildAcademyAsync()", moderationUiStart, StringComparison.Ordinal);
 var moderationUi = moderationUiStart >= 0 && moderationUiEnd > moderationUiStart

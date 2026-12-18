@@ -46,8 +46,12 @@
       <div class="content">
         <section id="view-overview" class="view">
           <div class="page-head"><div><p class="eyebrow">ASTATRADON / PLATFORM</p><h1>Overview</h1><p>Сводка на основе текущих данных backend.</p></div><button id="refresh-overview" class="button secondary">↻ Обновить</button></div>
-          <div id="stats" class="stats"><article class="stat"><small>АККАУНТЫ</small><strong>—</strong><span>Всего</span></article><article class="stat"><small>ПОДТВЕРЖДЕНЫ</small><strong>—</strong><span>Email проверен</span></article><article class="stat"><small>НОВЫЕ · 7 ДНЕЙ</small><strong>—</strong><span>Регистрации</span></article><article class="stat"><small>СЕССИИ</small><strong>—</strong><span>Действуют сейчас</span></article></div>
-          <div class="panel"><div class="panel-head"><div><p class="eyebrow">LIVE BACKEND</p><h2>Состояние платформы</h2></div><span id="health-badge" class="badge">ПРОВЕРКА</span></div><div class="health-grid"><span>Server build</span><code id="build-hash">—</code><span>Время сервера</span><code id="server-time">—</code><span>База аккаунтов</span><b class="ok">Доступна</b></div></div>
+          <div id="stats" class="stats">
+            <article class="stat"><small>АККАУНТЫ</small><strong>—</strong><span>Всего</span></article><article class="stat"><small>ПОДТВЕРЖДЕНЫ</small><strong>—</strong><span>Email проверен</span></article><article class="stat"><small>НОВЫЕ · 7 ДНЕЙ</small><strong>—</strong><span>Регистрации</span></article><article class="stat"><small>СЕССИИ</small><strong>—</strong><span>Действуют сейчас</span></article>
+            <article class="stat" data-overview-stat="openReports"><small>ЖАЛОБЫ</small><strong>—</strong><span>Открытые</span></article><article class="stat" data-overview-stat="openSupportTickets"><small>ПОДДЕРЖКА</small><strong>—</strong><span>Открытые обращения</span></article><article class="stat" data-overview-stat="activeModerationCases"><small>МОДЕРАЦИЯ</small><strong>—</strong><span>Действующие ограничения</span></article><article class="stat" data-overview-stat="recentWarningsLast30Days"><small>ПРЕДУПРЕЖДЕНИЯ</small><strong>—</strong><span>За 30 дней</span></article>
+          </div>
+          <div class="panel" id="overview-events-panel"><div class="panel-head"><div><p class="eyebrow">АДМИНИСТРАТИВНЫЕ СОБЫТИЯ</p><h2>Последние административные события</h2></div><span class="badge">АУДИТ</span></div><div id="overview-events" class="user-list" role="status" aria-live="polite"><div class="empty">Загрузка журнала…</div></div></div>
+          <div class="panel"><div class="panel-head"><div><p class="eyebrow">LIVE BACKEND</p><h2>Состояние сервисов</h2></div><span id="health-badge" class="badge">ПРОВЕРКА</span></div><div class="health-grid"><span>Server build</span><code id="build-hash">—</code><span>Время сервера</span><code id="server-time">—</code></div><div id="overview-health" class="health-grid" role="status" aria-live="polite"><span>Сервисы</span><span>Загрузка…</span></div></div>
         </section>
         <section id="view-users" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">ACCOUNT DIRECTORY</p><h1>Users</h1><p>Поиск по ASTAT ID, UUID, username или email.</p></div></div>
@@ -131,6 +135,6 @@
       </div>
     </section>
   </div>
-  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="action-dialogs.js?v=20261215-action-dialogs-r1" defer></script><script src="control.js?v=20261218-dynamic-rbac-r1" defer></script>
+  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="action-dialogs.js?v=20261215-action-dialogs-r1" defer></script><script src="control.js?v=20261218-command-center-r1" defer></script>
 </body>
 </html>

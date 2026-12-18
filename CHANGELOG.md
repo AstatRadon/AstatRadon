@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+
+## 0.5.0 — Permission-scoped Command Center
+
+- Expanded the administrative dashboard with live open-report, support, moderation, warning, service-health and recent-audit summaries. Each private metric is returned only when the account has its matching server permission; dashboard responses are marked `no-store`.
+- Desktop dashboard access now follows the server's `ManageUsers` gate, displays queue totals only to permitted moderators/support managers, and renders service and audit details only from their authorized sources.
+- Added regression checks for server permissions, Desktop capability gating, Website/API asset parity and truthful service status rendering.
+
 ## 0.5.0 — Server-driven administration roles
 
 - Desktop user moderation and Website Control Center now use the server role catalog and live role priorities instead of stale built-in role lists. Assignment options follow server assignability, and moderation controls follow explicit server capability flags.

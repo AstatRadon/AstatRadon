@@ -115,6 +115,7 @@ async function showApp(data) {
   renderOverview(data);
   // Keep the protected console hidden until the server capability projection has been applied.
   login.classList.add('hidden'); app.classList.remove('hidden');
+  loadOverviewHealth().catch((e) => notify(e.message, true));
   if (canAudit) loadAudit().catch((e) => notify(e.message, true));
   if (isOwner) loadSettings().catch((e) => notify(e.message, true));
   if (capabilities.canPublishNews === true) loadNewsroom().catch((e) => notify(e.message, true));
@@ -125,10 +126,37 @@ async function showApp(data) {
 function renderOverview(data) {
   const values = [data.totalUsers, data.confirmedUsers, data.newUsersLast7Days, data.activeSessions];
   $('#stats').querySelectorAll('strong').forEach((node, i) => node.textContent = Number(values[i]).toLocaleString('ru-RU'));
+  for (const key of ['openReports','openSupportTickets','activeModerationCases','recentWarningsLast30Days']) {
+    const card = document.querySelector(`[data-overview-stat="${key}"]`), value = data[key];
+    card.hidden = value === null || value === undefined;
+    if (!card.hidden) card.querySelector('strong').textContent = Number(value).toLocaleString('ru-RU');
+  }
+  const eventsPanel = $('#overview-events-panel'), events = $('#overview-events');
+  events.replaceChildren(); eventsPanel.hidden = !Array.isArray(data.recentAdminEvents);
+  if (Array.isArray(data.recentAdminEvents)) {
+    if (!data.recentAdminEvents.length) events.append(element('div','empty','Административных событий пока нет.'));
+    for (const item of data.recentAdminEvents) {
+      const row = element('article','user-row'), details = element('div');
+      details.append(element('strong','',item.action), element('small','',`${item.actor} → ${item.target} · ${new Date(item.createdAt).toLocaleString('ru-RU')}`), element('p','',item.reason));
+      row.append(details); events.append(row);
+    }
+  }
   $('#build-hash').textContent = data.buildHash;
   $('#server-time').textContent = new Date(data.serverTime).toLocaleString('ru-RU');
-  $('#health-badge').textContent = window.astatText ? window.astatText('ONLINE') : 'ONLINE';
-  $('#health-badge').className = 'badge';
+}
+
+async function loadOverviewHealth() {
+  const root = $('#overview-health'), badge = $('#health-badge');
+  root.replaceChildren(element('span','','Сервисы'),element('span','','Проверка…'));
+  const snapshot = await api('/status/health'), components = Array.isArray(snapshot.components) ? snapshot.components : [];
+  root.replaceChildren();
+  if (!components.length) { root.append(element('span','','Сервисы'),element('span','','Данные не предоставлены')); badge.textContent='СТАТУС НЕИЗВЕСТЕН'; badge.className='badge warning'; return; }
+  const labels = { Operational:'Работает', Degraded:'Нарушена работа', Outage:'Недоступен', Maintenance:'Обслуживание' };
+  const healthy = components.every(item => item.status === 'Operational');
+  badge.textContent = healthy ? 'ВСЕ СИСТЕМЫ ДОСТУПНЫ' : 'ЕСТЬ СБОИ'; badge.className = healthy ? 'badge' : 'badge warning';
+  for (const item of components) {
+    root.append(element('span','',item.name),element('span',item.status === 'Operational' ? 'ok' : 'health-warning',`${labels[item.status] || item.status}${item.message ? ` · ${item.message}` : ''}`));
+  }
 }
 
 $('#login-form').addEventListener('submit', async (event) => {
@@ -310,7 +338,7 @@ $('#news-cancel').addEventListener('click',()=>$('#news-editor').classList.add('
 $('#news-editor').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=new FormData(f),id=d.get('id');const request={title:d.get('title'),summary:d.get('summary'),category:d.get('category'),body:d.get('body'),imageUrl:d.get('imageUrl')||null,appVersion:d.get('appVersion')||null,pinned:d.has('pinned')};try{await api(id?`/account/admin/news/${id}`:'/account/admin/news',{method:id?'PUT':'POST',body:JSON.stringify(request)});f.classList.add('hidden');notify('Публикация сохранена');await loadNewsroom()}catch(error){$('#news-message').textContent=error.message}});
 
 $('#refresh-overview').addEventListener('click', async () => {
-  try { renderOverview(await api('/account/admin/overview')); notify('Сводка обновлена.'); }
+  try { renderOverview(await api('/account/admin/overview')); await loadOverviewHealth(); notify('Сводка обновлена.'); }
   catch (e) { notify(e.message, true); }
 });
 
