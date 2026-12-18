@@ -619,7 +619,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Community route $($declaration.Groups[1].Value) $($declaration.Groups[2].Value) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $communityProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($communityDeclarations.Count -ne 84){throw "Community endpoint inventory changed to $($communityDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($communityDeclarations.Count -ne 86){throw "Community endpoint inventory changed to $($communityDeclarations.Count) routes; review the explicit auth/public classification and update this inventory assertion."}
     Write-Output "PASS all $($communityDeclarations.Count) Community endpoints have exactly one explicit auth, private-account, admin, or public classification"
     $programProbes=[System.Collections.Generic.List[object]]::new()
     foreach($probe in $communityProbes){$programProbes.Add($probe)}
