@@ -1,3 +1,7 @@
+## 0.5.0 — Transaction-locked achievement grants
+
+- Manual achievement grants now recheck the configured Owner and lock the confirmed target account inside the award/audit transaction.
+- Duplicate awards return a conflict response; added a ServerChecks regression guard. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors.
 ## 0.5.0 — Transaction-locked official news
 
 - Official news create/edit/delete now check `PublishNews` from the current locked role snapshot inside the mutation transaction.

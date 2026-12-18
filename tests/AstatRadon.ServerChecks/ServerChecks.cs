@@ -681,6 +681,18 @@ internal static class ServerChecks
             newsDeleteHandler.Contains("HasPermission(db,actor.Value.Id", StringComparison.Ordinal))
             throw new InvalidOperationException("Official news deletion must authorize and verify the actor inside its audited transaction.");
         Console.WriteLine("PASS official news create/edit/delete authorize and reauthenticate inside their audit transactions");
+        var achievementAwardStart = communitySource.IndexOf("app.MapPost(\"/account/admin/achievements/{target:guid}\"", StringComparison.Ordinal);
+        var achievementAwardEnd = achievementAwardStart < 0 ? -1 : communitySource.IndexOf("app.Map", achievementAwardStart + 1, StringComparison.Ordinal);
+        var achievementAwardHandler = achievementAwardStart < 0 ? string.Empty : communitySource[achievementAwardStart..(achievementAwardEnd < 0 ? communitySource.Length : achievementAwardEnd)];
+        if (!achievementAwardHandler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+            !achievementAwardHandler.Contains("IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId)", StringComparison.Ordinal) ||
+            !achievementAwardHandler.Contains("FOR UPDATE", StringComparison.Ordinal) ||
+            !achievementAwardHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !achievementAwardHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            !achievementAwardHandler.Contains("Results.Conflict", StringComparison.Ordinal) ||
+            achievementAwardHandler.Contains("var actor=await Actor(db,ctx,ct)", StringComparison.Ordinal))
+            throw new InvalidOperationException("Manual achievement grants must recheck the locked Owner, lock the target, and distinguish duplicate grants while auditing atomically.");
+        Console.WriteLine("PASS manual achievement grants lock the Owner and target and atomically audit grants");
         foreach (var routePath in new[] { "app.MapPost(\"/account/admin/reset\"", "app.MapPost(\"/account/admin/delete\"" })
         {
             var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);

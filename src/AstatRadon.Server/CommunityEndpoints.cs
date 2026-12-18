@@ -1264,13 +1264,14 @@ internal static class CommunityEndpoints
         });
         app.MapPost("/account/admin/achievements/{target:guid}",async(HttpContext ctx,Guid target,ManualAchievementRequest request,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-            if(!IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if(db is null)return Results.StatusCode(503);
             if(request.Code is not("early_access" or "bug_hunter")||request.Reason is null||request.Reason.Trim().Length is <3 or >500)return Results.BadRequest();
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
-            await using var award=new NpgsqlCommand("INSERT INTO astatradon.achievements(account,code,actor,reason) SELECT $1,$2,$3,$4 WHERE EXISTS(SELECT 1 FROM astatradon.accounts WHERE id=$1 AND confirmed AND deleted_at IS NULL) ON CONFLICT DO NOTHING RETURNING code",connection,tx);
+            var actor=await LockedActor(connection,tx,ctx,ct);if(actor is null)return Results.Unauthorized();if(!IsOwner(actor.Value.Id,actor.Value.Role,ownerAccountId))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            await using(var targetLock=new NpgsqlCommand("SELECT id FROM astatradon.accounts WHERE id=$1 AND confirmed AND deleted_at IS NULL FOR UPDATE",connection,tx)){targetLock.Parameters.AddWithValue(target);if(await targetLock.ExecuteScalarAsync(ct) is not Guid)return Results.NotFound();}
+            await using var award=new NpgsqlCommand("INSERT INTO astatradon.achievements(account,code,actor,reason) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING code",connection,tx);
             award.Parameters.AddWithValue(target);award.Parameters.AddWithValue(request.Code);award.Parameters.AddWithValue(actor.Value.Id);award.Parameters.AddWithValue(request.Reason.Trim());
-            if(await award.ExecuteScalarAsync(ct) is null)return Results.NotFound();
+            if(await award.ExecuteScalarAsync(ct) is null)return Results.Conflict(new{message="Эта награда уже назначена аккаунту."});
             await using var audit=new NpgsqlCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,$2,'achievement_awarded',$3)",connection,tx);
             audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue(target);audit.Parameters.AddWithValue(request.Code+": "+request.Reason.Trim());await audit.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);return Results.Created($"/account/progression",new{target,code=request.Code});
         });

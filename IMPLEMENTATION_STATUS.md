@@ -1,3 +1,6 @@
+## Transaction-locked achievement grants · 2026-12-18
+
+Manual achievement grants now verify the configured Owner within the transaction, lock and validate the target account, and write the award and audit record together. Duplicate grants now return a conflict instead of appearing as a missing user. Added a ServerChecks regression guard. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
 ## Transaction-locked official news · 2026-12-18
 
 News creation, editing and deletion now authenticate and authorize `PublishNews` from the transaction-locked role snapshot. Password/MFA step-up verification and the news/audit writes share the same transaction. Added ServerChecks regression guards. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
