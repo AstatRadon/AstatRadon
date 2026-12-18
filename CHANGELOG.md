@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## Administration integration fixture corrections
+
+Corrected the Owner-only Roadmap probe to use a valid category, ensuring it reaches the authorization check. The PostgreSQL test cleanup now removes role-audit rows for fixture actors/targets before deleting their accounts, respecting the audit foreign key.
+
 ## Migration and authorization CI reliability
 
 The API now skips ordinary database readiness reads when invoked solely to apply schema migrations, avoiding misleading degraded-startup errors on a fresh test database. PostgreSQL integration checks accept additive growth in the professional-status catalog while still requiring its core catalogs and protected Owner metadata. Unconfigured Owner assignments no longer inherit permissions from the persisted role catalog. The unauthenticated write matrix now uses valid payloads and existing target fixtures for account notes, custom roles/statuses, appeal reviews, roadmap categories, community policies, forum topics, and a complete Academy catalog with server-only answer indexes so it measures the authentication boundary rather than rejecting malformed input first. Route inventory now resolves the dynamic forum fixture ID while preserving one-to-one endpoint coverage. Configured Owner settings verification supplies the required step-up password. Updated a Website regression fixture to match the current Control Center asset version.

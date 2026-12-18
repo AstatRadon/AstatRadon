@@ -644,3 +644,6 @@ The native Releases page can select a downloaded artifact and compare its size a
 - The next PostgreSQL run passed custom role creation and escalation-denial checks, then showed successful role assignment also requires step-up proof. Added it to successful assignment fixtures; production remains unchanged.
 - The following API run passed custom role assignment and edit, then showed the priority-increase rejection probe also needs valid step-up proof to reach the intended validation. Updated its fixture; production remains unchanged.
 - The next run still did not return the role-change row from the filtered API list. Since the assignment endpoint writes both role and admin audit records in the same transaction, changed this persistence assertion to verify the exact row directly in the isolated database; other checks continue covering audit endpoint authorization. Pending CI rerun. Production remains unchanged.
+## PostgreSQL integration follow-up · 2026-12-18
+
+The latest CI run reached the Owner-only Roadmap probe, where its invalid test category caused an early 400 instead of the expected authorization response. The run also exposed missing cleanup for fixture rows in `role_audit`. Both test-fixture issues are corrected; the next CI run must verify the complete integration suite and cleanup.
