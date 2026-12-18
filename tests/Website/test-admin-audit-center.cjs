@@ -15,6 +15,11 @@ assert.match(html, /id="audit-query"[^>]*maxlength="120"/, 'audit search must ha
 assert.match(html, /id="audit-action"/, 'audit view must provide an action filter');
 assert.match(html, /id="audit-previous"[\s\S]*id="audit-next"/, 'audit view must provide paging');
 assert.match(html, /audit-export-csv[\s\S]*audit-export-json/, 'audit view must offer CSV and JSON exports');
+assert.match(script, /СВЕДЕНИЯ/, 'audit table should include a details action column');
+assert.ok(script.includes("setAttribute('aria-label', `Подробнее о событии:"), 'audit details action should have a descriptive accessible name');
+assert.ok(script.includes("window.astatControlDialogs.info('Сведения о событии аудита'"), 'audit rows must open an accessible full event details card');
+assert.match(script, /\['Результат', 'Успешно:[\s\S]*?\['Предыдущее значение'[\s\S]*?\['Новое значение'/, 'audit details should include operation result and before/after values');
+assert.match(fs.readFileSync(path.join(control, 'action-dialogs.js'), 'utf8'), /info: \(title, lines\) => openInfo/, 'audit details should use the accessible native dialog helper');
 assert.match(script, /apiResponse\(`\/account\/admin\/audit\?\$\{params\}`\)/, 'audit page must use the authorized no-store API response');
 assert.match(script, /X-Total-Count[\s\S]*X-Page-Size/, 'audit page must display server pagination metadata');
 assert.match(script, /replaceAll\('\"', '\"\"'\)/, 'CSV export must escape embedded quotes');

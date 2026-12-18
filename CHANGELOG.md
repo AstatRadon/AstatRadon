@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Audit event details
+
+- The Website Audit Center now opens an accessible details dialog for each event, including source category, actor, target, reason, before/after values and the successful server-recorded result. The existing permission gate, `no-store` responses, search, filters, pagination, and CSV/JSON export remain in place.
+- Website and API-served Control Center assets are synchronized with verified gzip/Brotli copies and fresh cache keys. Focused checks and the complete 59-check Website suite pass.
+
 ## 0.5.0 — Audited custom professional status catalog
 
 - Added backend-authorized create, edit, delete and history operations for `custom_` professional statuses. Built-in statuses cannot be changed; assigned statuses cannot be deleted. Catalog changes are recorded with before/after snapshots and appear in the central Audit Center.

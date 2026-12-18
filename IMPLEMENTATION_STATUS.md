@@ -1,3 +1,7 @@
+## Audit Center event details · 2026-12-18
+
+Website audit rows now expose an accessible details dialog with result, category, actor, target, timestamp, reason and before/after values. Central API and source assets are mirrored with refreshed cache keys and validated compression. The full Website suite passed (59/59). Existing backend permissions and no-store behavior remain. Production was not deployed.
+
 ## Professional status catalog management · 2026-12-18
 
 Website, native Desktop and the backend now support permission-gated create/edit/delete/history for custom professional statuses. System entries are immutable, assigned entries cannot be deleted, and before/after snapshots are searchable in the central Audit Center. Assignment remains separately audited and confers no administrative permissions. All 59 Website checks, ServerChecks, Desktop Smoke, API Release build and x64 Desktop Release build passed; warnings/errors: 0. Candidate ZIP details are in CHANGELOG.md. Production was not deployed. Remaining administration overhaul sections still require implementation and verification.

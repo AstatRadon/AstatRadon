@@ -65,9 +65,28 @@
       if (field) field.focus();
     });
   }
+  function openInfo(title, lines) {
+    return new Promise(resolve => {
+      const id = ++sequence, dialog = document.createElement('dialog');
+      dialog.className = 'controlActionDialog';
+      const form = document.createElement('form'); form.method = 'dialog';
+      const heading = document.createElement('h2'); heading.id = `controlActionInfoTitle-${id}`; heading.textContent = title;
+      dialog.setAttribute('aria-labelledby', heading.id); form.append(heading);
+      for (const [label, value] of lines) {
+        const row = document.createElement('section'), name = document.createElement('strong'), text = document.createElement('p');
+        name.textContent = label; text.textContent = value || '—'; row.append(name, text); form.append(row);
+      }
+      const actions = document.createElement('div'); actions.className = 'controlActionDialogActions';
+      const close = document.createElement('button'); close.type = 'submit'; close.className = 'button primary'; close.textContent = 'Закрыть';
+      actions.append(close); form.append(actions); dialog.append(form);
+      dialog.addEventListener('close', () => { resolve(); dialog.remove(); }, { once: true });
+      document.body.append(dialog); dialog.showModal(); close.focus();
+    });
+  }
   window.astatControlDialogs = {
     text: options => openDialog(options),
     password: options => openDialog({ ...options, type: 'password' }),
     confirm: (title, description, confirmLabel) => openDialog({ title, description, confirmation: true, confirmLabel }),
+    info: (title, lines) => openInfo(title, lines),
   };
 })();
