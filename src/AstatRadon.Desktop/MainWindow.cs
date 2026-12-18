@@ -2454,7 +2454,7 @@ public sealed class MainWindow : Window
                     card.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(n.Body) ? n.Summary : n.Summary + "\n\n" + n.Body, TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.NewsText) });
                     card.Children.Add(Button(n.AstatId is long astatId ? $"{n.Author}  •  #{astatId:D15}" : n.Author, async () => await ShowProfile(n.Author)));
                     if (authenticated && !n.Read) card.Children.Add(Button("Отметить прочитанным", async () => { await api.MarkNewsReadAsync(n.Id); page = "Dispatch"; RenderPage(); }));
-                    if (vm.IsOwner) { card.Children.Add(Button("Редактировать", async () => await EditNews(authenticatedNews[n.Id]))); card.Children.Add(Button("Удалить", async () => { try { await api.DeleteNewsAsync(n.Id); page = "Dispatch"; RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); } })); }
+                    if (vm.IsOwner) { card.Children.Add(Button("Редактировать", async () => await EditNews(authenticatedNews[n.Id]))); card.Children.Add(Button("Удалить", async () => { var credentials=await PromptAdminReauthenticationAsync("Подтвердите удаление официальной новости");if(credentials is null)return;try { await api.DeleteNewsAsync(n.Id,new AdminReauthenticationRequest(credentials.Value.Password,credentials.Value.TotpCode)); page = "Dispatch"; RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); } })); }
                     list.Children.Add(card);
                 }
                 if (found.Length == 0) list.Children.Add(new TextBlock { Text = "Нет совпадающих публикаций.", Foreground = Brush(UiTokens.TextSubtle), Margin = new Thickness(0, 16, 0, 0) });
@@ -2496,7 +2496,8 @@ public sealed class MainWindow : Window
         var cat = await Prompt("Категория: Обновление платформы, Предупреждение безопасности, Объявление, Новые инструменты, Технические работы или Исследования", CommunityDisplayText.NewsCategory(item?.Category ?? "Platform Update")); if (string.IsNullOrWhiteSpace(cat)) return; cat = CommunityDisplayText.NewsCategoryValue(cat);
         var image = await Prompt("URL изображения (только HTTPS)", item?.ImageUrl); var version = await Prompt("Версия приложения, если относится", item?.AppVersion);
         var pinned = await Prompt("Закрепить? yes/no", item?.Pinned == true ? "yes" : "no");
-        var req = new NewsWriteRequest(title, summary, text, cat, image, version, string.Equals(pinned, "yes", StringComparison.OrdinalIgnoreCase));
+        var credentials=await PromptAdminReauthenticationAsync("Подтвердите публикацию официальной новости");if(credentials is null)return;
+        var req = new NewsWriteRequest(title, summary, text, cat, image, version, string.Equals(pinned, "yes", StringComparison.OrdinalIgnoreCase), credentials.Value.Password, credentials.Value.TotpCode);
         try { if (item is null) await api.CreateNewsAsync(req); else await api.UpdateNewsAsync(item.Id, req); RenderPage(); } catch (Exception ex) { status.Text = Safe(ex.Message); }
     }
 
@@ -4350,7 +4351,9 @@ try {
                         var github = await Prompt("Официальный URL GitHub", settings.OfficialGitHubUrl);
                         var website = await Prompt("URL официального сайта", settings.OfficialWebsiteUrl);
                         var name = await Prompt("Название платформы", settings.PlatformName);
-                        try { await account.UpdatePlatformSettingsAsync(new PlatformSettingsRequest(email, github, website, name)); page = "Настройки"; RenderPage(); }
+                        var reauthentication = await PromptAdminReauthenticationAsync("Подтвердите изменение официальных настроек");
+                        if (reauthentication is null) return;
+                        try { await account.UpdatePlatformSettingsAsync(new PlatformSettingsRequest(email, github, website, name, reauthentication.Value.Password, reauthentication.Value.TotpCode)); page = "Настройки"; RenderPage(); }
                         catch (Exception ex) { status.Text = Safe(ex.Message); }
                     }));
                     return Task.CompletedTask;
@@ -4750,6 +4753,16 @@ try {
         var password=new PasswordBox{RequestedTheme=ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),PlaceholderText="Пароль аккаунта",MinWidth=360};
         var result=await new ContentDialog{ RequestedTheme = ElementTheme.Dark,Title=title,Content=password,PrimaryButtonText="Продолжить",CloseButtonText="Отмена",DefaultButton=ContentDialogButton.Primary,XamlRoot=Content.XamlRoot}.ShowAsync();
         return result==ContentDialogResult.Primary&&!string.IsNullOrWhiteSpace(password.Password)?password.Password:null;
+    }
+
+    private async Task<(string Password,string? TotpCode)?> PromptAdminReauthenticationAsync(string title)
+    {
+        var password=new PasswordBox{RequestedTheme=ElementTheme.Dark,Background=Brush(UiTokens.Canvas),Foreground=Brush(UiTokens.Text),BorderBrush=Brush(UiTokens.CardBorder),PlaceholderText="Пароль аккаунта",MinWidth=360};
+        var totp=new TextBox{RequestedTheme=ElementTheme.Dark,Background=Brush(UiTokens.Canvas),Foreground=Brush(UiTokens.Text),BorderBrush=Brush(UiTokens.CardBorder),PlaceholderText="Код двухфакторной защиты (если включена)",MinWidth=360};
+        var fields=new StackPanel{Spacing=10};fields.Children.Add(password);fields.Children.Add(totp);
+        var result=await new ContentDialog{RequestedTheme=ElementTheme.Dark,Title=title,Content=fields,PrimaryButtonText="Подтвердить",CloseButtonText="Отмена",DefaultButton=ContentDialogButton.Primary,XamlRoot=Content.XamlRoot}.ShowAsync();
+        if(result!=ContentDialogResult.Primary||string.IsNullOrWhiteSpace(password.Password))return null;
+        return(password.Password,string.IsNullOrWhiteSpace(totp.Text)?null:totp.Text.Trim());
     }
 
     private async Task<(string Password,string? TotpCode)?> PromptDeviceTrustEnrollmentAsync()

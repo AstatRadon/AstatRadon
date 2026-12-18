@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
+using AstatRadon.Core.Models;
 using AstatRadon.Infrastructure.Networking;
 
 namespace AstatRadon.Desktop;
@@ -128,8 +129,8 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task UpdateNewsAsync(long id, NewsWriteRequest request, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Put, $"account/admin/news/{id}", request, ct);
 
-    public Task DeleteNewsAsync(long id, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Delete, $"account/admin/news/{id}", null, ct);
+    public Task DeleteNewsAsync(long id, AdminReauthenticationRequest reauthentication, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"account/admin/news/{id}/delete", reauthentication, ct);
 
     public Task<IReadOnlyList<ModerationReportDto>> GetReportsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ModerationReportDto>>("account/admin/community/reports", ct);
@@ -321,5 +322,5 @@ public sealed record ForumPostDto(long Id,string Body,DateTimeOffset CreatedAt,D
 public sealed record CreatedForumTopicDto(long Id);
 public sealed record ForumReportDto(long Id,long TopicId,string Title,string Reason,DateTimeOffset CreatedAt,string Reporter,long ReporterAstatId);
 public sealed record MessageWriteRequest(string Body, long? ReplyTo = null);
-public sealed record NewsWriteRequest(string Title, string Summary, string Body, string Category, string? ImageUrl = null, string? AppVersion = null, bool Pinned = false);
+public sealed record NewsWriteRequest(string Title, string Summary, string Body, string Category, string? ImageUrl = null, string? AppVersion = null, bool Pinned = false, string? ReauthPassword = null, string? ReauthTotpCode = null);
 public sealed record ProfileWriteRequest(string? DisplayName, string? About, string? Specialization, string[]? Skills, string[]? Languages, string[]? OperatingSystems, string[]? Interests, string? GitHubUrl, string? Experience, string? AvatarData, Dictionary<string, bool> Visibility, string? BannerData, string[]? FeaturedAchievements = null, string[]? CustomLinks = null);

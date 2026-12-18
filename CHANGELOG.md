@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Step-up authentication for official administration
+
+- Official platform settings and official news create/edit/delete now require the administrator's current password. If MFA is enabled, the operation also requires a fresh TOTP code or unused recovery code.
+- Password and MFA proof are checked in the same database transaction as each critical change. TOTP steps and recovery codes are single-use; credential values are not written to the audit log.
+- Website Control Center and native Desktop prompt for the required proof. Website and API-served dialog assets are kept in sync by the server build.
+
 ## 0.5.0 — Owner-only critical permissions
 
 - Restricted official news publishing and critical platform controls to the verified Owner account. Other role definitions no longer expose these permissions, including stale grants.

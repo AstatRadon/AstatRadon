@@ -750,6 +750,21 @@ internal static class ServerChecks
             !programSource.Contains("if (roleKey != \"Owner\") permissions = permissions.Where(permission => permission is not (nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews)))", StringComparison.Ordinal))
             throw new InvalidOperationException("Only the verified Owner may retain or receive the critical news/platform permissions.");
         Console.WriteLine("PASS only the configured Owner retains official-news and critical platform permissions, including stale role rows");
+        var reauthenticationSource = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Server", "Security", "AdminReauthentication.cs"));
+        var reauthCommunitySource = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Server", "CommunityEndpoints.cs"));
+        var platformSettingsStart = programSource.IndexOf("app.MapPut(\"/account/admin/platform-settings\"", StringComparison.Ordinal);
+        var platformSettingsEnd = programSource.IndexOf("var monitorStop", platformSettingsStart, StringComparison.Ordinal);
+        var platformSettingsHandler = platformSettingsStart >= 0 && platformSettingsEnd > platformSettingsStart
+            ? programSource[platformSettingsStart..platformSettingsEnd]
+            : string.Empty;
+        if (platformSettingsHandler.Length == 0 || !platformSettingsHandler.Contains("AdminReauthentication.VerifyAsync", StringComparison.Ordinal) ||
+            !reauthCommunitySource.Contains("AdminReauthentication.VerifyAsync(connection,tx,actor.Value.Id,request.ReauthPassword,request.ReauthTotpCode", StringComparison.Ordinal) ||
+            !reauthenticationSource.Contains("FOR UPDATE", StringComparison.Ordinal) ||
+            !reauthenticationSource.Contains("last_totp_step", StringComparison.Ordinal) ||
+            !reauthenticationSource.Contains("DELETE FROM astatradon.mfa_recovery_codes", StringComparison.Ordinal) ||
+            !File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Core", "Models", "PlatformSettingsRequest.cs")).Contains("ReauthTotpCode", StringComparison.Ordinal))
+            throw new InvalidOperationException("Critical official platform and news changes must require a locked, replay-resistant password and optional MFA reauthentication proof.");
+        Console.WriteLine("PASS official platform settings and news writes/deletes require fresh password and, when enabled, single-use MFA proof");
         foreach (var address in new[] { "127.0.0.1", "10.0.0.1", "169.254.169.254", "100.64.0.1", "192.0.0.1", "192.0.0.8", "192.0.0.170", "192.0.0.171", "192.0.0.255", "192.0.2.1", "::1", "::8.8.8.8", "fc00::1", "fe80::1", "2001:10::1", "2001:1f:ffff::1", "2001:db8::1", "::ffff:127.0.0.1" })
             if (PublicRdapHttpHandler.IsPublicAddress(IPAddress.Parse(address)))
                 throw new InvalidOperationException($"RDAP public-address filter accepted non-public address {address}");

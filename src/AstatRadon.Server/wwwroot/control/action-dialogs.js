@@ -83,10 +83,40 @@
       document.body.append(dialog); dialog.showModal(); close.focus();
     });
   }
+  function openReauthentication(title = 'Подтвердите личность') {
+    return new Promise(resolve => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'controlActionDialog';
+      const form = document.createElement('form');
+      const heading = document.createElement('h2');
+      heading.textContent = title;
+      const hint = document.createElement('p');
+      hint.className = 'muted';
+      hint.textContent = 'Введите пароль аккаунта. Если включена двухфакторная защита, укажите код приложения или резервный код.';
+      const passwordLabel = document.createElement('label');
+      passwordLabel.textContent = 'Пароль аккаунта';
+      const password = document.createElement('input');
+      password.type = 'password'; password.required = true; password.maxLength = 256; password.autocomplete = 'current-password';
+      passwordLabel.append(password);
+      const codeLabel = document.createElement('label');
+      codeLabel.textContent = 'Код двухфакторной аутентификации (если включена)';
+      const code = document.createElement('input');
+      code.type = 'password'; code.maxLength = 64; code.autocomplete = 'one-time-code';
+      codeLabel.append(code);
+      const actions = document.createElement('div'); actions.className = 'controlActionDialogActions';
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'button secondary'; cancel.textContent = 'Отмена'; cancel.onclick = () => dialog.close('cancel');
+      const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'button primary'; submit.textContent = 'Подтвердить';
+      actions.append(cancel, submit); form.append(heading, hint, passwordLabel, codeLabel, actions); dialog.append(form);
+      form.addEventListener('submit', event => { event.preventDefault(); if (form.reportValidity()) dialog.close('submit'); });
+      dialog.addEventListener('close', () => { resolve(dialog.returnValue === 'submit' ? { password: password.value, totpCode: code.value.trim() || null } : null); password.value = ''; code.value = ''; dialog.remove(); }, { once: true });
+      document.body.append(dialog); dialog.showModal(); password.focus();
+    });
+  }
   window.astatControlDialogs = {
     text: options => openDialog(options),
     password: options => openDialog({ ...options, type: 'password' }),
     confirm: (title, description, confirmLabel) => openDialog({ title, description, confirmation: true, confirmLabel }),
     info: (title, lines) => openInfo(title, lines),
+    reauthentication: title => openReauthentication(title),
   };
 })();

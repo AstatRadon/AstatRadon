@@ -1,0 +1,20 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const repo = path.resolve(__dirname, '../..');
+const site = path.join(repo, 'sites/astatradon/src/control');
+const control = fs.readFileSync(path.join(site, 'control.js'), 'utf8');
+const dialogs = fs.readFileSync(path.join(site, 'action-dialogs.js'), 'utf8');
+const desktop = fs.readFileSync(path.join(repo, 'src/AstatRadon.Desktop/MainWindow.cs'), 'utf8');
+
+assert.match(control, /reauthentication\('Подтвердите изменение официальных настроек'\)/);
+assert.match(control, /reauthPassword:credentials\.password/);
+assert.match(control, /reauthTotpCode:credentials\.totpCode/);
+assert.match(control, /\/delete`,\{method:'POST',body:JSON\.stringify\(\{reauthPassword/);
+assert.match(dialogs, /autocomplete = 'one-time-code'/);
+assert.match(dialogs, /window\.astatControlDialogs = \{[\s\S]*reauthentication: title => openReauthentication/);
+assert.match(desktop, /PromptAdminReauthenticationAsync\("Подтвердите изменение официальных настроек"\)/);
+assert.match(desktop, /credentials\.Value\.TotpCode/);
+
+console.log('PASS critical platform and news operations collect password and optional MFA proof in Website and Desktop');

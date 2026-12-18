@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AstatRadon.Core.Models;
 using AstatRadon.Server.Security;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Npgsql;
 using SkiaSharp;
@@ -39,7 +40,7 @@ internal static class CommunityEndpoints
         ["lab-auth-pattern"]=("password-spray","Hard",500),
         ["lab-auth-timeline"]=("00:03:42","Expert",750)
     };
-    public static void Map(WebApplication app, NpgsqlDataSource? db, Guid? ownerAccountId)
+    public static void Map(WebApplication app, NpgsqlDataSource? db, Guid? ownerAccountId, IPasswordHasher<string> passwordHasher, string? totpEncryptionKey)
     {
         app.MapGet("/achievements/catalog", () => Results.Ok(AchievementProgression.Catalog.Values
             .Select((item,index) => new { code = item.Hidden ? $"hidden_{index+1:00}" : item.Code,
@@ -854,12 +855,14 @@ internal static class CommunityEndpoints
         });
         app.MapPost("/dispatch/{id:long}/read",async(HttpContext ctx,long id,CancellationToken ct)=>
         { if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();await using var cmd=db.CreateCommand("INSERT INTO astatradon.news_reads(news,account) SELECT id,$2 FROM astatradon.news WHERE id=$1 AND deleted_at IS NULL ON CONFLICT DO NOTHING");cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);return await cmd.ExecuteNonQueryAsync(ct)==1?Results.NoContent():Results.NotFound();});
-        app.MapPost("/account/admin/news",async(HttpContext ctx,NewsRequest request,CancellationToken ct)=>await SaveNews(db,ownerAccountId,ctx,request,null,ct));
-        app.MapPut("/account/admin/news/{id:long}",async(HttpContext ctx,long id,NewsRequest request,CancellationToken ct)=>await SaveNews(db,ownerAccountId,ctx,request,id,ct));
-        app.MapDelete("/account/admin/news/{id:long}",async(HttpContext ctx,long id,CancellationToken ct)=>
+        app.MapPost("/account/admin/news",async(HttpContext ctx,NewsRequest request,CancellationToken ct)=>await SaveNews(db,ownerAccountId,ctx,request,null,passwordHasher,totpEncryptionKey,ct));
+        app.MapPut("/account/admin/news/{id:long}",async(HttpContext ctx,long id,NewsRequest request,CancellationToken ct)=>await SaveNews(db,ownerAccountId,ctx,request,id,passwordHasher,totpEncryptionKey,ct));
+        app.MapPost("/account/admin/news/{id:long}/delete",async(HttpContext ctx,long id,AdminReauthenticationRequest request,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.PublishNews,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            var reauthentication=await AdminReauthentication.VerifyAsync(connection,tx,actor.Value.Id,request.ReauthPassword,request.ReauthTotpCode,passwordHasher,totpEncryptionKey,ct);
+            if(AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure)return reauthenticationFailure;
             await using(var remove=connection.CreateCommand()){remove.Transaction=tx;remove.CommandText="UPDATE astatradon.news SET deleted_at=now(),updated_at=now() WHERE id=$1 AND deleted_at IS NULL";remove.Parameters.AddWithValue(id);if(await remove.ExecuteNonQueryAsync(ct)!=1)return Results.NotFound();}
             await using(var audit=connection.CreateCommand()){audit.Transaction=tx;audit.CommandText="INSERT INTO astatradon.admin_audit(actor,action,reason) VALUES($1,'dispatch.deleted',$2)";audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"news:{id}");await audit.ExecuteNonQueryAsync(ct);}
             await tx.CommitAsync(ct);return Results.NoContent();
@@ -1219,11 +1222,14 @@ internal static class CommunityEndpoints
         });
     }
 
-    private static async Task<IResult> SaveNews(NpgsqlDataSource? db,Guid? ownerAccountId,HttpContext ctx,NewsRequest request,long? id,CancellationToken ct)
+    private static async Task<IResult> SaveNews(NpgsqlDataSource? db,Guid? ownerAccountId,HttpContext ctx,NewsRequest request,long? id,IPasswordHasher<string> passwordHasher,string? totpEncryptionKey,CancellationToken ct)
     {
         if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.PublishNews,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
         if(request.Title is null||request.Title.Trim().Length is <1 or >180||request.Summary is null||request.Summary.Trim().Length is <1 or >500||request.Body is null||request.Body.Trim().Length is <1 or >20000||!NewsCategories.Contains(request.Category)||!SafeHttps(request.ImageUrl)||request.AppVersion?.Length>40)return Results.BadRequest();
-        await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);long newsId;
+        await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+        var reauthentication=await AdminReauthentication.VerifyAsync(connection,tx,actor.Value.Id,request.ReauthPassword,request.ReauthTotpCode,passwordHasher,totpEncryptionKey,ct);
+        if(AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure)return reauthenticationFailure;
+        long newsId;
         if(id is null)
         {
             await using var create=connection.CreateCommand();create.Transaction=tx;create.CommandText="INSERT INTO astatradon.news(title,summary,body,category,image_url,app_version,author,pinned) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id";
@@ -1424,7 +1430,8 @@ internal sealed record DirectMessageRequest(string? Body);
 internal sealed record PinRequest(bool Pinned);
 internal sealed record MessageReactionRequest(string Emoji);
 internal sealed record ReportRequest(string? Reason);
-internal sealed record NewsRequest(string? Title,string? Summary,string? Body,string Category,string? ImageUrl,string? AppVersion,bool Pinned=false);
+internal sealed record NewsRequest(string? Title,string? Summary,string? Body,string Category,string? ImageUrl,string? AppVersion,bool Pinned=false,string? ReauthPassword=null,string? ReauthTotpCode=null);
+internal sealed record AdminReauthenticationRequest(string? ReauthPassword,string? ReauthTotpCode);
 internal sealed record ChannelPolicyRequest(string? PostMode,string[]? AllowedRoles,bool? IsClosed=null);
 internal sealed record ProfileUpdateRequest(string? DisplayName,string? About,string? Specialization,string[]? Skills,string[]? Languages,string[]? OperatingSystems,string[]? Interests,string? GitHubUrl,string? Experience,string? AvatarData,Dictionary<string,bool>? Visibility,string? BannerData=null,string[]? FeaturedAchievements=null,string[]? CustomLinks=null);
 internal sealed record SupportTicketRequest(string Category,string? Subject,string? Body,string? Priority=null);

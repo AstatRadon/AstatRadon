@@ -738,7 +738,7 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
-CommunityEndpoints.Map(app, db, ownerAccountId);
+CommunityEndpoints.Map(app, db, ownerAccountId, hasher, cfg["Security:TotpEncryptionKey"]);
 app.MapGet("/intel/providers", () => Results.Ok(new
 {
     updatedAt = DateTimeOffset.UtcNow,
@@ -3092,6 +3092,9 @@ app.MapPut("/account/admin/platform-settings", async (HttpContext ctx, PlatformS
     var actor=await ReadLockedActor(connection,transaction,ctx,ct);
     if (actor is null) return Results.Unauthorized();
     if (actor.Value.Role!="Owner" || ownerAccountId != actor.Value.Id) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var reauthentication=await AdminReauthentication.VerifyAsync(connection,transaction,actor.Value.Id,
+        request.ReauthPassword,request.ReauthTotpCode,hasher,cfg["Security:TotpEncryptionKey"],ct);
+    if(AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure)return reauthenticationFailure;
     string? oldEmail; string? oldGitHub; string? oldWebsite; string? oldName;
     await using (var read=new NpgsqlCommand("""
         SELECT support_email,official_github_url,official_website_url,platform_name
