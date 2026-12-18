@@ -66,6 +66,7 @@ INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,fam
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$expiredAccessHash','hex'),decode('$expiredRefreshHash','hex'),'$fixtureId',now()-interval '1 minute',now()+interval '1 day',gen_random_uuid(),'Expired access test','127.0.0.1');
 INSERT INTO astatradon.session_refresh_history(token_hash,family) VALUES(decode('$refreshHash','hex'),'$ownFamily');
 INSERT INTO astatradon.profiles(account,visibility) VALUES('$fixtureId','{"achievements":true}'::jsonb);
+INSERT INTO astatradon.forum_topics(author,category,title,body) VALUES('$fixtureId','Research','Authorization probe $suffix','Test-only forum topic for unauthenticated moderation checks.');
 INSERT INTO astatradon.accounts(id,name,email,password_hash,confirmed) VALUES('$otherFixtureId','$otherUsername','$otherEmail','integration-fixture',true);
 INSERT INTO astatradon.sessions(access,refresh,account,expires,refresh_until,family,device_name,last_ip) VALUES(decode('$otherAccessHash','hex'),decode('$otherRefreshHash','hex'),'$otherFixtureId',now()+interval '10 minutes',now()+interval '1 day','$otherFamily','Other account device','198.51.100.8');
 INSERT INTO astatradon.account_login_history(account,session_family,login_type,device_name,operating_system,app_version,ip_address) VALUES('$otherFixtureId','$otherFamily','password','Other security history fixture','Windows test','0.5.0','198.51.100.8'::inet);
@@ -198,6 +199,7 @@ try {
     Invoke-Sql "DELETE FROM astatradon.professional_status_audit WHERE account_id='$legacyAnalystId'; DELETE FROM astatradon.accounts WHERE id='$legacyAnalystId'"
     Write-Output 'PASS legacy Analyst assignment migrates to Member account role plus Analyst professional status'
     Invoke-Sql $seed
+    $forumTopicFixtureId=Read-Sql "SELECT id FROM astatradon.forum_topics WHERE author='$fixtureId' AND title='Authorization probe $suffix'"
     $invalidCtfProbe=@'
 DO $probe$
 BEGIN
@@ -279,7 +281,7 @@ $probe$;
         @{method='Put';route='account/admin/platform-settings';body='{"supportEmail":"","officialGitHubUrl":"","officialWebsiteUrl":"","platformName":""}'},
         @{method='Put';route='account/admin/academy/catalog';body=$academyCatalogAuthorizationProbe},
         @{method='Put';route='account/admin/forum/reports/1';body='{"reason":"authorization probe"}'},
-        @{method='Put';route='account/admin/forum/topics/1';body='{"pinned":false,"locked":false,"deleted":false,"reason":"authorization probe"}'},
+        @{method='Put';route="account/admin/forum/topics/$forumTopicFixtureId";body='{"pinned":false,"locked":false,"deleted":false,"reason":"authorization probe"}'},
         @{method='Post';route='account/admin/roadmap';body='{"title":"Fixture","description":"Probe","category":"Platform","status":"Planned","priority":"Normal"}'},
         @{method='Put';route='account/admin/roadmap/1';body='{"title":"Fixture","description":"Probe","category":"Platform","status":"Planned","priority":"Normal"}'},
         @{method='Delete';route='account/admin/roadmap/1'},
