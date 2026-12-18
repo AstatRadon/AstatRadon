@@ -6,12 +6,12 @@ $integrationSource = Get-Content (Join-Path $PSScriptRoot 'Test-CommunityApi.ps1
 
 $probes = [System.Collections.Generic.List[object]]::new()
 foreach ($match in [regex]::Matches($integrationSource, "\@\{method='(Get|Post|Put|Patch|Delete)';route='([^']+)'")) {
-    $path = $match.Groups[2].Value -replace '\$fixtureId', '00000000-0000-0000-0000-000000000001'
+    $path = $match.Groups[2].Value -replace '\$fixtureId', '00000000-0000-0000-0000-000000000001' -replace '\$forumTopicFixtureId', '1'
     $path = ($path -split '\?', 2)[0].Trim('/')
     $probes.Add([pscustomobject]@{ Method = $match.Groups[1].Value; Path = "/$path" })
 }
 foreach ($match in [regex]::Matches($integrationSource, '\@\{method=''((?:Get|Post|Put|Patch|Delete))'';route="([^"]+)"')) {
-    $path = $match.Groups[2].Value -replace '\$fixtureId', '00000000-0000-0000-0000-000000000001'
+    $path = $match.Groups[2].Value -replace '\$fixtureId', '00000000-0000-0000-0000-000000000001' -replace '\$forumTopicFixtureId', '1'
     $path = ($path -split '\?', 2)[0].Trim('/')
     $probes.Add([pscustomobject]@{ Method = $match.Groups[1].Value; Path = "/$path" })
 }
