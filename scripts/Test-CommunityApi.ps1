@@ -523,6 +523,7 @@ $probe$;
         @{method='Post';route='forum/topics/1/reports';body='{"reason":"Authorization probe"}'},
         @{method='Get';route='community/channels'},
         @{method='Get';route='community/role-catalog'},
+        @{method='Get';route='community/professional-status-catalog'},
         @{method='Post';route='auth/moderation-appeals';body=(@{mode='status';email='unauthenticated-probe@example.invalid';password='invalid-probe-password'}|ConvertTo-Json -Compress)},
         @{method='Get';route='community/channels/general/messages'},
         @{method='Get';route='community/channels/general/events'},
@@ -828,7 +829,7 @@ $probe$;
     Assert-Status $customAssignment 204 'Administrator assigns an assignable custom role'
     $roleCatalog=Invoke-RestMethod ($base+'community/role-catalog') -SkipCertificateCheck -Headers $headers
     if(@($roleCatalog|Where-Object {$_.key -eq $roleKey -and $_.title -eq 'Test Operations' -and $_.assignable}).Count -ne 1){throw 'Community role catalog did not expose the current custom role metadata.'}
-    $professionalStatusCatalogRoute=@{method='Get';route='community/professional-status-catalog'}
+    $professionalStatusCatalogRoute=$communityAuthRoutes|Where-Object {$_.route -eq 'community/professional-status-catalog'}|Select-Object -First 1
     Assert-Status (Invoke-WebRequest ($base+$professionalStatusCatalogRoute.route) -SkipCertificateCheck -SkipHttpErrorCheck) 401 'Unauthenticated professional-status catalog access is denied'
     $professionalStatusCatalog=Invoke-RestMethod ($base+$professionalStatusCatalogRoute.route) -SkipCertificateCheck -Headers $headers
     if(@($professionalStatusCatalog|Where-Object {$_.key -eq 'Analyst' -and $_.title -eq 'Analyst'}).Count -ne 1){throw 'Shared professional-status catalog did not expose the Analyst status.'}

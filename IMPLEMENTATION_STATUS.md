@@ -630,3 +630,6 @@ The native Releases page can select a downloaded artifact and compare its size a
 ## 2026-12-18 PostgreSQL probe correction
 - Added a correctly shaped unauthenticated moderation-appeal probe so the integration suite reaches authentication instead of stopping at request validation.
 - CI confirmed the configured Owner settings step-up probe passes and role-denial matrix passes. PostgreSQL integration stopped on malformed empty appeal input; corrected the fixture. The rerun is pending. Production remains unchanged.
+
+## 2026-12-18 route matrix follow-up
+- PostgreSQL integration passed configured Owner step-up, Owner role denial, and all 46 anonymous feature probes. The route inventory then flagged the newly added authenticated professional-status catalog as missing from the explicit probe list; added it and queued another CI run. Production remains unchanged.
