@@ -1026,10 +1026,9 @@ Check(CommunityDisplayText.NewsCategory("Security Advisory") == "Предупр�
       mainWindowSource.Contains("CommunityDisplayText.TicketCategory(ticket.Category)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("CommunityDisplayText.TicketPriority(ticket.Priority)", StringComparison.Ordinal),
     "Desktop Community filters and content use Russian labels while retaining backend category, status, and priority values");
-Check(mainWindowSource.Contains("Content = RoleCatalog.RussianName(value), Tag = value", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("var roleValue=(role.SelectedItem as ComboBoxItem)?.Tag as string??\"Member\"", StringComparison.Ordinal) &&
+Check(mainWindowSource.Contains("(\"Все\", \"all\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"Администратор\", \"Admin\")", StringComparison.Ordinal),
-    "Desktop role assignment and Nexus role filters show Russian labels while retaining role keys");
+    "Desktop Nexus role filters show Russian labels while retaining backend role keys");
 Check(launcherSource.Contains("if (!inspect && !gatewayOnly) ClearLegacySession();", StringComparison.Ordinal) &&
       launcherSource.Contains("private static void ClearLegacySession()", StringComparison.Ordinal) &&
       !launcherSource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal) &&
@@ -1333,6 +1332,16 @@ Check(mainWindowSource.Contains("BuildAdminOverviewAsync", StringComparison.Ordi
       mainWindowSource.Contains("Создание и настройка пользовательской роли", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Разрешения", StringComparison.Ordinal),
     "Desktop administrative role UI loads, creates, edits, assigns, deletes, and audits server-backed roles");
+var moderationUiStart = mainWindowSource.IndexOf("private async Task BuildUserModerationAsync()", StringComparison.Ordinal);
+var moderationUiEnd = mainWindowSource.IndexOf("private async Task BuildAcademyAsync()", moderationUiStart, StringComparison.Ordinal);
+var moderationUi = moderationUiStart >= 0 && moderationUiEnd > moderationUiStart
+    ? mainWindowSource[moderationUiStart..moderationUiEnd]
+    : "";
+Check(moderationUi.Contains("account.GetRoleCatalogAsync()", StringComparison.Ordinal) &&
+      moderationUi.Contains("assignable.ValueKind == JsonValueKind.True", StringComparison.Ordinal) &&
+      moderationUi.Contains("Выберите роль из серверного каталога.", StringComparison.Ordinal) &&
+      !moderationUi.Contains("new[]{\"Admin\",\"Moderator\",\"Analyst\",\"Member\",\"Guest\"}", StringComparison.Ordinal),
+    "Desktop moderation assigns only currently assignable roles from the server catalog");
 Check(mainWindowSource.Contains("BuildProfessionalStatusesAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Professional Statuses", StringComparison.Ordinal) &&
       mainWindowSource.Contains("vm.CanManageProfessionalStatuses", StringComparison.Ordinal) &&

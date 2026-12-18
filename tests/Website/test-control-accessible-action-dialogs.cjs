@@ -20,7 +20,7 @@ for (const [label, pattern, source] of [
   ['reauthentication requests a password with the API bound', /window\.astatControlDialogs\.password\([\s\S]*?maxLength:256/, control],
   ['password helper renders a password input', /password: options => openDialog\(\{ \.\.\.options, type: 'password' \}\)/, dialog],
   ['account deletion requires exact bounded username and password confirmation', /Введите username \$\{user\.userName\}[\s\S]*?maxLength:32/ , control],
-  ['dialog script loads before privileged action handlers', /action-dialogs\.js\?v=20261215-action-dialogs-r1[\s\S]*?control\.js\?v=20261215-dialogs-r1/, html],
+  ['dialog script loads before privileged action handlers', /action-dialogs\.js\?v=20261215-action-dialogs-r1[\s\S]*?control\.js\?v=20261218-dynamic-rbac-r1/, html],
 ]) if (!pattern.test(source)) throw new Error(`Missing Control Center dialog behavior: ${label}`);
 for (const selector of ['.controlActionDialog::backdrop', '.controlActionDialogActions', '.controlActionDialog :focus-visible'])
   if (!styles.includes(selector)) throw new Error(`Missing Control Center dialog styling: ${selector}`);

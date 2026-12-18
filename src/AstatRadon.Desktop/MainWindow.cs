@@ -5143,6 +5143,20 @@ try {
     {
         Card("Каталог пользователей","Поиск по имени пользователя, адресу эл. почты, ASTAT ID или UUID. Каждое изменение подтверждает или отклоняет сервер.");
         var query=new TextBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),Width=340,PlaceholderText="Имя, ASTAT ID или UUID",Text=pendingAdminSearch??""};pendingAdminSearch=null;var results=new StackPanel{Spacing=8};
+        IReadOnlyList<JsonElement>? assignableRoles = null;
+        string? roleCatalogError = null;
+        async Task<IReadOnlyList<JsonElement>> GetAssignableRolesAsync()
+        {
+            if (assignableRoles is not null) return assignableRoles;
+            try
+            {
+                assignableRoles = (await account.GetRoleCatalogAsync())
+                    .Where(definition => definition.TryGetProperty("assignable", out var assignable) && assignable.ValueKind == JsonValueKind.True)
+                    .ToArray();
+            }
+            catch (Exception ex) { roleCatalogError = Explain(ex); assignableRoles = []; }
+            return assignableRoles;
+        }
         async Task Search()
         {
             var term=query.Text.Trim();if(term.Length<2){status.Text="Введите минимум два символа для поиска.";return;}
@@ -5170,8 +5184,26 @@ try {
                     }));
                     if(vm.IsOwner||vm.CanManageRoles)
                     {
-                        var role=new ComboBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),Width=165,PlaceholderText="Назначить роль"};foreach(var value in new[]{"Admin","Moderator","Analyst","Member","Guest"})role.Items.Add(new ComboBoxItem { Content = RoleCatalog.RussianName(value), Tag = value });role.SelectedIndex=3;row.Children.Add(role);
-                        row.Children.Add(Button("Назначить",async()=>{try{var roleValue=(role.SelectedItem as ComboBoxItem)?.Tag as string??"Member";await account.AssignRoleAsync(user.UserName,roleValue);status.Text="Роль изменена и записана в аудит.";await Search();}catch(Exception ex){status.Text="Смена роли: "+Explain(ex);}}));
+                        var definitions = await GetAssignableRolesAsync();
+                        if (definitions.Count == 0)
+                        {
+                            card.Children.Add(new TextBlock { Text = roleCatalogError is null ? "Нет доступных для назначения ролей." : "Каталог ролей недоступен: " + roleCatalogError, Foreground = Brush(UiTokens.WarningBright), TextWrapping = TextWrapping.Wrap });
+                        }
+                        else
+                        {
+                            var role=new ComboBox{ RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder),Width=220,PlaceholderText="Назначить роль"};
+                            foreach (var definition in definitions)
+                            {
+                                var key = definition.TryGetProperty("key", out var keyValue) ? keyValue.GetString() ?? "" : "";
+                                if (key.Length == 0) continue;
+                                var title = definition.TryGetProperty("title", out var titleValue) ? titleValue.GetString() ?? key : key;
+                                role.Items.Add(new ComboBoxItem { Content = $"{title} · {key}", Tag = key });
+                            }
+                            var current = user.Roles.FirstOrDefault();
+                            role.SelectedIndex = role.Items.OfType<ComboBoxItem>().ToList().FindIndex(option => option.Tag as string == current);
+                            row.Children.Add(role);
+                            row.Children.Add(Button("Назначить",async()=>{if(role.SelectedItem is not ComboBoxItem selected||selected.Tag is not string roleKey){status.Text="Выберите роль из серверного каталога.";return;}try{await account.AssignRoleAsync(user.UserName,roleKey);status.Text="Роль изменена и записана в аудит.";await Search();}catch(Exception ex){status.Text="Смена роли: "+Explain(ex);}}));
+                        }
                     }
                     card.Children.Add(row);results.Children.Add(card);
                 }

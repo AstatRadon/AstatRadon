@@ -1,6 +1,11 @@
 let accessToken = null;
 let refreshToken = null;
 let refreshInFlight = null;
+let currentRoleKey = null;
+let currentUserName = null;
+let activeCapabilities = {};
+let rolePriorities = new Map();
+let roleDefinitions = [];
 const $ = (selector) => document.querySelector(selector);
 const login = $('#login'), app = $('#app'), toast = $('#toast');
 if (location.protocol === 'file:') {
@@ -17,6 +22,10 @@ function notify(message, error = false) {
 
 function clearControlSession(message = 'Сессия завершена. Войдите повторно.') {
   accessToken = refreshToken = null;
+  currentRoleKey = currentUserName = null;
+  activeCapabilities = {};
+  rolePriorities = new Map();
+  roleDefinitions = [];
   login.classList.remove('hidden');
   app.classList.add('hidden');
   $('#login-form').reset();
@@ -67,6 +76,8 @@ async function api(path, options = {}) {
 }
 
 async function showApp(data) {
+  currentUserName = data.currentUser;
+  currentRoleKey = data.currentRole;
   $('#identity').textContent = `${data.currentUser} · ${window.astatRole ? window.astatRole(data.currentRole) : data.currentRole}`;
   let capabilities = {};
   try { capabilities = (await api('/account/profile')).capabilities || {}; } catch { /* Backend controls every request; inaccessible panels remain hidden. */ }
@@ -76,6 +87,20 @@ async function showApp(data) {
   const canManageStatuses = capabilities.canManageProfessionalStatuses === true;
   const canAudit = capabilities.canViewAuditLogs === true;
   const isOwner = capabilities.isOwner === true;
+  activeCapabilities = capabilities;
+  rolePriorities = new Map();
+  roleDefinitions = [];
+  if (canModerate || capabilities.canManageUsers === true) {
+    try {
+      const hierarchy = await api('/account/admin/role-hierarchy');
+      rolePriorities = new Map(hierarchy.filter(item => typeof item.key === 'string' && Number.isInteger(item.priority))
+        .map(item => [item.key, item.priority]));
+    } catch { /* Without authoritative priorities, hierarchy-dependent controls remain hidden. */ }
+  }
+  if (canManageRoles) {
+    try { roleDefinitions = await api('/account/admin/role-catalog'); }
+    catch { /* Role assignment stays unavailable until the server catalog loads. */ }
+  }
   document.querySelector('[data-view="roles"]').hidden = !canManageRoles;
   document.querySelector('[data-view="professional-statuses"]').hidden = !canManageStatuses;
   document.querySelector('[data-view="audit"]').hidden = !canAudit;
@@ -145,15 +170,17 @@ $('#refresh-moderation').addEventListener('click',()=>loadModerationQueue().catc
 async function loadModerationQueue(){
   const rows=await api('/account/admin/moderation/queue'),root=$('#moderation-queue');root.replaceChildren();$('#moderation-count').textContent=String(rows.length);
   if(!rows.length){root.append(element('div','empty','Активных предупреждений и ограничений нет.'));return}
-  const ranks={Owner:6,Admin:5,Moderator:4,Analyst:3,Member:2,Guest:1},actorRole=dataRole(),actorRank=ranks[actorRole]||0;
+  const actorRole=dataRole(),actorRank=rolePriorities.get(actorRole)||0,memberRank=rolePriorities.get('Member')||0;
   for(const item of rows){
     const card=element('article','user-row'),info=element('div'),title=element('strong','',`${item.name} · #${String(item.astatId).padStart(15,'0')} · ${window.astatRole?window.astatRole(item.role):item.role}`),states=[];
     if(item.blocked)states.push('Постоянная блокировка');if(item.suspendedUntil)states.push(`Временная блокировка до ${new Date(item.suspendedUntil).toLocaleString('ru-RU')}`);if(item.mutedUntil)states.push(`Ограничение чата до ${new Date(item.mutedUntil).toLocaleString('ru-RU')}`);if(item.reviewRequired)states.push('Требуется проверка');if(item.warningCount)states.push(`Предупреждений: ${item.warningCount}`);
     const state=element('small','',states.join(' · ')||'Требует внимания'),reason=element('p','',item.blocked?`Причина блокировки: ${item.reviewReason||item.latestWarning||'не указана'}`:item.reviewRequired?(item.reviewReason||'Проверка не имеет описания.'):item.latestWarning?`Последнее предупреждение: ${item.latestWarning}`:'');info.append(title,state);if(reason.textContent)info.append(reason);card.append(info);
-    const canModerate=(actorRank>=5&&item.role!=='Owner'&&ranks[item.role]<actorRank)||(actorRank===4&&ranks[item.role]<=2);
+    const targetRank=rolePriorities.get(item.role)||0;
+    const canModerate=(activeCapabilities.canManageAccounts===true&&actorRank>targetRank&&item.role!=='Owner')||
+      (activeCapabilities.canModerateCommunity===true&&memberRank>0&&targetRank>0&&targetRank<=memberRank);
     if(canModerate){
       const controls=element('div','role-cell'),action=element('select','role-select'),options=[['warn','Предупредить'],['suspend','Временно заблокировать'],['mute','Ограничить чат'],['unmute','Снять ограничение чата'],['revoke_sessions','Отозвать сессии']];
-      if(actorRank>=5){options.splice(2,0,['block','Заблокировать постоянно']);options.splice(4,0,['unblock','Снять блокировку'])}
+      if(activeCapabilities.canManageAccounts===true&&actorRank>targetRank){options.splice(2,0,['block','Заблокировать постоянно']);options.splice(4,0,['unblock','Снять блокировку'])}
       for(const [value,label]of options){const option=element('option','',label);option.value=value;action.add(option)}
       const duration=element('input','reason-input');duration.type='number';duration.min='1';duration.max='525600';duration.value='60';duration.placeholder='Минут';duration.hidden=true;
       action.onchange=()=>duration.hidden=!['suspend','mute'].includes(action.value);
@@ -259,7 +286,7 @@ $('#role-editor').addEventListener('submit',async event=>{
 });
 async function loadRoleCatalog(){
   const root=$('#role-list');root.replaceChildren(element('div','empty','Загрузка каталога…'));
-  const roles=await api('/account/admin/role-catalog');root.replaceChildren();if(!roles.length){root.append(element('div','empty','Каталог пуст.'));return}
+  const roles=await api('/account/admin/role-catalog');roleDefinitions=roles;rolePriorities=new Map(roles.filter(item=>typeof item.key==='string'&&Number.isInteger(item.priority)).map(item=>[item.key,item.priority]));root.replaceChildren();if(!roles.length){root.append(element('div','empty','Каталог пуст.'));return}
   const table=element('table','data-table'),head=table.createTHead().insertRow();['РОЛЬ','КЛЮЧ','ПРАВА','ТИП','ДЕЙСТВИЯ'].forEach(x=>head.append(element('th','',x)));const body=table.createTBody();
   for(const role of roles){const row=body.insertRow();row.insertCell().textContent=role.title;row.insertCell().textContent=role.key;row.insertCell().textContent=(role.permissions||[]).join(', ')||'Нет специальных прав';row.insertCell().textContent=role.isSystem?'Системная':'Пользовательская';const actions=row.insertCell();const history=element('button','button secondary','История');history.onclick=async()=>{try{const events=await api(`/account/admin/role-definitions/${encodeURIComponent(role.key)}/history`);notify(events.length?events.map(x=>`${x.action} · ${x.reason} · ${new Date(x.createdAt).toLocaleString('ru-RU')}`).join(' | '):'История пока пуста.')}catch(e){notify(e.message,true)}};actions.append(history);if(!role.isSystem){const edit=element('button','button secondary','Изменить');edit.onclick=()=>{const f=$('#role-editor');editingRoleKey=role.key;f.elements.key.value=role.key;f.elements.key.readOnly=true;f.elements.title.value=role.title;f.elements.description.value=role.description;f.elements.color.value=role.color;f.elements.icon.value=role.icon;f.elements.priority.value=role.priority;f.elements.permissions.value=(role.permissions||[]).join(', ');f.elements.assignable.checked=role.assignable;f.querySelector('button').textContent='Сохранить изменения';f.scrollIntoView({behavior:'smooth'})};actions.append(edit);const del=element('button','button quiet','Удалить');del.onclick=async()=>{if(!await window.astatControlDialogs.confirm('Удалить роль',`Удалить пользовательскую роль «${role.title}»?`,'Удалить'))return;try{await api(`/account/admin/role-definitions/${encodeURIComponent(role.key)}`,{method:'DELETE'});notify('Роль удалена.');await loadRoleCatalog();await loadAudit()}catch(e){notify(e.message,true)}};actions.append(del)}}root.append(table)
 }
@@ -270,7 +297,7 @@ async function loadProfessionalStatusUsers(term){
     for(const user of users){const row=element('article','user-row'),details=element('div'),title=element('strong','',`${user.userName} · ASTAT #${String(user.astatId).padStart(15,'0')}`),meta=element('small','',`Административная роль: ${user.role} · профессиональный статус: ${user.professionalStatus}`);details.append(title,meta);const select=element('select','role-select');for(const status of statuses){const option=element('option','',status.title);option.value=status.key;option.selected=status.key===user.professionalStatus;select.append(option)}const reason=element('input','reason-input');reason.placeholder='Обязательное основание (3–500 символов)';reason.maxLength=500;reason.style.width='260px';const save=element('button','button primary','Назначить');save.onclick=async()=>{if(reason.value.trim().length<3){notify('Укажите основание (не менее 3 символов).',true);return}try{await api(`/account/admin/users/${encodeURIComponent(user.accountId)}/professional-status`,{method:'PUT',body:JSON.stringify({status:select.value,reason:reason.value.trim()})});notify('Статус назначен, запись внесена в аудит.');await loadProfessionalStatusUsers(term);await loadAudit()}catch(e){notify(e.message,true)}};const history=element('button','button secondary','История');history.onclick=async()=>{try{const events=await api(`/account/admin/users/${encodeURIComponent(user.accountId)}/professional-status-history`);notify(events.length?events.map(x=>`${x.oldStatus} → ${x.newStatus} · ${x.reason} · ${new Date(x.createdAt).toLocaleString('ru-RU')}`).join(' | '):'История пока пуста.')}catch(e){notify(e.message,true)}};row.append(details,select,reason,save,history);root.append(row)}
   }catch(e){root.replaceChildren(element('div','empty',e.message))}
 }
-function dataRole(){return $('#identity').textContent.split(' · ').at(-1)}
+function dataRole(){return currentRoleKey||''}
 async function loadNewsroom() {
   const rows=await api('/dispatch'),root=$('#news-list');root.replaceChildren();
   if(!rows.length){const e=document.createElement('div');e.className='empty';e.textContent='Публикаций пока нет.';root.append(e);return}
@@ -314,18 +341,19 @@ function renderUsers(users) {
     const cell = row.insertCell();
     const role = user.roles?.[0] || 'Guest';
     const label = element('span', 'badge-role', role); cell.append(label);
-    if (user.userName === $('#identity').textContent.split(' · ')[0]) continue;
-    const ranks = { Owner: 6, Admin: 5, Moderator: 4, Analyst: 3, Member: 2, Guest: 1 };
-    const actorRank = ranks[$('#identity').textContent.split(' · ').at(-1)] || 0;
+    if (user.userName === currentUserName) continue;
+    const actorRank = rolePriorities.get(currentRoleKey) || 0;
+    const targetRank = rolePriorities.get(role) || 0;
     const stateCell = row.insertCell(); stateCell.className = 'state-cell';
     const state = user.isBlocked ? 'Блокировка' : user.suspendedUntil && new Date(user.suspendedUntil) > new Date() ? 'Временный бан' : user.mutedUntil && new Date(user.mutedUntil) > new Date() ? 'Мут' : 'Активен';
     stateCell.textContent = `${state}${user.warningCount ? ` · ${user.warningCount} предупрежд.` : ''}`;
     const details = element('details', 'user-actions'); const summary = element('summary', '', 'Действия'); details.append(summary);
-    if (actorRank >= 5 && role !== 'Owner' && ranks[role] < actorRank) {
-      const assignable = Object.entries(ranks).filter(([candidate, rank]) => candidate !== 'Owner' && rank < actorRank && rank !== (ranks[role] || 0));
+    if (activeCapabilities.canManageRoles === true && actorRank > targetRank && targetRank > 0) {
+      const assignable = roleDefinitions.filter(candidate => candidate.assignable === true && candidate.key !== 'Owner' &&
+        Number.isInteger(candidate.priority) && candidate.priority < actorRank && candidate.priority !== targetRank);
       const wrap = element('div', 'role-cell'); const select = element('select', 'role-select');
       const placeholder = element('option', '', 'Назначить роль…'); placeholder.value = ''; select.add(placeholder);
-      assignable.forEach(([candidate]) => { const option = element('option', '', candidate); option.value = candidate; select.add(option); });
+      assignable.forEach(candidate => { const option = element('option', '', `${candidate.title} · ${candidate.key}`); option.value = candidate.key; select.add(option); });
       const reason = element('input', 'reason-input'); reason.placeholder = 'Причина'; reason.maxLength = 500;
       const save = element('button', 'button', 'Сохранить роль');
       save.addEventListener('click', async () => {
@@ -351,10 +379,11 @@ function renderUsers(users) {
       catch(error){notify(error.message,true);}
     });
     actions.append(actionSelect,duration,reason,apply); details.append(actions);
-    const canModerate=(actorRank>=5 && ranks[role]<actorRank && role!=='Owner') || (actorRank===4 && ranks[role]<=2);
+    const canModerate=(activeCapabilities.canManageAccounts===true&&actorRank>targetRank&&role!=='Owner')||
+      (activeCapabilities.canModerateCommunity===true&&(rolePriorities.get('Member')||0)>0&&targetRank>0&&targetRank<=(rolePriorities.get('Member')||0));
     actions.hidden=!canModerate;
     const profileReason=element('input','reason-input');profileReason.placeholder='Причина для сброса/удаления';profileReason.maxLength=500;
-    if(actorRank>=5 && role!=='Owner' && ranks[role]<actorRank){
+    if(activeCapabilities.canManageAccounts===true&&actorRank>targetRank&&targetRank>0&&role!=='Owner'){
       const reset=element('button','button','Отправить сброс пароля');
       reset.addEventListener('click',async()=>{if(!profileReason.value.trim()){notify('Укажите причину.',true);return;}if(!await window.astatControlDialogs.confirm('Сброс пароля',`Отправить ссылку сброса на ${user.email}?`,'Отправить'))return;const password=await window.astatControlDialogs.password({title:'Подтвердите пароль',label:'Пароль администратора',description:'Пароль нужен только для повторной проверки этого действия.',minLength:1,maxLength:256,confirmLabel:'Подтвердить'});if(password===null||!password)return;try{await api('/account/admin/reset',{method:'POST',body:JSON.stringify({userName:user.userName,reason:profileReason.value.trim(),password})});notify('Ссылка и код сброса отправлены на email.');await loadAudit();}catch(e){notify(e.message,true);}});
       const remove=element('button','button danger','Удалить аккаунт');

@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Server-driven administration roles
+
+- Desktop user moderation and Website Control Center now use the server role catalog and live role priorities instead of stale built-in role lists. Assignment options follow server assignability, and moderation controls follow explicit server capability flags.
+- Added an authenticated, no-store role hierarchy endpoint for authorized account managers and moderators. Profile capabilities now expose `CanManageAccounts`; backend authorization remains authoritative for every change.
+- Added Desktop, Website and ServerChecks regression coverage.
+
 ## 0.5.0 — Achievement icon rendering
 
 - Desktop achievement progress and public web profiles now render the icon assigned by the verified server catalog instead of replacing it with a generic outline or initials.

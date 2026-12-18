@@ -16,4 +16,5 @@ public sealed record AccountCapabilities(
     bool CanManageSupport,
     bool CanManageProfessionalStatuses,
     bool IsOwner,
-    bool CanManageAcademy = false);
+    bool CanManageAcademy = false,
+    bool CanManageAccounts = false);

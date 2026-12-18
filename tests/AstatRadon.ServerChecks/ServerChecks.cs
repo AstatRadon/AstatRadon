@@ -455,6 +455,16 @@ internal static class ServerChecks
             !roleAssignmentHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal))
             throw new InvalidOperationException("Role assignment must exclude deleted targets and preserve hierarchy and Owner protections.");
         Console.WriteLine("PASS role assignment excludes deleted accounts and preserves hierarchy/Owner protections");
+        var roleHierarchyStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/role-hierarchy\"", StringComparison.Ordinal);
+        var roleHierarchyNextRoute = roleHierarchyStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", roleHierarchyStart + 1, StringComparison.Ordinal);
+        var roleHierarchyHandler = roleHierarchyStart < 0 ? string.Empty : roleAssignmentStart[roleHierarchyStart..(roleHierarchyNextRoute < 0 ? roleAssignmentStart.Length : roleHierarchyNextRoute)];
+        if (!roleHierarchyHandler.Contains("ReadAdminActor(db, ctx, ct)", StringComparison.Ordinal) ||
+            !roleHierarchyHandler.Contains("PlatformPermission.ManageUsers", StringComparison.Ordinal) ||
+            !roleHierarchyHandler.Contains("PlatformPermission.ModerateCommunity", StringComparison.Ordinal) ||
+            !roleHierarchyHandler.Contains("SELECT role_key,priority FROM astatradon.platform_roles", StringComparison.Ordinal) ||
+            !roleHierarchyHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Role hierarchy must use authenticated server data and require a moderation or user-management capability.");
+        Console.WriteLine("PASS role hierarchy uses authenticated server priorities and requires moderation or user-management access");
         var safeReleaseUrls = new[]
         {
             "https://downloads.example.test/AstatRadon.zip",

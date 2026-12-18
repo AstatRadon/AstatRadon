@@ -1794,7 +1794,8 @@ app.MapGet("/account/profile", async (HttpContext ctx,CancellationToken ct) => {
         CanManageSupport: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageSupport, isOwner, ct),
         CanManageProfessionalStatuses: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageProfessionalStatuses, isOwner, ct),
         IsOwner: isOwner,
-        CanManageAcademy: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageAcademy, isOwner, ct));
+        CanManageAcademy: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageAcademy, isOwner, ct),
+        CanManageAccounts: await RolePermissions.HasAsync(db, role, PlatformPermission.ManageAccounts, isOwner, ct));
     return Results.Ok(new ProfileResponse(accountId.ToString(),accountName,email,true,"BASIC",createdAt,[role],AstatId:publicId,Capabilities:capabilities,ProfessionalStatus:professionalStatus));
 });
 app.MapGet("/account/admin/role-catalog", async (HttpContext ctx, CancellationToken ct) => {
@@ -1811,6 +1812,22 @@ app.MapGet("/account/admin/role-catalog", async (HttpContext ctx, CancellationTo
         color = reader.GetString(3), icon = reader.GetString(4), priority = reader.GetInt32(5),
         permissions = reader.GetFieldValue<string[]>(6), isSystem = reader.GetBoolean(7), assignable = reader.GetBoolean(8)
     });
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(roles);
+});
+
+app.MapGet("/account/admin/role-hierarchy", async (HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    var isOwner = ownerAccountId == actor.Value.Id;
+    var canManageUsers = await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageUsers, isOwner, ct);
+    var canModerate = await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ModerateCommunity, isOwner, ct);
+    if (!canManageUsers && !canModerate) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var command = db.CreateCommand("SELECT role_key,priority FROM astatradon.platform_roles ORDER BY priority DESC,role_key");
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var roles = new List<object>();
+    while (await reader.ReadAsync(ct)) roles.Add(new { key = reader.GetString(0), priority = reader.GetInt32(1) });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(roles);
 });
