@@ -122,9 +122,9 @@ public sealed class MainWindow : Window
         ("NavigationGroup.Workspace", ["Workspace", "Arsenal", "Investigations", "Intelligence Map"]),
         ("NavigationGroup.Community", ["Nexus", "Forum", "Dispatch"]),
         ("NavigationGroup.Development", ["Academy", "Achievements", "Leaderboard"]),
-        ("NavigationGroup.Account", ["Identity", "Security", "Plans", "Support"]),
-        ("NavigationGroup.System", ["Releases", "GitHub", "Roadmap", "System Status", "Settings"]),
-        ("NavigationGroup.Admin", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Community Settings", "Moderation", "Audit Logs", "Platform Admin"])
+        ("NavigationGroup.Account", ["Identity", "Security", "Account Security", "Plans", "Support"]),
+        ("NavigationGroup.System", ["Releases", "GitHub", "Roadmap", "System Status", "Settings", "Local Storage", "API Integrations", "Release Management"]),
+        ("NavigationGroup.Admin", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Community Settings", "Moderation", "Audit Logs", "Platform Admin", "Official Contacts"])
     ];
     private static readonly (string Key, string Label)[] OverviewWidgets =
     [
@@ -296,7 +296,7 @@ public sealed class MainWindow : Window
                 b.Click += (_, _) => _ = Run(() =>
                 {
                     App.RecordDiagnosticStage("navigation:click");
-                    page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "Professional Statuses" => "Профессиональные статусы", "Community Settings" => "Настройки сообщества", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item };
+                    page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Account Security" => "Безопасность аккаунта", "Local Storage" => "Локальное хранилище", "API Integrations" => "Интеграции API", "Release Management" => "Управление выпусками", "Official Contacts" => "Официальные контакты", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "Professional Statuses" => "Профессиональные статусы", "Community Settings" => "Настройки сообщества", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item };
                     RenderPage();
                     return Task.CompletedTask;
                 });
@@ -542,6 +542,10 @@ public sealed class MainWindow : Window
             case "Security": if (RequireAccount()) _ = Run(BuildSecurityAsync); break;
             case "Arsenal": _ = Run(BuildArsenalPageAsync); break;
             case "Настройки": _ = Run(BuildSettingsAsync); break;
+            case "Безопасность аккаунта":
+            case "Локальное хранилище":
+            case "Интеграции API":
+            case "Управление выпусками": _ = Run(BuildSettingsAsync); break;
             case "Модерация": if (RequireAccount()) _ = Run(BuildModerationAsync); break;
             case "Панель управления": if (RequireAccount()) _ = Run(BuildAdminOverviewAsync); break;
             case "Пользователи": if (RequireAccount()) _ = Run(BuildAdminUsersAsync); break;
@@ -549,7 +553,8 @@ public sealed class MainWindow : Window
             case "Профессиональные статусы": if (RequireAccount()) _ = Run(BuildProfessionalStatusesAsync); break;
             case "Настройки сообщества": if (RequireAccount()) _ = Run(BuildCommunitySettingsAsync); break;
             case "Журнал аудита": if (RequireAccount()) _ = Run(BuildAdminAuditAsync); break;
-            case "Управление платформой": if (RequireAccount()) _ = Run(BuildSettingsAsync); break;
+            case "Управление платформой": if (RequireAccount() && vm.IsOwner) _ = Run(BuildPlatformAdminAsync); break;
+            case "Официальные контакты": if (RequireAccount() && vm.IsOwner) _ = Run(BuildSettingsAsync); break;
             case "Investigations": _ = Run(BuildInvestigationsAsync); break;
             case "Intelligence Map": _ = Run(BuildIntelligenceMapAsync); break;
             case "Academy": _ = Run(BuildAcademyAsync); break;
@@ -4217,9 +4222,44 @@ try {
         await AddSecurityNotificationSettingsAsync();
     }
 
+    private async Task BuildPlatformAdminAsync()
+    {
+        if (!vm.IsOwner)
+        {
+            Card("Недостаточно прав", "Управление платформой доступно только Owner.");
+            return;
+        }
+
+        Card("Администрирование платформы", "Публичные параметры платформы загружаются с сервера. Их изменение защищено повторной аутентификацией.");
+        try
+        {
+            var settings = await account.GetPlatformSettingsAsync();
+            if (settings is null)
+            {
+                Card("Параметры платформы недоступны", "Сервер не вернул текущую конфигурацию.");
+                return;
+            }
+            Card("Текущая конфигурация", $"Название: {settings.PlatformName}\nСайт: {settings.OfficialWebsiteUrl}\nПоддержка: {settings.SupportEmail}\nGitHub: {settings.OfficialGitHubUrl}");
+            body.Children.Add(Button("Официальные контакты", () => { page = "Официальные контакты"; RenderPage(); }));
+        }
+        catch (Exception ex)
+        {
+            Card("Не удалось загрузить параметры платформы", Safe(ex.Message));
+        }
+    }
+
     private async Task BuildSettingsAsync()
     {
-        var categories = new[] { "Все категории", "Общие", "Внешний вид", "Производительность", "Язык", "Аккаунт", "Безопасность", "Доверенные устройства", "Активные сессии", "Уведомления", "Конфиденциальность", "Сеть", "API-ключи", "Локальное хранилище", "Резервное копирование", "Обновления", "О программе" };
+        var settingsCategories = page switch
+        {
+            "Безопасность аккаунта" => new[] { "Безопасность", "Доверенные устройства", "Активные сессии", "Уведомления" },
+            "Локальное хранилище" => new[] { "Конфиденциальность", "Локальное хранилище", "Резервное копирование" },
+            "Интеграции API" => new[] { "Сеть", "API-ключи" },
+            "Управление выпусками" => new[] { "Обновления" },
+            "Официальные контакты" => new[] { "Официальные контакты" },
+            _ => new[] { "Общие", "Внешний вид", "Производительность", "Язык", "Аккаунт", "Уведомления", "О программе" }
+        };
+        var categories = new[] { "Все категории" }.Concat(settingsCategories).Distinct(StringComparer.Ordinal).ToArray();
         var categoryFilter = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Категория", MinWidth = 210 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(categoryFilter, "Категория настроек");
         foreach (var category in categories) categoryFilter.Items.Add(category);
@@ -4275,7 +4315,9 @@ try {
             var visibleCount = 0;
             foreach (var element in settingsRows)
             {
-                var categoryMatches = selectedCategory == "Все категории" || string.Equals(element.Tag?.ToString(), selectedCategory, StringComparison.Ordinal);
+                var rowCategory = element.Tag?.ToString() ?? string.Empty;
+                var categoryMatches = settingsCategories.Contains(rowCategory, StringComparer.Ordinal) &&
+                    (selectedCategory == "Все категории" || string.Equals(rowCategory, selectedCategory, StringComparison.Ordinal));
                 var textMatches = query.Length == 0 || ReadVisibleText(element).Contains(query, StringComparison.CurrentCultureIgnoreCase);
                 var matches = categoryMatches && textMatches;
                 element.Visibility = matches ? originalVisibility[element] : Visibility.Collapsed;
@@ -4349,7 +4391,7 @@ try {
             try
             {
                 var settings = await account.GetPlatformSettingsAsync();
-                await AddSettingsGroup("О программе", () =>
+                await AddSettingsGroup("Официальные контакты", () =>
                 {
                     if (settings is null) { Card("Настройки платформы", "Сервер не вернул настройки."); return Task.CompletedTask; }
                     Card("Официальные контакты", $"Сайт: {settings.OfficialWebsiteUrl}\nEmail: {settings.SupportEmail}\nGitHub: {settings.OfficialGitHubUrl}\nПлатформа: {settings.PlatformName}");
@@ -4361,13 +4403,13 @@ try {
                         var name = await Prompt("Название платформы", settings.PlatformName);
                         var reauthentication = await PromptAdminReauthenticationAsync("Подтвердите изменение официальных настроек");
                         if (reauthentication is null) return;
-                        try { await account.UpdatePlatformSettingsAsync(new PlatformSettingsRequest(email, github, website, name, reauthentication.Value.Password, reauthentication.Value.TotpCode)); page = "Настройки"; RenderPage(); }
+                        try { await account.UpdatePlatformSettingsAsync(new PlatformSettingsRequest(email, github, website, name, reauthentication.Value.Password, reauthentication.Value.TotpCode)); page = "Официальные контакты"; RenderPage(); }
                         catch (Exception ex) { status.Text = Safe(ex.Message); }
                     }));
                     return Task.CompletedTask;
                 });
             }
-            catch (Exception ex) { await AddSettingsGroup("О программе", () => { Card("Настройки платформы", Safe(ex.Message)); return Task.CompletedTask; }); }
+            catch (Exception ex) { await AddSettingsGroup("Официальные контакты", () => { Card("Настройки платформы", Safe(ex.Message)); return Task.CompletedTask; }); }
         }
         ApplySettingsFilter();
     }
@@ -6111,7 +6153,7 @@ try {
         "Nexus" => "◉", "Forum" => "▤", "Dispatch" => "▣", "Identity" => "◌", "Security" => "⛨",
         "Academy" => "⌂", "Achievements" => "⬡", "Leaderboard" => "♜", "Releases" => "↓", "Plans" => "◈",
         "Support" => "✉", "GitHub" => "⌘", "Roadmap" => "↗", "System Status" => "●",
-        "Settings" => "⚙", "Moderation" => "⚑", "Admin Overview" => "▦", "Users" => "◉", "Roles & Permissions" => "♙", "Professional Statuses" => "◇", "Community Settings" => "⌘", "Audit Logs" => "≡", "Platform Admin" => "⚙", _ => "•"
+        "Settings" => "⚙", "Local Storage" => "▣", "API Integrations" => "⌘", "Release Management" => "↓", "Account Security" => "⛨", "Official Contacts" => "✉", "Moderation" => "⚑", "Admin Overview" => "▦", "Users" => "◉", "Roles & Permissions" => "♙", "Professional Statuses" => "◇", "Community Settings" => "⌘", "Audit Logs" => "≡", "Platform Admin" => "⚙", _ => "•"
     };
     private sealed record GlobalSearchHit(string Source, string Title, string Summary, Func<Task> Open);
 
@@ -6136,6 +6178,11 @@ try {
         "Support" => DesktopText.Get("Navigation.Support"),
         "GitHub" => DesktopText.Get("Navigation.GitHub"),
         "Settings" => DesktopText.Get("Navigation.Settings"),
+        "Local Storage" => DesktopText.Get("Navigation.Local Storage"),
+        "API Integrations" => DesktopText.Get("Navigation.API Integrations"),
+        "Release Management" => DesktopText.Get("Navigation.Release Management"),
+        "Account Security" => DesktopText.Get("Navigation.Account Security"),
+        "Official Contacts" => DesktopText.Get("Navigation.Official Contacts"),
         "Настройки" => DesktopText.Get("Navigation.Settings"),
         "Moderation" => DesktopText.Get("Navigation.Moderation"),
         "Модерация" => DesktopText.Get("Navigation.Moderation"),

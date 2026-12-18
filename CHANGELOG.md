@@ -46,3 +46,7 @@ Version 0.5.0 advances shared account administration, moderation, professional s
 ## Desktop Community Settings
 
 Desktop now includes channel publication controls for administrators. The page uses the server role and professional-status catalogs and follows the same access rules as the Website Control Center.
+
+## Desktop settings sections
+
+Desktop settings now have dedicated navigation for account security, local storage, API integrations, and release updates. Owner-only platform administration displays the live public platform configuration, while official contacts have a separate protected editor. Existing backend permissions and reauthentication remain in force.

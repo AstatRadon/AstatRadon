@@ -653,3 +653,9 @@ The latest CI run reached the Owner-only Roadmap probe, where its invalid test c
 Added a capability-gated native Desktop page for channel publication policies. It loads role/status catalogs from the server and saves through existing backend authorization. Verification: full solution Release build passed (0 warnings/errors); Desktop Smoke passed. GitHub Actions run 50394296909 passed PostgreSQL community authorization integration and all Windows release/regression checks; the refreshed x64 portable artifact is recorded below. Production was not deployed.
 
 Portable x64 candidate built: `artifacts/AstatRadon-0.5.0-admin-community-20261218-win-x64.zip`, 149,624,226 bytes, SHA-256 `734ED4F1E7EC0268A1B27AB242DC3DD3A359D2BD443C6DDC1A328B9D6797B798`.
+
+## Desktop settings split · 2026-12-18
+
+Added separate Desktop navigation and filtered settings views for account security, local storage, API integrations, and release management. Personal Settings no longer includes account-security controls, API credentials, local backups, or release controls. Owner-only Platform Administration displays current server metadata; Official Contacts are shown and edited on a separate Owner-only route. Server-backed edits continue using the existing reauthentication request.
+
+Verification: Full solution Release build passed with 0 warnings/errors; Desktop Smoke passed after navigation and policy updates; ServerChecks passed; all 63 Website scripts passed. x64 portable build: `artifacts/AstatRadon-0.5.0-admin-settings-20261218-win-x64.zip`, 149,625,482 bytes, SHA-256 `03CE53B41BA8509B9A88D6C6CA0009F972D3BDEB87B700A8D1F11D24E998B32B`. GitHub CI for this change is pending. No production deployment.

@@ -194,6 +194,8 @@ Check(AdminNavigationPolicy.CanAccess("Admin Overview", true, moderatorCapabilit
       AdminNavigationPolicy.CanAccess("Community Settings", true, communitySettingsCapabilities) &&
       AdminNavigationPolicy.CanAccess("Audit Logs", true, auditCapabilities) &&
       AdminNavigationPolicy.CanAccess("Platform Admin", true, ownerCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Official Contacts", true, ownerCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Official Contacts", true, moderatorCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Users", false, usersCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Users", true, null) &&
       !AdminNavigationPolicy.CanAccess("Users", true, moderatorCapabilities) &&
@@ -201,6 +203,7 @@ Check(AdminNavigationPolicy.CanAccess("Admin Overview", true, moderatorCapabilit
       !AdminNavigationPolicy.CanAccess("Unknown", true, ownerCapabilities) &&
       AdminNavigationPolicy.IsAdministrativeItem("Audit Logs") &&
       AdminNavigationPolicy.IsAdministrativeItem("Community Settings") &&
+      AdminNavigationPolicy.IsAdministrativeItem("Official Contacts") &&
       !AdminNavigationPolicy.IsAdministrativeItem("Arsenal"),
     "Desktop admin navigation maps each page to its exact server capability and fails closed for guests, missing grants, and unknown routes");
 
@@ -909,7 +912,8 @@ var requiredDesktopTextKeys = new[]
     "Navigation.Achievements", "Navigation.Leaderboard", "Navigation.Releases", "Navigation.Roadmap", "Navigation.System Status",
     "Navigation.Plans", "Navigation.Support", "Navigation.GitHub", "Navigation.Settings", "Navigation.Moderation",
     "Navigation.Admin Overview", "Navigation.Users", "Navigation.Roles & Permissions", "Navigation.Professional Statuses",
-    "Navigation.Audit Logs", "Navigation.Platform Admin", "NavigationGroup.Workspace", "NavigationGroup.Community",
+    "Navigation.Audit Logs", "Navigation.Platform Admin", "Navigation.Local Storage", "Navigation.API Integrations",
+    "Navigation.Release Management", "Navigation.Account Security", "Navigation.Official Contacts", "NavigationGroup.Workspace", "NavigationGroup.Community",
     "NavigationGroup.Development", "NavigationGroup.Account", "NavigationGroup.System", "NavigationGroup.Admin",
     "Shell.Tagline", "Shell.Context", "Shell.Platform", "Shell.ConnectionDescription", "Shell.Session", "Shell.Arsenal",
     "Shell.LocalOperations", "Shell.Account", "Shell.Unauthenticated", "Shell.Owner", "Shell.SignInRequired",
@@ -1324,9 +1328,13 @@ Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", String
       mainWindowSource.Contains("constellationTimer.Stop()", StringComparison.Ordinal),
     "Desktop reduced-motion preference persists and stops Gateway animation");
 Check(mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Security\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"NavigationGroup.System\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\"])", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Community Settings\", \"Moderation\", \"Audit Logs\", \"Platform Admin\"])", StringComparison.Ordinal),
+      mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Security\", \"Account Security\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.System\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\", \"Local Storage\", \"API Integrations\", \"Release Management\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Community Settings\", \"Moderation\", \"Audit Logs\", \"Platform Admin\", \"Official Contacts\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Безопасность аккаунта\" => new[] { \"Безопасность\", \"Доверенные устройства\", \"Активные сессии\", \"Уведомления\" }") &&
+      mainWindowSource.Contains("\"Интеграции API\" => new[] { \"Сеть\", \"API-ключи\" }") &&
+      mainWindowSource.Contains("\"Официальные контакты\" => new[] { \"Официальные контакты\" }") &&
+      mainWindowSource.Contains("case \"Управление платформой\": if (RequireAccount() && vm.IsOwner) _ = Run(BuildPlatformAdminAsync); break;", StringComparison.Ordinal),
     "Desktop navigation groups profile/support under account and updates/GitHub under system while preserving community and gated administration");
 Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Text = \"Мой профиль\"", StringComparison.Ordinal) &&
@@ -1840,7 +1848,7 @@ Check(mainWindowSource.Contains("NavigationGroup.Development\", [\"Academy\", \"
       mainWindowSource.Contains("case \"Leaderboard\": if (RequireAccount()) _ = Run(BuildRankAsync); break;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Navigation.Leaderboard", StringComparison.Ordinal),
     "User leaderboard has a dedicated localized, authenticated Desktop navigation page");
-Check(mainWindowSource.Contains("NavigationGroup.Account\", [\"Identity\", \"Security\", \"Plans\", \"Support\"]", StringComparison.Ordinal) &&
+Check(mainWindowSource.Contains("NavigationGroup.Account\", [\"Identity\", \"Security\", \"Account Security\", \"Plans\", \"Support\"]", StringComparison.Ordinal) &&
       mainWindowSource.Contains("case \"Security\": if (RequireAccount()) _ = Run(BuildSecurityAsync); break;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("securityItem.Click += (_, _) => { page = \"Security\"; RenderPage(); };", StringComparison.Ordinal) &&
       mainWindowSource.Contains("await AddLoginHistorySettingsAsync();", StringComparison.Ordinal) &&
