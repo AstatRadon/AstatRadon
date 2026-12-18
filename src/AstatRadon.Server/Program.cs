@@ -85,7 +85,7 @@ var configuredOwnerId = Guid.TryParse(cfg["OwnerBootstrap:AccountId"], out var p
     ? parsedOwnerId
     : (Guid?)null;
 Guid? ownerAccountId = null;
-if (db is not null)
+if (db is not null && !args.Contains("--migrate"))
 {
     var databaseBootstrapReady = await DatabaseReadiness.IsReadyAsync(async ct =>
     {

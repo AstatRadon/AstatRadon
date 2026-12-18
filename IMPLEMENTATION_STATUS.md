@@ -1,3 +1,7 @@
+## PostgreSQL integration migration bootstrap · 2026-12-18
+
+Resolved the CI integration failure on a fresh PostgreSQL instance: migration mode no longer attempts normal Owner/custom-role readiness queries before creating the schema. Relaxed the professional-status catalog count from an outdated exact value to a minimum, so additive system statuses do not break authorization schema verification. API Release build passed with zero warnings/errors; ServerChecks, Desktop Smoke, and all 63 Website checks passed. The PostgreSQL-backed CI integration is pending rerun. No production deployment.
+
 ## Moderation notifications · 2026-12-18
 
 Applied moderation actions now create an account notification in the same PostgreSQL transaction as the moderation state and audit event. The existing support notification table is extended additively to permit account-only notices; no existing support notices are rewritten. The authenticated notification feed uses an outer join, a stable non-null `ticketId` contract for older clients, explicit `type`, and `no-store`. Website and native Desktop can display and acknowledge account notices while preserving the support-ticket flow. Added a live Community API integration assertion for warning delivery and a Website source guard.

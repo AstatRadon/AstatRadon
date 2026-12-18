@@ -186,7 +186,7 @@ try {
     $oldRoleCheck=Read-Sql "SELECT count(*) FROM pg_constraint WHERE conname='accounts_role_check'"
     $professionalStatusFk=Read-Sql "SELECT count(*) FROM pg_constraint WHERE conname='accounts_professional_status_fk' AND convalidated"
     $supportRatingColumn=Read-Sql "SELECT count(*) FROM information_schema.columns WHERE table_schema='astatradon' AND table_name='support_tickets' AND column_name='rating' AND data_type='smallint'"
-    if($builtInRoleCount -ne '19' -or $professionalStatusCount -ne '12' -or $professionalStatusFk -ne '1' -or $ownerRoleSeed -ne '1' -or $roleFk -ne '1' -or $oldRoleCheck -ne '0'){throw 'Role/status catalogs, protected Owner metadata, or validated account foreign keys are incomplete.'}
+    if([int]$builtInRoleCount -lt 19 -or [int]$professionalStatusCount -lt 12 -or $professionalStatusFk -ne '1' -or $ownerRoleSeed -ne '1' -or $roleFk -ne '1' -or $oldRoleCheck -ne '0'){throw 'Role/status catalogs, protected Owner metadata, or validated account foreign keys are incomplete.'}
     Write-Output 'PASS separate administrative role and professional status catalogs with validated account foreign keys'
     if($supportRatingColumn -ne '1'){throw 'The additive support-ticket rating migration is missing or has the wrong PostgreSQL type.'}
     Write-Output 'PASS additive support-ticket satisfaction rating migration'

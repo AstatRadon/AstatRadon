@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## Migration and authorization CI reliability
+
+The API now skips ordinary database readiness reads when invoked solely to apply schema migrations, avoiding misleading degraded-startup errors on a fresh test database. PostgreSQL integration checks accept additive growth in the professional-status catalog while still requiring its core catalogs and protected Owner metadata.
+
 ## Moderation notifications
 
 Warnings, account restrictions, chat restrictions, removals and session revocations now appear in the affected user's account notification center in Website and Desktop. The sanction, audit event and notification are saved together.
