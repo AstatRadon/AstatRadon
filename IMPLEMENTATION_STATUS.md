@@ -1,3 +1,6 @@
+## Transaction-locked Roadmap administration · 2026-12-18
+
+Roadmap creation, editing and deletion now lock and recheck the configured Owner within the mutation transaction. Public roadmap changes and their audit records are committed atomically. Added ServerChecks guards for all three routes. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
 ## Transaction-locked public status incidents · 2026-12-18
 
 Public incident creation and resolution now lock and recheck the configured Owner account within the same transaction as the change. Audit records commit atomically with the incident mutation. Added ServerChecks guards for both routes. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.

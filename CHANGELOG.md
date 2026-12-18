@@ -1,3 +1,7 @@
+## 0.5.0 — Transaction-locked Roadmap administration
+
+- Roadmap create/edit/delete now recheck the configured Owner from the locked account row inside the mutation transaction.
+- Roadmap changes and audit records commit together; added ServerChecks regression guards for all three routes. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors.
 ## 0.5.0 — Transaction-locked public status incidents
 
 - Incident creation and resolution now recheck the configured Owner from the locked account row inside the mutation transaction.
