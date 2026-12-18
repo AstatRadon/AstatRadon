@@ -184,19 +184,23 @@ var usersCapabilities = noAdminCapabilities with { CanManageUsers = true };
 var rolesCapabilities = noAdminCapabilities with { CanManageRoles = true };
 var auditCapabilities = noAdminCapabilities with { CanViewAuditLogs = true };
 var statusesCapabilities = noAdminCapabilities with { CanManageProfessionalStatuses = true };
+var communitySettingsCapabilities = noAdminCapabilities with { CanManageCommunitySettings = true };
 var ownerCapabilities = noAdminCapabilities with { IsOwner = true };
 Check(AdminNavigationPolicy.CanAccess("Admin Overview", true, moderatorCapabilities) &&
       AdminNavigationPolicy.CanAccess("Moderation", true, moderatorCapabilities) &&
       AdminNavigationPolicy.CanAccess("Users", true, usersCapabilities) &&
       AdminNavigationPolicy.CanAccess("Roles & Permissions", true, rolesCapabilities) &&
       AdminNavigationPolicy.CanAccess("Professional Statuses", true, statusesCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Community Settings", true, communitySettingsCapabilities) &&
       AdminNavigationPolicy.CanAccess("Audit Logs", true, auditCapabilities) &&
       AdminNavigationPolicy.CanAccess("Platform Admin", true, ownerCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Users", false, usersCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Users", true, null) &&
       !AdminNavigationPolicy.CanAccess("Users", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Community Settings", true, moderatorCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Unknown", true, ownerCapabilities) &&
       AdminNavigationPolicy.IsAdministrativeItem("Audit Logs") &&
+      AdminNavigationPolicy.IsAdministrativeItem("Community Settings") &&
       !AdminNavigationPolicy.IsAdministrativeItem("Arsenal"),
     "Desktop admin navigation maps each page to its exact server capability and fails closed for guests, missing grants, and unknown routes");
 
@@ -1322,7 +1326,7 @@ Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", String
 Check(mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Security\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.System\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\"])", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Moderation\", \"Audit Logs\", \"Platform Admin\"])", StringComparison.Ordinal),
+      mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Community Settings\", \"Moderation\", \"Audit Logs\", \"Platform Admin\"])", StringComparison.Ordinal),
     "Desktop navigation groups profile/support under account and updates/GitHub under system while preserving community and gated administration");
 Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Text = \"Мой профиль\"", StringComparison.Ordinal) &&
@@ -1472,7 +1476,12 @@ var profileResponseSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Models", "ProfileResponse.cs"));
 Check(serverSource.Contains("new AccountCapabilities(", StringComparison.Ordinal) &&
       serverSource.Contains("CanManageAcademy: await RolePermissions.HasAsync", StringComparison.Ordinal) &&
+      serverSource.Contains("CanManageCommunitySettings: await RolePermissions.HasAsync", StringComparison.Ordinal) &&
       profileResponseSource.Contains("bool CanManageAcademy = false", StringComparison.Ordinal) &&
+      profileResponseSource.Contains("bool CanManageCommunitySettings = false", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetAdminChannelPoliciesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("UpdateChannelPolicyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CanManageCommunitySettings != true", StringComparison.Ordinal) &&
       shellSource.Contains("capabilities?.CanModerateCommunity == true", StringComparison.Ordinal) &&
       shellSource.Contains("capabilities?.CanManageRoles == true", StringComparison.Ordinal) &&
       shellSource.Contains("capabilities?.CanManageUsers == true", StringComparison.Ordinal) &&

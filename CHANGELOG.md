@@ -42,3 +42,11 @@ Version 0.5.0 advances shared account administration, moderation, professional s
 - Narrowed the role-audit integration read to its unique fixture reason before verifying the actor, target, action, and reason.
 - Updated the audit filter to select role-change events for the target account, matching the endpoint's action and free-text filters.
 - Verified role-change audit persistence directly against the isolated database to avoid coupling the mutation test to audit-list pagination.
+
+## Native Desktop Community Settings
+
+Added a dedicated authenticated Desktop page for channel publication policies. It loads current channels, assignable roles, and professional statuses from the server, supports channel publication mode and closed-channel settings, and saves through the existing authorization-checked API. The page is shown only when the server reports `ManageCommunitySettings`. Added regression guards for navigation and API wiring.
+
+Verification: Full solution Release build passed with zero warnings/errors; Desktop Smoke passed. PostgreSQL CI/live authorization verification for this Desktop parity change is pending. No production deployment.
+
+Portable x64 candidate: `artifacts/AstatRadon-0.5.0-admin-community-20261218-win-x64.zip` (149,624,226 bytes), SHA-256 `734ED4F1E7EC0268A1B27AB242DC3DD3A359D2BD443C6DDC1A328B9D6797B798`. Built from the Community Settings Desktop changes; no production deployment.

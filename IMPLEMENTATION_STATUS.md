@@ -647,3 +647,9 @@ The native Releases page can select a downloaded artifact and compare its size a
 ## PostgreSQL integration follow-up · 2026-12-18
 
 The latest CI run reached the Owner-only Roadmap probe, where its invalid test category caused an early 400 instead of the expected authorization response. The run also exposed missing cleanup for fixture rows in `role_audit`. Both test-fixture issues are corrected and verified: GitHub Actions run 50391110736 passed both the PostgreSQL community authorization integration and Windows release/regression jobs. The Windows job passed Release build, ServerChecks, Desktop Smoke, legal release gate, and Website/Control Center regressions. No production deployment.
+
+## Native Desktop Community Settings · 2026-12-18
+
+Added a capability-gated native Desktop page for channel publication policies. It loads role/status catalogs from the server and saves through existing backend authorization. Verification: full solution Release build passed (0 warnings/errors); Desktop Smoke passed. PostgreSQL/live CI verification for this change and refreshed x64 portable artifact remain pending. Production was not deployed.
+
+Portable x64 candidate built: `artifacts/AstatRadon-0.5.0-admin-community-20261218-win-x64.zip`, 149,624,226 bytes, SHA-256 `734ED4F1E7EC0268A1B27AB242DC3DD3A359D2BD443C6DDC1A328B9D6797B798`.

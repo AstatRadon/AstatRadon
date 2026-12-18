@@ -5,7 +5,7 @@ public static class AdminNavigationPolicy
 {
     public static bool IsAdministrativeItem(string item) => item is
         "Admin Overview" or "Users" or "Roles & Permissions" or "Professional Statuses" or
-        "Moderation" or "Audit Logs" or "Platform Admin";
+        "Moderation" or "Audit Logs" or "Platform Admin" or "Community Settings";
 
     public static bool CanAccess(string item, bool hasProfileAccount, AccountCapabilities? capabilities)
     {
@@ -19,6 +19,7 @@ public static class AdminNavigationPolicy
             "Professional Statuses" => capabilities.CanManageProfessionalStatuses,
             "Audit Logs" => capabilities.CanViewAuditLogs,
             "Platform Admin" => capabilities.IsOwner,
+            "Community Settings" => capabilities.CanManageCommunitySettings,
             _ => false
         };
     }

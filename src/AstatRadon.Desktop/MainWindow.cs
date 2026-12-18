@@ -124,7 +124,7 @@ public sealed class MainWindow : Window
         ("NavigationGroup.Development", ["Academy", "Achievements", "Leaderboard"]),
         ("NavigationGroup.Account", ["Identity", "Security", "Plans", "Support"]),
         ("NavigationGroup.System", ["Releases", "GitHub", "Roadmap", "System Status", "Settings"]),
-        ("NavigationGroup.Admin", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Moderation", "Audit Logs", "Platform Admin"])
+        ("NavigationGroup.Admin", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Community Settings", "Moderation", "Audit Logs", "Platform Admin"])
     ];
     private static readonly (string Key, string Label)[] OverviewWidgets =
     [
@@ -296,7 +296,7 @@ public sealed class MainWindow : Window
                 b.Click += (_, _) => _ = Run(() =>
                 {
                     App.RecordDiagnosticStage("navigation:click");
-                    page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "Professional Statuses" => "Профессиональные статусы", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item };
+                    page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "Professional Statuses" => "Профессиональные статусы", "Community Settings" => "Настройки сообщества", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item };
                     RenderPage();
                     return Task.CompletedTask;
                 });
@@ -547,6 +547,7 @@ public sealed class MainWindow : Window
             case "Пользователи": if (RequireAccount()) _ = Run(BuildAdminUsersAsync); break;
             case "Роли и разрешения": if (RequireAccount()) _ = Run(BuildAdminRolesAsync); break;
             case "Профессиональные статусы": if (RequireAccount()) _ = Run(BuildProfessionalStatusesAsync); break;
+            case "Настройки сообщества": if (RequireAccount()) _ = Run(BuildCommunitySettingsAsync); break;
             case "Журнал аудита": if (RequireAccount()) _ = Run(BuildAdminAuditAsync); break;
             case "Управление платформой": if (RequireAccount()) _ = Run(BuildSettingsAsync); break;
             case "Investigations": _ = Run(BuildInvestigationsAsync); break;
@@ -2037,6 +2038,7 @@ public sealed class MainWindow : Window
                     "Users" => "Пользователи",
                     "Roles & Permissions" => "Роли и разрешения",
                     "Professional Statuses" => "Профессиональные статусы",
+                    "Community Settings" => "Настройки сообщества",
                     "Audit Logs" => "Журнал аудита",
                     "Platform Admin" => "Управление платформой",
                     _ => item
@@ -5297,6 +5299,104 @@ try {
         body.Children.Add(toolbar); body.Children.Add(results);
     }
 
+    private async Task BuildCommunitySettingsAsync()
+    {
+        if (vm.ServerCapabilities?.CanManageCommunitySettings != true)
+        {
+            Card("Доступ ограничен", "Сервер не предоставил разрешение на управление настройками сообщества.");
+            return;
+        }
+
+        Card("Настройки сообщества", "Политики публикации каналов загружаются с сервера. Owner сохраняет доступ при любой политике.");
+        try
+        {
+            var channels = await api.GetAdminChannelPoliciesAsync();
+            var roles = await api.GetCommunityRoleCatalogAsync();
+            var statuses = await api.GetProfessionalStatusCatalogAsync();
+            var choices = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var role in roles.Where(role => role.Assignable && !string.Equals(role.Key, "Owner", StringComparison.Ordinal)))
+                choices[role.Key] = $"Роль · {role.Title} ({role.Key})";
+            foreach (var item in statuses)
+                choices[item.Key] = choices.TryGetValue(item.Key, out var existing)
+                    ? $"Роль или статус · {item.Title} ({item.Key})"
+                    : $"Профессиональный статус · {item.Title} ({item.Key})";
+
+            if (channels.Count == 0)
+            {
+                Card("Каналов пока нет", "Сервер не вернул ни одного канала сообщества.");
+                return;
+            }
+
+            foreach (var channel in channels)
+            {
+                var mode = new ComboBox
+                {
+                    RequestedTheme = ElementTheme.Dark,
+                    Background = Brush(UiTokens.Canvas),
+                    Foreground = Brush(UiTokens.Text),
+                    BorderBrush = Brush(UiTokens.CardBorder),
+                    MinWidth = 210,
+                    PlaceholderText = "Режим публикации"
+                };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(mode, $"Режим публикации канала {channel.Title}");
+                foreach (var option in new[] { ("Everyone", "Все участники"), ("Admin", "Только администрация"), ("Moderator", "Модераторы и выше"), ("Selected", "Выбранные роли и статусы") })
+                    mode.Items.Add(new ComboBoxItem { Content = option.Item2, Tag = option.Item1 });
+                mode.SelectedIndex = channel.PostMode switch { "Admin" => 1, "Moderator" => 2, "Selected" => 3, _ => 0 };
+
+                var closed = new CheckBox
+                {
+                    Content = "Закрытый канал",
+                    IsChecked = channel.IsClosed,
+                    Foreground = Brush(UiTokens.Text)
+                };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(closed, $"Закрытый канал {channel.Title}");
+
+                var roleList = new StackPanel { Spacing = 3 };
+                var selected = new HashSet<string>(channel.AllowedRoles ?? [], StringComparer.Ordinal);
+                foreach (var choice in choices)
+                {
+                    var check = new CheckBox { Content = choice.Value, IsChecked = selected.Contains(choice.Key), Foreground = Brush(UiTokens.Text) };
+                    check.Tag = choice.Key;
+                    roleList.Children.Add(check);
+                }
+                var roleScroll = new ScrollViewer
+                {
+                    Content = roleList,
+                    MaxHeight = 190,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    Visibility = channel.PostMode == "Selected" ? Visibility.Visible : Visibility.Collapsed,
+                    Margin = new Thickness(0, 4, 0, 4)
+                };
+                mode.SelectionChanged += (_, _) => roleScroll.Visibility =
+                    (mode.SelectedItem as ComboBoxItem)?.Tag?.ToString() == "Selected" ? Visibility.Visible : Visibility.Collapsed;
+
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(mode);
+                row.Children.Add(closed);
+                var save = Button("Сохранить политику", async () =>
+                {
+                    var postMode = (mode.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Everyone";
+                    var allowed = roleList.Children.OfType<CheckBox>()
+                        .Where(check => check.IsChecked == true && check.Tag is string)
+                        .Select(check => (string)check.Tag)
+                        .ToArray();
+                    try
+                    {
+                        await api.UpdateChannelPolicyAsync(channel.Slug, postMode, allowed, closed.IsChecked == true);
+                        status.Text = $"Политика канала «{channel.Title}» сохранена и записана в аудит.";
+                    }
+                    catch (Exception ex) { status.Text = "Не удалось сохранить политику: " + Explain(ex); }
+                });
+                row.Children.Add(save);
+                Card(channel.Title + (channel.IsClosed ? " · закрытый" : ""), "Режим публикации и доступ к каналу определяет сервер.");
+                body.Children.Add(row);
+                body.Children.Add(roleScroll);
+            }
+        }
+        catch (Exception ex) { Card("Настройки сообщества недоступны", Explain(ex)); }
+    }
+
     private async Task BuildAdminAuditAsync()
     {
         if (!vm.CanViewAuditLogs) { Card("Доступ ограничен", "Сервер не предоставил разрешение на просмотр журнала аудита."); return; }
@@ -6011,7 +6111,7 @@ try {
         "Nexus" => "◉", "Forum" => "▤", "Dispatch" => "▣", "Identity" => "◌", "Security" => "⛨",
         "Academy" => "⌂", "Achievements" => "⬡", "Leaderboard" => "♜", "Releases" => "↓", "Plans" => "◈",
         "Support" => "✉", "GitHub" => "⌘", "Roadmap" => "↗", "System Status" => "●",
-        "Settings" => "⚙", "Moderation" => "⚑", "Admin Overview" => "▦", "Users" => "◉", "Roles & Permissions" => "♙", "Professional Statuses" => "◇", "Audit Logs" => "≡", "Platform Admin" => "⚙", _ => "•"
+        "Settings" => "⚙", "Moderation" => "⚑", "Admin Overview" => "▦", "Users" => "◉", "Roles & Permissions" => "♙", "Professional Statuses" => "◇", "Community Settings" => "⌘", "Audit Logs" => "≡", "Platform Admin" => "⚙", _ => "•"
     };
     private sealed record GlobalSearchHit(string Source, string Title, string Summary, Func<Task> Open);
 
@@ -6047,6 +6147,8 @@ try {
         "Роли и разрешения" => DesktopText.Get("Navigation.Roles & Permissions"),
         "Professional Statuses" => DesktopText.Get("Navigation.Professional Statuses"),
         "Профессиональные статусы" => DesktopText.Get("Navigation.Professional Statuses"),
+        "Community Settings" => DesktopText.Get("Navigation.Community Settings"),
+        "Настройки сообщества" => DesktopText.Get("Navigation.Community Settings"),
         "Audit Logs" => DesktopText.Get("Navigation.Audit Logs"),
         "Журнал аудита" => DesktopText.Get("Navigation.Audit Logs"),
         "Platform Admin" => DesktopText.Get("Navigation.Platform Admin"),
