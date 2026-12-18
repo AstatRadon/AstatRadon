@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Searchable admin user directory
+
+- The admin user list now supports account-state and role filters, server-side sorting, bounded 50-row pagination and total/page metadata. Requests use the existing permission-checked API; private responses remain `no-store`.
+- Website and API-served Control Center assets are synchronized with refreshed cache keys and validated gzip/Brotli variants. Added regression checks for the controls and pagination metadata.
+
 
 ## 0.5.0 — Permission-scoped Command Center
 

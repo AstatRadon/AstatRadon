@@ -343,10 +343,7 @@ $('#refresh-overview').addEventListener('click', async () => {
 });
 
 $('#search-form').addEventListener('submit', async (event) => {
-  event.preventDefault(); const query = $('#search-query').value.trim();
-  const container = $('#user-results'); container.replaceChildren(element('div', 'empty', 'Идёт поиск…'));
-  try { renderUsers(await api(`/account/admin/users?query=${encodeURIComponent(query)}`)); }
-  catch (error) { container.replaceChildren(element('div', 'empty', error.message)); }
+  event.preventDefault(); userPage = 1; await refreshUsers();
 });
 
 function element(tag, className, text) {
@@ -425,7 +422,18 @@ function renderUsers(users) {
   container.append(table);
 }
 
-async function refreshUsers(){const query=$('#search-query').value.trim();renderUsers(await api(`/account/admin/users?query=${encodeURIComponent(query)}`));}
+let userPage = 1;
+async function refreshUsers(){
+  const query=$('#search-query').value.trim(),sort=$('#user-sort').value.split(':'),params=new URLSearchParams({query,page:String(userPage),pageSize:'50',state:$('#user-state').value,role:$('#user-role').value.trim(),sort:sort[0],direction:sort[1]});
+  const container=$('#user-results'),pagination=$('#user-pagination');container.replaceChildren(element('div','empty','Идёт поиск…'));pagination.replaceChildren();
+  try{
+    const response=await apiResponse(`/account/admin/users?${params}`),users=await response.json();
+    const total=Number(response.headers.get('X-Total-Count')||0),page=Number(response.headers.get('X-Current-Page')||userPage),size=Number(response.headers.get('X-Page-Size')||50),pages=Math.max(1,Math.ceil(total/size));
+    userPage=page;renderUsers(users);pagination.append(element('span','muted',`${total} пользователей · страница ${page} из ${pages}`));
+    const prev=element('button','button secondary','Назад'),next=element('button','button secondary','Дальше');prev.type=next.type='button';prev.disabled=page<=1;next.disabled=page>=pages;
+    prev.onclick=()=>{userPage=Math.max(1,page-1);refreshUsers().catch(e=>notify(e.message,true))};next.onclick=()=>{userPage=Math.min(pages,page+1);refreshUsers().catch(e=>notify(e.message,true))};pagination.append(prev,next);
+  }catch(error){container.replaceChildren(element('div','empty',error.message));}
+}
 
 async function loadAudit() {
   const container = $('#audit-results'); container.replaceChildren(element('div', 'empty', 'Загрузка журнала…'));

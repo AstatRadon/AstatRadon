@@ -1,3 +1,7 @@
+## Admin user directory · 2026-12-18
+
+The Control Center user directory now supports filters for account state and role, parameterized server-side sorting, 50-row pagination and server-provided result totals. The API continues to enforce ManageUsers and returns private results with `no-store`. Website regression tests, ServerChecks, Desktop Smoke and the x64 Release build passed. Publishing remains blocked by the Terms/Privacy draft gate and still requires release authorization.
+
 ## Command Center dashboard · 2026-12-18
 
 - Added live open complaint, support, moderation-case and recent-warning counts to the server dashboard. Counts are withheld unless the actor has the matching capability; recent admin events are returned only to audit readers. Private overview responses use `no-store`.

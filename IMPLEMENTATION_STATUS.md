@@ -1,3 +1,7 @@
+## Admin user directory · 2026-12-18
+
+Server-side account search now supports state and role filters, parameterized sorting, and bounded 50-row pagination with total-count headers. Website and API-served admin assets are synchronized, cache-busted, and compressed variants verified. Website regression tests, ServerChecks, Desktop Smoke, and the x64 Release build passed; build had zero warnings/errors. Production site/API remain unchanged pending the legal release gate.
+
 ## Command Center dashboard · 2026-12-18
 
 - Added live open complaint, support, moderation-case and recent-warning counts to the server dashboard. Counts are withheld unless the actor has the matching capability; recent admin events are returned only to audit readers. Private overview responses use `no-store`.

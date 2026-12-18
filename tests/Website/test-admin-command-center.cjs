@@ -11,7 +11,13 @@ const api = fs.readFileSync(path.join(server, 'control.js'), 'utf8');
 const backend = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/Program.cs'), 'utf8');
 
 assert.equal(api, script, 'Website and API Control Center source must be identical');
-assert.match(html, /control\.js\?v=20261218-command-center-r1/, 'dashboard client must use a fresh cache key');
+assert.match(html, /control\.js\?v=20261218-user-directory-r1/, 'dashboard client must use a fresh cache key');
+for (const id of ['user-state', 'user-role', 'user-sort', 'user-pagination']) {
+  assert.match(html, new RegExp(`id="${id}"`), `user directory must expose ${id}`);
+}
+assert.match(script, /X-Total-Count/, 'user directory must display server-backed pagination totals');
+assert.match(script, /state:.*role:.*sort:.*direction:/, 'user directory filters must be sent to the server');
+assert.match(backend, /X-Current-Page/, 'user endpoint must return pagination metadata');
 for (const key of ['openReports', 'openSupportTickets', 'activeModerationCases', 'recentWarningsLast30Days']) {
   assert.match(html, new RegExp(`data-overview-stat="${key}"`), `overview must expose ${key} from the server`);
   assert.ok(script.includes(`'${key}'`), `overview must display ${key}`);

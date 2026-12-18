@@ -55,8 +55,9 @@
         </section>
         <section id="view-users" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">ACCOUNT DIRECTORY</p><h1>Users</h1><p>Поиск по ASTAT ID, UUID, username или email.</p></div></div>
-          <form id="search-form" class="search"><span>⌕</span><input id="search-query" placeholder="Например, _RoMaNtIk_ или ASTAT ID" maxlength="128" required><button class="button primary">Найти</button></form>
+          <form id="search-form" class="search"><span>⌕</span><input id="search-query" placeholder="Например, _RoMaNtIk_ или ASTAT ID" maxlength="128" required><select id="user-state" aria-label="Состояние аккаунта"><option value="all">Все состояния</option><option value="active">Активные</option><option value="blocked">Заблокированные</option><option value="suspended">Приостановленные</option><option value="muted">Ограничен чат</option><option value="review">На проверке</option><option value="unconfirmed">Почта не подтверждена</option></select><input id="user-role" placeholder="Фильтр по роли" maxlength="64" aria-label="Фильтр по роли"><select id="user-sort" aria-label="Сортировка"><option value="created:desc">Сначала новые</option><option value="created:asc">Сначала старые</option><option value="name:asc">Имя А–Я</option><option value="name:desc">Имя Я–А</option><option value="email:asc">Почта А–Я</option><option value="role:asc">Роль А–Я</option></select><button class="button primary">Найти</button></form>
           <div id="user-results" class="panel table-panel"><div class="empty">Выполните поиск, чтобы загрузить данные пользователей.</div></div>
+          <div id="user-pagination" class="page-head" aria-live="polite"></div>
         </section>
         <section id="view-roles" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">ACCESS CONTROL / AUDITED</p><h1>Roles &amp; Permissions</h1><p>Каталог ролей и права проверяет backend. Owner protected.</p></div><button id="refresh-roles" class="button secondary">↻ Обновить</button></div>
@@ -135,6 +136,6 @@
       </div>
     </section>
   </div>
-  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="action-dialogs.js?v=20261215-action-dialogs-r1" defer></script><script src="control.js?v=20261218-command-center-r1" defer></script>
+  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="action-dialogs.js?v=20261215-action-dialogs-r1" defer></script><script src="control.js?v=20261218-user-directory-r1" defer></script>
 </body>
 </html>

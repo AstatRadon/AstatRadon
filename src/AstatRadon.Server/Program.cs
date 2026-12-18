@@ -2509,27 +2509,61 @@ app.MapGet("/account/admin/overview", async (HttpContext ctx, CancellationToken 
         serverTime = DateTimeOffset.UtcNow
     });
 });
-app.MapGet("/account/admin/users", async (HttpContext ctx, string? query, CancellationToken ct) => {
+app.MapGet("/account/admin/users", async (HttpContext ctx, string? query, int? page, int? pageSize, string? state, string? sort, string? direction, string? role, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
     if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageUsers, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var term = query?.Trim();
     if (string.IsNullOrEmpty(term) || term.Length > 128) return Results.BadRequest();
-    await using var command = db.CreateCommand("""
-        SELECT a.id, a.public_id, a.name, a.email, a.confirmed, a.role, a.created_at,
-               COALESCE(m.blocked,false), m.block_reason, m.suspended_until, m.muted_until,
-               COALESCE(m.review_required,false), m.review_reason,
-               (SELECT count(*)::int FROM astatradon.admin_audit au WHERE au.target=a.id AND au.action='warn')
+    var roleFilter = role?.Trim() ?? "";
+    if (roleFilter.Length > 64) return Results.BadRequest();
+    var status = string.IsNullOrWhiteSpace(state) ? "all" : state.Trim().ToLowerInvariant();
+    if (status is not ("all" or "active" or "blocked" or "suspended" or "muted" or "review" or "unconfirmed")) return Results.BadRequest();
+    var sortKey = string.IsNullOrWhiteSpace(sort) ? "created" : sort.Trim().ToLowerInvariant();
+    if (sortKey is not ("name" or "email" or "role" or "created")) return Results.BadRequest();
+    var sortDirection = string.IsNullOrWhiteSpace(direction) ? "desc" : direction.Trim().ToLowerInvariant();
+    if (sortDirection is not ("asc" or "desc")) return Results.BadRequest();
+    var currentPage = Math.Clamp(page ?? 1, 1, 10000);
+    var size = Math.Clamp(pageSize ?? 50, 10, 50);
+    var offset = checked((currentPage - 1) * size);
+    const string fromAndWhere = """
         FROM astatradon.accounts a
         LEFT JOIN astatradon.moderation_state m ON m.account=a.id
         WHERE a.deleted_at IS NULL AND (position(lower($1) in lower(a.name)) > 0
            OR position(lower($1) in lower(a.email)) > 0
            OR a.public_id::text = $1 OR a.id::text = $1)
-        ORDER BY a.created_at DESC
-        LIMIT 50
+          AND ($2='all'
+           OR ($2='active' AND a.confirmed=true AND COALESCE(m.blocked,false)=false AND COALESCE(m.review_required,false)=false AND (m.suspended_until IS NULL OR m.suspended_until<=now()) AND (m.muted_until IS NULL OR m.muted_until<=now()))
+           OR ($2='blocked' AND COALESCE(m.blocked,false))
+           OR ($2='suspended' AND m.suspended_until>now())
+           OR ($2='muted' AND m.muted_until>now())
+           OR ($2='review' AND COALESCE(m.review_required,false))
+           OR ($2='unconfirmed' AND a.confirmed=false))
+          AND ($3='' OR a.role=$3)
+        """;
+    await using var countCommand = db.CreateCommand("SELECT count(*)::bigint " + fromAndWhere);
+    Add(countCommand, term, status, roleFilter);
+    var total = Convert.ToInt64(await countCommand.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
+    await using var command = db.CreateCommand("""
+        SELECT a.id, a.public_id, a.name, a.email, a.confirmed, a.role, a.created_at,
+               COALESCE(m.blocked,false), m.block_reason, m.suspended_until, m.muted_until,
+               COALESCE(m.review_required,false), m.review_reason,
+               (SELECT count(*)::int FROM astatradon.admin_audit au WHERE au.target=a.id AND au.action='warn')
+        """ + fromAndWhere + """
+        ORDER BY
+          CASE WHEN $4='name' AND $5='asc' THEN a.name END ASC,
+          CASE WHEN $4='name' AND $5='desc' THEN a.name END DESC,
+          CASE WHEN $4='email' AND $5='asc' THEN a.email END ASC,
+          CASE WHEN $4='email' AND $5='desc' THEN a.email END DESC,
+          CASE WHEN $4='role' AND $5='asc' THEN a.role END ASC,
+          CASE WHEN $4='role' AND $5='desc' THEN a.role END DESC,
+          CASE WHEN $4='created' AND $5='asc' THEN a.created_at END ASC,
+          CASE WHEN $4='created' AND $5='desc' THEN a.created_at END DESC,
+          a.id
+        LIMIT $6 OFFSET $7
         """);
-    Add(command, term);
+    Add(command, term, status, roleFilter, sortKey, sortDirection, size, offset);
     await using var reader = await command.ExecuteReaderAsync(ct);
     var users = new List<object>();
     while (await reader.ReadAsync(ct)) users.Add(new AdminUserInfo(
@@ -2540,6 +2574,10 @@ app.MapGet("/account/admin/users", async (HttpContext ctx, string? query, Cancel
         MutedUntil: reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
         ReviewRequired: reader.GetBoolean(11), ReviewReason: reader.IsDBNull(12) ? null : reader.GetString(12),
         WarningCount: reader.GetInt32(13), AstatId: reader.GetInt64(1), AccountId: reader.GetGuid(0)));
+    ctx.Response.Headers.CacheControl = "no-store";
+    ctx.Response.Headers["X-Total-Count"] = total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    ctx.Response.Headers["X-Current-Page"] = currentPage.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    ctx.Response.Headers["X-Page-Size"] = size.ToString(System.Globalization.CultureInfo.InvariantCulture);
     return Results.Ok(users);
 });
 app.MapGet("/account/admin/audit", async (HttpContext ctx, CancellationToken ct) => {

@@ -478,6 +478,19 @@ internal static class ServerChecks
             !overviewHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
             throw new InvalidOperationException("Command Center metrics must use live data, respect per-queue permissions, and prevent private response caching.");
         Console.WriteLine("PASS Command Center reports, support, moderation, audit and private-cache controls use live server data and capabilities");
+        var usersSearchStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/users\"", StringComparison.Ordinal);
+        var usersSearchNextRoute = usersSearchStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", usersSearchStart + 1, StringComparison.Ordinal);
+        var usersSearchHandler = usersSearchStart < 0 ? string.Empty : roleAssignmentStart[usersSearchStart..(usersSearchNextRoute < 0 ? roleAssignmentStart.Length : usersSearchNextRoute)];
+        if (!usersSearchHandler.Contains("PlatformPermission.ManageUsers", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("status is not (\"all\" or \"active\" or \"blocked\" or \"suspended\" or \"muted\" or \"review\" or \"unconfirmed\")", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("sortKey is not (\"name\" or \"email\" or \"role\" or \"created\")", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("roleFilter.Length > 64", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("a.confirmed=true", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("LIMIT $6 OFFSET $7", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("X-Total-Count", StringComparison.Ordinal) ||
+            !usersSearchHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Admin user search must enforce ManageUsers, validate filters/sort fields, paginate with bound parameters, expose totals, and prevent private caching.");
+        Console.WriteLine("PASS admin user search enforces access, safe filters/sorting, bounded pagination, totals, and no-store");
         var safeReleaseUrls = new[]
         {
             "https://downloads.example.test/AstatRadon.zip",
