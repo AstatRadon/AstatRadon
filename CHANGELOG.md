@@ -1,3 +1,8 @@
+## 0.5.0 — Transaction-locked community moderation
+
+- Forum and community report resolution now lock the current actor and authorize from role data read inside the mutation/audit transaction.
+- Forum topic moderation locks the author and topic, blocks self/Owner actions, and enforces moderator/admin hierarchy from the locked role snapshot.
+- Added regression guards for all three routes. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; no live PostgreSQL concurrency test was performed.
 # AstatRadon 0.5.0 — Platform Overhaul
 
 ## 0.5.0 — Transaction-locked professional-status permissions

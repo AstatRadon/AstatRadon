@@ -246,13 +246,28 @@ internal static class CommunityEndpoints
         });
         app.MapPut("/account/admin/forum/reports/{id:long}",async(HttpContext ctx,long id,ForumResolveRequest request,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(403);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
-            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);await using var cmd=connection.CreateCommand();cmd.CommandText="UPDATE astatradon.forum_reports SET resolved_by=$2,resolved_at=now() WHERE id=$1 AND resolved_at IS NULL";cmd.Transaction=tx;cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();await using var audit=connection.CreateCommand();audit.CommandText="INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,'forum.report_resolved',$2)";audit.Transaction=tx;audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"report:{id} · {request.Reason!.Trim()}");await audit.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);return Results.NoContent();
+            if(db is null)return Results.StatusCode(503);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            var actor=await LockedActor(connection,tx,ctx,ct);if(actor is null)return Results.Unauthorized();
+            var authority=await RolePermissions.ReadAssignmentSnapshotAsync(connection,tx,actor.Value.Role,actor.Value.Role,actor.Value.Role,ownerAccountId==actor.Value.Id,ct);
+            if(!authority.ActorPermissions.Contains(nameof(PlatformPermission.ModerateCommunity)))return Results.StatusCode(403);
+            await using var cmd=connection.CreateCommand();cmd.Transaction=tx;cmd.CommandText="UPDATE astatradon.forum_reports SET resolved_by=$2,resolved_at=now() WHERE id=$1 AND resolved_at IS NULL";cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(actor.Value.Id);if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();
+            await using var audit=connection.CreateCommand();audit.Transaction=tx;audit.CommandText="INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,'forum.report_resolved',$2)";audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"report:{id} · {request.Reason!.Trim()}");await audit.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);return Results.NoContent();
         });
         app.MapPut("/account/admin/forum/topics/{id:long}",async(HttpContext ctx,long id,ForumModerationRequest request,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(403);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
-            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);await using var cmd=connection.CreateCommand();cmd.CommandText="UPDATE astatradon.forum_topics SET pinned=$2,locked=$3,deleted_at=CASE WHEN $4 THEN now() ELSE deleted_at END,updated_at=now() WHERE id=$1 AND deleted_at IS NULL";cmd.Transaction=tx;cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(request.Pinned);cmd.Parameters.AddWithValue(request.Locked);cmd.Parameters.AddWithValue(request.Deleted);if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();await using var audit=connection.CreateCommand();audit.CommandText="INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,NULL,'forum.moderate',$2)";audit.Transaction=tx;audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue($"topic:{id} · {request.Reason!.Trim()}");await audit.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);return Results.NoContent();
+            if(db is null)return Results.StatusCode(503);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            var actor=await LockedActor(connection,tx,ctx,ct);if(actor is null)return Results.Unauthorized();
+            Guid targetId;string targetRole;
+            await using(var target=new NpgsqlCommand("SELECT t.author,a.role FROM astatradon.forum_topics t JOIN astatradon.accounts a ON a.id=t.author WHERE t.id=$1 AND t.deleted_at IS NULL AND a.deleted_at IS NULL FOR UPDATE OF t,a",connection,tx))
+            {target.Parameters.AddWithValue(id);await using var reader=await target.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.NotFound();targetId=reader.GetGuid(0);targetRole=reader.GetString(1);}
+            var authority=await RolePermissions.ReadModerationSnapshotAsync(connection,tx,actor.Value.Role,targetRole,ownerAccountId==actor.Value.Id,ct);
+            var moderator=authority.ActorPermissions.Contains(nameof(PlatformPermission.ModerateCommunity))&&targetRole!="Owner"&&authority.TargetPriority>0&&authority.MemberPriority>0&&authority.TargetPriority<=authority.MemberPriority;
+            var administrator=authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAccounts))&&targetRole!="Owner"&&authority.TargetPriority>0&&authority.ActorPriority>authority.TargetPriority;
+            if(actor.Value.Id==targetId||!(moderator||administrator))return Results.StatusCode(403);
+            await using var cmd=connection.CreateCommand();cmd.Transaction=tx;cmd.CommandText="UPDATE astatradon.forum_topics SET pinned=$2,locked=$3,deleted_at=CASE WHEN $4 THEN now() ELSE deleted_at END,updated_at=now() WHERE id=$1 AND deleted_at IS NULL";cmd.Parameters.AddWithValue(id);cmd.Parameters.AddWithValue(request.Pinned);cmd.Parameters.AddWithValue(request.Locked);cmd.Parameters.AddWithValue(request.Deleted);if(await cmd.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();
+            await using var audit=connection.CreateCommand();audit.Transaction=tx;audit.CommandText="INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,$2,'forum.moderate',$3)";audit.Parameters.AddWithValue(actor.Value.Id);audit.Parameters.AddWithValue(targetId);audit.Parameters.AddWithValue($"topic:{id} · {request.Reason!.Trim()}");await audit.ExecuteNonQueryAsync(ct);await tx.CommitAsync(ct);return Results.NoContent();
         });
         app.MapGet("/releases",async(CancellationToken ct)=>
         {
@@ -899,9 +914,11 @@ internal static class CommunityEndpoints
             await using var cmd=db.CreateCommand("SELECT r.id,r.message,r.reason,r.created_at,a.name,a.public_id,m.channel,m.body FROM astatradon.chat_reports r JOIN astatradon.accounts a ON a.id=r.reporter JOIN astatradon.chat_messages m ON m.id=r.message WHERE r.resolved_at IS NULL ORDER BY r.created_at DESC LIMIT 100");await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetInt64(0),messageId=rd.GetInt64(1),reason=rd.GetString(2),createdAt=rd.GetDateTime(3),reporter=rd.GetString(4),reporterAstatId=rd.GetInt64(5),channel=rd.GetString(6),body=rd.GetString(7)});return Results.Ok(rows);});
         app.MapPut("/account/admin/community/reports/{id:long}",async(HttpContext ctx,long id,ChatReportResolveRequest request,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ModerateCommunity,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
-            if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
+            if(db is null)return Results.StatusCode(503);if(request.Reason?.Trim().Length is <3 or >500)return Results.BadRequest();
             await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            var actor=await LockedActor(connection,tx,ctx,ct);if(actor is null)return Results.Unauthorized();
+            var authority=await RolePermissions.ReadAssignmentSnapshotAsync(connection,tx,actor.Value.Role,actor.Value.Role,actor.Value.Role,ownerAccountId==actor.Value.Id,ct);
+            if(!authority.ActorPermissions.Contains(nameof(PlatformPermission.ModerateCommunity)))return Results.StatusCode(StatusCodes.Status403Forbidden);
             await using(var resolve=connection.CreateCommand())
             {resolve.Transaction=tx;resolve.CommandText="UPDATE astatradon.chat_reports SET resolved_by=$2,resolved_at=now(),resolution=$3 WHERE id=$1 AND resolved_at IS NULL";resolve.Parameters.AddWithValue(id);resolve.Parameters.AddWithValue(actor.Value.Id);resolve.Parameters.AddWithValue(request.Reason!.Trim());if(await resolve.ExecuteNonQueryAsync(ct)==0)return Results.NotFound();}
             await using(var audit=connection.CreateCommand())
@@ -1394,6 +1411,12 @@ internal static class CommunityEndpoints
     {
         var header=ctx.Request.Headers.Authorization.ToString();if(!header.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||header.Length!=50)return null;
         await using var cmd=db.CreateCommand("SELECT a.id,a.name,a.role FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))");cmd.Parameters.AddWithValue(Digest(header[7..]));await using var rd=await cmd.ExecuteReaderAsync(ct);return await rd.ReadAsync(ct)?(rd.GetGuid(0),rd.GetString(1),rd.GetString(2)):null;
+    }
+    private static async Task<(Guid Id,string Name,string Role)?> LockedActor(NpgsqlConnection connection,NpgsqlTransaction transaction,HttpContext ctx,CancellationToken ct)
+    {
+        var header=ctx.Request.Headers.Authorization.ToString();if(!header.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||header.Length!=50)return null;
+        await using var cmd=new NpgsqlCommand("SELECT a.id,a.name,a.role FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now())) FOR UPDATE OF a",connection,transaction);
+        cmd.Parameters.AddWithValue(Digest(header[7..]));await using var reader=await cmd.ExecuteReaderAsync(ct);return await reader.ReadAsync(ct)?(reader.GetGuid(0),reader.GetString(1),reader.GetString(2)):null;
     }
     private static async Task<bool> CanRead(NpgsqlDataSource db,string channel,Guid accountId,string role,CancellationToken ct)
     {

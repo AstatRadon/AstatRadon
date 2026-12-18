@@ -534,6 +534,36 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Professional-status mutation {routePath} must use transaction-locked authorization and commit with its audited mutation.");
         }
         Console.WriteLine("PASS professional-status mutations authorize from locked current role data inside their audit transactions");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPut(\"/account/admin/forum/reports/{id:long}\"",
+                     "app.MapPut(\"/account/admin/forum/topics/{id:long}\"",
+                     "app.MapPut(\"/account/admin/community/reports/{id:long}\""
+                 })
+        {
+            var start = communitySource.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : communitySource.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : communitySource[start..(end < 0 ? communitySource.Length : end)];
+            var usesLockedSnapshot = routePath.Contains("forum/topics/", StringComparison.Ordinal)
+                ? handler.Contains("ReadModerationSnapshotAsync(connection,tx", StringComparison.Ordinal)
+                : handler.Contains("ReadAssignmentSnapshotAsync(connection,tx", StringComparison.Ordinal);
+            if (!handler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+                !usesLockedSnapshot ||
+                !handler.Contains("PlatformPermission.ModerateCommunity", StringComparison.Ordinal) ||
+                !handler.Contains("admin_audit", StringComparison.Ordinal) ||
+                !handler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+                handler.Contains("HasPermission(db,actor.Value.Id", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Community moderation mutation {routePath} must use transaction-locked authorization and audit its committed change.");
+        }
+        var forumTopicModerationStart = communitySource.IndexOf("app.MapPut(\"/account/admin/forum/topics/{id:long}\"", StringComparison.Ordinal);
+        var forumTopicModerationEnd = forumTopicModerationStart < 0 ? -1 : communitySource.IndexOf("app.Map", forumTopicModerationStart + 1, StringComparison.Ordinal);
+        var forumTopicModeration = forumTopicModerationStart < 0 ? string.Empty : communitySource[forumTopicModerationStart..(forumTopicModerationEnd < 0 ? communitySource.Length : forumTopicModerationEnd)];
+        if (!forumTopicModeration.Contains("ReadModerationSnapshotAsync(connection,tx", StringComparison.Ordinal) ||
+            !forumTopicModeration.Contains("FOR UPDATE OF t,a", StringComparison.Ordinal) ||
+            !forumTopicModeration.Contains("targetRole!=\"Owner\"", StringComparison.Ordinal) ||
+            !forumTopicModeration.Contains("actor.Value.Id==targetId", StringComparison.Ordinal))
+            throw new InvalidOperationException("Forum topic moderation must lock the target, enforce hierarchy and Owner/self protections from current role data.");
+        Console.WriteLine("PASS forum/community report and topic moderation lock current authorization and commit audited changes");
         foreach (var routePath in new[] { "app.MapPost(\"/account/admin/reset\"", "app.MapPost(\"/account/admin/delete\"" })
         {
             var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);

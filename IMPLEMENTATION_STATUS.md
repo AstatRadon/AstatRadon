@@ -1,3 +1,6 @@
+## Transaction-locked community moderation · 2026-12-18
+
+Forum report resolution, forum topic moderation and community report resolution now authenticate the actor and read current moderation permissions inside the same transaction as the mutation and audit write. Forum topic moderation also locks the author account and enforces self, Owner and role-priority protections from the locked role snapshot. Added ServerChecks regression guards. API and Desktop Release win-x64 builds plus ServerChecks passed with zero warnings and errors; no live PostgreSQL concurrency test was performed and production remains unchanged.
 ## Transaction-locked professional-status permissions · 2026-12-18
 
 Professional status catalog create/edit/delete and user status assignment now authenticate the actor under a database transaction, lock the actor account and current role definition, then apply `ManageProfessionalStatuses` from the locked permission snapshot. The user assignment locks its target account before role rows. Mutation data and status-history audit remain in the same transaction. Added ServerChecks guards for all four routes. ServerChecks passed; API and Desktop Release win-x64 builds passed with zero warnings and errors. The test host exercised degraded-database behavior; no live PostgreSQL concurrency test was performed.
