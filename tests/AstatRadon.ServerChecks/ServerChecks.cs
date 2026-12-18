@@ -992,7 +992,7 @@ internal static class ServerChecks
             !rolePermissionsSource.Contains("actorPermissions.Remove(nameof(PlatformPermission.ManagePlatform));", StringComparison.Ordinal) ||
             !rolePermissionsSource.Contains("actorPermissions.Remove(nameof(PlatformPermission.PublishNews));", StringComparison.Ordinal) ||
             rolePermissionsSource.Contains("public static bool Has(", StringComparison.Ordinal) ||
-            !programSource.Contains("if (roleKey != \"Owner\") permissions = permissions.Where(permission => permission is not (nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews)))", StringComparison.Ordinal))
+            !programSource.Contains("if (roleKey != \"Owner\") permissions = permissions.Where(permission => permission is not (nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews))).ToArray();", StringComparison.Ordinal))
             throw new InvalidOperationException("Only the verified Owner may retain or receive the critical news/platform permissions.");
         Console.WriteLine("PASS only the configured Owner retains official-news and critical platform permissions, including stale role rows");
         var reauthenticationSource = File.ReadAllText(Path.Combine(sourceRoot, "AstatRadon.Server", "Security", "AdminReauthentication.cs"));
