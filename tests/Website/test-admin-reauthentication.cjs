@@ -21,6 +21,7 @@ assert.match(control, /async function applyAdminModeration\(body\)/);
 assert.match(control, /\['block', 'unblock', 'revoke_sessions'\]\.includes\(body\.action\)/);
 assert.match(control, /Подтвердите критическое действие модерации/);
 assert.match(control, /applyAdminModeration\(\{userName:user\.userName,action:'revoke_sessions'/);
+assert.match(control, /if\(!await applyAdminModeration\(body\)\)return;notify\('Действие применено/);
 assert.match(dialogs, /autocomplete = 'one-time-code'/);
 assert.match(dialogs, /window\.astatControlDialogs = \{[\s\S]*reauthentication: title => openReauthentication/);
 assert.match(desktop, /PromptAdminReauthenticationAsync\("Подтвердите изменение официальных настроек"\)/);

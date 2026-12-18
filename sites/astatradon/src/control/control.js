@@ -443,7 +443,7 @@ function renderUsers(users) {
       if(!await window.astatControlDialogs.confirm('Подтвердите действие модерации',`Применить действие к ${user.userName}?`,'Применить'))return;
       const body={userName:user.userName,action,reason:reason.value.trim()};
       if(action==='mute'||action==='suspend')body.durationMinutes=Number(duration.value);
-      try{await applyAdminModeration(body);notify('Действие применено и записано в аудит.');await refreshUsers();await loadAudit();}
+      try{if(!await applyAdminModeration(body))return;notify('Действие применено и записано в аудит.');await refreshUsers();await loadAudit();}
       catch(error){notify(error.message,true);}
     });
     actions.append(actionSelect,duration,reason,apply); details.append(actions);
