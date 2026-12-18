@@ -737,15 +737,10 @@ $probe$;
     Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$otherFixtureId'"
     Invoke-Sql "UPDATE astatradon.accounts SET role='ContentManager' WHERE id='$fixtureId'"
     $publisherProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
-    if(!$publisherProfile.capabilities.canPublishNews -or $publisherProfile.capabilities.canManageAcademy){throw 'ContentManager profile capabilities do not match its catalog permissions.'}
+    if($publisherProfile.capabilities.canPublishNews -or $publisherProfile.capabilities.canManageAcademy){throw 'ContentManager must not inherit Owner-only news publishing or Academy permissions.'}
     $publisherNewsBody=@{title="Content manager fixture $suffix";summary='Permission integration fixture';body='Isolated test content';category='Announcement';pinned=$false}|ConvertTo-Json -Compress
     $publisherNews=Invoke-WebRequest ($base+'account/admin/news') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $publisherNewsBody -SkipHttpErrorCheck
-    Assert-Status $publisherNews 201 'ContentManager can publish news with PublishNews permission'
-    $publisherNewsId=[long](($publisherNews.Content|ConvertFrom-Json).id)
-    $publisherNewsBody=@{title="Content manager fixture updated $suffix";summary='Permission integration fixture';body='Isolated test content';category='Announcement';pinned=$false}|ConvertTo-Json -Compress
-    Assert-Status (Invoke-WebRequest ($base+"account/admin/news/$publisherNewsId") -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $publisherNewsBody -SkipHttpErrorCheck) 204 'ContentManager can edit news with PublishNews permission'
-    Assert-Status (Invoke-WebRequest ($base+"account/admin/news/$publisherNewsId") -Method Delete -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 204 'ContentManager can remove news with PublishNews permission'
-    if((Read-Sql "SELECT count(*) FROM astatradon.news WHERE id=$publisherNewsId AND deleted_at IS NOT NULL") -ne '1'){throw 'ContentManager news actions did not leave the created fixture withdrawn.'}
+    Assert-Status $publisherNews 403 'ContentManager cannot publish Owner-only official news'
     Assert-Status (Invoke-WebRequest ($base+'account/admin/academy/catalog') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 403 'ContentManager cannot access academy catalog without ManageAcademy permission'
     Invoke-Sql "UPDATE astatradon.accounts SET role='AcademyManager' WHERE id='$fixtureId'"
     $academyManagerProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
@@ -753,7 +748,7 @@ $probe$;
     Assert-Status (Invoke-WebRequest ($base+'account/admin/academy/catalog') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 200 'AcademyManager can read academy catalog with ManageAcademy permission'
     Assert-Status (Invoke-WebRequest ($base+"account/admin/academy/progression/$fixtureId") -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck) 403 'AcademyManager cannot read Owner-only cross-account learning progress'
     Assert-Status (Invoke-WebRequest ($base+'account/admin/news') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $publisherNewsBody -SkipHttpErrorCheck) 403 'AcademyManager cannot publish news without PublishNews permission'
-    Write-Output 'PASS delegated ContentManager and AcademyManager capabilities match their server-authorized routes'
+    Write-Output 'PASS ContentManager and AcademyManager capabilities match server authorization; official news remains Owner-only'
     Invoke-Sql "UPDATE astatradon.accounts SET role='Admin' WHERE id='$fixtureId'"
     $adminProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
     if(!$adminProfile.capabilities.canModerateCommunity -or !$adminProfile.capabilities.canManageRoles -or !$adminProfile.capabilities.canViewAuditLogs -or $adminProfile.capabilities.isOwner){throw 'Admin capabilities do not match server authorization.'}
