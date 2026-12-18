@@ -26,3 +26,4 @@ Version 0.5.0 advances shared account administration, moderation, professional s
 - Updated the ServerChecks source guard to match the explicit `HashSet<string>` fallback used by the RBAC implementation.
 - Updated the source guard for critical role assignment to include the server's materialized `.ToArray()` result.
 - Updated the comprehensive integration suite's Community route count to 86 after matching every route to one explicit auth classification.
+- Updated the same suite's Program endpoint count to the verified 78 method/path routes.
