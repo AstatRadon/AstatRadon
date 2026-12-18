@@ -633,3 +633,4 @@ The native Releases page can select a downloaded artifact and compare its size a
 
 ## 2026-12-18 route matrix follow-up
 - PostgreSQL integration passed configured Owner step-up, Owner role denial, and all 46 anonymous feature probes. The route inventory then flagged the newly added authenticated professional-status catalog as missing from the explicit probe list; added it and queued another CI run. Production remains unchanged.
+- CI also exposed a stale ServerChecks source-text expectation for the unknown-role fallback. Updated the assertion to match the existing fail-closed `HashSet<string>` implementation. Local Release solution build, ServerChecks, Desktop Smoke, and the 86 Community/78 Program route inventory pass. PostgreSQL CI rerun is pending; production remains unchanged.

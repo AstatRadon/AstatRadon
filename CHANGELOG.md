@@ -23,3 +23,4 @@ Version 0.5.0 advances shared account administration, moderation, professional s
 - Added a correctly shaped unauthenticated moderation-appeal probe so the integration suite reaches authentication instead of stopping at request validation.
 
 - Added the authenticated professional-status catalog to the PostgreSQL route authorization matrix; CI had exposed its missing classification.
+- Updated the ServerChecks source guard to match the explicit `HashSet<string>` fallback used by the RBAC implementation.
