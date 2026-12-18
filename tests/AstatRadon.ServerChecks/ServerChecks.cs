@@ -693,6 +693,19 @@ internal static class ServerChecks
             achievementAwardHandler.Contains("var actor=await Actor(db,ctx,ct)", StringComparison.Ordinal))
             throw new InvalidOperationException("Manual achievement grants must recheck the locked Owner, lock the target, and distinguish duplicate grants while auditing atomically.");
         Console.WriteLine("PASS manual achievement grants lock the Owner and target and atomically audit grants");
+        var supportUpdateStart = communitySource.IndexOf("app.MapPut(\"/account/admin/support/tickets/{id:long}\"", StringComparison.Ordinal);
+        var supportUpdateEnd = supportUpdateStart < 0 ? -1 : communitySource.IndexOf("app.Map", supportUpdateStart + 1, StringComparison.Ordinal);
+        var supportUpdateHandler = supportUpdateStart < 0 ? string.Empty : communitySource[supportUpdateStart..(supportUpdateEnd < 0 ? communitySource.Length : supportUpdateEnd)];
+        if (!supportUpdateHandler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("ReadAssignmentSnapshotAsync(connection,tx", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageSupport))", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("authority.RequestedPermissions.Contains(nameof(PlatformPermission.ManageSupport))", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("FOR UPDATE", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !supportUpdateHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            supportUpdateHandler.Contains("HasPermission(db,actor.Value.Id", StringComparison.Ordinal))
+            throw new InvalidOperationException("Support ticket changes must lock and recheck actor and assignee permissions before the audited transaction commits.");
+        Console.WriteLine("PASS support ticket changes lock current actor/assignee permissions and commit audit plus notifications atomically");
         foreach (var routePath in new[] { "app.MapPost(\"/account/admin/reset\"", "app.MapPost(\"/account/admin/delete\"" })
         {
             var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);

@@ -1137,18 +1137,22 @@ internal static class CommunityEndpoints
         });
         app.MapPut("/account/admin/support/tickets/{id:long}", async (HttpContext ctx,long id,SupportTicketStatusRequest request,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-            if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.ManageSupport,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if(db is null)return Results.StatusCode(503);
             string[] statuses=["Open","In Progress","Waiting for User","Resolved","Closed"];
             string[] priorities=["Low","Normal","High","Urgent"];
             if(!statuses.Contains(request.Status)||!priorities.Contains(request.Priority)||(request.ClearAssignee&&request.Assignee is not null))return Results.BadRequest();
+            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            var actor=await LockedActor(connection,tx,ctx,ct);if(actor is null)return Results.Unauthorized();
+            string assigneeRole=actor.Value.Role;
             if(request.Assignee is Guid assigneeId)
             {
-                await using var assigneeCheck=db.CreateCommand("SELECT role FROM astatradon.accounts WHERE id=$1 AND confirmed AND deleted_at IS NULL");assigneeCheck.Parameters.AddWithValue(assigneeId);
-                var assignedRole=(string?)await assigneeCheck.ExecuteScalarAsync(ct);
-                if(assignedRole is null||!await HasPermission(db,assigneeId,assignedRole,ownerAccountId,PlatformPermission.ManageSupport,ct))return Results.BadRequest();
+                await using var assigneeCheck=new NpgsqlCommand("SELECT role FROM astatradon.accounts WHERE id=$1 AND confirmed AND deleted_at IS NULL FOR UPDATE",connection,tx);assigneeCheck.Parameters.AddWithValue(assigneeId);
+                assigneeRole=(string?)await assigneeCheck.ExecuteScalarAsync(ct)??"";if(assigneeRole.Length==0)return Results.BadRequest();
             }
-            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);Guid ownerId;Guid? previousAssignee;string previousStatus;string subject;
+            var authority=await RolePermissions.ReadAssignmentSnapshotAsync(connection,tx,actor.Value.Role,assigneeRole,assigneeRole,ownerAccountId==actor.Value.Id,ct);
+            if(!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageSupport)))return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if(request.Assignee is not null&&!authority.RequestedPermissions.Contains(nameof(PlatformPermission.ManageSupport)))return Results.BadRequest();
+            Guid ownerId;Guid? previousAssignee;string previousStatus;string subject;
             await using(var current=connection.CreateCommand())
             {current.Transaction=tx;current.CommandText="SELECT owner,status,subject,assignee FROM astatradon.support_tickets WHERE id=$1 FOR UPDATE";current.Parameters.AddWithValue(id);await using var reader=await current.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.NotFound();ownerId=reader.GetGuid(0);previousStatus=reader.GetString(1);subject=reader.GetString(2);previousAssignee=reader.IsDBNull(3)?null:reader.GetGuid(3);}
             await using(var cmd=connection.CreateCommand())

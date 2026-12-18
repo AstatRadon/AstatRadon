@@ -1,3 +1,6 @@
+## Transaction-locked support administration · 2026-12-18
+
+Support ticket status, priority and assignee changes now lock the acting staff account and, when assigning, the target account. `ManageSupport` is verified from the locked role snapshot for both staff member and assignee. Ticket changes, audit records and related notifications remain in one transaction. Added ServerChecks regression guard. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
 ## Transaction-locked achievement grants · 2026-12-18
 
 Manual achievement grants now verify the configured Owner within the transaction, lock and validate the target account, and write the award and audit record together. Duplicate grants now return a conflict instead of appearing as a missing user. Added a ServerChecks regression guard. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.

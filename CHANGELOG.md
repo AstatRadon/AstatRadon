@@ -1,3 +1,7 @@
+## 0.5.0 — Transaction-locked support administration
+
+- Support ticket updates now authorize the staff member and validate the assignee from transaction-locked role/account rows.
+- Ticket changes, audit records and notifications commit together; added a ServerChecks regression guard. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors.
 ## 0.5.0 — Transaction-locked achievement grants
 
 - Manual achievement grants now recheck the configured Owner and lock the confirmed target account inside the award/audit transaction.
