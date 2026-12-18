@@ -471,9 +471,10 @@ internal static class ServerChecks
         var roleAssignmentHandler = roleAssignmentRoute < 0 ? string.Empty : roleAssignmentStart[roleAssignmentRoute..(roleAssignmentNextRoute < 0 ? roleAssignmentStart.Length : roleAssignmentNextRoute)];
         if (!roleAssignmentHandler.Contains("AND deleted_at IS NULL", StringComparison.Ordinal) ||
             !roleAssignmentHandler.Contains("requestedPriority >= actorPriority", StringComparison.Ordinal) ||
+            !roleAssignmentHandler.Contains("assignment.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles))", StringComparison.Ordinal) ||
             !roleAssignmentHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal))
-            throw new InvalidOperationException("Role assignment must exclude deleted targets and preserve hierarchy and Owner protections.");
-        Console.WriteLine("PASS role assignment excludes deleted accounts and preserves hierarchy/Owner protections");
+            throw new InvalidOperationException("Role assignment must recheck the locked actor permission snapshot, exclude deleted targets, and preserve hierarchy and Owner protections.");
+        Console.WriteLine("PASS role assignment rechecks locked permissions and excludes deleted targets while preserving hierarchy/Owner protections");
         var roleHierarchyStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/role-hierarchy\"", StringComparison.Ordinal);
         var roleHierarchyNextRoute = roleHierarchyStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", roleHierarchyStart + 1, StringComparison.Ordinal);
         var roleHierarchyHandler = roleHierarchyStart < 0 ? string.Empty : roleAssignmentStart[roleHierarchyStart..(roleHierarchyNextRoute < 0 ? roleAssignmentStart.Length : roleHierarchyNextRoute)];

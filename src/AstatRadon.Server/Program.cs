@@ -2266,6 +2266,8 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
 
     var assignment = await RolePermissions.ReadAssignmentSnapshotAsync(
         connection, transaction, actorRole, targetRole, request.Role, ownerAccountId == actorId, ct);
+    if (!assignment.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles)))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     var targetPriority = assignment.TargetPriority;
     var requestedPriority = assignment.RequestedPriority;
     var actorPriority = assignment.ActorPriority;

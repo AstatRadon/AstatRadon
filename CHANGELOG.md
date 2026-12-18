@@ -4,6 +4,7 @@
 
 - Restricted official news publishing and critical platform controls to the verified Owner account. Other role definitions no longer expose these permissions, including stale grants.
 - Removed the duplicate hardcoded server permission matrix; authorization now reads the shared database role catalog.
+- Role assignment now rechecks management rights against the role rows locked by the assignment transaction, so a concurrent permission revocation cannot leave a stale authorization.
 
 ## 0.5.0 — Moderation appeals
 
