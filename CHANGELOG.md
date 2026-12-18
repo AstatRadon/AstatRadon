@@ -1,3 +1,7 @@
+## 0.5.0 — Transaction-locked Academy catalog
+
+- Academy catalog updates now check `ManageAcademy` from locked current role data inside the catalog/audit transaction.
+- Added a ServerChecks regression guard against authorization outside the transaction. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors.
 ## 0.5.0 — Transaction-locked release administration
 
 - Release publish/edit/withdraw now verify the configured Owner from the locked account row inside the mutation transaction.

@@ -648,6 +648,17 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Release mutation {routePath} must verify the locked Owner and atomically audit its change.");
         }
         Console.WriteLine("PASS release publish, edit, and withdrawal recheck the locked Owner and atomically audit the change");
+        var academyCatalogStart = communitySource.IndexOf("app.MapPut(\"/account/admin/academy/catalog\"", StringComparison.Ordinal);
+        var academyCatalogEnd = academyCatalogStart < 0 ? -1 : communitySource.IndexOf("app.Map", academyCatalogStart + 1, StringComparison.Ordinal);
+        var academyCatalogHandler = academyCatalogStart < 0 ? string.Empty : communitySource[academyCatalogStart..(academyCatalogEnd < 0 ? communitySource.Length : academyCatalogEnd)];
+        if (!academyCatalogHandler.Contains("LockedActor(connection, tx, ctx, ct)", StringComparison.Ordinal) ||
+            !academyCatalogHandler.Contains("ReadAssignmentSnapshotAsync(connection, tx", StringComparison.Ordinal) ||
+            !academyCatalogHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAcademy))", StringComparison.Ordinal) ||
+            !academyCatalogHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !academyCatalogHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            academyCatalogHandler.Contains("HasPermission(db, actor.Value.Id", StringComparison.Ordinal))
+            throw new InvalidOperationException("Academy catalog updates must authorize from locked current role data and commit the catalog and audit together.");
+        Console.WriteLine("PASS Academy catalog updates authorize from locked role data and atomically audit the change");
         foreach (var routePath in new[] { "app.MapPost(\"/account/admin/reset\"", "app.MapPost(\"/account/admin/delete\"" })
         {
             var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);

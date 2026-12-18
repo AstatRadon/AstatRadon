@@ -1,3 +1,6 @@
+## Transaction-locked Academy catalog · 2026-12-18
+
+Academy catalog changes now lock the current actor, read `ManageAcademy` from the transaction-locked role snapshot, and commit the catalog and audit record together. Added a ServerChecks regression guard. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
 ## Transaction-locked release administration · 2026-12-18
 
 Release publish/edit/withdraw operations now lock and recheck the configured Owner within their mutation transactions. The release catalog change and audit record commit atomically, including version-conflict handling during edits. Added ServerChecks guards for all three routes. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.

@@ -76,13 +76,14 @@ internal static class CommunityEndpoints
         app.MapPut("/account/admin/academy/catalog", async (HttpContext ctx, AcademyCatalogWriteRequest request, CancellationToken ct) =>
         {
             if (db is null) return Results.StatusCode(503);
-            var actor = await Actor(db, ctx, ct);
-            if (actor is null) return Results.Unauthorized();
-            if (!await HasPermission(db, actor.Value.Id, actor.Value.Role, ownerAccountId, PlatformPermission.ManageAcademy, ct)) return Results.StatusCode(403);
             var content = request.Courses.ValueKind == JsonValueKind.Array ? request.Courses.GetRawText() : "";
             if (!ValidAcademyCatalog(content, out var count)) return Results.BadRequest(new { message = "Каталог не прошёл проверку структуры, размеров или тестовых ответов." });
             await using var connection = await db.OpenConnectionAsync(ct);
             await using var tx = await connection.BeginTransactionAsync(ct);
+            var actor = await LockedActor(connection, tx, ctx, ct);
+            if (actor is null) return Results.Unauthorized();
+            var authority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, tx, actor.Value.Role, actor.Value.Role, actor.Value.Role, ownerAccountId == actor.Value.Id, ct);
+            if (!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAcademy))) return Results.StatusCode(403);
             await using (var save = new NpgsqlCommand("INSERT INTO astatradon.academy_catalog(singleton,content,updated_by,updated_at) VALUES(true,$1::jsonb,$2,now()) ON CONFLICT(singleton) DO UPDATE SET content=excluded.content,updated_by=excluded.updated_by,updated_at=excluded.updated_at", connection, tx))
             {
                 save.Parameters.AddWithValue(content); save.Parameters.AddWithValue(actor.Value.Id); await save.ExecuteNonQueryAsync(ct);
