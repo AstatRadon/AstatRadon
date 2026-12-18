@@ -713,6 +713,14 @@ internal static class ServerChecks
             seededRoles.Where(pair => pair.Key != "Owner").Any(pair => pair.Value.Contains(nameof(PlatformPermission.PublishNews)) || pair.Value.Contains(nameof(PlatformPermission.ManagePlatform))))
             throw new InvalidOperationException("The shared role catalog must include every built-in role and reserve critical news/platform permissions for Owner.");
         Console.WriteLine($"PASS database role catalog defines {seededRoles.Count} built-in roles and reserves critical permissions for Owner");
+        var legacyAdminPermissions = new HashSet<string>([nameof(PlatformPermission.ModerateCommunity), nameof(PlatformPermission.ManageUsers),
+            nameof(PlatformPermission.ManageAccounts), nameof(PlatformPermission.ManageRoles), nameof(PlatformPermission.ManageCommunitySettings),
+            nameof(PlatformPermission.ViewAuditLogs), nameof(PlatformPermission.ManageSupport)], StringComparer.Ordinal);
+        if (!legacyAdminPermissions.SetEquals(seededRoles["Admin"]) ||
+            !programSource.Contains("SELECT id,NULL,'Member','Analyst','Migrated from legacy Analyst account role'", StringComparison.Ordinal) ||
+            !programSource.Contains("UPDATE astatradon.accounts SET professional_status='Analyst',role='Member' WHERE role='Analyst';", StringComparison.Ordinal))
+            throw new InvalidOperationException("Legacy Administrator permissions and Analyst professional identity must survive the role migration.");
+        Console.WriteLine("PASS Legacy Administrator keeps its administrative grants and Analyst accounts keep Analyst status without gaining privileges");
         var rolePermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "RolePermissions.cs"));
         if (!rolePermissionsSource.Contains("permission is PlatformPermission.ManagePlatform or PlatformPermission.PublishNews) return false;", StringComparison.Ordinal) ||
             !rolePermissionsSource.Contains("permissions.Remove(nameof(PlatformPermission.PublishNews));", StringComparison.Ordinal) ||

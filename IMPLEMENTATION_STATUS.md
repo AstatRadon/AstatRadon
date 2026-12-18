@@ -1,6 +1,6 @@
 ## Owner-only critical permissions · 2026-12-18
 
-Official-news and critical platform permissions now require the configured Owner identity in backend permission checks. Legacy or stale non-Owner role rows cannot retain effective access; the role catalog hides Owner-only permissions for every other role, and role assignment permission snapshots exclude them. The next explicit `--migrate` also refreshes built-in role definitions. Removed a duplicate hardcoded server permission matrix so active authorization uses the shared role catalog. ServerChecks verifies the seeded role catalog and Owner-only policy; Website tests remain 60/60. Other Administration Overhaul requirements remain open.
+Official-news and critical platform permissions now require the configured Owner identity in backend permission checks. Legacy or stale non-Owner role rows cannot retain effective access; the role catalog hides Owner-only permissions for every other role, and role assignment permission snapshots exclude them. The next explicit `--migrate` also refreshes built-in role definitions. Removed a duplicate hardcoded server permission matrix so active authorization uses the shared role catalog. ServerChecks verifies the seeded role catalog, Owner-only policy, and that Legacy Administrator grants and Analyst professional identity survive migration; Website tests remain 60/60. Other Administration Overhaul requirements remain open.
 
 ## Moderation appeals · 2026-12-18
 
