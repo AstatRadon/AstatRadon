@@ -2502,6 +2502,13 @@ app.MapPost("/account/admin/moderation", async (HttpContext ctx, ModerationReque
                         await RoleHierarchy.RankAsync(db, actorRole, ct) > targetPriorityForModeration;
     if (actorId == targetId || targetRole == "Owner" || !(moderator || administrator)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
+    if (action is "block" or "unblock" or "revoke_sessions")
+    {
+        var reauthentication = await AdminReauthentication.VerifyAsync(connection, transaction, actorId,
+            request.ReauthPassword, request.ReauthTotpCode, hasher, cfg["Security:TotpEncryptionKey"], ct);
+        if (AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure) return reauthenticationFailure;
+    }
+
     if (action == "block")
     {
         await using var command = new NpgsqlCommand("""

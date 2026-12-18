@@ -78,6 +78,17 @@ async function api(path, options = {}) {
   return response.status === 204 ? null : response.json();
 }
 
+async function applyAdminModeration(body) {
+  if (['block', 'unblock', 'revoke_sessions'].includes(body.action)) {
+    const credentials = await window.astatControlDialogs.reauthentication('Подтвердите критическое действие модерации');
+    if (!credentials) return false;
+    body.reauthPassword = credentials.password;
+    body.reauthTotpCode = credentials.totpCode;
+  }
+  await api('/account/admin/moderation', { method: 'POST', body: JSON.stringify(body) });
+  return true;
+}
+
 async function showApp(data) {
   currentUserName = data.currentUser;
   currentRoleKey = data.currentRole;
@@ -216,7 +227,7 @@ async function loadModerationQueue(){
       const duration=element('input','reason-input');duration.type='number';duration.min='1';duration.max='525600';duration.value='60';duration.placeholder='Минут';duration.hidden=true;
       action.onchange=()=>duration.hidden=!['suspend','mute'].includes(action.value);
       const note=element('input','reason-input');note.placeholder='Причина обязательна';note.maxLength=500;
-      const apply=element('button','button secondary','Применить');apply.onclick=async()=>{if(!note.value.trim()){notify('Укажите причину действия.',true);return}if(!await window.astatControlDialogs.confirm('Подтвердите действие',`Применить «${action.options[action.selectedIndex].textContent}» к ${item.name}?`,'Применить'))return;const body={userName:item.name,action:action.value,reason:note.value.trim()};if(['suspend','mute'].includes(body.action))body.durationMinutes=Number(duration.value);try{await api('/account/admin/moderation',{method:'POST',body:JSON.stringify(body)});notify('Действие выполнено и сохранено в аудите.');await loadModerationQueue();if(actorRole!=='Moderator')await loadAudit()}catch(e){notify(e.message,true)}};
+      const apply=element('button','button secondary','Применить');apply.onclick=async()=>{if(!note.value.trim()){notify('Укажите причину действия.',true);return}if(!await window.astatControlDialogs.confirm('Подтвердите действие',`Применить «${action.options[action.selectedIndex].textContent}» к ${item.name}?`,'Применить'))return;const body={userName:item.name,action:action.value,reason:note.value.trim()};if(['suspend','mute'].includes(body.action))body.durationMinutes=Number(duration.value);try{if(!await applyAdminModeration(body))return;notify('Действие выполнено и сохранено в аудите.');await loadModerationQueue();if(actorRole!=='Moderator')await loadAudit()}catch(e){notify(e.message,true)}};
       controls.append(action,duration,note,apply);card.append(controls);
     }
     root.append(card);
@@ -432,7 +443,7 @@ function renderUsers(users) {
       if(!await window.astatControlDialogs.confirm('Подтвердите действие модерации',`Применить действие к ${user.userName}?`,'Применить'))return;
       const body={userName:user.userName,action,reason:reason.value.trim()};
       if(action==='mute'||action==='suspend')body.durationMinutes=Number(duration.value);
-      try{await api('/account/admin/moderation',{method:'POST',body:JSON.stringify(body)});notify('Действие применено и записано в аудит.');await refreshUsers();await loadAudit();}
+      try{await applyAdminModeration(body);notify('Действие применено и записано в аудит.');await refreshUsers();await loadAudit();}
       catch(error){notify(error.message,true);}
     });
     actions.append(actionSelect,duration,reason,apply); details.append(actions);
@@ -475,7 +486,7 @@ async function loadAdminUserDetail(user){
     const actorRank=rolePriorities.get(currentRoleKey)||0,targetRank=rolePriorities.get(account.role)||0;
     const canRevokeSessions=(permissions.canManageAccounts===true&&actorRank>targetRank&&account.role!=='Owner')||(permissions.canModerate===true&&targetRank>0&&targetRank<=(rolePriorities.get('Member')||0));
     if(user.userName!==currentUserName&&canRevokeSessions){
-      const revoke=element('button','button danger','Отозвать все сессии');revoke.type='button';revoke.onclick=async()=>{const reason=await window.astatControlDialogs.text({title:'Отозвать сессии пользователя',label:'Причина',description:'Пользователь выйдет со всех устройств; действие попадёт в аудит.',minLength:3,maxLength:500,confirmLabel:'Продолжить'});if(reason===null)return;if(!await window.astatControlDialogs.confirm('Подтвердите отзыв сессий',`Завершить все сессии ${user.userName}?`,'Отозвать'))return;try{await api('/account/admin/moderation',{method:'POST',body:JSON.stringify({userName:user.userName,action:'revoke_sessions',reason})});notify('Сессии отозваны и действие записано в аудит.');await loadAdminUserDetail(user);await refreshUsers()}catch(e){notify(e.message,true)}};root.append(revoke);
+    const revoke=element('button','button danger','Отозвать все сессии');revoke.type='button';revoke.onclick=async()=>{const reason=await window.astatControlDialogs.text({title:'Отозвать сессии пользователя',label:'Причина',description:'Пользователь выйдет со всех устройств; действие попадёт в аудит.',minLength:3,maxLength:500,confirmLabel:'Продолжить'});if(reason===null)return;if(!await window.astatControlDialogs.confirm('Подтвердите отзыв сессий',`Завершить все сессии ${user.userName}?`,'Отозвать'))return;try{if(!await applyAdminModeration({userName:user.userName,action:'revoke_sessions',reason}))return;notify('Сессии отозваны и действие записано в аудит.');await loadAdminUserDetail(user);await refreshUsers()}catch(e){notify(e.message,true)}};root.append(revoke);
     }
     if(permissions.canManageAccounts){
       const notesSection=element('section','user-detail-history');notesSection.append(element('h3','','Приватные административные заметки'));const noteList=element('div','');notesSection.append(noteList);

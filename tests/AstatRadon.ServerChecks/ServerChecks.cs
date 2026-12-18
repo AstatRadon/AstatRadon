@@ -497,6 +497,14 @@ internal static class ServerChecks
                 throw new InvalidOperationException("Deleting a role must not let an administrator remove an equal or higher-priority role.");
         }
         Console.WriteLine("PASS role definition mutations lock current actor/role permissions and enforce hierarchy for deletion");
+        var moderationRoute = roleAssignmentStart.IndexOf("app.MapPost(\"/account/admin/moderation\"", StringComparison.Ordinal);
+        var moderationNextRoute = moderationRoute < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", moderationRoute + 1, StringComparison.Ordinal);
+        var moderationHandler = moderationRoute < 0 ? string.Empty : roleAssignmentStart[moderationRoute..(moderationNextRoute < 0 ? roleAssignmentStart.Length : moderationNextRoute)];
+        if (!moderationHandler.Contains("action is \"block\" or \"unblock\" or \"revoke_sessions\"", StringComparison.Ordinal) ||
+            !moderationHandler.Contains("AdminReauthentication.VerifyAsync(connection, transaction", StringComparison.Ordinal) ||
+            !moderationHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Permanent blocking, unblocking, and session revocation must require step-up proof and retain Owner protection.");
+        Console.WriteLine("PASS permanent moderation and session revocation require step-up proof and preserve Owner protection");
         var roleHierarchyStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/role-hierarchy\"", StringComparison.Ordinal);
         var roleHierarchyNextRoute = roleHierarchyStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", roleHierarchyStart + 1, StringComparison.Ordinal);
         var roleHierarchyHandler = roleHierarchyStart < 0 ? string.Empty : roleAssignmentStart[roleHierarchyStart..(roleHierarchyNextRoute < 0 ? roleAssignmentStart.Length : roleHierarchyNextRoute)];

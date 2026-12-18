@@ -17,9 +17,14 @@ assert.match(control, /Подтвердите изменение пользов�
 assert.match(control, /Подтвердите удаление пользовательской роли/);
 assert.match(control, /Подтвердите назначение роли/);
 assert.match(control, /role-definitions\/\$\{encodeURIComponent\(role\.key\)\}\/delete/);
+assert.match(control, /async function applyAdminModeration\(body\)/);
+assert.match(control, /\['block', 'unblock', 'revoke_sessions'\]\.includes\(body\.action\)/);
+assert.match(control, /Подтвердите критическое действие модерации/);
+assert.match(control, /applyAdminModeration\(\{userName:user\.userName,action:'revoke_sessions'/);
 assert.match(dialogs, /autocomplete = 'one-time-code'/);
 assert.match(dialogs, /window\.astatControlDialogs = \{[\s\S]*reauthentication: title => openReauthentication/);
 assert.match(desktop, /PromptAdminReauthenticationAsync\("Подтвердите изменение официальных настроек"\)/);
+assert.match(desktop, /selected is "block" or "unblock" or "revoke_sessions"/);
 assert.match(desktop, /credentials\.Value\.TotpCode/);
 
 console.log('PASS critical platform and news operations collect password and optional MFA proof in Website and Desktop');

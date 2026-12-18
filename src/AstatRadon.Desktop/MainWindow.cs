@@ -5393,7 +5393,9 @@ try {
                         var why=reason.Text.Trim();if(why.Length<3){status.Text="Укажите причину (не менее 3 символов).";return;}
                         var selected=(action.SelectedItem as ComboBoxItem)?.Tag?.ToString()??"warn";int? minutes=null;
                         if(selected is "suspend" or "mute"){if(!int.TryParse(duration.Text,out var parsed)||parsed<1||parsed>(selected=="mute"?43200:525600)){status.Text="Срок должен быть от 1 минуты до максимума API.";return;}minutes=parsed;}
-                        try{await account.ModerateUserAsync(new ModerationRequest(user.UserName,selected,why,minutes));status.Text="Действие применено и записано в журнал аудита.";await Search();}catch(Exception ex){status.Text="Модерация: "+Explain(ex);}
+                        (string Password,string? TotpCode)? reauthentication=null;
+                        if(selected is "block" or "unblock" or "revoke_sessions"){reauthentication=await PromptAdminReauthenticationAsync("Подтвердите критическое действие модерации");if(reauthentication is null)return;}
+                        try{await account.ModerateUserAsync(new ModerationRequest(user.UserName,selected,why,minutes,reauthentication?.Password,reauthentication?.TotpCode));status.Text="Действие применено и записано в журнал аудита.";await Search();}catch(Exception ex){status.Text="Модерация: "+Explain(ex);}
                     }));
                     if(vm.IsOwner||vm.CanManageRoles)
                     {
