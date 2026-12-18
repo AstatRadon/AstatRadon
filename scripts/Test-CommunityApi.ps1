@@ -270,7 +270,7 @@ $probe$;
         @{method='Post';route='account/admin/role-definitions/custom_fixture_role/delete';body='{}'},
         @{method='Post';route='account/admin/roles';body='{"userName":"fixture","role":"Member","reason":"authorization probe"}'},
         @{method='Post';route='account/admin/moderation';body='{"userName":"fixture","action":"warn","reason":"authorization probe"}'},
-        @{method='Post';route='account/admin/moderation/appeals/1/review';body='{}'},
+        @{method='Post';route='account/admin/moderation/appeals/1/review';body='{"decision":"declined","response":"authorization probe"}'},
         @{method='Post';route='account/admin/reset';body='{"userName":"fixture","reason":"authorization probe","password":"authorization probe"}'},
         @{method='Post';route='account/admin/delete';body='{"userName":"fixture","confirmation":"fixture","reason":"authorization probe","password":"authorization probe"}'},
         @{method='Put';route='account/admin/platform-settings';body='{"supportEmail":"","officialGitHubUrl":"","officialWebsiteUrl":"","platformName":""}'},
