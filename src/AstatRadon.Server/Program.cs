@@ -2400,13 +2400,17 @@ app.MapPost("/account/admin/moderation/appeals/{id:long}/review",async(HttpConte
 {
     if(db is null)return Results.StatusCode(503);var decision=request.Decision?.Trim().ToLowerInvariant();var response=request.Response?.Trim();
     if(id<=0||decision is not ("accepted" or "declined")||string.IsNullOrWhiteSpace(response)||response.Length<3||response.Length>1000)return Results.BadRequest();
-    var actor=await ReadAdminActor(db,ctx,ct);if(actor is null)return Results.Unauthorized();
-    if(!await RolePermissions.HasAsync(db,actor.Value.Role,PlatformPermission.ModerateCommunity,ownerAccountId==actor.Value.Id,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    var actor=await ReadLockedActor(connection,transaction,ctx,ct);if(actor is null)return Results.Unauthorized();
+    var authority=await RolePermissions.ReadAssignmentSnapshotAsync(connection,transaction,actor.Value.Role,actor.Value.Role,actor.Value.Role,ownerAccountId==actor.Value.Id,ct);
+    if(!authority.ActorPermissions.Contains(nameof(PlatformPermission.ModerateCommunity)))return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var reauthentication=await AdminReauthentication.VerifyAsync(connection,transaction,actor.Value.Id,request.ReauthPassword,request.ReauthTotpCode,hasher,cfg["Security:TotpEncryptionKey"],ct);
+    if(AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure)return reauthenticationFailure;
     Guid accountId;string targetRole;long sanctionEvent;string sanctionAction;
     await using(var find=new NpgsqlCommand("SELECT p.account,a.role,p.sanction_event,au.action FROM astatradon.moderation_appeals p JOIN astatradon.accounts a ON a.id=p.account JOIN astatradon.admin_audit au ON au.id=p.sanction_event WHERE p.id=$1 AND p.status='pending' AND a.deleted_at IS NULL FOR UPDATE OF p,a",connection,transaction))
     {Add(find,id);await using var reader=await find.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.NotFound();accountId=reader.GetGuid(0);targetRole=reader.GetString(1);sanctionEvent=reader.GetInt64(2);sanctionAction=reader.GetString(3);}
-    if(accountId==actor.Value.Id||targetRole=="Owner"||await RoleHierarchy.RankAsync(db,targetRole,ct)>await RoleHierarchy.RankAsync(db,actor.Value.Role,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var assignmentAuthority=await RolePermissions.ReadAssignmentSnapshotAsync(connection,transaction,actor.Value.Role,targetRole,targetRole,ownerAccountId==actor.Value.Id,ct);
+    if(accountId==actor.Value.Id||targetRole=="Owner"||assignmentAuthority.TargetPriority>assignmentAuthority.ActorPriority)return Results.StatusCode(StatusCodes.Status403Forbidden);
     if(decision=="accepted")
     {
         await using var clear=new NpgsqlCommand("""
@@ -3340,7 +3344,7 @@ record AdminReauthenticationRequest(string? ReauthPassword,string? ReauthTotpCod
 record ProfessionalStatusRequest(string? Status, string? Reason);
 record ProfessionalStatusDefinitionRequest(string? Key, string? Title, string? Description, string? Color, string? Icon, int DisplayPriority);
 record ModerationAppealAccessRequest(string? Mode,string? Email,string? Password,string? Message,string? TotpCode);
-record ModerationAppealReviewRequest(string? Decision,string? Response);
+record ModerationAppealReviewRequest(string? Decision,string? Response,string? ReauthPassword=null,string? ReauthTotpCode=null);
 record AdminUserNoteRequest(string? Note);
 record DeviceTrustEnrollRequest(Guid ChallengeId,string? Password,string? PublicKeySpki,string? Signature,string? Name,string? OperatingSystem,string? AppVersion,bool StrictIp=false,string? SidPseudonym=null,string? InstallationId=null,string? TotpCode=null);
 record DeviceTrustRevokeRequest(Guid DeviceId,string? Password);

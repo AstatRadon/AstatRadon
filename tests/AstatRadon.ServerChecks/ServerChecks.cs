@@ -226,8 +226,10 @@ internal static class ServerChecks
             !appealsRoute.Contains("TotpService.FindMatchingStep", StringComparison.Ordinal) ||
             appealsRoute.Contains("INSERT INTO astatradon.sessions", StringComparison.Ordinal) ||
             !appealsRoute.Contains("CacheControl=\"no-store\"", StringComparison.Ordinal) ||
+            !appealReview.Contains("ReadLockedActor(connection,transaction,ctx,ct)", StringComparison.Ordinal) ||
             !appealReview.Contains("PlatformPermission.ModerateCommunity", StringComparison.Ordinal) ||
-            !appealReview.Contains("RoleHierarchy.RankAsync", StringComparison.Ordinal) ||
+            !appealReview.Contains("assignmentAuthority.TargetPriority>assignmentAuthority.ActorPriority", StringComparison.Ordinal) ||
+            !appealReview.Contains("AdminReauthentication.VerifyAsync", StringComparison.Ordinal) ||
             !appealReview.Contains("moderation.appeal.{decision}", StringComparison.Ordinal))
             throw new InvalidOperationException("Moderation appeals must use credential/MFA re-authentication without issuing a general session, be rate limited, and require authorized hierarchical review with audit.");
         Console.WriteLine("PASS moderation appeals require password/MFA, issue no account session, are rate limited, and review is hierarchical/audited");
@@ -453,7 +455,7 @@ internal static class ServerChecks
                                             handler.Contains("Request.Headers.Authorization", StringComparison.Ordinal) || delegatesAuthorization;
                 var hasPermissionGate = handler.Contains("HasPermission(", StringComparison.Ordinal) ||
                                         handler.Contains("RolePermissions.HasAsync(", StringComparison.Ordinal) ||
-                                        handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles))", StringComparison.Ordinal) ||
+                                        handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.", StringComparison.Ordinal) ||
                                         handler.Contains("IsOwner(", StringComparison.Ordinal) ||
                                         (handler.Contains("actor.Value.Role!=\"Owner\"", StringComparison.Ordinal) &&
                                          handler.Contains("ownerAccountId != actor.Value.Id", StringComparison.Ordinal)) || delegatesAuthorization;
