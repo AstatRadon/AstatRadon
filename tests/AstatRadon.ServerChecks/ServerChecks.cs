@@ -466,6 +466,19 @@ internal static class ServerChecks
         if (unguardedAdminRoutes.Count != 0)
             throw new InvalidOperationException($"Administrative API routes need explicit authentication and permission checks: {string.Join(", ", unguardedAdminRoutes)}");
         Console.WriteLine("PASS all account administration routes include authentication and an authorization gate");
+        var mutableAuditApiStatements = new List<string>();
+        var mutableAuditPattern = new System.Text.RegularExpressions.Regex(
+            @"\b(?:UPDATE\s+astatradon\.admin_audit|DELETE\s+FROM\s+astatradon\.admin_audit|TRUNCATE(?:\s+TABLE)?\s+astatradon\.admin_audit)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        foreach (var path in sqlSourceFiles)
+        {
+            var source = File.ReadAllText(path);
+            foreach (System.Text.RegularExpressions.Match mutation in mutableAuditPattern.Matches(source))
+                mutableAuditApiStatements.Add($"{Path.GetFileName(path)}:{mutation.Value}");
+        }
+        if (mutableAuditApiStatements.Count != 0)
+            throw new InvalidOperationException($"Ordinary API code must not update, delete, or truncate immutable audit events: {string.Join(", ", mutableAuditApiStatements)}");
+        Console.WriteLine("PASS ordinary API code never updates, deletes, or truncates administrative audit events");
         var roleAssignmentStart = serverSource is not null
             ? File.ReadAllText(Path.Combine(serverSource, "Program.cs"))
             : throw new InvalidOperationException("Server source directory was not found");

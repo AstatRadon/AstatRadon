@@ -1,3 +1,6 @@
+## Audit log mutation guard · 2026-12-18
+
+Extended ServerChecks to scan ordinary server API source for `UPDATE`, `DELETE` or `TRUNCATE` statements against administrative audit events. The guard passed with the full ServerChecks suite; audit mutation via ordinary API source is absent.
 ## Refreshed Website regression checks · 2026-12-18
 
 Updated four stale Website test fixtures to match the current reauthentication dialog, 0.5.0 cache key, 16 public page entry points, and spacing-tolerant safe text rendering check. All 10 Website test scripts passed, all 31 Website JavaScript files passed syntax checks, Desktop Smoke passed, and the recent API/Desktop Release win-x64 builds had zero warnings/errors. No production deployment.

@@ -1,3 +1,6 @@
+## 0.5.0 — Audit log immutability regression guard
+
+- ServerChecks now rejects ordinary API code that updates, deletes or truncates administrative audit events.
 ## 0.5.0 — Refreshed Website regression checks
 
 - Brought the Website regression fixtures in line with the current reauthentication UI, asset cache key and page inventory; made the safe-text rendering assertion tolerate formatting whitespace.
