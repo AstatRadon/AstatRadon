@@ -821,7 +821,7 @@ $probe$;
     $rolePriorityEscalate=@{key='custom_testhigh';title='Invalid';description='Cannot outrank actor';color='#FF0000';icon='shield';priority=500;permissions=@();assignable=$true}|ConvertTo-Json -Compress
     $rolePriorityAttempt=Invoke-WebRequest ($base+'account/admin/role-definitions') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $rolePriorityEscalate -SkipHttpErrorCheck
     Assert-Status $rolePriorityAttempt 403 'Custom role cannot meet or outrank its creator'
-    $customAssignment=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role=$roleKey;reason='custom role integration'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    $customAssignment=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role=$roleKey;reason='custom role integration';reauthPassword=$fixturePassword}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $customAssignment 204 'Administrator assigns an assignable custom role'
     $roleCatalog=Invoke-RestMethod ($base+'community/role-catalog') -SkipCertificateCheck -Headers $headers
     if(@($roleCatalog|Where-Object {$_.key -eq $roleKey -and $_.title -eq 'Test Operations' -and $_.assignable}).Count -ne 1){throw 'Community role catalog did not expose the current custom role metadata.'}
@@ -916,7 +916,7 @@ $probe$;
     Assert-Status $ownerRoleAttempt 403 'Administrator cannot assign Owner role'
     $peerRoleAttempt=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Admin';reason='peer promotion probe'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $peerRoleAttempt 403 'Administrator cannot assign peer-level role'
-    $validRoleChange=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Guest';reason='integration role assignment'}|ConvertTo-Json -Compress)
+    $validRoleChange=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role='Guest';reason='integration role assignment';reauthPassword=$fixturePassword}|ConvertTo-Json -Compress)
     Assert-Status $validRoleChange 204 'Administrator can assign a lower role'
     $customRoleDelete=Invoke-WebRequest ($base+'account/admin/role-definitions/'+$roleKey+'/delete') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $roleDeleteBody -SkipHttpErrorCheck
     Assert-Status $customRoleDelete 204 'Unassigned custom role can be deleted'
