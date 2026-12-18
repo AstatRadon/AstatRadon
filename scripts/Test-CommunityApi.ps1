@@ -291,7 +291,7 @@ $probe$;
         @{method='Post';route='account/admin/news';body='{"title":"Fixture","summary":"Probe","body":"Probe","category":"Announcement"}'},
         @{method='Put';route='account/admin/news/1';body='{"title":"Fixture","summary":"Probe","body":"Probe","category":"Announcement"}'},
         @{method='Post';route='account/admin/news/1/delete';body='{}'},
-        @{method='Put';route='account/admin/community/channels/general';body='{"postMode":"all","allowedRoles":["Member"]}'},
+        @{method='Put';route='account/admin/community/channels/general';body='{"postMode":"Everyone","allowedRoles":["Member"]}'},
         @{method='Put';route='account/admin/community/channels/general/members/1';body='{}'},
         @{method='Delete';route='account/admin/community/channels/general/members/1';body=''},
         @{method='Put';route='account/admin/community/reports/1';body='{"reason":"authorization probe"}'},
