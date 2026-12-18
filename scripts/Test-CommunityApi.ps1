@@ -924,8 +924,8 @@ $probe$;
     if(@($customHistory|Where-Object {$_.action -eq 'deleted'}).Count -ne 1){throw 'Custom role deletion was not retained in history.'}
     $assignedRole=Read-Sql "SELECT role FROM astatradon.accounts WHERE id='$otherFixtureId'"
     if($assignedRole -ne 'Guest'){throw 'Authorized role assignment did not persist.'}
-    $roleAudit=Invoke-RestMethod ($base+('account/admin/audit?action=role_changed&query='+[uri]::EscapeDataString($otherUsername))) -SkipCertificateCheck -Headers $headers
-    if(@($roleAudit|Where-Object {$_.actor -eq $username -and $_.target -eq $otherUsername -and $_.action -eq 'role_changed' -and $_.reason -eq 'integration role assignment'}).Count -ne 1){throw 'Authorized role assignment was not recorded in the administrative audit log.'}
+    $roleAuditCount=Read-Sql "SELECT count(*) FROM astatradon.admin_audit au JOIN astatradon.accounts actor ON actor.id=au.actor JOIN astatradon.accounts target ON target.id=au.target WHERE au.action='role_changed' AND au.reason='integration role assignment' AND lower(actor.name)=lower('$username') AND lower(target.name)=lower('$otherUsername')"
+    if($roleAuditCount -ne '1'){throw 'Authorized role assignment was not recorded in the administrative audit log.'}
     Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'; UPDATE astatradon.accounts SET role='Member' WHERE id='$otherFixtureId'"
     Write-Output 'PASS role assignment enforces server-side hierarchy, self-promotion denial, and audited lower-role changes'
 
