@@ -441,6 +441,7 @@ $probe$;
         officialGitHubUrl=if($null -eq $ownerSettings.officialGitHubUrl){''}else{$ownerSettings.officialGitHubUrl}
         officialWebsiteUrl=if($null -eq $ownerSettings.officialWebsiteUrl){''}else{$ownerSettings.officialWebsiteUrl}
         platformName=if($null -eq $ownerSettings.platformName){''}else{$ownerSettings.platformName}
+        reauthPassword=$fixturePassword
     } | ConvertTo-Json -Compress
     $ownerSettingsWrite=Invoke-WebRequest ($base+'account/admin/platform-settings') -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $ownerSettingsBody -SkipHttpErrorCheck
     Assert-Status $ownerSettingsWrite 204 'Configured Owner can save the unchanged platform settings without modifying them'
