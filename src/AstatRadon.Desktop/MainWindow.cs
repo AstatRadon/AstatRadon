@@ -5158,6 +5158,9 @@ try {
             var request = new RoleDefinitionWriteRequest(editingRoleKey is null ? keyBox.Text.Trim() : null,
                 titleBox.Text.Trim(), descriptionBox.Text.Trim(), colorBox.Text.Trim(), iconBox.Text.Trim(), priority, permissions,
                 assignableBox.IsChecked == true);
+            var reauthentication = await PromptAdminReauthenticationAsync(editingRoleKey is null ? "Подтвердите создание роли" : "Подтвердите изменение роли");
+            if (reauthentication is null) return;
+            request = request with { ReauthPassword = reauthentication.Value.Password, ReauthTotpCode = reauthentication.Value.TotpCode };
             try
             {
                 if (editingRoleKey is null) await account.CreateRoleAsync(request);
@@ -5216,7 +5219,9 @@ try {
                         {
                             var answer = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Удалить пользовательскую роль?", Content = $"{title} ({key}). Назначенную роль удалить нельзя.", PrimaryButtonText = "Удалить", CloseButtonText = "Отмена", XamlRoot = Content.XamlRoot }.ShowAsync();
                             if (answer != ContentDialogResult.Primary) return;
-                            try { await account.DeleteRoleAsync(key); status.Text = "Роль удалена; история изменений сохранена."; await LoadCatalog(); }
+                            var reauthentication = await PromptAdminReauthenticationAsync("Подтвердите удаление пользовательской роли");
+                            if (reauthentication is null) return;
+                            try { await account.DeleteRoleAsync(key, reauthentication.Value.Password, reauthentication.Value.TotpCode); status.Text = "Роль удалена; история изменений сохранена."; await LoadCatalog(); }
                             catch (Exception ex) { status.Text = "Удаление роли: " + Explain(ex); }
                         }));
                     }
@@ -5260,7 +5265,8 @@ try {
                     row.Children.Add(Button("Назначить роль", async () =>
                     {
                         if (role.SelectedItem is not ComboBoxItem selected || selected.Tag is not string roleId) return;
-                        try { await account.AssignRoleAsync(user.UserName, roleId); status.Text = "Роль изменена и записана в аудит."; await Search(); }
+                        var reauthentication = await PromptAdminReauthenticationAsync("Подтвердите назначение роли"); if (reauthentication is null) return;
+                        try { await account.AssignRoleAsync(user.UserName, roleId, reauthentication.Value.Password, reauthentication.Value.TotpCode); status.Text = "Роль изменена и записана в аудит."; await Search(); }
                         catch (Exception ex) { status.Text = "Назначение роли: " + Explain(ex); }
                     }));
                     results.Children.Add(row);
@@ -5409,7 +5415,7 @@ try {
                             var current = user.Roles.FirstOrDefault();
                             role.SelectedIndex = role.Items.OfType<ComboBoxItem>().ToList().FindIndex(option => option.Tag as string == current);
                             row.Children.Add(role);
-                            row.Children.Add(Button("Назначить",async()=>{if(role.SelectedItem is not ComboBoxItem selected||selected.Tag is not string roleKey){status.Text="Выберите роль из серверного каталога.";return;}try{await account.AssignRoleAsync(user.UserName,roleKey);status.Text="Роль изменена и записана в аудит.";await Search();}catch(Exception ex){status.Text="Смена роли: "+Explain(ex);}}));
+                            row.Children.Add(Button("Назначить",async()=>{if(role.SelectedItem is not ComboBoxItem selected||selected.Tag is not string roleKey){status.Text="Выберите роль из серверного каталога.";return;}var reauthentication=await PromptAdminReauthenticationAsync("Подтвердите назначение роли");if(reauthentication is null)return;try{await account.AssignRoleAsync(user.UserName,roleKey,reauthentication.Value.Password,reauthentication.Value.TotpCode);status.Text="Роль изменена и записана в аудит.";await Search();}catch(Exception ex){status.Text="Смена роли: "+Explain(ex);}}));
                         }
                     }
                     card.Children.Add(row);results.Children.Add(card);

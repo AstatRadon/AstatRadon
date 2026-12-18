@@ -473,14 +473,15 @@ internal static class ServerChecks
         if (!roleAssignmentHandler.Contains("AND deleted_at IS NULL", StringComparison.Ordinal) ||
             !roleAssignmentHandler.Contains("requestedPriority >= actorPriority", StringComparison.Ordinal) ||
             !roleAssignmentHandler.Contains("assignment.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles))", StringComparison.Ordinal) ||
-            !roleAssignmentHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal))
-            throw new InvalidOperationException("Role assignment must recheck the locked actor permission snapshot, exclude deleted targets, and preserve hierarchy and Owner protections.");
-        Console.WriteLine("PASS role assignment rechecks locked permissions and excludes deleted targets while preserving hierarchy/Owner protections");
+            !roleAssignmentHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal) ||
+            !roleAssignmentHandler.Contains("AdminReauthentication.VerifyAsync(connection, transaction", StringComparison.Ordinal))
+            throw new InvalidOperationException("Role assignment must recheck locked permissions, require step-up proof, exclude deleted targets, and preserve hierarchy/Owner protections.");
+        Console.WriteLine("PASS role assignment rechecks locked permissions, requires step-up proof, excludes deleted targets, and preserves hierarchy/Owner protections");
         foreach (var routePath in new[]
                  {
                      "app.MapPost(\"/account/admin/role-definitions\"",
                      "app.MapPut(\"/account/admin/role-definitions/{roleKey}\"",
-                     "app.MapDelete(\"/account/admin/role-definitions/{roleKey}\""
+                     "app.MapPost(\"/account/admin/role-definitions/{roleKey}/delete\""
                  })
         {
             var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);
@@ -488,9 +489,10 @@ internal static class ServerChecks
             var handler = start < 0 ? string.Empty : roleAssignmentStart[start..(end < 0 ? roleAssignmentStart.Length : end)];
             if (!handler.Contains("ReadLockedActor(connection, transaction, ctx, ct)", StringComparison.Ordinal) ||
                 !handler.Contains("ReadAssignmentSnapshotAsync(connection, transaction", StringComparison.Ordinal) ||
-                !handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles))", StringComparison.Ordinal))
-                throw new InvalidOperationException($"Role definition mutation {routePath} must authorize from locked current role data.");
-            if (routePath.Contains("MapDelete", StringComparison.Ordinal) &&
+                !handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles))", StringComparison.Ordinal) ||
+                !handler.Contains("AdminReauthentication.VerifyAsync(connection, transaction", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Role definition mutation {routePath} must authorize from locked current role data and verify the actor again.");
+            if (routePath.Contains("/delete", StringComparison.Ordinal) &&
                 !handler.Contains("rolePriority >= authority.ActorPriority", StringComparison.Ordinal))
                 throw new InvalidOperationException("Deleting a role must not let an administrator remove an equal or higher-priority role.");
         }

@@ -439,14 +439,14 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		using (await AuthorizedAsync(HttpMethod.Put, "account/admin/role-definitions/" + Uri.EscapeDataString(roleKey), JsonContent.Create(request), ct)) { }
 	}
 
-	public async Task DeleteRoleAsync(string roleKey, CancellationToken ct = default)
+	public async Task DeleteRoleAsync(string roleKey, string reauthPassword, string? reauthTotpCode, CancellationToken ct = default)
 	{
-		using (await AuthorizedAsync(HttpMethod.Delete, "account/admin/role-definitions/" + Uri.EscapeDataString(roleKey), null, ct)) { }
+		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/role-definitions/" + Uri.EscapeDataString(roleKey) + "/delete", JsonContent.Create(new AdminReauthenticationRequest(reauthPassword, reauthTotpCode)), ct)) { }
 	}
 
-	public async Task AssignRoleAsync(string userName, string role, CancellationToken ct = default(CancellationToken))
+	public async Task AssignRoleAsync(string userName, string role, string? reauthPassword = null, string? reauthTotpCode = null, CancellationToken ct = default(CancellationToken))
 	{
-		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/roles", JsonContent.Create(new AssignRoleRequest(userName, role)), ct))
+		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/roles", JsonContent.Create(new AssignRoleRequest(userName, role, null, reauthPassword, reauthTotpCode)), ct))
 		{
 		}
 	}
@@ -582,6 +582,6 @@ public sealed record DeviceTrustLoginResponse(string AccessToken,string RefreshT
 public sealed record TrustedDeviceInfo(Guid DeviceId,string Name,string OperatingSystem,string AppVersion,DateTime CreatedAt,DateTime? LastUsedAt,string? LastIp,string? BoundIp,bool StrictIp,DateTime ExpiresAt,bool Revoked);
 public sealed record LoginHistoryResponse(int UnreadCount,IReadOnlyList<LoginHistoryItem> Items);
 public sealed record LoginHistoryItem(long Id,Guid SessionFamily,string LoginType,string DeviceName,string OperatingSystem,string AppVersion,string? IpAddress,DateTime CreatedAt,DateTime? ReadAt);
-public sealed record RoleDefinitionWriteRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[] Permissions,bool Assignable);
+public sealed record RoleDefinitionWriteRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[] Permissions,bool Assignable,string? ReauthPassword=null,string? ReauthTotpCode=null);
 public sealed record ProfessionalStatusDefinitionWriteRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int DisplayPriority);
 public sealed record AdminAuditPage(IReadOnlyList<JsonElement> Items,int Total,int Page,int PageSize);

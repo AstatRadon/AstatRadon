@@ -2101,6 +2101,9 @@ app.MapPost("/account/admin/role-definitions", async (HttpContext ctx, RoleDefin
                                       !authority.ActorPermissions.Contains(permission)))
         return Results.BadRequest(new { error = "role_permissions_exceed_actor" });
     if (request.Priority >= authority.ActorPriority) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var reauthentication = await AdminReauthentication.VerifyAsync(connection, transaction, actor.Value.Id,
+        request.ReauthPassword, request.ReauthTotpCode, hasher, cfg["Security:TotpEncryptionKey"], ct);
+    if (AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure) return reauthenticationFailure;
     var snapshot = JsonSerializer.Serialize(new { key, request.Title, request.Description, request.Color, request.Icon,
         request.Priority, permissions, request.Assignable, isSystem = false });
     await using (var insert = new NpgsqlCommand("""
@@ -2139,6 +2142,9 @@ app.MapPut("/account/admin/role-definitions/{roleKey}", async (string roleKey, H
                                       !authority.ActorPermissions.Contains(permission)))
         return Results.BadRequest(new { error = "role_permissions_exceed_actor" });
     if (request.Priority >= authority.ActorPriority) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var reauthentication = await AdminReauthentication.VerifyAsync(connection, transaction, actor.Value.Id,
+        request.ReauthPassword, request.ReauthTotpCode, hasher, cfg["Security:TotpEncryptionKey"], ct);
+    if (AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure) return reauthenticationFailure;
     string? oldSnapshot;
     int oldPriority;
     await using (var current = new NpgsqlCommand("""
@@ -2169,7 +2175,7 @@ app.MapPut("/account/admin/role-definitions/{roleKey}", async (string roleKey, H
     return Results.NoContent();
 });
 
-app.MapDelete("/account/admin/role-definitions/{roleKey}", async (string roleKey, HttpContext ctx, CancellationToken ct) => {
+app.MapPost("/account/admin/role-definitions/{roleKey}/delete", async (string roleKey, HttpContext ctx, AdminReauthenticationRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     if (!roleKey.StartsWith("custom_", StringComparison.Ordinal)) return Results.BadRequest(new { error = "system_role_immutable" });
     await using var connection = await db.OpenConnectionAsync(ct);
@@ -2180,6 +2186,9 @@ app.MapDelete("/account/admin/role-definitions/{roleKey}", async (string roleKey
         actor.Value.Role, ownerAccountId == actor.Value.Id, ct);
     if (!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles)))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var reauthentication = await AdminReauthentication.VerifyAsync(connection, transaction, actor.Value.Id,
+        request.ReauthPassword, request.ReauthTotpCode, hasher, cfg["Security:TotpEncryptionKey"], ct);
+    if (AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure) return reauthenticationFailure;
     string? snapshot;
     int rolePriority;
     await using (var current = new NpgsqlCommand("""
@@ -2283,6 +2292,10 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
 
     if (assignment.RequestedPermissions.Any(permission => !assignment.ActorPermissions.Contains(permission)))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+    var reauthentication = await AdminReauthentication.VerifyAsync(connection, transaction, actorId,
+        request.ReauthPassword, request.ReauthTotpCode, hasher, cfg["Security:TotpEncryptionKey"], ct);
+    if (AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure) return reauthenticationFailure;
 
     await using (var update = new NpgsqlCommand(
         "UPDATE astatradon.accounts SET role = $1 WHERE id = $2", connection, transaction))
@@ -3315,7 +3328,8 @@ async Task<bool> SendPasswordReset(string address,string token,string code,Cance
 }
 record Confirmation(string Token,string? Code);
 record MfaEnrollRequest(string? Password);
-record RoleDefinitionRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[]? Permissions,bool Assignable);
+record RoleDefinitionRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[]? Permissions,bool Assignable,string? ReauthPassword=null,string? ReauthTotpCode=null);
+record AdminReauthenticationRequest(string? ReauthPassword,string? ReauthTotpCode);
 record ProfessionalStatusRequest(string? Status, string? Reason);
 record ProfessionalStatusDefinitionRequest(string? Key, string? Title, string? Description, string? Color, string? Icon, int DisplayPriority);
 record ModerationAppealAccessRequest(string? Mode,string? Email,string? Password,string? Message,string? TotpCode);

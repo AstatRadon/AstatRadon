@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Step-up authentication for role administration
+
+- Custom role creation, editing and deletion, plus user role assignment, now require the current password and fresh MFA proof when MFA is enabled. Verification shares the mutation transaction; role deletion uses a POST action route so credentials never appear in URLs.
+- Website Control Center and native Desktop collect this proof. Website and API-served assets use refreshed cache keys and verified compressed variants. Website suite 61/61, ServerChecks, Desktop Smoke, API x64 Release, and Desktop x64 Release passed; both builds had 0 warnings and 0 errors. No live PostgreSQL integration, migration, or production deployment was performed.
+
 ## 0.5.0 — Step-up authentication for official administration
 
 - Official platform settings and official news create/edit/delete now require the administrator's current password. If MFA is enabled, the operation also requires a fresh TOTP code or unused recovery code.

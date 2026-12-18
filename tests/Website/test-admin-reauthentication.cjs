@@ -12,6 +12,11 @@ assert.match(control, /reauthentication\('Подтвердите изменен�
 assert.match(control, /reauthPassword:credentials\.password/);
 assert.match(control, /reauthTotpCode:credentials\.totpCode/);
 assert.match(control, /\/delete`,\{method:'POST',body:JSON\.stringify\(\{reauthPassword/);
+assert.match(control, /Подтвердите создание пользовательской роли/);
+assert.match(control, /Подтвердите изменение пользовательской роли/);
+assert.match(control, /Подтвердите удаление пользовательской роли/);
+assert.match(control, /Подтвердите назначение роли/);
+assert.match(control, /role-definitions\/\$\{encodeURIComponent\(role\.key\)\}\/delete/);
 assert.match(dialogs, /autocomplete = 'one-time-code'/);
 assert.match(dialogs, /window\.astatControlDialogs = \{[\s\S]*reauthentication: title => openReauthentication/);
 assert.match(desktop, /PromptAdminReauthenticationAsync\("Подтвердите изменение официальных настроек"\)/);
