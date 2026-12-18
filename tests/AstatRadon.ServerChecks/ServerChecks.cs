@@ -659,6 +659,28 @@ internal static class ServerChecks
             academyCatalogHandler.Contains("HasPermission(db, actor.Value.Id", StringComparison.Ordinal))
             throw new InvalidOperationException("Academy catalog updates must authorize from locked current role data and commit the catalog and audit together.");
         Console.WriteLine("PASS Academy catalog updates authorize from locked role data and atomically audit the change");
+        var saveNewsStart = communitySource.IndexOf("private static async Task<IResult> SaveNews(", StringComparison.Ordinal);
+        var saveNewsEnd = saveNewsStart < 0 ? -1 : communitySource.IndexOf("private static bool SafeHttps", saveNewsStart, StringComparison.Ordinal);
+        var saveNewsHandler = saveNewsStart < 0 ? string.Empty : communitySource[saveNewsStart..(saveNewsEnd < 0 ? communitySource.Length : saveNewsEnd)];
+        if (!saveNewsHandler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+            !saveNewsHandler.Contains("ReadAssignmentSnapshotAsync(connection,tx", StringComparison.Ordinal) ||
+            !saveNewsHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.PublishNews))", StringComparison.Ordinal) ||
+            !saveNewsHandler.Contains("AdminReauthentication.VerifyAsync(connection,tx", StringComparison.Ordinal) ||
+            !saveNewsHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !saveNewsHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            saveNewsHandler.Contains("HasPermission(db,actor.Value.Id", StringComparison.Ordinal))
+            throw new InvalidOperationException("Official news create/edit must authorize and verify the actor inside the transaction that commits the audited change.");
+        var newsDeleteStart = communitySource.IndexOf("app.MapPost(\"/account/admin/news/{id:long}/delete\"", StringComparison.Ordinal);
+        var newsDeleteEnd = newsDeleteStart < 0 ? -1 : communitySource.IndexOf("app.Map", newsDeleteStart + 1, StringComparison.Ordinal);
+        var newsDeleteHandler = newsDeleteStart < 0 ? string.Empty : communitySource[newsDeleteStart..(newsDeleteEnd < 0 ? communitySource.Length : newsDeleteEnd)];
+        if (!newsDeleteHandler.Contains("LockedActor(connection,tx,ctx,ct)", StringComparison.Ordinal) ||
+            !newsDeleteHandler.Contains("ReadAssignmentSnapshotAsync(connection,tx", StringComparison.Ordinal) ||
+            !newsDeleteHandler.Contains("AdminReauthentication.VerifyAsync(connection,tx", StringComparison.Ordinal) ||
+            !newsDeleteHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !newsDeleteHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            newsDeleteHandler.Contains("HasPermission(db,actor.Value.Id", StringComparison.Ordinal))
+            throw new InvalidOperationException("Official news deletion must authorize and verify the actor inside its audited transaction.");
+        Console.WriteLine("PASS official news create/edit/delete authorize and reauthenticate inside their audit transactions");
         foreach (var routePath in new[] { "app.MapPost(\"/account/admin/reset\"", "app.MapPost(\"/account/admin/delete\"" })
         {
             var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);

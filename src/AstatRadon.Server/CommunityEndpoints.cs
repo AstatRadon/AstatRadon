@@ -897,8 +897,10 @@ internal static class CommunityEndpoints
         app.MapPut("/account/admin/news/{id:long}",async(HttpContext ctx,long id,NewsRequest request,CancellationToken ct)=>await SaveNews(db,ownerAccountId,ctx,request,id,passwordHasher,totpEncryptionKey,ct));
         app.MapPost("/account/admin/news/{id:long}/delete",async(HttpContext ctx,long id,AdminReauthenticationRequest request,CancellationToken ct)=>
         {
-            if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.PublishNews,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
-            await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            if(db is null)return Results.StatusCode(503);await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+            var actor=await LockedActor(connection,tx,ctx,ct);if(actor is null)return Results.Unauthorized();
+            var authority=await RolePermissions.ReadAssignmentSnapshotAsync(connection,tx,actor.Value.Role,actor.Value.Role,actor.Value.Role,ownerAccountId==actor.Value.Id,ct);
+            if(!authority.ActorPermissions.Contains(nameof(PlatformPermission.PublishNews)))return Results.StatusCode(StatusCodes.Status403Forbidden);
             var reauthentication=await AdminReauthentication.VerifyAsync(connection,tx,actor.Value.Id,request.ReauthPassword,request.ReauthTotpCode,passwordHasher,totpEncryptionKey,ct);
             if(AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure)return reauthenticationFailure;
             await using(var remove=connection.CreateCommand()){remove.Transaction=tx;remove.CommandText="UPDATE astatradon.news SET deleted_at=now(),updated_at=now() WHERE id=$1 AND deleted_at IS NULL";remove.Parameters.AddWithValue(id);if(await remove.ExecuteNonQueryAsync(ct)!=1)return Results.NotFound();}
@@ -1276,9 +1278,12 @@ internal static class CommunityEndpoints
 
     private static async Task<IResult> SaveNews(NpgsqlDataSource? db,Guid? ownerAccountId,HttpContext ctx,NewsRequest request,long? id,IPasswordHasher<string> passwordHasher,string? totpEncryptionKey,CancellationToken ct)
     {
-        if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await HasPermission(db,actor.Value.Id,actor.Value.Role,ownerAccountId,PlatformPermission.PublishNews,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
+        if(db is null)return Results.StatusCode(503);
         if(request.Title is null||request.Title.Trim().Length is <1 or >180||request.Summary is null||request.Summary.Trim().Length is <1 or >500||request.Body is null||request.Body.Trim().Length is <1 or >20000||!NewsCategories.Contains(request.Category)||!SafeHttps(request.ImageUrl)||request.AppVersion?.Length>40)return Results.BadRequest();
         await using var connection=await db.OpenConnectionAsync(ct);await using var tx=await connection.BeginTransactionAsync(ct);
+        var actor=await LockedActor(connection,tx,ctx,ct);if(actor is null)return Results.Unauthorized();
+        var authority=await RolePermissions.ReadAssignmentSnapshotAsync(connection,tx,actor.Value.Role,actor.Value.Role,actor.Value.Role,ownerAccountId==actor.Value.Id,ct);
+        if(!authority.ActorPermissions.Contains(nameof(PlatformPermission.PublishNews)))return Results.StatusCode(StatusCodes.Status403Forbidden);
         var reauthentication=await AdminReauthentication.VerifyAsync(connection,tx,actor.Value.Id,request.ReauthPassword,request.ReauthTotpCode,passwordHasher,totpEncryptionKey,ct);
         if(AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure)return reauthenticationFailure;
         long newsId;

@@ -1,3 +1,6 @@
+## Transaction-locked official news · 2026-12-18
+
+News creation, editing and deletion now authenticate and authorize `PublishNews` from the transaction-locked role snapshot. Password/MFA step-up verification and the news/audit writes share the same transaction. Added ServerChecks regression guards. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
 ## Transaction-locked Academy catalog · 2026-12-18
 
 Academy catalog changes now lock the current actor, read `ManageAcademy` from the transaction-locked role snapshot, and commit the catalog and audit record together. Added a ServerChecks regression guard. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
@@ -12,7 +15,7 @@ Roadmap creation, editing and deletion now lock and recheck the configured Owner
 Public incident creation and resolution now lock and recheck the configured Owner account within the same transaction as the change. Audit records commit atomically with the incident mutation. Added ServerChecks guards for both routes. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
 ## Transaction-locked community channel administration · 2026-12-18
 
-Adding/removing members and changing channel policy now authenticate and authorize from the locked actor/role snapshot inside the same transaction. Channel policy and membership changes are paired atomically with audit records; target account and channel rows are locked where they are modified. Added ServerChecks regression guards. Verification is in progress; production remains unchanged.
+Adding/removing members and changing channel policy now authenticate and authorize from the locked actor/role snapshot inside the same transaction. Channel policy and membership changes are paired atomically with audit records; target account and channel rows are locked where they are modified. Added ServerChecks regression guards. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
 ## Transaction-locked private admin notes · 2026-12-18
 
 Private user-note creation now checks `ManageAccounts` from the locked actor/role snapshot inside the note transaction, after locking the target account. The note, target check and audit record commit atomically. Added a ServerChecks regression guard. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.

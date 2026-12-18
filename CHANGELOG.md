@@ -1,3 +1,7 @@
+## 0.5.0 — Transaction-locked official news
+
+- Official news create/edit/delete now check `PublishNews` from the current locked role snapshot inside the mutation transaction.
+- Password/MFA reauthentication and audit writes remain in that transaction; added ServerChecks regression guards. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors.
 ## 0.5.0 — Transaction-locked Academy catalog
 
 - Academy catalog updates now check `ManageAcademy` from locked current role data inside the catalog/audit transaction.
