@@ -34,3 +34,4 @@ Version 0.5.0 advances shared account administration, moderation, professional s
 - Added step-up proof to successful role-assignment integration probes, matching the API's critical-action requirement.
 - Added step-up proof to the invalid custom-role priority probe so it reaches the priority rule rather than correctly stopping at reauthentication.
 - Narrowed the role-audit integration read to its unique fixture reason before verifying the actor, target, action, and reason.
+- Updated the audit filter to select role-change events for the target account, matching the endpoint's action and free-text filters.
