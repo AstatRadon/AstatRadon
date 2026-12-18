@@ -1,3 +1,6 @@
+## Transaction-locked private admin notes · 2026-12-18
+
+Private user-note creation now checks `ManageAccounts` from the locked actor/role snapshot inside the note transaction, after locking the target account. The note, target check and audit record commit atomically. Added a ServerChecks regression guard. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors; production remains unchanged.
 ## Transaction-locked community moderation · 2026-12-18
 
 Forum report resolution, forum topic moderation and community report resolution now authenticate the actor and read current moderation permissions inside the same transaction as the mutation and audit write. Forum topic moderation also locks the author account and enforces self, Owner and role-priority protections from the locked role snapshot. Added ServerChecks regression guards. API and Desktop Release win-x64 builds plus ServerChecks passed with zero warnings and errors; no live PostgreSQL concurrency test was performed and production remains unchanged.

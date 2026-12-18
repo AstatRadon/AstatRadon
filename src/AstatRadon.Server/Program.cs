@@ -3020,7 +3020,8 @@ app.MapPost("/account/admin/users/{accountId:guid}/notes", async (Guid accountId
     var note=request.Note?.Trim();if(string.IsNullOrWhiteSpace(note)||note.Length is <3 or >2000)return Results.BadRequest();
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     var actor=await ReadLockedActor(connection,transaction,ctx,ct);if(actor is null)return Results.Unauthorized();
-    if(!await RolePermissions.HasAsync(db,actor.Value.Role,PlatformPermission.ManageAccounts,ownerAccountId==actor.Value.Id,ct))return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var authority=await RolePermissions.ReadAssignmentSnapshotAsync(connection,transaction,actor.Value.Role,actor.Value.Role,actor.Value.Role,ownerAccountId==actor.Value.Id,ct);
+    if(!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAccounts)))return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using(var target=new NpgsqlCommand("SELECT 1 FROM astatradon.accounts WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",connection,transaction)){
         Add(target,accountId);if(await target.ExecuteScalarAsync(ct) is null)return Results.NotFound();
     }

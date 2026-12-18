@@ -1,3 +1,7 @@
+## 0.5.0 — Transaction-locked private admin notes
+
+- Private user-note creation now authorizes `ManageAccounts` from the current locked role snapshot within the same transaction as the target check, note and audit record.
+- Added a ServerChecks regression guard against out-of-transaction permission reads. ServerChecks and API/Desktop Release win-x64 builds passed with zero warnings and errors.
 ## 0.5.0 — Transaction-locked community moderation
 
 - Forum and community report resolution now lock the current actor and authorize from role data read inside the mutation/audit transaction.

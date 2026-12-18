@@ -534,6 +534,18 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Professional-status mutation {routePath} must use transaction-locked authorization and commit with its audited mutation.");
         }
         Console.WriteLine("PASS professional-status mutations authorize from locked current role data inside their audit transactions");
+        var adminNoteStart = roleAssignmentStart.IndexOf("app.MapPost(\"/account/admin/users/{accountId:guid}/notes\"", StringComparison.Ordinal);
+        var adminNoteEnd = adminNoteStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", adminNoteStart + 1, StringComparison.Ordinal);
+        var adminNoteHandler = adminNoteStart < 0 ? string.Empty : roleAssignmentStart[adminNoteStart..(adminNoteEnd < 0 ? roleAssignmentStart.Length : adminNoteEnd)];
+        if (!adminNoteHandler.Contains("ReadLockedActor(connection,transaction,ctx,ct)", StringComparison.Ordinal) ||
+            !adminNoteHandler.Contains("ReadAssignmentSnapshotAsync(connection,transaction", StringComparison.Ordinal) ||
+            !adminNoteHandler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageAccounts))", StringComparison.Ordinal) ||
+            !adminNoteHandler.Contains("FOR UPDATE", StringComparison.Ordinal) ||
+            !adminNoteHandler.Contains("admin_audit", StringComparison.Ordinal) ||
+            !adminNoteHandler.Contains("CommitAsync(ct)", StringComparison.Ordinal) ||
+            adminNoteHandler.Contains("RolePermissions.HasAsync(db,actor.Value.Role", StringComparison.Ordinal))
+            throw new InvalidOperationException("Private admin notes must authorize from locked role data and commit the target check, note, and audit together.");
+        Console.WriteLine("PASS private user notes authorize from transaction-locked role data and commit with an audit record");
         foreach (var routePath in new[]
                  {
                      "app.MapPut(\"/account/admin/forum/reports/{id:long}\"",
