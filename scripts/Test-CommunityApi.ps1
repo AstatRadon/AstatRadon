@@ -523,7 +523,7 @@ $probe$;
         @{method='Post';route='forum/topics/1/reports';body='{"reason":"Authorization probe"}'},
         @{method='Get';route='community/channels'},
         @{method='Get';route='community/role-catalog'},
-        @{method='Post';route='auth/moderation-appeals';body='{}'},
+        @{method='Post';route='auth/moderation-appeals';body=(@{mode='status';email='unauthenticated-probe@example.invalid';password='invalid-probe-password'}|ConvertTo-Json -Compress)},
         @{method='Get';route='community/channels/general/messages'},
         @{method='Get';route='community/channels/general/events'},
         @{method='Get';route='community/blocks'},

@@ -19,3 +19,5 @@ The Control Center now loads channel publication choices from the shared role an
 ## Administrative improvements
 
 Version 0.5.0 advances shared account administration, moderation, professional status management, and audit workflows across Website, API, and native Desktop. Sensitive operations remain subject to server-side authorization and audit recording.
+
+- Added a correctly shaped unauthenticated moderation-appeal probe so the integration suite reaches authentication instead of stopping at request validation.

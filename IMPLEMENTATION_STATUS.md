@@ -626,3 +626,7 @@ The Website workspace refreshes the visible channel's shared history every 30 se
 ## 0.4.52 · Desktop release integrity check
 
 The native Releases page can select a downloaded artifact and compare its size and streaming SHA-256 to the existing release catalog. Constant-time hash comparison is used. The result explains that a hash comparison is not a publisher-signature check, and automatic installation remains disabled. Portable archive hash and current shortcut targets are in CHANGELOG.md. Build completed; no tests/screens or production changes.
+
+## 2026-12-18 PostgreSQL probe correction
+- Added a correctly shaped unauthenticated moderation-appeal probe so the integration suite reaches authentication instead of stopping at request validation.
+- CI confirmed the configured Owner settings step-up probe passes and role-denial matrix passes. PostgreSQL integration stopped on malformed empty appeal input; corrected the fixture. The rerun is pending. Production remains unchanged.
