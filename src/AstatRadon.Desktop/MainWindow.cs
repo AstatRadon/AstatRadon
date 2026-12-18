@@ -2171,7 +2171,7 @@ public sealed class MainWindow : Window
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var channelBox = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 190, PlaceholderText = "Канал" };
         var roleBox = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 180, PlaceholderText = "Фильтр ролей" };
-        foreach (var r in new[] { ("Все", "all"), ("Владелец", "Owner"), ("Администратор", "Admin"), ("Модератор", "Moderator"), ("Администратор и модератор", "AdminModerator"), ("Администрация", "AdminGroup"), ("Аналитик", "Analyst"), ("Участник", "Member") }) roleBox.Items.Add(new ComboBoxItem { Content = r.Item1, Tag = r.Item2 });
+        foreach (var r in new[] { ("Все", "all"), ("Администратор и модератор", "AdminModerator"), ("Администрация", "AdminGroup"), ("Аналитики (профильный статус)", "Analyst") }) roleBox.Items.Add(new ComboBoxItem { Content = r.Item1, Tag = r.Item2 });
         roleBox.SelectedIndex = 0; roleBox.SelectionChanged += (_, _) => _ = Run(async () => { roleFilter = (roleBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); await LoadMessages(false); });
         var search = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 240, PlaceholderText = "Поиск в Nexus (2–100 символов)", MaxLength = 100 };
         var find = Button("Поиск", async () => await SearchMessages(search.Text));
@@ -2183,13 +2183,19 @@ public sealed class MainWindow : Window
         var send = Button("Отправить", async () => { try { if (activeDirectDialogId is long dialogId) await api.SendDirectMessageAsync(dialogId, input.Text); else await api.SendMessageAsync(channel, input.Text, replyId); input.Text = ""; replyId = null; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); await LoadMessages(false); status.Text = activeDirectDialogId is null ? "Сообщение опубликовано" : "Личное сообщение отправлено"; } catch (Exception ex) { status.Text = Safe(ex.Message); } });
         var older = Button("Загрузить старые", async () => await LoadMessages(true)); bottom.Children.Add(send); bottom.Children.Add(older);
         body.Children.Add(input); body.Children.Add(bottom);
-        _ = LoadChannels(channelBox, messages);
+        _ = LoadChannels(channelBox, messages, roleBox);
     }
 
-    private async Task LoadChannels(ComboBox box, StackPanel messages)
+    private async Task LoadChannels(ComboBox box, StackPanel messages, ComboBox roleBox)
     {
         try
         {
+            try
+            {
+                foreach (var role in await api.GetCommunityRoleCatalogAsync())
+                    roleBox.Items.Add(new ComboBoxItem { Content = $"Только {role.Title}", Tag = $"role:{role.Key}" });
+            }
+            catch { status.Text = "Каталог ролей сообщества недоступен; доступны общие фильтры."; }
             var channels = await api.GetChannelsAsync(); box.Items.Clear();
             foreach (var c in channels) box.Items.Add(new ComboBoxItem { Content = c.IsClosed ? $"🔒 {c.Title}" : c.Title, Tag = c.Slug });
             var index = channels.ToList().FindIndex(c => c.Slug == channel); box.SelectedIndex = Math.Max(0, index);

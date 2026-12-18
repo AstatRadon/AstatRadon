@@ -37,6 +37,9 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<IReadOnlyList<ChannelDto>> GetChannelsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<ChannelDto>>("community/channels", ct);
 
+    public Task<IReadOnlyList<CommunityRoleOptionDto>> GetCommunityRoleCatalogAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<CommunityRoleOptionDto>>("community/role-catalog", ct);
+
     public Task<IReadOnlyList<DirectDialogDto>> GetDirectDialogsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<DirectDialogDto>>("community/dialogs", ct);
 
@@ -290,6 +293,7 @@ public sealed class CommunityApiClient(AccountClient account)
 
 public sealed record ChannelDto(string Slug, string Title, string PostMode, bool IsClosed = false);
 public sealed record DirectDialogDto(long Id, string Username, long AstatId, string Role, long? LastMessageId, string? LastMessage, DateTimeOffset? LastMessageAt);
+public sealed record CommunityRoleOptionDto(string Key, string Title, string Color, string Icon, int Priority);
 public sealed record DirectDialogOpenedDto(long Id);
 public sealed record DirectMessageDto(long Id, string Body, DateTimeOffset CreatedAt, bool Own, string Author, long AstatId, string Role);
 public sealed record MessageDto(long Id, long? ReplyTo, string Body, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, bool Pinned, string Author, long AstatId, string Role, bool Own, string? Avatar, string? Channel = null, IReadOnlyList<MessageReactionDto>? Reactions = null);

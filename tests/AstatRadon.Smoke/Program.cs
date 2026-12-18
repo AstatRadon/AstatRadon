@@ -1069,9 +1069,12 @@ Check(CommunityDisplayText.NewsCategory("Security Advisory") == "Предупр�
       mainWindowSource.Contains("CommunityDisplayText.TicketCategory(ticket.Category)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("CommunityDisplayText.TicketPriority(ticket.Priority)", StringComparison.Ordinal),
     "Desktop Community filters and content use Russian labels while retaining backend category, status, and priority values");
-Check(mainWindowSource.Contains("(\"Все\", \"all\")", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"Администратор\", \"Admin\")", StringComparison.Ordinal),
-    "Desktop Nexus role filters show Russian labels while retaining backend role keys");
+Check(mainWindowSource.Contains("api.GetCommunityRoleCatalogAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Tag = $\"role:{role.Key}\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"Администрация\", \"AdminGroup\")", StringComparison.Ordinal) &&
+      File.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"))
+          .Contains("community/role-catalog", StringComparison.Ordinal),
+    "Desktop Nexus role filters load the shared catalog and retain validated backend role keys");
 Check(launcherSource.Contains("if (!inspect && !gatewayOnly) ClearLegacySession();", StringComparison.Ordinal) &&
       launcherSource.Contains("private static void ClearLegacySession()", StringComparison.Ordinal) &&
       !launcherSource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal) &&

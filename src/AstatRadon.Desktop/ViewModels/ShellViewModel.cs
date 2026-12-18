@@ -435,15 +435,6 @@ public class ShellViewModel(LocalStore store, GitHubClient github, AccountClient
 		new ModerationOption("review-pass", "Отметить проверку пройденной")
 	});
 
-	public IReadOnlyList<RoleOption> AvailableRoles { get; } = new _003C_003Ez__ReadOnlyArray<RoleOption>(new RoleOption[5]
-	{
-		new RoleOption("Admin", "Администратор", "#F97316"),
-		new RoleOption("Moderator", "Модератор", "#EAB308"),
-		new RoleOption("Analyst", "Аналитик", "#38BDF8"),
-		new RoleOption("Member", "Участник", "#A78BFA"),
-		new RoleOption("Guest", "Гость", "#94A3B8")
-	});
-
 	public ToolViewModel Tool { get; } = tool;
 	[GeneratedCode("CommunityToolkit.Mvvm.SourceGenerators.ObservablePropertyGenerator", "8.4.0.0")]
 	[ExcludeFromCodeCoverage]

@@ -1,3 +1,7 @@
+## Dynamic Nexus role filters · 2026-12-18
+
+Added authenticated `/community/role-catalog`, exposing role display metadata without permission grants. Website and native Desktop load their individual Nexus filters from this shared endpoint; custom roles are accepted by message history and search only after server validation. Existing administration group filters remain, and the legacy Analyst filter is treated as a professional-status filter, separate from account roles. Website/API-served Workspace assets are byte-identical. Verification: 62/62 Website checks, ServerChecks, Desktop Smoke, 85 Community + 78 Program route inventory, JavaScript syntax checks, API Release build, and Desktop Release win-x64 build passed; builds had zero warnings/errors. The live Community API/PostgreSQL integration suite was not run because the isolated PostgreSQL tools/data are not present on this machine. Production is unchanged.
+
 ## Audit log mutation guard · 2026-12-18
 
 Extended ServerChecks to scan ordinary server API source for `UPDATE`, `DELETE` or `TRUNCATE` statements against administrative audit events. The guard passed with the full ServerChecks suite; audit mutation via ordinary API source is absent.

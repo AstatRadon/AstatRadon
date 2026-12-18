@@ -239,14 +239,19 @@ $probe$;
         'account/admin/forum/reports',
         'account/admin/history?userName=fixture',
         'account/admin/moderation/queue',
+        'account/admin/moderation/appeals',
         'account/admin/overview',
         'account/admin/professional-statuses',
+        'account/admin/professional-statuses/fixture_status/history',
         'account/admin/professional-statuses/users?query=fixture',
         'account/admin/releases',
         'account/admin/role-catalog',
+        'account/admin/role-hierarchy',
         'account/admin/role-definitions/custom_missing/history',
         'account/admin/support/assignees',
         'account/admin/users',
+        "account/admin/users/$fixtureId/detail",
+        "account/admin/users/$fixtureId/notes",
         "account/admin/users/$fixtureId/professional-status-history"
     )
     foreach($route in $adminReadRoutes){
@@ -256,11 +261,16 @@ $probe$;
     Write-Output "PASS all $($adminReadRoutes.Count) administrative read routes require an active session"
     $adminWriteRoutes=@(
         @{method='Put';route="account/admin/users/$fixtureId/professional-status";body='{"status":"Member","reason":"authorization probe"}'},
+        @{method='Post';route="account/admin/users/$fixtureId/notes";body='{"body":"authorization probe"}'},
+        @{method='Post';route='account/admin/professional-statuses';body='{"key":"fixture_status","title":"Fixture status","description":"Probe","color":"#ff5500","icon":"badge-check","displayPriority":10}'},
+        @{method='Put';route='account/admin/professional-statuses/fixture_status';body='{"key":"fixture_status","title":"Fixture status","description":"Probe","color":"#ff5500","icon":"badge-check","displayPriority":10}'},
+        @{method='Delete';route='account/admin/professional-statuses/fixture_status'},
         @{method='Post';route='account/admin/role-definitions';body='{"key":"fixture_role","title":"Fixture","description":"Probe","color":"#ff5500","icon":"shield","priority":10,"permissions":[],"assignable":true}'},
         @{method='Put';route='account/admin/role-definitions/fixture_role';body='{"key":"fixture_role","title":"Fixture","description":"Probe","color":"#ff5500","icon":"shield","priority":10,"permissions":[],"assignable":true}'},
-        @{method='Delete';route='account/admin/role-definitions/fixture_role'},
+        @{method='Post';route='account/admin/role-definitions/fixture_role/delete';body='{}'},
         @{method='Post';route='account/admin/roles';body='{"userName":"fixture","role":"Member","reason":"authorization probe"}'},
         @{method='Post';route='account/admin/moderation';body='{"userName":"fixture","action":"warn","reason":"authorization probe"}'},
+        @{method='Post';route='account/admin/moderation/appeals/1/review';body='{}'},
         @{method='Post';route='account/admin/reset';body='{"userName":"fixture","reason":"authorization probe","password":"authorization probe"}'},
         @{method='Post';route='account/admin/delete';body='{"userName":"fixture","confirmation":"fixture","reason":"authorization probe","password":"authorization probe"}'},
         @{method='Put';route='account/admin/platform-settings';body='{"supportEmail":"","officialGitHubUrl":"","officialWebsiteUrl":"","platformName":""}'},
@@ -277,7 +287,7 @@ $probe$;
         @{method='Put';route='account/admin/status/incidents/1/resolve';body='{"reason":"authorization probe"}'},
         @{method='Post';route='account/admin/news';body='{"title":"Fixture","summary":"Probe","body":"Probe","category":"Announcement"}'},
         @{method='Put';route='account/admin/news/1';body='{"title":"Fixture","summary":"Probe","body":"Probe","category":"Announcement"}'},
-        @{method='Delete';route='account/admin/news/1'},
+        @{method='Post';route='account/admin/news/1/delete';body='{}'},
         @{method='Put';route='account/admin/community/channels/general';body='{"postMode":"all","allowedRoles":["Member"]}'},
         @{method='Put';route='account/admin/community/channels/general/members/1';body='{}'},
         @{method='Delete';route='account/admin/community/channels/general/members/1';body=''},
@@ -506,6 +516,8 @@ $probe$;
         @{method='Put';route='forum/topics/1/subscription';body='{"subscribed":true}'},
         @{method='Post';route='forum/topics/1/reports';body='{"reason":"Authorization probe"}'},
         @{method='Get';route='community/channels'},
+        @{method='Get';route='community/role-catalog'},
+        @{method='Post';route='auth/moderation-appeals';body='{}'},
         @{method='Get';route='community/channels/general/messages'},
         @{method='Get';route='community/channels/general/events'},
         @{method='Get';route='community/blocks'},
@@ -803,6 +815,14 @@ $probe$;
     Assert-Status $rolePriorityAttempt 403 'Custom role cannot meet or outrank its creator'
     $customAssignment=Invoke-WebRequest ($base+'account/admin/roles') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{userName=$otherUsername;role=$roleKey;reason='custom role integration'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $customAssignment 204 'Administrator assigns an assignable custom role'
+    $roleCatalog=Invoke-RestMethod ($base+'community/role-catalog') -SkipCertificateCheck -Headers $headers
+    if(@($roleCatalog|Where-Object {$_.key -eq $roleKey -and $_.title -eq 'Test Operations'}).Count -ne 1){throw 'Community role catalog did not expose the current custom role metadata.'}
+    $customMessage=Invoke-RestMethod ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body="custom-role-filter-$suffix"}|ConvertTo-Json -Compress)
+    $customRoleMessages=Invoke-RestMethod ($base+"community/channels/general/messages?roleFilter=role%3A$roleKey") -SkipCertificateCheck -Headers $headers
+    if(@($customRoleMessages|Where-Object {$_.id -eq $customMessage.id}).Count -ne 1){throw 'Nexus custom-role filter did not return the matching author message.'}
+    $customRoleSearch=Invoke-RestMethod ($base+"community/search?q=custom-role-filter-$suffix&roleFilter=role%3A$roleKey") -SkipCertificateCheck -Headers $headers
+    if(@($customRoleSearch|Where-Object {$_.id -eq $customMessage.id}).Count -ne 1){throw 'Nexus search custom-role filter did not return the matching author message.'}
+    Write-Output 'PASS community role catalog and Nexus history/search filters include assigned custom roles'
     $customProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $otherHeaders
     if(!$customProfile.capabilities.canModerateCommunity -or !$customProfile.capabilities.canManageUsers -or $customProfile.capabilities.canManageRoles){throw 'Custom role capabilities did not match its stored permissions.'}
     $customModerationQueue=Invoke-WebRequest ($base+'account/admin/community/reports') -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck

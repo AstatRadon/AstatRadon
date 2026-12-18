@@ -37,7 +37,7 @@ foreach ($probe in $probes) {
 }
 
 $declarations = [regex]::Matches($apiSource, 'app\.Map(Get|Post|Put|Patch|Delete)\("([^"]+)"')
-if ($declarations.Count -ne 84) { throw "Community endpoint inventory contains $($declarations.Count) routes; review route classification." }
+if ($declarations.Count -ne 85) { throw "Community endpoint inventory contains $($declarations.Count) routes; review route classification." }
 
 foreach ($declaration in $declarations) {
     $parts = foreach ($part in $declaration.Groups[2].Value.Trim('/').Split('/')) {
@@ -66,7 +66,7 @@ foreach ($match in [regex]::Matches($programSource, 'app\.MapMethods\("([^"]+)"\
         $programDeclarations.Add([pscustomobject]@{ Method = $verb.Substring(0, 1) + $verb.Substring(1).ToLowerInvariant(); Template = $match.Groups[1].Value })
     }
 }
-if ($programDeclarations.Count -ne 67) { throw "Program endpoint inventory contains $($programDeclarations.Count) method/path routes; review route classification." }
+if ($programDeclarations.Count -ne 78) { throw "Program endpoint inventory contains $($programDeclarations.Count) method/path routes; review route classification." }
 
 foreach ($declaration in $programDeclarations) {
     $parts = foreach ($part in $declaration.Template.Trim('/').Split('/')) {

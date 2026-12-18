@@ -379,6 +379,22 @@ internal static class CommunityEndpoints
             while (await rd.ReadAsync(ct)) rows.Add(new { slug=rd.GetString(0), title=rd.GetString(1), postMode=rd.GetString(2), isClosed=rd.GetBoolean(3) });
             return Results.Ok(rows);
         });
+        app.MapGet("/community/role-catalog", async (HttpContext ctx, CancellationToken ct) =>
+        {
+            if (db is null) return Results.StatusCode(503);
+            if (await Actor(db, ctx, ct) is null) return Results.Unauthorized();
+            await using var cmd = db.CreateCommand("SELECT role_key,title,color,icon,priority FROM astatradon.platform_roles ORDER BY priority DESC,role_key");
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            var roles = new List<object>();
+            while (await reader.ReadAsync(ct)) roles.Add(new
+            {
+                key = reader.GetString(0), title = reader.GetString(1), color = reader.GetString(2),
+                icon = reader.GetString(3), priority = reader.GetInt32(4)
+            });
+            ctx.Response.Headers.CacheControl = "no-store";
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            return Results.Ok(roles);
+        });
         app.MapGet("/community/blocks", async (HttpContext ctx, CancellationToken ct) =>
         {
             if (db is null) return Results.StatusCode(503);
@@ -549,12 +565,13 @@ internal static class CommunityEndpoints
                 LEFT JOIN astatradon.profiles p ON p.account=a.id
                 WHERE m.channel=$1 AND m.deleted_at IS NULL AND ($2::bigint IS NULL OR m.id<$2)
                   AND NOT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE (b.blocker=$3 AND b.blocked=m.author) OR (b.blocker=m.author AND b.blocked=$3))
-                  AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($4::text[]))
+                  AND (cardinality($4::text[])=0 AND cardinality($5::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($5::text[]))
                 ORDER BY m.created_at DESC,m.id DESC LIMIT 100
                 """);
-            var roleFilterRoles=roleFilter switch { null or "all"=>Array.Empty<string>(),"Owner"=>new[]{"Owner"},"Admin"=>new[]{"Admin"},"Moderator"=>new[]{"Moderator"},"AdminModerator"=>new[]{"Admin","Moderator"},"AdminGroup"=>new[]{"Owner","Admin","Moderator"},"Analyst"=>new[]{"Analyst"},"Member"=>new[]{"Member"},_=>null };
-            if(roleFilterRoles is null)return Results.BadRequest();
-            cmd.Parameters.AddWithValue(channel); cmd.Parameters.AddWithValue((object?)before ?? DBNull.Value); cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(roleFilterRoles);
+            var resolvedRoleFilter = await ResolveCommunityRoleFilterAsync(db, roleFilter, ct);
+            if (resolvedRoleFilter is null) return Results.BadRequest();
+            cmd.Parameters.AddWithValue(channel); cmd.Parameters.AddWithValue((object?)before ?? DBNull.Value); cmd.Parameters.AddWithValue(actor.Value.Id);
+            cmd.Parameters.AddWithValue(resolvedRoleFilter.Roles); cmd.Parameters.AddWithValue(resolvedRoleFilter.ProfessionalStatuses);
             await using var rd=await cmd.ExecuteReaderAsync(ct); var rows=new List<object>();
             while(await rd.ReadAsync(ct)) rows.Add(new { id=rd.GetInt64(0), replyTo=rd.IsDBNull(1)?(long?)null:rd.GetInt64(1), body=rd.GetString(2),
                 createdAt=rd.GetDateTime(3), editedAt=rd.IsDBNull(4)?(DateTime?)null:rd.GetDateTime(4), pinned=rd.GetBoolean(5), author=rd.GetString(6),
@@ -750,12 +767,12 @@ internal static class CommunityEndpoints
         app.MapGet("/community/search",async(HttpContext ctx,string q,string? channel,string? roleFilter,CancellationToken ct)=>
         {
             if(db is null)return Results.StatusCode(503);var actor=await Actor(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(q.Trim().Length is <2 or >100)return Results.BadRequest();
-            var authorRoles=roleFilter switch { null or "all"=>Array.Empty<string>(),"Owner"=>new[]{"Owner"},"Admin"=>new[]{"Admin"},"Moderator"=>new[]{"Moderator"},"AdminModerator"=>new[]{"Admin","Moderator"},"AdminGroup"=>new[]{"Owner","Admin","Moderator"},"Analyst"=>new[]{"Analyst"},"Member"=>new[]{"Member"},_=>null };
-            if(authorRoles is null)return Results.BadRequest();
-            await using var cmd=db.CreateCommand("SELECT m.id,m.reply_to,m.body,m.created_at,m.edited_at,m.pinned,a.name,a.public_id,a.role,(m.author=$5) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END,m.channel,a.professional_status,COALESCE((SELECT json_agg(json_build_object('emoji',r.emoji,'count',r.reaction_count,'reacted',r.reacted))::text FROM (SELECT emoji,count(*) AS reaction_count,bool_or(account=$5) AS reacted FROM astatradon.chat_message_reactions WHERE message=m.id GROUP BY emoji) r),'[]') FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author JOIN astatradon.chat_channels c ON c.slug=m.channel LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE m.deleted_at IS NULL AND m.body ILIKE '%'||$1||'%' AND ($2::text IS NULL OR m.channel=$2) AND array_position($3::text[],c.access_role) IS NOT NULL AND (NOT c.is_closed OR EXISTS(SELECT 1 FROM astatradon.chat_channel_members cm WHERE cm.channel=c.slug AND cm.account=$5)) AND (cardinality($4::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($4::text[])) AND NOT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE (b.blocker=$5 AND b.blocked=m.author) OR (b.blocker=m.author AND b.blocked=$5)) ORDER BY m.pinned DESC,m.created_at DESC LIMIT 50");
+            var resolvedRoleFilter=await ResolveCommunityRoleFilterAsync(db,roleFilter,ct);
+            if(resolvedRoleFilter is null)return Results.BadRequest();
+            await using var cmd=db.CreateCommand("SELECT m.id,m.reply_to,m.body,m.created_at,m.edited_at,m.pinned,a.name,a.public_id,a.role,(m.author=$5) AS own,CASE WHEN p.visibility->>'avatar'='true' THEN p.avatar_data ELSE NULL END,m.channel,a.professional_status,COALESCE((SELECT json_agg(json_build_object('emoji',r.emoji,'count',r.reaction_count,'reacted',r.reacted))::text FROM (SELECT emoji,count(*) AS reaction_count,bool_or(account=$5) AS reacted FROM astatradon.chat_message_reactions WHERE message=m.id GROUP BY emoji) r),'[]') FROM astatradon.chat_messages m JOIN astatradon.accounts a ON a.id=m.author JOIN astatradon.chat_channels c ON c.slug=m.channel LEFT JOIN astatradon.profiles p ON p.account=a.id WHERE m.deleted_at IS NULL AND m.body ILIKE '%'||$1||'%' AND ($2::text IS NULL OR m.channel=$2) AND array_position($3::text[],c.access_role) IS NOT NULL AND (NOT c.is_closed OR EXISTS(SELECT 1 FROM astatradon.chat_channel_members cm WHERE cm.channel=c.slug AND cm.account=$5)) AND (cardinality($4::text[])=0 AND cardinality($6::text[])=0 OR a.role=ANY($4::text[]) OR a.professional_status=ANY($6::text[])) AND NOT EXISTS(SELECT 1 FROM astatradon.chat_user_blocks b WHERE (b.blocker=$5 AND b.blocked=m.author) OR (b.blocker=m.author AND b.blocked=$5)) ORDER BY m.pinned DESC,m.created_at DESC LIMIT 50");
             var actorRole=EffectiveRole(actor.Value.Id,actor.Value.Role,ownerAccountId);
             var actorRank=await ChannelRankAsync(db,actor.Value.Id,actorRole,ct);
-            cmd.Parameters.AddWithValue(q.Trim());cmd.Parameters.AddWithValue((object?)channel??DBNull.Value);cmd.Parameters.AddWithValue(Roles.Where(r=>ChannelRoleRank(r)<=actorRank).ToArray());cmd.Parameters.AddWithValue(authorRoles);cmd.Parameters.AddWithValue(actor.Value.Id);
+            cmd.Parameters.AddWithValue(q.Trim());cmd.Parameters.AddWithValue((object?)channel??DBNull.Value);cmd.Parameters.AddWithValue(Roles.Where(r=>ChannelRoleRank(r)<=actorRank).ToArray());cmd.Parameters.AddWithValue(resolvedRoleFilter.Roles);cmd.Parameters.AddWithValue(actor.Value.Id);cmd.Parameters.AddWithValue(resolvedRoleFilter.ProfessionalStatuses);
             await using var rd=await cmd.ExecuteReaderAsync(ct);var list=new List<object>();while(await rd.ReadAsync(ct))list.Add(new{id=rd.GetInt64(0),replyTo=rd.IsDBNull(1)?(long?)null:rd.GetInt64(1),body=rd.GetString(2),createdAt=rd.GetDateTime(3),editedAt=rd.IsDBNull(4)?(DateTime?)null:rd.GetDateTime(4),pinned=rd.GetBoolean(5),author=rd.GetString(6),astatId=rd.GetInt64(7),role=rd.GetString(8),own=rd.GetBoolean(9),avatar=rd.IsDBNull(10)?null:rd.GetString(10),channel=rd.GetString(11),professionalStatus=rd.GetString(12),reactions=JsonSerializer.Deserialize<JsonElement>(rd.GetString(13))});return Results.Ok(list);
         });
         app.MapPut("/account/profile",async(HttpContext ctx,ProfileUpdateRequest request,CancellationToken ct)=>
@@ -1452,6 +1469,31 @@ internal static class CommunityEndpoints
         cmd.Parameters.AddWithValue(ticket);cmd.Parameters.AddWithValue(eventKey);cmd.Parameters.AddWithValue(summary);cmd.Parameters.AddWithValue(sender);await cmd.ExecuteNonQueryAsync(ct);
     }
     private static byte[] Digest(string token)=>SHA256.HashData(Encoding.UTF8.GetBytes(token));
+    private sealed record CommunityRoleFilter(string[] Roles, string[] ProfessionalStatuses);
+
+    private static async Task<CommunityRoleFilter?> ResolveCommunityRoleFilterAsync(NpgsqlDataSource db, string? filter, CancellationToken ct)
+    {
+        if (filter is null or "all") return new([], []);
+        var fixedFilter = filter switch
+        {
+            "Owner" => new CommunityRoleFilter(["Owner"], []),
+            "Admin" => new CommunityRoleFilter(["Admin"], []),
+            "Moderator" => new CommunityRoleFilter(["Moderator"], []),
+            "AdminModerator" => new CommunityRoleFilter(["Admin", "Moderator"], []),
+            "AdminGroup" => new CommunityRoleFilter(["Owner", "Admin", "Moderator"], []),
+            "Analyst" => new CommunityRoleFilter([], ["Analyst"]),
+            "Member" => new CommunityRoleFilter(["Member"], []),
+            _ => null
+        };
+        if (fixedFilter is not null) return fixedFilter;
+        if (!filter.StartsWith("role:", StringComparison.Ordinal)) return null;
+        var roleKey = filter[5..];
+        if (!System.Text.RegularExpressions.Regex.IsMatch(roleKey, "^[A-Za-z][A-Za-z0-9_]{1,39}$")) return null;
+        await using var command = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.platform_roles WHERE role_key=$1)");
+        command.Parameters.AddWithValue(roleKey);
+        return await command.ExecuteScalarAsync(ct) is true ? new([roleKey], []) : null;
+    }
+
     private static async Task<(Guid Id,string Name,string Role)?> Actor(NpgsqlDataSource db,HttpContext ctx,CancellationToken ct)
     {
         var header=ctx.Request.Headers.Authorization.ToString();if(!header.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||header.Length!=50)return null;
