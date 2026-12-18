@@ -4980,8 +4980,25 @@ try {
         var statusPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 320, PlaceholderText = "Выберите статус" };
         var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Основание (обязательно)", PlaceholderText = "Причина изменения, 3–500 символов", Width = 520 };
         var results = new StackPanel { Spacing = 8 };
+        var catalogList = new StackPanel { Spacing = 6 };
+        var keyBox = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ключ (custom_...)", PlaceholderText = "custom_researcher", Width = 260 };
+        var titleBox = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Название", Width = 260 };
+        var descriptionBox = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Описание", Width = 360 };
+        var colorBox = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Цвет #RRGGBB", Text = "#38BDF8", MaxLength = 7, Width = 150 };
+        var iconBox = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Иконка", Text = "badge-check", Width = 180 };
+        var priorityBox = new NumberBox { Header = "Приоритет", Minimum = 0, Maximum = 1000, Value = 50, Width = 140 };
+        string? editingStatusKey = null;
         Guid? selectedId = null;
         string selectedName = "";
+        body.Children.Add(new TextBlock { Text = "Каталог статусов", FontSize = 18, Foreground = Brush(UiTokens.Text), Margin = new Thickness(0, 12, 0, 0) });
+        body.Children.Add(catalogList);
+        body.Children.Add(new TextBlock { Text = "Создать или изменить пользовательский статус", FontSize = 16, Foreground = Brush(UiTokens.Text), Margin = new Thickness(0, 8, 0, 0) });
+        body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { keyBox, titleBox, descriptionBox } });
+        body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { colorBox, iconBox, priorityBox } });
+        body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = {
+            Button("Сохранить статус", async () => await SaveStatusAsync()),
+            Button("Очистить форму", () => { editingStatusKey = null; keyBox.IsReadOnly = false; keyBox.Text = ""; titleBox.Text = ""; descriptionBox.Text = ""; colorBox.Text = "#38BDF8"; iconBox.Text = "badge-check"; priorityBox.Value = 50; status.Text = "Форма нового статуса."; })
+        } });
         body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { query, Button("Найти", async () => await SearchAsync()) } });
         body.Children.Add(new TextBlock { Text = "Каталог", Foreground = Brush(UiTokens.MutedText), Margin = new Thickness(0, 12, 0, 0) });
         body.Children.Add(statusPicker);
@@ -4991,15 +5008,62 @@ try {
         body.Children.Add(results);
         try
         {
+            await RefreshCatalogAsync();
+        }
+        catch (Exception ex) { status.Text = "Не удалось загрузить каталог: " + Safe(ex.Message); return; }
+
+        async Task RefreshCatalogAsync()
+        {
+            catalogList.Children.Clear(); statusPicker.Items.Clear();
             foreach (var item in await account.GetProfessionalStatusesAsync())
             {
                 var key = item.GetProperty("key").GetString() ?? "";
                 var title = item.GetProperty("title").GetString() ?? key;
+                var isSystem = item.TryGetProperty("isSystem", out var systemValue) && systemValue.GetBoolean();
                 statusPicker.Items.Add(new ComboBoxItem { Content = title, Tag = key });
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(new TextBlock { Text = $"{title} · {key} · приоритет {item.GetProperty("displayPriority").GetInt32()} · {(isSystem ? "встроенный" : "пользовательский")}", Foreground = Brush(UiTokens.Text), VerticalAlignment = VerticalAlignment.Center, Width = 600 });
+                row.Children.Add(Button("История", async () =>
+                {
+                    try
+                    {
+                        var history = await account.GetProfessionalStatusCatalogHistoryAsync(key);
+                        var lines = history.Count == 0 ? "История пока пуста." : string.Join("\n\n", history.Select(h => $"{h.GetProperty("createdAt").ToString()} · {h.GetProperty("actor").GetString()} · {h.GetProperty("action").GetString()}\n{h.GetProperty("snapshot").GetString()}"));
+                        await new ContentDialog { RequestedTheme = ElementTheme.Dark, XamlRoot = Content.XamlRoot, Title = $"История каталога · {title}", Content = new ScrollViewer { Content = new TextBlock { Text = lines, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, MaxHeight = 520 }, CloseButtonText = "Закрыть" }.ShowAsync();
+                    }
+                    catch (Exception ex) { status.Text = "Не удалось загрузить историю каталога: " + Safe(ex.Message); }
+                }));
+                if (!isSystem)
+                {
+                    row.Children.Add(Button("Изменить", () => { editingStatusKey = key; keyBox.Text = key; keyBox.IsReadOnly = true; titleBox.Text = title; descriptionBox.Text = item.GetProperty("description").GetString() ?? ""; colorBox.Text = item.GetProperty("color").GetString() ?? "#38BDF8"; iconBox.Text = item.GetProperty("icon").GetString() ?? "badge-check"; priorityBox.Value = item.GetProperty("displayPriority").GetInt32(); status.Text = $"Редактирование {title}; системные статусы защищены."; }));
+                    row.Children.Add(Button("Удалить", async () =>
+                    {
+                        var confirm = new ContentDialog { RequestedTheme = ElementTheme.Dark, XamlRoot = Content.XamlRoot, Title = "Удалить пользовательский статус?", Content = $"Статус «{title}» нельзя удалить, пока он назначен хотя бы одному аккаунту.", PrimaryButtonText = "Удалить", CloseButtonText = "Отмена" };
+                        if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+                        try { await account.DeleteProfessionalStatusAsync(key); status.Text = $"Статус {title} удалён и записан в аудит."; await RefreshCatalogAsync(); }
+                        catch (Exception ex) { status.Text = "Удаление отклонено: " + Safe(ex.Message); }
+                    }));
+                }
+                catalogList.Children.Add(new Border { Background = Brush(UiTokens.Card), BorderBrush = Brush(UiTokens.CardBorder), BorderThickness = new Thickness(1), Padding = new Thickness(8), Child = row });
             }
             if (statusPicker.Items.Count > 0) statusPicker.SelectedIndex = 0;
         }
-        catch (Exception ex) { status.Text = "Не удалось загрузить каталог: " + Safe(ex.Message); return; }
+
+        async Task SaveStatusAsync()
+        {
+            var key = keyBox.Text.Trim(); var title = titleBox.Text.Trim(); var description = descriptionBox.Text.Trim(); var color = colorBox.Text.Trim(); var icon = iconBox.Text.Trim();
+            if ((editingStatusKey is null && !System.Text.RegularExpressions.Regex.IsMatch(key, "^custom_[A-Za-z0-9_]{1,32}$")) || title.Length is < 1 or > 80 || description.Length > 500 || !System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$") || icon.Length is < 1 or > 40 || priorityBox.Value is < 0 or > 1000)
+            { status.Text = "Проверьте ключ custom_, название, цвет, иконку и приоритет."; return; }
+            var request = new ProfessionalStatusDefinitionWriteRequest(editingStatusKey is null ? key : null, title, description, color, icon, (int)priorityBox.Value);
+            try
+            {
+                if (editingStatusKey is null) await account.CreateProfessionalStatusAsync(request);
+                else await account.UpdateProfessionalStatusAsync(editingStatusKey, request);
+                status.Text = "Каталог сохранён; изменение записано в аудит."; editingStatusKey = null; keyBox.IsReadOnly = false; keyBox.Text = ""; titleBox.Text = ""; descriptionBox.Text = ""; colorBox.Text = "#38BDF8"; iconBox.Text = "badge-check"; priorityBox.Value = 50;
+                await RefreshCatalogAsync();
+            }
+            catch (Exception ex) { status.Text = "Сервер отклонил изменение: " + Safe(ex.Message); }
+        }
 
         async Task SearchAsync()
         {

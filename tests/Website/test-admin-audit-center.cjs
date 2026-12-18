@@ -23,6 +23,8 @@ assert.match(backend, /app\.MapGet\("\/account\/admin\/audit"[\s\S]*PlatformPerm
 assert.match(backend, /query\.Length > 120 \|\| actionFilter\.Length > 80/, 'audit filters must be bounded');
 assert.match(backend, /LIMIT \$3 OFFSET \$4[\s\S]*X-Total-Count[\s\S]*X-Page-Size/, 'audit reads must use bounded server pagination and totals');
 assert.match(backend, /audit\.old_role,audit\.new_role/, 'role audit must expose previous and new role values');
+assert.match(backend, /professional_status_catalog_audit[\s\S]*professional_status_' \|\| audit\.action/, 'custom professional-status catalog changes must appear in the searchable central audit feed');
+assert.match(backend, /audit\.snapshot->'before'->>'title'[\s\S]*audit\.snapshot->'after'->>'title'/, 'status catalog audit must show before and after labels');
 assert.match(backend, /CacheControl = "no-store"|CacheControl = "no-store"/, 'audit responses must not be cached');
 
 console.log('PASS Audit Center search, action filters, paging, exports, permission gate, and role-change details');

@@ -1,3 +1,7 @@
+## Professional status catalog management · 2026-12-18
+
+Website, native Desktop and the backend now support permission-gated create/edit/delete/history for custom professional statuses. System entries are immutable, assigned entries cannot be deleted, and before/after snapshots are searchable in the central Audit Center. Assignment remains separately audited and confers no administrative permissions. All 59 Website checks, ServerChecks, Desktop Smoke, API Release build and x64 Desktop Release build passed; warnings/errors: 0. Candidate ZIP details are in CHANGELOG.md. Production was not deployed. Remaining administration overhaul sections still require implementation and verification.
+
 ## Professional status catalog · 2026-12-18
 
 Seeded all 14 requested professional labels for the shared API catalog consumed by Website and native Desktop. They do not grant administrative permissions. Existing custom rows are preserved by the startup upsert; assignment still requires `ManageProfessionalStatuses` and records history. All 59 Website checks, ServerChecks, Desktop Smoke, Release x64 build and packaging passed; build had zero warnings/errors. Package `artifacts/AstatRadon-0.5.0-admin-status-catalog-20261218-win-x64.zip`: 149,608,162 bytes, 821 entries, no PDB; SHA-256 `055AD4CFA0C7D4C60D31BCD8796FFC7162761B9FA0E4676FB27EA04BBE5B7FEA`. No production deployment.

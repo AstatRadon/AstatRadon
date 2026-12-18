@@ -216,6 +216,15 @@ if (args.Contains("--migrate"))
             new_status text NOT NULL,
             reason text NOT NULL CHECK(length(reason) BETWEEN 1 AND 500),
             created_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS astatradon.professional_status_catalog_audit (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            actor uuid NOT NULL,
+            status_key text NOT NULL,
+            action text NOT NULL CHECK (action IN ('created','updated','deleted')),
+            snapshot jsonb NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS professional_status_catalog_audit_key_created
+            ON astatradon.professional_status_catalog_audit(status_key,created_at DESC);
         CREATE INDEX IF NOT EXISTS professional_status_audit_account_created
             ON astatradon.professional_status_audit(account_id,created_at DESC);
         DO $$ BEGIN
@@ -1860,15 +1869,122 @@ app.MapGet("/account/admin/professional-statuses", async (HttpContext ctx, Cance
     if (actor is null) return Results.Unauthorized();
     if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
             ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
-    await using var command = db.CreateCommand("SELECT status_key,title,description,color,icon,display_priority FROM astatradon.professional_statuses ORDER BY display_priority DESC,status_key");
+    await using var command = db.CreateCommand("SELECT status_key,title,description,color,icon,display_priority,is_system FROM astatradon.professional_statuses ORDER BY display_priority DESC,status_key");
     await using var reader = await command.ExecuteReaderAsync(ct);
     var statuses = new List<object>();
     while (await reader.ReadAsync(ct)) statuses.Add(new {
         key = reader.GetString(0), title = reader.GetString(1), description = reader.GetString(2),
-        color = reader.GetString(3), icon = reader.GetString(4), displayPriority = reader.GetInt32(5)
+        color = reader.GetString(3), icon = reader.GetString(4), displayPriority = reader.GetInt32(5), isSystem = reader.GetBoolean(6)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(statuses);
+});
+
+app.MapGet("/account/admin/professional-statuses/{statusKey}/history", async (string statusKey, HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
+            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var command = db.CreateCommand("""
+        SELECT h.action,h.snapshot,h.created_at,COALESCE(a.name,h.actor::text)
+        FROM astatradon.professional_status_catalog_audit h LEFT JOIN astatradon.accounts a ON a.id=h.actor
+        WHERE h.status_key=$1 ORDER BY h.created_at DESC,h.id DESC LIMIT 100
+        """);
+    Add(command, statusKey);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var history = new List<object>();
+    while (await reader.ReadAsync(ct)) history.Add(new { action=reader.GetString(0), snapshot=reader.GetString(1), createdAt=reader.GetDateTime(2), actor=reader.GetString(3) });
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(history);
+});
+
+app.MapPost("/account/admin/professional-statuses", async (HttpContext ctx, ProfessionalStatusDefinitionRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
+            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!IsValidProfessionalStatusDefinition(request, creating: true)) return Results.BadRequest(new { error = "invalid_professional_status" });
+    var key = request.Key!.Trim();
+    var snapshot = JsonSerializer.Serialize(new { key, title = request.Title!.Trim(), description = request.Description!.Trim(),
+        color = request.Color!.ToUpperInvariant(), icon = request.Icon!.Trim(), request.DisplayPriority, isSystem = false });
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    await using (var insert = new NpgsqlCommand("""
+        INSERT INTO astatradon.professional_statuses(status_key,title,description,color,icon,display_priority,is_system)
+        VALUES($1,$2,$3,$4,$5,$6,false)
+        """, connection, transaction)) {
+        Add(insert, key, request.Title.Trim(), request.Description.Trim(), request.Color.ToUpperInvariant(), request.Icon.Trim(), request.DisplayPriority);
+        try { await insert.ExecuteNonQueryAsync(ct); }
+        catch (PostgresException ex) when (ex.SqlState == "23505") { return Results.Conflict(new { error = "professional_status_key_exists" }); }
+    }
+    await WriteProfessionalStatusCatalogAudit(connection, transaction, actor.Value.Id, key, "created", snapshot, ct);
+    await transaction.CommitAsync(ct);
+    return Results.Created($"/account/admin/professional-statuses/{key}", new { key });
+});
+
+app.MapPut("/account/admin/professional-statuses/{statusKey}", async (string statusKey, HttpContext ctx, ProfessionalStatusDefinitionRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
+            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!IsValidCustomProfessionalStatusKey(statusKey) || !IsValidProfessionalStatusDefinition(request, creating: false))
+        return Results.BadRequest(new { error = "invalid_professional_status" });
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    string? before;
+    await using (var current = new NpgsqlCommand("""
+        SELECT jsonb_build_object('key',status_key,'title',title,'description',description,'color',color,'icon',icon,
+          'displayPriority',display_priority,'isSystem',is_system)::text
+        FROM astatradon.professional_statuses WHERE status_key=$1 AND NOT is_system FOR UPDATE
+        """, connection, transaction)) {
+        Add(current, statusKey); before = await current.ExecuteScalarAsync(ct) as string;
+    }
+    if (before is null) return Results.NotFound();
+    var after = JsonSerializer.Serialize(new { key = statusKey, title = request.Title!.Trim(), description = request.Description!.Trim(),
+        color = request.Color!.ToUpperInvariant(), icon = request.Icon!.Trim(), request.DisplayPriority, isSystem = false });
+    await using (var update = new NpgsqlCommand("""
+        UPDATE astatradon.professional_statuses SET title=$2,description=$3,color=$4,icon=$5,display_priority=$6,updated_at=now()
+        WHERE status_key=$1 AND NOT is_system
+        """, connection, transaction)) {
+        Add(update, statusKey, request.Title.Trim(), request.Description.Trim(), request.Color.ToUpperInvariant(), request.Icon.Trim(), request.DisplayPriority);
+        await update.ExecuteNonQueryAsync(ct);
+    }
+    await WriteProfessionalStatusCatalogAudit(connection, transaction, actor.Value.Id, statusKey, "updated", $"{{\"before\":{before},\"after\":{after}}}", ct);
+    await transaction.CommitAsync(ct);
+    return Results.NoContent();
+});
+
+app.MapDelete("/account/admin/professional-statuses/{statusKey}", async (string statusKey, HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageProfessionalStatuses,
+            ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!IsValidCustomProfessionalStatusKey(statusKey)) return Results.BadRequest(new { error = "system_status_immutable" });
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    string? snapshot;
+    await using (var current = new NpgsqlCommand("""
+        SELECT jsonb_build_object('key',status_key,'title',title,'description',description,'color',color,'icon',icon,
+          'displayPriority',display_priority,'isSystem',is_system)::text
+        FROM astatradon.professional_statuses WHERE status_key=$1 AND NOT is_system FOR UPDATE
+        """, connection, transaction)) { Add(current, statusKey); snapshot = await current.ExecuteScalarAsync(ct) as string; }
+    if (snapshot is null) return Results.NotFound();
+    await using (var assigned = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.accounts WHERE professional_status=$1)", connection, transaction)) {
+        Add(assigned, statusKey);
+        if ((bool)(await assigned.ExecuteScalarAsync(ct) ?? true)) return Results.Conflict(new { error = "professional_status_is_assigned" });
+    }
+    await using (var delete = new NpgsqlCommand("DELETE FROM astatradon.professional_statuses WHERE status_key=$1 AND NOT is_system", connection, transaction)) {
+        Add(delete, statusKey);
+        try { await delete.ExecuteNonQueryAsync(ct); }
+        catch (PostgresException ex) when (ex.SqlState == "23503") { return Results.Conflict(new { error = "professional_status_is_assigned" }); }
+    }
+    await WriteProfessionalStatusCatalogAudit(connection, transaction, actor.Value.Id, statusKey, "deleted", snapshot, ct);
+    await transaction.CommitAsync(ct);
+    return Results.NoContent();
 });
 
 app.MapGet("/account/admin/professional-statuses/users", async (HttpContext ctx, string? query, CancellationToken ct) => {
@@ -2791,6 +2907,13 @@ app.MapGet("/account/admin/audit", async (HttpContext ctx, CancellationToken ct)
             FROM astatradon.role_audit audit
             JOIN astatradon.accounts actor ON actor.id=audit.actor
             LEFT JOIN astatradon.accounts target ON target.id=audit.target
+            UNION ALL
+            SELECT audit.id,'professional_status_catalog'::text AS source,COALESCE(actor.name,audit.actor::text) AS actor,
+                   audit.status_key AS target,'professional_status_' || audit.action AS action,audit.action AS reason,audit.created_at,
+                   COALESCE(audit.snapshot->'before'->>'title',audit.snapshot->>'title') AS old_value,
+                   COALESCE(audit.snapshot->'after'->>'title',CASE WHEN audit.action='deleted' THEN NULL ELSE audit.snapshot->>'title' END) AS new_value
+            FROM astatradon.professional_status_catalog_audit audit
+            LEFT JOIN astatradon.accounts actor ON actor.id=audit.actor
         )
         """;
     const string filter = "WHERE ($1='' OR action ILIKE '%' || $1 || '%') AND ($2='' OR concat_ws(' ',actor,target,action,reason,old_value,new_value) ILIKE '%' || $2 || '%')";
@@ -2960,6 +3083,30 @@ static bool IsValidRoleDefinition(RoleDefinitionRequest request, bool creating)
         request.Priority is > 0 and <= 999 && request.Permissions is not null && request.Permissions.Length <= Enum.GetNames<PlatformPermission>().Length;
 }
 
+static bool IsValidCustomProfessionalStatusKey(string key) =>
+    Regex.IsMatch(key, "^custom_[A-Za-z0-9_]{1,32}$", RegexOptions.CultureInvariant);
+
+static bool IsValidProfessionalStatusDefinition(ProfessionalStatusDefinitionRequest request, bool creating)
+{
+    var validKey = !creating || (request.Key is not null && IsValidCustomProfessionalStatusKey(request.Key.Trim()));
+    return validKey && request.Title is { Length: > 0 and <= 80 } && !string.IsNullOrWhiteSpace(request.Title) &&
+        request.Description is { Length: <= 500 } && request.Color is not null &&
+        Regex.IsMatch(request.Color, "^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant) &&
+        request.Icon is { Length: > 0 and <= 40 } && Regex.IsMatch(request.Icon, "^[A-Za-z0-9_-]+$", RegexOptions.CultureInvariant) &&
+        request.DisplayPriority is >= 0 and <= 1000;
+}
+
+static async Task WriteProfessionalStatusCatalogAudit(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid actor,
+    string statusKey, string action, string snapshot, CancellationToken ct)
+{
+    await using var command = new NpgsqlCommand("""
+        INSERT INTO astatradon.professional_status_catalog_audit(actor,status_key,action,snapshot)
+        VALUES($1,$2,$3,$4::jsonb)
+        """, connection, transaction);
+    Add(command, actor, statusKey, action, snapshot);
+    await command.ExecuteNonQueryAsync(ct);
+}
+
 static async Task WriteRoleDefinitionAudit(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid actor,
     string roleKey, string action, string snapshot, CancellationToken ct)
 {
@@ -3044,6 +3191,7 @@ record Confirmation(string Token,string? Code);
 record MfaEnrollRequest(string? Password);
 record RoleDefinitionRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[]? Permissions,bool Assignable);
 record ProfessionalStatusRequest(string? Status, string? Reason);
+record ProfessionalStatusDefinitionRequest(string? Key, string? Title, string? Description, string? Color, string? Icon, int DisplayPriority);
 record AdminUserNoteRequest(string? Note);
 record DeviceTrustEnrollRequest(Guid ChallengeId,string? Password,string? PublicKeySpki,string? Signature,string? Name,string? OperatingSystem,string? AppVersion,bool StrictIp=false,string? SidPseudonym=null,string? InstallationId=null,string? TotpCode=null);
 record DeviceTrustRevokeRequest(Guid DeviceId,string? Password);

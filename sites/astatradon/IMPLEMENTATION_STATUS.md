@@ -1,3 +1,7 @@
+## Управление каталогом профессиональных статусов · 2026-12-18
+
+Website, Desktop и backend поддерживают разрешённые сервером создание, изменение, удаление и историю custom-статусов. Встроенные записи неизменяемы, используемые записи нельзя удалить, снимки до/после попадают в центральный Audit Center. Пройдены 59 Website checks, ServerChecks, Desktop Smoke и x64 Release-сборки; предупреждений и ошибок нет. Production не обновлялся; публикация сайта по-прежнему ограничена незакрытой проверкой юридических документов.
+
 ## Professional status catalog · 2026-12-18
 
 The shared catalog now includes all 14 requested professional labels. Professional status remains separate from administrative roles and does not grant capabilities. Existing custom entries survive catalog synchronization. All 59 Website checks, ServerChecks, Desktop Smoke, Release x64 build, and packaging passed without warnings or errors. Desktop package `artifacts/AstatRadon-0.5.0-admin-status-catalog-20261218-win-x64.zip` contains 821 entries with no PDB files; SHA-256 `055AD4CFA0C7D4C60D31BCD8796FFC7162761B9FA0E4676FB27EA04BBE5B7FEA`. Production was not changed.

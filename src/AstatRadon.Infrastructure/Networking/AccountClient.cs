@@ -385,6 +385,27 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
+	public async Task<IReadOnlyList<JsonElement>> GetProfessionalStatusCatalogHistoryAsync(string key, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/professional-statuses/" + Uri.EscapeDataString(key) + "/history", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task CreateProfessionalStatusAsync(ProfessionalStatusDefinitionWriteRequest request, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Post, "account/admin/professional-statuses", JsonContent.Create(request), ct)) { }
+	}
+
+	public async Task UpdateProfessionalStatusAsync(string key, ProfessionalStatusDefinitionWriteRequest request, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Put, "account/admin/professional-statuses/" + Uri.EscapeDataString(key), JsonContent.Create(request), ct)) { }
+	}
+
+	public async Task DeleteProfessionalStatusAsync(string key, CancellationToken ct = default)
+	{
+		using (await AuthorizedAsync(HttpMethod.Delete, "account/admin/professional-statuses/" + Uri.EscapeDataString(key), null, ct)) { }
+	}
+
 	public async Task<IReadOnlyList<JsonElement>> SearchProfessionalStatusUsersAsync(string query, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/professional-statuses/users?query=" + Uri.EscapeDataString(query), null, ct);
@@ -562,4 +583,5 @@ public sealed record TrustedDeviceInfo(Guid DeviceId,string Name,string Operatin
 public sealed record LoginHistoryResponse(int UnreadCount,IReadOnlyList<LoginHistoryItem> Items);
 public sealed record LoginHistoryItem(long Id,Guid SessionFamily,string LoginType,string DeviceName,string OperatingSystem,string AppVersion,string? IpAddress,DateTime CreatedAt,DateTime? ReadAt);
 public sealed record RoleDefinitionWriteRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[] Permissions,bool Assignable);
+public sealed record ProfessionalStatusDefinitionWriteRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int DisplayPriority);
 public sealed record AdminAuditPage(IReadOnlyList<JsonElement> Items,int Total,int Page,int PageSize);

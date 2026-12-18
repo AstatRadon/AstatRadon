@@ -1373,8 +1373,14 @@ Check(mainWindowSource.Contains("BuildProfessionalStatusesAsync", StringComparis
       mainWindowSource.Contains("Основание должно содержать от 3 до 500 символов", StringComparison.Ordinal) &&
       accountClientSource.Contains("SearchProfessionalStatusUsersAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("AssignProfessionalStatusAsync", StringComparison.Ordinal) &&
-      accountClientSource.Contains("GetProfessionalStatusHistoryAsync", StringComparison.Ordinal),
-    "Desktop professional-status UI is capability-gated and supports search, audited assignment, and history");
+      accountClientSource.Contains("GetProfessionalStatusHistoryAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("CreateProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("UpdateProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("DeleteProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetProfessionalStatusCatalogHistoryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Создать или изменить пользовательский статус", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("системные статусы защищены", StringComparison.Ordinal),
+    "Desktop professional-status UI is capability-gated and supports audited custom catalog CRUD, assignment, and history");
 Check(mainWindowSource.Contains("Текущий план аккаунта", StringComparison.Ordinal) &&
       mainWindowSource.Contains("vm.AccountPlan", StringComparison.Ordinal) &&
       mainWindowSource.Contains("vm.CanManageSupport", StringComparison.Ordinal) &&

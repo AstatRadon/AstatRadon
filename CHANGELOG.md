@@ -1,5 +1,12 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Audited custom professional status catalog
+
+- Added backend-authorized create, edit, delete and history operations for `custom_` professional statuses. Built-in statuses cannot be changed; assigned statuses cannot be deleted. Catalog changes are recorded with before/after snapshots and appear in the central Audit Center.
+- Website and native Desktop now manage the shared catalog, review status history and retain the existing audited assignment flow. Custom status labels remain separate from administrative permissions.
+- All 59 Website checks, ServerChecks and Desktop Smoke passed. Server and x64 Desktop Release builds completed with zero warnings/errors. The Windows x64 package has 821 entries, no PDB files, size 149,611,696 bytes, SHA-256 `096B63F9C6D274BC3FF75CEBF3C6C8B4DD13A19D5745591729C23B2D8456BEA`.
+- Source and API-served Control Center assets are synchronized. Public site release remains gated by the unapproved legal documents.
+
 ## 0.5.0 — Expanded professional status catalog
 
 - Added the requested OSINT, penetration testing, forensics, malware analysis, reverse engineering, network engineering, Red/Blue/Purple Team, bug bounty, instructor, and verified expert statuses to the shared catalog used by Website and Desktop. They remain professional labels and do not grant administrative permissions.
