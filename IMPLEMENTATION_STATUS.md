@@ -1,6 +1,6 @@
 ## PostgreSQL integration migration bootstrap · 2026-12-18
 
-Resolved the CI integration failure on a fresh PostgreSQL instance: migration mode no longer attempts normal Owner/custom-role readiness queries before creating the schema. Relaxed the professional-status catalog count from an outdated exact value to a minimum, so additive system statuses do not break authorization schema verification. API Release build passed with zero warnings/errors; ServerChecks, Desktop Smoke, and all 63 Website checks passed. The PostgreSQL-backed CI integration is pending rerun. No production deployment.
+Resolved fresh-database migration setup and additive catalog-count failures. The PostgreSQL suite then reached the unauthenticated admin-write matrix; corrected malformed note, role, professional-status, and appeal-review payloads so those probes test authorization rather than request validation. API Release build, ServerChecks, Desktop Smoke, and all 63 Website checks passed locally. PostgreSQL CI rerun is still pending; one run failed on another malformed appeal-review body, which has since been corrected, and a later checkout attempt hit a transient GitHub connection error. No production deployment.
 
 ## Moderation notifications · 2026-12-18
 
