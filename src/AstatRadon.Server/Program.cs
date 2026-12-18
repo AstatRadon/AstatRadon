@@ -544,6 +544,7 @@ if (args.Contains("--migrate"))
             summary text NOT NULL CHECK(length(summary) BETWEEN 1 AND 500),
             created_at timestamptz NOT NULL DEFAULT now(), read_at timestamptz,
             UNIQUE(account,event_key));
+        ALTER TABLE astatradon.support_notifications ALTER COLUMN ticket DROP NOT NULL;
         CREATE INDEX IF NOT EXISTS support_notifications_unread ON astatradon.support_notifications(account,created_at DESC) WHERE read_at IS NULL;
         CREATE TABLE IF NOT EXISTS astatradon.forum_topics (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, author uuid NOT NULL REFERENCES astatradon.accounts(id),
@@ -2573,6 +2574,26 @@ app.MapPost("/account/admin/moderation", async (HttpContext ctx, ModerationReque
         """, connection, transaction))
     {
         Add(audit, actorId, targetId, action, reason); await audit.ExecuteNonQueryAsync(ct);
+    }
+    var notificationSummary = action switch
+    {
+        "warn" => $"На аккаунт вынесено предупреждение. Основание: {reason}",
+        "block" => $"Аккаунт заблокирован. Основание: {reason}",
+        "unblock" => "Блокировка аккаунта снята.",
+        "suspend" => $"Вход временно ограничен на {request.DurationMinutes} мин. Основание: {reason}",
+        "mute" => $"Отправка сообщений временно ограничена на {request.DurationMinutes} мин. Основание: {reason}",
+        "unmute" => "Ограничение на отправку сообщений снято.",
+        "revoke_sessions" => "Администратор завершил активные сеансы аккаунта.",
+        _ => $"Выполнено действие модерации: {action}. Основание: {reason}"
+    };
+    if (notificationSummary.Length > 500) notificationSummary = notificationSummary[..500];
+    await using (var notification = new NpgsqlCommand("""
+        INSERT INTO astatradon.support_notifications(account,ticket,event_key,summary)
+        VALUES ($1,NULL,$2,$3) ON CONFLICT(account,event_key) DO NOTHING
+        """, connection, transaction))
+    {
+        Add(notification, targetId, $"moderation:{Guid.NewGuid():N}", notificationSummary);
+        await notification.ExecuteNonQueryAsync(ct);
     }
     await transaction.CommitAsync(ct);
     return Results.NoContent();

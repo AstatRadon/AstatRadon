@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## Moderation notifications
+
+Warnings, account restrictions, chat restrictions, removals and session revocations now appear in the affected user's account notification center in Website and Desktop. The sanction, audit event and notification are saved together.
+
 ## Nexus role filters
 
 Website and Desktop now load the community role filter options from the authenticated shared API catalog. Custom roles can be selected in channel history and search, while the existing grouped filters remain available.

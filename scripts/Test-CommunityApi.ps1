@@ -719,6 +719,11 @@ $probe$;
     $moderatorWarnBody=@{userName=$otherUsername;action='warn';reason='moderator member-scope integration'}|ConvertTo-Json -Compress
     $moderatorWarn=Invoke-WebRequest ($base+'account/admin/moderation') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $moderatorWarnBody -SkipHttpErrorCheck
     Assert-Status $moderatorWarn 204 'Moderator can warn a Member within the moderation scope'
+    $moderatedUserNotifications=Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $otherHeaders
+    $moderationNotification=@($moderatedUserNotifications|Where-Object {$_.type -eq 'account' -and $_.ticketId -eq 0 -and $_.summary -match 'предупреждение'}|Select-Object -First 1)
+    if($moderationNotification.Count -ne 1){throw 'Applied warning was not delivered to the affected account notification feed.'}
+    $moderationNotificationRead=Invoke-WebRequest ($base+'account/notifications/'+$moderationNotification[0].id+'/read') -Method Put -SkipCertificateCheck -Headers $otherHeaders -SkipHttpErrorCheck
+    Assert-Status $moderationNotificationRead 204 'Affected account can mark its moderation notification read'
     Invoke-Sql "UPDATE astatradon.accounts SET role='Admin' WHERE id='$otherFixtureId'"
     $moderatorPeerWarn=Invoke-WebRequest ($base+'account/admin/moderation') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $moderatorWarnBody -SkipHttpErrorCheck
     Assert-Status $moderatorPeerWarn 403 'Moderator cannot warn an Admin above the moderation scope'
