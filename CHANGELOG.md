@@ -28,3 +28,4 @@ Version 0.5.0 advances shared account administration, moderation, professional s
 - Updated the comprehensive integration suite's Community route count to 86 after matching every route to one explicit auth classification.
 - Updated the same suite's Program endpoint count to the verified 78 method/path routes.
 - Corrected the delegated role integration probe: official news publishing is Owner-only, so ContentManager must be denied despite content-management capabilities.
+- Replaced the stale exact professional-status count with an explicit assertion for all 14 statuses required by the administration specification.

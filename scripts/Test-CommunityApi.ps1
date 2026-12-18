@@ -801,7 +801,8 @@ $probe$;
     $statusCatalog=Invoke-RestMethod ($base+'account/admin/professional-statuses') -SkipCertificateCheck -Headers $headers
     $statusUsers=Invoke-RestMethod ($base+'account/admin/professional-statuses/users?query='+[uri]::EscapeDataString($username)) -SkipCertificateCheck -Headers $headers
     if(@($statusUsers|Where-Object {$_.accountId -eq $fixtureId -and $_.role -eq 'SuperAdministrator' -and $_.professionalStatus -eq 'Member'}).Count -ne 1){throw 'Professional status search did not return the minimal user record with separated role/status.'}
-    if($statusCatalog.Count -ne 12 -or @($statusCatalog|Where-Object {$_.key -eq 'Analyst'}).Count -ne 1){throw 'Professional status catalog is incomplete.'}
+    $requiredProfessionalStatuses=@('Developer','SecurityResearcher','OSINTInvestigator','PenetrationTester','DigitalForensicsAnalyst','MalwareAnalyst','ReverseEngineer','NetworkEngineer','RedTeam','BlueTeam','PurpleTeam','BugBountyHunter','Instructor','VerifiedExpert')
+    if(@($statusCatalog|Where-Object {$_.key -in $requiredProfessionalStatuses}).Count -ne $requiredProfessionalStatuses.Count -or @($statusCatalog|Where-Object {$_.key -eq 'Analyst'}).Count -ne 1){throw 'Professional status catalog is missing a required built-in status.'}
     $statusUpdate=Invoke-WebRequest ($base+"account/admin/users/$fixtureId/professional-status") -Method Put -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{status='Analyst';reason='professional status integration'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
     Assert-Status $statusUpdate 204 'Authorized administrator assigns a professional status'
     $statusProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
