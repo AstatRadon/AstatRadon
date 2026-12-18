@@ -2083,27 +2083,26 @@ app.MapGet("/account/admin/users/{accountId:guid}/professional-status-history", 
 
 app.MapPost("/account/admin/role-definitions", async (HttpContext ctx, RoleDefinitionRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
-    var actor = await ReadAdminActor(db, ctx, ct);
-    if (actor is null) return Results.Unauthorized();
-    var isOwner = ownerAccountId == actor.Value.Id;
-    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageRoles, isOwner, ct))
-        return Results.StatusCode(StatusCodes.Status403Forbidden);
-    if (!IsValidRoleDefinition(request, creating: true)) return Results.BadRequest(new { error = "invalid_role_definition" });
-
-    var actorPermissions = await RolePermissions.GetPermissionsAsync(db, actor.Value.Role, isOwner, ct);
-    var permissions = request.Permissions!.Distinct(StringComparer.Ordinal).ToArray();
-    if (permissions.Any(permission => !Enum.TryParse<PlatformPermission>(permission, false, out _) ||
-                                      permission is nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews) ||
-                                      !actorPermissions.Contains(permission)))
-        return Results.BadRequest(new { error = "role_permissions_exceed_actor" });
-    var actorPriority = await RoleHierarchy.RankAsync(db, actor.Value.Role, ct);
-    if (request.Priority >= actorPriority) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!IsValidRoleDefinition(request, creating: true) || request.Permissions is null ||
+        request.Permissions.Length > Enum.GetNames<PlatformPermission>().Length) return Results.BadRequest(new { error = "invalid_role_definition" });
+    var permissions = request.Permissions.Distinct(StringComparer.Ordinal).ToArray();
 
     var key = request.Key!.Trim();
-    var snapshot = JsonSerializer.Serialize(new { key, request.Title, request.Description, request.Color, request.Icon,
-        request.Priority, permissions, request.Assignable, isSystem = false });
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
+    var actor = await ReadLockedActor(connection, transaction, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    var authority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, transaction, actor.Value.Role, actor.Value.Role,
+        actor.Value.Role, ownerAccountId == actor.Value.Id, ct);
+    if (!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles)))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (permissions.Any(permission => !Enum.TryParse<PlatformPermission>(permission, false, out _) ||
+                                      permission is nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews) ||
+                                      !authority.ActorPermissions.Contains(permission)))
+        return Results.BadRequest(new { error = "role_permissions_exceed_actor" });
+    if (request.Priority >= authority.ActorPriority) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var snapshot = JsonSerializer.Serialize(new { key, request.Title, request.Description, request.Color, request.Icon,
+        request.Priority, permissions, request.Assignable, isSystem = false });
     await using (var insert = new NpgsqlCommand("""
         INSERT INTO astatradon.platform_roles(role_key,title,description,color,icon,priority,permissions,is_system,assignable)
         VALUES($1,$2,$3,$4,$5,$6,$7,false,$8)
@@ -2122,24 +2121,24 @@ app.MapPost("/account/admin/role-definitions", async (HttpContext ctx, RoleDefin
 
 app.MapPut("/account/admin/role-definitions/{roleKey}", async (string roleKey, HttpContext ctx, RoleDefinitionRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
-    var actor = await ReadAdminActor(db, ctx, ct);
-    if (actor is null) return Results.Unauthorized();
-    var isOwner = ownerAccountId == actor.Value.Id;
-    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageRoles, isOwner, ct))
-        return Results.StatusCode(StatusCodes.Status403Forbidden);
-    if (!roleKey.StartsWith("custom_", StringComparison.Ordinal) || !IsValidRoleDefinition(request, creating: false))
+    if (!roleKey.StartsWith("custom_", StringComparison.Ordinal) || !IsValidRoleDefinition(request, creating: false) ||
+        request.Permissions is null || request.Permissions.Length > Enum.GetNames<PlatformPermission>().Length)
         return Results.BadRequest(new { error = "invalid_role_definition" });
-    var actorPermissions = await RolePermissions.GetPermissionsAsync(db, actor.Value.Role, isOwner, ct);
     var permissions = request.Permissions!.Distinct(StringComparer.Ordinal).ToArray();
-    if (permissions.Any(permission => !Enum.TryParse<PlatformPermission>(permission, false, out _) ||
-                                      permission is nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews) ||
-                                      !actorPermissions.Contains(permission)))
-        return Results.BadRequest(new { error = "role_permissions_exceed_actor" });
-    var actorPriority = await RoleHierarchy.RankAsync(db, actor.Value.Role, ct);
-    if (request.Priority >= actorPriority) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
+    var actor = await ReadLockedActor(connection, transaction, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    var authority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, transaction, actor.Value.Role, actor.Value.Role,
+        actor.Value.Role, ownerAccountId == actor.Value.Id, ct);
+    if (!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles)))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (permissions.Any(permission => !Enum.TryParse<PlatformPermission>(permission, false, out _) ||
+                                      permission is nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews) ||
+                                      !authority.ActorPermissions.Contains(permission)))
+        return Results.BadRequest(new { error = "role_permissions_exceed_actor" });
+    if (request.Priority >= authority.ActorPriority) return Results.StatusCode(StatusCodes.Status403Forbidden);
     string? oldSnapshot;
     int oldPriority;
     await using (var current = new NpgsqlCommand("""
@@ -2172,23 +2171,29 @@ app.MapPut("/account/admin/role-definitions/{roleKey}", async (string roleKey, H
 
 app.MapDelete("/account/admin/role-definitions/{roleKey}", async (string roleKey, HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
-    var actor = await ReadAdminActor(db, ctx, ct);
-    if (actor is null) return Results.Unauthorized();
-    var isOwner = ownerAccountId == actor.Value.Id;
-    if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ManageRoles, isOwner, ct))
-        return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (!roleKey.StartsWith("custom_", StringComparison.Ordinal)) return Results.BadRequest(new { error = "system_role_immutable" });
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
+    var actor = await ReadLockedActor(connection, transaction, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    var authority = await RolePermissions.ReadAssignmentSnapshotAsync(connection, transaction, actor.Value.Role, actor.Value.Role,
+        actor.Value.Role, ownerAccountId == actor.Value.Id, ct);
+    if (!authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles)))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
     string? snapshot;
+    int rolePriority;
     await using (var current = new NpgsqlCommand("""
         SELECT jsonb_build_object('key',role_key,'title',title,'description',description,'color',color,'icon',icon,
-          'priority',priority,'permissions',permissions,'assignable',assignable)::text
+          'priority',priority,'permissions',permissions,'assignable',assignable)::text,priority
         FROM astatradon.platform_roles WHERE role_key=$1 AND NOT is_system FOR UPDATE
         """, connection, transaction)) {
-        Add(current, roleKey); snapshot = await current.ExecuteScalarAsync(ct) as string;
+        Add(current, roleKey);
+        await using var reader = await current.ExecuteReaderAsync(ct);
+        snapshot = await reader.ReadAsync(ct) ? reader.GetString(0) : null;
+        rolePriority = snapshot is null ? 0 : reader.GetInt32(1);
     }
     if (snapshot is null) return Results.NotFound();
+    if (rolePriority >= authority.ActorPriority) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using (var assigned = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.accounts WHERE role=$1)", connection, transaction)) {
         Add(assigned, roleKey);
         if ((bool)(await assigned.ExecuteScalarAsync(ct) ?? true)) return Results.Conflict(new { error = "role_is_assigned" });

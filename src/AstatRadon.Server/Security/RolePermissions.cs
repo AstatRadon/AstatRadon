@@ -55,7 +55,10 @@ public static class RolePermissions
             ? Enum.GetNames<PlatformPermission>().ToHashSet(StringComparer.Ordinal)
             : roles.TryGetValue(actorRole, out var actor) ? actor.Permissions.ToHashSet(StringComparer.Ordinal) : new(StringComparer.Ordinal);
         if (actorRole != "Owner" || !actorIsConfiguredOwner)
+        {
+            actorPermissions.Remove(nameof(PlatformPermission.ManagePlatform));
             actorPermissions.Remove(nameof(PlatformPermission.PublishNews));
+        }
         var requestedExists = roles.TryGetValue(requestedRole, out var requested);
         roles.TryGetValue(actorRole, out var actorDefinition);
         roles.TryGetValue(targetRole, out var targetDefinition);
@@ -79,17 +82,4 @@ public static class RolePermissions
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
-    public static async Task<HashSet<string>> GetPermissionsAsync(NpgsqlDataSource db, string? role,
-        bool isConfiguredOwner, CancellationToken ct)
-    {
-        if (role == "Owner" && isConfiguredOwner)
-            return Enum.GetNames<PlatformPermission>().ToHashSet(StringComparer.Ordinal);
-        await using var command = db.CreateCommand("SELECT permissions FROM astatradon.platform_roles WHERE role_key=$1");
-        command.Parameters.AddWithValue(role ?? "");
-        var value = await command.ExecuteScalarAsync(ct);
-        var permissions = value is string[] values ? values.ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
-        permissions.Remove(nameof(PlatformPermission.ManagePlatform));
-        permissions.Remove(nameof(PlatformPermission.PublishNews));
-        return permissions;
-    }
 }

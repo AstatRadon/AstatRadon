@@ -453,6 +453,7 @@ internal static class ServerChecks
                                             handler.Contains("Request.Headers.Authorization", StringComparison.Ordinal) || delegatesAuthorization;
                 var hasPermissionGate = handler.Contains("HasPermission(", StringComparison.Ordinal) ||
                                         handler.Contains("RolePermissions.HasAsync(", StringComparison.Ordinal) ||
+                                        handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles))", StringComparison.Ordinal) ||
                                         handler.Contains("IsOwner(", StringComparison.Ordinal) ||
                                         (handler.Contains("actor.Value.Role!=\"Owner\"", StringComparison.Ordinal) &&
                                          handler.Contains("ownerAccountId != actor.Value.Id", StringComparison.Ordinal)) || delegatesAuthorization;
@@ -475,6 +476,25 @@ internal static class ServerChecks
             !roleAssignmentHandler.Contains("targetRole == \"Owner\"", StringComparison.Ordinal))
             throw new InvalidOperationException("Role assignment must recheck the locked actor permission snapshot, exclude deleted targets, and preserve hierarchy and Owner protections.");
         Console.WriteLine("PASS role assignment rechecks locked permissions and excludes deleted targets while preserving hierarchy/Owner protections");
+        foreach (var routePath in new[]
+                 {
+                     "app.MapPost(\"/account/admin/role-definitions\"",
+                     "app.MapPut(\"/account/admin/role-definitions/{roleKey}\"",
+                     "app.MapDelete(\"/account/admin/role-definitions/{roleKey}\""
+                 })
+        {
+            var start = roleAssignmentStart.IndexOf(routePath, StringComparison.Ordinal);
+            var end = start < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", start + 1, StringComparison.Ordinal);
+            var handler = start < 0 ? string.Empty : roleAssignmentStart[start..(end < 0 ? roleAssignmentStart.Length : end)];
+            if (!handler.Contains("ReadLockedActor(connection, transaction, ctx, ct)", StringComparison.Ordinal) ||
+                !handler.Contains("ReadAssignmentSnapshotAsync(connection, transaction", StringComparison.Ordinal) ||
+                !handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.ManageRoles))", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Role definition mutation {routePath} must authorize from locked current role data.");
+            if (routePath.Contains("MapDelete", StringComparison.Ordinal) &&
+                !handler.Contains("rolePriority >= authority.ActorPriority", StringComparison.Ordinal))
+                throw new InvalidOperationException("Deleting a role must not let an administrator remove an equal or higher-priority role.");
+        }
+        Console.WriteLine("PASS role definition mutations lock current actor/role permissions and enforce hierarchy for deletion");
         var roleHierarchyStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/role-hierarchy\"", StringComparison.Ordinal);
         var roleHierarchyNextRoute = roleHierarchyStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", roleHierarchyStart + 1, StringComparison.Ordinal);
         var roleHierarchyHandler = roleHierarchyStart < 0 ? string.Empty : roleAssignmentStart[roleHierarchyStart..(roleHierarchyNextRoute < 0 ? roleAssignmentStart.Length : roleHierarchyNextRoute)];
@@ -724,7 +744,8 @@ internal static class ServerChecks
         Console.WriteLine("PASS Legacy Administrator keeps its administrative grants and Analyst accounts keep Analyst status without gaining privileges");
         var rolePermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "RolePermissions.cs"));
         if (!rolePermissionsSource.Contains("permission is PlatformPermission.ManagePlatform or PlatformPermission.PublishNews) return false;", StringComparison.Ordinal) ||
-            !rolePermissionsSource.Contains("permissions.Remove(nameof(PlatformPermission.PublishNews));", StringComparison.Ordinal) ||
+            !rolePermissionsSource.Contains("actorPermissions.Remove(nameof(PlatformPermission.ManagePlatform));", StringComparison.Ordinal) ||
+            !rolePermissionsSource.Contains("actorPermissions.Remove(nameof(PlatformPermission.PublishNews));", StringComparison.Ordinal) ||
             rolePermissionsSource.Contains("public static bool Has(", StringComparison.Ordinal) ||
             !programSource.Contains("if (roleKey != \"Owner\") permissions = permissions.Where(permission => permission is not (nameof(PlatformPermission.ManagePlatform) or nameof(PlatformPermission.PublishNews)))", StringComparison.Ordinal))
             throw new InvalidOperationException("Only the verified Owner may retain or receive the critical news/platform permissions.");
