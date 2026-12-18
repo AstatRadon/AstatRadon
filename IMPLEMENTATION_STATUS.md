@@ -1,3 +1,7 @@
+## Professional status catalog · 2026-12-18
+
+Seeded all 14 requested professional labels for the shared API catalog consumed by Website and native Desktop. They do not grant administrative permissions. Existing custom rows are preserved by the startup upsert; assignment still requires `ManageProfessionalStatuses` and records history. All 59 Website checks, ServerChecks, Desktop Smoke, Release x64 build and packaging passed; build had zero warnings/errors. Package `artifacts/AstatRadon-0.5.0-admin-status-catalog-20261218-win-x64.zip`: 149,608,162 bytes, 821 entries, no PDB; SHA-256 `055AD4CFA0C7D4C60D31BCD8796FFC7162761B9FA0E4676FB27EA04BBE5B7FEA`. No production deployment.
+
 ## Admin Audit Center · 2026-12-18
 
 Audit records now support permission-checked action and text filters, fixed 50-entry server pagination, total metadata, role before/after values, and `no-store`. Website exports the current authorized results page in CSV/JSON with spreadsheet-formula mitigation; native Desktop supports the same filters and paging. All 58 Website checks, ServerChecks and Desktop Smoke passed. Release x64 build passed with zero warnings/errors. Package `artifacts/AstatRadon-0.5.0-admin-audit-r2-20261218-win-x64.zip`: 149,608,174 bytes; 821 entries, no PDB; SHA-256 `4C1EBAFC28C2DAB6DB042704D0E6CF2F3E0EAE22C95E87636886693B5AFCEF07`. No production deployment.

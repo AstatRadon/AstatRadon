@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Expanded professional status catalog
+
+- Added the requested OSINT, penetration testing, forensics, malware analysis, reverse engineering, network engineering, Red/Blue/Purple Team, bug bounty, instructor, and verified expert statuses to the shared catalog used by Website and Desktop. They remain professional labels and do not grant administrative permissions.
+- Startup catalog synchronization updates built-in entries only and preserves custom status rows.
+- Added catalog regression coverage; existing assignment and status history continue to use the dedicated `ManageProfessionalStatuses` permission.
+
 ## 0.5.0 — Searchable Audit Center
 
 - The Website and native Desktop Audit Centers now search and filter server audit events with bounded server-side pagination. Role changes include their previous and new role values; private audit responses stay `no-store` and require `ViewAuditLogs`.

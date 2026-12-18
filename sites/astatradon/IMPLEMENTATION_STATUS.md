@@ -1,3 +1,7 @@
+## Professional status catalog · 2026-12-18
+
+The shared catalog now includes all 14 requested professional labels. Professional status remains separate from administrative roles and does not grant capabilities. Existing custom entries survive catalog synchronization. All 59 Website checks, ServerChecks, Desktop Smoke, Release x64 build, and packaging passed without warnings or errors. Desktop package `artifacts/AstatRadon-0.5.0-admin-status-catalog-20261218-win-x64.zip` contains 821 entries with no PDB files; SHA-256 `055AD4CFA0C7D4C60D31BCD8796FFC7162761B9FA0E4676FB27EA04BBE5B7FEA`. Production was not changed.
+
 ## Admin Audit Center · 2026-12-18
 
 Server-side audit filters, 50-entry paging and totals now power the Website and native Desktop. Role events retain old/new role keys, and private reads require `ViewAuditLogs` with `no-store`. Website exports the authorized page as CSV/JSON with formula injection protection. All 58 Website checks, ServerChecks and Desktop Smoke passed; Release x64 built without warnings/errors. Desktop package `artifacts/AstatRadon-0.5.0-admin-audit-r2-20261218-win-x64.zip` contains 821 entries with no PDB files; SHA-256 `4C1EBAFC28C2DAB6DB042704D0E6CF2F3E0EAE22C95E87636886693B5AFCEF07`. Production was not changed.
