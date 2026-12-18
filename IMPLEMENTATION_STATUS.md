@@ -1,3 +1,7 @@
+## Admin Audit Center · 2026-12-18
+
+Audit records now support permission-checked action and text filters, fixed 50-entry server pagination, total metadata, role before/after values, and `no-store`. Website exports the current authorized results page in CSV/JSON with spreadsheet-formula mitigation; native Desktop supports the same filters and paging. All 58 Website checks, ServerChecks and Desktop Smoke passed. Release x64 build passed with zero warnings/errors. Package `artifacts/AstatRadon-0.5.0-admin-audit-r2-20261218-win-x64.zip`: 149,608,174 bytes; 821 entries, no PDB; SHA-256 `4C1EBAFC28C2DAB6DB042704D0E6CF2F3E0EAE22C95E87636886693B5AFCEF07`. No production deployment.
+
 ## Admin user detail cards · 2026-12-18
 
 Desktop and Website now open an account detail card with capability-scoped email, active session metadata, MFA state, professional status, moderation state, and role/moderation/status history. `ManageAccounts` gates email/session/MFA details and append-only private notes; `ManageUsers`, moderation, audit, role and professional-status histories each retain their own permission checks. Session tokens and IPs are not returned. Role history now stores old/new role keys using additive PostgreSQL migration. Website regressions, ServerChecks, Desktop Smoke, Release x64 build, and the 821-entry ZIP validation passed; build had zero warnings/errors and no PDB files. Desktop archive `artifacts/AstatRadon-0.5.0-admin-card-20261218-win-x64.zip` SHA-256: `F92DF57635F0CD98E8D3683680F084DBA9C4BFB6EB8520E24C61347E26E9B877`. Production remains unchanged.

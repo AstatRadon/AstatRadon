@@ -1,0 +1,28 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '../..');
+const control = path.join(root, 'sites/astatradon/src/control');
+const api = path.join(root, 'src/AstatRadon.Server/wwwroot/control');
+const html = fs.readFileSync(path.join(control, 'index.html'), 'utf8');
+const script = fs.readFileSync(path.join(control, 'control.js'), 'utf8');
+const apiScript = fs.readFileSync(path.join(api, 'control.js'), 'utf8');
+const backend = fs.readFileSync(path.join(root, 'src/AstatRadon.Server/Program.cs'), 'utf8');
+
+assert.equal(script, apiScript, 'Website and API Control Center source must be identical');
+assert.match(html, /id="audit-query"[^>]*maxlength="120"/, 'audit search must have a bounded query');
+assert.match(html, /id="audit-action"/, 'audit view must provide an action filter');
+assert.match(html, /id="audit-previous"[\s\S]*id="audit-next"/, 'audit view must provide paging');
+assert.match(html, /audit-export-csv[\s\S]*audit-export-json/, 'audit view must offer CSV and JSON exports');
+assert.match(script, /apiResponse\(`\/account\/admin\/audit\?\$\{params\}`\)/, 'audit page must use the authorized no-store API response');
+assert.match(script, /X-Total-Count[\s\S]*X-Page-Size/, 'audit page must display server pagination metadata');
+assert.match(script, /replaceAll\('\"', '\"\"'\)/, 'CSV export must escape embedded quotes');
+assert.match(script, /\^\[=\+\\-@\\t\\r\]/, 'CSV export must prevent spreadsheet formula injection');
+assert.match(backend, /app\.MapGet\("\/account\/admin\/audit"[\s\S]*PlatformPermission\.ViewAuditLogs/, 'audit reads must retain the backend permission check');
+assert.match(backend, /query\.Length > 120 \|\| actionFilter\.Length > 80/, 'audit filters must be bounded');
+assert.match(backend, /LIMIT \$3 OFFSET \$4[\s\S]*X-Total-Count[\s\S]*X-Page-Size/, 'audit reads must use bounded server pagination and totals');
+assert.match(backend, /audit\.old_role,audit\.new_role/, 'role audit must expose previous and new role values');
+assert.match(backend, /CacheControl = "no-store"|CacheControl = "no-store"/, 'audit responses must not be cached');
+
+console.log('PASS Audit Center search, action filters, paging, exports, permission gate, and role-change details');

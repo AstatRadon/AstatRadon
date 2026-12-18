@@ -6,6 +6,8 @@ let currentUserName = null;
 let activeCapabilities = {};
 let rolePriorities = new Map();
 let roleDefinitions = [];
+let auditPage = 1;
+let auditRecords = [];
 const $ = (selector) => document.querySelector(selector);
 const login = $('#login'), app = $('#app'), toast = $('#toast');
 if (location.protocol === 'file:') {
@@ -473,18 +475,46 @@ async function refreshUsers(){
 
 async function loadAudit() {
   const container = $('#audit-results'); container.replaceChildren(element('div', 'empty', 'Загрузка журнала…'));
-  const records = await api('/account/admin/audit'); container.replaceChildren();
-  if (!records.length) { container.append(element('div', 'empty', 'Записей пока нет.')); return; }
+  const params = new URLSearchParams({ page: String(auditPage) });
+  if ($('#audit-query').value.trim()) params.set('query', $('#audit-query').value.trim());
+  if ($('#audit-action').value) params.set('action', $('#audit-action').value);
+  const response = await apiResponse(`/account/admin/audit?${params}`), records = await response.json();
+  auditRecords = records; auditPage = Number(response.headers.get('X-Current-Page') || auditPage);
+  const total = Number(response.headers.get('X-Total-Count') || records.length), size = Number(response.headers.get('X-Page-Size') || 50), pages = Math.max(1, Math.ceil(total / size));
+  $('#audit-pagination').textContent = `${total} событий · стр. ${auditPage} из ${pages}`;
+  $('#audit-previous').disabled = auditPage <= 1; $('#audit-next').disabled = auditPage >= pages;
+  container.replaceChildren();
+  if (!records.length) { container.append(element('div', 'empty', 'Подходящих событий нет.')); return; }
   const table = element('table', 'data-table'), head = table.createTHead().insertRow();
-  ['ДАТА', 'ИНИЦИАТОР', 'ЦЕЛЬ', 'ДЕЙСТВИЕ', 'ПРИЧИНА'].forEach((label) => head.append(element('th', '', label)));
+  ['ДАТА', 'ИНИЦИАТОР', 'ЦЕЛЬ', 'ДЕЙСТВИЕ', 'ПРИЧИНА', 'ИЗМЕНЕНИЕ'].forEach((label) => head.append(element('th', '', label)));
   const body = table.createTBody();
   records.forEach((item) => {
     const row = body.insertRow(); row.insertCell().textContent = new Date(item.createdAt).toLocaleString('ru-RU');
     row.insertCell().textContent = item.actor; row.insertCell().textContent = item.target;
     row.insertCell().textContent = item.action; row.insertCell().textContent = item.reason;
+    row.insertCell().textContent = item.oldValue || item.newValue ? `${item.oldValue || '—'} → ${item.newValue || '—'}` : '—';
   });
   container.append(table);
 }
+
+$('#audit-filter').addEventListener('submit', (event) => { event.preventDefault(); auditPage = 1; loadAudit().catch((e) => notify(e.message, true)); });
+$('#audit-previous').addEventListener('click', () => { auditPage = Math.max(1, auditPage - 1); loadAudit().catch((e) => notify(e.message, true)); });
+$('#audit-next').addEventListener('click', () => { auditPage += 1; loadAudit().catch((e) => notify(e.message, true)); });
+function downloadAudit(format) {
+  if (!auditRecords.length) { notify('Нет событий для экспорта.', true); return; }
+  let content, type, extension;
+  if (format === 'json') { content = JSON.stringify(auditRecords, null, 2); type = 'application/json;charset=utf-8'; extension = 'json'; }
+  else {
+    const fields = ['createdAt','actor','target','action','reason','oldValue','newValue'];
+    const escape = (value) => { const raw = String(value ?? ''), safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return `"${safe.replaceAll('"', '""')}"`; };
+    content = [fields.map(escape).join(','), ...auditRecords.map((record) => fields.map((field) => escape(record[field])).join(','))].join('\r\n');
+    type = 'text/csv;charset=utf-8'; extension = 'csv';
+  }
+  const url = URL.createObjectURL(new Blob([content], { type })), link = element('a');
+  link.href = url; link.download = `astatradon-audit-page-${auditPage}.${extension}`; link.click(); URL.revokeObjectURL(url);
+}
+$('#audit-export-csv').addEventListener('click', () => downloadAudit('csv'));
+$('#audit-export-json').addEventListener('click', () => downloadAudit('json'));
 
 async function loadHealth() {
   const health = await fetch('/health', { cache: 'no-store' });

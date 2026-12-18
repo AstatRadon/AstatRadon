@@ -1,5 +1,11 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## 0.5.0 — Searchable Audit Center
+
+- The Website and native Desktop Audit Centers now search and filter server audit events with bounded server-side pagination. Role changes include their previous and new role values; private audit responses stay `no-store` and require `ViewAuditLogs`.
+- Website exports the current authorized results page as CSV or JSON. CSV quoting and spreadsheet-formula prefixes are sanitized to prevent formulas from running when opened in spreadsheet software.
+- Added Website, ServerChecks, and Desktop Smoke coverage. All 58 Website checks passed, ServerChecks and Desktop Smoke passed, and Release x64 built with zero warnings/errors.
+
 ## 0.5.0 — Permission-scoped user detail cards
 
 - Desktop and Website admin directories now open a full account card with account identifiers, administrative and professional status, moderated state, authorized session summary, role/status/moderation history, and MFA state for account managers.

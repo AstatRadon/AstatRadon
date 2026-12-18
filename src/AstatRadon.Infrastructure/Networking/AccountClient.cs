@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -363,10 +364,13 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
-	public async Task<IReadOnlyList<JsonElement>> AdminAuditAsync(CancellationToken ct = default)
+	public async Task<AdminAuditPage> AdminAuditAsync(string query = "", string action = "", int page = 1, CancellationToken ct = default)
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/audit", null, ct);
-		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+		var path = $"account/admin/audit?page={Math.Clamp(page, 1, 100000)}&query={Uri.EscapeDataString(query.Trim())}&action={Uri.EscapeDataString(action.Trim())}";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, path, null, ct);
+		var items = (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+		int Header(string name, int fallback) => response.Headers.TryGetValues(name, out var values) && int.TryParse(values.FirstOrDefault(), out var parsed) ? parsed : fallback;
+		return new AdminAuditPage(items, Header("X-Total-Count", items.Count), Header("X-Current-Page", page), Header("X-Page-Size", 50));
 	}
 
 	public async Task<IReadOnlyList<JsonElement>> GetRoleCatalogAsync(CancellationToken ct = default)
@@ -558,3 +562,4 @@ public sealed record TrustedDeviceInfo(Guid DeviceId,string Name,string Operatin
 public sealed record LoginHistoryResponse(int UnreadCount,IReadOnlyList<LoginHistoryItem> Items);
 public sealed record LoginHistoryItem(long Id,Guid SessionFamily,string LoginType,string DeviceName,string OperatingSystem,string AppVersion,string? IpAddress,DateTime CreatedAt,DateTime? ReadAt);
 public sealed record RoleDefinitionWriteRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[] Permissions,bool Assignable);
+public sealed record AdminAuditPage(IReadOnlyList<JsonElement> Items,int Total,int Page,int PageSize);

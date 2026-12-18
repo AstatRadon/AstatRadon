@@ -2758,29 +2758,48 @@ app.MapGet("/account/admin/audit", async (HttpContext ctx, CancellationToken ct)
     var actor = await ReadAdminActor(db, ctx, ct);
     if (actor is null) return Results.Unauthorized();
     if (!await RolePermissions.HasAsync(db, actor.Value.Role, PlatformPermission.ViewAuditLogs, ownerAccountId == actor.Value.Id, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
-    await using var command = db.CreateCommand("""
-        SELECT audit.id, actor.name, target.name, audit.action, audit.reason, audit.created_at
-        FROM astatradon.admin_audit audit
-        JOIN astatradon.accounts actor ON actor.id = audit.actor
-        LEFT JOIN astatradon.accounts target ON target.id = audit.target
-        UNION ALL
-        SELECT audit.id, actor.name, target.name, audit.action, audit.reason, audit.created_at
-        FROM astatradon.role_audit audit
-        JOIN astatradon.accounts actor ON actor.id = audit.actor
-        LEFT JOIN astatradon.accounts target ON target.id = audit.target
-        ORDER BY created_at DESC, id DESC
-        LIMIT 100
-        """);
+    var query = ctx.Request.Query["query"].ToString().Trim();
+    var actionFilter = ctx.Request.Query["action"].ToString().Trim();
+    if (query.Length > 120 || actionFilter.Length > 80) return Results.BadRequest();
+    if (!int.TryParse(ctx.Request.Query["page"], out var page)) page = 1;
+    if (page is < 1 or > 100000) return Results.BadRequest();
+    const int pageSize = 50;
+    const string auditCte = """
+        WITH entries AS (
+            SELECT audit.id,'admin'::text AS source,actor.name AS actor,
+                   COALESCE(target.name,CASE WHEN audit.action='platform_settings_changed' THEN 'Платформа' ELSE 'Удалённый аккаунт' END) AS target,
+                   audit.action,audit.reason,audit.created_at,NULL::text AS old_value,NULL::text AS new_value
+            FROM astatradon.admin_audit audit
+            JOIN astatradon.accounts actor ON actor.id=audit.actor
+            LEFT JOIN astatradon.accounts target ON target.id=audit.target
+            UNION ALL
+            SELECT audit.id,'role'::text AS source,actor.name AS actor,
+                   COALESCE(target.name,'Удалённый аккаунт') AS target,
+                   audit.action,audit.reason,audit.created_at,audit.old_role,audit.new_role
+            FROM astatradon.role_audit audit
+            JOIN astatradon.accounts actor ON actor.id=audit.actor
+            LEFT JOIN astatradon.accounts target ON target.id=audit.target
+        )
+        """;
+    const string filter = "WHERE ($1='' OR action ILIKE '%' || $1 || '%') AND ($2='' OR concat_ws(' ',actor,target,action,reason,old_value,new_value) ILIKE '%' || $2 || '%')";
+    const string countSql = auditCte + " SELECT count(*) FROM entries " + filter;
+    const string pageSql = auditCte + " SELECT id,source,actor,target,action,reason,created_at,old_value,new_value FROM entries " + filter + " ORDER BY created_at DESC,source,id DESC LIMIT $3 OFFSET $4";
+    await using var count = db.CreateCommand(countSql);
+    Add(count, actionFilter, query);
+    var total = Convert.ToInt64(await count.ExecuteScalarAsync(ct));
+    await using var command = db.CreateCommand(pageSql);
+    Add(command, actionFilter, query, pageSize, (page - 1) * pageSize);
     await using var reader = await command.ExecuteReaderAsync(ct);
     var entries = new List<object>();
-    while (await reader.ReadAsync(ct)) {
-        var action=reader.GetString(3);
-        entries.Add(new {
-            id = reader.GetInt64(0), actor = reader.GetString(1),
-            target = reader.IsDBNull(2) ? action=="platform_settings_changed" ? "Платформа" : "Удалённый аккаунт" : reader.GetString(2),
-            action, reason = reader.GetString(4), createdAt = reader.GetDateTime(5)
-        });
-    }
+    while (await reader.ReadAsync(ct)) entries.Add(new {
+        id = reader.GetInt64(0), source = reader.GetString(1), actor = reader.GetString(2), target = reader.GetString(3),
+        action = reader.GetString(4), reason = reader.GetString(5), createdAt = reader.GetDateTime(6),
+        oldValue = reader.IsDBNull(7) ? null : reader.GetString(7), newValue = reader.IsDBNull(8) ? null : reader.GetString(8)
+    });
+    ctx.Response.Headers.CacheControl = "no-store";
+    ctx.Response.Headers["X-Total-Count"] = total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    ctx.Response.Headers["X-Current-Page"] = page.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    ctx.Response.Headers["X-Page-Size"] = pageSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
     return Results.Ok(entries);
 });
 app.MapGet("/platform/settings", async (CancellationToken ct) => {

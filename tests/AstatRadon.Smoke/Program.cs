@@ -1352,6 +1352,11 @@ Check(mainWindowSource.Contains("Открыть карточку админис�
       accountClientSource.Contains("account/admin/users/{accountId:D}/detail", StringComparison.Ordinal) &&
       accountClientSource.Contains("account/admin/users/{accountId:D}/notes", StringComparison.Ordinal),
     "Native Desktop admin user cards show server-scoped session and audit details and support private admin notes");
+Check(mainWindowSource.Contains("data.Total / (double)data.PageSize", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Изменение роли", StringComparison.Ordinal) &&
+      accountClientSource.Contains("account/admin/audit?page=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("X-Total-Count", StringComparison.Ordinal),
+    "Native Desktop Audit Center searches, filters, and pages through authorized server results");
 var moderationUiStart = mainWindowSource.IndexOf("private async Task BuildUserModerationAsync()", StringComparison.Ordinal);
 var moderationUiEnd = mainWindowSource.IndexOf("private async Task BuildAcademyAsync()", moderationUiStart, StringComparison.Ordinal);
 var moderationUi = moderationUiStart >= 0 && moderationUiEnd > moderationUiStart

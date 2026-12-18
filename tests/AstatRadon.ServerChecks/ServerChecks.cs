@@ -491,6 +491,17 @@ internal static class ServerChecks
             !usersSearchHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
             throw new InvalidOperationException("Admin user search must enforce ManageUsers, validate filters/sort fields, paginate with bound parameters, expose totals, and prevent private caching.");
         Console.WriteLine("PASS admin user search enforces access, safe filters/sorting, bounded pagination, totals, and no-store");
+        var auditStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/audit\"", StringComparison.Ordinal);
+        var auditNextRoute = auditStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", auditStart + 1, StringComparison.Ordinal);
+        var auditHandler = auditStart < 0 ? string.Empty : roleAssignmentStart[auditStart..(auditNextRoute < 0 ? roleAssignmentStart.Length : auditNextRoute)];
+        if (!auditHandler.Contains("PlatformPermission.ViewAuditLogs", StringComparison.Ordinal) ||
+            !auditHandler.Contains("query.Length > 120 || actionFilter.Length > 80", StringComparison.Ordinal) ||
+            !auditHandler.Contains("LIMIT $3 OFFSET $4", StringComparison.Ordinal) ||
+            !auditHandler.Contains("X-Total-Count", StringComparison.Ordinal) ||
+            !auditHandler.Contains("audit.old_role,audit.new_role", StringComparison.Ordinal) ||
+            !auditHandler.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("Audit Center must retain ViewAuditLogs, bound search and page size, return role changes, and prevent private caching.");
+        Console.WriteLine("PASS Audit Center enforces access, bounded filters, pagination, role before/after values and no-store");
         var userDetailStart = roleAssignmentStart.IndexOf("app.MapGet(\"/account/admin/users/{accountId:guid}/detail\"", StringComparison.Ordinal);
         var userDetailNextRoute = userDetailStart < 0 ? -1 : roleAssignmentStart.IndexOf("app.Map", userDetailStart + 1, StringComparison.Ordinal);
         var userDetailHandler = userDetailStart < 0 ? string.Empty : roleAssignmentStart[userDetailStart..(userDetailNextRoute < 0 ? roleAssignmentStart.Length : userDetailNextRoute)];

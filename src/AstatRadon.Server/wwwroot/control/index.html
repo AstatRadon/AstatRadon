@@ -74,8 +74,9 @@
           <div class="panel"><div class="panel-head"><div><p class="eyebrow">LIVE MODERATION QUEUE</p><h2>Аккаунты, требующие внимания</h2></div><span id="moderation-count" class="badge">—</span></div><div id="moderation-queue" class="table-panel"><div class="empty">Загрузка очереди…</div></div></div>
         </section>
         <section id="view-audit" class="view hidden">
-          <div class="page-head"><div><p class="eyebrow">ACCOUNTABILITY / LAST 100</p><h1>Audit Logs</h1><p>Административные действия, записанные сервером.</p></div><button id="refresh-audit" class="button secondary">↻ Обновить</button></div>
-          <div id="audit-results" class="panel table-panel"><div class="empty">Загрузка журнала…</div></div>
+          <div class="page-head"><div><p class="eyebrow">ОТВЕТСТВЕННОСТЬ / ЖУРНАЛ СЕРВЕРА</p><h1>Audit Logs</h1><p>Поиск по серверным административным событиям. Экспортируется текущая страница результатов.</p></div><button id="refresh-audit" class="button secondary">↻ Обновить</button></div>
+          <form id="audit-filter" class="search panel"><span>⌕</span><input name="query" id="audit-query" maxlength="120" placeholder="Поиск по инициатору, цели, причине"><select name="action" id="audit-action"><option value="">Все действия</option><option value="role_changed">Изменение роли</option><option value="warn">Предупреждения</option><option value="block">Блокировки</option><option value="suspend">Временные блокировки</option><option value="mute">Ограничения чата</option><option value="support">Поддержка</option><option value="professional_status">Профессиональный статус</option></select><button class="button secondary">Найти</button><button id="audit-export-csv" type="button" class="button quiet">Экспорт CSV</button><button id="audit-export-json" type="button" class="button quiet">Экспорт JSON</button></form>
+          <div id="audit-results" class="panel table-panel"><div class="empty">Загрузка журнала…</div></div><div class="pagination"><button id="audit-previous" class="button secondary" disabled>← Назад</button><span id="audit-pagination" class="muted">—</span><button id="audit-next" class="button secondary" disabled>Далее →</button></div>
         </section>
         <section id="view-health" class="view hidden">
           <div class="page-head"><div><p class="eyebrow">SERVICE STATUS</p><h1>System Health</h1><p>Проверка доступности серверного API и базы данных.</p></div><button id="refresh-health" class="button secondary">↻ Проверить</button></div>
@@ -137,6 +138,6 @@
       </div>
     </section>
   </div>
-  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="action-dialogs.js?v=20261215-action-dialogs-r1" defer></script><script src="control.js?v=20261218-admin-account-card-r1" defer></script>
+  <script src="/localization/ru-RU.js?v=20261209-nexus-brand-r1"></script><script src="action-dialogs.js?v=20261215-action-dialogs-r1" defer></script><script src="control.js?v=20261218-admin-audit-center-r1" defer></script>
 </body>
 </html>

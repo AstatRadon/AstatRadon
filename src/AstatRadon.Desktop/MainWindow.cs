@@ -4874,9 +4874,9 @@ try {
             {
                 try
                 {
-                    var events = await account.AdminAuditAsync();
-                    var recent = events.Take(6).Select(entry => $"{AdminValue(entry, "createdAt")} · {AdminValue(entry, "action")}\n{AdminValue(entry, "actor")} → {AdminValue(entry, "target")}\n{AdminValue(entry, "reason")}");
-                    Card("Последние административные события", events.Count == 0 ? "Административных событий пока нет." : string.Join("\n\n", recent));
+                    var events = await account.AdminAuditAsync(page: 1);
+                    var recent = events.Items.Take(6).Select(entry => $"{AdminValue(entry, "createdAt")} · {AdminValue(entry, "action")}\n{AdminValue(entry, "actor")} → {AdminValue(entry, "target")}\n{AdminValue(entry, "reason")}");
+                    Card("Последние административные события", events.Items.Count == 0 ? "Административных событий пока нет." : string.Join("\n\n", recent));
                 }
                 catch (Exception ex) { Card("Журнал аудита недоступен", Explain(ex)); }
             }
@@ -5198,15 +5198,47 @@ try {
     private async Task BuildAdminAuditAsync()
     {
         if (!vm.CanViewAuditLogs) { Card("Доступ ограничен", "Сервер не предоставил разрешение на просмотр журнала аудита."); return; }
-        Card("Журнал аудита", "Последние административные действия из общей базы платформы.");
-        try
+        Card("Журнал аудита", "Поиск и фильтрация серверных административных событий.");
+        var query = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Инициатор, цель, причина", MaxLength = 120, Width = 260 };
+        var action = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 190 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(action, "Фильтр действий аудита");
+        foreach (var item in new[] { ("Все действия", ""), ("Изменение роли", "role_changed"), ("Предупреждения", "warn"), ("Блокировки", "block"), ("Временные блокировки", "suspend"), ("Ограничения чата", "mute"), ("Поддержка", "support"), ("Профессиональный статус", "professional_status") })
+            action.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
+        action.SelectedIndex = 0;
+        var results = new StackPanel { Spacing = 6 };
+        var pageText = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), VerticalAlignment = VerticalAlignment.Center };
+        var page = 1;
+        Func<Task> refresh = () => Task.CompletedTask;
+        var previous = Button("← Назад", async () => { page = Math.Max(1, page - 1); await refresh(); });
+        var next = Button("Далее →", async () => { page++; await refresh(); });
+        async Task Refresh()
         {
-            var entries = await account.AdminAuditAsync();
-            if (entries.Count == 0) { Card("Записей пока нет", "Подтверждённые административные действия появятся здесь."); return; }
-            foreach (var entry in entries)
-                Card($"{AdminValue(entry, "action")} · {AdminValue(entry, "createdAt")}", $"Инициатор: {AdminValue(entry, "actor")}\nЦель: {AdminValue(entry, "target")}\nОснование: {AdminValue(entry, "reason")}");
+            results.Children.Clear();
+            try
+            {
+                var selectedAction = (action.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
+                var data = await account.AdminAuditAsync(query.Text, selectedAction, page);
+                var pages = Math.Max(1, (int)Math.Ceiling(data.Total / (double)data.PageSize));
+                page = data.Page; pageText.Text = $"{data.Total} событий · стр. {page} из {pages}";
+                previous.IsEnabled = page > 1; next.IsEnabled = page < pages;
+                if (data.Items.Count == 0) { results.Children.Add(CreateCard("Событий нет", "Измените запрос или действие.", new Thickness(0, 0, 0, 4))); return; }
+                foreach (var entry in data.Items)
+                {
+                    var values = AdminValue(entry, "oldValue") != "—" || AdminValue(entry, "newValue") != "—"
+                        ? $"\nИзменение: {AdminValue(entry, "oldValue")} → {AdminValue(entry, "newValue")}" : "";
+                    results.Children.Add(CreateCard($"{AdminValue(entry, "action")} · {AdminValue(entry, "createdAt")}", $"Инициатор: {AdminValue(entry, "actor")}\nЦель: {AdminValue(entry, "target")}\nОснование: {AdminValue(entry, "reason")}{values}", new Thickness(0, 0, 0, 4)));
+                }
+            }
+            catch (Exception ex) { results.Children.Add(CreateCard("Журнал аудита недоступен", Explain(ex), new Thickness(0, 0, 0, 4))); }
         }
-        catch (Exception ex) { Card("Журнал аудита недоступен", Explain(ex)); }
+        refresh = Refresh;
+        var find = Button("Найти", async () => { page = 1; await Refresh(); });
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
+        controls.Children.Add(query); controls.Children.Add(action); controls.Children.Add(find);
+        var pager = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+        pager.Children.Add(previous); pager.Children.Add(pageText); pager.Children.Add(next);
+        body.Children.Add(controls); body.Children.Add(results); body.Children.Add(pager);
+        await Refresh();
     }
 
     private static string AdminValue(JsonElement value, string property) =>

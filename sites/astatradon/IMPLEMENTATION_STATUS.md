@@ -1,3 +1,7 @@
+## Admin Audit Center · 2026-12-18
+
+Server-side audit filters, 50-entry paging and totals now power the Website and native Desktop. Role events retain old/new role keys, and private reads require `ViewAuditLogs` with `no-store`. Website exports the authorized page as CSV/JSON with formula injection protection. All 58 Website checks, ServerChecks and Desktop Smoke passed; Release x64 built without warnings/errors. Desktop package `artifacts/AstatRadon-0.5.0-admin-audit-r2-20261218-win-x64.zip` contains 821 entries with no PDB files; SHA-256 `4C1EBAFC28C2DAB6DB042704D0E6CF2F3E0EAE22C95E87636886693B5AFCEF07`. Production was not changed.
+
 ## Admin user detail cards · 2026-12-18
 
 The Website and native Desktop user directories now open server-backed detail cards with identifiers, state, role/professional history and permission-gated account activity. Session responses omit tokens and IPs. Private notes are append-only, limited to `ManageAccounts` and leave an audit event. Role changes persist old and new role values through additive PostgreSQL columns. Website regressions, ServerChecks, Desktop Smoke, Release x64 build, and the 821-entry ZIP validation passed; the build had zero warnings/errors and no PDB files. The matching Desktop candidate is `artifacts/AstatRadon-0.5.0-admin-card-20261218-win-x64.zip` (SHA-256 `F92DF57635F0CD98E8D3683680F084DBA9C4BFB6EB8520E24C61347E26E9B877`). Production files are untouched.
