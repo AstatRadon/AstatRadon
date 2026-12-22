@@ -798,3 +798,7 @@ Release solution build passed with 0 warnings and 0 errors; ServerChecks passed 
 # BLACK OPS checkpoint · exact DNS scope gate · 2026-12-22
 
 The passive DNS endpoint now parses the declared operation scope and requires a whole-item case-insensitive match before a provider request. This closes an out-of-scope denial test that exposed the first SQL predicate behavior. The API still requires active operation membership and the separate `UseTools` capability. PostgreSQL CI is being rerun with explicit test capabilities and an out-of-scope request probe. Release solution build (0 warnings/errors), ServerChecks, and `git diff --check` pass. Portable archive and hash are recorded in DEVELOPMENT_GOAL.md; production remains unchanged.
+
+## ASTAT BLACK OPS — Scoped passive DNS · CI verified · 2026-12-22
+
+GitHub Quality run [#1242](https://github.com/AstatRadon/AstatRadon/actions/runs/51095629793) passed Windows Release regression checks and the PostgreSQL API authorization integration. Exact operation-scope denial was verified; route inventory is 86 Community / 107 Program. The portable x64 build is `artifacts/AstatRadon-0.5.0-blackops-netrecon-20261222-r2-win-x64.zip` (149,685,222 bytes; SHA-256 `65D04E3A3875ADBF9FC5A7E60657851BB8717E1076EAE05E8D1DE17A7F4186B9`; 821 entries, 543 Desktop files, launcher and manifest present, no PDB files). Production site and API remain unchanged.
