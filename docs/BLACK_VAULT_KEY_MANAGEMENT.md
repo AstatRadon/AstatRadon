@@ -16,8 +16,10 @@ IDs are 1–32 ASCII letters, digits, underscores, or hyphens. The selected acti
 
 Existing deployments using `Security__BlackVaultEncryptionKey` remain supported as key ID `legacy-v1`. When moving to the key ring, retain that exact key under `Security__BlackVault__Keys__legacy-v1` until every old attachment has been safely re-encrypted and restored from backup in a verified exercise.
 
-## Rotation boundary
+## Controlled per-file re-encryption
 
-Adding a new key and changing `ActiveKeyId` moves new writes to the new key while retained older keys continue to decrypt existing records. This is overlap support, not complete key retirement: the application does not yet include a bulk re-encryption/retirement workflow. Do not remove an old key while any stored record references it. A missing key makes the affected attachment unavailable.
+Adding a new key and changing `ActiveKeyId` moves new writes to the new key while retained older keys continue to decrypt existing records. An operation lead with `ReviewMaterials` can request a per-file re-encryption through `POST /black-ops/operations/{operationId}/materials/{materialId}/file/rekey` with a required reason. The server locks the material, decrypts with its recorded key, verifies stored byte count and SHA-256, encrypts under the active key, and commits the new key ID, audit record, and custody-chain event atomically. A failed verification leaves the stored ciphertext unchanged. The Desktop has no re-encryption control and there is no bulk workflow.
+
+Do not remove an old key until every affected attachment has been re-encrypted and downloaded/verified from a verified backup exercise. The application does not yet offer a complete retirement checklist or enumerate old-key references. A missing key makes the affected attachment unavailable.
 
 Production key provisioning, protected backup and restore, and a tested re-encryption/retirement procedure are not configured or completed. No key values belong in this document.

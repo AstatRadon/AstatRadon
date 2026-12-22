@@ -288,6 +288,7 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/custody'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/file'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/file';body='{"fileName":"evidence.txt","contentBase64":"Ynl0ZXM="}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/file/rekey';body='{"reason":"Authorized key rotation test"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials';body='{"title":"Probe material","sourceLabel":"Authorization fixture","sourceReference":"fixture-1","summary":"Authorization boundary probe material","confidence":3,"classification":"fact","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/review';body='{"decision":"accepted","reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix'},
@@ -542,8 +543,17 @@ $probe$;
     if([int]$fileUpload.StatusCode -ne 201 -or $fileUploadResult.encryptedAtRest -ne $true -or $fileUploadResult.sha256 -ne $evidenceHash -or $fileUploadResult.encryptionKeyId -ne 'key-b'){throw 'Black Vault file upload did not report encrypted storage, the active key ID, and the server-computed digest.'}
     $downloadedEvidence=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/file") -SkipCertificateCheck -Headers $outsiderHeaders
     if($downloadedEvidence.fileName -ne 'evidence fixture.txt' -or $downloadedEvidence.sha256 -ne $evidenceHash -or $downloadedEvidence.contentBase64 -ne [Convert]::ToBase64String($evidenceBytes)){throw 'Black Vault encrypted file round trip changed its name, bytes or digest.'}
+    $nonLeadRekey=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file/rekey") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{reason='Unauthorized nonlead key rotation probe'}|ConvertTo-Json -Compress)
+    Assert-Status $nonLeadRekey 403 'Black Vault key re-encryption is denied to a nonlead'
+    $invalidRekey=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file/rekey") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='short'}|ConvertTo-Json -Compress)
+    Assert-Status $invalidRekey 400 'Black Vault key re-encryption requires an auditable reason'
+    $rekeyedEvidence=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file/rekey") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='Scheduled test key rotation'}|ConvertTo-Json -Compress)
+    $rekeyedEvidenceResult=$rekeyedEvidence.Content|ConvertFrom-Json
+    if([int]$rekeyedEvidence.StatusCode -ne 200 -or $rekeyedEvidenceResult.encryptionKeyId -ne 'key-b' -or $rekeyedEvidenceResult.sha256 -ne $evidenceHash){throw 'Black Vault re-encryption did not retain the exact evidence digest and active key ID.'}
+    $verifiedAfterRekey=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/file") -SkipCertificateCheck -Headers $outsiderHeaders
+    if($verifiedAfterRekey.fileName -ne 'evidence fixture.txt' -or $verifiedAfterRekey.sha256 -ne $evidenceHash -or $verifiedAfterRekey.contentBase64 -ne [Convert]::ToBase64String($evidenceBytes)){throw 'Black Vault evidence could not be downloaded intact after re-encryption.'}
     $fileCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $outsiderHeaders
-    if($fileCustody.verified -ne $true -or @($fileCustody.events).Count -ne 3 -or $fileCustody.events[1].action -ne 'file_attached' -or $fileCustody.events[1].detail -notlike "*SHA-256 $evidenceHash*" -or $fileCustody.events[2].action -ne 'file_downloaded' -or $fileCustody.events[2].detail -notlike "*SHA-256 $evidenceHash*"){throw 'Black Vault attachment and download did not extend the verifiable custody chain with the server-verified digest.'}
+    if($fileCustody.verified -ne $true -or @($fileCustody.events).Count -ne 5 -or $fileCustody.events[1].action -ne 'file_attached' -or $fileCustody.events[1].detail -notlike "*SHA-256 $evidenceHash*" -or $fileCustody.events[2].action -ne 'file_downloaded' -or $fileCustody.events[2].detail -notlike "*SHA-256 $evidenceHash*" -or $fileCustody.events[3].action -ne 'file_rekeyed' -or $fileCustody.events[3].detail -notlike "*Scheduled test key rotation*" -or $fileCustody.events[4].action -ne 'file_downloaded'){throw 'Black Vault attachment, re-encryption and download did not extend the verifiable custody chain.'}
     $nonmemberEvidence=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberEvidence 403 'Black Vault file download denies a nonmember'
     $fileHashMismatch=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{fileName='other.txt';contentBase64=[Convert]::ToBase64String($evidenceBytes);sha256=('0'*64)}|ConvertTo-Json -Compress)
@@ -1052,7 +1062,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 122){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 123){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

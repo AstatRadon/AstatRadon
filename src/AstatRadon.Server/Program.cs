@@ -532,7 +532,7 @@ if (args.Contains("--migrate"))
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_material_custody (
             material uuid NOT NULL REFERENCES astatradon.black_ops_operation_materials(id) ON DELETE CASCADE,
             sequence_no integer NOT NULL CHECK(sequence_no>0),
-            action text NOT NULL CONSTRAINT black_ops_material_custody_action_check CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded')),
+            action text NOT NULL CONSTRAINT black_ops_material_custody_action_check CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded','file_rekeyed')),
             actor uuid NOT NULL REFERENCES astatradon.accounts(id),
             detail text NOT NULL CHECK(length(detail) BETWEEN 1 AND 1000),
             occurred_at timestamptz NOT NULL,
@@ -548,12 +548,13 @@ if (args.Contains("--migrate"))
                   AND conname='black_ops_material_custody_action_check'
                   AND pg_get_constraintdef(oid) LIKE '%file_attached%'
                   AND pg_get_constraintdef(oid) LIKE '%file_downloaded%'
+                  AND pg_get_constraintdef(oid) LIKE '%file_rekeyed%'
             ) THEN
                 ALTER TABLE astatradon.black_ops_material_custody
                     DROP CONSTRAINT IF EXISTS black_ops_material_custody_action_check;
                 ALTER TABLE astatradon.black_ops_material_custody
                     ADD CONSTRAINT black_ops_material_custody_action_check
-                    CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded'));
+                    CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded','file_rekeyed'));
             END IF;
         END $$;
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_entities (
@@ -3123,6 +3124,36 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
     }catch(CryptographicException){return Results.StatusCode(503);}
 });
 
+app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/file/rekey",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialFileRekeyRequest request,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var reason=request.Reason?.Trim();if(reason is null||reason.Length is <8 or >800)return Results.BadRequest(new{error="invalid_black_vault_rekey_reason"});
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"ReviewMaterials",ct))return Results.StatusCode(403);
+    if(!BlackVaultKeyRing.TryLoad(cfg,out var loadedKeyRing)||loadedKeyRing is null)return Results.StatusCode(503);
+    using var keyRing=loadedKeyRing;
+    await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    byte version;string previousKeyId;byte[] nameNonce,nameCiphertext,nameTag,contentNonce,contentCiphertext,contentTag;string expectedHash;int expectedBytes;
+    await using(var query=new NpgsqlCommand(""" SELECT file.format_version,file.key_id,file.filename_nonce,file.filename_ciphertext,file.filename_tag,file.content_nonce,file.content_ciphertext,file.content_tag,file.plaintext_sha256,file.plaintext_bytes FROM astatradon.black_ops_material_files file JOIN astatradon.black_ops_operation_materials item ON item.id=file.material JOIN astatradon.black_ops_operations operation ON operation.id=item.operation AND operation.status<>'closed' JOIN astatradon.black_ops_operation_members member ON member.operation=item.operation AND member.account=$3 AND member.member_role='lead' WHERE item.operation=$1 AND item.id=$2 FOR UPDATE OF item,operation,file """,connection,transaction)){
+        Add(query,operationId,materialId,actor.Value);await using var reader=await query.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.StatusCode(403);version=checked((byte)reader.GetInt16(0));previousKeyId=reader.GetString(1);nameNonce=reader.GetFieldValue<byte[]>(2);nameCiphertext=reader.GetFieldValue<byte[]>(3);nameTag=reader.GetFieldValue<byte[]>(4);contentNonce=reader.GetFieldValue<byte[]>(5);contentCiphertext=reader.GetFieldValue<byte[]>(6);contentTag=reader.GetFieldValue<byte[]>(7);expectedHash=reader.GetString(8);expectedBytes=reader.GetInt32(9);
+    }
+    if(!keyRing.TryGetKey(previousKeyId,out var previousKey))return Results.StatusCode(503);
+    byte[] plainName=[];byte[] plainContent=[];BlackVaultEncryption.EncryptedPayload encryptedName,encryptedContent;
+    try{
+        plainName=BlackVaultEncryption.Decrypt(new(version,"filename",nameNonce,nameCiphertext,nameTag),previousKey.Span,materialId,"filename");
+        plainContent=BlackVaultEncryption.Decrypt(new(version,"content",contentNonce,contentCiphertext,contentTag),previousKey.Span,materialId,"content");
+        var digest=Convert.ToHexString(SHA256.HashData(plainContent));
+        if(plainContent.Length!=expectedBytes||!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(digest),Encoding.ASCII.GetBytes(expectedHash)))return Results.StatusCode(503);
+        encryptedName=BlackVaultEncryption.Encrypt(plainName,keyRing.ActiveKey.Span,materialId,"filename");
+        encryptedContent=BlackVaultEncryption.Encrypt(plainContent,keyRing.ActiveKey.Span,materialId,"content");
+        await using(var update=new NpgsqlCommand("UPDATE astatradon.black_ops_material_files SET format_version=$2,key_id=$3,filename_nonce=$4,filename_ciphertext=$5,filename_tag=$6,content_nonce=$7,content_ciphertext=$8,content_tag=$9 WHERE material=$1",connection,transaction)){Add(update,materialId,BlackVaultEncryption.FormatVersion,keyRing.ActiveKeyId,encryptedName.Nonce,encryptedName.Ciphertext,encryptedName.Tag,encryptedContent.Nonce,encryptedContent.Ciphertext,encryptedContent.Tag);await update.ExecuteNonQueryAsync(ct);}
+        var detail=$"key {previousKeyId} → {keyRing.ActiveKeyId} · SHA-256 {digest} · {plainContent.Length} bytes · {reason}";
+        await BlackVaultCustody.AppendAsync(connection,transaction,materialId,"file_rekeyed",actor.Value,detail,DateTimeOffset.UtcNow,ct);
+        await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_file_rekeyed',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{materialId:D} · {detail}");await audit.ExecuteNonQueryAsync(ct);}
+        await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{materialId,previousKeyId,encryptionKeyId=keyRing.ActiveKeyId,sha256=expectedHash,bytes=expectedBytes});
+    }catch(CryptographicException){await transaction.RollbackAsync(ct);return Results.StatusCode(503);}
+    finally{CryptographicOperations.ZeroMemory(plainName);CryptographicOperations.ZeroMemory(plainContent);}
+});
+
 app.MapPost("/black-ops/operations/{operationId:guid}/materials",async(Guid operationId,HttpContext ctx,BlackOperationsMaterialRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
     var title=request.Title?.Trim();var source=request.SourceLabel?.Trim();var reference=request.SourceReference?.Trim()??"";var summary=request.Summary?.Trim();var classification=request.Classification?.Trim().ToLowerInvariant();var hash=request.Sha256?.Trim();
@@ -4905,6 +4936,7 @@ record BlackOperationsApprovalRequest(string? Reason);
 record BlackOperationsApprovalDecisionRequest(string? Decision,string? Reason);
 record BlackOperationsMaterialRequest(string? Title,string? SourceLabel,string? SourceReference,string? Summary,int Confidence,string? Classification,string? Sha256);
 record BlackOperationsMaterialFileRequest(string? FileName,string? ContentBase64,string? Sha256);
+record BlackOperationsMaterialFileRekeyRequest(string? Reason);
 record BlackOperationsMaterialReviewRequest(string? Decision,string? Reason);
 record BlackOperationsEntityRequest(string? Label,string? Kind,string? Summary,string? Classification,int Confidence,string? SourceReference);
 record BlackOperationsEntityLinkRequest(Guid FromEntity,Guid ToEntity,string? Relation,string? Explanation,string? Classification,int Confidence);
