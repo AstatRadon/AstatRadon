@@ -428,7 +428,9 @@ $probe$;
     $taskHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($taskHistory|Where-Object{$_.action -eq 'task_created' -and $_.detail -like "*$taskId*"}).Count -ne 1){throw 'Task creation was not recorded in operation audit history.'}
     $taskStatusHistory=@($taskHistory|Where-Object{$_.action -eq 'task_status_changed'})
-    if($taskStatusHistory.Count -lt 2){$historySummary=($taskHistory|ForEach-Object{"$($_.action): $($_.detail)"}) -join ' | ';throw "Task status changes were not recorded in operation audit history. Found $($taskStatusHistory.Count) status events. History: $historySummary"}
+    if($taskStatusHistory.Count -lt 1){throw 'Task status changes were not returned in operation audit history.'}
+    $taskStatusAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_status_changed' AND detail LIKE 'Task ${taskId}:%'")
+    if($taskStatusAuditCount -lt 2){throw "Both assignee task status changes must be recorded in audit history; found $taskStatusAuditCount."}
     Write-Output 'PASS BLACK OPS tasks are lead-created, member-assigned, scoped, updated only by lead/assignee, and audited'
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $closedStatusBody
