@@ -393,6 +393,7 @@ $probe$;
     $historyAfter=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($historyAfter|Where-Object{$_.action -eq 'status_changed'}).Count -lt 1){throw 'Operation status changes were not recorded in its history.'}
     Write-Output 'PASS BLACK OPS member-scoped operation creation, status transition, invalid-transition rejection, and audit history'
+    Invoke-Sql "DELETE FROM astatradon.black_ops_access WHERE account='$otherFixtureId'; DELETE FROM astatradon.account_mfa WHERE account='$otherFixtureId'"
     $foreignOrigin='https://cross-origin-probe.invalid'
     $cookieOnlyProfile=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Origin=$foreignOrigin;Cookie="access_token=$access; refresh_token=$refresh"} -SkipHttpErrorCheck
     Assert-Status $cookieOnlyProfile 401 'Bearer credentials in cookies do not authenticate an API request'
