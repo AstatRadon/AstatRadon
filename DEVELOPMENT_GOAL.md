@@ -1837,6 +1837,6 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Add an audited lead-only API and Desktop control to set, change, or clear a task deadline; require a reason and reject no-op changes and closed operations.
 - [x] Add PostgreSQL integration probes for unauthenticated access, non-lead denial, update/clear audit entries, and closed-operation denial; update route inventory to 86 Community / 111 Program.
 - [x] Update RU/EN BLACK OPS descriptions and assert deadline controls and audit wording in the website regression test.
-- [x] Verify Release, ServerChecks, Desktop Smoke, API test script syntax, route inventory, and portable x64 archive r2. Website regression test caught stale copy expectations and was updated; rerun the full suite before commit.
-- [ ] Push task deadline implementation and confirm GitHub PostgreSQL authorization CI.
+- [x] Verify Release, ServerChecks, Desktop Smoke, all 77 Website/Control Center regressions, API test script syntax, 86 Community / 111 Program route inventory, and portable x64 archive r2.
+- [x] Push the audited deadline controls and integration assertions (`fe37e94`); correct stale audit matching and route-count assertions found by CI, then verify GitHub Quality #1266 passed Windows and PostgreSQL jobs.
 - [ ] Continue BLACK OPS implementation; production publishing remains gated by legal approval and explicit release authorization.
