@@ -4,7 +4,7 @@
 
 The native Desktop admin user directory now uses the server's paginated search API, with state and dynamic role filters, sort field and direction, selectable page size, total counts, and previous/next navigation. Results are shown in a compact directory table while keeping the existing account detail and moderation actions. Server-side capability checks remain authoritative.
 
-Verification: Desktop Smoke and ServerChecks passed; full Release build passed. x64 portable package details are recorded in `IMPLEMENTATION_STATUS.md`. GitHub Actions verification is pending.
+Verification: Desktop Smoke and ServerChecks passed; full Release build passed. GitHub Actions run 51009724281 passed Windows and PostgreSQL checks. x64 portable package details are recorded in `IMPLEMENTATION_STATUS.md`.
 
 ## Server Security Policies
 
