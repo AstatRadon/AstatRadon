@@ -62,6 +62,8 @@ assert.match(enPage, /another member may approve or reject/i, 'English page must
 assert.match(ruPage, /для активации требуется последнее одобрение отдельного участника/i, 'Russian module catalog must state that activation requires the latest independent approval');
 assert.match(ruPage, /новый отказ отменяет более раннее одобрение/i, 'Russian module catalog must disclose that a newer rejection supersedes an older approval');
 assert.match(ruPage, /одновременно может ожидать только одно решение/i, 'Russian module catalog must disclose the single-pending-review rule');
-assert.match(enPage, /separate member approval is required for activation/i, 'English module catalog must state the activation gate');
+assert.match(enPage, /latest independent review must approve activation/i, 'English module catalog must state that activation requires the latest independent review');
+assert.match(enPage, /newer rejection supersedes an older approval/i, 'English module catalog must disclose that a newer rejection supersedes an older approval');
+assert.match(enPage, /only one review can be pending/i, 'English module catalog must disclose the single-pending-review rule');
 
 console.log('PASS BLACK OPS public pages: 25 modules per language, announcement article pages, metadata, homepage entry, and sitemap/robots');
