@@ -528,7 +528,7 @@ if (args.Contains("--migrate"))
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_material_custody (
             material uuid NOT NULL REFERENCES astatradon.black_ops_operation_materials(id) ON DELETE CASCADE,
             sequence_no integer NOT NULL CHECK(sequence_no>0),
-            action text NOT NULL CHECK(action IN ('submitted','accepted','rejected')),
+            action text NOT NULL CONSTRAINT black_ops_material_custody_action_check CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded')),
             actor uuid NOT NULL REFERENCES astatradon.accounts(id),
             detail text NOT NULL CHECK(length(detail) BETWEEN 1 AND 1000),
             occurred_at timestamptz NOT NULL,
@@ -537,6 +537,21 @@ if (args.Contains("--migrate"))
             PRIMARY KEY(material,sequence_no));
         CREATE INDEX IF NOT EXISTS black_ops_material_custody_history
             ON astatradon.black_ops_material_custody(material,sequence_no);
+        DO $$ BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint
+                WHERE conrelid='astatradon.black_ops_material_custody'::regclass
+                  AND conname='black_ops_material_custody_action_check'
+                  AND pg_get_constraintdef(oid) LIKE '%file_attached%'
+                  AND pg_get_constraintdef(oid) LIKE '%file_downloaded%'
+            ) THEN
+                ALTER TABLE astatradon.black_ops_material_custody
+                    DROP CONSTRAINT IF EXISTS black_ops_material_custody_action_check;
+                ALTER TABLE astatradon.black_ops_material_custody
+                    ADD CONSTRAINT black_ops_material_custody_action_check
+                    CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded'));
+            END IF;
+        END $$;
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_entities (
             id uuid PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,

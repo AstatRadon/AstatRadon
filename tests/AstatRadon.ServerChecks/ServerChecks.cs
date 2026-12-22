@@ -105,6 +105,8 @@ internal static class ServerChecks
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_task_dependencies",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_approvals",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_materials",
+            "black_ops_material_custody_action_check CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded'))",
+            "AND pg_get_constraintdef(oid) LIKE '%file_downloaded%'",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_entities",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_entity_links",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_surface_assets",

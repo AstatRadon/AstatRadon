@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Black Vault custody events · 2026-12-23
+
+Attachment and download events now extend the material SHA-256 custody chain with the actor, verified digest and byte count. Added a startup migration that expands the allowed custody actions on existing databases. Appends serialize by locking the material row before reading the chain tail. PostgreSQL integration checks verify the complete submission, attachment, download, and review sequence.
+
 ## ASTAT BLACK OPS — Black Vault Desktop attachments · 2026-12-23
 
 Desktop material cards now expose attachment upload and download through the encrypted API. Upload is limited client-side and server-side to 1.5 MiB; download verifies the server digest locally before opening a save picker. The API audit logs attachment retrieval without logging file contents.
