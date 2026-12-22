@@ -337,7 +337,7 @@ Updated: 2026-11-30
 
 - Expanded the Control Center with Owner-only incident publishing/resolution using the existing System Status endpoints, a secure administrative release inventory/withdrawal route, and release withdrawal controls. Release withdrawal and Roadmap deletion are recorded in Audit Logs.
 - Added authenticated Control Center download of support attachments. Built Desktop `artifacts/AstatRadon-0.4.22-win-x64.zip` (SHA-256 `B0F30DC40AC4695AB4FC9E7592162A151EA70DAE83E2ADB2371F3793C40AAB0A`) and Website candidate `artifacts/AstatRadon-Website-0.4.22-candidate.zip` (SHA-256 `62CAA404BB7EF346C4D9D56C18AC09B812F0C390E85C4BAC329F97FC214B9BE5`). Desktop shortcut and existing taskbar pin now target build58.
-- Build succeeded. Tests and screen inspection were not run. GitHub Quality run [#1248](https://github.com/AstatRadon/AstatRadon/actions/runs/51107027934) passed Windows Release/security/Smoke/Website checks and PostgreSQL integration. Production Website/API/database were not changed. Remaining: isolated migration/API integration and complete verification before any production update; then prepare rollback and obtain deployment approval.
+- Build succeeded. Tests and screen inspection were not run. Production was not changed. Remaining: isolated migration/API integration and complete verification before any production update; then prepare rollback and obtain deployment approval.
 
 ## Latest local checkpoint · 2026-11-29 · 0.4.21
 
