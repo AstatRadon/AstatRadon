@@ -8,7 +8,7 @@ const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
 const robots = fs.readFileSync(path.join(root, 'robots.txt'), 'utf8');
 
 for (const [label, html, lang, modules] of [
-  ['Russian', ru, 'ru', ['ASTAT BLACK OPS', 'bo-module', 'A/AAAA/CNAME/MX/NS/TXT', 'ThreatFox', 'точном совпадении']],
+  ['Russian', ru, 'ru', ['ASTAT BLACK OPS', 'bo-module', 'A/AAAA/CNAME/MX/NS/TXT', 'ThreatFox', 'точно совпадает']],
   ['English', en, 'en', ['ASTAT BLACK OPS', 'bo-module', 'A/AAAA/CNAME/MX/NS/TXT', 'ThreatFox', 'exactly matches']],
 ]) {
   if (!html.includes(`<html lang="${lang}">`)) throw new Error(`${label} BLACK OPS language metadata is incorrect`);

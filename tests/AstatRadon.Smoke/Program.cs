@@ -973,6 +973,12 @@ var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var communityApiClientSource = await File.ReadAllTextAsync(Path.Combine(
     Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
+Check(mainWindowSource.Contains("Я понимаю, что IOC будет отправлен внешнему источнику ThreatFox", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LookupBlackOperationsThreatFoxAsync(operation.Id, ioc)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить сводку как материал", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("independently verified", StringComparison.Ordinal) &&
+      communityApiClientSource.Contains("LookupBlackOperationsThreatFoxAsync", StringComparison.Ordinal),
+    "BLACK OPS IOC Hunter requires explicit external-query consent and keeps material submission a separate user action");
 Check(mainWindowSource.Contains("case \"Dispatch\": _ = Run(() => BuildDispatchAsync(currentGeneration)); break;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("private bool IsCurrentDispatchRender(int generation) =>", StringComparison.Ordinal) &&
       mainWindowSource.Contains("renderGeneration.IsCurrent(generation) && page == \"Dispatch\";", StringComparison.Ordinal) &&

@@ -4742,6 +4742,58 @@ try {
                         var reconOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
                         row.Children.Add(reconDomainInput);
                         row.Children.Add(reconTypeInput);
+                        var scopedIocInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "IOC из точного scope операции", PlaceholderText = "IP, домен, URL или хеш", MaxLength = 255, MinWidth = 280 };
+                        var scopedIocConsent = new CheckBox { Content = "Я понимаю, что IOC будет отправлен внешнему источнику ThreatFox для точного поиска", Foreground = Brush(UiTokens.TextSecondary), IsChecked = false };
+                        var scopedIocOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+                        JsonElement? lastScopedIocResult = null;
+                        var saveScopedIocButton = Button("Сохранить сводку как материал", async () =>
+                        {
+                            if (lastScopedIocResult is not JsonElement result || result.ValueKind != JsonValueKind.Object) { status.Text = "Сначала выполните поиск ThreatFox."; return; }
+                            var ioc = scopedIocInput.Text.Trim();
+                            var count = result.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.GetArrayLength() : 0;
+                            var when = result.TryGetProperty("updatedAt", out var observed) && observed.TryGetDateTimeOffset(out var observedAt) ? observedAt.ToString("O") : DateTimeOffset.UtcNow.ToString("O");
+                            var digest = System.Text.RegularExpressions.Regex.IsMatch(ioc, "^[a-fA-F0-9]{64}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant) ? ioc.ToLowerInvariant() : null;
+                            try
+                            {
+                                await account.SubmitBlackOperationsMaterialAsync(operation.Id, new BlackOperationsMaterialCreateRequest(
+                                    $"ThreatFox IOC lookup · {ioc}", "ThreatFox", $"ThreatFox exact IOC lookup · {when}",
+                                    $"ThreatFox returned {count} matching record(s) for the exact in-scope IOC. This is an external-source report and has not been independently verified.",
+                                    2, "hypothesis", digest));
+                                status.Text = "Сводка добавлена в материалы операции как гипотеза; независимая проверка не заявляется.";
+                                await LoadOperations();
+                            }
+                            catch (Exception ex) { status.Text = "Не удалось сохранить сводку: " + Explain(ex); }
+                        });
+                        saveScopedIocButton.Visibility = Visibility.Collapsed;
+                        row.Children.Add(scopedIocInput);
+                        row.Children.Add(scopedIocConsent);
+                        row.Children.Add(Button("Проверить IOC через ThreatFox в scope", async () =>
+                        {
+                            var ioc = scopedIocInput.Text.Trim();
+                            if (ioc.Length is < 3 or > 255) { status.Text = "Введите IOC длиной от 3 до 255 символов."; return; }
+                            if (scopedIocConsent.IsChecked != true) { status.Text = "Подтвердите отправку IOC внешнему источнику ThreatFox."; return; }
+                            try
+                            {
+                                var lookup = await account.LookupBlackOperationsThreatFoxAsync(operation.Id, ioc);
+                                lastScopedIocResult = lookup;
+                                var rows = lookup.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.EnumerateArray().Take(30).ToArray() : Array.Empty<JsonElement>();
+                                var lines = rows.Select(item =>
+                                {
+                                    var malware = item.TryGetProperty("malware", out var malwareNode) ? malwareNode.GetString() : null;
+                                    var type = item.TryGetProperty("threatType", out var threatNode) ? threatNode.GetString() : null;
+                                    var confidence = item.TryGetProperty("confidence", out var confidenceNode) && confidenceNode.TryGetInt32(out var score) ? $" · confidence {score}%" : "";
+                                    var firstSeen = item.TryGetProperty("firstSeen", out var firstNode) ? firstNode.GetString() : null;
+                                    return $"• {type ?? "IOC"} · {malware ?? "malware label unavailable"}{confidence}{(string.IsNullOrWhiteSpace(firstSeen) ? "" : " · first seen " + firstSeen)}";
+                                });
+                                var sourceTime = lookup.TryGetProperty("updatedAt", out var timeNode) && timeNode.TryGetDateTimeOffset(out var updated) ? updated.ToLocalTime().ToString("g") : "сейчас";
+                                scopedIocOutput.Text = $"ThreatFox · {ioc} · совпадений: {rows.Length} · {sourceTime}\n" + (rows.Length == 0 ? "Источник не вернул совпадений. Это не доказывает отсутствие угрозы." : string.Join("\n", lines)) + "\nВнешние сведения не подтверждают attribution и требуют независимой проверки.";
+                                saveScopedIocButton.Visibility = Visibility.Visible;
+                                status.Text = "Пассивный точный поиск выполнен и записан в аудит операции.";
+                            }
+                            catch (Exception ex) { lastScopedIocResult = null; saveScopedIocButton.Visibility = Visibility.Collapsed; scopedIocOutput.Text = "Поиск отклонён или источник недоступен: " + Explain(ex); }
+                        }));
+                        row.Children.Add(scopedIocOutput);
+                        row.Children.Add(saveScopedIocButton);
                         row.Children.Add(Button("Проверить DNS в scope", async () =>
                         {
                             var scopedDomain = reconDomainInput.Text.Trim();
