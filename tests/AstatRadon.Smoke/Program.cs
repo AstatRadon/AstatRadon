@@ -1443,6 +1443,7 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       accountClientSource.Contains("GetBlackOperationsMembersAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("AssignBlackOperationsMemberAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMaterialsAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsMaterialCustodyAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsTasksAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("CreateBlackOperationsReportVersionAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsReportVersionsAsync", StringComparison.Ordinal) &&
@@ -1458,6 +1459,7 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Показаны последние 20 серверных версий", StringComparison.Ordinal) &&
       mainWindowSource.Contains("не является сертифицированным хранением доказательств", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("срок UTC:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Состав команды на момент экспорта", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var reportMembers = await account.GetBlackOperationsMembersAsync(operation.Id)", StringComparison.Ordinal) &&

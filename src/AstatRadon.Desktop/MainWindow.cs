@@ -4620,6 +4620,22 @@ try {
                         var reviewReason = ReadText("reviewReason");
                         var materialId = material.TryGetProperty("id", out var idValue) && idValue.TryGetGuid(out var parsedId) ? parsedId : Guid.Empty;
                         materialRows.Children.Add(new TextBlock { Text = $"{materialTitle} · {classification} · уверенность {confidence}/5 · проверка: {reviewStatus}\nИсточник: {sourceLabel}{(string.IsNullOrWhiteSpace(sourceReference) ? "" : " · " + sourceReference)}\n{summary}{(string.IsNullOrWhiteSpace(sha256) ? "" : "\nSHA-256: " + sha256)}{(string.IsNullOrWhiteSpace(reviewReason) ? "" : "\nРешение: " + reviewReason)}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        if (materialId != Guid.Empty)
+                        {
+                            materialRows.Children.Add(Button("Проверить цепочку хранения", async () =>
+                            {
+                                try
+                                {
+                                    var custody = await account.GetBlackOperationsMaterialCustodyAsync(operation.Id, materialId);
+                                    var verified = custody.TryGetProperty("verified", out var verifiedValue) && verifiedValue.ValueKind == JsonValueKind.True;
+                                    var eventCount = custody.TryGetProperty("events", out var eventsValue) && eventsValue.ValueKind == JsonValueKind.Array ? eventsValue.GetArrayLength() : 0;
+                                    status.Text = verified
+                                        ? $"Цепочка хранения «{materialTitle}» проверена: {eventCount} событий SHA-256."
+                                        : $"Проверка цепочки хранения «{materialTitle}» не пройдена. Не используйте эту запись как подтверждённое доказательство.";
+                                }
+                                catch (Exception ex) { status.Text = "Не удалось проверить цепочку хранения: " + Explain(ex); }
+                            }));
+                        }
                         if (reviewStatus == "pending" && materialId != Guid.Empty && material.TryGetProperty("canReview", out var canReviewValue) && canReviewValue.ValueKind == JsonValueKind.True)
                         {
                             var reviewReasonInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина проверки", PlaceholderText = "Минимум 8 символов", MaxLength = 1000 };
