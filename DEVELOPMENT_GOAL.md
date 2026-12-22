@@ -1800,3 +1800,11 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 Added passive RIPEstat network-info lookup to the active-operation Network Recon UI and API. The server accepts only a globally routable IP, then requires `UseTools`, active operation membership, and exact case-insensitive match to a scope entry before contacting RIPEstat. The bounded result contains the queried address, prefix, announcing ASNs/holders, source, and observation time; the audit records address/source/time. The response and UI clarify that routing data is not geolocation or actor attribution. RU/EN public module pages, README, and homepage now include the scoped subset; active probing remains unavailable.
 
 Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, all 65 Website tests, API integration script syntax, and the 86 Community / 109 Program route inventory passed. GitHub Quality run [#1246](https://github.com/AstatRadon/AstatRadon/actions/runs/51102441085) passed Windows Release checks and PostgreSQL integration; the out-of-scope RIPEstat request returned 403 before contacting the provider. Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-netrecon-ripe-20261222-r1-win-x64.zip`: 149,683,099 bytes, SHA-256 `A40E1831B3CA6AB84628122FAA1C425409DBFD5F7593ACC7CFC0E13810689C5C`; 821 entries, 543 Desktop payload files, launcher and manifest present, no PDB files. No production deployment.
+## BLACK OPS Operation Report · 2026-12-22
+
+- [x] Add a local Markdown export from the assigned-member Operation Center using member-authorized operation, material, task, approval, and event-history APIs.
+- [x] Include source labels/references, confidence and review state, available SHA-256, approvals, tasks, event timeline, and operation scope/basis.
+- [x] State that authorization basis is unverified and the export is a non-certified, mutable snapshot; leave findings for expert completion.
+- [x] Update bilingual GitHub and website module statuses for Operation Workflow and Operation Report.
+- [x] Run Release build, ServerChecks, Desktop Smoke with report export assertions, all 65 Website regression tests, route inventory (86 Community / 109 Program), and portable x64 packaging.
+- [ ] Commit and push selected BLACK OPS changes after local verification; production publication remains separate.

@@ -40,11 +40,11 @@ Existing AstatRadon includes separate building blocks: local investigation notes
 | 13 | Digital Forensics | Lawfully obtained files, metadata, logs, and timelines | Partial: local notes, hashing, and Evidence Vault exist; a complete forensics module does not |
 | 14 | IOC Hunter | Indicator matching against lawful sources with provenance | Partial: public information and some IOC integrations exist; operation workflow does not |
 | 15 | Red Team Simulator | Lab-only MITRE ATT&CK training scenarios | Planned |
-| 16 | Operation Workflow | Review sequences, tasks, and approvals | Planned |
+| 16 | Operation Workflow | Review sequences, tasks, and approvals | Partial: operation roles, tasks, status transitions, approvals, and event history are available in Operation Center; analytical sequences are not implemented |
 | 17 | ASTAT Tactical AI | Classification and reviewable hypotheses with human oversight | Planned |
 | 18 | Tactical Communications | Private rooms and material exchange within an authorized operation | Planned: existing Nexus is not a BLACK OPS room |
 | 19 | Black Vault | Evidence isolation, encryption, integrity, and chain of custody | Partial: local encrypted Evidence Vault exists; server-side operation isolation does not |
-| 20 | Operation Report | Sources, evidence, timeline, limits, and findings | Planned |
+| 20 | Operation Report | Sources, evidence, timeline, limits, and findings | Partial: Desktop exports a local Markdown snapshot of materials, tasks, approvals, and event history; expert findings and certified/immutable preservation remain manual |
 | 21 | ASTAT SHADOW | Public indicators and changes to owned infrastructure | Planned |
 | 22 | ASTAT SPECTRE | Analysis of supplied PCAP/PCAPNG without covert capture | Planned |
 | 23 | ASTAT CERBERUS | Dynamic analysis only in a verified isolated lab | Planned; samples must never run on the user's primary system |

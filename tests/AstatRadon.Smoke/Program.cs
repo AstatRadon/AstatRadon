@@ -1429,7 +1429,13 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       accountClientSource.Contains("GetBlackOperationsHistoryAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMembersAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("AssignBlackOperationsMemberAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsMaterialsAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsTasksAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Показать историю действий", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сформировать отчёт операции…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("## Ограничения", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("сервер не проверяет документ разрешения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Назначить участника", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить статус", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение", StringComparison.Ordinal) &&
