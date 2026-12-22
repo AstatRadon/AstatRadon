@@ -690,3 +690,5 @@ The public announcement is now available as separate Russian and English source 
 Добавлены отдельные RU/EN страницы анонса эксперимента, Article metadata и sitemap entries; их проверяет BLACK OPS regression test. Коммит c90c7c6 отправлен в GitHub; GitHub Actions #1177 завершился успешно (Windows Release, ServerChecks, Desktop Smoke, Website regressions и PostgreSQL integration). Закрытый этап по-прежнему не начат, поскольку публичная публикация и проверка визуальных материалов остаются открытыми.
 
 Визуальный предпросмотр обеих страниц BLACK OPS и анонсов выявил и помог исправить ссылку на CSS в английском анонсе. Регрессионный тест проверяет корректные CSS-пути RU/EN; после исправления все 75 локальных Website/tool проверок прошли. Мобильная ширина и экранный диктор ещё не проверены.
+
+GitHub Actions #1179 для коммита `2b7b2ea` завершился успешно: Windows Release, ServerChecks, Desktop Smoke, юридический release gate, Website/Control Center regressions и PostgreSQL community authorization integration. Production-сайт не развёртывался.
