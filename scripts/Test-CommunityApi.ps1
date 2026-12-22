@@ -280,6 +280,7 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals';body='{"reason":"Authorization boundary probe"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals/00000000-0000-0000-0000-000000000002/decision';body='{"decision":"approved","reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/custody'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials';body='{"title":"Probe material","sourceLabel":"Authorization fixture","sourceReference":"fixture-1","summary":"Authorization boundary probe material","confidence":3,"classification":"fact","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/review';body='{"decision":"accepted","reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix'},
@@ -518,6 +519,10 @@ $probe$;
     $materialCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $materialBody
     Assert-Status $materialCreated 201 'BLACK OPS operation member can submit a scoped sourced material record'
     $materialId=[string]($materialCreated.Content|ConvertFrom-Json).id
+    $initialCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $outsiderHeaders
+    if($initialCustody.verified -ne $true -or @($initialCustody.events).Count -ne 1 -or $initialCustody.events[0].action -ne 'submitted'){throw 'BLACK OPS material submission did not create a verifiable initial custody event.'}
+    $nonmemberCustody=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $nonmemberCustody 403 'BLACK OPS custody history denies a nonmember even with ReadMaterials'
     $memberMaterials=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($memberMaterials|Where-Object{$_.id -eq $materialId -and $_.confidence -eq 4 -and $_.classification -eq 'fact' -and $_.sha256 -eq ('a'*64) -and $_.reviewStatus -eq 'pending'}).Count -ne 1){throw 'Member material view lost its source, confidence, classification, integrity hash or pending review.'}
     $nonmemberMaterials=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
@@ -526,6 +531,8 @@ $probe$;
     Assert-Status $nonLeadMaterialReview 403 'A nonlead cannot review submitted operation material'
     $materialReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/review") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='accepted';reason='Source context and integrity reference reviewed'}|ConvertTo-Json -Compress)
     Assert-Status $materialReview 200 'BLACK OPS lead can review a different member material submission'
+    $reviewedCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $otherHeaders
+    if($reviewedCustody.verified -ne $true -or @($reviewedCustody.events).Count -ne 2 -or $reviewedCustody.events[1].action -ne 'accepted'){throw 'BLACK OPS review did not extend a verifiable custody chain.'}
     $reviewedMaterials=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($reviewedMaterials|Where-Object{$_.id -eq $materialId -and $_.reviewStatus -eq 'accepted' -and $_.reviewReason -like '*integrity reference reviewed*' -and $_.canReview -eq $false}).Count -ne 1){throw 'Lead review result or reason was not persisted to the member-visible material record.'}
     $materialHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)

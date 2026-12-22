@@ -38,6 +38,22 @@ internal static class ServerChecks
 
     private static async Task Main()
     {
+        var custodyMaterial = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        var custodyActor = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        const string custodyGenesis = "0000000000000000000000000000000000000000000000000000000000000000";
+        var custodyTime = DateTimeOffset.Parse("2026-12-22T12:00:00.0000000+00:00", System.Globalization.CultureInfo.InvariantCulture);
+        var firstHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 1, "submitted", custodyActor, "fact · source archive · supplied sha256 none", custodyTime, custodyGenesis);
+        var secondHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 2, "accepted", custodyActor, "reviewed independently", custodyTime.AddMinutes(1), firstHash);
+        var custodyEvents = new[]
+        {
+            new BlackVaultCustody.CustodyEvent(1, "submitted", custodyActor, "fact · source archive · supplied sha256 none", custodyTime, custodyGenesis, firstHash),
+            new BlackVaultCustody.CustodyEvent(2, "accepted", custodyActor, "reviewed independently", custodyTime.AddMinutes(1), firstHash, secondHash)
+        };
+        if (!BlackVaultCustody.Verify(custodyMaterial, custodyEvents) ||
+            BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[0] with { Detail = "tampered" }, custodyEvents[1]]) ||
+            BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[1], custodyEvents[0]]))
+            throw new InvalidOperationException("Black Vault custody chain must validate intact events and reject tampering or reordering.");
+        Console.WriteLine("PASS Black Vault custody chain verifies and detects tampering/reordering");
         using (var accountHandler = AccountHttpHandler.CreateHandler())
             if (accountHandler.AllowAutoRedirect || accountHandler.UseCookies)
                 throw new InvalidOperationException("Account HTTP handler must reject redirects and cookies.");
