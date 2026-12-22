@@ -11,7 +11,7 @@ public static class BlackOperationsPermissions
         "ReadMaterials", "SubmitMaterials", "ReviewMaterials",
         "ReadMatrix", "EditMatrix", "ReadSurface", "EditSurface",
         "ReadTasks", "ManageTasks", "UpdateAssignedTasks", "ManageApprovals",
-        "UseTools"
+        "UseTools", "Communicate"
     ];
 
     public static IReadOnlyList<string> All => Catalog;

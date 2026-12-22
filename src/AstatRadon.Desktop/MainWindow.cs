@@ -4344,6 +4344,30 @@ try {
                     memberRows.Children.Add(new TextBlock { Text = $"Команда: {memberName}{memberPublicId} · {memberRole}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                 }
                 row.Children.Add(memberRows);
+                try
+                {
+                    var messageRows = new StackPanel { Spacing = 3 };
+                    var messages = await account.GetBlackOperationsMessagesAsync(operation.Id);
+                    messageRows.Children.Add(new TextBlock { Text = "Тактическая связь · последние сообщения", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                    if (messages.Count == 0) messageRows.Children.Add(new TextBlock { Text = "Сообщений пока нет.", Foreground = Brush(UiTokens.MutedText) });
+                    foreach (var message in messages)
+                    {
+                        var author = message.TryGetProperty("author", out var authorValue) ? authorValue.GetString() ?? "Участник" : "Участник";
+                        var text = message.TryGetProperty("body", out var bodyValue) ? bodyValue.GetString() ?? "" : "";
+                        var at = message.TryGetProperty("createdAt", out var createdValue) && createdValue.TryGetDateTimeOffset(out var stamp) ? stamp.ToLocalTime().ToString("g") : "";
+                        messageRows.Children.Add(new TextBlock { Text = $"{author} · {at}\n{text}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                    }
+                    var messageInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Сообщение участникам этой операции", PlaceholderText = "Текст до 4000 символов", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55 };
+                    messageRows.Children.Add(messageInput);
+                    messageRows.Children.Add(Button("Отправить в операцию", async () =>
+                    {
+                        if (string.IsNullOrWhiteSpace(messageInput.Text)) { status.Text = "Введите текст сообщения."; return; }
+                        try { await account.SendBlackOperationsMessageAsync(operation.Id, messageInput.Text); status.Text = "Сообщение отправлено участникам операции."; await LoadOperations(); }
+                        catch (Exception ex) { status.Text = "Не удалось отправить сообщение: " + Explain(ex); }
+                    }));
+                    row.Children.Add(messageRows);
+                }
+                catch (Exception ex) { row.Children.Add(new TextBlock { Text = "Тактическая связь недоступна: " + Explain(ex), Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap }); }
                 var approvalRows = new StackPanel { Spacing = 4 };
                 try
                 {
@@ -5264,7 +5288,7 @@ try {
                                 ("ReadSurface", "Просмотр поверхности атаки"), ("EditSurface", "Изменение поверхности атаки"),
                                 ("ReadTasks", "Просмотр задач"), ("ManageTasks", "Создание и назначение задач"),
                                 ("UpdateAssignedTasks", "Изменение статуса назначенной задачи"),
-                                ("ManageApprovals", "Запрос и обработка согласований"), ("UseTools", "Использование инструментов")
+                                ("ManageApprovals", "Запрос и обработка согласований"), ("UseTools", "Использование инструментов"), ("Communicate", "Обмен сообщениями внутри операций")
                             };
                             var checks = permissionLabels.Select(item => new CheckBox
                             {

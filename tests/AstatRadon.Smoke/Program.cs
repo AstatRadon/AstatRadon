@@ -981,6 +981,11 @@ Check(mainWindowSource.Contains("Я подтверждаю отправку IOC 
       communityApiClientSource.Contains("LookupBlackOperationsThreatFoxAsync", StringComparison.Ordinal) &&
       communityApiClientSource.Contains("LookupBlackOperationsUrlhausAsync", StringComparison.Ordinal),
     "BLACK OPS IOC Hunter requires explicit external-query consent and keeps material submission a separate user action");
+Check(mainWindowSource.Contains("GetBlackOperationsMessagesAsync(operation.Id)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SendBlackOperationsMessageAsync(operation.Id, messageInput.Text)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сообщение участникам этой операции", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Communicate", StringComparison.Ordinal),
+    "BLACK OPS tactical communications are operation-scoped and use a separately assigned capability");
 Check(mainWindowSource.Contains("case \"Dispatch\": _ = Run(() => BuildDispatchAsync(currentGeneration)); break;", StringComparison.Ordinal) &&
       mainWindowSource.Contains("private bool IsCurrentDispatchRender(int generation) =>", StringComparison.Ordinal) &&
       mainWindowSource.Contains("renderGeneration.IsCurrent(generation) && page == \"Dispatch\";", StringComparison.Ordinal) &&

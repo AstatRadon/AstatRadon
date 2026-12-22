@@ -1,3 +1,7 @@
+## BLACK OPS · Tactical Communications · 2026-12-22
+
+In operation text messages now use a separately assignable Communicate capability, current membership checks and audit events. The server stores plain text only, caps each message at 4000 characters, and returns at most 100; it locks the operation row and denies sends after closure. Desktop provides a scoped feed and send field. No realtime transport, distinct rooms or attachments. Release build (0 warnings/errors), ServerChecks, Desktop Smoke, 15 Website regressions, integration-script syntax and 86/119 route inventory passed. PostgreSQL integration and GitHub Quality for this checkpoint are pending. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-communications-20261222-r1-win-x64.zip`: 149705880 bytes; SHA-256 `19CE9720AD4848DD9EE457F4CF6A054B7A9BA1EA9F749812C39B6D9E9616B0D0`; 821 entries, 543 Desktop payload files, no PDB. Production is unchanged.
+
 ## ASTAT BLACK OPS — Версии отчёта операции · 2026-12-22
 
 Ответственный может сохранять конфиденциальный Markdown-отчёт как новую серверную версию. Сервер вычисляет SHA-256, сериализует номер версии блокировкой операции и записывает автора, время, причину и событие аудита. Только участники операции могут открыть и экспортировать последние 20 версий; неучастники получают отказ. Хеш не подтверждает полноту, содержание или юридическую силу; заверенное хранение доказательств не реализовано. Quality #1284 прошёл Windows и PostgreSQL интеграционные проверки, включая доступ, версии, хеши и аудит.

@@ -289,6 +289,8 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/dns';body='{"domain":"example.org","type":"A"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/threatfox';body='{"ioc":"198.51.100.10","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/urlhaus';body='{"ioc":"https://example.org/sample","confirmedExternalLookup":true}'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/messages'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/messages';body='{"body":"Authorization boundary probe message"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/rdap/domain';body='{"domain":"example.org"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/certificates';body='{"domain":"example.org"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/ripe/ip';body='{"address":"1.1.1.1"}'},
@@ -401,7 +403,7 @@ $probe$;
         Assert-Status $response 403 "Unassigned account cannot use Operation Center: $($route.method)"
     }
     Write-Output 'PASS Operation Center denies valid sessions without BLACK OPS membership'
-    $blackOpsPermissionsSql="ARRAY['ViewOperations','ManageOperations','ManageMembers','ReadMaterials','SubmitMaterials','ReviewMaterials','ReadMatrix','EditMatrix','ReadSurface','EditSurface','ReadTasks','ManageTasks','UpdateAssignedTasks','ManageApprovals','UseTools']"
+    $blackOpsPermissionsSql="ARRAY['ViewOperations','ManageOperations','ManageMembers','ReadMaterials','SubmitMaterials','ReviewMaterials','ReadMatrix','EditMatrix','ReadSurface','EditSurface','ReadTasks','ManageTasks','UpdateAssignedTasks','ManageApprovals','UseTools','Communicate']"
     Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$otherFixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason,permissions) VALUES('$otherFixtureId',true,'$otherFixtureId','Isolated integration fixture',$blackOpsPermissionsSql) ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason,permissions=EXCLUDED.permissions"
     $roleSeed=Read-Sql "SELECT count(*) FROM astatradon.black_ops_roles WHERE role_key='BlackOperationsSpecialist' AND title='Специалист BLACK OPS' AND title_en='Black Operations Specialist' AND abbreviation='BOS' AND color='#C1121F' AND icon='black-ops-insignia' AND permissions @> ARRAY['AccessBlackOperations'] AND is_system AND NOT assignable"
     if($roleSeed -ne '1' -or (Read-Sql "SELECT count(*) FROM astatradon.platform_roles WHERE role_key='BlackOperationsSpecialist'") -ne '0'){throw 'BLACK OPS specialist role metadata must be protected and separate from account administration roles.'}
@@ -465,6 +467,20 @@ $probe$;
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
     $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $statusBody
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
+    $messageBody=@{body='The approved operation begins with a passive review of the declared scope.'}|ConvertTo-Json -Compress
+    Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'Communicate') WHERE account='$outsiderFixtureId'"
+    $missingCommunicate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $missingCommunicate 403 'BLACK OPS operation member without Communicate cannot read tactical messages'
+    Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql WHERE account='$outsiderFixtureId'"
+    $messageSent=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $messageBody
+    Assert-Status $messageSent 201 'BLACK OPS operation member with Communicate can send an audited message'
+    $messageList=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -Headers $otherHeaders)
+    $messageId=[long]($messageSent.Content|ConvertFrom-Json).id
+    if(@($messageList|Where-Object{$_.id -eq $messageId -and $_.author -and $_.body -eq 'The approved operation begins with a passive review of the declared scope.'}).Count -ne 1){throw 'Operation member could not read the sent message with author attribution.'}
+    $nonmemberMessages=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $nonmemberMessages 403 'Nonmember cannot read private BLACK OPS operation messages'
+    $invalidMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"body":"  "}'
+    Assert-Status $invalidMessage 400 'BLACK OPS tactical messages reject empty content'
     $unconfirmedThreatFox=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/threatfox") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"198.51.100.10"}'
     Assert-Status $unconfirmedThreatFox 400 'BLACK OPS scoped ThreatFox requires explicit external-query confirmation'
     $unconfirmedUrlhaus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/urlhaus") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"https://example.org/sample"}'
@@ -636,6 +652,8 @@ $probe$;
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $closedStatusBody
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
+    $closedMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"body":"This message must not be added after closure."}'
+    Assert-Status $closedMessage 403 'Closed operation rejects new tactical messages'
     $closedTaskReassignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;reason='Closed operation reassignment denial'}|ConvertTo-Json -Compress)
     Assert-Status $closedTaskReassignment 409 'Closed operation rejects task reassignment'
     $closedTaskDueDate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt=$null;reason='Closed operation deadline denial'}|ConvertTo-Json -Compress)
@@ -991,7 +1009,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 117){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 119){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

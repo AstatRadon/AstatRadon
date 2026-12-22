@@ -242,15 +242,22 @@ internal static class ServerChecks
         Console.WriteLine("PASS BLACK OPS runtime access fails closed unless role, permission, membership, MFA, and account state are currently valid");
         var blackOpsPermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsPermissions.cs"));
         if (!blackOpsPermissionsSource.Contains("\"UseTools\"", StringComparison.Ordinal) ||
+            !blackOpsPermissionsSource.Contains("\"Communicate\"", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("BlackOperationsAuthorization.HasAccessAsync(db, accountId, ct)", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("permissions @> ARRAY[$2]::text[]", StringComparison.Ordinal) ||
             !blackOpsPermissionsSource.Contains("public static bool IsValidSet", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS capabilities must be catalogued, separately stored, validated, and require specialist membership.");
         Console.WriteLine("PASS BLACK OPS capabilities are separately catalogued, validated, membership-bound, and enforced at operation/module routes");
-        if (!AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "SubmitMaterials", "UseTools"]) ||
+        if (!AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "SubmitMaterials", "UseTools", "Communicate"]) ||
             AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "RootAdministrator"]))
             throw new InvalidOperationException("BLACK OPS permission validation must accept only known capabilities and reject arbitrary elevated names.");
         Console.WriteLine("PASS BLACK OPS permission validator accepts known capabilities and rejects unknown privilege names");
+        if (!programSource.Contains("/black-ops/operations/{operationId:guid}/messages", StringComparison.Ordinal) ||
+            !programSource.Contains("black_ops_operation_messages", StringComparison.Ordinal) ||
+            !programSource.Contains("'message_sent'", StringComparison.Ordinal) ||
+            !programSource.Contains("o.status<>'closed' FOR UPDATE OF o", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS messages must be operation-scoped, permission-checked, audited, and locked against writes after closure.");
+        Console.WriteLine("PASS BLACK OPS operation communications are permission-checked, member-scoped, audited, and closed-operation writes are locked out");
         Console.WriteLine("PASS PostgreSQL migrations reject destructive table/column/schema drops and truncation");
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
         using (var publicIntelHandler = PublicIntelHttpHandler.CreateHandler())
