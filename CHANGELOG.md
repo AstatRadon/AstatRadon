@@ -4,7 +4,7 @@
 
 The native Desktop admin user directory now uses the server's paginated search API, with state and dynamic role filters, sort field and direction, selectable page size, total counts, and previous/next navigation. Results are shown in a compact directory table while keeping the existing account detail and moderation actions. Server-side capability checks remain authoritative.
 
-Verification: Desktop Smoke and ServerChecks passed; full Release build passed. x64 portable archive `artifacts/AstatRadon-0.5.0-admin-users-r2-20261222-win-x64.zip` contains 818 files, no PDB files, size 149,633,576 bytes, SHA-256 `E15CE4E978E29375C6741EFC9D168852823B1D64C3525E5D172F6494F09D58FA`. GitHub Actions verification is pending. No production deployment.
+Verification: Desktop Smoke and ServerChecks passed; full Release build passed. x64 portable package details are recorded in `IMPLEMENTATION_STATUS.md`. GitHub Actions verification is pending.
 
 ## Server Security Policies
 
