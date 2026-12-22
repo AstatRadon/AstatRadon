@@ -428,7 +428,7 @@ $probe$;
     $taskHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($taskHistory|Where-Object{$_.action -eq 'task_created' -and $_.detail -like "*$taskId*"}).Count -ne 1){throw 'Task creation was not recorded in operation audit history.'}
     $taskStatusHistory=@($taskHistory|Where-Object{$_.action -eq 'task_status_changed'})
-    if($taskStatusHistory.Count -lt 2){throw "Task status changes were not recorded in operation audit history. Found $($taskStatusHistory.Count) status events."}
+    if($taskStatusHistory.Count -lt 2){$historySummary=($taskHistory|ForEach-Object{"$($_.action): $($_.detail)"}) -join ' | ';throw "Task status changes were not recorded in operation audit history. Found $($taskStatusHistory.Count) status events. History: $historySummary"}
     Write-Output 'PASS BLACK OPS tasks are lead-created, member-assigned, scoped, updated only by lead/assignee, and audited'
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $closedStatusBody
