@@ -586,7 +586,10 @@ $probe$;
     Assert-Status $reportVersionTwo 201 'Operation lead can append a second report version'
     $reportVersions=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders)
     $expectedReportHashTwo=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContentTwo)))
-    if($reportVersions.Count -ne 2 -or $reportVersions[0].version -ne 2 -or $reportVersions[0].content -ne $reportContentTwo -or $reportVersions[0].sha256 -ne $expectedReportHashTwo -or $reportVersions[1].version -ne 1 -or $reportVersions[1].content -ne $reportContent -or $reportVersions[1].sha256 -ne $expectedReportHash){throw 'Operation member did not receive both immutable report snapshots in reverse version order with intact content/hash.'}
+    if($reportVersions.Count -ne 2 -or $reportVersions[0].version -ne 2 -or $reportVersions[0].content -ne $reportContentTwo -or $reportVersions[0].sha256 -ne $expectedReportHashTwo -or $reportVersions[1].version -ne 1 -or $reportVersions[1].content -ne $reportContent -or $reportVersions[1].sha256 -ne $expectedReportHash){
+        $actualReportVersions=$reportVersions|ConvertTo-Json -Depth 4 -Compress
+        throw "Operation member did not receive both immutable report snapshots in reverse version order with intact content/hash. Actual=$actualReportVersions; ExpectedHashes=$expectedReportHashTwo,$expectedReportHash; Count=$($reportVersions.Count)"
+    }
     $reportAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='report_version_created' AND detail LIKE 'Version %'")
     if($reportAuditCount -ne 2){throw "Each report version must be audited once; found $reportAuditCount."}
     Write-Output 'PASS BLACK OPS server report versions are lead-created, member-readable, append-only snapshots with monotonic versions, server hashes, and audit entries'
