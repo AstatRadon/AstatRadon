@@ -4582,6 +4582,22 @@ try {
                             }
                             catch (Exception ex) { reconOutput.Text = "Проверка отклонена или недоступна: " + Explain(ex); }
                         }));
+                        row.Children.Add(Button("Проверить RDAP домена в scope", async () =>
+                        {
+                            var scopedDomain = reconDomainInput.Text.Trim();
+                            if (string.IsNullOrWhiteSpace(scopedDomain)) { status.Text = "Введите домен из точной разрешённой области операции."; return; }
+                            try
+                            {
+                                var lookup = await account.LookupBlackOperationsScopedDomainRdapAsync(operation.Id, scopedDomain);
+                                var nameservers = lookup.TryGetProperty("nameservers", out var ns) && ns.ValueKind == JsonValueKind.Array ? string.Join(", ", ns.EnumerateArray().Select(x => x.GetString()).Where(x => !string.IsNullOrWhiteSpace(x))) : "не опубликованы";
+                                var states = lookup.TryGetProperty("status", out var stateNodes) && stateNodes.ValueKind == JsonValueKind.Array ? string.Join(", ", stateNodes.EnumerateArray().Select(x => x.GetString()).Where(x => !string.IsNullOrWhiteSpace(x))) : "не опубликованы";
+                                var source = lookup.TryGetProperty("source", out var sourceNode) ? sourceNode.GetString() : "IANA / RDAP";
+                                var time = lookup.TryGetProperty("updatedAt", out var timeNode) && timeNode.TryGetDateTimeOffset(out var observedAt) ? observedAt.ToLocalTime().ToString("g") : "сейчас";
+                                reconOutput.Text = $"RDAP · {scopedDomain}\nСтатус: {states}\nNS: {nameservers}\nИсточник: {source} · время: {time}\nРегистрационные данные не устанавливают личность оператора.";
+                                status.Text = "Пассивная RDAP-проверка выполнена и записана в аудит операции.";
+                            }
+                            catch (Exception ex) { reconOutput.Text = "Проверка отклонена или недоступна: " + Explain(ex); }
+                        }));
                         row.Children.Add(reconOutput);
                     }
                 }
