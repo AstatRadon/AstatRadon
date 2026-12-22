@@ -273,6 +273,9 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members';body=(@{accountIdentifier=$probeMemberId;role='analyst';reason='Authorization boundary probe'}|ConvertTo-Json -Compress)},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals';body='{"reason":"Authorization boundary probe"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals/00000000-0000-0000-0000-000000000002/decision';body='{"decision":"approved","reason":"Authorization boundary probe"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/status';body='{"status":"in_progress","reason":"Authorization boundary probe"}'}
     )
@@ -408,9 +411,23 @@ $probe$;
     Write-Output 'PASS BLACK OPS team assignment is lead-only, requires active specialist access and MFA, and scopes the operation to the assigned member'
     $historyBefore=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($historyBefore|Where-Object{$_.action -eq 'operation_created'}).Count -ne 1){throw 'Operation creation was not recorded in its history.'}
+    $blockedActivation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Attempt without approval'}|ConvertTo-Json -Compress)
+    Assert-Status $blockedActivation 409 'BLACK OPS draft activation requires an independent approval'
+    if(($blockedActivation.Content|ConvertFrom-Json).error -ne 'approval_required'){throw 'Unapproved activation returned the wrong conflict reason.'}
+    $approvalCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='Review the scope and authorization evidence before activation'}|ConvertTo-Json -Compress)
+    Assert-Status $approvalCreated 201 'BLACK OPS lead can request a separate member review'
+    $approvalId=[string]($approvalCreated.Content|ConvertFrom-Json).id
+    $selfDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$approvalId/decision") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Lead self-approval probe'}|ConvertTo-Json -Compress)
+    Assert-Status $selfDecision 403 'BLACK OPS lead cannot decide their own approval request'
+    $memberApprovals=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/approvals") -SkipCertificateCheck -Headers $outsiderHeaders)
+    if(@($memberApprovals|Where-Object{$_.id -eq $approvalId -and $_.status -eq 'requested' -and $_.canDecide}).Count -ne 1){throw 'Independent reviewer could not read and decide the approval request.'}
+    $approvalDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$approvalId/decision") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Scope and authorization basis reviewed'}|ConvertTo-Json -Compress)
+    Assert-Status $approvalDecision 200 'BLACK OPS separate member can approve an operation'
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
     $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $statusBody
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
+    $approvalHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($approvalHistory|Where-Object{$_.action -eq 'approval_requested'}).Count -ne 1 -or @($approvalHistory|Where-Object{$_.action -eq 'approval_decided'}).Count -ne 1){throw 'Approval request and independent decision were not recorded in operation audit history.'}
     $taskBody=@{title='Verify isolated artifact';description='Record hash and source for the test fixture';priority=1;assignedTo=$outsiderFixtureId}|ConvertTo-Json -Compress
     $taskCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $taskBody
     Assert-Status $taskCreated 201 'BLACK OPS operation lead can create a scoped task'

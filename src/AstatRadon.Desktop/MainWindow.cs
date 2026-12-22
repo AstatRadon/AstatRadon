@@ -4304,6 +4304,49 @@ try {
                     memberRows.Children.Add(new TextBlock { Text = $"Команда: {memberName}{memberPublicId} · {memberRole}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                 }
                 row.Children.Add(memberRows);
+                var approvalRows = new StackPanel { Spacing = 4 };
+                try
+                {
+                    var approvals = await account.GetBlackOperationsApprovalsAsync(operation.Id);
+                    if (approvals.Count == 0) approvalRows.Children.Add(new TextBlock { Text = operation.Status == "draft" ? "Перед активацией требуется отдельное одобрение участника." : "Запросов согласования пока нет.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                    foreach (var approval in approvals)
+                    {
+                        var approvalId = approval.TryGetProperty("id", out var approvalIdValue) && approvalIdValue.TryGetGuid(out var parsedApprovalId) ? parsedApprovalId : Guid.Empty;
+                        var approvalState = approval.TryGetProperty("status", out var approvalStateValue) ? approvalStateValue.GetString() ?? "requested" : "requested";
+                        var requestReason = approval.TryGetProperty("requestReason", out var requestReasonValue) ? requestReasonValue.GetString() ?? "" : "";
+                        var requestBy = approval.TryGetProperty("requestedBy", out var requestByValue) ? requestByValue.GetString() ?? "" : "";
+                        approvalRows.Children.Add(new TextBlock { Text = $"Согласование · {approvalState} · запросил {requestBy}\n{requestReason}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        if (approvalState == "requested" && approval.TryGetProperty("canDecide", out var canDecideValue) && canDecideValue.ValueKind == JsonValueKind.True && approvalId != Guid.Empty)
+                        {
+                            var decisionReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина решения", PlaceholderText = "Минимум 8 символов", MaxLength = 1000 };
+                            approvalRows.Children.Add(decisionReason);
+                            foreach (var choice in new[] { ("approved", "Одобрить запуск"), ("rejected", "Отклонить") })
+                            {
+                                var decisionKey = choice.Item1;
+                                approvalRows.Children.Add(Button(choice.Item2, async () =>
+                                {
+                                    if (decisionReason.Text.Trim().Length < 8) { status.Text = "Укажите причину решения, минимум 8 символов."; return; }
+                                    try { await account.DecideBlackOperationsApprovalAsync(operation.Id, approvalId, decisionKey, decisionReason.Text.Trim()); status.Text = decisionKey == "approved" ? "Одобрение записано. Руководитель может активировать операцию." : "Отклонение записано в историю."; await LoadOperations(); }
+                                    catch (Exception ex) { status.Text = "Не удалось сохранить решение: " + Explain(ex); }
+                                }));
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex) { approvalRows.Children.Add(new TextBlock { Text = "Согласования недоступны: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }
+                row.Children.Add(new TextBlock { Text = "Согласование запуска", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                row.Children.Add(approvalRows);
+                if (operation.MemberRole == "lead" && operation.Status == "draft")
+                {
+                    var approvalReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Обоснование запроса согласования", PlaceholderText = "Минимум 8 символов", MaxLength = 1000 };
+                    row.Children.Add(approvalReason);
+                    row.Children.Add(Button("Запросить одобрение участника", async () =>
+                    {
+                        if (approvalReason.Text.Trim().Length < 8) { status.Text = "Укажите обоснование, минимум 8 символов."; return; }
+                        try { await account.RequestBlackOperationsApprovalAsync(operation.Id, approvalReason.Text.Trim()); status.Text = "Запрос отправлен участникам операции; руководитель не может одобрить его сам."; await LoadOperations(); }
+                        catch (Exception ex) { status.Text = "Не удалось запросить одобрение: " + Explain(ex); }
+                    }));
+                }
                 var taskRows = new StackPanel { Spacing = 4 };
                 try
                 {

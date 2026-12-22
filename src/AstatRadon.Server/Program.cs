@@ -427,6 +427,20 @@ if (args.Contains("--migrate"))
             added_by uuid NOT NULL REFERENCES astatradon.accounts(id),
             created_at timestamptz NOT NULL DEFAULT now(),
             PRIMARY KEY(operation,account));
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_approvals (
+            id uuid PRIMARY KEY,
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            status text NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','approved','rejected')),
+            request_reason text NOT NULL CHECK(length(request_reason) BETWEEN 8 AND 1000),
+            requested_by uuid NOT NULL REFERENCES astatradon.accounts(id),
+            requested_at timestamptz NOT NULL DEFAULT now(),
+            decision_reason text,
+            decided_by uuid REFERENCES astatradon.accounts(id),
+            decided_at timestamptz,
+            CHECK ((status='requested' AND decided_by IS NULL AND decided_at IS NULL) OR
+                   (status<>'requested' AND decided_by IS NOT NULL AND decided_at IS NOT NULL)));
+        CREATE INDEX IF NOT EXISTS black_ops_operation_approvals_list
+            ON astatradon.black_ops_operation_approvals(operation,requested_at DESC);
         CREATE INDEX IF NOT EXISTS black_ops_operation_members_account
             ON astatradon.black_ops_operation_members(account,created_at DESC);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_tasks (
@@ -3027,6 +3041,47 @@ app.MapGet("/black-ops/operations/{operationId:guid}/history", async (Guid opera
     return Results.Ok(history);
 });
 
+app.MapGet("/black-ops/operations/{operationId:guid}/approvals", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(503);
+    var auth=ctx.Request.Headers.Authorization.ToString();
+    if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
+    Guid? actorId=null;
+    await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL")) { Add(actor,Digest(auth[7..])); var value=await actor.ExecuteScalarAsync(ct); if(value is Guid id)actorId=id; }
+    if(actorId is null)return Results.Unauthorized();
+    if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    await using(var memberCheck=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(memberCheck,operationId,actorId.Value);if(await memberCheck.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
+    await using var command=db.CreateCommand("""
+        SELECT a.id,a.status,a.request_reason,a.requested_at,COALESCE(requester.name,a.requested_by::text),a.decision_reason,a.decided_at,COALESCE(decider.name,a.decided_by::text),
+          EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members m WHERE m.operation=a.operation AND m.account=$2 AND m.member_role<>'lead' AND m.account<>a.requested_by)
+        FROM astatradon.black_ops_operation_approvals a JOIN astatradon.black_ops_operation_members mine ON mine.operation=a.operation AND mine.account=$2
+        LEFT JOIN astatradon.accounts requester ON requester.id=a.requested_by LEFT JOIN astatradon.accounts decider ON decider.id=a.decided_by
+        WHERE a.operation=$1 ORDER BY a.requested_at DESC
+        """); Add(command,operationId,actorId.Value); await using var reader=await command.ExecuteReaderAsync(ct); var rows=new List<object>();
+    while(await reader.ReadAsync(ct)) rows.Add(new {id=reader.GetGuid(0),status=reader.GetString(1),requestReason=reader.GetString(2),requestedAt=reader.GetDateTime(3),requestedBy=reader.GetString(4),decisionReason=reader.IsDBNull(5)?null:reader.GetString(5),decidedAt=reader.IsDBNull(6)?(DateTime?)null:reader.GetDateTime(6),decidedBy=reader.IsDBNull(7)?null:reader.GetString(7),canDecide=reader.GetBoolean(8)});
+    ctx.Response.Headers.CacheControl="no-store"; return Results.Ok(rows);
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/approvals", async (Guid operationId,HttpContext ctx,BlackOperationsApprovalRequest request,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503); var auth=ctx.Request.Headers.Authorization.ToString(); if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
+    var reason=request.Reason?.Trim(); if(reason is null||reason.Length is <8 or >1000)return Results.BadRequest(new{error="invalid_approval_reason"});
+    Guid? actorId=null; await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
+    if(actorId is null)return Results.Unauthorized(); if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    var approvalId=Guid.NewGuid(); await using var connection=await db.OpenConnectionAsync(ct); await using var transaction=await connection.BeginTransactionAsync(ct);
+    await using(var insert=new NpgsqlCommand(""" INSERT INTO astatradon.black_ops_operation_approvals(id,operation,request_reason,requested_by) SELECT $1,o.id,$3,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead' WHERE o.id=$4 AND o.status='draft' """,connection,transaction)){Add(insert,approvalId,actorId.Value,reason,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'approval_requested',$3)",connection,transaction)){Add(audit,operationId,actorId.Value,reason);await audit.ExecuteNonQueryAsync(ct);} await transaction.CommitAsync(ct); return Results.Created($"/black-ops/operations/{operationId:D}/approvals",new{id=approvalId,status="requested"});
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid}/decision",async(Guid operationId,Guid approvalId,HttpContext ctx,BlackOperationsApprovalDecisionRequest request,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
+    var decision=request.Decision?.Trim().ToLowerInvariant();var reason=request.Reason?.Trim();if(decision is not("approved" or "rejected")||reason is null||reason.Length is <8 or >1000)return Results.BadRequest(new{error="invalid_approval_decision"});
+    Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
+    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);Guid requester;
+    await using(var check=new NpgsqlCommand(""" SELECT a.requested_by FROM astatradon.black_ops_operation_approvals a JOIN astatradon.black_ops_operations o ON o.id=a.operation AND o.status='draft' JOIN astatradon.black_ops_operation_members m ON m.operation=a.operation AND m.account=$3 AND m.member_role<>'lead' WHERE a.id=$1 AND a.operation=$2 AND a.status='requested' AND a.requested_by<>$3 FOR UPDATE OF a,o """,connection,transaction)){Add(check,approvalId,operationId,actorId.Value);var value=await check.ExecuteScalarAsync(ct);if(value is not Guid id)return Results.StatusCode(403);requester=id;}
+    await using(var update=new NpgsqlCommand("UPDATE astatradon.black_ops_operation_approvals SET status=$2,decision_reason=$3,decided_by=$4,decided_at=now() WHERE id=$1",connection,transaction)){Add(update,approvalId,decision,reason,actorId.Value);await update.ExecuteNonQueryAsync(ct);}
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'approval_decided',$3)",connection,transaction)){Add(audit,operationId,actorId.Value,$"{decision} by a separate reviewer for request {requester}: {reason}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Ok(new{id=approvalId,status=decision});
+});
+
 app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid operationId, HttpContext ctx, BlackOperationsStatusRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
@@ -3067,6 +3122,10 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
         ("active", "paused") or ("active", "closed") or
         ("paused", "active") or ("paused", "closed");
     if (!allowedTransition) return Results.Conflict(new { error = "invalid_black_ops_status_transition", currentStatus });
+    if(currentStatus=="draft"&&nextStatus=="active"){
+        await using var approval=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_approvals WHERE operation=$1 AND status='approved')",connection,transaction);
+        Add(approval,operationId); if(await approval.ExecuteScalarAsync(ct) is not true)return Results.Conflict(new{error="approval_required"});
+    }
     await using (var update = new NpgsqlCommand("""
         UPDATE astatradon.black_ops_operations SET status=$2,updated_at=now() WHERE id=$1
         """, connection, transaction)) {
@@ -4123,6 +4182,8 @@ record BlackOperationsStatusRequest(string? Status,string? Reason);
 record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,string? Reason);
 record BlackOperationsTaskRequest(string? Title,string? Description,int Priority,Guid? AssignedTo);
 record BlackOperationsTaskStatusRequest(string? Status,string? Reason);
+record BlackOperationsApprovalRequest(string? Reason);
+record BlackOperationsApprovalDecisionRequest(string? Decision,string? Reason);
 record ProfessionalStatusRequest(string? Status, string? Reason);
 record ProfessionalStatusDefinitionRequest(string? Key, string? Title, string? Description, string? Color, string? Icon, int DisplayPriority);
 record ModerationAppealAccessRequest(string? Mode,string? Email,string? Password,string? Message,string? TotpCode);

@@ -1,8 +1,12 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Operation Center dual review · 2026-12-22
+
+Added operation-scoped approval requests. A lead can request a reasoned review only while an operation is a draft; a different non-lead operation member can approve or reject it with a recorded reason. The lead cannot decide their own request. Draft-to-active is rejected until an approval exists, and request, decision, and status changes are stored in the operation audit transaction. Desktop displays requests and reviewer actions. Release build, ServerChecks, Desktop Smoke, route inventory (86 Community / 95 Program), and website regression checks passed locally. PostgreSQL integration changes are authored but still need a CI run; portable x64 archive built (149,655,248 bytes; SHA-256 `D7C8583595D7B6D654FE88A3F3FF9791C63D28B3572AE695CD17560008DC4E15`); the public description reflects the tested local source.
+
 ## ASTAT BLACK OPS — Operation Center tasks · 2026-12-22
 
-Added protected, operation-scoped task listing and lead-only task creation. A lead may assign a task only to an existing operation member; members see tasks only within operations they belong to. The lead or assignee can move a task through allowed states while the operation remains open. Creation and status changes are recorded in operation audit history. Desktop shows task lists and provides task creation and lead/assignee status controls. Approval workflows remain planned. The Russian and English module catalogues and root README now reflect this partial status. The new PostgreSQL integration scenarios are queued for CI; no deployment was made.
+Added protected, operation-scoped task listing and lead-only task creation. A lead may assign a task only to an existing operation member; members see tasks only within operations they belong to. The lead or assignee can move a task through allowed states while the operation remains open. Creation and status changes are recorded in operation audit history. Desktop shows task lists and provides task creation and lead/assignee status controls. Approval workflows remain planned. The Russian and English module catalogues and root README now reflect this partial status. GitHub Quality run [#1208](https://github.com/AstatRadon/AstatRadon/actions/runs/51051583494) passed Windows and PostgreSQL integration checks. No deployment was made.
 
 ## ASTAT BLACK OPS — Owner access management in Desktop · 2026-12-22
 
