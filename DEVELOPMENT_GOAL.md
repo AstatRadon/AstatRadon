@@ -4,7 +4,7 @@ Updated: 2026-12-22
 
 ## Current development checkpoint · BLACK OPS specialist role
 
-The dedicated `BlackOperationsSpecialist` functional role now exists in its own protected catalog, separate from platform account roles. Server access requires the fixed `AccessBlackOperations` permission, assignment, active MFA, and eligible account state. Owner-only grant/revoke remains audited and step-up protected; the role conveys no general administration rights. Release build, ServerChecks, Desktop Smoke, all Website regressions, and route inventory pass locally. GitHub PostgreSQL integration is pending for this increment. Operation Center remains partial; module/tool permissions, rooms, and the rest of the 25-module scope remain open. Production remains untouched.
+The dedicated `BlackOperationsSpecialist` functional role now exists in its own protected catalog, separate from platform account roles. Server access requires the fixed `AccessBlackOperations` permission, assignment, active MFA, and eligible account state. Owner-only grant/revoke remains audited and step-up protected; the role conveys no general administration rights. Release build, ServerChecks, Desktop Smoke, all Website regressions, and route inventory pass locally. GitHub Quality run [#1199](https://github.com/AstatRadon/AstatRadon/actions/runs/51042865995) passed both Windows and PostgreSQL integration jobs. Operation Center remains partial; module/tool permissions, rooms, and the rest of the 25-module scope remain open. Production remains untouched.
 
 ## Current development checkpoint · 2026-12-22
 
