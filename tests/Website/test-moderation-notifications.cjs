@@ -25,14 +25,14 @@ assert.ok(moderation.indexOf('INSERT INTO astatradon.support_notifications') < m
 
 assert.match(community, /LEFT JOIN astatradon\.support_tickets t ON t\.id=n\.ticket/,
   'Notification feed should retain ticket notices and include account notices');
-assert.match(community, /type=hasTicket\?"support":"account"/,
+assert.match(community, /type=hasTicket\?"support":hasOperation\?"black_ops":"account"/,
   'Notification response should identify its category');
 assert.match(community, /ticketId=hasTicket\?rd\.GetInt64\(1\):0L/,
   'Account-only notices should preserve the existing non-null ticketId contract for older clients');
 assert.match(community, /ctx\.Response\.Headers\.CacheControl="no-store"/,
   'Private notification responses should not be cached');
-assert.match(website, /Number\.isSafeInteger\(item\.ticketId\)[\s\S]*Отметить прочитанным/,
-  'Website should render and acknowledge account-only notifications safely');
+assert.match(website, /item\.type==='black_ops'[\s\S]*Отметить прочитанным/,
+  'Website should render and acknowledge metadata-only BLACK OPS notifications safely');
 assert.match(desktopClient, /SupportNotificationDto\(long Id,long TicketId[\s\S]*string Subject/,
   'Desktop notification contract should accept account-only notices');
 assert.match(desktopUi, /accountNotice[\s\S]*Отметить прочитанным/,
