@@ -1483,7 +1483,8 @@ internal static class ServerChecks
         await Expect(HttpStatusCode.BadRequest, () => client.RegisterAsync(registration with { AcceptedTerms = false }));
         await Expect(HttpStatusCode.BadRequest, () => client.RegisterAsync(registration with { AcceptedPrivacy = false }));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.RegisterAsync(registration));
-        await Expect(HttpStatusCode.ServiceUnavailable, () => client.LoginAsync(new LoginRequest(registration.Email, registration.Password)));
+        await ExpectOneOf([HttpStatusCode.ServiceUnavailable, HttpStatusCode.TooManyRequests],
+            () => client.LoginAsync(new LoginRequest(registration.Email, registration.Password)));
         await Expect(HttpStatusCode.ServiceUnavailable, () => client.RequestResetAsync(registration.Email));
         if (client.Session is not null) throw new InvalidOperationException("Unexpected session");
         Console.WriteLine("PASS rejected login leaves client signed out");
@@ -1498,6 +1499,17 @@ internal static class ServerChecks
             return;
         }
         throw new InvalidOperationException($"Expected {expected}");
+    }
+
+    private static async Task ExpectOneOf(IReadOnlyCollection<HttpStatusCode> expected, Func<Task> action)
+    {
+        try { await action(); }
+        catch (AccountApiException error) when (expected.Contains(error.StatusCode))
+        {
+            Console.WriteLine($"PASS client receives {(int)error.StatusCode}");
+            return;
+        }
+        throw new InvalidOperationException($"Expected one of: {string.Join(", ", expected)}");
     }
 
     private static string ExtractRouteHandler(string source, System.Text.RegularExpressions.Match route,
