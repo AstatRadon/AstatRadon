@@ -3279,6 +3279,58 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assign
     return Results.Ok(new { id = taskId, operationId, assignedTo = request.AssignedTo });
 });
 
+app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/due-date", async (Guid operationId, Guid taskId, HttpContext ctx, BlackOperationsTaskDueDateRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var authorization = ctx.Request.Headers.Authorization.ToString();
+    if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50) return Results.Unauthorized();
+    var reason = request.Reason?.Trim();
+    if (reason is null || reason.Length is < 8 or > 500) return Results.BadRequest(new { error = "invalid_black_ops_task_due_date" });
+    Guid? accountId = null;
+    await using (var actor = db.CreateCommand("""
+        SELECT a.id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id
+        WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        """)) {
+        Add(actor, Digest(authorization[7..]));
+        if (await actor.ExecuteScalarAsync(ct) is Guid id) accountId = id;
+    }
+    if (accountId is null) return Results.Unauthorized();
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ManageTasks", ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    DateTime? previousDueAt;
+    string? operationStatus;
+    await using (var check = new NpgsqlCommand("""
+        SELECT o.status,t.due_at FROM astatradon.black_ops_operations o
+        JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead'
+        JOIN astatradon.black_ops_operation_tasks t ON t.operation=o.id AND t.id=$3
+        WHERE o.id=$1 FOR UPDATE OF o,t
+        """, connection, transaction)) {
+        Add(check, operationId, accountId.Value, taskId);
+        await using var reader = await check.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+        operationStatus = reader.GetString(0);
+        previousDueAt = reader.IsDBNull(1) ? null : reader.GetDateTime(1);
+    }
+    if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
+    var nextDueAt = request.DueAt?.UtcDateTime;
+    if (previousDueAt == nextDueAt) return Results.BadRequest(new { error = "black_ops_task_due_date_unchanged" });
+    await using (var update = new NpgsqlCommand("UPDATE astatradon.black_ops_operation_tasks SET due_at=$2,updated_at=now() WHERE id=$1", connection, transaction)) {
+        Add(update, taskId, (object?)nextDueAt ?? DBNull.Value);
+        await update.ExecuteNonQueryAsync(ct);
+    }
+    await using (var audit = new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)
+        VALUES($1,$2,'task_due_date_changed',$3)
+        """, connection, transaction)) {
+        Add(audit, operationId, accountId.Value, $"Task {taskId:D} deadline changed from {(previousDueAt?.ToString("O") ?? "not set")} to {(nextDueAt?.ToString("O") ?? "not set")}: {reason}");
+        await audit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(new { taskId, dueAt = request.DueAt });
+});
+
 app.MapPost("/black-ops/operations", async (HttpContext ctx, BlackOperationsCreateRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
@@ -4521,6 +4573,7 @@ record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,strin
 record BlackOperationsTaskRequest(string? Title,string? Description,int Priority,Guid? AssignedTo,DateTimeOffset? DueAt);
 record BlackOperationsTaskStatusRequest(string? Status,string? Reason);
 record BlackOperationsTaskAssigneeRequest(Guid? AssignedTo,string? Reason);
+record BlackOperationsTaskDueDateRequest(DateTimeOffset? DueAt,string? Reason);
 record BlackOperationsApprovalRequest(string? Reason);
 record BlackOperationsApprovalDecisionRequest(string? Decision,string? Reason);
 record BlackOperationsMaterialRequest(string? Title,string? SourceLabel,string? SourceReference,string? Summary,int Confidence,string? Classification,string? Sha256);

@@ -1432,6 +1432,7 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       accountClientSource.Contains("GetBlackOperationsMaterialsAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsTasksAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("SetBlackOperationsTaskAssigneeAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SetBlackOperationsTaskDueDateAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("CreateBlackOperationsTaskAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMatrixAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsSurfaceAssetsAsync", StringComparison.Ordinal) &&
@@ -1452,6 +1453,7 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Назначить участника", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Приоритет задачи", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Срок (необязательно, UTC)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить срок", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить исполнителя", StringComparison.Ordinal) &&
       mainWindowSource.Contains("canAssign", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Ответственный", StringComparison.Ordinal) &&

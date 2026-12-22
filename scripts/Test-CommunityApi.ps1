@@ -289,7 +289,8 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface';body='{"assetType":"domain","identifier":"fixture.example","details":"Authorization boundary inventory observation","scopeReference":"fixture.example","classification":"fact","confidence":3,"sourceReference":"fixture"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null,"dueAt":"2026-12-24T12:00:00Z"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/status';body='{"status":"in_progress","reason":"Authorization boundary probe"}'},
-        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/assignee';body='{"assignedTo":null,"reason":"Authorization boundary probe"}'}
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/assignee';body='{"assignedTo":null,"reason":"Authorization boundary probe"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/due-date';body='{"dueAt":null,"reason":"Authorization boundary probe"}'}
     )
     foreach($route in $blackOpsRoutes){
         $request=@{Uri=($base+$route.route);Method=$route.method;SkipCertificateCheck=$true;SkipHttpErrorCheck=$true}
@@ -504,6 +505,15 @@ $probe$;
     $taskId=([string]($taskCreated.Content|ConvertFrom-Json).id)
     $memberTasks=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($memberTasks|Where-Object{$_.id -eq $taskId -and $_.assignedTo -eq $outsiderFixtureId -and $_.status -eq 'open' -and [Math]::Abs(([DateTimeOffset]$_.dueAt-[DateTimeOffset]$taskDueAt).TotalSeconds) -lt 1}).Count -ne 1){throw 'Assigned operation member could not read the task assignment and UTC deadline.'}
+    $nonLeadDueAt=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{dueAt=$null;reason='Assigned member cannot change task deadline'}|ConvertTo-Json -Compress)
+    Assert-Status $nonLeadDueAt 403 'Assigned analyst cannot change task deadlines'
+    $updatedDueAt=[DateTimeOffset]::UtcNow.AddDays(4).ToString('O')
+    $dueDateUpdated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt=$updatedDueAt;reason='Adjust deadline after review'}|ConvertTo-Json -Compress)
+    Assert-Status $dueDateUpdated 200 'BLACK OPS lead can update task deadline with a reason'
+    $dueDateCleared=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt=$null;reason='Remove obsolete deadline after scope change'}|ConvertTo-Json -Compress)
+    Assert-Status $dueDateCleared 200 'BLACK OPS lead can clear a task deadline with a reason'
+    $dueDateAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_due_date_changed' AND detail LIKE 'Task ${taskId}:%'")
+    if($dueDateAuditCount -ne 2){throw "Deadline update and clearing should each be audited; found $dueDateAuditCount."}
     $nonLeadReassignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{assignedTo=$fixtureId;reason='Nonlead reassignment denial probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadReassignment 403 'Assigned analyst cannot reassign an operation task'
     $nonmemberReassignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$fixtureId;reason='Reject nonmember task assignee'}|ConvertTo-Json -Compress)
@@ -534,6 +544,8 @@ $probe$;
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
     $closedTaskReassignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;reason='Closed operation reassignment denial'}|ConvertTo-Json -Compress)
     Assert-Status $closedTaskReassignment 409 'Closed operation rejects task reassignment'
+    $closedTaskDueDate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt=$null;reason='Closed operation deadline denial'}|ConvertTo-Json -Compress)
+    Assert-Status $closedTaskDueDate 409 'Closed operation rejects task deadline changes'
     $closedSurfaceWrite=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assetType='service';identifier='closed.example:443';details='This write must be rejected after operation closure.';scopeReference='Loopback test container only';classification='fact';confidence=1;sourceReference='fixture:closed'}|ConvertTo-Json -Compress)
     Assert-Status $closedSurfaceWrite 403 'Closed operation rejects Attack Surface inventory writes'
     $invalidStatusBody=@{status='active';reason='Invalid transition from closed'}|ConvertTo-Json -Compress

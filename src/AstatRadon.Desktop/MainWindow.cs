@@ -4764,6 +4764,30 @@ try {
                         var canAssignTask = task.TryGetProperty("canAssign", out var canAssignTaskValue) && canAssignTaskValue.ValueKind == JsonValueKind.True;
                         if (canAssignTask && task.TryGetProperty("id", out var assignTaskIdValue) && assignTaskIdValue.TryGetGuid(out var assignTaskId))
                         {
+                            var currentDueAt = task.TryGetProperty("dueAt", out var editableDueValue) && editableDueValue.TryGetDateTimeOffset(out var editableDue)
+                                ? editableDue.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "";
+                            var dueDateEditor = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Срок UTC (пусто — очистить)", PlaceholderText = "ГГГГ-ММ-ДД ЧЧ:ММ", MaxLength = 16, Text = currentDueAt };
+                            var dueDateReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина изменения срока", PlaceholderText = "Минимум 8 символов", MaxLength = 500 };
+                            taskRows.Children.Add(dueDateEditor);
+                            taskRows.Children.Add(dueDateReason);
+                            taskRows.Children.Add(Button("Сохранить срок", async () =>
+                            {
+                                if (dueDateReason.Text.Trim().Length < 8) { status.Text = "Укажите причину не короче 8 символов."; return; }
+                                DateTimeOffset? nextDueAt = null;
+                                if (!string.IsNullOrWhiteSpace(dueDateEditor.Text))
+                                {
+                                    if (!DateTime.TryParseExact(dueDateEditor.Text.Trim(), "yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsedDueAt))
+                                    { status.Text = "Срок укажите в UTC формате ГГГГ-ММ-ДД ЧЧ:ММ."; return; }
+                                    nextDueAt = new DateTimeOffset(parsedDueAt, TimeSpan.Zero);
+                                }
+                                try
+                                {
+                                    await account.SetBlackOperationsTaskDueDateAsync(operation.Id, assignTaskId, nextDueAt, dueDateReason.Text.Trim());
+                                    status.Text = nextDueAt is null ? "Срок очищен, причина записана в истории операции." : "Срок изменён, причина записана в истории операции.";
+                                    await LoadOperations();
+                                }
+                                catch (Exception ex) { status.Text = "Не удалось изменить срок задачи: " + Explain(ex); }
+                            }));
                             var assigneeSelector = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Переназначить исполнителя", MinWidth = 220 };
                             assigneeSelector.Items.Add(new ComboBoxItem { Content = "Не назначена", Tag = null });
                             var currentAssigneeId = task.TryGetProperty("assignedTo", out var currentAssigneeValue) && currentAssigneeValue.TryGetGuid(out var parsedAssignee) ? parsedAssignee : (Guid?)null;
