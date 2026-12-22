@@ -54,6 +54,20 @@ internal static class ServerChecks
             BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[1], custodyEvents[0]]))
             throw new InvalidOperationException("Black Vault custody chain must validate intact events and reject tampering or reordering.");
         Console.WriteLine("PASS Black Vault custody chain verifies and detects tampering/reordering");
+        var vaultKey = System.Security.Cryptography.RandomNumberGenerator.GetBytes(BlackVaultEncryption.KeyBytes);
+        var vaultMaterial = Guid.Parse("2a4ad7d0-5514-48bc-960a-6fd98f11d331");
+        var vaultPlaintext = System.Text.Encoding.UTF8.GetBytes("evidence payload · private file bytes");
+        var encryptedVaultPayload = BlackVaultEncryption.Encrypt(vaultPlaintext, vaultKey, vaultMaterial);
+        if (!BlackVaultEncryption.Decrypt(encryptedVaultPayload, vaultKey, vaultMaterial).SequenceEqual(vaultPlaintext))
+            throw new InvalidOperationException("Black Vault encryption must round-trip payload bytes.");
+        var rejectedVaultDecryptions = 0;
+        try { _ = BlackVaultEncryption.Decrypt(encryptedVaultPayload, vaultKey, Guid.NewGuid()); } catch (System.Security.Cryptography.CryptographicException) { rejectedVaultDecryptions++; }
+        try { _ = BlackVaultEncryption.Decrypt(encryptedVaultPayload with { Ciphertext = [.. encryptedVaultPayload.Ciphertext, 0x41] }, vaultKey, vaultMaterial); } catch (System.Security.Cryptography.CryptographicException) { rejectedVaultDecryptions++; }
+        var malformedKeyAccepted = BlackVaultEncryption.TryLoadKey("not-base64", out _);
+        var wrongLengthKeyAccepted = BlackVaultEncryption.TryLoadKey(Convert.ToBase64String(new byte[16]), out _);
+        if (rejectedVaultDecryptions != 2 || malformedKeyAccepted || wrongLengthKeyAccepted || BlackVaultEncryption.TryLoadKey(Convert.ToBase64String(vaultKey), out var loadedKey) is false || !loadedKey.SequenceEqual(vaultKey))
+            throw new InvalidOperationException("Black Vault must reject tampering, material substitution, and malformed or wrong-length keys.");
+        Console.WriteLine("PASS Black Vault AES-256-GCM round-trip, material binding, tamper rejection, and strict key validation");
         using (var accountHandler = AccountHttpHandler.CreateHandler())
             if (accountHandler.AllowAutoRedirect || accountHandler.UseCookies)
                 throw new InvalidOperationException("Account HTTP handler must reject redirects and cookies.");

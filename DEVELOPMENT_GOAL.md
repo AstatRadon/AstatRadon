@@ -1713,7 +1713,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [ ] 16 Operation Workflow — задача/статус, назначение, одобрение черновика и журнал доступны частично; аналитические последовательности, шаблоны проверок и полная проверка workflow открыты.
 - [ ] 17 ASTAT Tactical AI (без автономного доступа/действий)
 - [ ] 18 Tactical Communications
-- [ ] 19 Black Vault — operation-scoped material metadata and SHA-256 submission/review custody chain are implemented and API-verifiable; server file encryption, backup, external anchoring, and immutable audit remain open.
+- [ ] 19 Black Vault — operation-scoped material metadata and SHA-256 submission/review custody chain are implemented and API-verifiable. A separately keyed AES-256-GCM primitive is tested with material-ID binding and tamper rejection; API upload/download, database storage, production key provisioning/rotation/recovery, backup, external anchoring, and immutable audit remain open.
 - [ ] 20 Operation Report — частичный локальный confidential Markdown-снимок состава команды, материалов, ссылок, поверхности, задач, согласований, ленты событий и полей аналитика; серверное версионирование и сертифицированное неизменяемое хранение открыты.
 - [ ] 21 ASTAT SHADOW (публичные данные и собственная инфраструктура)
 - [ ] 22 ASTAT SPECTRE (предоставленный PCAP/PCAPNG)
