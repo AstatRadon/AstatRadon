@@ -2,7 +2,7 @@
 
 ## ASTAT BLACK OPS — Intelligence Transfer metadata records · 2026-12-22
 
-Operation members can add text-based material records with a source label/reference, summary, confidence, classification, and optional SHA-256. Operation leads accept or reject pending records with a reason; submitters cannot self-review. Server authorization, operation membership, validation, audit records, and the Desktop flow are implemented. The feature does not upload files or fetch references. Release build, ServerChecks, Desktop Smoke, all 66 Website regressions, and route inventory (86 Community / 98 Program) pass locally. Portable x64 archive built (149,655,718 bytes; SHA-256 `00AE7F68D376865C20D91C9E6FA131D36EEC2A48AB96C21F3B74D473732E7CFF`). PostgreSQL integration CI is pending.
+Operation members can add text-based material records with a source label/reference, summary, confidence, classification, and optional SHA-256. Operation leads accept or reject pending records with a reason; submitters cannot self-review. Server authorization, operation membership, validation, audit records, and the Desktop flow are implemented. The feature does not upload files or fetch references. Release build, ServerChecks, Desktop Smoke, all 66 Website regressions, and route inventory (86 Community / 98 Program) pass locally. Portable x64 archive built (149,655,721 bytes; SHA-256 `5EB175E78145B951B87EA8BDC7172A228BEE97F759D0BB1D56146FACF453CEA5`). GitHub Quality run [#1217](https://github.com/AstatRadon/AstatRadon/actions/runs/51059662196) passed Windows and full PostgreSQL integration.
 
 ## ASTAT BLACK OPS — Operation Center dual review · 2026-12-22
 
