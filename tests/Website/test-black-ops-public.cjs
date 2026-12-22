@@ -35,6 +35,9 @@ for (const name of moduleNames) {
   assert.ok(ruPage.includes(`<h3>${name}</h3>`), `Russian page is missing ${name}`);
   assert.ok(enPage.includes(`<h3>${name}</h3>`), `English page is missing ${name}`);
 }
+assert.match(ruPage, /После независимого одобрения и активации операции[\s\S]*точное совпадение scope-reference[\s\S]*Автоматическое сканирование и проверка активов ещё не реализованы/);
+assert.match(enPage, /independent approval and activation[\s\S]*exact match[\s\S]*Automated scanning and asset verification are not implemented/);
+assert.match(moduleCatalog, /после независимого одобрения и активации операции[\s\S]*точное совпадение scope-reference[\s\S]*Сетевые сканеры и автоматическая проверка активов не реализованы/);
 assert.match(home, /href="\/black-ops\/"/);
 assert.match(home, /name="description"/);
 assert.match(home, /application\/ld\+json/);

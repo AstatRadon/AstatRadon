@@ -2,7 +2,11 @@
 
 Updated: 2026-12-22
 
-## Current development checkpoint · Target Matrix first increment
+## Current development checkpoint · Attack Surface Analyzer inventory increment
+
+Active operations can hold a manual inventory of domains, technologies, services, certificates, and configurations. The server requires BLACK OPS access and operation membership, an active operation (which itself requires independent approval), and exact case-insensitive equality between the supplied scope reference and one comma/semicolon/newline-separated item in the operation's declared authorized scope. Inventory entries retain their source, classification, confidence, and actor/time audit. Desktop supports viewing and adding entries. No active scanning or asset verification runs. Release build, ServerChecks, Desktop Smoke, API script syntax, Website regressions (76), and route inventory (86 Community/103 Program) passed locally. PostgreSQL integration CI is pending. No production deployment was made.
+
+## Previous development checkpoint · Target Matrix first increment
 
 Operation members can create typed entities (domain, IP, URL, email, hash, account, other) and directed links inside an operation. Entities and links carry explicit fact/hypothesis/lead classification, confidence, and source context. Server checks operation membership, keeps both endpoints within the same operation, blocks writes after closure, and audits each write. Desktop presents entity and link creation and the member-scoped graph. This is manual data and does not verify claims or query external systems. Release build, ServerChecks, Desktop Smoke, Website regressions, API script syntax, and route inventory (86 Community/101 Program) pass locally. GitHub Quality run [#1222](https://github.com/AstatRadon/AstatRadon/actions/runs/51064832568) passed the complete PostgreSQL integration and Windows Release/security/Smoke/legal gate/Website regression suite. Portable x64 archive built and inspected: `artifacts/AstatRadon-0.5.0-blackops-target-matrix-20261222-r2-win-x64.zip` (149,664,639 bytes; SHA-256 `34F7D0859288C8EC38D2AF69CDE41C5C2B84C81AFE6CE8AF6347AAD38D9D1263`, 821 entries, 544 Desktop payload files, launcher present, no PDBs). Production was not deployed.
 

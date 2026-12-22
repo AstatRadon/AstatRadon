@@ -4484,6 +4484,43 @@ try {
                     }
                 }
                 catch (Exception ex) { row.Children.Add(new TextBlock { Text = "Матрица недоступна: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }
+                row.Children.Add(new TextBlock { Text = "Attack Surface Analyzer · ручной инвентарь разрешённой области", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                try
+                {
+                    var surfaceAssets = await account.GetBlackOperationsSurfaceAssetsAsync(operation.Id);
+                    if (surfaceAssets.Count == 0) row.Children.Add(new TextBlock { Text = "Инвентарь пуст. Сохранение доступно только для активной операции и элемента, область которого указана в разрешённом scope операции. Сканирование не запускается.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                    foreach (var asset in surfaceAssets)
+                    {
+                        string AssetText(string key) => asset.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+                        var score = asset.TryGetProperty("confidence", out var scoreValue) && scoreValue.TryGetInt32(out var parsedScore) ? parsedScore : 0;
+                        row.Children.Add(new TextBlock { Text = $"{AssetText("assetType")} · {AssetText("identifier")} · {AssetText("classification")} · уверенность {score}/5\n{AssetText("details")}\nОбласть: {AssetText("scopeReference")} · источник: {AssetText("sourceReference")}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                    }
+                    if (operation.Status == "active")
+                    {
+                        var assetTypeInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Тип актива", MinWidth = 160 };
+                        foreach (var item in new[] { ("domain", "Домен"), ("technology", "Технология"), ("service", "Сервис"), ("certificate", "Сертификат"), ("configuration", "Конфигурация") }) assetTypeInput.Items.Add(new ComboBoxItem { Content = item.Item2, Tag = item.Item1 });
+                        assetTypeInput.SelectedIndex = 0;
+                        var identifierInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Актив / значение", MaxLength = 240 };
+                        var assetDetailsInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Наблюдение или описание", MaxLength = 2000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55 };
+                        var scopeReferenceInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Точный пункт scope операции (разделитель: запятая, ; или новая строка)", MaxLength = 500 };
+                        var assetSourceInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Источник (не открывается приложением)", MaxLength = 500 };
+                        var assetClassInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Классификация", MinWidth = 160 };
+                        foreach (var item in new[] { ("fact", "Факт"), ("hypothesis", "Гипотеза"), ("lead", "Зацепка") }) assetClassInput.Items.Add(new ComboBoxItem { Content = item.Item2, Tag = item.Item1 });
+                        assetClassInput.SelectedIndex = 0;
+                        var assetConfidenceInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Уверенность", MinWidth = 160 };
+                        foreach (var value in Enumerable.Range(1, 5)) assetConfidenceInput.Items.Add(new ComboBoxItem { Content = $"{value} из 5", Tag = value });
+                        assetConfidenceInput.SelectedIndex = 2;
+                        foreach (var control in new Control[] { assetTypeInput, identifierInput, assetDetailsInput, scopeReferenceInput, assetSourceInput, assetClassInput, assetConfidenceInput }) row.Children.Add(control);
+                        row.Children.Add(Button("Добавить актив в инвентарь", async () =>
+                        {
+                            if (assetTypeInput.SelectedItem is not ComboBoxItem typeItem || typeItem.Tag is not string assetType || identifierInput.Text.Trim().Length < 2 || assetDetailsInput.Text.Trim().Length < 10 || scopeReferenceInput.Text.Trim().Length < 2 || assetClassInput.SelectedItem is not ComboBoxItem classItem || classItem.Tag is not string classification || assetConfidenceInput.SelectedItem is not ComboBoxItem confidenceItem || confidenceItem.Tag is not int confidence)
+                            { status.Text = "Укажите тип, актив, описание и точный разрешённый scope операции."; return; }
+                            try { await account.AddBlackOperationsSurfaceAssetAsync(operation.Id, new BlackOperationsSurfaceAssetCreateRequest(assetType, identifierInput.Text.Trim(), assetDetailsInput.Text.Trim(), scopeReferenceInput.Text.Trim(), classification, confidence, assetSourceInput.Text.Trim())); status.Text = "Актив сохранён в ручном инвентаре; сетевые проверки не выполнялись."; await LoadOperations(); }
+                            catch (Exception ex) { status.Text = "Не удалось сохранить актив: " + Explain(ex); }
+                        }));
+                    }
+                }
+                catch (Exception ex) { row.Children.Add(new TextBlock { Text = "Инвентарь поверхности недоступен: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }
                 var taskRows = new StackPanel { Spacing = 4 };
                 try
                 {

@@ -282,6 +282,8 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix/entities';body='{"label":"fixture.example","kind":"domain","summary":"Authorization boundary test entity","classification":"hypothesis","confidence":3,"sourceReference":"fixture"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix/links';body='{"fromEntity":"00000000-0000-0000-0000-000000000002","toEntity":"00000000-0000-0000-0000-000000000003","relation":"resolves to","explanation":"Authorization boundary fixture relation","classification":"hypothesis","confidence":2}'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface';body='{"assetType":"domain","identifier":"fixture.example","details":"Authorization boundary inventory observation","scopeReference":"fixture.example","classification":"fact","confidence":3,"sourceReference":"fixture"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/status';body='{"status":"in_progress","reason":"Authorization boundary probe"}'}
     )
@@ -468,6 +470,19 @@ $probe$;
     $matrixHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     $matrixActions=(@($matrixHistory|ForEach-Object{$_.action}) -join ','); $matrixEntityAuditCount=[regex]::Matches($matrixActions,'matrix_entity_added').Count; $matrixLinkAuditCount=[regex]::Matches($matrixActions,'matrix_link_added').Count
     if($matrixEntityAuditCount -ne 2 -or $matrixLinkAuditCount -ne 1){throw "Target Matrix writes were not recorded in operation history (entity=$matrixEntityAuditCount, link=$matrixLinkAuditCount; actions=$matrixActions)."}
+    $outOfScopeAsset=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{assetType='domain';identifier='outside.example';details='A target deliberately outside the operation scope.';scopeReference='outside.example';classification='hypothesis';confidence=1;sourceReference='fixture:out-of-scope'}|ConvertTo-Json -Compress)
+    Assert-Status $outOfScopeAsset 403 'BLACK OPS rejects an inventory item outside the declared authorized scope'
+    $surfaceBody=@{assetType='domain';identifier='127.0.0.1';details='Loopback test service observed in the isolated API fixture.';scopeReference='Loopback test container only';classification='fact';confidence=4;sourceReference='fixture:loopback-01'}|ConvertTo-Json -Compress
+    $surfaceCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $surfaceBody
+    Assert-Status $surfaceCreated 201 'Assigned operation member can inventory an asset inside the approved scope'
+    $surfaceId=[string]($surfaceCreated.Content|ConvertFrom-Json).id
+    $surfaceAssets=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/surface") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($surfaceAssets|Where-Object{$_.id -eq $surfaceId -and $_.assetType -eq 'domain' -and $_.scopeReference -eq 'Loopback test container only' -and $_.classification -eq 'fact' -and $_.confidence -eq 4}).Count -ne 1){throw 'Attack Surface inventory did not preserve the scoped observation and provenance.'}
+    $nonmemberSurface=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $nonmemberSurface 403 'A nonmember cannot read the operation Attack Surface inventory'
+    $surfaceHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($surfaceHistory|Where-Object{$_.action -eq 'surface_asset_added'}).Count -ne 1){throw 'Attack Surface inventory addition was not recorded in operation history.'}
+    Write-Output 'PASS Attack Surface inventory is operation-scoped, active-operation-only, restricted to the declared scope, source-labelled, classified and audited; no network scanning is performed'
     $taskBody=@{title='Verify isolated artifact';description='Record hash and source for the test fixture';priority=1;assignedTo=$outsiderFixtureId}|ConvertTo-Json -Compress
     $taskCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $taskBody
     Assert-Status $taskCreated 201 'BLACK OPS operation lead can create a scoped task'
@@ -492,6 +507,8 @@ $probe$;
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $closedStatusBody
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
+    $closedSurfaceWrite=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assetType='service';identifier='closed.example:443';details='This write must be rejected after operation closure.';scopeReference='Loopback test container only';classification='fact';confidence=1;sourceReference='fixture:closed'}|ConvertTo-Json -Compress)
+    Assert-Status $closedSurfaceWrite 403 'Closed operation rejects Attack Surface inventory writes'
     $invalidStatusBody=@{status='active';reason='Invalid transition from closed'}|ConvertTo-Json -Compress
     $invalidStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $invalidStatusBody
     Assert-Status $invalidStatus 409 'BLACK OPS rejects an invalid operation status transition'

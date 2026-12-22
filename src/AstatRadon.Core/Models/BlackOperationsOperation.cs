@@ -25,3 +25,4 @@ public sealed record BlackOperationsTaskCreateRequest(string Title, string Descr
 public sealed record BlackOperationsMaterialCreateRequest(string Title, string SourceLabel, string SourceReference, string Summary, int Confidence, string Classification, string? Sha256 = null);
 public sealed record BlackOperationsEntityCreateRequest(string Label, string Kind, string Summary, string Classification, int Confidence, string SourceReference = "");
 public sealed record BlackOperationsEntityLinkCreateRequest(Guid FromEntity, Guid ToEntity, string Relation, string Explanation, string Classification, int Confidence);
+public sealed record BlackOperationsSurfaceAssetCreateRequest(string AssetType, string Identifier, string Details, string ScopeReference, string Classification, int Confidence, string SourceReference = "");
