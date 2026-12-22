@@ -1845,5 +1845,5 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Require all operation tasks to be completed or cancelled before closure; enforce the gate while holding the operation lock.
 - [x] Add PostgreSQL probes for unresolved-task denial and successful closure after cancellation, plus ServerChecks and RU/EN Website assertions.
 - [x] Verify Release (0 warnings/errors), ServerChecks, Desktop Smoke, all 77 Website/Control Center regressions, API script syntax, route inventory (86/111), and portable x64 contents/hash.
-- [ ] Push the operation closure gate and confirm PostgreSQL authorization CI.
+- [x] Push the operation closure gate (`5d58988`) and verify GitHub Quality #1270 passed Windows and PostgreSQL jobs, including unresolved-task denial and closure after cancellation.
 - [ ] Continue BLACK OPS implementation; production publishing remains gated by legal approval and explicit release authorization.
