@@ -1431,6 +1431,7 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       accountClientSource.Contains("AssignBlackOperationsMemberAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMaterialsAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsTasksAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SetBlackOperationsTaskAssigneeAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMatrixAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsSurfaceAssetsAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Показать историю действий", StringComparison.Ordinal) &&
@@ -1449,6 +1450,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("сервер не проверяет документ разрешения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Назначить участника", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Приоритет задачи", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить исполнителя", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("canAssign", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Ответственный", StringComparison.Ordinal) &&
       mainWindowSource.Contains("new BlackOperationsTaskCreateRequest(taskTitle.Text.Trim(), taskDescription.Text.Trim(), priorityValue, assignedTo)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить статус", StringComparison.Ordinal) &&

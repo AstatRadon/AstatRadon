@@ -81,6 +81,7 @@ internal static class ServerChecks
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/status\"",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/members\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/members\"",
+            "app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assignee\"",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/approvals\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid}/decision\"",
@@ -115,6 +116,8 @@ internal static class ServerChecks
             "material_reviewed",
             "black_ops_member_access_required",
             "member_assigned",
+            "'task_assigned'",
+            "black_ops_task_assignee_must_be_member",
             "member_role='lead'",
             "invalid_black_ops_status_transition",
             "allowedTransition",
@@ -149,6 +152,15 @@ internal static class ServerChecks
         })
             if (!programSource.Contains(required, StringComparison.Ordinal))
                 throw new InvalidOperationException($"BLACK OPS access control is missing required server guard: {required}");
+        var taskAssigneeStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assignee\"", StringComparison.Ordinal);
+        var taskAssigneeEnd = taskAssigneeStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations\"", taskAssigneeStart, StringComparison.Ordinal);
+        var taskAssigneeRoute = taskAssigneeEnd > taskAssigneeStart ? programSource[taskAssigneeStart..taskAssigneeEnd] : "";
+        if (!taskAssigneeRoute.Contains("\"ManageTasks\"", StringComparison.Ordinal) ||
+            !taskAssigneeRoute.Contains("member_role='lead'", StringComparison.Ordinal) ||
+            !taskAssigneeRoute.Contains("black_ops_task_assignee_must_be_member", StringComparison.Ordinal) ||
+            !taskAssigneeRoute.Contains("black_ops_operation_closed", StringComparison.Ordinal) ||
+            !taskAssigneeRoute.Contains("'task_assigned'", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS task reassignment must require ManageTasks and operation lead membership, validate the new assignee, reject closed operations, and audit the change.");
         Console.WriteLine("PASS BLACK OPS membership is distinct from account administration roles, Owner/MFA protected, audited, and revokes sessions on changes");
         var blackOpsAuthorizationSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsAuthorization.cs"));
         if (!blackOpsAuthorizationSource.Contains("public static async Task<bool> HasAccessAsync", StringComparison.Ordinal) ||

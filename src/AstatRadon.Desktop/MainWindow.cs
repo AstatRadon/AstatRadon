@@ -4759,6 +4759,38 @@ try {
                         var assignee = task.TryGetProperty("assignee", out var assigneeValue) ? assigneeValue.GetString() ?? "" : "";
                         taskRows.Children.Add(new TextBlock { Text = $"{taskTitle} · {taskState} · приоритет {taskPriority}{(string.IsNullOrWhiteSpace(assignee) ? "" : " · " + assignee)}\n{taskDescription}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                         var canUpdateTask = task.TryGetProperty("canUpdateStatus", out var canUpdateTaskValue) && canUpdateTaskValue.ValueKind == JsonValueKind.True;
+                        var canAssignTask = task.TryGetProperty("canAssign", out var canAssignTaskValue) && canAssignTaskValue.ValueKind == JsonValueKind.True;
+                        if (canAssignTask && task.TryGetProperty("id", out var assignTaskIdValue) && assignTaskIdValue.TryGetGuid(out var assignTaskId))
+                        {
+                            var assigneeSelector = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Переназначить исполнителя", MinWidth = 220 };
+                            assigneeSelector.Items.Add(new ComboBoxItem { Content = "Не назначена", Tag = null });
+                            var currentAssigneeId = task.TryGetProperty("assignedTo", out var currentAssigneeValue) && currentAssigneeValue.TryGetGuid(out var parsedAssignee) ? parsedAssignee : (Guid?)null;
+                            var selectedAssigneeIndex = 0;
+                            foreach (var member in members)
+                            {
+                                if (!member.TryGetProperty("accountId", out var memberAccountValue) || !memberAccountValue.TryGetGuid(out var memberAccountId)) continue;
+                                var memberName = member.TryGetProperty("userName", out var memberNameValue) ? memberNameValue.GetString() ?? "Участник" : "Участник";
+                                if (currentAssigneeId == memberAccountId) selectedAssigneeIndex = assigneeSelector.Items.Count;
+                                assigneeSelector.Items.Add(new ComboBoxItem { Content = memberName, Tag = memberAccountId });
+                            }
+                            assigneeSelector.SelectedIndex = selectedAssigneeIndex;
+                            var reassignmentReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Причина, минимум 8 символов", MaxLength = 500 };
+                            taskRows.Children.Add(assigneeSelector);
+                            taskRows.Children.Add(reassignmentReason);
+                            taskRows.Children.Add(Button("Сохранить исполнителя", async () =>
+                            {
+                                if (assigneeSelector.SelectedItem is not ComboBoxItem chosenAssignee || reassignmentReason.Text.Trim().Length < 8)
+                                { status.Text = "Выберите исполнителя и укажите причину не короче 8 символов."; return; }
+                                var newAssignee = chosenAssignee.Tag is Guid chosenId ? chosenId : (Guid?)null;
+                                try
+                                {
+                                    await account.SetBlackOperationsTaskAssigneeAsync(operation.Id, assignTaskId, newAssignee, reassignmentReason.Text.Trim());
+                                    status.Text = "Исполнитель изменён; причина записана в истории операции.";
+                                    await LoadOperations();
+                                }
+                                catch (Exception ex) { status.Text = "Исполнителя не удалось изменить: " + Explain(ex); }
+                            }));
+                        }
                         if (canUpdateTask && operation.Status != "closed" && task.TryGetProperty("id", out var taskIdValue) && taskIdValue.TryGetGuid(out var taskId))
                         {
                             var taskNextStatus = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Статус задачи", MinWidth = 160 };

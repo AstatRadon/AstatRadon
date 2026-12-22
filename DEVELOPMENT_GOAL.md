@@ -1675,7 +1675,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 ## Этап 3 — 25 модулей
 
-- [ ] 01 Operation Center — черновики, приоритеты и статусы операций, история, одобрение запуска, приоритетные задачи с назначением участникам и отчёт реализованы частично; остаются открыты другие workflow-переходы и полная проверка процедуры.
+- [ ] 01 Operation Center — черновики, приоритеты и статусы операций, история, одобрение запуска, приоритетные задачи с назначением/аудируемым переназначением участникам и отчёт реализованы частично; остаются открыты другие workflow-переходы и полная проверка процедуры.
 - [ ] 02 Intelligence Transfer
 - [ ] 03 Target Matrix
 - [ ] 04 Attack Surface Analyzer (только owned/authorized scope)
@@ -1826,3 +1826,6 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Add current member names, operation roles, and ASTAT IDs to the local operation report; update the bilingual public module descriptions and regression assertion.
 - [x] Rebuild and inspect portable x64 package for report team roster (821 entries, 544 Desktop files, no PDBs).
 - [x] Push report team roster and bilingual descriptions (`eafbe53`); GitHub Quality #1257 passed Windows and PostgreSQL jobs.
+- [x] Add server-enforced task reassignment limited to the lead and current operation members; audit reason and old/new assignee; expose the control in Desktop.
+- [x] Verify Release, ServerChecks, Desktop Smoke, all 77 Website/Control Center regressions, and inspect portable x64 archive.
+- [ ] Push task reassignment and verify GitHub Quality CI.

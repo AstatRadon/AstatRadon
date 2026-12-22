@@ -34,7 +34,7 @@ The [BLACK_OPS.md](BLACK_OPS.en.md) catalog describes all 25 modules, their curr
 
 ## The 25 modules
 
-1. Operation Center — operations and approvals.
+1. Operation Center — partial operation workflow with prioritized tasks, audited reassignment limited to the operation team, approvals and action history.
 2. Intelligence Transfer — controlled transfer of material.
 3. Target Matrix — artifacts and verifiable relationships.
 4. Attack Surface Analyzer — inventory of explicitly authorized infrastructure.
