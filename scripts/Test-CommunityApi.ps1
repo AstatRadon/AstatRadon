@@ -384,11 +384,14 @@ $probe$;
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
     $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $statusBody
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
-    $invalidStatusBody=@{status='paused';reason='Invalid transition from draft'}|ConvertTo-Json -Compress
+    $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
+    $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $closedStatusBody
+    Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
+    $invalidStatusBody=@{status='active';reason='Invalid transition from closed'}|ConvertTo-Json -Compress
     $invalidStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body $invalidStatusBody
     Assert-Status $invalidStatus 409 'BLACK OPS rejects an invalid operation status transition'
     $historyAfter=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $headers)
-    if(@($historyAfter|Where-Object{$_.action -eq 'status_changed'}).Count -ne 1){throw 'Operation status change was not recorded in its history.'}
+    if(@($historyAfter|Where-Object{$_.action -eq 'status_changed'}).Count -ne 2){throw 'Operation status changes were not recorded in its history.'}
     Write-Output 'PASS BLACK OPS member-scoped operation creation, status transition, invalid-transition rejection, and audit history'
     $foreignOrigin='https://cross-origin-probe.invalid'
     $cookieOnlyProfile=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Origin=$foreignOrigin;Cookie="access_token=$access; refresh_token=$refresh"} -SkipHttpErrorCheck
