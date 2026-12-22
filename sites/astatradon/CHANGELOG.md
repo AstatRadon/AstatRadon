@@ -292,3 +292,9 @@
 - Admin search loading and error messages, investigation-map reset content, and public-tool select options are now built as DOM text nodes rather than HTML strings.
 - Added `tools/test-safe-dom-rendering.cjs` to prevent dynamic API/error content from reaching HTML parsing sinks.
 - Published the static Website update as immutable release `site-20261209-safe-dom-r1`; the prior site release remains available through its rollback link. API, account database, download manifest, and desktop packages were untouched.
+
+## 2026-12-22 · BLACK OPS offline Exploit Laboratory exercise · 0.5.0 experiment
+
+- Academy CTF adds a synthetic offline exercise for software-version applicability. No real vendor/CVE, code execution, or network target is involved; answer and XP are server-validated.
+- RU/EN BLACK OPS catalogues now describe Exploit Laboratory as partial and explicitly list VM snapshots and restore as unavailable.
+- Release build (0 warnings/errors), ServerChecks, Desktop Smoke, and 11 Website/tool regressions passed. PostgreSQL integration could not start because this checkout has no `.tools/services/local-pg.xml`.

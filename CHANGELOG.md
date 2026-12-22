@@ -106,3 +106,9 @@ Desktop settings now have dedicated navigation for account security, local stora
 ## ASTAT BLACK OPS — предпросмотр и stylesheet fix · 2026-12-22
 
 Визуальная проверка локальных RU/EN исходников выявила неверную относительную ссылку на BLACK OPS CSS в английской странице анонса. Исправлен путь; regression test теперь проверяет обе stylesheet-ссылки. Обе страницы и оба анонса повторно проверены в изолированном предпросмотре.
+
+## 2026-12-22 · BLACK OPS offline Exploit Laboratory exercise · 0.5.0 experiment
+
+- Academy CTF now includes a synthetic, offline-only software-version applicability exercise. It uses no real vendor or CVE, runs no code, and contacts no network target; the answer and XP are server-validated.
+- The Russian and English BLACK OPS module catalogues mark Exploit Laboratory as partial and state that virtual machines, snapshots, and restore are still unavailable.
+- Verification: full Release build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, and all 11 Website/tool regressions passed. PostgreSQL integration could not start because this checkout has no `.tools/services/local-pg.xml`.

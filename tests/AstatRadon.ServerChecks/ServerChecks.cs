@@ -276,6 +276,9 @@ internal static class ServerChecks
         }
         Console.WriteLine("PASS NVD, CISA KEV, FIRST EPSS, and Certificate Transparency clients use the redirect-safe public intelligence handler");
         var communityEndpointSource = File.ReadAllText(Path.Combine(serverSource, "CommunityEndpoints.cs"));
+        if (!communityEndpointSource.Contains("[\"lab-version-applicability\"]=(\"affected\",\"Medium\",150)", StringComparison.Ordinal))
+            throw new InvalidOperationException("The synthetic offline version-applicability CTF challenge must have a server-verified answer and fixed reward.");
+        Console.WriteLine("PASS the offline patch-applicability CTF challenge is server-verified without using a real target");
         if (!communityEndpointSource.Contains("RoadmapDisplayText.IsValidCategory(r.Category?.Trim())", StringComparison.Ordinal))
             throw new InvalidOperationException("Roadmap writes must reject categories outside the shared localized category catalog.");
         Console.WriteLine("PASS Roadmap writes require a supported category instead of accepting arbitrary labels");

@@ -37,7 +37,8 @@ internal static class CommunityEndpoints
         ["lab-auth-source"]=("198.51.100.23","Easy",100),
         ["lab-evidence-sha256"]=("7C14DC8C50F0ECD91F49F037DFBF50101FAB322866029A3D4E49E3A655E6BA3B","Medium",250),
         ["lab-auth-pattern"]=("password-spray","Hard",500),
-        ["lab-auth-timeline"]=("00:03:42","Expert",750)
+        ["lab-auth-timeline"]=("00:03:42","Expert",750),
+        ["lab-version-applicability"]=("affected","Medium",150)
     };
     public static void Map(WebApplication app, NpgsqlDataSource? db, Guid? ownerAccountId, IPasswordHasher<string> passwordHasher, string? totpEncryptionKey)
     {

@@ -38,7 +38,8 @@ public static class AcademyDisplayText
         ["Evidence Integrity: SHA-256"] = "Целостность доказательств: SHA-256",
         ["Authentication Log: Pattern Classification"] = "Журнал аутентификации: классификация событий",
         ["Offline Artifact: Base64 Warm-up"] = "Локальный артефакт: основы Base64",
-        ["Authentication Timeline: Evidence Correlation"] = "Временная шкала входов: корреляция событий"
+        ["Authentication Timeline: Evidence Correlation"] = "Временная шкала входов: корреляция событий",
+        ["Offline Lab: Patch Applicability"] = "Локальная лаборатория: применимость обновления"
     };
 
     private static readonly IReadOnlyDictionary<string, string> Difficulties = new Dictionary<string, string>(StringComparer.Ordinal)
