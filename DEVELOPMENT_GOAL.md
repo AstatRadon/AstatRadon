@@ -1624,7 +1624,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [x] Публичное объявление эксперимента опубликовано отдельными русской и английской страницами в исходниках; фактологические формулировки и structured data проверены. Live публикация ещё закрыта release gate.
 - [x] Проверить RU/EN источники, отдельное объявление, структуру, метаданные, индексацию и desktop-scale визуальный предпросмотр.
 - [ ] Проверить мобильные breakpoints, клавиатуру и экранный диктор.
-- [ ] Обновить GitHub description/topics при наличии доступного разрешённого канала записи.
+- [x] GitHub description/topics проверены через публичный API 2026-12-22: описание `AstatRadon Intelligence Platform: Windows OSINT and digital forensics, with ASTAT BLACK OPS as an experimental direction.`; теги `cybersecurity`, `digital-forensics`, `ethical-hacking`, `incident-response`, `investigation-platform`, `osint`, `red-team`, `security-research`, `threat-intelligence`, `windows`.
 - [ ] Собрать кандидат сайта и публичной документации; получить release-проверки и публиковать только после прохождения обязательных ворот.
 
 ## Этап 2 — закрытое подразделение

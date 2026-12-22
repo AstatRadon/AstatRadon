@@ -692,3 +692,5 @@ The public announcement is now available as separate Russian and English source 
 Визуальный предпросмотр обеих страниц BLACK OPS и анонсов выявил и помог исправить ссылку на CSS в английском анонсе. Регрессионный тест проверяет корректные CSS-пути RU/EN; после исправления все 75 локальных Website/tool проверок прошли. Мобильная ширина и экранный диктор ещё не проверены.
 
 GitHub Actions #1179 для коммита `2b7b2ea` завершился успешно: Windows Release, ServerChecks, Desktop Smoke, юридический release gate, Website/Control Center regressions и PostgreSQL community authorization integration. Production-сайт не развёртывался.
+
+Публичный GitHub API повторно подтвердил описание репозитория и все десять требуемых topics: cybersecurity, digital-forensics, ethical-hacking, incident-response, investigation-platform, osint, red-team, security-research, threat-intelligence, windows. Ранее статус «не удалось обновить» устарел. Это обновление метаданных репозитория не меняет блокировку публикации сайта: Terms/Privacy всё ещё требуют одобрения владельца.
