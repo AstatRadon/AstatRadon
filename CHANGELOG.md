@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Task deadlines in operation reports · 2026-12-22
+
+Operation Report now includes each task's UTC deadline in the local Markdown export and labels missing deadlines as not set. This keeps the report aligned with the task list and operation audit. RU/EN BLACK OPS catalogs and website source describe the exported deadline data; module status remains partial.
+
 ## ASTAT BLACK OPS — Separate account capabilities · 2026-12-22
 
 Added distinct server-enforced BLACK OPS capabilities for operation/member management, material read/submit/review, matrix and attack-surface read/edit, tasks, approvals, and `UseTools`. Owner-only grants/revokes require step-up password/MFA, eligible membership, and a reason; the server audits before/after arrays and revokes target sessions. Membership revocation clears all capabilities. Desktop provides per-capability management. No executable BLACK OPS tools or use-event auditing have been implemented. Local Release build and ServerChecks passed; PostgreSQL integration is unavailable in this checkout. RU/EN site source and public docs updated; deployed `dist/` and live services were not changed. Desktop Smoke, all 65 Website regressions, ServerChecks, and `git diff --check` passed. The portable x64 package was built and its 543 Desktop manifest hashes were verified. PostgreSQL integration was unavailable locally. Live services were not changed.

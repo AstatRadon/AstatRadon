@@ -1439,6 +1439,7 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Показать историю действий", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сформировать отчёт операции…", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("срок UTC:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Состав команды на момент экспорта", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var reportMembers = await account.GetBlackOperationsMembersAsync(operation.Id)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Матрица связей", StringComparison.Ordinal) &&

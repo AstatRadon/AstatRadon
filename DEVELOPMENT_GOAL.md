@@ -1839,4 +1839,7 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Update RU/EN BLACK OPS descriptions and assert deadline controls and audit wording in the website regression test.
 - [x] Verify Release, ServerChecks, Desktop Smoke, all 77 Website/Control Center regressions, API test script syntax, 86 Community / 111 Program route inventory, and portable x64 archive r2.
 - [x] Push the audited deadline controls and integration assertions (`fe37e94`); correct stale audit matching and route-count assertions found by CI, then verify GitHub Quality #1266 passed Windows and PostgreSQL jobs.
+- [x] Include task UTC deadlines (and an explicit “not set” value) in the local Operation Report and cover it in Desktop Smoke and bilingual Website regression assertions.
+- [x] Rebuild and inspect portable x64; verify 821 ZIP entries, 543 Desktop files, startup manifest, no PDB files, and SHA-256.
+- [ ] Push the report improvement and verify GitHub CI.
 - [ ] Continue BLACK OPS implementation; production publishing remains gated by legal approval and explicit release authorization.

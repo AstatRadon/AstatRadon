@@ -4439,7 +4439,10 @@ try {
                         report.AppendLine("## Задачи");
                         if (tasks.Count == 0) report.AppendLine("Задачи не зарегистрированы.");
                         foreach (var item in tasks)
-                            report.AppendLine($"- {Text(item, "title")} · статус: {Text(item, "status")} · приоритет: {(item.TryGetProperty("priority", out var taskPriority) ? taskPriority.ToString() : "—")} · создано: {Timestamp(item, "createdAt")} · изменено: {Timestamp(item, "updatedAt")} — {Text(item, "description")}");
+                        {
+                            var taskDueAt = Timestamp(item, "dueAt");
+                            report.AppendLine($"- {Text(item, "title")} · статус: {Text(item, "status")} · приоритет: {(item.TryGetProperty("priority", out var taskPriority) ? taskPriority.ToString() : "—")} · срок UTC: {(taskDueAt == "—" ? "не задан" : taskDueAt)} · создано: {Timestamp(item, "createdAt")} · изменено: {Timestamp(item, "updatedAt")} — {Text(item, "description")}");
+                        }
                         report.AppendLine();
                         report.AppendLine("## Матрица связей");
                         if (matrixEntities.Length == 0) report.AppendLine("Сущности не зарегистрированы.");
