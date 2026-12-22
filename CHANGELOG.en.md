@@ -1,5 +1,9 @@
 # AstatRadon public changelog — English
 
+## ASTAT BLACK OPS — Authenticode validation · 2026-12-22
+
+Desktop File Inspector now verifies Authenticode with the Windows trust provider, local policy, and locally available certificate chain. It does not retrieve certificates over the network and explicitly reports that revocation status was not checked. File inspection remains local, bounded, and non-executing; module 09 is still partial. Release build (0 warnings/errors), ServerChecks, Desktop Smoke (unsupported content and a locally installed signed application), and 11 Website regressions pass. Portable archive: `artifacts/AstatRadon-0.5.0-blackops-authenticode-20261222-r1-win-x64.zip` (149,681,844 bytes; SHA-256 `35BF050F825564CE8E28071670C3A71F9E8093072881CA663FED2A65B4B70290`, 821 entries, 543 Desktop files, launcher and manifest present, no PDB files). No production deployment.
+
 ## ASTAT BLACK OPS — FIRST EPSS lookup · 2026-12-22
 
 Added bounded, exact-CVE FIRST EPSS lookups to the API and Desktop Threat Intelligence catalog. The API accepts 1–20 syntactically valid CVE IDs, caches results, and rejects redirects, oversized responses, and malformed queries. Desktop shows EPSS probability and percentile with the source date, and states that EPSS is not severity or proof that a CVE affects an observed asset. Vulnerability Hunter remains partial: product/version applicability matching is not implemented.

@@ -195,6 +195,18 @@ System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan
 System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x260, 8), 1);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x268, 8), 1);
 var elfReport = BinaryArtifactInspector.Inspect(elfFixture);
+var signatureProbePath = Path.Combine(Path.GetTempPath(), $"astatradon-authenticode-probe-{Guid.NewGuid():N}.txt");
+AuthenticodeVerificationResult signatureProbe;
+try
+{
+    await File.WriteAllTextAsync(signatureProbePath, "Unsigned Authenticode verification probe.", Encoding.UTF8);
+    await using var signatureProbeStream = new FileStream(signatureProbePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+    signatureProbe = AuthenticodeVerifier.Verify(signatureProbePath, signatureProbeStream.SafeFileHandle);
+}
+finally
+{
+    try { File.Delete(signatureProbePath); } catch (IOException) { }
+}
 Check(peReport is { Format: "PE", Architecture: "x64" } && peReport.Sections.Any(x => x.StartsWith(".rdata", StringComparison.Ordinal)) &&
       peReport.Imports.Contains("KERNEL32.dll", StringComparer.OrdinalIgnoreCase) && peReport.PrintableStrings.Any(x => x.Contains("KERNEL32.dll", StringComparison.Ordinal)) &&
       peReport.Metadata is { Count: >= 3 } && peReport.Metadata.Any(x => x.Contains("Windows CUI", StringComparison.Ordinal)) &&
@@ -204,6 +216,17 @@ Check(peReport is { Format: "PE", Architecture: "x64" } && peReport.Sections.Any
       startupWindowSource.Contains("BinaryArtifactInspector.Inspect(bytes)", StringComparison.Ordinal) &&
       startupWindowSource.Contains("maxBinaryReviewBytes = 16L * 1024 * 1024", StringComparison.Ordinal),
     "Bounded local reverse-engineering review extracts PE imports, ELF sections, and printable strings without executing files");
+Check(!signatureProbe.Trusted && signatureProbe.StatusCode == unchecked((int)0x800B0003) &&
+      signatureProbe.Summary.Contains("не распознала выбранный файл", StringComparison.Ordinal),
+    "Windows Authenticode verification rejects unsupported local content without user interface or network certificate retrieval");
+var knownSignedPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Google", "Chrome", "Application", "chrome.exe");
+if (File.Exists(knownSignedPath))
+{
+    await using var knownSignedStream = new FileStream(knownSignedPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+    var signedProbe = AuthenticodeVerifier.Verify(knownSignedPath, knownSignedStream.SafeFileHandle);
+    Check(signedProbe.Trusted && signedProbe.StatusCode == 0 && signedProbe.Summary.Contains("Статус отзыва сертификата не проверялся", StringComparison.Ordinal),
+        $"Windows Authenticode verification accepts a locally installed signed application with explicit revocation limits ({signedProbe.Summary})");
+}
 
 Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, 1.5, 1920, 1040) == (1920, 1040) &&

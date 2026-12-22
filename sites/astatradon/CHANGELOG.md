@@ -301,6 +301,6 @@
 
 ## 2026-12-22 · BLACK OPS Reverse Engineering Lab · 0.5.0 experiment
 
-- Desktop File Inspector adds local bounded PE/ELF static inspection for files up to 16 MiB: architecture and sections, PE imports, ELF dynamic-library names, and up to 40 initial printable strings. Files are not executed or uploaded.
-- Certificate-table presence is not a trust verdict. Authenticode validation, deeper metadata extraction, disassembly, and additional formats remain unavailable. RU/EN BLACK OPS catalogues and GitHub docs mark the module partial.
-- Release build (0 warnings/errors), ServerChecks, Desktop Smoke with synthetic PE/ELF and malformed-header fixtures, and 11 Website/tool regressions passed. PostgreSQL integration could not start because `.tools/services/local-pg.xml` is absent from this checkout.
+- Desktop File Inspector adds local bounded PE/ELF static inspection for files up to 16 MiB: architecture, PE COFF timestamp/type/subsystem, ELF type/entry point, sections, PE imports, ELF dynamic-library names, and up to 40 initial printable strings. Files are not executed or uploaded.
+- Windows Authenticode is checked against local Windows policy without network certificate retrieval; revocation status is not checked. Certificate-table presence alone is not a trust verdict. ELF signature verification, deeper metadata extraction, disassembly, and additional formats remain unavailable. RU/EN BLACK OPS website and GitHub catalogues mark the module partial.
+- Release build (0 warnings/errors), ServerChecks, Desktop Smoke with synthetic PE/ELF and malformed-header fixtures plus unsigned-content and locally signed application Authenticode checks, and 11 Website/tool regressions passed. PostgreSQL integration could not start because `.tools/services/local-pg.xml` is absent from this checkout.

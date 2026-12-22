@@ -12,8 +12,8 @@ for (const [label, html, required] of [
   }
 }
 for (const [label, html, required] of [
-  ['Russian', ru, ['Reverse Engineering Lab', 'ограниченные PE/ELF-заголовки', 'Файл не запускается', 'не подтверждает доверие']],
-  ['English', en, ['Reverse Engineering Lab', 'bounded PE/ELF headers', 'Files are not executed', 'does not establish trust']],
+  ['Russian', ru, ['Reverse Engineering Lab', 'PE-время/тип/subsystem', 'Файл не запускается', 'не отправляется на сервер', 'статус отзыва сертификата не проверяется']],
+  ['English', en, ['Reverse Engineering Lab', 'PE timestamp/type/subsystem', 'Files are not executed', 'or uploaded', 'revocation status is not checked']],
 ]) {
   for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate Reverse Engineering Lab status: ${phrase}`);
 }

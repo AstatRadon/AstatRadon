@@ -4113,6 +4113,8 @@ try {
             FileOptions.Asynchronous | FileOptions.SequentialScan);
         if (stream.Length > maximumBytes)
             throw new InvalidDataException($"Лимит выбранного файла — {maximumBytes / (1024 * 1024)} МиБ.");
+        var verification = await Task.Run(() => AuthenticodeVerifier.Verify(path, stream.SafeFileHandle), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         var header = new byte[8];
         try
         {
@@ -4125,7 +4127,7 @@ try {
             }
             var (hash, _) = await HashLocalStreamBoundedAsync(stream, maximumBytes, cancellationToken);
             var signatureBytes = header.AsSpan(0, headerLength).ToArray();
-            try { return InspectSignature(name, signatureBytes, hash); }
+            try { return InspectSignature(name, signatureBytes, hash) + $"\n{verification.Summary}\nКод проверки Windows: 0x{unchecked((uint)verification.StatusCode):X8}"; }
             finally { CryptographicOperations.ZeroMemory(signatureBytes); }
         }
         finally { CryptographicOperations.ZeroMemory(header); }

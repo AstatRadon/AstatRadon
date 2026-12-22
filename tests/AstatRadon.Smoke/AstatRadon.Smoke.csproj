@@ -17,6 +17,7 @@
     <Compile Include="../../src/AstatRadon.Desktop/Services/ToolPackageStore.cs" Link="Desktop/ToolPackageStore.cs" />
     <Compile Include="../../src/AstatRadon.Desktop/Services/PublicFeedHttpHandler.cs" Link="Desktop/PublicFeedHttpHandler.cs" />
     <Compile Include="../../src/AstatRadon.Desktop/Services/ShellLayoutPolicy.cs" Link="Desktop/ShellLayoutPolicy.cs" />
+    <Compile Include="../../src/AstatRadon.Desktop/Services/AuthenticodeVerifier.cs" Link="Desktop/AuthenticodeVerifier.cs" />
     <Compile Include="../../src/AstatRadon.Desktop/Services/OverviewCardLayoutPolicy.cs" Link="Desktop/OverviewCardLayoutPolicy.cs" />
   </ItemGroup>
 </Project>
