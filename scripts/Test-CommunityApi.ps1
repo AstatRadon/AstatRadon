@@ -466,7 +466,8 @@ $probe$;
     $nonmemberMatrix=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberMatrix 403 'A nonmember cannot read the operation Target Matrix'
     $matrixHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
-    if(@($matrixHistory|Where-Object{$_.action -eq 'matrix_entity_added'}).Count -ne 2 -or @($matrixHistory|Where-Object{$_.action -eq 'matrix_link_added'}).Count -ne 1){throw 'Target Matrix writes were not recorded in operation history.'}
+    $matrixEntityAuditCount=@($matrixHistory|Where-Object{$_.action -eq 'matrix_entity_added'}).Count; $matrixLinkAuditCount=@($matrixHistory|Where-Object{$_.action -eq 'matrix_link_added'}).Count
+    if($matrixEntityAuditCount -ne 2 -or $matrixLinkAuditCount -ne 1){$matrixActions=(@($matrixHistory|ForEach-Object{$_.action}) -join ','); throw "Target Matrix writes were not recorded in operation history (entity=$matrixEntityAuditCount, link=$matrixLinkAuditCount; actions=$matrixActions)."}
     $taskBody=@{title='Verify isolated artifact';description='Record hash and source for the test fixture';priority=1;assignedTo=$outsiderFixtureId}|ConvertTo-Json -Compress
     $taskCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $taskBody
     Assert-Status $taskCreated 201 'BLACK OPS operation lead can create a scoped task'
