@@ -2812,7 +2812,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials", async (Guid ope
     await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actorId.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
     await using var command=db.CreateCommand("""
         SELECT material.id,material.title,material.source_label,material.source_reference,material.summary,material.confidence,material.classification,material.sha256,material.review_status,material.submitted_at,COALESCE(submitter.name,material.submitted_by::text),material.review_reason,material.reviewed_at,COALESCE(reviewer.name,material.reviewed_by::text),
-          EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members lead WHERE lead.operation=material.operation AND lead.account=$2 AND lead.member_role='lead' AND lead.account<>material.submitted_by)
+          (material.review_status='pending' AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members lead WHERE lead.operation=material.operation AND lead.account=$2 AND lead.member_role='lead' AND lead.account<>material.submitted_by))
         FROM astatradon.black_ops_operation_materials material LEFT JOIN astatradon.accounts submitter ON submitter.id=material.submitted_by LEFT JOIN astatradon.accounts reviewer ON reviewer.id=material.reviewed_by
         WHERE material.operation=$1 ORDER BY material.submitted_at DESC,material.id LIMIT 200
         """);Add(command,operationId,actorId.Value);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();

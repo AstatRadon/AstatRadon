@@ -82,6 +82,7 @@ internal static class ServerChecks
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/materials\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/materials\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/review\"",
+            "material.review_status='pending' AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members lead",
             "approval_required",
             "approval_requested",
             "approval_decided",
