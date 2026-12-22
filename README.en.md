@@ -52,7 +52,7 @@ The [BLACK_OPS.md](BLACK_OPS.en.md) catalog describes all 25 modules, their curr
 16. Operation Workflow — tasks, checks, and approvals.
 17. ASTAT Tactical AI — reviewable hypotheses without autonomous system access.
 18. Tactical Communications — private rooms and material exchange.
-19. Black Vault — isolated evidence storage and chain of custody.
+19. Black Vault — partial: the API and Desktop support one attachment up to 1.5 MiB per operation material; the server stores file and filename as AES-256-GCM ciphertext, verifies SHA-256, and audits retrieval. The server key is not configured; backup and external anchoring are not ready.
 20. Operation Report — confidential local draft with the current team roster, sources, timeline, and analyst findings; certified preservation is not implemented.
 21. ASTAT SHADOW — public indicators and owned infrastructure monitoring.
 22. ASTAT SPECTRE — analysis of supplied PCAP/PCAPNG.
@@ -86,7 +86,7 @@ BLACK OPS prohibits unauthorized access, credential theft, covert surveillance, 
 
 ## History and status
 
-The product evolves as one Desktop + Website + API platform. Current features and limitations are tracked in [CHANGELOG.md](CHANGELOG.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). BLACK OPS is at the public-description and design stage. The roadmap is not a promise of dates, integrations, or investigative outcomes.
+The product evolves as one Desktop + Website + API platform. Current features and limitations are tracked in [CHANGELOG.md](CHANGELOG.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). BLACK OPS remains experimental: selected operation, access, material, matrix, task, approval, report, and communication workflows are partially implemented; the full division and all 25 modules are not complete. The roadmap is not a promise of dates, integrations, or investigative outcomes.
 
 ## Screenshots
 
