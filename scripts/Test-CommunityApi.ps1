@@ -512,7 +512,7 @@ $probe$;
     Assert-Status $dueDateUpdated 200 'BLACK OPS lead can update task deadline with a reason'
     $dueDateCleared=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/due-date") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dueAt=$null;reason='Remove obsolete deadline after scope change'}|ConvertTo-Json -Compress)
     Assert-Status $dueDateCleared 200 'BLACK OPS lead can clear a task deadline with a reason'
-    $dueDateAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_due_date_changed' AND detail LIKE 'Task ${taskId}:%'")
+    $dueDateAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_due_date_changed' AND detail LIKE 'Task ${taskId} deadline changed from%'")
     if($dueDateAuditCount -ne 2){throw "Deadline update and clearing should each be audited; found $dueDateAuditCount."}
     $nonLeadReassignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{assignedTo=$fixtureId;reason='Nonlead reassignment denial probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadReassignment 403 'Assigned analyst cannot reassign an operation task'
