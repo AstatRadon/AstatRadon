@@ -151,8 +151,10 @@ System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(
 "PE\0\0"u8.CopyTo(peFixture.AsSpan(0x80, 4));
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x84, 2), 0x8664);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x86, 2), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x88, 4), 1_700_000_000);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x94, 2), 0xf0);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x98, 2), 0x20b);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x98 + 68, 2), 3);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x98 + 108, 4), 16);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x98 + 112 + 8, 4), 0x1000);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x98 + 112 + 12, 4), 40);
@@ -168,6 +170,8 @@ var malformedPeReport = BinaryArtifactInspector.Inspect(new byte[] { (byte)'M', 
 var elfFixture = new byte[0x300];
 new byte[] { 0x7f, (byte)'E', (byte)'L', (byte)'F', 2, 1, 1 }.CopyTo(elfFixture, 0);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(18, 2), 62);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(16, 2), 2);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(24, 8), 0x401000);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(40, 8), 0x80);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(58, 2), 64);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(60, 2), 4);
@@ -193,8 +197,10 @@ System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan
 var elfReport = BinaryArtifactInspector.Inspect(elfFixture);
 Check(peReport is { Format: "PE", Architecture: "x64" } && peReport.Sections.Any(x => x.StartsWith(".rdata", StringComparison.Ordinal)) &&
       peReport.Imports.Contains("KERNEL32.dll", StringComparer.OrdinalIgnoreCase) && peReport.PrintableStrings.Any(x => x.Contains("KERNEL32.dll", StringComparison.Ordinal)) &&
+      peReport.Metadata is { Count: >= 3 } && peReport.Metadata.Any(x => x.Contains("Windows CUI", StringComparison.Ordinal)) &&
       malformedPeReport is { Format: "PE", ParseNote: not null } && elfReport is { Format: "ELF 64-bit · little-endian", Architecture: "x64" } &&
       elfReport.Sections.Contains(".shstrtab", StringComparer.Ordinal) && elfReport.Imports.Contains("libdemo.so", StringComparer.Ordinal) &&
+      elfReport.Metadata is { Count: 2 } && elfReport.Metadata.Any(x => x.Contains("Executable", StringComparison.Ordinal)) && elfReport.Metadata.Any(x => x.Contains("0x401000", StringComparison.Ordinal)) &&
       startupWindowSource.Contains("BinaryArtifactInspector.Inspect(bytes)", StringComparison.Ordinal) &&
       startupWindowSource.Contains("maxBinaryReviewBytes = 16L * 1024 * 1024", StringComparison.Ordinal),
     "Bounded local reverse-engineering review extracts PE imports, ELF sections, and printable strings without executing files");

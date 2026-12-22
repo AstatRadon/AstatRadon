@@ -3213,7 +3213,7 @@ public sealed class MainWindow : Window
                             {
                                 var report = BinaryArtifactInspector.Inspect(bytes);
                                 if (report is not null)
-                                    binarySummary = $"\n\nСтатический разбор {report.Format} · файл не запускался\nАрхитектура: {report.Architecture}\nСекции: {(report.Sections.Count == 0 ? "не найдены" : string.Join(", ", report.Sections))}\nИмпортируемые библиотеки: {(report.Imports.Count == 0 ? "не найдены или не прочитаны" : string.Join(", ", report.Imports))}\nПервые печатные строки: {(report.PrintableStrings.Count == 0 ? "не найдены" : string.Join(" | ", report.PrintableStrings))}\nПодпись: {report.SignatureInfo}{(report.ParseNote is null ? "" : "\nПримечание: " + report.ParseNote)}";
+                                    binarySummary = $"\n\nСтатический разбор {report.Format} · файл не запускался\nАрхитектура: {report.Architecture}\nМетаданные: {(report.Metadata is null || report.Metadata.Count == 0 ? "не найдены" : string.Join("; ", report.Metadata))}\nСекции: {(report.Sections.Count == 0 ? "не найдены" : string.Join(", ", report.Sections))}\nИмпортируемые библиотеки: {(report.Imports.Count == 0 ? "не найдены или не прочитаны" : string.Join(", ", report.Imports))}\nПервые печатные строки: {(report.PrintableStrings.Count == 0 ? "не найдены" : string.Join(" | ", report.PrintableStrings))}\nПодпись: {report.SignatureInfo}{(report.ParseNote is null ? "" : "\nПримечание: " + report.ParseNote)}";
                             }
                             finally { CryptographicOperations.ZeroMemory(bytes); }
                         }

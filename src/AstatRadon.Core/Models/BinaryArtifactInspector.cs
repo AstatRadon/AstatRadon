@@ -10,7 +10,8 @@ public sealed record BinaryArtifactReport(
     IReadOnlyList<string> Imports,
     IReadOnlyList<string> PrintableStrings,
     string SignatureInfo,
-    string? ParseNote = null);
+    string? ParseNote = null,
+    IReadOnlyList<string>? Metadata = null);
 
 /// <summary>Bounded, read-only header inspection for user-selected PE and ELF files.</summary>
 public static class BinaryArtifactInspector
@@ -37,6 +38,8 @@ public static class BinaryArtifactInspector
 
         var machine = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(coffOffset + 4, 2));
         var sectionCount = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(coffOffset + 6, 2));
+        var timestamp = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(coffOffset + 8, 4));
+        var characteristics = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(coffOffset + 22, 2));
         var optionalSize = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(coffOffset + 20, 2));
         var optionalOffset = coffOffset + 24;
         if (sectionCount > MaximumSections || optionalSize < 2 || !TryRange(data.Length, (ulong)optionalOffset, optionalSize, out _))
@@ -47,6 +50,18 @@ public static class BinaryArtifactInspector
         if (directoriesOffset < 0 || directoriesOffset > optionalOffset + optionalSize)
             return Invalid("PE", "Неизвестный формат optional header.", strings);
         var architecture = machine switch { 0x014c => "x86", 0x8664 => "x64", 0xaa64 => "ARM64", 0x01c4 => "ARM", _ => $"неизвестно (0x{machine:X4})" };
+        var timestampLabel = timestamp == 0 ? "не задан" : DateTimeOffset.FromUnixTimeSeconds(timestamp).ToString("u");
+        var imageKind = (characteristics & 0x2000) != 0 ? "DLL" : "исполняемый образ";
+        var metadata = new List<string>
+        {
+            "COFF timestamp: " + timestampLabel,
+            $"Тип файла: {imageKind} · характеристики 0x{characteristics:X4}"
+        };
+        if (optionalSize >= 70)
+        {
+            var subsystem = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(optionalOffset + 68, 2));
+            metadata.Add("Subsystem: " + (subsystem switch { 1 => "Native", 2 => "Windows GUI", 3 => "Windows CUI", 7 => "POSIX CUI", 9 => "Windows CE GUI", 10 => "EFI application", 11 => "EFI boot service", 12 => "EFI runtime", 14 => "Xbox", _ => $"неизвестно ({subsystem})" }));
+        }
         var sectionTableOffset = optionalOffset + optionalSize;
         var sectionBytes = (ulong)sectionCount * 40;
         if (!TryRange(data.Length, (ulong)sectionTableOffset, sectionBytes, out _))
@@ -105,7 +120,7 @@ public static class BinaryArtifactInspector
                         : "Обнаружено некорректное смещение таблицы сертификата; подпись не проверялась.";
             }
         }
-        return new("PE", architecture, sections, imports, strings, signatureInfo);
+        return new("PE", architecture, sections, imports, strings, signatureInfo, Metadata: metadata);
     }
 
     private static BinaryArtifactReport InspectElf(ReadOnlySpan<byte> data)
@@ -118,6 +133,8 @@ public static class BinaryArtifactInspector
         var is64Bit = is64.Value;
         if (data.Length < (is64Bit ? 64 : 52)) return Invalid("ELF", "Не хватает данных для ELF-заголовка выбранного класса.", strings);
         var machine = ReadU16(data, 18, littleEndian);
+        var objectType = ReadU16(data, 16, littleEndian);
+        var entryPoint = is64.Value ? ReadU64(data, 24, littleEndian) : ReadU32(data, 24, littleEndian);
         var architecture = machine switch { 3 => "x86", 62 => "x64", 40 => "ARM", 183 => "ARM64", 8 => "MIPS", 243 => "RISC-V", _ => $"неизвестно ({machine})" };
         ulong sectionTableOffset = is64Bit ? ReadU64(data, 40, littleEndian) : ReadU32(data, 32, littleEndian);
         var sectionEntrySize = ReadU16(data, is64Bit ? 58 : 46, littleEndian);
@@ -126,7 +143,8 @@ public static class BinaryArtifactInspector
         var minimumEntrySize = is64Bit ? 64 : 40;
         if (sectionCount == 0)
             return new($"ELF {(is64Bit ? "64-bit" : "32-bit")} · {(littleEndian ? "little-endian" : "big-endian")}", architecture,
-                Array.Empty<string>(), Array.Empty<string>(), strings, "Формат подписи не проверялся.", "Таблица секций отсутствует.");
+                Array.Empty<string>(), Array.Empty<string>(), strings, "Формат подписи не проверялся.", "Таблица секций отсутствует.",
+                [$"Тип: {ElfType(objectType)}", $"Entry point: 0x{entryPoint:X}"]);
         if (sectionCount > MaximumSections || sectionEntrySize < minimumEntrySize || namesIndex >= sectionCount ||
             !TryRange(data.Length, sectionTableOffset, (ulong)sectionEntrySize * (ulong)sectionCount, out _))
             return Invalid("ELF", "Таблица секций некорректна или превышает лимит.", strings);
@@ -178,8 +196,14 @@ public static class BinaryArtifactInspector
         }
         var endianLabel = littleEndian ? "little-endian" : "big-endian";
         return new($"ELF {(is64Bit ? "64-bit" : "32-bit")} · {endianLabel}", architecture, sections, imports, strings,
-            "Формат подписи не проверялся.");
+            "Формат подписи не проверялся.", Metadata: [$"Тип: {ElfType(objectType)}", $"Entry point: 0x{entryPoint:X}"]);
     }
+
+    private static string ElfType(ushort value) => value switch
+    {
+        0 => "None", 1 => "Relocatable", 2 => "Executable", 3 => "Shared object", 4 => "Core dump",
+        _ => $"неизвестно ({value})"
+    };
 
     private static BinaryArtifactReport Invalid(string format, string note, IReadOnlyList<string> strings) =>
         new(format, "не определено", Array.Empty<string>(), Array.Empty<string>(), strings, "не проверялась", note);
