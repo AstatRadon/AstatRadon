@@ -1911,6 +1911,8 @@ BLACK OPS DNS, domain RDAP, Certificate Transparency and RIPEstat routes now acc
 
 - [x] Add operation-linked unread notifications when a BLACK OPS message is sent; notify only other confirmed, active operation members with enabled BLACK OPS access, MFA, and `Communicate`.
 - [x] Keep notification text metadata-only; never copy message content into a notification, and commit message, audit, and notifications atomically.
-- [ ] Add PostgreSQL integration assertions for recipient scoping, notification metadata and message-content omission; run Release, ServerChecks, Desktop Smoke, Website regressions, API script syntax, route inventory, and portable x64 inspection.
+- [x] Add PostgreSQL integration assertions for recipient scoping, notification metadata and message-content omission; verify Release, ServerChecks, Desktop Smoke, 66 Website regressions, API script syntax, route inventory, and portable x64 inspection.
 - [x] Update public RU/EN BLACK OPS descriptions and implementation status. Production remains unchanged.
-- [ ] Push source to GitHub and verify Windows and PostgreSQL CI; local PostgreSQL integration could not run because no fixture or test password is configured.
+- [x] Push source to GitHub and verify Windows and PostgreSQL CI; Quality #1306 passed. Local PostgreSQL integration could not run because no fixture or test password is configured.
+
+Portable x64 archive after the Website notification rendering fix: `artifacts/AstatRadon-0.5.0-blackops-room-notifications-20261222-r3-win-x64.zip` (149,707,304 bytes; SHA-256 `96E880FECF75FEBC251A010E3E98D101CAB2DBE5B547B261D55FCD2E78618C36`; 821 entries, launcher and startup manifest present, no PDB; launcher `--inspect` passed). GitHub Quality [#1306](https://github.com/AstatRadon/AstatRadon/actions/runs/51181318878) passed Windows Release/security/Smoke/legal/site regressions and full PostgreSQL Community API integration. The PostgreSQL test confirmed message notifications are operation-linked, recipient-scoped, metadata-only, and committed with the operation message and audit. Production was not deployed.
