@@ -1807,4 +1807,4 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] State that authorization basis is unverified and the export is a non-certified, mutable snapshot; leave findings for expert completion.
 - [x] Update bilingual GitHub and website module statuses for Operation Workflow and Operation Report.
 - [x] Run Release build, ServerChecks, Desktop Smoke with report export assertions, all 65 Website regression tests, route inventory (86 Community / 109 Program), and portable x64 packaging.
-- [ ] Commit and push selected BLACK OPS changes after local verification; production publication remains separate.
+- [x] Commit and push selected BLACK OPS changes after local verification; GitHub Quality run #1248 passed. Production publication remains separate.
