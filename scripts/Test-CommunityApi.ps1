@@ -288,6 +288,7 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/dns?domain=example.org&type=A'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/rdap/domain?domain=example.org'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/certificates?domain=example.org'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/ripe/ip?address=1.1.1.1'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface';body='{"assetType":"domain","identifier":"fixture.example","details":"Authorization boundary inventory observation","scopeReference":"fixture.example","classification":"fact","confidence":3,"sourceReference":"fixture"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null,"dueAt":"2026-12-24T12:00:00Z"}'},
@@ -466,6 +467,8 @@ $probe$;
     Assert-Status $outOfScopeDns 403 'BLACK OPS scoped DNS denies a valid public domain outside the active operation scope before making a provider request'
     $outOfScopeRdap=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/rdap/domain?domain=example.org") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
     Assert-Status $outOfScopeRdap 403 'BLACK OPS scoped RDAP denies a valid public domain outside the active operation scope before contacting IANA or a registry'
+    $outOfScopeCertificates=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/certificates?domain=example.org") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $outOfScopeCertificates 403 'BLACK OPS scoped Certificate Transparency denies a domain outside the active operation scope before contacting crt.sh'
     $outOfScopeRipe=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/ripe/ip?address=1.1.1.1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
     Assert-Status $outOfScopeRipe 403 'BLACK OPS scoped RIPEstat denies a public IP outside the active operation scope before making a provider request'
     $approvalHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)

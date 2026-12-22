@@ -505,6 +505,13 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> LookupBlackOperationsScopedCertificatesAsync(Guid operationId, string domain, CancellationToken ct = default)
+	{
+		var path = $"black-ops/operations/{operationId:D}/recon/certificates?domain={Uri.EscapeDataString(domain)}";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, path, null, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsHistoryAsync(Guid operationId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,

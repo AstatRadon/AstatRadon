@@ -30,5 +30,13 @@ assert.ok(workspace.includes("name==='Certificate Intelligence'){const domain=ne
   'certificate lookup must use the shared JSON POST API');
 assert.match(api, /MapMethods\("\/intel\/certificates",\["GET","POST"\]/,
   'certificate API must accept JSON POST');
+assert.match(api, /MapGet\("\/black-ops\/operations\/\{operationId:guid\}\/recon\/certificates"/,
+  'BLACK OPS must expose an operation-scoped Certificate Transparency route');
+assert.match(api, /authorizedScope\.Split\(\[',',';','\\n','\\r'\][\s\S]{0,180}Contains\(domain,StringComparer\.OrdinalIgnoreCase\)/,
+  'scoped certificate lookup must require an exact declared scope entry');
+assert.ok(api.includes("'scoped_certificate_transparency_lookup'"),
+  'successful scoped certificate lookups must be recorded in operation audit history');
+assert.ok(api.includes('ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{domain,source="Certificate Transparency · crt.sh"'),
+  'scoped certificate results must be returned with private no-store headers');
 
 console.log('PASS domain and certificate lookups use JSON POST, with same-origin 405 compatibility for older APIs');

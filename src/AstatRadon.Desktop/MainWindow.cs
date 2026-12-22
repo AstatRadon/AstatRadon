@@ -4775,6 +4775,27 @@ try {
                             }
                             catch (Exception ex) { reconOutput.Text = "Проверка отклонена или недоступна: " + Explain(ex); }
                         }));
+                        row.Children.Add(Button("Проверить записи Certificate Transparency в scope", async () =>
+                        {
+                            var scopedDomain = reconDomainInput.Text.Trim();
+                            if (string.IsNullOrWhiteSpace(scopedDomain)) { status.Text = "Введите домен из точной разрешённой области операции."; return; }
+                            try
+                            {
+                                var lookup = await account.LookupBlackOperationsScopedCertificatesAsync(operation.Id, scopedDomain);
+                                var records = lookup.TryGetProperty("results", out var resultNodes) && resultNodes.ValueKind == JsonValueKind.Array
+                                    ? string.Join("\n", resultNodes.EnumerateArray().Take(20).Select(item =>
+                                    {
+                                        var names = item.TryGetProperty("names", out var nameNodes) && nameNodes.ValueKind == JsonValueKind.Array ? string.Join(", ", nameNodes.EnumerateArray().Select(x => x.GetString())) : "";
+                                        var logged = item.TryGetProperty("loggedAt", out var loggedNode) ? loggedNode.GetString() : "";
+                                        return $"{logged} · {names}";
+                                    })) : "Записи не найдены.";
+                                var source = lookup.TryGetProperty("source", out var sourceNode) ? sourceNode.GetString() : "crt.sh";
+                                var note = lookup.TryGetProperty("note", out var noteNode) ? noteNode.GetString() : "Запись CT не подтверждает текущее состояние или владение доменом.";
+                                reconOutput.Text = $"Certificate Transparency · {scopedDomain}\n{records}\nИсточник: {source}\n{note}";
+                                status.Text = "Пассивная проверка Certificate Transparency выполнена и записана в аудит операции.";
+                            }
+                            catch (Exception ex) { reconOutput.Text = "Проверка отклонена или недоступна: " + Explain(ex); }
+                        }));
                         var reconIpInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Точный публичный IP из разрешённой области", PlaceholderText = "IP, точно указанный в scope", MaxLength = 64, MinWidth = 280 };
                         row.Children.Add(reconIpInput);
                         row.Children.Add(Button("Проверить маршрут и ASN в scope", async () =>
