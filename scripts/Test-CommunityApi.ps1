@@ -1004,13 +1004,15 @@ $probe$;
     }
     foreach($declaration in $programDeclarations){
         $parts=[System.Collections.Generic.List[string]]::new()
-        foreach($part in $declaration.Template.Trim('/').Split('/')){
+        $hasOptionalRoom=$declaration.Template -match '/\{[^}]+\?\}$'
+        $routeTemplate=$declaration.Template -replace '/\{[^}]+\?\}$',''
+        foreach($part in $routeTemplate.Trim('/').Split('/')){
             if($part -match '^\{[^}:]+:long\}$'){$parts.Add('\d+')}
             elseif($part -match '^\{[^}:]+:guid\}$'){$parts.Add('[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')}
             elseif($part -match '^\{[^}]+\}$'){$parts.Add('[^/]+')}
             else{$parts.Add([regex]::Escape($part))}
         }
-        $pattern='^/'+($parts -join '/')+'$'
+        $pattern='^/'+($parts -join '/')+$(if($hasOptionalRoom){'(?:/[^/]+)?'}else{''})+'$'
         $matchingProbeIndexes=[System.Collections.Generic.List[int]]::new()
         for($index=0;$index -lt $programProbes.Count;$index++){
             if($programProbes[$index].Method -ieq $declaration.Method -and $programProbes[$index].Path -match $pattern){$matchingProbeIndexes.Add($index)}
