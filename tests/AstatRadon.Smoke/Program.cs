@@ -1341,6 +1341,10 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("CreateBlackOperationsAsync(new BlackOperationsCreateRequest", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsSelfAccessAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SetBlackOperationsStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsHistoryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Показать историю действий", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить статус", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Security\", \"Account Security\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&

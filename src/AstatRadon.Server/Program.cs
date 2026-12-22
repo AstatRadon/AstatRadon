@@ -2578,7 +2578,7 @@ app.MapGet("/black-ops/operations", async (HttpContext ctx, CancellationToken ct
 
     await using var command = db.CreateCommand("""
         SELECT o.id,o.title,o.objective,o.authorized_scope,o.authorization_basis,o.priority,o.status,
-               o.created_by,creator.name,o.created_at,o.updated_at
+               o.created_by,creator.name,o.created_at,o.updated_at,member.member_role
         FROM astatradon.black_ops_operations o
         JOIN astatradon.black_ops_operation_members member ON member.operation=o.id AND member.account=$1
         JOIN astatradon.accounts creator ON creator.id=o.created_by
@@ -2591,7 +2591,8 @@ app.MapGet("/black-ops/operations", async (HttpContext ctx, CancellationToken ct
         id = reader.GetGuid(0), title = reader.GetString(1), objective = reader.GetString(2),
         authorizedScope = reader.GetString(3), authorizationBasis = reader.GetString(4),
         priority = reader.GetInt16(5), status = reader.GetString(6), createdBy = reader.GetGuid(7),
-        creator = reader.GetString(8), createdAt = reader.GetDateTime(9), updatedAt = reader.GetDateTime(10)
+        creator = reader.GetString(8), createdAt = reader.GetDateTime(9), updatedAt = reader.GetDateTime(10),
+        memberRole = reader.GetString(11)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(operations);
@@ -2655,6 +2656,103 @@ app.MapPost("/black-ops/operations", async (HttpContext ctx, BlackOperationsCrea
         id = operationId, title, objective, authorizedScope = scope, authorizationBasis = basis,
         priority = request.Priority, status = "draft", createdBy = accountId.Value
     });
+});
+app.MapGet("/black-ops/operations/{operationId:guid}/history", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var authorization = ctx.Request.Headers.Authorization.ToString();
+    if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
+        return Results.Unauthorized();
+    Guid? accountId = null;
+    await using (var actor = db.CreateCommand("""
+        SELECT a.id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id
+        WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        """)) {
+        Add(actor, Digest(authorization[7..]));
+        var value = await actor.ExecuteScalarAsync(ct);
+        if (value is Guid id) accountId = id;
+    }
+    if (accountId is null) return Results.Unauthorized();
+    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using (var membership = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")) {
+        Add(membership, operationId, accountId.Value);
+        if (await membership.ExecuteScalarAsync(ct) is not true)
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+    await using var command = db.CreateCommand("""
+        SELECT h.action,h.detail,h.created_at,COALESCE(a.name,h.actor::text)
+        FROM astatradon.black_ops_operation_audit h
+        JOIN astatradon.black_ops_operation_members member ON member.operation=h.operation AND member.account=$2
+        LEFT JOIN astatradon.accounts a ON a.id=h.actor
+        WHERE h.operation=$1 ORDER BY h.created_at DESC,h.id DESC LIMIT 200
+        """);
+    Add(command, operationId, accountId.Value);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var history = new List<object>();
+    while (await reader.ReadAsync(ct)) history.Add(new {
+        action = reader.GetString(0), detail = reader.GetString(1), createdAt = reader.GetDateTime(2), actor = reader.GetString(3)
+    });
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(history);
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid operationId, HttpContext ctx, BlackOperationsStatusRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var authorization = ctx.Request.Headers.Authorization.ToString();
+    if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
+        return Results.Unauthorized();
+    var nextStatus = request.Status?.Trim().ToLowerInvariant();
+    var reason = request.Reason?.Trim();
+    if (nextStatus is not ("active" or "paused" or "closed") || reason is null || reason.Length is < 8 or > 500)
+        return Results.BadRequest(new { error = "invalid_black_ops_status_change" });
+    Guid? accountId = null;
+    await using (var actor = db.CreateCommand("""
+        SELECT a.id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id
+        WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        """)) {
+        Add(actor, Digest(authorization[7..]));
+        var value = await actor.ExecuteScalarAsync(ct);
+        if (value is Guid id) accountId = id;
+    }
+    if (accountId is null) return Results.Unauthorized();
+    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    string? currentStatus;
+    await using (var current = new NpgsqlCommand("""
+        SELECT o.status FROM astatradon.black_ops_operations o
+        JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead'
+        WHERE o.id=$1 FOR UPDATE OF o
+        """, connection, transaction)) {
+        Add(current, operationId, accountId.Value);
+        currentStatus = await current.ExecuteScalarAsync(ct) as string;
+    }
+    if (currentStatus is null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var allowedTransition = (currentStatus, nextStatus) is
+        ("draft", "active") or ("draft", "closed") or
+        ("active", "paused") or ("active", "closed") or
+        ("paused", "active") or ("paused", "closed");
+    if (!allowedTransition) return Results.Conflict(new { error = "invalid_black_ops_status_transition", currentStatus });
+    await using (var update = new NpgsqlCommand("""
+        UPDATE astatradon.black_ops_operations SET status=$2,updated_at=now() WHERE id=$1
+        """, connection, transaction)) {
+        Add(update, operationId, nextStatus);
+        await update.ExecuteNonQueryAsync(ct);
+    }
+    await using (var audit = new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)
+        VALUES($1,$2,'status_changed',$3)
+        """, connection, transaction)) {
+        Add(audit, operationId, accountId.Value, $"{currentStatus} -> {nextStatus}: {reason}");
+        await audit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(new { id = operationId, previousStatus = currentStatus, status = nextStatus });
 });
 app.MapPost("/auth/moderation-appeals",async(HttpContext ctx,ModerationAppealAccessRequest request,CancellationToken ct)=>
 {
@@ -3691,6 +3789,7 @@ record RoleDefinitionRequest(string? Key,string? Title,string? Description,strin
 record AdminReauthenticationRequest(string? ReauthPassword,string? ReauthTotpCode);
 record BlackOperationsAccessRequest(Guid AccountId,bool Enabled,string? Reason,string? ReauthPassword,string? ReauthTotpCode);
 record BlackOperationsCreateRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority);
+record BlackOperationsStatusRequest(string? Status,string? Reason);
 record ProfessionalStatusRequest(string? Status, string? Reason);
 record ProfessionalStatusDefinitionRequest(string? Key, string? Title, string? Description, string? Color, string? Icon, int DisplayPriority);
 record ModerationAppealAccessRequest(string? Mode,string? Email,string? Password,string? Message,string? TotpCode);

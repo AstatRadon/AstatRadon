@@ -11,7 +11,8 @@ public sealed record BlackOperationsOperation(
     Guid CreatedBy,
     string Creator,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string MemberRole);
 
 public sealed record BlackOperationsCreateRequest(
     string Title,

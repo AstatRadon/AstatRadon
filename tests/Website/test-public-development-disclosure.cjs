@@ -30,9 +30,9 @@ const blackOpsPages = [
   fs.readFileSync(path.join(root, 'sites/astatradon/src/black-ops/index.html'), 'utf8'),
   fs.readFileSync(path.join(root, 'sites/astatradon/src/black-ops/en/index.html'), 'utf8')
 ];
-assert.ok(blackOpsPages[0].includes('Owner-only управление членством') && blackOpsPages[0].includes('Назначенные участники могут создавать черновики') &&
-  blackOpsPages[1].includes('Owner-only membership management') && blackOpsPages[1].includes('Assigned members can create draft operations'),
-  'public BLACK OPS pages must describe owner membership management and the limited member-scoped draft workflow accurately');
+assert.ok(blackOpsPages[0].includes('Owner-only управление членством') && blackOpsPages[0].includes('Ответственный участник может выполнять разрешённые переходы статусов') &&
+  blackOpsPages[1].includes('Owner-only membership management') && blackOpsPages[1].includes('A lead member can make permitted status transitions'),
+  'public BLACK OPS pages must describe owner membership and the limited lead-controlled operation workflow accurately');
 
 const developmentDisclosure = /AI-generated|ChatGPT|OpenAI|Codex|Claude|Aider|recovery build|recovered version|recovered code|decompil|source reconstruction|reconstruction of (?:the )?(?:WinUI|Desktop) source|ожидают восстановления исходников|восстановления исходников WinUI|PDB\s*(?:и|and)\s*XBF|восстановленных сервисов|восстановленного[^\n]*кода/i;
 

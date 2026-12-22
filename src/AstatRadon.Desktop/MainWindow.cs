@@ -4294,6 +4294,53 @@ try {
                 var row = new StackPanel { Spacing = 6, Padding = new Thickness(14), Background = Brush(UiTokens.Card) };
                 row.Children.Add(new TextBlock { Text = $"{operation.Title} · {operation.Status} · приоритет {operation.Priority}", Foreground = Brush(UiTokens.Text), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
                 row.Children.Add(new TextBlock { Text = $"Операция {operation.Id:D}\nЦель: {operation.Objective}\nРазрешённая область: {operation.AuthorizedScope}\nОснование: {operation.AuthorizationBasis}\nОтветственный: {operation.Creator} · создано {operation.CreatedAt.ToLocalTime():g}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                var historyRows = new StackPanel { Spacing = 4 };
+                row.Children.Add(Button("Показать историю действий", async () =>
+                {
+                    try
+                    {
+                        historyRows.Children.Clear();
+                        var history = await account.GetBlackOperationsHistoryAsync(operation.Id);
+                        if (history.Count == 0) historyRows.Children.Add(new TextBlock { Text = "История пока пуста.", Foreground = Brush(UiTokens.MutedText) });
+                        foreach (var item in history)
+                        {
+                            var action = item.TryGetProperty("action", out var a) ? a.GetString() ?? "Действие" : "Действие";
+                            var detail = item.TryGetProperty("detail", out var d) ? d.GetString() ?? "" : "";
+                            var actor = item.TryGetProperty("actor", out var by) ? by.GetString() ?? "" : "";
+                            var when = item.TryGetProperty("createdAt", out var date) && date.TryGetDateTimeOffset(out var timestamp) ? timestamp.ToLocalTime().ToString("g") : "";
+                            historyRows.Children.Add(new TextBlock { Text = $"{when} · {actor} · {action}\n{detail}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        }
+                    }
+                    catch (Exception ex) { status.Text = "История недоступна: " + Explain(ex); }
+                }));
+                row.Children.Add(historyRows);
+                if (operation.MemberRole == "lead" && operation.Status != "closed")
+                {
+                    var next = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Следующий статус операции", MinWidth = 180 };
+                    var transitions = operation.Status switch
+                    {
+                        "draft" => new[] { ("active", "Активна"), ("closed", "Закрыта") },
+                        "active" => new[] { ("paused", "На паузе"), ("closed", "Закрыта") },
+                        "paused" => new[] { ("active", "Возобновить"), ("closed", "Закрыта") },
+                        _ => Array.Empty<(string, string)>()
+                    };
+                    foreach (var transition in transitions) next.Items.Add(new ComboBoxItem { Content = transition.Item2, Tag = transition.Item1 });
+                    if (next.Items.Count > 0) next.SelectedIndex = 0;
+                    var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Причина изменения статуса", Header = "Причина для журнала", MaxLength = 500 };
+                    row.Children.Add(next);
+                    row.Children.Add(reason);
+                    row.Children.Add(Button("Сохранить статус", async () =>
+                    {
+                        if (next.SelectedItem is not ComboBoxItem selected || selected.Tag is not string statusKey) { status.Text = "Выберите следующий статус."; return; }
+                        try
+                        {
+                            await account.SetBlackOperationsStatusAsync(operation.Id, statusKey, reason.Text.Trim());
+                            status.Text = "Статус изменён; действие добавлено в историю операции.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Статус не изменён: " + Explain(ex); }
+                    }));
+                }
                 operationRows.Children.Add(row);
             }
         }

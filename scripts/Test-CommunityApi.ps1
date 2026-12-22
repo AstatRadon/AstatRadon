@@ -266,7 +266,9 @@ $probe$;
     Write-Output "PASS all $($adminReadRoutes.Count) administrative read routes require an active session"
     $blackOpsRoutes=@(
         @{method='Get';route='black-ops/operations'},
-        @{method='Post';route='black-ops/operations';body='{"title":"Probe operation","objective":"Authorization boundary probe","authorizedScope":"Owned lab only; no external targets","authorizationBasis":"Owner-approved local test fixture","priority":2}'}
+        @{method='Post';route='black-ops/operations';body='{"title":"Probe operation","objective":"Authorization boundary probe","authorizedScope":"Owned lab only; no external targets","authorizationBasis":"Owner-approved local test fixture","priority":2}'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/history'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/status';body='{"status":"active","reason":"Authorization boundary probe"}'}
     )
     foreach($route in $blackOpsRoutes){
         $request=@{Uri=($base+$route.route);Method=$route.method;SkipCertificateCheck=$true;SkipHttpErrorCheck=$true}
@@ -370,6 +372,24 @@ $probe$;
         Assert-Status $response 403 "Unassigned account cannot use Operation Center: $($route.method)"
     }
     Write-Output 'PASS Operation Center denies valid sessions without BLACK OPS membership'
+    Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$fixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason) VALUES('$fixtureId',true,'$fixtureId','Isolated integration fixture') ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason"
+    $operationBody=@{title='Integration operation';objective='Verify the authorized operation workflow';authorizedScope='Loopback test container only; no external targets';authorizationBasis='Disposable automated integration fixture';priority=2}|ConvertTo-Json -Compress
+    $createdOperation=Invoke-WebRequest ($base+'black-ops/operations') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $operationBody
+    Assert-Status $createdOperation 201 'BLACK OPS lead can create a scoped draft operation'
+    $operationId=([string]($createdOperation.Content|ConvertFrom-Json).id)
+    $operationList=@(Invoke-RestMethod ($base+'black-ops/operations') -SkipCertificateCheck -Headers $headers)
+    if(@($operationList|Where-Object{$_.id -eq $operationId}).Count -ne 1){throw 'Authorized BLACK OPS lead did not receive the operation they created.'}
+    $historyBefore=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $headers)
+    if(@($historyBefore|Where-Object{$_.action -eq 'operation_created'}).Count -ne 1){throw 'Operation creation was not recorded in its history.'}
+    $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
+    $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $statusBody
+    Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
+    $invalidStatusBody=@{status='draft';reason='Invalid reverse transition'}|ConvertTo-Json -Compress
+    $invalidStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body $invalidStatusBody
+    Assert-Status $invalidStatus 409 'BLACK OPS rejects an invalid operation status transition'
+    $historyAfter=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $headers)
+    if(@($historyAfter|Where-Object{$_.action -eq 'status_changed'}).Count -ne 1){throw 'Operation status change was not recorded in its history.'}
+    Write-Output 'PASS BLACK OPS member-scoped operation creation, status transition, invalid-transition rejection, and audit history'
     $foreignOrigin='https://cross-origin-probe.invalid'
     $cookieOnlyProfile=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Origin=$foreignOrigin;Cookie="access_token=$access; refresh_token=$refresh"} -SkipHttpErrorCheck
     Assert-Status $cookieOnlyProfile 401 'Bearer credentials in cookies do not authenticate an API request'
@@ -710,7 +730,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 85){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 87){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'
@@ -1800,6 +1820,6 @@ finally {
     if($oversizedHttpResponse){$oversizedHttpResponse.Dispose()};if($oversizedRequest){$oversizedRequest.Dispose()};if($oversizedClient){$oversizedClient.Dispose()}
     Stop-TestApi $api
     if($attachmentPath -and (Test-Path -LiteralPath $attachmentPath)){Remove-Item -LiteralPath $attachmentPath -ErrorAction SilentlyContinue}
-    try {if($releaseFixtureIds.Count){$ids=$releaseFixtureIds -join ',';$reasonFilters=($releaseFixtureIds|ForEach-Object {"reason LIKE 'release:$_%'"}) -join ' OR ';Invoke-Sql "DELETE FROM astatradon.admin_audit WHERE action='release.updated' AND ($reasonFilters); DELETE FROM astatradon.releases WHERE id IN ($ids)"};Invoke-Sql "DELETE FROM astatradon.role_audit WHERE actor IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId') OR target IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.professional_status_audit WHERE actor IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId') OR account_id IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId','$legacyAnalystId'); DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId') OR target IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.chat_messages WHERE author IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily','$outsiderFamily'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId','$legacyAnalystId');";if($roleKey){Invoke-Sql "DELETE FROM astatradon.platform_roles WHERE role_key='$roleKey'"}} catch {}
+    try {if($releaseFixtureIds.Count){$ids=$releaseFixtureIds -join ',';$reasonFilters=($releaseFixtureIds|ForEach-Object {"reason LIKE 'release:$_%'"}) -join ' OR ';Invoke-Sql "DELETE FROM astatradon.admin_audit WHERE action='release.updated' AND ($reasonFilters); DELETE FROM astatradon.releases WHERE id IN ($ids)"};Invoke-Sql "DELETE FROM astatradon.role_audit WHERE actor IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId') OR target IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.professional_status_audit WHERE actor IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId') OR account_id IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId','$legacyAnalystId'); DELETE FROM astatradon.admin_audit WHERE actor IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId') OR target IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.forum_reports WHERE reporter IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.forum_subscriptions WHERE account IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.forum_topics WHERE author IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.chat_reports WHERE reporter IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.chat_messages WHERE author IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.news WHERE author IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.session_refresh_history WHERE family IN ('$ownFamily','$extraFamily','$otherFamily','$outsiderFamily'); DELETE FROM astatradon.black_ops_operations WHERE created_by IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.sessions WHERE account IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId'); DELETE FROM astatradon.accounts WHERE id IN ('$fixtureId','$otherFixtureId','$outsiderFixtureId','$legacyAnalystId');";if($roleKey){Invoke-Sql "DELETE FROM astatradon.platform_roles WHERE role_key='$roleKey'"}} catch {}
     Remove-Item Env:ConnectionStrings__Accounts,Env:PGPASSWORD,Env:Smtp__Password,Env:RateLimit__RequestsPerMinute,Env:AuthenticationRateLimit__RequestsPerMinute,Env:Security__TotpEncryptionKey -ErrorAction SilentlyContinue
 }
