@@ -1822,4 +1822,7 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [ ] Push report-label refinement and verify GitHub CI.
 - [x] Add Desktop controls for task priority and assignment to an existing operation member; preserve server-side membership and permission checks.
 - [x] Rebuild and inspect portable x64 package for task assignment controls (821 entries, 544 Desktop files, no PDBs).
-- [ ] Push task assignment controls and verify the increment with GitHub Quality CI.
+- [x] Push task assignment controls (`d292cb3`) and verify the increment with GitHub Quality CI (#1256 passed Windows and PostgreSQL jobs).
+- [x] Add current member names, operation roles, and ASTAT IDs to the local operation report; update the bilingual public module descriptions and regression assertion.
+- [x] Rebuild and inspect portable x64 package for report team roster (821 entries, 544 Desktop files, no PDBs).
+- [ ] Push report team roster and bilingual descriptions; verify GitHub Quality CI.

@@ -4384,6 +4384,7 @@ try {
                         var tasks = await account.GetBlackOperationsTasksAsync(operation.Id);
                         var history = await account.GetBlackOperationsHistoryAsync(operation.Id);
                         var approvals = await account.GetBlackOperationsApprovalsAsync(operation.Id);
+                        var reportMembers = await account.GetBlackOperationsMembersAsync(operation.Id);
                         var matrix = await account.GetBlackOperationsMatrixAsync(operation.Id);
                         var surfaceAssets = await account.GetBlackOperationsSurfaceAssetsAsync(operation.Id);
                         var matrixEntities = matrix.TryGetProperty("entities", out var entityArray) && entityArray.ValueKind == JsonValueKind.Array
@@ -4416,6 +4417,11 @@ try {
                         report.AppendLine("**Область:** " + operation.AuthorizedScope);
                         report.AppendLine();
                         report.AppendLine("**Основание, указанное при создании:** " + operation.AuthorizationBasis);
+                        report.AppendLine();
+                        report.AppendLine("## Состав команды на момент экспорта");
+                        if (reportMembers.Count == 0) report.AppendLine("Состав участников недоступен или пуст.");
+                        foreach (var member in reportMembers)
+                            report.AppendLine($"- {Text(member, "userName")} · роль в операции: {Text(member, "role")} · ASTAT ID: {(member.TryGetProperty("astatId", out var memberAstatId) ? "#" + memberAstatId.ToString() : "—")}");
                         report.AppendLine();
                         report.AppendLine("## Материалы и источники");
                         if (materials.Count == 0) report.AppendLine("Материалы не зарегистрированы.");

@@ -53,7 +53,7 @@ The [BLACK_OPS.md](BLACK_OPS.en.md) catalog describes all 25 modules, their curr
 17. ASTAT Tactical AI — reviewable hypotheses without autonomous system access.
 18. Tactical Communications — private rooms and material exchange.
 19. Black Vault — isolated evidence storage and chain of custody.
-20. Operation Report — sources, timeline, and supported conclusions.
+20. Operation Report — confidential local draft with the current team roster, sources, timeline, and analyst findings; certified preservation is not implemented.
 21. ASTAT SHADOW — public indicators and owned infrastructure monitoring.
 22. ASTAT SPECTRE — analysis of supplied PCAP/PCAPNG.
 23. ASTAT CERBERUS — planned isolated dynamic-analysis lab.
