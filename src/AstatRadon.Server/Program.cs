@@ -455,11 +455,13 @@ if (args.Contains("--migrate"))
             priority smallint NOT NULL DEFAULT 2 CHECK (priority BETWEEN 1 AND 3),
             status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_progress','done','cancelled')),
             assigned_to uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,
+            due_at timestamptz,
             created_by uuid NOT NULL REFERENCES astatradon.accounts(id),
             created_at timestamptz NOT NULL DEFAULT now(),
             updated_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS black_ops_operation_tasks_list
             ON astatradon.black_ops_operation_tasks(operation,status,priority,created_at DESC);
+        ALTER TABLE astatradon.black_ops_operation_tasks ADD COLUMN IF NOT EXISTS due_at timestamptz;
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_materials (
             id uuid PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -3077,7 +3079,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
     if (accountId is null) return Results.Unauthorized();
     if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ReadTasks", ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
-        SELECT t.id,t.title,t.description,t.priority,t.status,t.assigned_to,COALESCE(a.name,''),t.created_by,t.created_at,t.updated_at,
+        SELECT t.id,t.title,t.description,t.priority,t.status,t.assigned_to,COALESCE(a.name,''),t.created_by,t.created_at,t.updated_at,t.due_at,
                (member.member_role='lead' OR t.assigned_to=$2),(member.member_role='lead' AND o.status<>'closed')
         FROM astatradon.black_ops_operation_tasks t
         JOIN astatradon.black_ops_operations o ON o.id=t.operation
@@ -3092,7 +3094,8 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
         id = reader.GetGuid(0), title = reader.GetString(1), description = reader.GetString(2), priority = reader.GetInt16(3),
         status = reader.GetString(4), assignedTo = reader.IsDBNull(5) ? (Guid?)null : reader.GetGuid(5),
         assignee = reader.GetString(6), createdBy = reader.GetGuid(7), createdAt = reader.GetDateTime(8), updatedAt = reader.GetDateTime(9),
-        canUpdateStatus = reader.GetBoolean(10), canAssign = reader.GetBoolean(11)
+        dueAt = reader.IsDBNull(10) ? (DateTime?)null : reader.GetDateTime(10),
+        canUpdateStatus = reader.GetBoolean(11), canAssign = reader.GetBoolean(12)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(tasks);
@@ -3137,23 +3140,24 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks", async (Guid operat
         if (await member.ExecuteScalarAsync(ct) is not true) return Results.BadRequest(new { error = "black_ops_task_assignee_must_be_member" });
     }
     await using (var insert = new NpgsqlCommand("""
-        INSERT INTO astatradon.black_ops_operation_tasks(id,operation,title,description,priority,assigned_to,created_by)
-        VALUES($1,$2,$3,$4,$5,$6,$7)
+        INSERT INTO astatradon.black_ops_operation_tasks(id,operation,title,description,priority,assigned_to,due_at,created_by)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8)
         """, connection, transaction)) {
-        Add(insert, taskId, operationId, title, description, request.Priority, (object?)request.AssignedTo ?? DBNull.Value, accountId.Value);
+        Add(insert, taskId, operationId, title, description, request.Priority, (object?)request.AssignedTo ?? DBNull.Value,
+            (object?)(request.DueAt?.UtcDateTime) ?? DBNull.Value, accountId.Value);
         await insert.ExecuteNonQueryAsync(ct);
     }
     await using (var audit = new NpgsqlCommand("""
         INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)
         VALUES($1,$2,'task_created',$3)
         """, connection, transaction)) {
-        Add(audit, operationId, accountId.Value, $"Task {taskId:D} created: {title}");
+        Add(audit, operationId, accountId.Value, $"Task {taskId:D} created: {title}; priority {request.Priority}; due {(request.DueAt?.ToString("O") ?? "not set")}");
         await audit.ExecuteNonQueryAsync(ct);
     }
     await transaction.CommitAsync(ct);
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Created($"/black-ops/operations/{operationId:D}/tasks", new {
-        id = taskId, operationId, title, description, priority = request.Priority, status = "open", assignedTo = request.AssignedTo
+        id = taskId, operationId, title, description, priority = request.Priority, status = "open", assignedTo = request.AssignedTo, dueAt = request.DueAt
     });
 });
 
@@ -4514,7 +4518,7 @@ record BlackOperationsPermissionsRequest(Guid AccountId,string[]? Permissions,st
 record BlackOperationsCreateRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority);
 record BlackOperationsStatusRequest(string? Status,string? Reason);
 record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,string? Reason);
-record BlackOperationsTaskRequest(string? Title,string? Description,int Priority,Guid? AssignedTo);
+record BlackOperationsTaskRequest(string? Title,string? Description,int Priority,Guid? AssignedTo,DateTimeOffset? DueAt);
 record BlackOperationsTaskStatusRequest(string? Status,string? Reason);
 record BlackOperationsTaskAssigneeRequest(Guid? AssignedTo,string? Reason);
 record BlackOperationsApprovalRequest(string? Reason);

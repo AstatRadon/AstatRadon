@@ -1831,3 +1831,8 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Add PostgreSQL integration probes for lead-only reassignment, operation-member validation, audited unassign/reassign, and closed-operation denial; script parses.
 - [x] Update the one-to-one API route inventory to 86 Community / 110 Program routes and add an unauthenticated reassignment probe.
 - [x] Push the inventory correction and verify GitHub Quality CI; #1260 flagged the stale count, and #1261 passed Windows and PostgreSQL integration.
+- [x] Add optional UTC deadlines to BLACK OPS task creation, additive PostgreSQL storage, member-visible task listing, and operation audit details.
+- [x] Update the Desktop task form and RU/EN BLACK OPS docs and site-source copy to describe the actual deadline behavior.
+- [x] Verify Release build, ServerChecks, Desktop Smoke, all 77 Website/Control Center regressions, API integration script syntax, route authorization inventory, and portable x64 archive; local PostgreSQL integration is unavailable because `.tools/services/local-pg.xml` is absent.
+- [ ] Push task deadline implementation and confirm GitHub PostgreSQL authorization CI.
+- [ ] Continue BLACK OPS implementation; production publishing remains gated by legal approval and explicit release authorization.

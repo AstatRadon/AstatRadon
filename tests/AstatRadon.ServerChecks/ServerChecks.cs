@@ -161,6 +161,10 @@ internal static class ServerChecks
             !taskAssigneeRoute.Contains("black_ops_operation_closed", StringComparison.Ordinal) ||
             !taskAssigneeRoute.Contains("'task_assigned'", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS task reassignment must require ManageTasks and operation lead membership, validate the new assignee, reject closed operations, and audit the change.");
+        if (!programSource.Contains("ALTER TABLE astatradon.black_ops_operation_tasks ADD COLUMN IF NOT EXISTS due_at timestamptz", StringComparison.Ordinal) ||
+            !programSource.Contains("t.due_at", StringComparison.Ordinal) ||
+            !programSource.Contains("request.DueAt?.UtcDateTime", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS task deadlines must be migrated compatibly, returned to members, and stored as UTC timestamps.");
         Console.WriteLine("PASS BLACK OPS membership is distinct from account administration roles, Owner/MFA protected, audited, and revokes sessions on changes");
         var blackOpsAuthorizationSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsAuthorization.cs"));
         if (!blackOpsAuthorizationSource.Contains("public static async Task<bool> HasAccessAsync", StringComparison.Ordinal) ||

@@ -21,7 +21,7 @@ public sealed record BlackOperationsCreateRequest(
     string AuthorizationBasis,
     int Priority);
 
-public sealed record BlackOperationsTaskCreateRequest(string Title, string Description, int Priority, Guid? AssignedTo = null);
+public sealed record BlackOperationsTaskCreateRequest(string Title, string Description, int Priority, Guid? AssignedTo = null, DateTimeOffset? DueAt = null);
 public sealed record BlackOperationsMaterialCreateRequest(string Title, string SourceLabel, string SourceReference, string Summary, int Confidence, string Classification, string? Sha256 = null);
 public sealed record BlackOperationsEntityCreateRequest(string Label, string Kind, string Summary, string Classification, int Confidence, string SourceReference = "");
 public sealed record BlackOperationsEntityLinkCreateRequest(Guid FromEntity, Guid ToEntity, string Relation, string Explanation, string Classification, int Confidence);
