@@ -235,6 +235,21 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"NVD result count parsing mismatch for {json}.");
         }
         Console.WriteLine("PASS NVD CVE window selects the newest bounded results and validates pagination bounds");
+        foreach (var (cpe, valid) in new[]
+        {
+            ("cpe:2.3:a:apache:tomcat:9.0.0:*:*:*:*:*:*:*", true),
+            ("CPE:2.3:a:apache:tomcat:9.0.0:*:*:*:*:*:*:*", true),
+            ("cpe:2.3:a:apache:tomcat:*:*:*:*:*:*:*:*", false),
+            ("cpe:2.3:a:*:tomcat:9.0.0:*:*:*:*:*:*:*", false),
+            ("cpe:2.2:a:apache:tomcat:9.0.0", false),
+            ("cpe:2.3:a:apache:tomcat:9.0.0:*:*:*:*:*:*:*:extra", false)
+        })
+        {
+            var accepted = NvdCpeName.TryNormalize(cpe, out var normalized);
+            if (accepted != valid || accepted && !normalized.StartsWith("cpe:2.3:a:apache:tomcat:9.0.0:", StringComparison.Ordinal))
+                throw new InvalidOperationException($"NVD CPE validation mismatch for '{cpe}'.");
+        }
+        Console.WriteLine("PASS NVD CPE matching requires a well-formed exact product and version");
         var databaseDefaults = new Npgsql.NpgsqlConnectionStringBuilder(DatabaseConnectionPolicy.Configure(
             "Host=127.0.0.1;Port=55432;Database=astat_test;Username=test;Password=secret;Application Name=AstatRadon.Tests",
             null));
@@ -1336,7 +1351,8 @@ internal static class ServerChecks
 
         var nvdHandler = new NvdResponseHandler(
             "{\"vulnerabilities\":[{}]}",
-            "{\"totalResults\":0,\"vulnerabilities\":[]}");
+            "{\"totalResults\":0,\"vulnerabilities\":[]}",
+            "{\"totalResults\":1,\"vulnerabilities\":[{\"cve\":{\"id\":\"CVE-2025-0101\",\"published\":\"2025-01-01T00:00:00.000\",\"descriptions\":[{\"lang\":\"en\",\"value\":\"Tomcat test advisory\"}],\"metrics\":{\"cvssMetricV31\":[{\"cvssData\":{\"baseScore\":7.5,\"baseSeverity\":\"HIGH\"}}]}}}]}");
         var epssHandler = new NvdResponseHandler("{\"data\":[{\"cve\":\"CVE-2024-0001\",\"epss\":\"0.12\",\"percentile\":\"0.75\",\"date\":\"2026-12-22\"}]}");
         var statusCheckHandler = new StatusCheckHandler();
         await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -1360,6 +1376,14 @@ internal static class ServerChecks
             if (validEmptyNvd.StatusCode != HttpStatusCode.OK)
                 throw new InvalidOperationException($"NVD response with zero totalResults returned {validEmptyNvd.StatusCode}");
         Console.WriteLine("PASS NVD endpoint rejects unpageable upstream responses and accepts a valid empty result page");
+        using (var invalidCpe = await http.GetAsync("/intel/cpe-vulnerabilities?cpe=cpe%3A2.3%3Aa%3Aapache%3Atomcat%3A*"))
+            if (invalidCpe.StatusCode != HttpStatusCode.BadRequest)
+                throw new InvalidOperationException($"NVD CPE matching accepted a wildcard version ({invalidCpe.StatusCode})");
+        using (var validCpe = await http.GetAsync("/intel/cpe-vulnerabilities?cpe=cpe%3A2.3%3Aa%3Aapache%3Atomcat%3A9.0.0%3A*%3A*%3A*%3A*%3A*%3A*%3A*"))
+        using (var cpeJson = await System.Text.Json.JsonDocument.ParseAsync(await validCpe.Content.ReadAsStreamAsync()))
+            if (validCpe.StatusCode != HttpStatusCode.OK || cpeJson.RootElement.GetProperty("matchBasis").GetString() != "NVD CPE applicability statement with isVulnerable=true" || cpeJson.RootElement.GetProperty("results")[0].GetProperty("severity").GetString() != "HIGH")
+                throw new InvalidOperationException($"NVD exact CPE match or CVSS projection failed ({validCpe.StatusCode})");
+        Console.WriteLine("PASS NVD matches exact CPE product/version against vulnerable applicability statements and returns CVSS");
         using (var invalidEpss = await http.GetAsync("/intel/epss?cve=not-a-cve"))
             if (invalidEpss.StatusCode != HttpStatusCode.BadRequest)
                 throw new InvalidOperationException($"EPSS malformed CVE query returned {invalidEpss.StatusCode}");

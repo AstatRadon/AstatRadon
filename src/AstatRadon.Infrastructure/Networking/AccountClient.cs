@@ -342,6 +342,13 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> LookupCpeVulnerabilitiesAsync(string cpe, CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await client.GetAsync(CreateRequestUri("intel/cpe-vulnerabilities?cpe=" + Uri.EscapeDataString(cpe)), ct);
+		await CheckAsync(response, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task UpdatePlatformSettingsAsync(PlatformSettingsRequest settings, CancellationToken ct = default(CancellationToken))
 	{
 		using (await AuthorizedAsync(HttpMethod.Put, "account/admin/platform-settings", JsonContent.Create(settings), ct))
