@@ -1740,3 +1740,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [ ] Синхронизация API/Desktop/website проверена; live сайт обновлять только после release gates и явной авторизации.
 - [ ] Не менять production данные и не развёртывать VPS без разрешения.
 - [ ] Зафиксировать точные ограничения: ключи, лицензии, API, инфраструктура и неготовые модули.
+
+## BLACK OPS checkpoint · Attack Surface Analyzer · 2026-12-22
+
+The operation-scoped manual inventory is now verified. `GET/POST /black-ops/operations/{id}/surface` requires BLACK OPS membership; writes additionally require an active approved operation and an exact case-insensitive scope item. Substring-only scope matches and writes to closed operations are denied; accepted additions are audited. No scanner or network probing is included. GitHub Quality run #1226 passed PostgreSQL integration and Windows Release/regression checks. Portable archive: `artifacts/AstatRadon-0.5.0-blackops-attack-surface-20261222-r1-win-x64.zip`, 149,667,720 bytes, SHA-256 `DE5A2EFB27A4200E4915B548E54EE50F46A0B12BC843DB262BBEDDA87169CB00`; 821 entries, 544 Desktop payload files, launcher present, no PDB files. Production remains unchanged.
