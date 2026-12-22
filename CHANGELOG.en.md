@@ -1,5 +1,9 @@
 # AstatRadon public changelog — English
 
+## ASTAT BLACK OPS — protected membership foundation · 2026-12-22
+
+Added separate BLACK OPS membership state, grant/revocation audit, Owner-only APIs with MFA and step-up authentication, target-session revocation, and a fail-closed server authorization helper. The account's general administrative role is unchanged. UI, positive PostgreSQL scenarios, and BLACK OPS operations remain in progress.
+
 ## ASTAT BLACK OPS experiment announcement · 2026-12-22
 
 Introduced a public, bilingual description of ASTAT BLACK OPS as an experimental direction within the existing AstatRadon platform. Added the 25-module catalogue with explicit partial/planned labels, a lawful-use manifesto, architecture and security principles, and an indexable RU/EN `/black-ops/` source page. Added a public homepage entry, metadata, structured data, sitemap, and robots policy. Closed operations, the dedicated role, and newly listed modules are not claimed as implemented. The page source is prepared for review; a live-site release is tracked separately.

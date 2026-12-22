@@ -235,11 +235,13 @@ $probe$;
         'account/admin/academy/catalog',
         "account/admin/academy/progression/$fixtureId",
         'account/admin/audit',
+        'account/admin/black-ops/access',
         'account/admin/community/channels',
         "account/admin/community/channels/general/members",
         'account/admin/community/reports',
         'account/admin/forum/reports',
         'account/admin/history?userName=fixture',
+        "account/admin/black-ops/access-history/$fixtureId",
         'account/admin/moderation/queue',
         'account/admin/moderation/appeals',
         'account/admin/overview',
@@ -275,6 +277,7 @@ $probe$;
         @{method='Put';route='account/admin/role-definitions/custom_fixture_role';body='{"key":"custom_fixture_role","title":"Fixture","description":"Probe","color":"#ff5500","icon":"shield","priority":10,"permissions":[],"assignable":true}'},
         @{method='Post';route='account/admin/role-definitions/custom_fixture_role/delete';body='{}'},
         @{method='Post';route='account/admin/roles';body='{"userName":"fixture","role":"Member","reason":"authorization probe"}'},
+        @{method='Post';route='account/admin/black-ops/access';body=(ConvertTo-Json -Compress -Depth 4 -InputObject @{accountId=$fixtureId;enabled=$false;reason='authorization probe';reauthPassword='fixture-only';reauthTotpCode='000000'})},
         @{method='Post';route='account/admin/moderation';body='{"userName":"fixture","action":"warn","reason":"authorization probe"}'},
         @{method='Post';route='account/admin/moderation/appeals/1/review';body='{"decision":"declined","response":"authorization probe"}'},
         @{method='Post';route='account/admin/reset';body='{"userName":"fixture","reason":"authorization probe","password":"authorization probe"}'},
@@ -346,6 +349,9 @@ $probe$;
     $headers=@{Authorization='Bearer '+$access}
     $otherHeaders=@{Authorization='Bearer '+$otherAccess}
     $outsiderHeaders=@{Authorization='Bearer '+$outsiderAccess}
+    $memberBlackOpsAccess=Invoke-RestMethod ($base+'account/black-ops/access') -SkipCertificateCheck -Headers $headers
+    if($memberBlackOpsAccess.enabled -or $memberBlackOpsAccess.role){throw 'An unassigned member received BLACK OPS access.'}
+    Write-Output 'PASS unassigned member can inspect only their own BLACK OPS access state'
     $foreignOrigin='https://cross-origin-probe.invalid'
     $cookieOnlyProfile=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Origin=$foreignOrigin;Cookie="access_token=$access; refresh_token=$refresh"} -SkipHttpErrorCheck
     Assert-Status $cookieOnlyProfile 401 'Bearer credentials in cookies do not authenticate an API request'
@@ -434,6 +440,10 @@ $probe$;
     $api=Start-TestApi
     $configuredOwnerProfile=Invoke-RestMethod ($base+'account/profile') -SkipCertificateCheck -Headers $headers
     if(!$configuredOwnerProfile.capabilities.isOwner -or !$configuredOwnerProfile.capabilities.canManagePlatform -or !$configuredOwnerProfile.capabilities.canManageRoles){throw 'The configured Owner did not receive the expected server-derived capabilities.'}
+    $ownerMfaBlockedAccess=Invoke-WebRequest ($base+'account/admin/black-ops/access') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{accountId=$otherFixtureId;enabled=$true;reason='Owner MFA gate probe';reauthPassword=$fixturePassword}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $ownerMfaBlockedAccess 409 'BLACK OPS membership changes require enrolled Owner MFA'
+    if(($ownerMfaBlockedAccess.Content|ConvertFrom-Json).error -ne 'owner_mfa_required_for_black_ops_administration' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_access WHERE account='$otherFixtureId'") -ne '0') {throw 'The Owner MFA gate created or changed BLACK OPS membership.'}
+    Write-Output 'PASS configured Owner without MFA cannot grant BLACK OPS access and leaves membership unchanged'
     $invalidOwnerIncident=Invoke-WebRequest ($base+'account/admin/status/incidents') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body '{"component":"invalid-fixture-component","status":"Operational","title":"Invalid test fixture","message":"Authorization probe","startsAt":null,"endsAt":null}' -SkipHttpErrorCheck
     Assert-Status $invalidOwnerIncident 400 'Configured Owner passes authorization and reaches incident validation without creating a record'
     $ownerSettings=Invoke-RestMethod ($base+'platform/settings') -SkipCertificateCheck
@@ -487,6 +497,7 @@ $probe$;
     Invoke-Sql "UPDATE astatradon.accounts SET role='Member' WHERE id='$fixtureId'"
     $api=Start-TestApi
     $accountRoutes=@(
+        @{method='Get';route='account/black-ops/access'},
         @{method='Get';route='account/mfa/status'},
         @{method='Post';route='account/mfa/enroll';body='{"password":"authorization probe"}'},
         @{method='Post';route='account/mfa/confirm';body='{"code":"000000"}'},

@@ -35,3 +35,9 @@ The public GitHub API now confirms the requested repository description and all 
 Added a dedicated mobile slogan layout to the Russian and English source pages. The narrow headless preview showed the shorter lines fitting, and the focused BLACK OPS public regression passed for both languages. Full device CSS viewport, keyboard, and screen-reader review remains open.
 
 Captured safe Russian and English screenshots of the public page from the local source and added them to both READMEs under `docs/assets/black-ops-hero-ru.png` and `black-ops-hero-en.png`. The images contain no signed-in, personal, or restricted information. These are source-page captures; the production URL remains unpublished.
+
+## BLACK OPS — protected membership foundation · 2026-12-22
+
+Added separate PostgreSQL current-membership state and append-only grant/revocation history. This does not replace an account's single administrative role. Owner-only APIs require the configured Owner identity, enrolled Owner MFA, password plus TOTP/single-use recovery proof, and a mandatory reason. Granting access requires enrolled member MFA. Reads are protected; an actual membership change revokes the target's active sessions. Runtime authorization fails closed for disabled membership/MFA or blocked, unconfirmed, or deleted accounts.
+
+Verification: Server and ServerChecks Release builds completed with zero warnings/errors; ServerChecks passed. Route inventory passed for 86 Community and 83 Program routes; both modified PowerShell integration scripts parsed successfully; BLACK OPS public regression and `git diff --check` passed. Positive PostgreSQL grant/revoke scenarios were not run and the migration was not applied to a database. The native Desktop tab/access-management UI and protected workspace/module routes remain unimplemented. This foundation is not a completed BLACK OPS role and has not been deployed to production.

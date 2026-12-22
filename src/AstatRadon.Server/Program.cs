@@ -359,6 +359,23 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now(),
             PRIMARY KEY(account,code_hash));
         CREATE INDEX IF NOT EXISTS mfa_recovery_account ON astatradon.mfa_recovery_codes(account);
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_access (
+            account uuid PRIMARY KEY REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            enabled boolean NOT NULL DEFAULT true,
+            granted_by uuid NOT NULL REFERENCES astatradon.accounts(id),
+            granted_at timestamptz NOT NULL DEFAULT now(),
+            changed_at timestamptz NOT NULL DEFAULT now(),
+            reason text NOT NULL CHECK (length(reason) BETWEEN 8 AND 500));
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_access_audit (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            account uuid NOT NULL REFERENCES astatradon.accounts(id),
+            actor uuid NOT NULL REFERENCES astatradon.accounts(id),
+            enabled boolean NOT NULL,
+            reason text NOT NULL CHECK (length(reason) BETWEEN 8 AND 500),
+            revoked_sessions integer NOT NULL CHECK (revoked_sessions >= 0),
+            created_at timestamptz NOT NULL DEFAULT now());
+        CREATE INDEX IF NOT EXISTS black_ops_access_audit_account_created
+            ON astatradon.black_ops_access_audit(account,created_at DESC,id DESC);
         CREATE TABLE IF NOT EXISTS astatradon.role_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             actor uuid NOT NULL REFERENCES astatradon.accounts(id),
@@ -2352,6 +2369,165 @@ app.MapPost("/account/admin/roles", async (HttpContext ctx, AssignRoleRequest re
     await transaction.CommitAsync(ct);
     return Results.NoContent();
 });
+app.MapGet("/account/black-ops/access", async (HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var authorization = ctx.Request.Headers.Authorization.ToString();
+    if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
+        return Results.Unauthorized();
+    await using var command = db.CreateCommand("""
+        SELECT COALESCE(x.enabled,false) AND COALESCE(m.enabled_at IS NOT NULL,false),
+               COALESCE(m.enabled_at IS NOT NULL,false)
+        FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id
+        LEFT JOIN astatradon.black_ops_access x ON x.account=a.id
+        LEFT JOIN astatradon.account_mfa m ON m.account=a.id
+        WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state z WHERE z.account=a.id AND (z.blocked OR z.suspended_until>now()))
+        """);
+    Add(command, Digest(authorization[7..]));
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    if (!await reader.ReadAsync(ct)) return Results.Unauthorized();
+    var enabled = reader.GetBoolean(0);
+    var mfaEnabled = reader.GetBoolean(1);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(new { role = enabled ? "BlackOperationsSpecialist" : null, enabled, mfaEnabled });
+});
+
+app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOperationsAccessRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var reason = request.Reason?.Trim();
+    if (request.AccountId == Guid.Empty || string.IsNullOrWhiteSpace(reason) || reason.Length is < 8 or > 500)
+        return Results.BadRequest(new { error = "invalid_black_ops_access_request" });
+
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    var actor = await ReadLockedActor(connection, transaction, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (actor.Value.Role != "Owner" || ownerAccountId != actor.Value.Id)
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (request.AccountId == actor.Value.Id)
+        return Results.BadRequest(new { error = "owner_cannot_self_assign_black_ops" });
+
+    await using (var ownerMfa = new NpgsqlCommand(
+        "SELECT EXISTS(SELECT 1 FROM astatradon.account_mfa WHERE account=$1 AND enabled_at IS NOT NULL)", connection, transaction)) {
+        Add(ownerMfa, actor.Value.Id);
+        if (await ownerMfa.ExecuteScalarAsync(ct) is not true)
+            return Results.Conflict(new { error = "owner_mfa_required_for_black_ops_administration" });
+    }
+
+    var reauthentication = await AdminReauthentication.VerifyAsync(connection, transaction, actor.Value.Id,
+        request.ReauthPassword, request.ReauthTotpCode, hasher, cfg["Security:TotpEncryptionKey"], ct);
+    if (AdminReauthentication.FailureResult(reauthentication) is IResult reauthenticationFailure)
+        return reauthenticationFailure;
+
+    bool targetExists;
+    bool targetMfaEnabled;
+    bool targetIsOwner;
+    await using (var target = new NpgsqlCommand("""
+        SELECT a.deleted_at IS NULL AND a.confirmed,a.role='Owner',
+               EXISTS(SELECT 1 FROM astatradon.account_mfa m WHERE m.account=a.id AND m.enabled_at IS NOT NULL)
+        FROM astatradon.accounts a WHERE a.id=$1 FOR UPDATE
+        """, connection, transaction)) {
+        Add(target, request.AccountId);
+        await using var reader = await target.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return Results.NotFound();
+        targetExists = reader.GetBoolean(0);
+        targetIsOwner = reader.GetBoolean(1);
+        targetMfaEnabled = reader.GetBoolean(2);
+    }
+    if (!targetExists || targetIsOwner) return Results.NotFound();
+    if (request.Enabled && !targetMfaEnabled)
+        return Results.Conflict(new { error = "black_ops_member_mfa_required" });
+
+    bool? currentAccess;
+    await using (var current = new NpgsqlCommand(
+        "SELECT enabled FROM astatradon.black_ops_access WHERE account=$1 FOR UPDATE", connection, transaction)) {
+        Add(current, request.AccountId);
+        var value = await current.ExecuteScalarAsync(ct);
+        currentAccess = value is bool enabled ? enabled : null;
+    }
+    if (currentAccess == request.Enabled)
+        return Results.Conflict(new { error = "black_ops_access_unchanged" });
+
+    int revokedSessions;
+    await using (var revoke = new NpgsqlCommand("DELETE FROM astatradon.sessions WHERE account=$1", connection, transaction)) {
+        Add(revoke, request.AccountId);
+        revokedSessions = await revoke.ExecuteNonQueryAsync(ct);
+    }
+    await using (var current = new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,granted_at,changed_at,reason)
+        VALUES($1,$2,$3,now(),now(),$4)
+        ON CONFLICT(account) DO UPDATE SET enabled=EXCLUDED.enabled,
+            granted_by=CASE WHEN EXCLUDED.enabled THEN EXCLUDED.granted_by ELSE astatradon.black_ops_access.granted_by END,
+            granted_at=CASE WHEN EXCLUDED.enabled THEN now() ELSE astatradon.black_ops_access.granted_at END,
+            changed_at=now(),reason=EXCLUDED.reason
+        """, connection, transaction)) {
+        Add(current, request.AccountId, request.Enabled, actor.Value.Id, reason);
+        await current.ExecuteNonQueryAsync(ct);
+    }
+    await using (var audit = new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_access_audit(account,actor,enabled,reason,revoked_sessions)
+        VALUES($1,$2,$3,$4,$5)
+        """, connection, transaction)) {
+        Add(audit, request.AccountId, actor.Value.Id, request.Enabled, reason, revokedSessions);
+        await audit.ExecuteNonQueryAsync(ct);
+    }
+    await using (var adminAudit = new NpgsqlCommand("""
+        INSERT INTO astatradon.admin_audit(actor,target,action,reason)
+        VALUES($1,$2,$3,$4)
+        """, connection, transaction)) {
+        Add(adminAudit, actor.Value.Id, request.AccountId,
+            request.Enabled ? "black_ops_access_granted" : "black_ops_access_revoked", reason);
+        await adminAudit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    return Results.Ok(new { enabled = request.Enabled, revokedSessions });
+});
+
+app.MapGet("/account/admin/black-ops/access", async (HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (actor.Value.Role != "Owner" || ownerAccountId != actor.Value.Id)
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var command = db.CreateCommand("""
+        SELECT access.account,a.name,access.enabled,
+               EXISTS(SELECT 1 FROM astatradon.account_mfa m WHERE m.account=a.id AND m.enabled_at IS NOT NULL),
+               access.granted_at,access.changed_at,access.reason
+        FROM astatradon.black_ops_access access JOIN astatradon.accounts a ON a.id=access.account
+        WHERE a.deleted_at IS NULL ORDER BY access.changed_at DESC,access.account LIMIT 500
+        """);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var entries = new List<object>();
+    while (await reader.ReadAsync(ct)) entries.Add(new {
+        accountId = reader.GetGuid(0), userName = reader.GetString(1), enabled = reader.GetBoolean(2),
+        mfaEnabled = reader.GetBoolean(3), grantedAt = reader.GetDateTime(4), changedAt = reader.GetDateTime(5),
+        reason = reader.GetString(6)
+    });
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(entries);
+});
+
+app.MapGet("/account/admin/black-ops/access-history/{accountId:guid}", async (Guid accountId, HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var actor = await ReadAdminActor(db, ctx, ct);
+    if (actor is null) return Results.Unauthorized();
+    if (actor.Value.Role != "Owner" || ownerAccountId != actor.Value.Id)
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using var command = db.CreateCommand("""
+        SELECT h.enabled,h.reason,h.revoked_sessions,h.created_at,a.name
+        FROM astatradon.black_ops_access_audit h JOIN astatradon.accounts a ON a.id=h.actor
+        WHERE h.account=$1 ORDER BY h.created_at DESC,h.id DESC LIMIT 100
+        """);
+    Add(command, accountId);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var entries = new List<object>();
+    while (await reader.ReadAsync(ct)) entries.Add(new {
+        enabled = reader.GetBoolean(0), reason = reader.GetString(1), revokedSessions = reader.GetInt32(2),
+        createdAt = reader.GetDateTime(3), actor = reader.GetString(4)
+    });
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(entries);
+});
 app.MapPost("/auth/moderation-appeals",async(HttpContext ctx,ModerationAppealAccessRequest request,CancellationToken ct)=>
 {
     if(db is null)return Results.StatusCode(503);
@@ -3385,6 +3561,7 @@ record Confirmation(string Token,string? Code);
 record MfaEnrollRequest(string? Password);
 record RoleDefinitionRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[]? Permissions,bool Assignable,string? ReauthPassword=null,string? ReauthTotpCode=null);
 record AdminReauthenticationRequest(string? ReauthPassword,string? ReauthTotpCode);
+record BlackOperationsAccessRequest(Guid AccountId,bool Enabled,string? Reason,string? ReauthPassword,string? ReauthTotpCode);
 record ProfessionalStatusRequest(string? Status, string? Reason);
 record ProfessionalStatusDefinitionRequest(string? Key, string? Title, string? Description, string? Color, string? Icon, int DisplayPriority);
 record ModerationAppealAccessRequest(string? Mode,string? Email,string? Password,string? Message,string? TotpCode);

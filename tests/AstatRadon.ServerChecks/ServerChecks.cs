@@ -62,6 +62,29 @@ internal static class ServerChecks
             throw new InvalidOperationException("The PostgreSQL migration block must not drop tables/columns/schemas/databases or truncate user data.");
         if (!migrationSource.Contains("UPDATE astatradon.profiles SET visibility=visibility || '{\"displayName\":true}'::jsonb WHERE NOT (visibility ? 'displayName')", StringComparison.Ordinal))
             throw new InvalidOperationException("The display-name preference migration must preserve existing values and only backfill missing settings.");
+        foreach (var required in new[] {
+            "CREATE TABLE IF NOT EXISTS astatradon.black_ops_access",
+            "CREATE TABLE IF NOT EXISTS astatradon.black_ops_access_audit",
+            "app.MapGet(\"/account/black-ops/access\"",
+            "app.MapPost(\"/account/admin/black-ops/access\"",
+            "app.MapGet(\"/account/admin/black-ops/access-history/{accountId:guid}\"",
+            "owner_cannot_self_assign_black_ops",
+            "owner_mfa_required_for_black_ops_administration",
+            "black_ops_member_mfa_required",
+            "DELETE FROM astatradon.sessions WHERE account=$1",
+            "INSERT INTO astatradon.black_ops_access_audit",
+            "AdminReauthentication.VerifyAsync(connection, transaction, actor.Value.Id",
+        })
+            if (!programSource.Contains(required, StringComparison.Ordinal))
+                throw new InvalidOperationException($"BLACK OPS access control is missing required server guard: {required}");
+        Console.WriteLine("PASS BLACK OPS membership is distinct from account administration roles, Owner/MFA protected, audited, and revokes sessions on changes");
+        var blackOpsAuthorizationSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsAuthorization.cs"));
+        if (!blackOpsAuthorizationSource.Contains("public static async Task<bool> HasAccessAsync", StringComparison.Ordinal) ||
+            !blackOpsAuthorizationSource.Contains("JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL", StringComparison.Ordinal) ||
+            !blackOpsAuthorizationSource.Contains("WHERE access.account=$1 AND access.enabled", StringComparison.Ordinal) ||
+            !blackOpsAuthorizationSource.Contains("state.blocked OR state.suspended_until>now()", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS runtime authorization must require active membership, enabled MFA, and an eligible account state.");
+        Console.WriteLine("PASS BLACK OPS runtime access fails closed unless membership, MFA, and account state are currently valid");
         Console.WriteLine("PASS PostgreSQL migrations reject destructive table/column/schema drops and truncation");
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
         using (var publicIntelHandler = PublicIntelHttpHandler.CreateHandler())
@@ -457,6 +480,8 @@ internal static class ServerChecks
                                         handler.Contains("RolePermissions.HasAsync(", StringComparison.Ordinal) ||
                                         handler.Contains("authority.ActorPermissions.Contains(nameof(PlatformPermission.", StringComparison.Ordinal) ||
                                         handler.Contains("IsOwner(", StringComparison.Ordinal) ||
+                                        (handler.Contains("actor.Value.Role != \"Owner\"", StringComparison.Ordinal) &&
+                                         handler.Contains("ownerAccountId != actor.Value.Id", StringComparison.Ordinal)) ||
                                         (handler.Contains("actor.Value.Role!=\"Owner\"", StringComparison.Ordinal) &&
                                          handler.Contains("ownerAccountId != actor.Value.Id", StringComparison.Ordinal)) || delegatesAuthorization;
                 if (!hasAuthenticatedActor || !hasPermissionGate)
