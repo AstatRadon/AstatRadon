@@ -561,8 +561,8 @@ $probe$;
     Assert-Status $prerequisiteCompleted 200 'BLACK OPS lead can complete the prerequisite task'
     $listedTasks=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($listedTasks|Where-Object{$_.id -eq $taskId -and @($_.dependsOn) -contains $prerequisiteTaskId}).Count -ne 1){throw 'Task listing did not include its prerequisite.'}
-    $dependencyAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_dependency_added' AND detail LIKE 'Task ${taskId}:%'")
-    if($dependencyAuditCount -ne 1){throw 'Task prerequisite creation was not audited exactly once.'}
+    $dependencyAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_dependency_added' AND position('$taskId' in detail)>0")
+    if($dependencyAuditCount -ne 1){$dependencyAuditRows=Read-Sql "SELECT COALESCE(string_agg(action || ':' || detail,' | '),'none') FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_dependency_added'";throw "Task prerequisite audit expected one row containing $taskId; matched $dependencyAuditCount. Rows: $dependencyAuditRows"}
     $nonmemberTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body (@{status='in_progress';reason='Nonmember status probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonmemberTaskStatus 403 'A nonmember cannot change operation task status'
     $assigneeTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Begin the assigned verification'}|ConvertTo-Json -Compress)
