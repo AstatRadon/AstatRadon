@@ -59,7 +59,9 @@ assert.match(sitemap, /black-ops\/announcement\//);
 assert.match(sitemap, /black-ops\/en\/announcement\//);
 assert.match(ruPage, /другой участник[^<]+может одобрить или отклонить/i, 'Russian page must describe the separate reviewer');
 assert.match(enPage, /another member may approve or reject/i, 'English page must describe the separate reviewer');
-assert.match(ruPage, /активация требует одобрения отдельного участника/i, 'Russian module catalog must state the activation gate');
+assert.match(ruPage, /для активации требуется последнее одобрение отдельного участника/i, 'Russian module catalog must state that activation requires the latest independent approval');
+assert.match(ruPage, /новый отказ отменяет более раннее одобрение/i, 'Russian module catalog must disclose that a newer rejection supersedes an older approval');
+assert.match(ruPage, /одновременно может ожидать только одно решение/i, 'Russian module catalog must disclose the single-pending-review rule');
 assert.match(enPage, /separate member approval is required for activation/i, 'English module catalog must state the activation gate');
 
 console.log('PASS BLACK OPS public pages: 25 modules per language, announcement article pages, metadata, homepage entry, and sitemap/robots');
