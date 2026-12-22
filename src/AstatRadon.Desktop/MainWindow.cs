@@ -4317,6 +4317,37 @@ try {
                         var taskPriority = task.TryGetProperty("priority", out var taskPriorityValue) && taskPriorityValue.TryGetInt32(out var taskPriorityNumber) ? taskPriorityNumber : 2;
                         var assignee = task.TryGetProperty("assignee", out var assigneeValue) ? assigneeValue.GetString() ?? "" : "";
                         taskRows.Children.Add(new TextBlock { Text = $"{taskTitle} · {taskState} · приоритет {taskPriority}{(string.IsNullOrWhiteSpace(assignee) ? "" : " · " + assignee)}\n{taskDescription}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        var canUpdateTask = task.TryGetProperty("canUpdateStatus", out var canUpdateTaskValue) && canUpdateTaskValue.ValueKind == JsonValueKind.True;
+                        if (canUpdateTask && operation.Status != "closed" && task.TryGetProperty("id", out var taskIdValue) && taskIdValue.TryGetGuid(out var taskId))
+                        {
+                            var taskNextStatus = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Статус задачи", MinWidth = 160 };
+                            var taskTransitions = taskState switch
+                            {
+                                "open" => new[] { ("in_progress", "В работе"), ("cancelled", "Отменена") },
+                                "in_progress" => new[] { ("open", "Вернуть в очередь"), ("done", "Готово"), ("cancelled", "Отменена") },
+                                _ => Array.Empty<(string, string)>()
+                            };
+                            foreach (var transition in taskTransitions) taskNextStatus.Items.Add(new ComboBoxItem { Content = transition.Item2, Tag = transition.Item1 });
+                            if (taskTransitions.Length > 0)
+                            {
+                                taskNextStatus.SelectedIndex = 0;
+                                var taskStatusReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Причина, минимум 8 символов", MaxLength = 500 };
+                                taskRows.Children.Add(taskNextStatus);
+                                taskRows.Children.Add(taskStatusReason);
+                                taskRows.Children.Add(Button("Обновить статус задачи", async () =>
+                                {
+                                    if (taskNextStatus.SelectedItem is not ComboBoxItem selectedTaskStatus || selectedTaskStatus.Tag is not string taskStatusKey || taskStatusReason.Text.Trim().Length < 8)
+                                    { status.Text = "Выберите статус и укажите причину не короче 8 символов."; return; }
+                                    try
+                                    {
+                                        await account.SetBlackOperationsTaskStatusAsync(operation.Id, taskId, taskStatusKey, taskStatusReason.Text.Trim());
+                                        status.Text = "Статус задачи обновлён и сохранён в истории операции.";
+                                        await LoadOperations();
+                                    }
+                                    catch (Exception ex) { status.Text = "Не удалось изменить статус задачи: " + Explain(ex); }
+                                }));
+                            }
+                        }
                     }
                 }
                 catch (Exception ex) { taskRows.Children.Add(new TextBlock { Text = "Задачи недоступны: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }

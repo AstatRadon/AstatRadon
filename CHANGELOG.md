@@ -2,7 +2,7 @@
 
 ## ASTAT BLACK OPS — Operation Center tasks · 2026-12-22
 
-Added protected, operation-scoped task listing and lead-only task creation. A lead may assign a task only to an existing operation member; members see tasks only within operations they belong to. Creation is recorded in operation audit history. Desktop shows task lists and provides lead task creation. Task status changes and approvals remain planned. The Russian and English module catalogues and root README now reflect this partial status. The new PostgreSQL integration scenarios are queued for CI; no production deployment occurred.
+Added protected, operation-scoped task listing and lead-only task creation. A lead may assign a task only to an existing operation member; members see tasks only within operations they belong to. The lead or assignee can move a task through allowed states while the operation remains open. Creation and status changes are recorded in operation audit history. Desktop shows task lists and provides task creation and lead/assignee status controls. Approval workflows remain planned. The Russian and English module catalogues and root README now reflect this partial status. The new PostgreSQL integration scenarios are queued for CI; no production deployment occurred.
 
 ## ASTAT BLACK OPS — Owner access management in Desktop · 2026-12-22
 
