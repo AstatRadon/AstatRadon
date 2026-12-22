@@ -4469,6 +4469,18 @@ try {
                             report.AppendLine("  - Сводка: " + Text(item, "summary"));
                             var hash = Text(item, "sha256", "");
                             if (!string.IsNullOrWhiteSpace(hash)) report.AppendLine("  - SHA-256: " + hash);
+                            if (item.TryGetProperty("id", out var materialIdElement) && materialIdElement.TryGetGuid(out var reportMaterialId))
+                            {
+                                try
+                                {
+                                    var custody = await account.GetBlackOperationsMaterialCustodyAsync(operation.Id, reportMaterialId);
+                                    var verified = custody.TryGetProperty("verified", out var verifiedValue) && verifiedValue.ValueKind == JsonValueKind.True;
+                                    var custodyEvents = custody.TryGetProperty("events", out var custodyArray) && custodyArray.ValueKind == JsonValueKind.Array ? custodyArray.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
+                                    var finalHash = custodyEvents.Length > 0 ? Text(custodyEvents[^1], "eventHash", "—") : "—";
+                                    report.AppendLine($"  - Цепочка хранения SHA-256: {(verified ? "проверена" : "проверка не пройдена")} · событий: {custodyEvents.Length} · последний хеш: {finalHash}");
+                                }
+                                catch (Exception) { report.AppendLine("  - Цепочка хранения SHA-256: недоступна; серверную проверку не удалось получить."); }
+                            }
                             var reviewReason = Text(item, "reviewReason", "");
                             if (!string.IsNullOrWhiteSpace(reviewReason)) report.AppendLine($"  - Проверил: {Text(item, "reviewer")} · время: {Timestamp(item, "reviewedAt")} · причина: {reviewReason}");
                         }

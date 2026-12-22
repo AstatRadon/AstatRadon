@@ -1460,6 +1460,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("не является сертифицированным хранением доказательств", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetBlackOperationsMaterialCustodyAsync(operation.Id, reportMaterialId)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Цепочка хранения SHA-256:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("срок UTC:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Состав команды на момент экспорта", StringComparison.Ordinal) &&
       mainWindowSource.Contains("var reportMembers = await account.GetBlackOperationsMembersAsync(operation.Id)", StringComparison.Ordinal) &&
