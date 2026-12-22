@@ -9,3 +9,7 @@ Introduced a public, bilingual description of ASTAT BLACK OPS as an experimental
 The native Desktop admin user directory now uses server-backed filters, sorting, page size, totals, and previous/next navigation. Verification is recorded in [IMPLEMENTATION_STATUS.en.md](IMPLEMENTATION_STATUS.en.md).
 
 See the [Russian changelog](CHANGELOG.md). This public log excludes internal release-package details.
+
+## ASTAT BLACK OPS — standalone announcement · 2026-12-22
+
+Added separate Russian and English experiment announcement pages with NewsArticle structured data, translated navigation, internal and GitHub links, and sitemap entries. Closed features remain clearly labelled as planned.

@@ -10,6 +10,8 @@ const home = read('sites/astatradon/src/index.html');
 const moduleCatalog = read('BLACK_OPS.md');
 const sitemap = read('sites/astatradon/src/sitemap.xml');
 const robots = read('sites/astatradon/src/robots.txt');
+const ruAnnouncement = read('sites/astatradon/src/black-ops/announcement/index.html');
+const enAnnouncement = read('sites/astatradon/src/black-ops/en/announcement/index.html');
 
 for (const [language, html] of [['Russian', ruPage], ['English', enPage]]) {
   assert.match(html, new RegExp(`<html lang="${language === 'Russian' ? 'ru' : 'en'}">`));
@@ -38,5 +40,15 @@ assert.match(home, /black-ops\/home-promo\.css/);
 assert.match(sitemap, /https:\/\/astatradon\.online\/black-ops\//);
 assert.match(sitemap, /https:\/\/astatradon\.online\/black-ops\/en\//);
 assert.match(robots, /Sitemap: https:\/\/astatradon\.online\/sitemap\.xml/);
+assert.match(ruAnnouncement, /<html lang="ru">[\s\S]*<title>[^<]+<\/title>/);
+assert.match(enAnnouncement, /<html lang="en">[\s\S]*<title>[^<]+<\/title>/);
+assert.match(ruAnnouncement, /"@type":"NewsArticle"/);
+assert.match(enAnnouncement, /"@type":"NewsArticle"/);
+assert.match(ruAnnouncement, /2026-12-22/);
+assert.match(enAnnouncement, /2026-12-22/);
+assert.match(ruPage, /href="\/black-ops\/announcement\/"/);
+assert.match(enPage, /href="\/black-ops\/en\/announcement\/"/);
+assert.match(sitemap, /black-ops\/announcement\//);
+assert.match(sitemap, /black-ops\/en\/announcement\//);
 
-console.log('PASS BLACK OPS public pages: 25 modules per language, accurate status labels, metadata, homepage entry, and sitemap/robots');
+console.log('PASS BLACK OPS public pages: 25 modules per language, announcement article pages, metadata, homepage entry, and sitemap/robots');

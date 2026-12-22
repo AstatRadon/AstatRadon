@@ -64,3 +64,7 @@ Desktop now includes channel publication controls for administrators. The page u
 ## Desktop settings sections
 
 Desktop settings now have dedicated navigation for account security, local storage, API integrations, and release updates. Owner-only platform administration displays the live public platform configuration, while official contacts have a separate protected editor. Existing backend permissions and reauthentication remain in force.
+
+## ASTAT BLACK OPS — отдельное объявление · 2026-12-22
+
+Добавлены отдельные RU/EN страницы объявления эксперимента с NewsArticle structured data, переводом, ссылками и индексированием в sitemap. Закрытые функции остаются обозначены как план.
