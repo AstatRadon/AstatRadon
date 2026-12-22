@@ -372,25 +372,25 @@ $probe$;
         Assert-Status $response 403 "Unassigned account cannot use Operation Center: $($route.method)"
     }
     Write-Output 'PASS Operation Center denies valid sessions without BLACK OPS membership'
-    Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$fixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason) VALUES('$fixtureId',true,'$fixtureId','Isolated integration fixture') ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason"
+    Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$otherFixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason) VALUES('$otherFixtureId',true,'$otherFixtureId','Isolated integration fixture') ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason"
     $operationBody=@{title='Integration operation';objective='Verify the authorized operation workflow';authorizedScope='Loopback test container only; no external targets';authorizationBasis='Disposable automated integration fixture';priority=2}|ConvertTo-Json -Compress
-    $createdOperation=Invoke-WebRequest ($base+'black-ops/operations') -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $operationBody
+    $createdOperation=Invoke-WebRequest ($base+'black-ops/operations') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $operationBody
     Assert-Status $createdOperation 201 'BLACK OPS lead can create a scoped draft operation'
     $operationId=([string]($createdOperation.Content|ConvertFrom-Json).id)
-    $operationList=@(Invoke-RestMethod ($base+'black-ops/operations') -SkipCertificateCheck -Headers $headers)
+    $operationList=@(Invoke-RestMethod ($base+'black-ops/operations') -SkipCertificateCheck -Headers $otherHeaders)
     if(@($operationList|Where-Object{$_.id -eq $operationId}).Count -ne 1){throw 'Authorized BLACK OPS lead did not receive the operation they created.'}
-    $historyBefore=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $headers)
+    $historyBefore=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($historyBefore|Where-Object{$_.action -eq 'operation_created'}).Count -ne 1){throw 'Operation creation was not recorded in its history.'}
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
-    $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $statusBody
+    $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $statusBody
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
-    $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $closedStatusBody
+    $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $closedStatusBody
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
     $invalidStatusBody=@{status='active';reason='Invalid transition from closed'}|ConvertTo-Json -Compress
-    $invalidStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body $invalidStatusBody
+    $invalidStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $invalidStatusBody
     Assert-Status $invalidStatus 409 'BLACK OPS rejects an invalid operation status transition'
-    $historyAfter=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $headers)
+    $historyAfter=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($historyAfter|Where-Object{$_.action -eq 'status_changed'}).Count -lt 1){throw 'Operation status changes were not recorded in its history.'}
     Write-Output 'PASS BLACK OPS member-scoped operation creation, status transition, invalid-transition rejection, and audit history'
     $foreignOrigin='https://cross-origin-probe.invalid'
