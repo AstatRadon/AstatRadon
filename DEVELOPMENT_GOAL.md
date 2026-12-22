@@ -1830,4 +1830,4 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Verify Release, ServerChecks, Desktop Smoke, all 77 Website/Control Center regressions, and inspect portable x64 archive.
 - [x] Add PostgreSQL integration probes for lead-only reassignment, operation-member validation, audited unassign/reassign, and closed-operation denial; script parses.
 - [x] Update the one-to-one API route inventory to 86 Community / 110 Program routes and add an unauthenticated reassignment probe.
-- [ ] Push the inventory correction and verify GitHub Quality CI; #1260 correctly flagged the stale expected route count.
+- [x] Push the inventory correction and verify GitHub Quality CI; #1260 flagged the stale count, and #1261 passed Windows and PostgreSQL integration.
