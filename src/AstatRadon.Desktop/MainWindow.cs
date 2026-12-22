@@ -4382,10 +4382,11 @@ try {
             {
                 var name = entry.TryGetProperty("userName", out var n) ? n.GetString() ?? "Аккаунт" : "Аккаунт";
                 var enabled = entry.TryGetProperty("enabled", out var e) && e.GetBoolean();
+                var roleTitle = entry.TryGetProperty("role", out var role) && role.ValueKind == JsonValueKind.Object && role.TryGetProperty("title", out var title) ? title.GetString() : null;
                 var mfa = entry.TryGetProperty("mfaEnabled", out var m) && m.GetBoolean();
                 var reason = entry.TryGetProperty("reason", out var r) ? r.GetString() ?? "" : "";
                 var changed = entry.TryGetProperty("changedAt", out var c) && c.TryGetDateTime(out var timestamp) ? timestamp.ToLocalTime().ToString("g") : "";
-                accessRows.Children.Add(new TextBlock { Text = $"{name} · {(enabled ? "доступ активен" : "отозван")} · MFA {(mfa ? "включена" : "не включена")} · изменено {changed}\nПричина: {reason}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) });
+                accessRows.Children.Add(new TextBlock { Text = $"{name} · {(enabled ? roleTitle ?? "роль BLACK OPS" : "доступ отозван")} · MFA {(mfa ? "включена" : "не включена")} · изменено {changed}\nПричина: {reason}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) });
             }
             if (entries.Count == 0) accessRows.Children.Add(new TextBlock { Text = "Записей о членстве BLACK OPS пока нет.", Foreground = Brush(UiTokens.MutedText) });
         }

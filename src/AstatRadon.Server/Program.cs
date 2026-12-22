@@ -359,13 +359,38 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now(),
             PRIMARY KEY(account,code_hash));
         CREATE INDEX IF NOT EXISTS mfa_recovery_account ON astatradon.mfa_recovery_codes(account);
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_roles (
+            role_key text PRIMARY KEY CHECK(role_key='BlackOperationsSpecialist'),
+            title text NOT NULL CHECK(length(title) BETWEEN 1 AND 80),
+            title_en text NOT NULL CHECK(length(title_en) BETWEEN 1 AND 80),
+            abbreviation text NOT NULL CHECK(length(abbreviation) BETWEEN 2 AND 8),
+            color text NOT NULL CHECK(color ~ '^#[0-9A-Fa-f]{6}$'),
+            icon text NOT NULL CHECK(length(icon) BETWEEN 1 AND 40),
+            permissions text[] NOT NULL DEFAULT '{}',
+            is_system boolean NOT NULL DEFAULT true CHECK(is_system),
+            assignable boolean NOT NULL DEFAULT false CHECK(NOT assignable),
+            updated_at timestamptz NOT NULL DEFAULT now());
+        INSERT INTO astatradon.black_ops_roles(role_key,title,title_en,abbreviation,color,icon,permissions,is_system,assignable)
+        VALUES('BlackOperationsSpecialist','Специалист BLACK OPS','Black Operations Specialist','BOS','#C1121F','black-ops-insignia',ARRAY['AccessBlackOperations'],true,false)
+        ON CONFLICT(role_key) DO UPDATE SET title=EXCLUDED.title,title_en=EXCLUDED.title_en,
+            abbreviation=EXCLUDED.abbreviation,color=EXCLUDED.color,icon=EXCLUDED.icon,
+            permissions=EXCLUDED.permissions,is_system=true,assignable=false,updated_at=now();
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_access (
             account uuid PRIMARY KEY REFERENCES astatradon.accounts(id) ON DELETE CASCADE,
+            role_key text NOT NULL DEFAULT 'BlackOperationsSpecialist' REFERENCES astatradon.black_ops_roles(role_key),
             enabled boolean NOT NULL DEFAULT true,
             granted_by uuid NOT NULL REFERENCES astatradon.accounts(id),
             granted_at timestamptz NOT NULL DEFAULT now(),
             changed_at timestamptz NOT NULL DEFAULT now(),
             reason text NOT NULL CHECK (length(reason) BETWEEN 8 AND 500));
+        ALTER TABLE astatradon.black_ops_access ADD COLUMN IF NOT EXISTS role_key text NOT NULL DEFAULT 'BlackOperationsSpecialist';
+        DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='black_ops_access_role_fk' AND conrelid='astatradon.black_ops_access'::regclass) THEN
+                ALTER TABLE astatradon.black_ops_access ADD CONSTRAINT black_ops_access_role_fk
+                    FOREIGN KEY(role_key) REFERENCES astatradon.black_ops_roles(role_key) NOT VALID;
+            END IF;
+        END $$;
+        ALTER TABLE astatradon.black_ops_access VALIDATE CONSTRAINT black_ops_access_role_fk;
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_access_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             account uuid NOT NULL REFERENCES astatradon.accounts(id),
@@ -374,6 +399,14 @@ if (args.Contains("--migrate"))
             reason text NOT NULL CHECK (length(reason) BETWEEN 8 AND 500),
             revoked_sessions integer NOT NULL CHECK (revoked_sessions >= 0),
             created_at timestamptz NOT NULL DEFAULT now());
+        ALTER TABLE astatradon.black_ops_access_audit ADD COLUMN IF NOT EXISTS role_key text NOT NULL DEFAULT 'BlackOperationsSpecialist';
+        DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='black_ops_access_audit_role_fk' AND conrelid='astatradon.black_ops_access_audit'::regclass) THEN
+                ALTER TABLE astatradon.black_ops_access_audit ADD CONSTRAINT black_ops_access_audit_role_fk
+                    FOREIGN KEY(role_key) REFERENCES astatradon.black_ops_roles(role_key) NOT VALID;
+            END IF;
+        END $$;
+        ALTER TABLE astatradon.black_ops_access_audit VALIDATE CONSTRAINT black_ops_access_audit_role_fk;
         CREATE INDEX IF NOT EXISTS black_ops_access_audit_account_created
             ON astatradon.black_ops_access_audit(account,created_at DESC,id DESC);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operations (
@@ -2404,10 +2437,13 @@ app.MapGet("/account/black-ops/access", async (HttpContext ctx, CancellationToke
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
         return Results.Unauthorized();
     await using var command = db.CreateCommand("""
-        SELECT COALESCE(x.enabled,false) AND COALESCE(m.enabled_at IS NOT NULL,false),
-               COALESCE(m.enabled_at IS NOT NULL,false)
+        SELECT COALESCE(x.enabled AND x.role_key='BlackOperationsSpecialist' AND r.is_system AND NOT r.assignable
+                   AND r.permissions @> ARRAY['AccessBlackOperations'],false)
+                   AND COALESCE(m.enabled_at IS NOT NULL,false),
+               COALESCE(m.enabled_at IS NOT NULL,false),x.role_key,r.title,r.title_en,r.abbreviation,r.color,r.icon,r.permissions
         FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id
         LEFT JOIN astatradon.black_ops_access x ON x.account=a.id
+        LEFT JOIN astatradon.black_ops_roles r ON r.role_key=x.role_key
         LEFT JOIN astatradon.account_mfa m ON m.account=a.id
         WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM astatradon.moderation_state z WHERE z.account=a.id AND (z.blocked OR z.suspended_until>now()))
@@ -2417,8 +2453,13 @@ app.MapGet("/account/black-ops/access", async (HttpContext ctx, CancellationToke
     if (!await reader.ReadAsync(ct)) return Results.Unauthorized();
     var enabled = reader.GetBoolean(0);
     var mfaEnabled = reader.GetBoolean(1);
+    var roleKey = enabled && !reader.IsDBNull(2) ? reader.GetString(2) : null;
+    var roleMetadata = roleKey is null ? null : new {
+        title = reader.GetString(3), titleEn = reader.GetString(4), abbreviation = reader.GetString(5),
+        color = reader.GetString(6), icon = reader.GetString(7), permissions = reader.GetFieldValue<string[]>(8)
+    };
     ctx.Response.Headers.CacheControl = "no-store";
-    return Results.Ok(new { role = enabled ? "BlackOperationsSpecialist" : null, enabled, mfaEnabled });
+    return Results.Ok(new { role = roleKey, roleMetadata, enabled, mfaEnabled });
 });
 
 app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOperationsAccessRequest request, CancellationToken ct) => {
@@ -2483,8 +2524,8 @@ app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOper
         revokedSessions = await revoke.ExecuteNonQueryAsync(ct);
     }
     await using (var current = new NpgsqlCommand("""
-        INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,granted_at,changed_at,reason)
-        VALUES($1,$2,$3,now(),now(),$4)
+        INSERT INTO astatradon.black_ops_access(account,role_key,enabled,granted_by,granted_at,changed_at,reason)
+        VALUES($1,'BlackOperationsSpecialist',$2,$3,now(),now(),$4)
         ON CONFLICT(account) DO UPDATE SET enabled=EXCLUDED.enabled,
             granted_by=CASE WHEN EXCLUDED.enabled THEN EXCLUDED.granted_by ELSE astatradon.black_ops_access.granted_by END,
             granted_at=CASE WHEN EXCLUDED.enabled THEN now() ELSE astatradon.black_ops_access.granted_at END,
@@ -2494,8 +2535,8 @@ app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOper
         await current.ExecuteNonQueryAsync(ct);
     }
     await using (var audit = new NpgsqlCommand("""
-        INSERT INTO astatradon.black_ops_access_audit(account,actor,enabled,reason,revoked_sessions)
-        VALUES($1,$2,$3,$4,$5)
+        INSERT INTO astatradon.black_ops_access_audit(account,actor,role_key,enabled,reason,revoked_sessions)
+        VALUES($1,$2,'BlackOperationsSpecialist',$3,$4,$5)
         """, connection, transaction)) {
         Add(audit, request.AccountId, actor.Value.Id, request.Enabled, reason, revokedSessions);
         await audit.ExecuteNonQueryAsync(ct);
@@ -2509,7 +2550,7 @@ app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOper
         await adminAudit.ExecuteNonQueryAsync(ct);
     }
     await transaction.CommitAsync(ct);
-    return Results.Ok(new { enabled = request.Enabled, revokedSessions });
+    return Results.Ok(new { role = request.Enabled ? "BlackOperationsSpecialist" : null, enabled = request.Enabled, revokedSessions });
 });
 
 app.MapGet("/account/admin/black-ops/access", async (HttpContext ctx, CancellationToken ct) => {
@@ -2519,18 +2560,22 @@ app.MapGet("/account/admin/black-ops/access", async (HttpContext ctx, Cancellati
     if (actor.Value.Role != "Owner" || ownerAccountId != actor.Value.Id)
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
-        SELECT access.account,a.name,access.enabled,
+        SELECT access.account,a.name,access.role_key,role.title,role.title_en,role.abbreviation,role.color,role.icon,role.permissions,access.enabled,
                EXISTS(SELECT 1 FROM astatradon.account_mfa m WHERE m.account=a.id AND m.enabled_at IS NOT NULL),
                access.granted_at,access.changed_at,access.reason
         FROM astatradon.black_ops_access access JOIN astatradon.accounts a ON a.id=access.account
+        JOIN astatradon.black_ops_roles role ON role.role_key=access.role_key
         WHERE a.deleted_at IS NULL ORDER BY access.changed_at DESC,access.account LIMIT 500
         """);
     await using var reader = await command.ExecuteReaderAsync(ct);
     var entries = new List<object>();
     while (await reader.ReadAsync(ct)) entries.Add(new {
-        accountId = reader.GetGuid(0), userName = reader.GetString(1), enabled = reader.GetBoolean(2),
-        mfaEnabled = reader.GetBoolean(3), grantedAt = reader.GetDateTime(4), changedAt = reader.GetDateTime(5),
-        reason = reader.GetString(6)
+        accountId = reader.GetGuid(0), userName = reader.GetString(1), role = new {
+            key = reader.GetString(2), title = reader.GetString(3), titleEn = reader.GetString(4),
+            abbreviation = reader.GetString(5), color = reader.GetString(6), icon = reader.GetString(7),
+            permissions = reader.GetFieldValue<string[]>(8)
+        }, enabled = reader.GetBoolean(9), mfaEnabled = reader.GetBoolean(10),
+        grantedAt = reader.GetDateTime(11), changedAt = reader.GetDateTime(12), reason = reader.GetString(13)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(entries);
@@ -2543,7 +2588,7 @@ app.MapGet("/account/admin/black-ops/access-history/{accountId:guid}", async (Gu
     if (actor.Value.Role != "Owner" || ownerAccountId != actor.Value.Id)
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
-        SELECT h.enabled,h.reason,h.revoked_sessions,h.created_at,a.name
+        SELECT h.role_key,h.enabled,h.reason,h.revoked_sessions,h.created_at,a.name
         FROM astatradon.black_ops_access_audit h JOIN astatradon.accounts a ON a.id=h.actor
         WHERE h.account=$1 ORDER BY h.created_at DESC,h.id DESC LIMIT 100
         """);
@@ -2551,8 +2596,8 @@ app.MapGet("/account/admin/black-ops/access-history/{accountId:guid}", async (Gu
     await using var reader = await command.ExecuteReaderAsync(ct);
     var entries = new List<object>();
     while (await reader.ReadAsync(ct)) entries.Add(new {
-        enabled = reader.GetBoolean(0), reason = reader.GetString(1), revokedSessions = reader.GetInt32(2),
-        createdAt = reader.GetDateTime(3), actor = reader.GetString(4)
+        role = reader.GetString(0), enabled = reader.GetBoolean(1), reason = reader.GetString(2),
+        revokedSessions = reader.GetInt32(3), createdAt = reader.GetDateTime(4), actor = reader.GetString(5)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(entries);

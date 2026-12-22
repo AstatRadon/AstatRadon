@@ -17,7 +17,7 @@ The platform is intended for lawful investigations, authorized security research
 
 ## What exists today
 
-Owner-only management of separate BLACK OPS membership and its grant/revoke audit are implemented in the server foundation and Desktop. Assigned Operation Center members can create drafts and see only operations they belong to. A lead member can make permitted status transitions, and assigned members can view the server-recorded action history. Entered scope and authorization basis are not verified and do not authorize technical actions. Team assignment, tasks, and approvals are not implemented yet. The complete `BlackOperationsSpecialist` functional role, rooms, and new tools remain in development. This is not a claim that the division is ready.
+The protected `BlackOperationsSpecialist` functional role now exists in a BLACK OPS-specific catalog, separate from platform administration roles. Its current server permission grants access only to BLACK OPS; use requires an assignment, active MFA, and an eligible account state. Only the Owner can grant or revoke it through a protected server flow with reauthentication and audit. Assigned Operation Center members can create drafts and see only operations they belong to. A lead can make permitted status transitions, and members can view operation history. Entered scope and authorization basis are not verified and do not authorize technical actions. Tool/material permissions, team assignment, tasks, approvals, rooms, and new modules remain in development. This is not a claim that the division is ready.
 
 Existing AstatRadon includes separate building blocks: local investigation notes and links; local selected-file checks and SHA-256; an encrypted local Evidence Vault; public DNS/RDAP/IP context; some NVD and CISA KEV information; and learning exercises. These are ordinary product capabilities, not the BLACK OPS division. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for current evidence.
 
@@ -61,11 +61,11 @@ An analyst transfers sourced material. A reviewer checks provenance and whether 
 
 Every future operation must have a unique ID, name, purpose, owner, participants, exact authorized scope, basis for active checks, priority, status, material, action history, approvals, and outcome. Suspicion is not the infrastructure owner's consent.
 
-## Role and access — design requiremen
+## Role and access — partially implemented
 
-Planned key: `BlackOperationsSpecialist`; display name: “Специалист BLACK OPS” / “Black Operations Specialist”; abbreviation `BOS`; color `#C1121F`. This is a functional role and must not grant administrator, moderator, or Owner permissions.
+`BlackOperationsSpecialist` is stored in a separate protected BLACK OPS role catalog; display name: “Специалист BLACK OPS” / “Black Operations Specialist”; abbreviation `BOS`; color `#C1121F`; insignia `black-ops-insignia`. It is not an account role, cannot be assigned through the general platform role catalog, and grants no administrator, moderator, or Owner permissions. Its current functional permission is `AccessBlackOperations`.
 
-Owner-only membership management and history are implemented. Grant/revoke requires Owner MFA, password and second-factor step-up, a reason, and revokes the target's active sessions; a target must have MFA enabled before a grant. This is not yet a complete `BlackOperationsSpecialist` role: per-tool and material permissions, a private tab, and operational modules remain unimplemented, so operational access stays disabled.
+Owner-only assignment/revocation, history, Owner and target MFA requirements, Owner reauthentication, and active-session revocation are implemented. Each private operation rechecks the role, `AccessBlackOperations`, MFA, and account state on the server; private APIs deny accounts without the role. Per-tool and material permissions, rooms, operational modules, tool-use auditing, and parts of the division interface remain in development.
 
 ## Tool integration and boundaries
 

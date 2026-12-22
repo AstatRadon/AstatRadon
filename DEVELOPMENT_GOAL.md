@@ -2,13 +2,13 @@
 
 Updated: 2026-12-22
 
-## Current development checkpoint · Operation Center workflow
+## Current development checkpoint · BLACK OPS specialist role
 
-The next Operation Center increment adds lead-only, validated status transitions and member-visible action history. Status updates require an audit reason and write state plus audit in one transaction. The integration suite covers authorized creation/list/history/status, terminal close, rejected transitions, guest/nonmember denial, and later Owner/MFA regression boundaries. Local Release/Smoke/ServerChecks/Website/route validation passed. GitHub Quality run [#1196](https://github.com/AstatRadon/AstatRadon/actions/runs/51038757161) passed the Windows release/security/Smoke/Website checks and PostgreSQL community authorization integration. Remaining module scope is unchanged and active.
+The dedicated `BlackOperationsSpecialist` functional role now exists in its own protected catalog, separate from platform account roles. Server access requires the fixed `AccessBlackOperations` permission, assignment, active MFA, and eligible account state. Owner-only grant/revoke remains audited and step-up protected; the role conveys no general administration rights. Release build, ServerChecks, Desktop Smoke, all Website regressions, and route inventory pass locally. GitHub PostgreSQL integration is pending for this increment. Operation Center remains partial; module/tool permissions, rooms, and the rest of the 25-module scope remain open. Production remains untouched.
 
 ## Current development checkpoint · 2026-12-22
 
-Operation Center now supports member-scoped draft creation/listing, lead-only validated lifecycle transitions, required reasoned audit entries, and member-visible history. The creator is currently the initial lead; administration can grant/revoke BLACK OPS membership with MFA step-up and audit. Scope and authorization basis remain user-entered claims and do not authorize actions or run checks. Assignment workflows for other members, tasks, approvals, and the dedicated specialist role remain open. RU/EN public descriptions reflect this partial state. GitHub Quality run #1196 passed the Windows and PostgreSQL integration checks. A portable x64 candidate and its integrity metadata are recorded in IMPLEMENTATION_STATUS.md. Do not deploy production without the release approval described below.
+Operation Center supports member-scoped drafts/listing, lead-only validated lifecycle transitions, reasoned audit entries, and member-visible history. The protected functional role `BlackOperationsSpecialist` is separately cataloged with only `AccessBlackOperations`; access also requires MFA and an eligible account state. It is not an administrative role. Scope and authorization basis remain user-entered claims and do not authorize actions or run checks. Tool/material permissions, assignment workflows, tasks, approvals, rooms, and the remaining modules are open. RU/EN public descriptions state this partial status. Do not deploy production without the release approval described below.
 
 ## Active objective
 
@@ -16,7 +16,7 @@ Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.
 
 The section-by-section acceptance status for all 31 specification sections is tracked in [docs/PLATFORM_OVERHAUL_ACCEPTANCE_0.5.0.md](docs/PLATFORM_OVERHAUL_ACCEPTANCE_0.5.0.md); completion remains unproven while any listed acceptance gate is open.
 
-The user has also supplied the separate “ASTATRADON — BLACK OPS EXPERIMENT” objective. Its public description is in [BLACK_OPS.md](BLACK_OPS.md), with stage gates in the attached specification. Continue by finishing the private membership/permission boundary and then implement modules as working, auditable features. A Desktop Owner screen for membership is now present, but this is not the closed BLACK OPS workspace or a special operational role, and no module should be described as complete without its server, UI, authorization, safety, and verification paths. Public deployment remains subject to existing legal/release gates; do not touch production without the required approval.
+The user has also supplied the separate “ASTATRADON — BLACK OPS EXPERIMENT” objective. Its public description is in [BLACK_OPS.md](BLACK_OPS.md), with stage gates in the attached specification. The protected specialist role is now established, but the closed BLACK OPS workspace and modules are still incomplete. No module should be described as complete without its server, UI, authorization, safety, and verification paths. Public deployment remains subject to existing legal/release gates; do not touch production without the required approval.
 
 ## Current verified state
 
@@ -1646,7 +1646,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [x] Owner-only API назначения/отзыва и чтения истории; повторная аутентификация, MFA владельца и участника, обязательная причина, запись аудита и отзыв активных сессий при изменении.
 - [x] Инвентаризация маршрутов и ServerChecks включают новые API; PostgreSQL-позитивные сценарии членства и Desktop/UI ещё не проверены и не реализованы.
 - [ ] Вкладка BLACK OPS остаётся частью нативного Desktop.
-- [ ] Создать функциональную роль `BlackOperationsSpecialist`, русское/английское название, `BOS`, цвет `#C1121F` и эмблему.
+- [x] Создать защищённую функциональную роль `BlackOperationsSpecialist` в отдельном каталоге, русское/английское название, `BOS`, цвет `#C1121F` и эмблему; назначение не меняет административную роль аккаунта.
 - [ ] Роль не наследует права администратора, модератора или Owner.
 - [ ] Owner-only серверное назначение и отзыв; self-assignment невозможен.
 - [ ] Обязательная MFA, повторная авторизация критических действий и отзыв активных сессий.

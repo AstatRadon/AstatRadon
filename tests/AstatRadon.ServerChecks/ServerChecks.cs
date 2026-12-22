@@ -98,9 +98,16 @@ internal static class ServerChecks
         if (!blackOpsAuthorizationSource.Contains("public static async Task<bool> HasAccessAsync", StringComparison.Ordinal) ||
             !blackOpsAuthorizationSource.Contains("JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL", StringComparison.Ordinal) ||
             !blackOpsAuthorizationSource.Contains("WHERE access.account=$1 AND access.enabled", StringComparison.Ordinal) ||
+            !blackOpsAuthorizationSource.Contains("access.role_key='BlackOperationsSpecialist'", StringComparison.Ordinal) ||
+            !blackOpsAuthorizationSource.Contains("role.permissions @> ARRAY['AccessBlackOperations']", StringComparison.Ordinal) ||
+            !programSource.Contains("CREATE TABLE IF NOT EXISTS astatradon.black_ops_roles", StringComparison.Ordinal) ||
+            !programSource.Contains("'BlackOperationsSpecialist','Специалист BLACK OPS','Black Operations Specialist','BOS','#C1121F','black-ops-insignia',ARRAY['AccessBlackOperations'],true,false", StringComparison.Ordinal) ||
+            !blackOpsAuthorizationSource.Contains("role.is_system AND NOT role.assignable", StringComparison.Ordinal) ||
+            !programSource.Contains("INSERT INTO astatradon.black_ops_access(account,role_key,enabled,granted_by", StringComparison.Ordinal) ||
             !blackOpsAuthorizationSource.Contains("state.blocked OR state.suspended_until>now()", StringComparison.Ordinal))
-            throw new InvalidOperationException("BLACK OPS runtime authorization must require active membership, enabled MFA, and an eligible account state.");
-        Console.WriteLine("PASS BLACK OPS runtime access fails closed unless membership, MFA, and account state are currently valid");
+            throw new InvalidOperationException("BLACK OPS runtime authorization must require the protected specialist role, its scoped permission, active membership, enabled MFA, and an eligible account state.");
+        Console.WriteLine("PASS BLACK OPS uses the protected, non-admin specialist role with a server-checked functional permission");
+        Console.WriteLine("PASS BLACK OPS runtime access fails closed unless role, permission, membership, MFA, and account state are currently valid");
         Console.WriteLine("PASS PostgreSQL migrations reject destructive table/column/schema drops and truncation");
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
         using (var publicIntelHandler = PublicIntelHttpHandler.CreateHandler())
