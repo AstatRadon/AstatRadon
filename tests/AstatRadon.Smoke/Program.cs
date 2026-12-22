@@ -1437,6 +1437,7 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Сформировать отчёт операции…", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Матрица связей", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("EntityReference(item, \"fromEntity\")", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Ручной инвентарь поверхности атаки", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Выводы аналитика", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Аналитическая часть отчёта", StringComparison.Ordinal) &&

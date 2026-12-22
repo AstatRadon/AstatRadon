@@ -4386,6 +4386,16 @@ try {
                         var approvals = await account.GetBlackOperationsApprovalsAsync(operation.Id);
                         var matrix = await account.GetBlackOperationsMatrixAsync(operation.Id);
                         var surfaceAssets = await account.GetBlackOperationsSurfaceAssetsAsync(operation.Id);
+                        var matrixEntities = matrix.TryGetProperty("entities", out var entityArray) && entityArray.ValueKind == JsonValueKind.Array
+                            ? entityArray.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
+                        var entityLabels = matrixEntities
+                            .Where(item => item.TryGetProperty("id", out var id) && id.TryGetGuid(out _))
+                            .ToDictionary(item => item.GetProperty("id").GetGuid(), item => Text(item, "label"));
+                        string EntityReference(JsonElement item, string key)
+                        {
+                            if (!item.TryGetProperty(key, out var value) || !value.TryGetGuid(out var id)) return "—";
+                            return entityLabels.TryGetValue(id, out var label) ? $"{label} ({id:D})" : id.ToString("D");
+                        }
                         static string Text(JsonElement item, string key, string fallback = "—") =>
                             item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? fallback : fallback;
                         static string Timestamp(JsonElement item, string key) =>
@@ -4426,8 +4436,8 @@ try {
                             report.AppendLine($"- {Text(item, "title")} · статус: {Text(item, "status")} · приоритет: {(item.TryGetProperty("priority", out var taskPriority) ? taskPriority.ToString() : "—")} · создано: {Timestamp(item, "createdAt")} · изменено: {Timestamp(item, "updatedAt")} — {Text(item, "description")}");
                         report.AppendLine();
                         report.AppendLine("## Матрица связей");
-                        if (!matrix.TryGetProperty("entities", out var entities) || entities.ValueKind != JsonValueKind.Array || entities.GetArrayLength() == 0) report.AppendLine("Сущности не зарегистрированы.");
-                        else foreach (var item in entities.EnumerateArray())
+                        if (matrixEntities.Length == 0) report.AppendLine("Сущности не зарегистрированы.");
+                        else foreach (var item in matrixEntities)
                             report.AppendLine($"- {Text(item, "label")} · {Text(item, "kind")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var entityConfidence) ? entityConfidence.ToString() : "—")}/5 · источник: {Text(item, "sourceReference")} · время: {Timestamp(item, "createdAt")} — {Text(item, "summary")}");
                         if (matrix.TryGetProperty("links", out var links) && links.ValueKind == JsonValueKind.Array)
                         {
@@ -4435,7 +4445,7 @@ try {
                             report.AppendLine("Связи:");
                             if (links.GetArrayLength() == 0) report.AppendLine("Связи между сущностями не зарегистрированы.");
                             foreach (var item in links.EnumerateArray())
-                                report.AppendLine($"- {Text(item, "fromEntity")} → {Text(item, "toEntity")} · {Text(item, "relation")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var linkConfidence) ? linkConfidence.ToString() : "—")}/5 · время: {Timestamp(item, "createdAt")} — {Text(item, "explanation")}");
+                                report.AppendLine($"- {EntityReference(item, "fromEntity")} → {EntityReference(item, "toEntity")} · {Text(item, "relation")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var linkConfidence) ? linkConfidence.ToString() : "—")}/5 · время: {Timestamp(item, "createdAt")} — {Text(item, "explanation")}");
                         }
                         report.AppendLine();
                         report.AppendLine("## Ручной инвентарь поверхности атаки");
