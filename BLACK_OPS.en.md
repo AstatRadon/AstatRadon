@@ -17,7 +17,7 @@ The platform is intended for lawful investigations, authorized security research
 
 ## What exists today
 
-The protected `BlackOperationsSpecialist` functional role now exists in a BLACK OPS-specific catalog, separate from platform administration roles. Its current server permission grants access only to BLACK OPS; use requires an assignment, active MFA, and an eligible account state. Only the Owner can grant or revoke it through a protected server flow with reauthentication and audit. Assigned Operation Center members can create drafts and see only operations they belong to. A lead can make permitted status transitions, and members can view operation history. Entered scope and authorization basis are not verified and do not authorize technical actions. Tool/material permissions, team assignment, tasks, approvals, rooms, and new modules remain in development. This is not a claim that the division is ready.
+The protected `BlackOperationsSpecialist` functional role now exists in a BLACK OPS-specific catalog, separate from platform administration roles. Its current server permission grants access only to BLACK OPS; use requires an assignment, active MFA, and an eligible account state. Only the Owner can grant or revoke it through a protected server flow with reauthentication and audit. Assigned Operation Center members can create drafts and see only operations they belong to. A lead can assign another active BLACK OPS specialist with MFA to an open operation; the reason is recorded in its history. Members can view their operation roster, make permitted status transitions if they are the lead, and view operation history. Entered scope and authorization basis are not verified and do not authorize technical actions. Tasks, approvals, tool/material permissions, rooms, and new modules remain in development. This is not a claim that the division is ready.
 
 Existing AstatRadon includes separate building blocks: local investigation notes and links; local selected-file checks and SHA-256; an encrypted local Evidence Vault; public DNS/RDAP/IP context; some NVD and CISA KEV information; and learning exercises. These are ordinary product capabilities, not the BLACK OPS division. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for current evidence.
 
@@ -25,7 +25,7 @@ Existing AstatRadon includes separate building blocks: local investigation notes
 
 | # | Module | Intended purpose | Status |
 | --- | --- | --- | --- |
-| 01 | Operation Center | Operations, participants, tasks, priority, approvals, and action history | Partial: drafts, member-scoped list, lead status transitions, and history; teams, tasks, and approvals remain planned |
+| 01 | Operation Center | Operations, participants, tasks, priority, approvals, and action history | Partial: drafts, member-scoped list, MFA-checked lead assignment, member-only roster, status transitions, and history; tasks and approvals remain planned |
 | 02 | Intelligence Transfer | Transfer material with source, confidence, and integrity tracking | Planned |
 | 03 | Target Matrix | Artifact relationship graph that separates facts from hypotheses | Planned |
 | 04 | Attack Surface Analyzer | Inventory of owned or explicitly authorized infrastructure only | Partial: general local/public web and network checks exist; BLACK OPS scope control does not |

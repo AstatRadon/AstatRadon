@@ -2,13 +2,13 @@
 
 Updated: 2026-12-22
 
-## Current development checkpoint · BLACK OPS specialist role
+## Current development checkpoint · Operation Center team assignment
 
-The dedicated `BlackOperationsSpecialist` functional role now exists in its own protected catalog, separate from platform account roles. Server access requires the fixed `AccessBlackOperations` permission, assignment, active MFA, and eligible account state. Owner-only grant/revoke remains audited and step-up protected; the role conveys no general administration rights. Release build, ServerChecks, Desktop Smoke, all Website regressions, and route inventory pass locally. GitHub Quality run [#1199](https://github.com/AstatRadon/AstatRadon/actions/runs/51042865995) passed both Windows and PostgreSQL integration jobs. Operation Center remains partial; module/tool permissions, rooms, and the rest of the 25-module scope remain open. Production remains untouched.
+Operation leads can now assign an already-active BLACK OPS specialist with MFA to an open operation by ASTAT ID or UUID. The server validates current role, permission, MFA and account state under a locked transaction, rejects non-lead assignments, exposes rosters only to assigned operation members, and records the assignment reason in operation history. Release build, ServerChecks, Desktop Smoke, all 75 Website checks, PowerShell syntax, and the 86 Community/89 Program route inventory pass locally. The PostgreSQL integration job must confirm assignment and IDOR boundaries before this increment is accepted. Tasks, approvals and the other 24 modules remain active scope. Production remains untouched.
 
 ## Current development checkpoint · 2026-12-22
 
-Operation Center supports member-scoped drafts/listing, lead-only validated lifecycle transitions, reasoned audit entries, and member-visible history. The protected functional role `BlackOperationsSpecialist` is separately cataloged with only `AccessBlackOperations`; access also requires MFA and an eligible account state. It is not an administrative role. Scope and authorization basis remain user-entered claims and do not authorize actions or run checks. Tool/material permissions, assignment workflows, tasks, approvals, rooms, and the remaining modules are open. RU/EN public descriptions state this partial status. Do not deploy production without the release approval described below.
+Operation Center supports member-scoped drafts/listing, lead-only validated lifecycle transitions, reasoned audit entries, member-visible history, and lead-controlled assignment of eligible BLACK OPS specialists with MFA to open operations. Assigned team rosters are visible only to operation members. The protected functional role `BlackOperationsSpecialist` is separately cataloged with only `AccessBlackOperations`; access also requires MFA and an eligible account state. It is not an administrative role. Scope and authorization basis remain user-entered claims and do not authorize actions or run checks. Tasks, approvals, tool/material permissions, rooms, and the remaining modules are open. RU/EN public descriptions state this partial status. Do not deploy production without the release approval described below.
 
 ## Active objective
 
@@ -1647,16 +1647,16 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [x] Инвентаризация маршрутов и ServerChecks включают новые API; PostgreSQL-позитивные сценарии членства и Desktop/UI ещё не проверены и не реализованы.
 - [ ] Вкладка BLACK OPS остаётся частью нативного Desktop.
 - [x] Создать защищённую функциональную роль `BlackOperationsSpecialist` в отдельном каталоге, русское/английское название, `BOS`, цвет `#C1121F` и эмблему; назначение не меняет административную роль аккаунта.
-- [ ] Роль не наследует права администратора, модератора или Owner.
-- [ ] Owner-only серверное назначение и отзыв; self-assignment невозможен.
-- [ ] Обязательная MFA, повторная авторизация критических действий и отзыв активных сессий.
-- [ ] Backend capability check на каждый API-вызов; раздельные права инструментов и материалов.
-- [ ] История назначения и использования; тесты IDOR, BOLA, privilege escalation и конкурентных изменений.
-- [ ] Без роли публичное описание доступно, закрытые API и данные недоступны.
+- [x] Роль не наследует права администратора, модератора или Owner.
+- [x] Owner-only серверное назначение и отзыв; self-assignment невозможен.
+- [x] Обязательная MFA, повторная авторизация критических изменений членства и отзыв активных сессий при выдаче/отзыве роли.
+- [ ] Каждый закрытый API проверяет `AccessBlackOperations`; отдельные права инструментов и материалов ещё не реализованы.
+- [ ] История назначения и операций реализована; журнал использования инструментов и полный набор тестов IDOR/BOLA/конкурентных изменений ещё открыт.
+- [x] Без роли публичное описание доступно, закрытые API и данные недоступны.
 
 ## Этап 3 — 25 модулей
 
-- [ ] 01 Operation Center
+- [ ] 01 Operation Center — черновики, приоритеты, статусы и история; назначение/состав команды реализованы частично, задачи и согласования остаются открытыми.
 - [ ] 02 Intelligence Transfer
 - [ ] 03 Target Matrix
 - [ ] 04 Attack Surface Analyzer (только owned/authorized scope)

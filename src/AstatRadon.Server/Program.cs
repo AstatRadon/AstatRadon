@@ -2643,6 +2643,121 @@ app.MapGet("/black-ops/operations", async (HttpContext ctx, CancellationToken ct
     return Results.Ok(operations);
 });
 
+app.MapGet("/black-ops/operations/{operationId:guid}/members", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var authorization = ctx.Request.Headers.Authorization.ToString();
+    if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
+        return Results.Unauthorized();
+    Guid? accountId = null;
+    await using (var actor = db.CreateCommand("""
+        SELECT a.id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id
+        WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        """)) {
+        Add(actor, Digest(authorization[7..]));
+        var value = await actor.ExecuteScalarAsync(ct);
+        if (value is Guid id) accountId = id;
+    }
+    if (accountId is null) return Results.Unauthorized();
+    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    await using (var membership = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")) {
+        Add(membership, operationId, accountId.Value);
+        if (await membership.ExecuteScalarAsync(ct) is not true)
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+    await using var command = db.CreateCommand("""
+        SELECT member.account,account.public_id,account.name,member.member_role,member.created_at,adder.name
+        FROM astatradon.black_ops_operation_members member
+        JOIN astatradon.accounts account ON account.id=member.account
+        JOIN astatradon.accounts adder ON adder.id=member.added_by
+        WHERE member.operation=$1
+        ORDER BY CASE member.member_role WHEN 'lead' THEN 0 ELSE 1 END,account.name,member.account
+        """);
+    Add(command, operationId, accountId.Value);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var members = new List<object>();
+    while (await reader.ReadAsync(ct)) members.Add(new {
+        accountId = reader.GetGuid(0), astatId = reader.GetInt64(1), userName = reader.GetString(2), role = reader.GetString(3),
+        addedAt = reader.GetDateTime(4), addedBy = reader.GetString(5)
+    });
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(members);
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/members", async (Guid operationId, HttpContext ctx, BlackOperationsMemberRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var authorization = ctx.Request.Headers.Authorization.ToString();
+    if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50)
+        return Results.Unauthorized();
+    var role = request.Role?.Trim().ToLowerInvariant();
+    var reason = request.Reason?.Trim();
+    var accountIdentifier = request.AccountIdentifier?.Trim();
+    if (string.IsNullOrWhiteSpace(accountIdentifier) || accountIdentifier.Length > 80 || role is not ("analyst" or "specialist") || reason is null || reason.Length is < 8 or > 500)
+        return Results.BadRequest(new { error = "invalid_black_ops_member_assignment" });
+    Guid? accountId = null;
+    await using (var actor = db.CreateCommand("""
+        SELECT a.id FROM astatradon.accounts a JOIN astatradon.sessions s ON s.account=a.id
+        WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL
+          AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))
+        """)) {
+        Add(actor, Digest(authorization[7..]));
+        var value = await actor.ExecuteScalarAsync(ct);
+        if (value is Guid id) accountId = id;
+    }
+    if (accountId is null) return Results.Unauthorized();
+    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    Guid? operationOwner = null;
+    await using (var lead = new NpgsqlCommand("""
+        SELECT o.created_by FROM astatradon.black_ops_operations o
+        JOIN astatradon.black_ops_operation_members member ON member.operation=o.id AND member.account=$2 AND member.member_role='lead'
+        WHERE o.id=$1 AND o.status<>'closed' FOR UPDATE OF o
+        """, connection, transaction)) {
+        Add(lead, operationId, accountId.Value);
+        var value = await lead.ExecuteScalarAsync(ct);
+        if (value is Guid id) operationOwner = id;
+    }
+    if (operationOwner is null) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    Guid? resolvedAccountId = null;
+    await using (var target = new NpgsqlCommand("""
+        SELECT account.id FROM astatradon.accounts account
+        JOIN astatradon.black_ops_access access ON access.account=account.id AND access.enabled AND access.role_key='BlackOperationsSpecialist'
+        JOIN astatradon.black_ops_roles role ON role.role_key=access.role_key AND role.is_system AND NOT role.assignable AND role.permissions @> ARRAY['AccessBlackOperations']
+        JOIN astatradon.account_mfa mfa ON mfa.account=account.id AND mfa.enabled_at IS NOT NULL
+        WHERE (lower(account.id::text)=lower($1) OR account.public_id::text=ltrim($1,'#'))
+          AND account.confirmed AND account.deleted_at IS NULL
+          AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state state WHERE state.account=account.id AND (state.blocked OR state.suspended_until>now()))
+        FOR KEY SHARE OF account,access,mfa
+        """, connection, transaction)) {
+        Add(target, accountIdentifier);
+        var targetValue = await target.ExecuteScalarAsync(ct);
+        if (targetValue is Guid targetAccountId) resolvedAccountId = targetAccountId;
+    }
+    if (resolvedAccountId is null) return Results.BadRequest(new { error = "black_ops_member_access_required" });
+    await using (var member = new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_operation_members(operation,account,member_role,added_by)
+        VALUES($1,$2,$3,$4) ON CONFLICT(operation,account) DO NOTHING
+        """, connection, transaction)) {
+        Add(member, operationId, resolvedAccountId.Value, role, accountId.Value);
+        if (await member.ExecuteNonQueryAsync(ct) == 0)
+            return Results.Conflict(new { error = "black_ops_member_already_assigned" });
+    }
+    await using (var audit = new NpgsqlCommand("""
+        INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)
+        VALUES($1,$2,'member_assigned',$3)
+        """, connection, transaction)) {
+        Add(audit, operationId, accountId.Value, $"Assigned {resolvedAccountId.Value:D} as {role}: {reason}");
+        await audit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Created($"/black-ops/operations/{operationId:D}/members", new { accountId = resolvedAccountId.Value, role });
+});
+
 app.MapPost("/black-ops/operations", async (HttpContext ctx, BlackOperationsCreateRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
@@ -3835,6 +3950,7 @@ record AdminReauthenticationRequest(string? ReauthPassword,string? ReauthTotpCod
 record BlackOperationsAccessRequest(Guid AccountId,bool Enabled,string? Reason,string? ReauthPassword,string? ReauthTotpCode);
 record BlackOperationsCreateRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority);
 record BlackOperationsStatusRequest(string? Status,string? Reason);
+record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,string? Reason);
 record ProfessionalStatusRequest(string? Status, string? Reason);
 record ProfessionalStatusDefinitionRequest(string? Key, string? Title, string? Description, string? Color, string? Icon, int DisplayPriority);
 record ModerationAppealAccessRequest(string? Mode,string? Email,string? Password,string? Message,string? TotpCode);

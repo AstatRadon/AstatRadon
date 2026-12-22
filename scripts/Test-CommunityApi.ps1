@@ -264,11 +264,14 @@ $probe$;
         Assert-Status $unauthenticated 401 "Unauthenticated admin read is denied: $route"
     }
     Write-Output "PASS all $($adminReadRoutes.Count) administrative read routes require an active session"
+    $probeMemberId=[guid]::NewGuid().ToString()
     $blackOpsRoutes=@(
         @{method='Get';route='black-ops/operations'},
         @{method='Post';route='black-ops/operations';body='{"title":"Probe operation","objective":"Authorization boundary probe","authorizedScope":"Owned lab only; no external targets","authorizationBasis":"Owner-approved local test fixture","priority":2}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/history'},
-        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/status';body='{"status":"active","reason":"Authorization boundary probe"}'}
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/status';body='{"status":"active","reason":"Authorization boundary probe"}'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members';body=(@{accountIdentifier=$probeMemberId;role='analyst';reason='Authorization boundary probe'}|ConvertTo-Json -Compress)}
     )
     foreach($route in $blackOpsRoutes){
         $request=@{Uri=($base+$route.route);Method=$route.method;SkipCertificateCheck=$true;SkipHttpErrorCheck=$true}
@@ -384,6 +387,22 @@ $probe$;
     $operationId=([string]($createdOperation.Content|ConvertFrom-Json).id)
     $operationList=@(Invoke-RestMethod ($base+'black-ops/operations') -SkipCertificateCheck -Headers $otherHeaders)
     if(@($operationList|Where-Object{$_.id -eq $operationId}).Count -ne 1){throw 'Authorized BLACK OPS lead did not receive the operation they created.'}
+    Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$outsiderFixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason) VALUES('$outsiderFixtureId',true,'$otherFixtureId','Isolated integration fixture') ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason"
+    Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$fixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason) VALUES('$fixtureId',true,'$otherFixtureId','Isolated integration fixture') ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason"
+    $nonmemberRoster=Invoke-WebRequest ($base+"black-ops/operations/$operationId/members") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $nonmemberRoster 403 'A BLACK OPS specialist not assigned to an operation cannot read its roster'
+    $memberBody=@{accountIdentifier=$outsiderFixtureId;role='analyst';reason='Approved assignment for the isolated integration operation'}|ConvertTo-Json -Compress
+    $memberResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/members") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $memberBody
+    Assert-Status $memberResponse 201 'BLACK OPS lead can assign an already-authorized specialist to an open operation'
+    $operationMembers=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/members") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($operationMembers|Where-Object{$_.accountId -eq $outsiderFixtureId -and $_.role -eq 'analyst'}).Count -ne 1){throw 'Operation member assignment did not resolve with the expected role.'}
+    $assignmentHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($assignmentHistory|Where-Object{$_.action -eq 'member_assigned' -and $_.detail -like '*Approved assignment for the isolated integration operation*'}).Count -ne 1){throw 'Operation member assignment reason was not recorded in operation history.'}
+    $memberOperations=@(Invoke-RestMethod ($base+'black-ops/operations') -SkipCertificateCheck -Headers $outsiderHeaders)
+    if(@($memberOperations|Where-Object{$_.id -eq $operationId -and $_.memberRole -eq 'analyst'}).Count -ne 1){throw 'Assigned BLACK OPS specialist could not see the operation with its scoped role.'}
+    $nonLeadAssignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/members") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{accountIdentifier=$fixtureId;role='specialist';reason='Nonlead assignment probe'}|ConvertTo-Json -Compress)
+    Assert-Status $nonLeadAssignment 403 'Assigned analyst cannot add members to an operation'
+    Write-Output 'PASS BLACK OPS team assignment is lead-only, requires active specialist access and MFA, and scopes the operation to the assigned member'
     $historyBefore=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($historyBefore|Where-Object{$_.action -eq 'operation_created'}).Count -ne 1){throw 'Operation creation was not recorded in its history.'}
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
@@ -398,7 +417,7 @@ $probe$;
     $historyAfter=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($historyAfter|Where-Object{$_.action -eq 'status_changed'}).Count -lt 1){throw 'Operation status changes were not recorded in its history.'}
     Write-Output 'PASS BLACK OPS member-scoped operation creation, status transition, invalid-transition rejection, and audit history'
-    Invoke-Sql "DELETE FROM astatradon.black_ops_access WHERE account='$otherFixtureId'; DELETE FROM astatradon.account_mfa WHERE account='$otherFixtureId'"
+    Invoke-Sql "DELETE FROM astatradon.black_ops_access WHERE account IN ('$otherFixtureId','$outsiderFixtureId','$fixtureId'); DELETE FROM astatradon.account_mfa WHERE account IN ('$otherFixtureId','$outsiderFixtureId','$fixtureId')"
     $foreignOrigin='https://cross-origin-probe.invalid'
     $cookieOnlyProfile=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Origin=$foreignOrigin;Cookie="access_token=$access; refresh_token=$refresh"} -SkipHttpErrorCheck
     Assert-Status $cookieOnlyProfile 401 'Bearer credentials in cookies do not authenticate an API request'

@@ -4294,6 +4294,40 @@ try {
                 var row = new StackPanel { Spacing = 6, Padding = new Thickness(14), Background = Brush(UiTokens.Card) };
                 row.Children.Add(new TextBlock { Text = $"{operation.Title} · {operation.Status} · приоритет {operation.Priority}", Foreground = Brush(UiTokens.Text), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
                 row.Children.Add(new TextBlock { Text = $"Операция {operation.Id:D}\nЦель: {operation.Objective}\nРазрешённая область: {operation.AuthorizedScope}\nОснование: {operation.AuthorizationBasis}\nОтветственный: {operation.Creator} · создано {operation.CreatedAt.ToLocalTime():g}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                var memberRows = new StackPanel { Spacing = 3 };
+                var members = await account.GetBlackOperationsMembersAsync(operation.Id);
+                foreach (var member in members)
+                {
+                    var memberName = member.TryGetProperty("userName", out var nameValue) ? nameValue.GetString() ?? "Участник" : "Участник";
+                    var memberRole = member.TryGetProperty("role", out var roleValue) ? roleValue.GetString() ?? "specialist" : "specialist";
+                    var memberPublicId = member.TryGetProperty("astatId", out var astatIdValue) && astatIdValue.TryGetInt64(out var astatId) ? $" · #{astatId:D15}" : "";
+                    memberRows.Children.Add(new TextBlock { Text = $"Команда: {memberName}{memberPublicId} · {memberRole}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                }
+                row.Children.Add(memberRows);
+                if (operation.MemberRole == "lead" && operation.Status != "closed")
+                {
+                    var memberId = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "ASTAT ID или UUID участника BLACK OPS", PlaceholderText = "Например: #000000000000123", MaxLength = 80 };
+                    var memberRole = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Роль в операции", MinWidth = 180 };
+                    memberRole.Items.Add(new ComboBoxItem { Content = "Аналитик", Tag = "analyst" });
+                    memberRole.Items.Add(new ComboBoxItem { Content = "Специалист", Tag = "specialist" });
+                    memberRole.SelectedIndex = 0;
+                    var memberReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина назначения", PlaceholderText = "Минимум 8 символов для журнала", MaxLength = 500 };
+                    row.Children.Add(memberId);
+                    row.Children.Add(memberRole);
+                    row.Children.Add(memberReason);
+                    row.Children.Add(Button("Назначить участника", async () =>
+                    {
+                        if (string.IsNullOrWhiteSpace(memberId.Text.Trim())) { status.Text = "Введите ASTAT ID или UUID аккаунта."; return; }
+                        if (memberRole.SelectedItem is not ComboBoxItem selectedRole || selectedRole.Tag is not string roleKey) { status.Text = "Выберите роль участника."; return; }
+                        try
+                        {
+                            await account.AssignBlackOperationsMemberAsync(operation.Id, memberId.Text.Trim(), roleKey, memberReason.Text.Trim());
+                            status.Text = "Участник добавлен; запись сохранена в журнале операции.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Участника не удалось назначить: " + Explain(ex); }
+                    }));
+                }
                 var historyRows = new StackPanel { Spacing = 4 };
                 row.Children.Add(Button("Показать историю действий", async () =>
                 {
