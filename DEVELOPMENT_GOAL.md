@@ -4,7 +4,7 @@ Updated: 2026-12-22
 
 ## Current development checkpoint · Operation Center workflow
 
-The next Operation Center increment adds lead-only, validated status transitions and member-visible action history. Status updates require an audit reason and write state plus audit in one transaction. The integration suite now covers authorized creation/list/history/status and rejects an invalid transition while retaining anonymous and nonmember denials. Local Release/Smoke/ServerChecks/Website/route validation passed; run the updated PostgreSQL path in GitHub CI before accepting the checkpoint. Remaining module scope is unchanged and active.
+The next Operation Center increment adds lead-only, validated status transitions and member-visible action history. Status updates require an audit reason and write state plus audit in one transaction. The integration suite covers authorized creation/list/history/status, terminal close, rejected transitions, guest/nonmember denial, and later Owner/MFA regression boundaries. Local Release/Smoke/ServerChecks/Website/route validation passed. GitHub Quality run [#1196](https://github.com/AstatRadon/AstatRadon/actions/runs/51038757161) passed the Windows release/security/Smoke/Website checks and PostgreSQL community authorization integration. Remaining module scope is unchanged and active.
 
 ## Current development checkpoint · 2026-12-22
 
