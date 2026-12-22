@@ -471,6 +471,17 @@ if (args.Contains("--migrate"))
             PRIMARY KEY(operation,task,depends_on),
             CHECK(task<>depends_on));
         CREATE INDEX IF NOT EXISTS black_ops_task_dependencies_prerequisite ON astatradon.black_ops_operation_task_dependencies(operation,depends_on,task);
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_report_versions (
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            version integer NOT NULL CHECK(version>0),
+            content text NOT NULL CHECK(length(content) BETWEEN 1 AND 250000),
+            sha256 text NOT NULL CHECK(sha256 ~ '^[0-9A-F]{64}$'),
+            reason text NOT NULL CHECK(length(reason) BETWEEN 8 AND 500),
+            created_by uuid REFERENCES astatradon.accounts(id) ON DELETE SET NULL,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            PRIMARY KEY(operation,version));
+        CREATE INDEX IF NOT EXISTS black_ops_operation_report_versions_history
+            ON astatradon.black_ops_operation_report_versions(operation,version DESC);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_materials (
             id uuid PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -3463,6 +3474,67 @@ app.MapGet("/black-ops/operations/{operationId:guid}/history", async (Guid opera
     return Results.Ok(history);
 });
 
+app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var accountId = await SignedInAccountId(db, ctx, ct);
+    if (accountId is null) return Results.Unauthorized();
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ViewOperations", ct)) return Results.StatusCode(403);
+    await using var command = db.CreateCommand("""
+        SELECT v.version,v.content,v.sha256,v.reason,v.created_at,COALESCE(a.name,'Удалённый аккаунт')
+        FROM astatradon.black_ops_operation_report_versions v
+        JOIN astatradon.black_ops_operation_members m ON m.operation=v.operation AND m.account=$2
+        LEFT JOIN astatradon.accounts a ON a.id=v.created_by
+        WHERE v.operation=$1 ORDER BY v.version DESC LIMIT 20
+        """);
+    Add(command, operationId, accountId.Value);
+    await using var reader = await command.ExecuteReaderAsync(ct);
+    var versions = new List<object>();
+    while (await reader.ReadAsync(ct)) versions.Add(new {
+        version = reader.GetInt32(0), content = reader.GetString(1), sha256 = reader.GetString(2),
+        reason = reader.GetString(3), createdAt = reader.GetDateTime(4), createdBy = reader.GetString(5)
+    });
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(versions);
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/report-versions", async (Guid operationId, HttpContext ctx, BlackOperationsReportVersionRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var content = request.Content;
+    var reason = request.Reason?.Trim();
+    if (string.IsNullOrWhiteSpace(content) || content.Length > 250000 || content.Contains('\0') || reason is null || reason.Length is < 8 or > 500)
+        return Results.BadRequest(new { error = "invalid_black_ops_report_version" });
+    var accountId = await SignedInAccountId(db, ctx, ct);
+    if (accountId is null) return Results.Unauthorized();
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ManageOperations", ct)) return Results.StatusCode(403);
+    var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
+    await using var connection = await db.OpenConnectionAsync(ct);
+    await using var transaction = await connection.BeginTransactionAsync(ct);
+    await using (var operationLock = new NpgsqlCommand("""
+        SELECT o.id FROM astatradon.black_ops_operations o
+        JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead'
+        WHERE o.id=$1 FOR UPDATE OF o
+        """, connection, transaction)) {
+        Add(operationLock, operationId, accountId.Value);
+        if (await operationLock.ExecuteScalarAsync(ct) is not Guid) return Results.StatusCode(403);
+    }
+    int version;
+    await using (var nextVersion = new NpgsqlCommand("SELECT COALESCE(max(version),0)+1 FROM astatradon.black_ops_operation_report_versions WHERE operation=$1", connection, transaction)) {
+        Add(nextVersion, operationId);
+        version = Convert.ToInt32(await nextVersion.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
+    }
+    await using (var insert = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_report_versions(operation,version,content,sha256,reason,created_by) VALUES($1,$2,$3,$4,$5,$6)", connection, transaction)) {
+        Add(insert, operationId, version, content, hash, reason, accountId.Value);
+        await insert.ExecuteNonQueryAsync(ct);
+    }
+    await using (var audit = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'report_version_created',$3)", connection, transaction)) {
+        Add(audit, operationId, accountId.Value, $"Version {version}; SHA-256 {hash}; {reason}");
+        await audit.ExecuteNonQueryAsync(ct);
+    }
+    await transaction.CommitAsync(ct);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Created($"/black-ops/operations/{operationId:D}/report-versions", new { version, sha256 = hash });
+});
+
 app.MapGet("/black-ops/operations/{operationId:guid}/approvals", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(503);
     var auth=ctx.Request.Headers.Authorization.ToString();
@@ -4610,6 +4682,7 @@ record BlackOperationsAccessRequest(Guid AccountId,bool Enabled,string? Reason,s
 record BlackOperationsPermissionsRequest(Guid AccountId,string[]? Permissions,string? Reason,string? ReauthPassword,string? ReauthTotpCode);
 record BlackOperationsCreateRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority);
 record BlackOperationsStatusRequest(string? Status,string? Reason);
+record BlackOperationsReportVersionRequest(string? Content,string? Reason);
 record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,string? Reason);
 record BlackOperationsTaskRequest(string? Title,string? Description,int Priority,Guid? AssignedTo,DateTimeOffset? DueAt);
 record BlackOperationsTaskStatusRequest(string? Status,string? Reason);

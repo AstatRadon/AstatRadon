@@ -44,7 +44,7 @@ Existing AstatRadon includes separate building blocks: local investigation notes
 | 17 | ASTAT Tactical AI | Classification and reviewable hypotheses with human oversight | Planned |
 | 18 | Tactical Communications | Private rooms and material exchange within an authorized operation | Planned: existing Nexus is not a BLACK OPS room |
 | 19 | Black Vault | Evidence isolation, encryption, integrity, and chain of custody | Partial: local encrypted Evidence Vault exists; server-side operation isolation does not |
-| 20 | Operation Report | Sources, evidence, timeline, limits, and findings | Partial: the local confidential Markdown snapshot includes the current team roster, sources, timestamps, relationship matrix, surface inventory, tasks with UTC deadlines, approvals, and event history; analysts can add findings and limitations; certified/immutable preservation is not implemented |
+| 20 | Operation Report | Sources, evidence, timeline, limits, and findings | Partial: the confidential Markdown snapshot includes the team roster, sources and timestamps, relationship matrix, surface inventory, tasks, approvals, and event history. Leads can save numbered server versions with reason, time, and SHA-256; members can read and export the latest 20. The hash identifies the received text but does not prove completeness; certified evidence preservation is not implemented |
 | 21 | ASTAT SHADOW | Public indicators and changes to owned infrastructure | Planned |
 | 22 | ASTAT SPECTRE | Analysis of supplied PCAP/PCAPNG without covert capture | Planned |
 | 23 | ASTAT CERBERUS | Dynamic analysis only in a verified isolated lab | Planned; samples must never run on the user's primary system |

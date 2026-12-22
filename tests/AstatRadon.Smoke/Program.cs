@@ -1431,6 +1431,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       accountClientSource.Contains("AssignBlackOperationsMemberAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMaterialsAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsTasksAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("CreateBlackOperationsReportVersionAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsReportVersionsAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("SetBlackOperationsTaskAssigneeAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("SetBlackOperationsTaskDueDateAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("CreateBlackOperationsTaskAsync", StringComparison.Ordinal) &&
@@ -1438,6 +1440,10 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       accountClientSource.Contains("GetBlackOperationsSurfaceAssetsAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Показать историю действий", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сформировать отчёт операции…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить серверную версию", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История серверных версий отчёта", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Показаны последние 20 серверных версий", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не является сертифицированным хранением доказательств", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
       mainWindowSource.Contains("срок UTC:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Состав команды на момент экспорта", StringComparison.Ordinal) &&

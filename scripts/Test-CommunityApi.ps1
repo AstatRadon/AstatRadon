@@ -269,6 +269,8 @@ $probe$;
         @{method='Get';route='black-ops/operations'},
         @{method='Post';route='black-ops/operations';body='{"title":"Probe operation","objective":"Authorization boundary probe","authorizedScope":"Owned lab only; no external targets","authorizationBasis":"Owner-approved local test fixture","priority":2}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/history'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/report-versions'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/report-versions';body='{"content":"fixture report","reason":"Authorization probe reason"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/status';body='{"status":"active","reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members';body=(@{accountIdentifier=$probeMemberId;role='analyst';reason='Authorization boundary probe'}|ConvertTo-Json -Compress)},
@@ -413,6 +415,8 @@ $probe$;
     Invoke-Sql "INSERT INTO astatradon.account_mfa(account,secret,enabled_at) VALUES('$fixtureId',decode('00','hex'),now()) ON CONFLICT(account) DO UPDATE SET enabled_at=now(); INSERT INTO astatradon.black_ops_access(account,enabled,granted_by,reason,permissions) VALUES('$fixtureId',true,'$otherFixtureId','Isolated integration fixture',$blackOpsPermissionsSql) ON CONFLICT(account) DO UPDATE SET enabled=true,reason=EXCLUDED.reason,permissions=EXCLUDED.permissions"
     $nonmemberRoster=Invoke-WebRequest ($base+"black-ops/operations/$operationId/members") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberRoster 403 'A BLACK OPS specialist not assigned to an operation cannot read its roster'
+    $nonmemberReports=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $nonmemberReports 403 'A nonmember cannot read operation report versions'
     $memberBody=@{accountIdentifier=$outsiderFixtureId;role='analyst';reason='Approved assignment for the isolated integration operation'}|ConvertTo-Json -Compress
     $memberResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/members") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $memberBody
     Assert-Status $memberResponse 201 'BLACK OPS lead can assign an already-authorized specialist to an open operation'
@@ -563,6 +567,29 @@ $probe$;
     if(@($listedTasks|Where-Object{$_.id -eq $taskId -and @($_.dependsOn) -contains $prerequisiteTaskId}).Count -ne 1){throw 'Task listing did not include its prerequisite.'}
     $dependencyAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_dependency_added' AND position('$taskId' in detail)>0")
     if($dependencyAuditCount -ne 1){$dependencyAuditRows=Read-Sql "SELECT COALESCE(string_agg(action || ':' || detail,' | '),'none') FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_dependency_added'";throw "Task prerequisite audit expected one row containing $taskId; matched $dependencyAuditCount. Rows: $dependencyAuditRows"}
+    $reportContent="# Operation report fixture`n`nRevision one; report versioning integration probe."
+    $reportReason='Save first immutable operation report snapshot'
+    $nonLeadReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)
+    Assert-Status $nonLeadReport 403 'Only an operation lead can create a server report version'
+    $invalidReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content='';reason='short'}|ConvertTo-Json -Compress)
+    Assert-Status $invalidReport 400 'Server report version enforces content and reason bounds'
+    $oversizedReportContent='x' * 250001
+    $oversizedReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$oversizedReportContent;reason='Reject report content over configured maximum'}|ConvertTo-Json -Compress)
+    Assert-Status $oversizedReport 400 'Server report version rejects oversized Markdown snapshots'
+    $reportVersionOne=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)
+    Assert-Status $reportVersionOne 201 'Operation lead can create an append-only server report version'
+    $reportVersionOneBody=$reportVersionOne.Content|ConvertFrom-Json
+    $expectedReportHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContent)))
+    if($reportVersionOneBody.version -ne 1 -or $reportVersionOneBody.sha256 -ne $expectedReportHash){throw 'First report version did not return its monotonic version number and server-computed SHA-256.'}
+    $reportContentTwo=$reportContent+"`n`nRevision two."
+    $reportVersionTwo=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContentTwo;reason='Save updated analyst findings in second version'}|ConvertTo-Json -Compress)
+    Assert-Status $reportVersionTwo 201 'Operation lead can append a second report version'
+    $reportVersions=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders)
+    $expectedReportHashTwo=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContentTwo)))
+    if($reportVersions.Count -ne 2 -or $reportVersions[0].version -ne 2 -or $reportVersions[0].content -ne $reportContentTwo -or $reportVersions[0].sha256 -ne $expectedReportHashTwo -or $reportVersions[1].version -ne 1 -or $reportVersions[1].content -ne $reportContent -or $reportVersions[1].sha256 -ne $expectedReportHash){throw 'Operation member did not receive both immutable report snapshots in reverse version order with intact content/hash.'}
+    $reportAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='report_version_created' AND detail LIKE 'Version %'")
+    if($reportAuditCount -ne 2){throw "Each report version must be audited once; found $reportAuditCount."}
+    Write-Output 'PASS BLACK OPS server report versions are lead-created, member-readable, append-only snapshots with monotonic versions, server hashes, and audit entries'
     $nonmemberTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body (@{status='in_progress';reason='Nonmember status probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonmemberTaskStatus 403 'A nonmember cannot change operation task status'
     $assigneeTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Begin the assigned verification'}|ConvertTo-Json -Compress)
@@ -944,7 +971,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 112){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 114){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

@@ -144,6 +144,8 @@ internal static class ServerChecks
             "black_ops_permissions_changed",
             "BlackOperationsPermissions.HasAsync(db, accountId.Value, \"ViewOperations\", ct)",
             "BlackOperationsPermissions.HasAsync(db, accountId.Value, \"ManageOperations\", ct)",
+            "black_ops_operation_report_versions",
+            "report_version_created",
             "BlackOperationsPermissions.HasAsync(db,actorId.Value,\"ReadMaterials\",ct)",
             "BlackOperationsPermissions.HasAsync(db,actorId.Value,\"SubmitMaterials\",ct)",
             "BlackOperationsPermissions.HasAsync(db,actor.Value,\"EditMatrix\",ct)",
@@ -188,6 +190,26 @@ internal static class ServerChecks
             !programSource.Contains("COALESCE((member.member_role='lead' OR t.assigned_to=$2),false)", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS task sequencing must reject cycles, gate execution on completed prerequisites, return dependencies, and audit changes.");
         Console.WriteLine("PASS BLACK OPS task sequencing rejects dependency cycles and blocks execution until prerequisites are done");
+        var reportReadStart = programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/report-versions\"", StringComparison.Ordinal);
+        var reportReadEnd = reportReadStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/report-versions\"", reportReadStart, StringComparison.Ordinal);
+        var reportReadRoute = reportReadEnd > reportReadStart ? programSource[reportReadStart..reportReadEnd] : "";
+        if (!reportReadRoute.Contains("ViewOperations", StringComparison.Ordinal) ||
+            !reportReadRoute.Contains("JOIN astatradon.black_ops_operation_members", StringComparison.Ordinal) ||
+            !reportReadRoute.Contains("LIMIT 20", StringComparison.Ordinal) ||
+            !reportReadRoute.Contains("CacheControl = \"no-store\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS report history must be member-scoped, permission-gated, bounded to 20 versions, and non-cacheable.");
+        var reportVersionStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/report-versions\"", StringComparison.Ordinal);
+        var reportVersionEnd = reportVersionStart < 0 ? -1 : programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/approvals\"", reportVersionStart, StringComparison.Ordinal);
+        var reportVersionRoute = reportVersionEnd > reportVersionStart ? programSource[reportVersionStart..reportVersionEnd] : "";
+        if (!reportVersionRoute.Contains("ManageOperations", StringComparison.Ordinal) ||
+            !reportVersionRoute.Contains("member_role='lead'", StringComparison.Ordinal) ||
+            !reportVersionRoute.Contains("SHA256.HashData", StringComparison.Ordinal) ||
+            !reportVersionRoute.Contains("FOR UPDATE OF o", StringComparison.Ordinal) ||
+            !reportVersionRoute.Contains("report_version_created", StringComparison.Ordinal) ||
+            !programSource.Contains("CHECK(version>0)", StringComparison.Ordinal) ||
+            !programSource.Contains("CHECK(sha256 ~ '^[0-9A-F]{64}$')", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS report versions must be lead-only, serialized, append-only snapshots with a server hash, bounded content, and audit history.");
+        Console.WriteLine("PASS BLACK OPS report versions are lead-only, append-only snapshots with server hashes, sequence locking, and audit history");
         Console.WriteLine("PASS BLACK OPS membership is distinct from account administration roles, Owner/MFA protected, audited, and revokes sessions on changes");
         var blackOpsAuthorizationSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsAuthorization.cs"));
         if (!blackOpsAuthorizationSource.Contains("public static async Task<bool> HasAccessAsync", StringComparison.Ordinal) ||

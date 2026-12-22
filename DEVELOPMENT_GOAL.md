@@ -1855,3 +1855,12 @@ Draft activation now checks only the most recently requested independent review,
 ## BLACK OPS checkpoint · Operation task sequencing · 2026-12-22
 
 Operation leads can define task prerequisites within one operation. The server rejects duplicate/cyclic dependencies and prevents a task starting until every prerequisite is completed. Dependencies appear in task lists and the local operation report, and writes are audited. Local Release build (0 warnings/errors), ServerChecks, Desktop Smoke, 11 Website/tool regression scripts, API script syntax, and route inventory (86/112) passed. GitHub Quality [#1279](https://github.com/AstatRadon/AstatRadon/actions/runs/51141820988) passed Windows and PostgreSQL jobs, including prerequisite creation, cycle/duplicate denial, blocked task start, prerequisite completion, and audit checks. CI also caught and the follow-up commit `5f043c2` corrected the stale route-count assertion. Portable archive: `artifacts/AstatRadon-0.5.0-blackops-task-sequence-20261222-r2-win-x64.zip`, SHA-256 `1FC3153D26980F5F18078177D676318F3EF433F687D15DAD8E0BC811E620FDF9`. Production is unchanged.
+
+## BLACK OPS checkpoint · Operation report versions · 2026-12-22
+
+- [x] Add server-side append-only Markdown report versions with a monotonic per-operation sequence, SHA-256 computed over UTF-8 content, required reason, author/time metadata, and operation audit event.
+- [x] Restrict version creation to operation leads with `ManageOperations`; allow only current operation members with `ViewOperations` to read/export the latest 20.
+- [x] Add Desktop server-save and report-version history/export controls; update public RU/EN site source and GitHub module descriptions with the current capability and hash limitations.
+- [x] Verify Release, ServerChecks, Desktop Smoke, all 66 Website tests, API script syntax, route inventory (86/114), and portable archive contents/hash.
+- [x] Refresh portable x64 after the final report-history UI disclosure: `artifacts/AstatRadon-0.5.0-blackops-report-versions-20261222-r3-win-x64.zip` (149,699,521 bytes; SHA-256 `2C2B0397A3D24D804D0D020E42A4C39EB0B359F3FDEAB55A47D45880D55B1F84`; 821 entries, launcher present, no PDB).
+- [ ] Run GitHub Quality CI for PostgreSQL report-version authorization, sequence, hash, and audit integration probes; no production deployment.

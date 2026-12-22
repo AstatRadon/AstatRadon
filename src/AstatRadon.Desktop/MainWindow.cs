@@ -4496,16 +4496,62 @@ try {
                         report.AppendLine(string.IsNullOrWhiteSpace(limitationsInput.Text) ? "Не заполнены." : limitationsInput.Text.Trim());
                         report.AppendLine();
                         report.AppendLine("## Ограничения автоматической выгрузки");
-                        report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. История показана в хронологическом порядке, но содержит только последние 200 событий. Отчёт не является неизменяемой копией или заверенным заключением. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности и связи ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
+                        report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. История показана в хронологическом порядке, но содержит только последние 200 событий. Серверная версия сохраняет переданный текст с SHA-256 и временем приёма, однако не подтверждает полноту, содержание или юридическую силу и не является сертифицированным хранением доказательств. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности и связи ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
+                        var reportText = report.ToString();
+                        var saveReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина сохранения серверной версии", PlaceholderText = "Минимум 8 символов", MaxLength = 500 };
+                        var savePanel = new StackPanel { Spacing = 8 };
+                        savePanel.Children.Add(new TextBlock { Text = operation.MemberRole == "lead" ? "Сервер создаст новую версию отчёта и сохранит исходный Markdown, SHA-256, автора, время и причину. Версии доступны участникам операции и не редактируются через приложение." : "Экспорт будет сохранён только на этом устройстве." , TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
+                        if (operation.MemberRole == "lead") savePanel.Children.Add(saveReason);
+                        var saveDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Сохранение отчёта", Content = savePanel, PrimaryButtonText = operation.MemberRole == "lead" ? "Сохранить серверную версию" : "Экспортировать локально", SecondaryButtonText = operation.MemberRole == "lead" ? "Экспортировать локально" : "", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
+                        var saveChoice = await saveDialog.ShowAsync();
+                        if (saveChoice == ContentDialogResult.None) return;
+                        if (operation.MemberRole == "lead" && saveChoice == ContentDialogResult.Primary)
+                        {
+                            if (saveReason.Text.Trim().Length < 8) { status.Text = "Укажите причину сохранения, минимум 8 символов."; return; }
+                            var saved = await account.CreateBlackOperationsReportVersionAsync(operation.Id, reportText, saveReason.Text.Trim());
+                            status.Text = $"Серверная версия отчёта {saved.GetProperty("version").GetInt32()} сохранена · SHA-256 {saved.GetProperty("sha256").GetString()}";
+                            return;
+                        }
                         var picker = new FileSavePicker { SuggestedFileName = $"black-ops-operation-{operation.Id:N}-report" };
                         picker.FileTypeChoices.Add("Markdown", [".md"]);
                         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                         var file = await picker.PickSaveFileAsync();
                         if (file is null) return;
-                        await FileIO.WriteTextAsync(file, report.ToString());
+                        await FileIO.WriteTextAsync(file, reportText);
                         status.Text = "Черновик отчёта сформирован и сохранён локально.";
                     }
                     catch (Exception ex) { status.Text = "Не удалось сформировать отчёт: " + Explain(ex); }
+                }));
+                row.Children.Add(Button("История серверных версий отчёта", async () =>
+                {
+                    try
+                    {
+                        var versions = await account.GetBlackOperationsReportVersionsAsync(operation.Id);
+                        var versionsPanel = new StackPanel { Spacing = 8 };
+                        versionsPanel.Children.Add(new TextBlock { Text = "Показаны последние 20 серверных версий. SHA-256 идентифицирует сохранённый текст, но не подтверждает полноту или юридическую силу отчёта.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
+                        if (versions.Count == 0) versionsPanel.Children.Add(new TextBlock { Text = "Серверные версии пока не сохранены.", Foreground = Brush(UiTokens.MutedText) });
+                        foreach (var version in versions)
+                        {
+                            var versionNumber = version.GetProperty("version").GetInt32();
+                            var content = version.GetProperty("content").GetString() ?? string.Empty;
+                            var hash = version.GetProperty("sha256").GetString() ?? "—";
+                            var createdAt = version.GetProperty("createdAt").GetDateTimeOffset().ToString("O");
+                            versionsPanel.Children.Add(new TextBlock { Text = $"Версия {versionNumber} · {createdAt} · {version.GetProperty("createdBy").GetString()}\nSHA-256: {hash}\nПричина: {version.GetProperty("reason").GetString()}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
+                            versionsPanel.Children.Add(Button($"Экспортировать версию {versionNumber}", async () =>
+                            {
+                                var picker = new FileSavePicker { SuggestedFileName = $"black-ops-operation-{operation.Id:N}-report-v{versionNumber}" };
+                                picker.FileTypeChoices.Add("Markdown", [".md"]);
+                                InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                var file = await picker.PickSaveFileAsync();
+                                if (file is null) return;
+                                await FileIO.WriteTextAsync(file, content);
+                                status.Text = $"Серверная версия отчёта {versionNumber} экспортирована. SHA-256: {hash}";
+                            }));
+                        }
+                        var versionsDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Серверные версии отчёта", Content = new ScrollViewer { Content = versionsPanel, MaxHeight = 560 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                        await versionsDialog.ShowAsync();
+                    }
+                    catch (Exception ex) { status.Text = "Не удалось загрузить версии отчёта: " + Explain(ex); }
                 }));
                 if (operation.MemberRole == "lead" && operation.Status == "draft")
                 {

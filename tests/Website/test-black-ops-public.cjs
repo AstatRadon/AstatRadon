@@ -69,5 +69,11 @@ assert.match(ruPage, /задачи могут зависеть от других
 assert.match(ruPage, /начать работу можно только после завершения всех предпосылок/i, 'Russian module catalog must disclose the prerequisite execution gate');
 assert.match(enPage, /tasks can depend on other tasks/i, 'English module catalog must disclose task sequencing');
 assert.match(enPage, /task cannot start until every prerequisite is completed/i, 'English module catalog must disclose the prerequisite execution gate');
+assert.match(ruPage, /сохранять серверные версии с порядковым номером, временем, причиной и SHA-256/i, 'Russian page must describe server-versioned reports and their integrity metadata');
+assert.match(enPage, /numbered server versions with time, reason, and SHA-256/i, 'English page must describe server-versioned reports and their integrity metadata');
+assert.match(ruPage, /участникам доступны последние 20 версий/i, 'Russian page must disclose the server report history limit');
+assert.match(enPage, /export the latest 20 as Markdown/i, 'English page must disclose the server report history limit');
+assert.match(ruPage, /не подтверждает полноту или юридическую силу/i, 'Russian page must disclose the limits of report hashes');
+assert.match(enPage, /does not prove completeness or legal validity/i, 'English page must disclose the limits of report hashes');
 
 console.log('PASS BLACK OPS public pages: 25 modules per language, announcement article pages, metadata, homepage entry, and sitemap/robots');

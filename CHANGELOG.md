@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Operation report versions · 2026-12-22
+
+Added server-side operation report versioning. Leads can save generated Markdown snapshots with monotonically increasing versions, server-computed SHA-256, author, timestamp, and reason; members can inspect and export the latest 20. Version creation is audited and serialized. Hashes do not certify report completeness or evidence custody.
+
 ## ASTAT BLACK OPS — Operation task sequencing · 2026-12-22
 
 Added operation-scoped task prerequisites with cycle and duplicate rejection, task-list/report visibility, and a server gate that prevents work from starting until all prerequisites are completed. Dependency changes are written to operation audit history. Route inventory now covers 86 Community and 112 Program routes.

@@ -1,3 +1,7 @@
+## ASTAT BLACK OPS — Operation report versions · 2026-12-22
+
+Operation leads can save a generated confidential Markdown snapshot as an append-only version, serialized under the operation row lock. The server records operation/version, content, SHA-256 over UTF-8 bytes, author, timestamp, and required reason; creation is audited. Members with ViewOperations can read and export the latest 20 versions. Desktop provides server-save and version-history actions. Hashes identify the received text but do not establish completeness, truth, or legal validity; certified evidence preservation remains unimplemented. Release build passed with 0 warnings/errors, ServerChecks, Desktop Smoke, all 66 Website tests, API script syntax, route inventory (86 Community / 114 Program), and diff checks. PostgreSQL integration and final CI are pending for this increment. Portable archive: `artifacts/AstatRadon-0.5.0-blackops-report-versions-20261222-r3-win-x64.zip`, 149,699,521 bytes, SHA-256 `2C2B0397A3D24D804D0D020E42A4C39EB0B359F3FDEAB55A47D45880D55B1F84`, 821 entries, launcher present, no PDB files. Production is unchanged.
+
 ## ASTAT BLACK OPS — Attack Surface Analyzer inventory increment · 2026-12-22
 
 ## ASTAT BLACK OPS — Operation task sequencing · 2026-12-22
