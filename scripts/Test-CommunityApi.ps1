@@ -276,6 +276,9 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals';body='{"reason":"Authorization boundary probe"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals/00000000-0000-0000-0000-000000000002/decision';body='{"decision":"approved","reason":"Authorization boundary probe"}'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials';body='{"title":"Probe material","sourceLabel":"Authorization fixture","sourceReference":"fixture-1","summary":"Authorization boundary probe material","confidence":3,"classification":"fact","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/review';body='{"decision":"accepted","reason":"Authorization boundary probe"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/status';body='{"status":"in_progress","reason":"Authorization boundary probe"}'}
     )
@@ -428,6 +431,22 @@ $probe$;
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
     $approvalHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($approvalHistory|Where-Object{$_.action -eq 'approval_requested'}).Count -ne 1 -or @($approvalHistory|Where-Object{$_.action -eq 'approval_decided'}).Count -ne 1){throw 'Approval request and independent decision were not recorded in operation audit history.'}
+    $materialBody=@{title='Preserve source record';sourceLabel='Public advisory test fixture';sourceReference='fixture:public-advisory-01';summary='The advisory reports a versioned issue in a test-owned product.';confidence=4;classification='fact';sha256=('a'*64)}|ConvertTo-Json -Compress
+    $materialCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $materialBody
+    Assert-Status $materialCreated 201 'BLACK OPS operation member can submit a scoped sourced material record'
+    $materialId=[string]($materialCreated.Content|ConvertFrom-Json).id
+    $memberMaterials=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -Headers $outsiderHeaders)
+    if(@($memberMaterials|Where-Object{$_.id -eq $materialId -and $_.confidence -eq 4 -and $_.classification -eq 'fact' -and $_.sha256 -eq ('a'*64) -and $_.reviewStatus -eq 'pending'}).Count -ne 1){throw 'Member material view lost its source, confidence, classification, integrity hash or pending review.'}
+    $nonmemberMaterials=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $nonmemberMaterials 403 'A nonmember cannot read operation materials'
+    $nonLeadMaterialReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/review") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='accepted';reason='Analyst review denial probe'}|ConvertTo-Json -Compress)
+    Assert-Status $nonLeadMaterialReview 403 'A nonlead cannot review submitted operation material'
+    $materialReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/review") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='accepted';reason='Source context and integrity reference reviewed'}|ConvertTo-Json -Compress)
+    Assert-Status $materialReview 200 'BLACK OPS lead can review a different member material submission'
+    $reviewedMaterials=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($reviewedMaterials|Where-Object{$_.id -eq $materialId -and $_.reviewStatus -eq 'accepted' -and $_.reviewReason -like '*integrity reference reviewed*' -and $_.canReview -eq $false}).Count -ne 1){throw 'Lead review result or reason was not persisted to the member-visible material record.'}
+    $materialHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($materialHistory|Where-Object{$_.action -eq 'material_submitted'}).Count -ne 1 -or @($materialHistory|Where-Object{$_.action -eq 'material_reviewed'}).Count -ne 1){throw 'Material submission and review were not recorded in operation history.'}
     $taskBody=@{title='Verify isolated artifact';description='Record hash and source for the test fixture';priority=1;assignedTo=$outsiderFixtureId}|ConvertTo-Json -Compress
     $taskCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $taskBody
     Assert-Status $taskCreated 201 'BLACK OPS operation lead can create a scoped task'
@@ -799,7 +818,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 95){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 98){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

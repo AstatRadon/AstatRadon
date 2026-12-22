@@ -22,3 +22,4 @@ public sealed record BlackOperationsCreateRequest(
     int Priority);
 
 public sealed record BlackOperationsTaskCreateRequest(string Title, string Description, int Priority, Guid? AssignedTo = null);
+public sealed record BlackOperationsMaterialCreateRequest(string Title, string SourceLabel, string SourceReference, string Summary, int Confidence, string Classification, string? Sha256 = null);

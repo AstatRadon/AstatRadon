@@ -414,6 +414,24 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsMaterialsAsync(Guid operationId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/materials", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task<JsonElement> SubmitBlackOperationsMaterialAsync(Guid operationId, BlackOperationsMaterialCreateRequest request, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/materials", JsonContent.Create(request), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
+	public async Task<JsonElement> ReviewBlackOperationsMaterialAsync(Guid operationId, Guid materialId, string decision, string reason, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/review", JsonContent.Create(new { decision, reason }), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsHistoryAsync(Guid operationId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,

@@ -2,7 +2,11 @@
 
 Updated: 2026-12-22
 
-## Current development checkpoint · Operation Center approvals
+## Current development checkpoint · Intelligence Transfer metadata records
+
+Operation members can submit operation-scoped text records with a source label/reference, summary, confidence, fact/hypothesis/lead classification and optional SHA-256. A lead reviews pending records with a reason; the submitter cannot review their own item. Records and decisions are audited. Desktop presents the submission and review flow. The format does not upload files or fetch source references, and no secure file transfer or per-tool authorization exists. Release build, ServerChecks, Desktop Smoke, all 66 Website regressions, route inventory (86 Community/98 Program), API integration-script syntax, and diff checks pass locally. Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-materials-20261222-r1-win-x64.zip` is built (149,655,718 bytes; SHA-256 `00AE7F68D376865C20D91C9E6FA131D36EEC2A48AB96C21F3B74D473732E7CFF`, 821 entries, 544 Desktop payload files, launcher present, no PDBs). API/PostgreSQL integration is pending the next GitHub Quality run. No production deployment was made.
+
+## Previous development checkpoint · Operation Center approvals
 
 Operation leads can request reasoned review of a draft; a separate non-lead member can approve or reject it, and leads cannot self-approve. Draft-to-active requires an approved request. Request, decision and transition are audited. Desktop presents the workflow. Release build, ServerChecks, Desktop Smoke and route inventory (86 Community/95 Program) pass locally. GitHub Quality run [#1214](https://github.com/AstatRadon/AstatRadon/actions/runs/51056045692) passed the complete PostgreSQL integration and Windows Release/regression suite. Production remains untouched.
 

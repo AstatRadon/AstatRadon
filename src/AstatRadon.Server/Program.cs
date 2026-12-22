@@ -456,6 +456,26 @@ if (args.Contains("--migrate"))
             updated_at timestamptz NOT NULL DEFAULT now());
         CREATE INDEX IF NOT EXISTS black_ops_operation_tasks_list
             ON astatradon.black_ops_operation_tasks(operation,status,priority,created_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_materials (
+            id uuid PRIMARY KEY,
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            title text NOT NULL CHECK(length(title) BETWEEN 3 AND 160),
+            source_label text NOT NULL CHECK(length(source_label) BETWEEN 3 AND 200),
+            source_reference text NOT NULL DEFAULT '' CHECK(length(source_reference)<=500),
+            summary text NOT NULL CHECK(length(summary) BETWEEN 10 AND 4000),
+            confidence smallint NOT NULL CHECK(confidence BETWEEN 1 AND 5),
+            classification text NOT NULL CHECK(classification IN ('fact','hypothesis','lead')),
+            sha256 text CHECK(sha256 IS NULL OR sha256 ~ '^[0-9A-Fa-f]{64}$'),
+            review_status text NOT NULL DEFAULT 'pending' CHECK(review_status IN ('pending','accepted','rejected')),
+            submitted_by uuid NOT NULL REFERENCES astatradon.accounts(id),
+            submitted_at timestamptz NOT NULL DEFAULT now(),
+            review_reason text,
+            reviewed_by uuid REFERENCES astatradon.accounts(id),
+            reviewed_at timestamptz,
+            CHECK ((review_status='pending' AND reviewed_by IS NULL AND reviewed_at IS NULL) OR
+                   (review_status<>'pending' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)));
+        CREATE INDEX IF NOT EXISTS black_ops_operation_materials_list
+            ON astatradon.black_ops_operation_materials(operation,review_status,submitted_at DESC);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -2785,6 +2805,42 @@ app.MapPost("/black-ops/operations/{operationId:guid}/members", async (Guid oper
     return Results.Created($"/black-ops/operations/{operationId:D}/members", new { accountId = resolvedAccountId.Value, role });
 });
 
+app.MapGet("/black-ops/operations/{operationId:guid}/materials", async (Guid operationId,HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
+    Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid parsedActorId)actorId=parsedActorId;}
+    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actorId.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
+    await using var command=db.CreateCommand("""
+        SELECT material.id,material.title,material.source_label,material.source_reference,material.summary,material.confidence,material.classification,material.sha256,material.review_status,material.submitted_at,COALESCE(submitter.name,material.submitted_by::text),material.review_reason,material.reviewed_at,COALESCE(reviewer.name,material.reviewed_by::text),
+          EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members lead WHERE lead.operation=material.operation AND lead.account=$2 AND lead.member_role='lead' AND lead.account<>material.submitted_by)
+        FROM astatradon.black_ops_operation_materials material LEFT JOIN astatradon.accounts submitter ON submitter.id=material.submitted_by LEFT JOIN astatradon.accounts reviewer ON reviewer.id=material.reviewed_by
+        WHERE material.operation=$1 ORDER BY material.submitted_at DESC,material.id LIMIT 200
+        """);Add(command,operationId,actorId.Value);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();
+    while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),title=reader.GetString(1),sourceLabel=reader.GetString(2),sourceReference=reader.GetString(3),summary=reader.GetString(4),confidence=reader.GetInt16(5),classification=reader.GetString(6),sha256=reader.IsDBNull(7)?null:reader.GetString(7),reviewStatus=reader.GetString(8),submittedAt=reader.GetDateTime(9),submittedBy=reader.GetString(10),reviewReason=reader.IsDBNull(11)?null:reader.GetString(11),reviewedAt=reader.IsDBNull(12)?(DateTime?)null:reader.GetDateTime(12),reviewer=reader.IsDBNull(13)?null:reader.GetString(13),canReview=reader.GetBoolean(14)});
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/materials",async(Guid operationId,HttpContext ctx,BlackOperationsMaterialRequest request,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
+    var title=request.Title?.Trim();var source=request.SourceLabel?.Trim();var reference=request.SourceReference?.Trim()??"";var summary=request.Summary?.Trim();var classification=request.Classification?.Trim().ToLowerInvariant();var hash=request.Sha256?.Trim();
+    if(title is null||title.Length is <3 or >160||source is null||source.Length is <3 or >200||reference.Length>500||summary is null||summary.Length is <10 or >4000||request.Confidence is <1 or >5||classification is not("fact" or "hypothesis" or "lead")||(hash is not null&&(hash.Length!=64||!hash.All(Uri.IsHexDigit))))return Results.BadRequest(new{error="invalid_black_ops_material"});
+    Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
+    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    var newMaterialId=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    await using(var insert=new NpgsqlCommand(""" INSERT INTO astatradon.black_ops_operation_materials(id,operation,title,source_label,source_reference,summary,confidence,classification,sha256,submitted_by) SELECT $1,o.id,$3,$4,$5,$6,$7,$8,$9,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$10 AND o.status<>'closed' """,connection,transaction)){Add(insert,newMaterialId,actorId.Value,title,source,reference,summary,request.Confidence,classification,(object?)hash??DBNull.Value,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_submitted',$3)",connection,transaction)){Add(audit,operationId,actorId.Value,$"{newMaterialId:D} · {classification} · confidence {request.Confidence} · source {source}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/materials",new{id=newMaterialId,reviewStatus="pending"});
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/review",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialReviewRequest request,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();var decision=request.Decision?.Trim().ToLowerInvariant();var reason=request.Reason?.Trim();if(decision is not("accepted" or "rejected")||reason is null||reason.Length is <8 or >1000)return Results.BadRequest(new{error="invalid_material_review"});
+    Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
+    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);Guid submitter;
+    await using(var check=new NpgsqlCommand(""" SELECT item.submitted_by FROM astatradon.black_ops_operation_materials item JOIN astatradon.black_ops_operations o ON o.id=item.operation AND o.status<>'closed' JOIN astatradon.black_ops_operation_members m ON m.operation=item.operation AND m.account=$3 AND m.member_role='lead' WHERE item.id=$1 AND item.operation=$2 AND item.review_status='pending' AND item.submitted_by<>$3 FOR UPDATE OF item,o """,connection,transaction)){Add(check,materialId,operationId,actorId.Value);var value=await check.ExecuteScalarAsync(ct);if(value is not Guid id)return Results.StatusCode(403);submitter=id;}
+    await using(var update=new NpgsqlCommand("UPDATE astatradon.black_ops_operation_materials SET review_status=$2,review_reason=$3,reviewed_by=$4,reviewed_at=now() WHERE id=$1",connection,transaction)){Add(update,materialId,decision,reason,actorId.Value);await update.ExecuteNonQueryAsync(ct);}
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_reviewed',$3)",connection,transaction)){Add(audit,operationId,actorId.Value,$"{materialId:D} · {decision} · submitted by {submitter:D} · {reason}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Ok(new{id=materialId,reviewStatus=decision});
+});
+
 app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
@@ -4184,6 +4240,8 @@ record BlackOperationsTaskRequest(string? Title,string? Description,int Priority
 record BlackOperationsTaskStatusRequest(string? Status,string? Reason);
 record BlackOperationsApprovalRequest(string? Reason);
 record BlackOperationsApprovalDecisionRequest(string? Decision,string? Reason);
+record BlackOperationsMaterialRequest(string? Title,string? SourceLabel,string? SourceReference,string? Summary,int Confidence,string? Classification,string? Sha256);
+record BlackOperationsMaterialReviewRequest(string? Decision,string? Reason);
 record ProfessionalStatusRequest(string? Status, string? Reason);
 record ProfessionalStatusDefinitionRequest(string? Key, string? Title, string? Description, string? Color, string? Icon, int DisplayPriority);
 record ModerationAppealAccessRequest(string? Mode,string? Email,string? Password,string? Message,string? TotpCode);

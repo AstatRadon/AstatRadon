@@ -4347,6 +4347,74 @@ try {
                         catch (Exception ex) { status.Text = "Не удалось запросить одобрение: " + Explain(ex); }
                     }));
                 }
+                var materialRows = new StackPanel { Spacing = 5 };
+                try
+                {
+                    var materials = await account.GetBlackOperationsMaterialsAsync(operation.Id);
+                    if (materials.Count == 0) materialRows.Children.Add(new TextBlock { Text = "Записей пока нет. Передаются только текстовые сведения и контрольная сумма, не файлы.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                    foreach (var material in materials)
+                    {
+                        string ReadText(string key, string fallback = "") => material.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? fallback : fallback;
+                        var materialTitle = ReadText("title", "Запись");
+                        var sourceLabel = ReadText("sourceLabel");
+                        var sourceReference = ReadText("sourceReference");
+                        var summary = ReadText("summary");
+                        var classification = ReadText("classification");
+                        var reviewStatus = ReadText("reviewStatus", "pending");
+                        var confidence = material.TryGetProperty("confidence", out var confidenceValue) && confidenceValue.TryGetInt32(out var confidenceNumber) ? confidenceNumber : 0;
+                        var sha256 = ReadText("sha256");
+                        var reviewReason = ReadText("reviewReason");
+                        var materialId = material.TryGetProperty("id", out var idValue) && idValue.TryGetGuid(out var parsedId) ? parsedId : Guid.Empty;
+                        materialRows.Children.Add(new TextBlock { Text = $"{materialTitle} · {classification} · уверенность {confidence}/5 · проверка: {reviewStatus}\nИсточник: {sourceLabel}{(string.IsNullOrWhiteSpace(sourceReference) ? "" : " · " + sourceReference)}\n{summary}{(string.IsNullOrWhiteSpace(sha256) ? "" : "\nSHA-256: " + sha256)}{(string.IsNullOrWhiteSpace(reviewReason) ? "" : "\nРешение: " + reviewReason)}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        if (reviewStatus == "pending" && materialId != Guid.Empty && material.TryGetProperty("canReview", out var canReviewValue) && canReviewValue.ValueKind == JsonValueKind.True)
+                        {
+                            var reviewReasonInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина проверки", PlaceholderText = "Минимум 8 символов", MaxLength = 1000 };
+                            materialRows.Children.Add(reviewReasonInput);
+                            foreach (var choice in new[] { ("accepted", "Принять запись"), ("rejected", "Отклонить запись") })
+                            {
+                                var decision = choice.Item1;
+                                materialRows.Children.Add(Button(choice.Item2, async () =>
+                                {
+                                    if (reviewReasonInput.Text.Trim().Length < 8) { status.Text = "Укажите причину проверки, минимум 8 символов."; return; }
+                                    try { await account.ReviewBlackOperationsMaterialAsync(operation.Id, materialId, decision, reviewReasonInput.Text.Trim()); status.Text = decision == "accepted" ? "Запись принята с обоснованием." : "Запись отклонена с обоснованием."; await LoadOperations(); }
+                                    catch (Exception ex) { status.Text = "Не удалось сохранить проверку: " + Explain(ex); }
+                                }));
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex) { materialRows.Children.Add(new TextBlock { Text = "Записи недоступны: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }
+                row.Children.Add(new TextBlock { Text = "Материалы и источники операции", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                row.Children.Add(materialRows);
+                if (operation.Status != "closed")
+                {
+                    var materialTitleInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Название записи", MaxLength = 160 };
+                    var materialSourceInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Источник или тип", PlaceholderText = "Например: публичная документация", MaxLength = 200 };
+                    var materialReferenceInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ссылка или обозначение источника (не открывается приложением)", MaxLength = 500 };
+                    var materialSummaryInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Краткое содержание", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70 };
+                    var materialConfidenceInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Уверенность", MinWidth = 160 };
+                    foreach (var score in Enumerable.Range(1, 5)) materialConfidenceInput.Items.Add(new ComboBoxItem { Content = $"{score} из 5", Tag = score });
+                    materialConfidenceInput.SelectedIndex = 2;
+                    var materialClassInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Классификация", MinWidth = 160 };
+                    foreach (var item in new[] { ("fact", "Факт"), ("hypothesis", "Гипотеза"), ("lead", "Зацепка") }) materialClassInput.Items.Add(new ComboBoxItem { Content = item.Item2, Tag = item.Item1 });
+                    materialClassInput.SelectedIndex = 0;
+                    var materialHashInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "SHA-256 (если применимо)", MaxLength = 64 };
+                    foreach (var field in new Control[] { materialTitleInput, materialSourceInput, materialReferenceInput, materialSummaryInput, materialConfidenceInput, materialClassInput, materialHashInput }) row.Children.Add(field);
+                    row.Children.Add(new TextBlock { Text = "Файлы не загружаются; ссылка не извлекается автоматически. Не добавляйте секреты или персональные данные.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                    row.Children.Add(Button("Добавить запись материала", async () =>
+                    {
+                        if (materialTitleInput.Text.Trim().Length < 3 || materialSourceInput.Text.Trim().Length < 3 || materialSummaryInput.Text.Trim().Length < 10 || materialConfidenceInput.SelectedItem is not ComboBoxItem confidenceItem || confidenceItem.Tag is not int score || materialClassInput.SelectedItem is not ComboBoxItem classItem || classItem.Tag is not string classKey)
+                        { status.Text = "Заполните название, источник и содержание; проверьте уверенность и классификацию."; return; }
+                        var hash = materialHashInput.Text.Trim();
+                        if (hash.Length > 0 && (hash.Length != 64 || !hash.All(Uri.IsHexDigit))) { status.Text = "SHA-256 должен содержать 64 шестнадцатеричных символа."; return; }
+                        try
+                        {
+                            await account.SubmitBlackOperationsMaterialAsync(operation.Id, new BlackOperationsMaterialCreateRequest(materialTitleInput.Text.Trim(), materialSourceInput.Text.Trim(), materialReferenceInput.Text.Trim(), materialSummaryInput.Text.Trim(), score, classKey, string.IsNullOrWhiteSpace(hash) ? null : hash.ToLowerInvariant()));
+                            status.Text = "Запись добавлена и ожидает проверки руководителем операции."; await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось добавить запись: " + Explain(ex); }
+                    }));
+                }
                 var taskRows = new StackPanel { Spacing = 4 };
                 try
                 {
