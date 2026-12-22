@@ -696,3 +696,5 @@ GitHub Actions #1179 для коммита `2b7b2ea` завершился усп
 Публичный GitHub API повторно подтвердил описание репозитория и все десять требуемых topics: cybersecurity, digital-forensics, ethical-hacking, incident-response, investigation-platform, osint, red-team, security-research, threat-intelligence, windows. Ранее статус «не удалось обновить» устарел. Это обновление метаданных репозитория не меняет блокировку публикации сайта: Terms/Privacy всё ещё требуют одобрения владельца.
 
 На RU/EN исходных страницах добавлена отдельная мобильная раскладка слогана; узкий headless-предпросмотр показал, что короткие строки помещаются. BLACK OPS public regression test подтвердил обе версии и проходит. Полная проверка реальных CSS viewport, клавиатуры и screen reader всё ещё не закрыта.
+
+Подготовлены безопасные RU/EN скриншоты публичной страницы из локального исходника (`docs/assets/black-ops-hero-ru.png`, `black-ops-hero-en.png`) и добавлены в оба README. На изображениях нет входа, персональных или закрытых данных. Это изображения исходной страницы; production URL пока не опубликован.

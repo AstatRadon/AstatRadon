@@ -33,3 +33,5 @@ GitHub Actions run #1179 for commit `2b7b2ea` passed: Windows Release, ServerChe
 The public GitHub API now confirms the requested repository description and all ten topics: cybersecurity, digital-forensics, ethical-hacking, incident-response, investigation-platform, osint, red-team, security-research, threat-intelligence, and windows. The earlier note saying repository metadata could not be updated is obsolete. This metadata verification does not clear the website publication gate; Terms/Privacy still need owner approval.
 
 Added a dedicated mobile slogan layout to the Russian and English source pages. The narrow headless preview showed the shorter lines fitting, and the focused BLACK OPS public regression passed for both languages. Full device CSS viewport, keyboard, and screen-reader review remains open.
+
+Captured safe Russian and English screenshots of the public page from the local source and added them to both READMEs under `docs/assets/black-ops-hero-ru.png` and `black-ops-hero-en.png`. The images contain no signed-in, personal, or restricted information. These are source-page captures; the production URL remains unpublished.

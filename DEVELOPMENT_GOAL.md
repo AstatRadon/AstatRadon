@@ -1618,7 +1618,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [x] Русская и английская документация README, BLACK OPS, mission, architecture, roadmap, security, ethics, acceptable use, contributing, changelog и implementation status.
 - [x] README: логотип, официальный сайт, миссия, достоверная история, архитектура, существующие функции и ограничения.
 - [x] Перечислить все 25 модулей с точным статусом implemented / partial / planned.
-- [ ] Добавить публично безопасные реальные скриншоты после подготовки снимков без личных или закрытых данных.
+- [x] Добавить публично безопасные реальные RU/EN скриншоты страницы BLACK OPS в `docs/assets/` и README; кадры захвачены из локального исходника, не содержат аккаунтов, личных данных или закрытых экранов.
 - [x] Публичная `/black-ops/`: первый экран, анимированная сеть, миссия, подразделение, правила, 25 модулей, архитектура workflow, roadmap, доступ, безопасность, контакты через официальный Support, GitHub и обновления.
 - [x] Главная страница, description, canonical, Open Graph, Schema.org, sitemap.xml, robots.txt и ссылки без обязательной регистрации.
 - [x] Публичное объявление эксперимента опубликовано отдельными русской и английской страницами в исходниках; фактологические формулировки и structured data проверены. Live публикация ещё закрыта release gate.

@@ -90,7 +90,11 @@ The product evolves as one Desktop + Website + API platform. Current features an
 
 ## Screenshots
 
-Public-safe BLACK OPS screenshots will be added after verifiable screens exist and can be captured without personal or restricted investigation data. The existing product has a public demonstration on the [home page](https://astatradon.online/); its sample cards are labelled as examples.
+The public experiment page is shown below in Russian and English. These safe captures contain only the public description; no private features or user data are shown.
+
+![ASTAT BLACK OPS public page in Russian](docs/assets/black-ops-hero-ru.png)
+
+![ASTAT BLACK OPS public page in English](docs/assets/black-ops-hero-en.png)
 
 ## Contributing
 
