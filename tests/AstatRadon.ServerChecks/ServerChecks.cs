@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 using SkiaSharp;
 
 internal static class ServerChecks
@@ -72,6 +73,38 @@ internal static class ServerChecks
         if (rejectedVaultDecryptions != 2 || malformedKeyAccepted || wrongLengthKeyAccepted || BlackVaultEncryption.TryLoadKey(Convert.ToBase64String(vaultKey), out var loadedKey) is false || !loadedKey.SequenceEqual(vaultKey))
             throw new InvalidOperationException("Black Vault must reject tampering, material substitution, and malformed or wrong-length keys.");
         Console.WriteLine("PASS Black Vault AES-256-GCM round-trip, material binding, tamper rejection, and strict key validation");
+        var oldVaultKey = Enumerable.Repeat((byte)0x11, BlackVaultEncryption.KeyBytes).ToArray();
+        var activeVaultKey = Enumerable.Repeat((byte)0x22, BlackVaultEncryption.KeyBytes).ToArray();
+        var ringConfiguration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Security:BlackVault:ActiveKeyId"] = "key-b",
+            ["Security:BlackVault:Keys:key-a"] = Convert.ToBase64String(oldVaultKey),
+            ["Security:BlackVault:Keys:key-b"] = Convert.ToBase64String(activeVaultKey)
+        }).Build();
+        if (!BlackVaultKeyRing.TryLoad(ringConfiguration, out var loadedRing) || loadedRing is null)
+            throw new InvalidOperationException("Black Vault key ring must load a valid active key and retained historical keys.");
+        using (loadedRing)
+        {
+            if (loadedRing.ActiveKeyId != "key-b" || !loadedRing.ActiveKey.Span.SequenceEqual(activeVaultKey) ||
+                !loadedRing.TryGetKey("key-a", out var historicalKey) || !historicalKey.Span.SequenceEqual(oldVaultKey) ||
+                loadedRing.TryGetKey("missing", out _))
+                throw new InvalidOperationException("Black Vault key ring did not select the active key or retain historical keys correctly.");
+        }
+        var legacyRingConfiguration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Security:BlackVaultEncryptionKey"] = Convert.ToBase64String(oldVaultKey)
+        }).Build();
+        if (!BlackVaultKeyRing.TryLoad(legacyRingConfiguration, out var legacyRing) || legacyRing is null || legacyRing.ActiveKeyId != "legacy-v1")
+            throw new InvalidOperationException("Black Vault key ring must preserve compatibility with the existing single-key configuration.");
+        legacyRing.Dispose();
+        var invalidRingConfiguration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Security:BlackVault:ActiveKeyId"] = "absent",
+            ["Security:BlackVault:Keys:key-a"] = Convert.ToBase64String(oldVaultKey)
+        }).Build();
+        if (BlackVaultKeyRing.TryLoad(invalidRingConfiguration, out _))
+            throw new InvalidOperationException("Black Vault key ring must fail closed when the active key is missing.");
+        Console.WriteLine("PASS Black Vault key ring selects an active key, retains old keys for decryption, fails closed, and supports legacy configuration");
         using (var accountHandler = AccountHttpHandler.CreateHandler())
             if (accountHandler.AllowAutoRedirect || accountHandler.UseCookies)
                 throw new InvalidOperationException("Account HTTP handler must reject redirects and cookies.");
@@ -105,6 +138,9 @@ internal static class ServerChecks
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_task_dependencies",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_approvals",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_materials",
+            "key_id text NOT NULL DEFAULT 'legacy-v1'",
+            "file.key_id,file.filename_nonce",
+            "keyRing.TryGetKey(keyId,out var vaultKey)",
             "black_ops_material_custody_action_check CHECK(action IN ('submitted','accepted','rejected','file_attached','file_downloaded'))",
             "AND pg_get_constraintdef(oid) LIKE '%file_downloaded%'",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_entities",

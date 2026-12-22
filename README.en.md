@@ -52,7 +52,7 @@ The [BLACK_OPS.md](BLACK_OPS.en.md) catalog describes all 25 modules, their curr
 16. Operation Workflow — tasks, checks, and approvals.
 17. ASTAT Tactical AI — reviewable hypotheses without autonomous system access.
 18. Tactical Communications — private rooms and material exchange.
-19. Black Vault — partial: the API and Desktop support one attachment up to 1.5 MiB per operation material; the server stores file and filename as AES-256-GCM ciphertext, verifies SHA-256, audits transfer, and includes attachment/download events in the verifiable custody chain. The server key is not configured; backup and external anchoring are not ready.
+19. Black Vault — partial: the API and Desktop support one attachment up to 1.5 MiB per operation material; the server stores file and filename as AES-256-GCM ciphertext, verifies SHA-256, audits transfer, and includes attachment/download events in the verifiable custody chain. The server supports an active key ID and retained keys for reading older files; no production key is configured, and safe re-encryption/retirement, backup, and external anchoring remain open.
 20. Operation Report — confidential local draft with the current team roster, sources, timeline, and analyst findings; certified preservation is not implemented.
 21. ASTAT SHADOW — public indicators and owned infrastructure monitoring.
 22. ASTAT SPECTRE — analysis of supplied PCAP/PCAPNG.

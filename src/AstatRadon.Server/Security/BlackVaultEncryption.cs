@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Configuration;
 
 namespace AstatRadon.Server.Security;
 
@@ -68,4 +69,70 @@ public static class BlackVaultEncryption
     }
 
     public sealed record EncryptedPayload(int Version, string Purpose, byte[] Nonce, byte[] Ciphertext, byte[] Tag);
+}
+
+/// <summary>Loads an active encryption key and retained historical keys without exposing key material.</summary>
+public sealed class BlackVaultKeyRing : IDisposable
+{
+    private readonly Dictionary<string, byte[]> _keys;
+    public string ActiveKeyId { get; }
+    public ReadOnlyMemory<byte> ActiveKey => _keys[ActiveKeyId];
+
+    private BlackVaultKeyRing(string activeKeyId, Dictionary<string, byte[]> keys)
+    {
+        ActiveKeyId = activeKeyId;
+        _keys = keys;
+    }
+
+    public bool TryGetKey(string keyId, out ReadOnlyMemory<byte> key)
+    {
+        if (_keys.TryGetValue(keyId, out var value))
+        {
+            key = value;
+            return true;
+        }
+        key = ReadOnlyMemory<byte>.Empty;
+        return false;
+    }
+
+    public static bool TryLoad(IConfiguration configuration, out BlackVaultKeyRing? ring)
+    {
+        ring = null;
+        var keys = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var configuredKeys = configuration.GetSection("Security:BlackVault:Keys").GetChildren().ToArray();
+        if (configuredKeys.Length == 0)
+        {
+            if (!BlackVaultEncryption.TryLoadKey(configuration["Security:BlackVaultEncryptionKey"], out var legacyKey)) return false;
+            keys.Add("legacy-v1", legacyKey);
+            ring = new BlackVaultKeyRing("legacy-v1", keys);
+            return true;
+        }
+
+        foreach (var item in configuredKeys)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(item.Key, "^[A-Za-z0-9_-]{1,32}$") ||
+                !BlackVaultEncryption.TryLoadKey(item.Value, out var key))
+            {
+                foreach (var loaded in keys.Values) CryptographicOperations.ZeroMemory(loaded);
+                return false;
+            }
+            keys.Add(item.Key, key);
+        }
+
+        var activeKeyId = configuration["Security:BlackVault:ActiveKeyId"];
+        if (activeKeyId is null || !keys.ContainsKey(activeKeyId))
+        {
+            foreach (var loaded in keys.Values) CryptographicOperations.ZeroMemory(loaded);
+            return false;
+        }
+
+        ring = new BlackVaultKeyRing(activeKeyId, keys);
+        return true;
+    }
+
+    public void Dispose()
+    {
+        foreach (var key in _keys.Values) CryptographicOperations.ZeroMemory(key);
+        _keys.Clear();
+    }
 }

@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Black Vault key ring · 2026-12-23
+
+Black Vault attachments now store a key ID. The API encrypts new files with the configured active key and decrypts existing files with their retained key ID. Existing single-key configuration remains mapped to `legacy-v1`; an operator note documents the safe overlap configuration and explicitly leaves bulk re-encryption/retirement open. PostgreSQL integration now starts with an active and historical key and verifies the active ID on upload.
+
 ## ASTAT BLACK OPS — Black Vault custody events · 2026-12-23
 
 Attachment and download events now extend the material SHA-256 custody chain with the actor, verified digest and byte count. Added a startup migration that expands the allowed custody actions on existing databases. Appends serialize by locking the material row before reading the chain tail. PostgreSQL integration checks verify the complete submission, attachment, download, and review sequence.
