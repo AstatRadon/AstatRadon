@@ -3009,6 +3009,25 @@ app.MapPost("/black-ops/operations/{operationId:guid}/surface",async(Guid operat
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'surface_asset_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{id:D} · {assetType} · {classification} · declared scope {scope}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/surface",new{id});
 });
 
+app.MapGet("/black-ops/operations/{operationId:guid}/recon/dns",async(Guid operationId,HttpContext ctx,IHttpClientFactory clients,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var domain=ctx.Request.Query["domain"].ToString().Trim().TrimEnd('.').ToLowerInvariant();
+    var type=ctx.Request.Query["type"].ToString().Trim().ToUpperInvariant();
+    if(domain.Length is <3 or >253||!domain.Contains('.')||domain.Split('.').Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant))||Regex.IsMatch(domain,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||type is not("A" or "AAAA" or "MX" or "TXT"))return Results.BadRequest(new{error="invalid_scoped_dns_query"});
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"UseTools",ct))return Results.StatusCode(403);
+    await using(var allowed=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active' AND EXISTS(SELECT 1 FROM regexp_split_to_table(o.authorized_scope,E'[,;\\n]+') AS scope_entries(scope_entry) WHERE lower(trim(scope_entry))=lower($3))")){Add(allowed,operationId,actor.Value,domain);if(await allowed.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
+    try{
+        using var response=await clients.CreateClient("PublicDns").GetAsync("https://cloudflare-dns.com/dns-query?name="+Uri.EscapeDataString(domain)+"&type="+type,HttpCompletionOption.ResponseHeadersRead,ct);
+        if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==HttpStatusCode.TooManyRequests?429:503);
+        var bytes=await ReadBoundedResponseAsync(response.Content,256_000,ct);if(bytes is null)return Results.StatusCode(502);
+        using var document=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=12});var root=document.RootElement;
+        var answers=root.TryGetProperty("Answer",out var answerNodes)&&answerNodes.ValueKind==JsonValueKind.Array?answerNodes.EnumerateArray().Take(50).Select(item=>new{data=item.TryGetProperty("data",out var dataNode)&&dataNode.ValueKind==JsonValueKind.String?(dataNode.GetString() is {Length:>1024} value?value[..1024]:dataNode.GetString()):null,ttl=item.TryGetProperty("TTL",out var ttlNode)&&ttlNode.TryGetInt32(out var ttlValue)?ttlValue:(int?)null}).ToArray():Array.Empty<object>();
+        var updatedAt=DateTimeOffset.UtcNow;
+        await using(var audit=db.CreateCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'scoped_dns_lookup',$3)")){Add(audit,operationId,actor.Value,$"{domain} · {type} · {answers.Length} answers · Cloudflare DNS-over-HTTPS · {updatedAt:O}");await audit.ExecuteNonQueryAsync(ct);}
+        ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{domain,type,source="Cloudflare 1.1.1.1 DNS-over-HTTPS",updatedAt,answers});
+    }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
+});
+
 app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();

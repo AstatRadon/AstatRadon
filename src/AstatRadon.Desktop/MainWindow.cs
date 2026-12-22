@@ -4558,6 +4558,31 @@ try {
                             try { await account.AddBlackOperationsSurfaceAssetAsync(operation.Id, new BlackOperationsSurfaceAssetCreateRequest(assetType, identifierInput.Text.Trim(), assetDetailsInput.Text.Trim(), scopeReferenceInput.Text.Trim(), classification, confidence, assetSourceInput.Text.Trim())); status.Text = "Актив сохранён в ручном инвентаре; сетевые проверки не выполнялись."; await LoadOperations(); }
                             catch (Exception ex) { status.Text = "Не удалось сохранить актив: " + Explain(ex); }
                         }));
+                        var reconDomainInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Точный домен из разрешённой области", PlaceholderText = "example.org", MaxLength = 253, MinWidth = 280 };
+                        var reconTypeInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Тип DNS", MinWidth = 120 };
+                        foreach (var dnsType in new[] { "A", "AAAA", "MX", "TXT" }) reconTypeInput.Items.Add(new ComboBoxItem { Content = dnsType, Tag = dnsType });
+                        reconTypeInput.SelectedIndex = 0;
+                        var reconOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+                        row.Children.Add(reconDomainInput);
+                        row.Children.Add(reconTypeInput);
+                        row.Children.Add(Button("Проверить DNS в scope", async () =>
+                        {
+                            var scopedDomain = reconDomainInput.Text.Trim();
+                            if (reconTypeInput.SelectedItem is not ComboBoxItem selectedDnsType || selectedDnsType.Tag is not string dnsType || string.IsNullOrWhiteSpace(scopedDomain)) { status.Text = "Введите домен и выберите тип DNS."; return; }
+                            try
+                            {
+                                var lookup = await account.LookupBlackOperationsScopedDnsAsync(operation.Id, scopedDomain, dnsType);
+                                var values = lookup.TryGetProperty("answers", out var answerValues) && answerValues.ValueKind == JsonValueKind.Array
+                                    ? string.Join("\n", answerValues.EnumerateArray().Select(answer => answer.TryGetProperty("data", out var data) ? data.GetString() ?? "(пусто)" : "(пусто)"))
+                                    : "Записей нет.";
+                                var source = lookup.TryGetProperty("source", out var sourceNode) ? sourceNode.GetString() : "публичный DNS";
+                                var time = lookup.TryGetProperty("updatedAt", out var timeNode) && timeNode.TryGetDateTimeOffset(out var observedAt) ? observedAt.ToLocalTime().ToString("g") : "сейчас";
+                                reconOutput.Text = $"{scopedDomain} · {dnsType}\n{values}\nИсточник: {source} · время: {time}";
+                                status.Text = "Пассивный DNS-запрос выполнен и записан в аудит операции.";
+                            }
+                            catch (Exception ex) { reconOutput.Text = "Проверка отклонена или недоступна: " + Explain(ex); }
+                        }));
+                        row.Children.Add(reconOutput);
                     }
                 }
                 catch (Exception ex) { row.Children.Add(new TextBlock { Text = "Инвентарь поверхности недоступен: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }
