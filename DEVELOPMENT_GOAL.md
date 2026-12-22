@@ -1841,5 +1841,5 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Push the audited deadline controls and integration assertions (`fe37e94`); correct stale audit matching and route-count assertions found by CI, then verify GitHub Quality #1266 passed Windows and PostgreSQL jobs.
 - [x] Include task UTC deadlines (and an explicit “not set” value) in the local Operation Report and cover it in Desktop Smoke and bilingual Website regression assertions.
 - [x] Rebuild and inspect portable x64; verify 821 ZIP entries, 543 Desktop files, startup manifest, no PDB files, and SHA-256.
-- [ ] Push the report improvement and verify GitHub CI.
+- [x] Push the report improvement (`8037ad6`) and verify GitHub Quality #1268 passed Windows and PostgreSQL jobs.
 - [ ] Continue BLACK OPS implementation; production publishing remains gated by legal approval and explicit release authorization.
