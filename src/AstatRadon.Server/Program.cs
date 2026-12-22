@@ -476,6 +476,36 @@ if (args.Contains("--migrate"))
                    (review_status<>'pending' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)));
         CREATE INDEX IF NOT EXISTS black_ops_operation_materials_list
             ON astatradon.black_ops_operation_materials(operation,review_status,submitted_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_entities (
+            id uuid PRIMARY KEY,
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            label text NOT NULL CHECK(length(label) BETWEEN 2 AND 180),
+            kind text NOT NULL CHECK(kind IN ('domain','ip','url','email','hash','account','other')),
+            summary text NOT NULL CHECK(length(summary) BETWEEN 10 AND 2000),
+            classification text NOT NULL CHECK(classification IN ('fact','hypothesis','lead')),
+            confidence smallint NOT NULL CHECK(confidence BETWEEN 1 AND 5),
+            source_reference text NOT NULL DEFAULT '' CHECK(length(source_reference)<=500),
+            created_by uuid NOT NULL REFERENCES astatradon.accounts(id),
+            created_at timestamptz NOT NULL DEFAULT now(),
+            UNIQUE(operation,id));
+        CREATE INDEX IF NOT EXISTS black_ops_operation_entities_list
+            ON astatradon.black_ops_operation_entities(operation,created_at DESC);
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_entity_links (
+            id uuid PRIMARY KEY,
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            from_entity uuid NOT NULL,
+            to_entity uuid NOT NULL,
+            relation text NOT NULL CHECK(length(relation) BETWEEN 3 AND 120),
+            explanation text NOT NULL CHECK(length(explanation) BETWEEN 10 AND 1000),
+            classification text NOT NULL CHECK(classification IN ('fact','hypothesis','lead')),
+            confidence smallint NOT NULL CHECK(confidence BETWEEN 1 AND 5),
+            created_by uuid NOT NULL REFERENCES astatradon.accounts(id),
+            created_at timestamptz NOT NULL DEFAULT now(),
+            CHECK(from_entity<>to_entity),
+            FOREIGN KEY(operation,from_entity) REFERENCES astatradon.black_ops_operation_entities(operation,id) ON DELETE CASCADE,
+            FOREIGN KEY(operation,to_entity) REFERENCES astatradon.black_ops_operation_entities(operation,id) ON DELETE CASCADE);
+        CREATE INDEX IF NOT EXISTS black_ops_operation_entity_links_list
+            ON astatradon.black_ops_operation_entity_links(operation,created_at DESC);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_audit (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -2841,6 +2871,28 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_reviewed',$3)",connection,transaction)){Add(audit,operationId,actorId.Value,$"{materialId:D} · {decision} · submitted by {submitter:D} · {reason}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Ok(new{id=materialId,reviewStatus=decision});
 });
 
+app.MapGet("/black-ops/operations/{operationId:guid}/matrix",async(Guid operationId,HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actor.Value,ct))return Results.StatusCode(403);
+    await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
+    await using var entityCommand=db.CreateCommand("SELECT id,label,kind,summary,classification,confidence,source_reference,created_at FROM astatradon.black_ops_operation_entities WHERE operation=$1 ORDER BY created_at DESC,id LIMIT 300");Add(entityCommand,operationId);await using var er=await entityCommand.ExecuteReaderAsync(ct);var entities=new List<object>();while(await er.ReadAsync(ct))entities.Add(new{id=er.GetGuid(0),label=er.GetString(1),kind=er.GetString(2),summary=er.GetString(3),classification=er.GetString(4),confidence=er.GetInt16(5),sourceReference=er.GetString(6),createdAt=er.GetDateTime(7)});await er.CloseAsync();
+    await using var linkCommand=db.CreateCommand("SELECT id,from_entity,to_entity,relation,explanation,classification,confidence,created_at FROM astatradon.black_ops_operation_entity_links WHERE operation=$1 ORDER BY created_at DESC,id LIMIT 500");Add(linkCommand,operationId);await using var lr=await linkCommand.ExecuteReaderAsync(ct);var links=new List<object>();while(await lr.ReadAsync(ct))links.Add(new{id=lr.GetGuid(0),fromEntity=lr.GetGuid(1),toEntity=lr.GetGuid(2),relation=lr.GetString(3),explanation=lr.GetString(4),classification=lr.GetString(5),confidence=lr.GetInt16(6),createdAt=lr.GetDateTime(7)});
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{entities,links});
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/matrix/entities",async(Guid operationId,HttpContext ctx,BlackOperationsEntityRequest request,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);var label=request.Label?.Trim();var kind=request.Kind?.Trim().ToLowerInvariant();var summary=request.Summary?.Trim();var classification=request.Classification?.Trim().ToLowerInvariant();var source=request.SourceReference?.Trim()??"";if(label is null||label.Length is <2 or >180||kind is not("domain" or "ip" or "url" or "email" or "hash" or "account" or "other")||summary is null||summary.Length is <10 or >2000||classification is not("fact" or "hypothesis" or "lead")||request.Confidence is <1 or >5||source.Length>500)return Results.BadRequest(new{error="invalid_black_ops_entity"});
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actor.Value,ct))return Results.StatusCode(403);var id=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_entities(id,operation,label,kind,summary,classification,confidence,source_reference,created_by) SELECT $1,o.id,$3,$4,$5,$6,$7,$8,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$9 AND o.status<>'closed'",connection,transaction)){Add(insert,id,actor.Value,label,kind,summary,classification,request.Confidence,source,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'matrix_entity_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{id:D} · {kind} · {classification}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/matrix",new{id});
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/matrix/links",async(Guid operationId,HttpContext ctx,BlackOperationsEntityLinkRequest request,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);var relation=request.Relation?.Trim();var explanation=request.Explanation?.Trim();var classification=request.Classification?.Trim().ToLowerInvariant();if(request.FromEntity==Guid.Empty||request.ToEntity==Guid.Empty||request.FromEntity==request.ToEntity||relation is null||relation.Length is <3 or >120||explanation is null||explanation.Length is <10 or >1000||classification is not("fact" or "hypothesis" or "lead")||request.Confidence is <1 or >5)return Results.BadRequest(new{error="invalid_black_ops_link"});
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actor.Value,ct))return Results.StatusCode(403);var id=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_entity_links(id,operation,from_entity,to_entity,relation,explanation,classification,confidence,created_by) SELECT $1,o.id,$3,$4,$5,$6,$7,$8,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$9 AND o.status<>'closed' AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_entities e WHERE e.operation=o.id AND e.id=$3) AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_entities e WHERE e.operation=o.id AND e.id=$4)",connection,transaction)){Add(insert,id,actor.Value,request.FromEntity,request.ToEntity,relation,explanation,classification,request.Confidence,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'matrix_link_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{request.FromEntity:D} → {request.ToEntity:D} · {relation} · {classification}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/matrix",new{id});
+});
+
 app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operationId, HttpContext ctx, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
@@ -4242,6 +4294,8 @@ record BlackOperationsApprovalRequest(string? Reason);
 record BlackOperationsApprovalDecisionRequest(string? Decision,string? Reason);
 record BlackOperationsMaterialRequest(string? Title,string? SourceLabel,string? SourceReference,string? Summary,int Confidence,string? Classification,string? Sha256);
 record BlackOperationsMaterialReviewRequest(string? Decision,string? Reason);
+record BlackOperationsEntityRequest(string? Label,string? Kind,string? Summary,string? Classification,int Confidence,string? SourceReference);
+record BlackOperationsEntityLinkRequest(Guid FromEntity,Guid ToEntity,string? Relation,string? Explanation,string? Classification,int Confidence);
 record ProfessionalStatusRequest(string? Status, string? Reason);
 record ProfessionalStatusDefinitionRequest(string? Key, string? Title, string? Description, string? Color, string? Icon, int DisplayPriority);
 record ModerationAppealAccessRequest(string? Mode,string? Email,string? Password,string? Message,string? TotpCode);
@@ -4254,13 +4308,3 @@ record DeviceTrustChallengeRequest(Guid DeviceId,string? TrustToken,string? SidP
 record DeviceTrustLoginRequest(Guid ChallengeId,Guid DeviceId,string? TrustToken,string? Signature,string? TotpCode,string? SidPseudonym,string? InstallationId);
 
 public partial class Program { }
-
-
-
-
-
-
-
-
-
-

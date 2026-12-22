@@ -4415,6 +4415,75 @@ try {
                         catch (Exception ex) { status.Text = "Не удалось добавить запись: " + Explain(ex); }
                     }));
                 }
+                row.Children.Add(new TextBlock { Text = "Target Matrix · сущности и связи", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                try
+                {
+                    var matrix = await account.GetBlackOperationsMatrixAsync(operation.Id);
+                    var entities = matrix.TryGetProperty("entities", out var entityArray) && entityArray.ValueKind == JsonValueKind.Array ? entityArray.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
+                    var links = matrix.TryGetProperty("links", out var linkArray) && linkArray.ValueKind == JsonValueKind.Array ? linkArray.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
+                    string EntityText(JsonElement entity, string key, string fallback = "") => entity.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? fallback : fallback;
+                    Guid EntityId(JsonElement entity) => entity.TryGetProperty("id", out var value) && value.TryGetGuid(out var id) ? id : Guid.Empty;
+                    var labels = entities.ToDictionary(EntityId, entity => EntityText(entity, "label", "Сущность"));
+                    if (entities.Length == 0) row.Children.Add(new TextBlock { Text = "Сущностей пока нет. Метки отражают введённые участниками сведения и сами по себе не подтверждают связь.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                    foreach (var entity in entities)
+                    {
+                        var confidence = entity.TryGetProperty("confidence", out var confidenceValue) && confidenceValue.TryGetInt32(out var score) ? score : 0;
+                        row.Children.Add(new TextBlock { Text = $"{EntityText(entity, "label")} · {EntityText(entity, "kind")} · {EntityText(entity, "classification")} · уверенность {confidence}/5\n{EntityText(entity, "summary")}\nИсточник: {EntityText(entity, "sourceReference", "не указан")}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                    }
+                    foreach (var link in links)
+                    {
+                        var from = link.TryGetProperty("fromEntity", out var fromValue) && fromValue.TryGetGuid(out var fromId) && labels.TryGetValue(fromId, out var fromLabel) ? fromLabel : "?";
+                        var to = link.TryGetProperty("toEntity", out var toValue) && toValue.TryGetGuid(out var toId) && labels.TryGetValue(toId, out var toLabel) ? toLabel : "?";
+                        row.Children.Add(new TextBlock { Text = $"Связь: {from} → {EntityText(link, "relation")} → {to} · {EntityText(link, "classification")}\n{EntityText(link, "explanation")}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                    }
+                    if (operation.Status != "closed")
+                    {
+                        var entityLabelInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Идентификатор сущности", MaxLength = 180 };
+                        var entityKindInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Тип", MinWidth = 160 };
+                        foreach (var item in new[] { ("domain", "Домен"), ("ip", "IP-адрес"), ("url", "URL"), ("email", "Email"), ("hash", "Хеш"), ("account", "Аккаунт"), ("other", "Другое") }) entityKindInput.Items.Add(new ComboBoxItem { Content = item.Item2, Tag = item.Item1 });
+                        entityKindInput.SelectedIndex = 0;
+                        var entitySummaryInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Описание и контекст", MaxLength = 2000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55 };
+                        var entityClassInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Классификация", MinWidth = 160 };
+                        foreach (var item in new[] { ("fact", "Факт"), ("hypothesis", "Гипотеза"), ("lead", "Зацепка") }) entityClassInput.Items.Add(new ComboBoxItem { Content = item.Item2, Tag = item.Item1 });
+                        entityClassInput.SelectedIndex = 0;
+                        var entityConfidenceInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Уверенность", MinWidth = 160 };
+                        foreach (var value in Enumerable.Range(1, 5)) entityConfidenceInput.Items.Add(new ComboBoxItem { Content = $"{value} из 5", Tag = value });
+                        entityConfidenceInput.SelectedIndex = 2;
+                        var entitySourceInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ссылка или обозначение источника (не открывается приложением)", MaxLength = 500 };
+                        foreach (var control in new Control[] { entityLabelInput, entityKindInput, entitySummaryInput, entityClassInput, entityConfidenceInput, entitySourceInput }) row.Children.Add(control);
+                        row.Children.Add(Button("Добавить сущность в матрицу", async () =>
+                        {
+                            if (entityLabelInput.Text.Trim().Length < 2 || entitySummaryInput.Text.Trim().Length < 10 || entityKindInput.SelectedItem is not ComboBoxItem kindItem || kindItem.Tag is not string kind || entityClassInput.SelectedItem is not ComboBoxItem classificationItem || classificationItem.Tag is not string classification || entityConfidenceInput.SelectedItem is not ComboBoxItem scoreItem || scoreItem.Tag is not int score)
+                            { status.Text = "Заполните идентификатор и описание, затем проверьте тип и классификацию."; return; }
+                            try { await account.AddBlackOperationsEntityAsync(operation.Id, new BlackOperationsEntityCreateRequest(entityLabelInput.Text.Trim(), kind, entitySummaryInput.Text.Trim(), classification, score, entitySourceInput.Text.Trim())); status.Text = "Сущность добавлена с указанной классификацией."; await LoadOperations(); }
+                            catch (Exception ex) { status.Text = "Не удалось добавить сущность: " + Explain(ex); }
+                        }));
+                        if (entities.Length >= 2)
+                        {
+                            var fromInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "От сущности", MinWidth = 220 };
+                            var toInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "К сущности", MinWidth = 220 };
+                            foreach (var entity in entities) { var option = new ComboBoxItem { Content = EntityText(entity, "label"), Tag = EntityId(entity) }; fromInput.Items.Add(option); toInput.Items.Add(new ComboBoxItem { Content = option.Content, Tag = option.Tag }); }
+                            fromInput.SelectedIndex = 0; toInput.SelectedIndex = 1;
+                            var relationInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Тип связи", MaxLength = 120 };
+                            var explanationInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Обоснование", MaxLength = 1000 };
+                            var linkClassInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Классификация связи", MinWidth = 160 };
+                            foreach (var item in new[] { ("fact", "Факт"), ("hypothesis", "Гипотеза"), ("lead", "Зацепка") }) linkClassInput.Items.Add(new ComboBoxItem { Content = item.Item2, Tag = item.Item1 });
+                            linkClassInput.SelectedIndex = 1;
+                            var linkConfidenceInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Уверенность связи", MinWidth = 160 };
+                            foreach (var value in Enumerable.Range(1, 5)) linkConfidenceInput.Items.Add(new ComboBoxItem { Content = $"{value} из 5", Tag = value });
+                            linkConfidenceInput.SelectedIndex = 2;
+                            foreach (var control in new Control[] { fromInput, toInput, relationInput, explanationInput, linkClassInput, linkConfidenceInput }) row.Children.Add(control);
+                            row.Children.Add(Button("Добавить связь", async () =>
+                            {
+                                if (fromInput.SelectedItem is not ComboBoxItem fromItem || fromItem.Tag is not Guid fromId || toInput.SelectedItem is not ComboBoxItem toItem || toItem.Tag is not Guid toId || fromId == toId || relationInput.Text.Trim().Length < 3 || explanationInput.Text.Trim().Length < 10 || linkClassInput.SelectedItem is not ComboBoxItem classItem || classItem.Tag is not string classification || linkConfidenceInput.SelectedItem is not ComboBoxItem linkScoreItem || linkScoreItem.Tag is not int linkScore)
+                                { status.Text = "Выберите две разные сущности и укажите тип, обоснование и классификацию связи."; return; }
+                                try { await account.AddBlackOperationsEntityLinkAsync(operation.Id, new BlackOperationsEntityLinkCreateRequest(fromId, toId, relationInput.Text.Trim(), explanationInput.Text.Trim(), classification, linkScore)); status.Text = "Связь добавлена в матрицу с указанной классификацией."; await LoadOperations(); }
+                                catch (Exception ex) { status.Text = "Не удалось добавить связь: " + Explain(ex); }
+                            }));
+                        }
+                    }
+                }
+                catch (Exception ex) { row.Children.Add(new TextBlock { Text = "Матрица недоступна: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }
                 var taskRows = new StackPanel { Spacing = 4 };
                 try
                 {
@@ -6826,8 +6895,3 @@ try {
         return await dialog.ShowAsync() == ContentDialogResult.Primary ? box.Text : null;
     }
 }
-
-
-
-
-

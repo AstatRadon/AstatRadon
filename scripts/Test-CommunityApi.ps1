@@ -279,6 +279,9 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials';body='{"title":"Probe material","sourceLabel":"Authorization fixture","sourceReference":"fixture-1","summary":"Authorization boundary probe material","confidence":3,"classification":"fact","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/review';body='{"decision":"accepted","reason":"Authorization boundary probe"}'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix/entities';body='{"label":"fixture.example","kind":"domain","summary":"Authorization boundary test entity","classification":"hypothesis","confidence":3,"sourceReference":"fixture"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix/links';body='{"fromEntity":"00000000-0000-0000-0000-000000000002","toEntity":"00000000-0000-0000-0000-000000000003","relation":"resolves to","explanation":"Authorization boundary fixture relation","classification":"hypothesis","confidence":2}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/status';body='{"status":"in_progress","reason":"Authorization boundary probe"}'}
     )
@@ -447,6 +450,23 @@ $probe$;
     if(@($reviewedMaterials|Where-Object{$_.id -eq $materialId -and $_.reviewStatus -eq 'accepted' -and $_.reviewReason -like '*integrity reference reviewed*' -and $_.canReview -eq $false}).Count -ne 1){throw 'Lead review result or reason was not persisted to the member-visible material record.'}
     $materialHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($materialHistory|Where-Object{$_.action -eq 'material_submitted'}).Count -ne 1 -or @($materialHistory|Where-Object{$_.action -eq 'material_reviewed'}).Count -ne 1){throw 'Material submission and review were not recorded in operation history.'}
+    $entityOne=@{label='fixture.example';kind='domain';summary='A test-owned domain entity for the operation graph.';classification='fact';confidence=4;sourceReference='fixture:domain-01'}|ConvertTo-Json -Compress
+    $entityOneResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/entities") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $entityOne
+    Assert-Status $entityOneResponse 201 'BLACK OPS operation member can add a classified entity'
+    $entityOneId=[string]($entityOneResponse.Content|ConvertFrom-Json).id
+    $entityTwoResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/entities") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{label='198.51.100.10';kind='ip';summary='A documentation-range address used as test fixture.';classification='hypothesis';confidence=2;sourceReference='fixture:ip-01'}|ConvertTo-Json -Compress)
+    Assert-Status $entityTwoResponse 201 'BLACK OPS lead can add a second classified entity'
+    $entityTwoId=[string]($entityTwoResponse.Content|ConvertFrom-Json).id
+    $selfLinkResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/links") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{fromEntity=$entityOneId;toEntity=$entityOneId;relation='self reference';explanation='A link cannot point back to the same entity.';classification='hypothesis';confidence=1}|ConvertTo-Json -Compress)
+    Assert-Status $selfLinkResponse 400 'Target Matrix rejects self-links'
+    $entityLinkResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix/links") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{fromEntity=$entityOneId;toEntity=$entityTwoId;relation='resolves to';explanation='A test hypothesis that remains unverified.';classification='hypothesis';confidence=2}|ConvertTo-Json -Compress)
+    Assert-Status $entityLinkResponse 201 'BLACK OPS member can add a classified relationship between operation entities'
+    $matrix=Invoke-RestMethod ($base+"black-ops/operations/$operationId/matrix") -SkipCertificateCheck -Headers $otherHeaders
+    if(@($matrix.entities|Where-Object{$_.id -eq $entityOneId -and $_.classification -eq 'fact'}).Count -ne 1 -or @($matrix.entities|Where-Object{$_.id -eq $entityTwoId -and $_.classification -eq 'hypothesis'}).Count -ne 1 -or @($matrix.links|Where-Object{$_.fromEntity -eq $entityOneId -and $_.toEntity -eq $entityTwoId -and $_.classification -eq 'hypothesis'}).Count -ne 1){throw 'Target Matrix did not preserve entities, relationship, or fact/hypothesis labels.'}
+    $nonmemberMatrix=Invoke-WebRequest ($base+"black-ops/operations/$operationId/matrix") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $nonmemberMatrix 403 'A nonmember cannot read the operation Target Matrix'
+    $matrixHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
+    if(@($matrixHistory|Where-Object{$_.action -eq 'matrix_entity_added'}).Count -ne 2 -or @($matrixHistory|Where-Object{$_.action -eq 'matrix_link_added'}).Count -ne 1){throw 'Target Matrix writes were not recorded in operation history.'}
     $taskBody=@{title='Verify isolated artifact';description='Record hash and source for the test fixture';priority=1;assignedTo=$outsiderFixtureId}|ConvertTo-Json -Compress
     $taskCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $taskBody
     Assert-Status $taskCreated 201 'BLACK OPS operation lead can create a scoped task'
@@ -818,7 +838,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 98){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 101){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

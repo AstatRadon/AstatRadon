@@ -2,7 +2,11 @@
 
 Updated: 2026-12-22
 
-## Current development checkpoint · Intelligence Transfer metadata records
+## Current development checkpoint · Target Matrix first increment
+
+Operation members can create typed entities (domain, IP, URL, email, hash, account, other) and directed links inside an operation. Entities and links carry explicit fact/hypothesis/lead classification, confidence, and source context. Server checks operation membership, keeps both endpoints within the same operation, blocks writes after closure, and audits each write. Desktop presents entity and link creation and the member-scoped graph. This is manual data and does not verify claims or query external systems. Release build, ServerChecks, Desktop Smoke, Website regressions, API script syntax, and route inventory (86 Community/101 Program) pass locally. Portable x64 archive built and inspected: `artifacts/AstatRadon-0.5.0-blackops-target-matrix-20261222-r1-win-x64.zip` (149,661,086 bytes; SHA-256 `0480002094A7756EC3CB5B82926DE547DAB9EC255598A9A043109C3AA11BF925`, 821 entries, 544 Desktop payload files, launcher present, no PDBs). PostgreSQL integration CI is pending.
+
+## Previous checkpoint · Intelligence Transfer metadata records
 
 Operation members can submit operation-scoped text records with a source label/reference, summary, confidence, fact/hypothesis/lead classification and optional SHA-256. A lead reviews pending records with a reason; the submitter cannot review their own item. Records and decisions are audited. Desktop presents the submission and review flow. The format does not upload files or fetch source references, and no secure file transfer or per-tool authorization exists. Release build, ServerChecks, Desktop Smoke, all 66 Website regressions, route inventory (86 Community/98 Program), API integration-script syntax, and diff checks pass locally. Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-materials-20261222-r2-win-x64.zip` is built (149,655,721 bytes; SHA-256 `5EB175E78145B951B87EA8BDC7172A228BEE97F759D0BB1D56146FACF453CEA5`, 821 entries, 544 Desktop payload files, launcher present, no PDBs). GitHub Quality run [#1217](https://github.com/AstatRadon/AstatRadon/actions/runs/51059662196) passed Windows Release/security/Smoke/legal gate/Website regressions and complete PostgreSQL integration. No production deployment was made.
 
