@@ -4994,20 +4994,85 @@ try {
         Card("Пользователи", "Поиск по имени, email, ASTAT ID или UUID. Изменения аккаунта выполняются только через защищённые серверные действия.");
         var query = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Имя, email, ASTAT ID или UUID", MinWidth = 360, Text = pendingAdminSearch ?? "" };
         pendingAdminSearch = null;
+        var statePicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 150, PlaceholderText = "Состояние" };
+        foreach (var item in new[] { ("Все состояния", "all"), ("Активные", "active"), ("Заблокированные", "blocked"), ("Приостановленные", "suspended"), ("Ограничен чат", "muted"), ("На проверке", "review"), ("Не подтверждены", "unconfirmed") })
+            statePicker.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
+        statePicker.SelectedIndex = 0;
+        var sortPicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 150, PlaceholderText = "Сортировка" };
+        foreach (var item in new[] { ("Дата регистрации", "created"), ("Имя", "name"), ("Email", "email"), ("Роль", "role") })
+            sortPicker.Items.Add(new ComboBoxItem { Content = item.Item1, Tag = item.Item2 });
+        sortPicker.SelectedIndex = 0;
+        var rolePicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 150, PlaceholderText = "Роль" };
+        rolePicker.Items.Add(new ComboBoxItem { Content = "Все роли", Tag = "" });
+        try
+        {
+            var roleRows = await account.GetAdminRoleHierarchyAsync();
+            foreach (var roleRow in roleRows.OrderByDescending(row => row.TryGetProperty("priority", out var priority) && priority.TryGetInt32(out var value) ? value : 0))
+            {
+                if (!roleRow.TryGetProperty("key", out var keyValue) || keyValue.ValueKind != JsonValueKind.String) continue;
+                var key = keyValue.GetString();
+                if (!string.IsNullOrWhiteSpace(key)) rolePicker.Items.Add(new ComboBoxItem { Content = RoleCatalog.RussianName(key), Tag = key });
+            }
+        }
+        catch { status.Text = "Каталог ролей недоступен; фильтр по роли временно скрыт."; }
+        rolePicker.SelectedIndex = 0;
+        var pageSizePicker = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), MinWidth = 85, PlaceholderText = "Строк" };
+        foreach (var size in new[] { 10, 25, 50 }) pageSizePicker.Items.Add(new ComboBoxItem { Content = size.ToString(), Tag = size });
+        pageSizePicker.SelectedIndex = 1;
+        var sortDirection = "desc";
+        var currentPage = 1;
+        var pageInfo = new TextBlock { Text = "Введите запрос для просмотра пользователей.", Foreground = Brush(UiTokens.MutedText), VerticalAlignment = VerticalAlignment.Center };
         var results = new StackPanel { Spacing = 8 };
+        Grid BuildUserTableLine(IReadOnlyList<string> cells, bool header)
+        {
+            var line = new Grid { Padding = new Thickness(10, 8, 10, 8), Background = Brush(header ? UiTokens.Canvas : UiTokens.Card) };
+            foreach (var width in new[] { 1.7, 2.2, 1.2, 1.6, 1.1 }) line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width, GridUnitType.Star) });
+            for (var index = 0; index < cells.Count; index++)
+            {
+                var cell = new TextBlock { Text = cells[index], TextWrapping = TextWrapping.Wrap, Foreground = Brush(header ? UiTokens.MutedText : UiTokens.Text), FontSize = header ? 10 : 11, FontWeight = header ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal, Margin = new Thickness(0, 0, 8, 0) };
+                Grid.SetColumn(cell, index);
+                line.Children.Add(cell);
+            }
+            return line;
+        }
+        Button previousButton = null!;
+        Button nextButton = null!;
+        var searchButton = Button("Найти", async () => { currentPage = 1; await Search(); });
+        previousButton = Button("← Назад", async () => { currentPage = Math.Max(1, currentPage - 1); await Search(); });
+        nextButton = Button("Далее →", async () => { currentPage = Math.Min(10000, currentPage + 1); await Search(); });
+        previousButton.IsEnabled = false;
+        nextButton.IsEnabled = false;
+        Button directionButton = null!;
+        directionButton = Button("По убыванию", async () => { sortDirection = sortDirection == "desc" ? "asc" : "desc"; directionButton.Content = sortDirection == "desc" ? "По убыванию" : "По возрастанию"; currentPage = 1; await Search(); });
         async Task Search()
         {
             if (string.IsNullOrWhiteSpace(query.Text)) { status.Text = "Введите запрос для поиска пользователя."; return; }
             try
             {
-                var users = await account.SearchUsersAsync(query.Text.Trim()); results.Children.Clear();
+                var selectedState = (statePicker.SelectedItem as ComboBoxItem)?.Tag as string ?? "all";
+                var selectedRole = (rolePicker.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+                var selectedSort = (sortPicker.SelectedItem as ComboBoxItem)?.Tag as string ?? "created";
+                var selectedSize = (pageSizePicker.SelectedItem as ComboBoxItem)?.Tag is int size ? size : 25;
+                var response = await account.SearchAdminUsersAsync(query.Text.Trim(), currentPage, selectedSize, selectedState, selectedSort, sortDirection, selectedRole);
+                var users = response.Items; results.Children.Clear();
+                var totalPages = Math.Max(1, (response.Total + response.PageSize - 1) / response.PageSize);
+                pageInfo.Text = $"{response.Total:N0} пользователей · страница {response.Page} из {totalPages}";
+                previousButton.IsEnabled = response.Page > 1;
+                nextButton.IsEnabled = response.Page < totalPages;
                 if (users.Count == 0) { results.Children.Add(new TextBlock { Text = "Пользователи не найдены.", Foreground = Brush(UiTokens.MutedText) }); return; }
+                results.Children.Add(BuildUserTableLine(["ПОЛЬЗОВАТЕЛЬ / ASTAT ID", "EMAIL", "РОЛЬ", "СОСТОЯНИЕ", "РЕГИСТРАЦИЯ"], true));
                 foreach (var user in users)
                 {
                     var roles = string.Join(", ", user.Roles.Select(RoleCatalog.RussianName));
                     var card = new StackPanel { Spacing = 5, Padding = new Thickness(12), Background = Brush(UiTokens.Card) };
-                    card.Children.Add(new TextBlock { Text = $"{user.UserName} · #{user.AstatId:D15}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Brush(UiTokens.Text) });
-                    card.Children.Add(new TextBlock { Text = $"{user.Email} · {(user.EmailConfirmed ? "почта подтверждена" : "почта не подтверждена")} · {roles}\nСоздан: {user.CreatedAt.ToLocalTime():g} · предупреждений: {user.WarningCount}{(user.IsBlocked ? " · заблокирован" : "")}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.MutedText) });
+                    var stateLabel = user.IsBlocked ? "Заблокирован" : user.ReviewRequired ? "На проверке" : user.SuspendedUntil > DateTimeOffset.UtcNow ? "Приостановлен" : user.MutedUntil > DateTimeOffset.UtcNow ? "Ограничен чат" : user.EmailConfirmed ? "Активен" : "Не подтверждён";
+                    card.Children.Add(BuildUserTableLine([
+                        $"{user.UserName}\n#{user.AstatId:D15}",
+                        $"{user.Email}\n{(user.EmailConfirmed ? "почта подтверждена" : "почта не подтверждена")}",
+                        roles,
+                        $"{stateLabel}\nПредупреждений: {user.WarningCount}",
+                        user.CreatedAt.ToLocalTime().ToString("g")
+                    ], false));
                     card.Children.Add(Button("Открыть модерацию аккаунта", () => { pendingAdminSearch = user.UserName; page = "Модерация"; RenderPage(); }));
                     var detailPanel = new StackPanel { Spacing = 6, Visibility = Visibility.Collapsed };
                     var detailButton = Button("Открыть карточку администратора", async () =>
@@ -5071,8 +5136,16 @@ try {
             catch (Exception ex) { status.Text = "Поиск пользователей: " + Explain(ex); }
         }
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        toolbar.Children.Add(query); toolbar.Children.Add(Button("Найти", async () => await Search()));
-        body.Children.Add(toolbar); body.Children.Add(results);
+        toolbar.Children.Add(query); toolbar.Children.Add(searchButton);
+        var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 8) };
+        filters.Children.Add(statePicker); filters.Children.Add(rolePicker); filters.Children.Add(sortPicker); filters.Children.Add(directionButton); filters.Children.Add(pageSizePicker);
+        statePicker.SelectionChanged += async (_, _) => { currentPage = 1; if (!string.IsNullOrWhiteSpace(query.Text)) await Search(); };
+        rolePicker.SelectionChanged += async (_, _) => { currentPage = 1; if (!string.IsNullOrWhiteSpace(query.Text)) await Search(); };
+        sortPicker.SelectionChanged += async (_, _) => { currentPage = 1; if (!string.IsNullOrWhiteSpace(query.Text)) await Search(); };
+        pageSizePicker.SelectionChanged += async (_, _) => { currentPage = 1; if (!string.IsNullOrWhiteSpace(query.Text)) await Search(); };
+        var pager = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
+        pager.Children.Add(previousButton); pager.Children.Add(pageInfo); pager.Children.Add(nextButton);
+        body.Children.Add(toolbar); body.Children.Add(filters); body.Children.Add(pager); body.Children.Add(results);
         if (!string.IsNullOrWhiteSpace(query.Text)) await Search();
     }
 

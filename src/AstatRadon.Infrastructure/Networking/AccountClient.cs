@@ -348,6 +348,22 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<AdminUserInfo>>(ct)) ?? new List<AdminUserInfo>();
 	}
 
+	public async Task<AdminUserSearchPage> SearchAdminUsersAsync(string query, int page = 1, int pageSize = 25,
+		string state = "all", string sort = "created", string direction = "desc", string role = "", CancellationToken ct = default)
+	{
+		var path = $"account/admin/users?query={Uri.EscapeDataString(query.Trim())}&page={Math.Clamp(page, 1, 10000)}&pageSize={Math.Clamp(pageSize, 10, 50)}&state={Uri.EscapeDataString(state)}&sort={Uri.EscapeDataString(sort)}&direction={Uri.EscapeDataString(direction)}&role={Uri.EscapeDataString(role)}";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, path, null, ct);
+		var users = (await response.Content.ReadFromJsonAsync<List<AdminUserInfo>>(ct)) ?? new List<AdminUserInfo>();
+		int Header(string name, int fallback) => response.Headers.TryGetValues(name, out var values) && int.TryParse(values.FirstOrDefault(), out var parsed) ? parsed : fallback;
+		return new AdminUserSearchPage(users, Header("X-Total-Count", users.Count), Header("X-Current-Page", page), Header("X-Page-Size", Math.Clamp(pageSize, 10, 50)));
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetAdminRoleHierarchyAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/role-hierarchy", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
 	public async Task<JsonElement> GetAdminUserDetailsAsync(Guid accountId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"account/admin/users/{accountId:D}/detail", null, ct);
@@ -592,3 +608,4 @@ public sealed record LoginHistoryItem(long Id,Guid SessionFamily,string LoginTyp
 public sealed record RoleDefinitionWriteRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[] Permissions,bool Assignable,string? ReauthPassword=null,string? ReauthTotpCode=null);
 public sealed record ProfessionalStatusDefinitionWriteRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int DisplayPriority);
 public sealed record AdminAuditPage(IReadOnlyList<JsonElement> Items,int Total,int Page,int PageSize);
+public sealed record AdminUserSearchPage(IReadOnlyList<AdminUserInfo> Items,int Total,int Page,int PageSize);

@@ -1410,6 +1410,26 @@ Check(adminOverviewUi.Contains("if (!vm.CanManageUsers)", StringComparison.Ordin
       adminOverviewUi.Contains("GetPublicSystemHealthAsync", StringComparison.Ordinal) &&
       adminOverviewUi.Contains("vm.CanViewAuditLogs", StringComparison.Ordinal),
     "Desktop Command Center follows its API permission and shows live queue, service-health, and authorized audit data");
+var adminUsersStart = mainWindowSource.IndexOf("private async Task BuildAdminUsersAsync()", StringComparison.Ordinal);
+var adminUsersEnd = mainWindowSource.IndexOf("private async Task BuildProfessionalStatusesAsync()", adminUsersStart, StringComparison.Ordinal);
+var adminUsersUi = adminUsersStart >= 0 && adminUsersEnd > adminUsersStart ? mainWindowSource[adminUsersStart..adminUsersEnd] : "";
+Check(adminUsersUi.Contains("SearchAdminUsersAsync", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("statePicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("rolePicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("sortPicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("pageSizePicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("previousButton.IsEnabled", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("nextButton.IsEnabled", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("ПОЛЬЗОВАТЕЛЬ / ASTAT ID", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetAdminRoleHierarchyAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SearchAdminUsersAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&state=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&sort=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&direction=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&role=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("X-Total-Count", StringComparison.Ordinal) &&
+      accountClientSource.Contains("X-Current-Page", StringComparison.Ordinal),
+    "Desktop user directory uses server-backed role/state filters, sorting, page size, and bounded pagination totals");
 Check(mainWindowSource.Contains("Открыть карточку администратора", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetAdminUserDetailsAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetAdminUserNotesAsync", StringComparison.Ordinal) &&
