@@ -149,6 +149,7 @@
     'Timeline Correlator': 'Коррелятор временной шкалы', 'First Flag': 'Первый флаг', 'Lab Explorer': 'Исследователь лаборатории',
     'Offline Artifact: Base64 Warm-up': 'Офлайн-артефакт: основы Base64',
     'Authentication Timeline: Evidence Correlation': 'Временная шкала входов: корреляция событий',
+    'Offline Lab: Patch Applicability': 'Локальная лаборатория: применимость обновления',
     'Lab Finisher': 'Завершитель лаборатории', 'Easy Solver': 'Решатель простых задач',
     'Evidence Analyst': 'Аналитик доказательств', 'Hard Challenge Solver': 'Решатель сложных задач',
     'Useful Topic': 'Полезная тема', 'Research Contributor': 'Участник исследований',

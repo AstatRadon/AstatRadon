@@ -26,14 +26,14 @@ Existing AstatRadon includes separate building blocks: local investigation notes
 | # | Module | Intended purpose | Status |
 | --- | --- | --- | --- |
 | 01 | Operation Center | Operations, participants, tasks, priority, approvals, and action history | Partial: drafts, member-scoped list, MFA-checked lead assignment, member-scoped roster/tasks, lead/assignee task status transitions, operation status transitions, history, and separate-member approval required for activation |
-| 02 | Intelligence Transfer | Transfer material with source, confidence, and integrity tracking | Planned |
-| 03 | Target Matrix | Artifact relationship graph that separates facts from hypotheses | Planned |
-| 04 | Attack Surface Analyzer | Inventory of owned or explicitly authorized infrastructure only | Partial: general local/public web and network checks exist; BLACK OPS scope control does not |
-| 05 | Vulnerability Hunter | Match versions to NVD/CVE, CVSS, CISA KEV, and EPSS | Partial: NVD/CVSS and CISA KEV are available separately; FIRST EPSS now returns scores for exact CVE IDs. Product/version applicability matching and a unified assessment are not implemented |
-| 06 | Exploit Laboratory | Isolated test systems, training scenarios, and snapshots | Planned |
+| 02 | Intelligence Transfer | Transfer material with source, confidence, and integrity tracking | Partial: operations accept text records with source, reference, content, confidence, classification, and optional SHA-256; a lead reviews each with a reason. Files are not uploaded and references are not fetched |
+| 03 | Target Matrix | Artifact relationship graph that separates facts from hypotheses | Partial: operation members manually add typed entities and directed links with classification and confidence; writes are audited; automated verification/enrichment is unavailable |
+| 04 | Attack Surface Analyzer | Inventory of owned or explicitly authorized infrastructure only | Partial: members manually inventory domains, technologies, services, certificates, and configurations only after independent approval and activation; the backend checks membership, operation state, exact declared-scope references, and audits writes. Automated scanning is unavailable |
+| 05 | Vulnerability Hunter | Match versions to NVD/CVE, CVSS, CISA KEV, and EPSS | Partial: NVD/CVSS, CISA KEV, exact-CVE FIRST EPSS, and NVD exact CPE 2.3 product/version lookup are available. Asset inventory, operation-linked findings, and a unified assessment are not implemented |
+| 06 | Exploit Laboratory | Isolated test systems, training scenarios, and snapshots | Partial: Academy includes offline CTF materials and a synthetic version-applicability exercise; no code runs and no network target is contacted. Virtual machines, snapshots, and restore are unavailable |
 | 07 | ASTAT Terminal | Restricted work in local labs or authorized environments | Planned |
 | 08 | Network Recon | DNS, RDAP, ASN, and authorized-resource diagnostics | Partial: public lookups and local diagnostics exist; the module and authorized active checks do not |
-| 09 | Reverse Engineering Lab | Static analysis of formats, strings, sections, imports, and signatures | Planned |
+| 09 | Reverse Engineering Lab | Static analysis of formats, strings, sections, imports, and signatures | Partial: local bounded PE/ELF header, section, imported-library-name, and initial printable-string review for files up to 16 MiB; files are not executed. Certificate-table presence does not establish trust; Authenticode validation, deeper ELF metadata, and disassembly are unavailable |
 | 10 | Malware Analysis | Static analysis, hashes, YARA, and permitted reputation services | Partial: some local file checks and hashing exist; YARA and the lab are not integrated |
 | 11 | Credential Security Lab | Owned passwords, training hashes, and storage policies | Planned |
 | 12 | Web Attack Simulator | Isolated educational exercises for vulnerability classes | Planned |

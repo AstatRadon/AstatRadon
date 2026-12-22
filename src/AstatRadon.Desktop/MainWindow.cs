@@ -3204,7 +3204,21 @@ public sealed class MainWindow : Window
                     {
                         var (hash, byteCount) = await HashLocalFileBoundedAsync(file.Path, maxAnalysisBytes, runToken);
                         var currentInfo = new FileInfo(file.Path);
-                        output.Text = $"Имя: {file.Name}\nРасширение: {currentInfo.Extension}\nРазмер: {byteCount:N0} байт\nСоздан: {currentInfo.CreationTimeUtc:O}\nИзменён: {currentInfo.LastWriteTimeUtc:O}\nSHA-256: {hash}";
+                        var binarySummary = "";
+                        const long maxBinaryReviewBytes = 16L * 1024 * 1024;
+                        if (byteCount <= maxBinaryReviewBytes)
+                        {
+                            var bytes = await ReadLocalFileBoundedAsync(file.Path, maxBinaryReviewBytes, runToken);
+                            try
+                            {
+                                var report = BinaryArtifactInspector.Inspect(bytes);
+                                if (report is not null)
+                                    binarySummary = $"\n\nСтатический разбор {report.Format} · файл не запускался\nАрхитектура: {report.Architecture}\nСекции: {(report.Sections.Count == 0 ? "не найдены" : string.Join(", ", report.Sections))}\nИмпортируемые библиотеки: {(report.Imports.Count == 0 ? "не найдены или не прочитаны" : string.Join(", ", report.Imports))}\nПервые печатные строки: {(report.PrintableStrings.Count == 0 ? "не найдены" : string.Join(" | ", report.PrintableStrings))}\nПодпись: {report.SignatureInfo}{(report.ParseNote is null ? "" : "\nПримечание: " + report.ParseNote)}";
+                            }
+                            finally { CryptographicOperations.ZeroMemory(bytes); }
+                        }
+                        else binarySummary = "\n\nСтруктурный разбор PE/ELF пропущен: для него поддерживаются файлы до 16 МиБ. Файл не запускался и не отправлялся.";
+                        output.Text = $"Имя: {file.Name}\nРасширение: {currentInfo.Extension}\nРазмер: {byteCount:N0} байт\nСоздан: {currentInfo.CreationTimeUtc:O}\nИзменён: {currentInfo.LastWriteTimeUtc:O}\nSHA-256: {hash}{binarySummary}";
                     }
                     else if (entry.Item2 == "file.signature")
                     {

@@ -1,0 +1,245 @@
+using System.Buffers.Binary;
+using System.Text;
+
+namespace AstatRadon.Core.Models;
+
+public sealed record BinaryArtifactReport(
+    string Format,
+    string Architecture,
+    IReadOnlyList<string> Sections,
+    IReadOnlyList<string> Imports,
+    IReadOnlyList<string> PrintableStrings,
+    string SignatureInfo,
+    string? ParseNote = null);
+
+/// <summary>Bounded, read-only header inspection for user-selected PE and ELF files.</summary>
+public static class BinaryArtifactInspector
+{
+    private const int MaximumSections = 96;
+    private const int MaximumImports = 128;
+    private const int MaximumPrintableStrings = 40;
+    private const int MaximumNameBytes = 256;
+
+    public static BinaryArtifactReport? Inspect(ReadOnlySpan<byte> data)
+    {
+        if (data.StartsWith("MZ"u8)) return InspectPe(data);
+        if (data.StartsWith(new byte[] { 0x7f, (byte)'E', (byte)'L', (byte)'F' })) return InspectElf(data);
+        return null;
+    }
+
+    private static BinaryArtifactReport InspectPe(ReadOnlySpan<byte> data)
+    {
+        var strings = ExtractStrings(data);
+        if (data.Length < 64) return Invalid("PE", "Не хватает данных для DOS-заголовка.", strings);
+        var peOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(0x3c, 4));
+        if (!TryRange(data.Length, peOffset, 24, out var coffOffset) || !data.Slice(coffOffset, 4).SequenceEqual("PE\0\0"u8))
+            return Invalid("PE", "Сигнатура PE или смещение заголовка некорректны.", strings);
+
+        var machine = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(coffOffset + 4, 2));
+        var sectionCount = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(coffOffset + 6, 2));
+        var optionalSize = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(coffOffset + 20, 2));
+        var optionalOffset = coffOffset + 24;
+        if (sectionCount > MaximumSections || optionalSize < 2 || !TryRange(data.Length, (ulong)optionalOffset, optionalSize, out _))
+            return Invalid("PE", "Размер заголовка или число секций вне поддерживаемых границ.", strings);
+
+        var magic = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(optionalOffset, 2));
+        var directoriesOffset = magic switch { 0x10b => optionalOffset + 96, 0x20b => optionalOffset + 112, _ => -1 };
+        if (directoriesOffset < 0 || directoriesOffset > optionalOffset + optionalSize)
+            return Invalid("PE", "Неизвестный формат optional header.", strings);
+        var architecture = machine switch { 0x014c => "x86", 0x8664 => "x64", 0xaa64 => "ARM64", 0x01c4 => "ARM", _ => $"неизвестно (0x{machine:X4})" };
+        var sectionTableOffset = optionalOffset + optionalSize;
+        var sectionBytes = (ulong)sectionCount * 40;
+        if (!TryRange(data.Length, (ulong)sectionTableOffset, sectionBytes, out _))
+            return Invalid("PE", "Таблица секций выходит за границы файла.", strings);
+
+        var sections = new List<string>(sectionCount);
+        var sectionMap = new List<PeSection>(sectionCount);
+        for (var index = 0; index < sectionCount; index++)
+        {
+            var offset = sectionTableOffset + index * 40;
+            var name = ReadAsciiZ(data.Slice(offset, 8), 8);
+            var virtualSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 8, 4));
+            var virtualAddress = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 12, 4));
+            var rawSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 16, 4));
+            var rawOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 20, 4));
+            if (rawSize > 0 && !TryRange(data.Length, rawOffset, rawSize, out _))
+                return Invalid("PE", $"Секция {name} указывает за границы файла.", strings);
+            sections.Add($"{name} · raw {rawSize:N0} B · RVA 0x{virtualAddress:X8}");
+            sectionMap.Add(new(virtualAddress, virtualSize, rawOffset, rawSize));
+        }
+
+        var imports = new List<string>();
+        var signatureInfo = "Таблица сертификата Authenticode не найдена; доверенность не проверялась.";
+        var directoryCountOffset = magic == 0x10b ? optionalOffset + 92 : optionalOffset + 108;
+        if (directoryCountOffset + 4 <= optionalOffset + optionalSize && directoriesOffset + 5 * 8 <= optionalOffset + optionalSize)
+        {
+            var directoryCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(directoryCountOffset, 4));
+            if (directoryCount > 1)
+            {
+                var importRva = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(directoriesOffset + 8, 4));
+                var importSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(directoriesOffset + 12, 4));
+                if (importRva != 0 && importSize >= 20 && TryRvaToOffset(sectionMap, importRva, data.Length, out var importOffset))
+                {
+                    var descriptorLimit = (int)Math.Min(Math.Min(importSize / 20, MaximumImports), (uint)((data.Length - importOffset) / 20));
+                    for (var descriptor = 0; descriptor < descriptorLimit; descriptor++)
+                    {
+                        var current = importOffset + descriptor * 20;
+                        var nameRva = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(current + 12, 4));
+                        if (nameRva == 0) break;
+                        if (TryRvaToOffset(sectionMap, nameRva, data.Length, out var nameOffset))
+                        {
+                            var name = ReadAsciiZ(data[nameOffset..], MaximumNameBytes);
+                            if (name.Length > 0) imports.Add(name);
+                        }
+                    }
+                }
+            }
+            if (directoryCount > 4)
+            {
+                // PE certificate-table directory uses a file offset, not an RVA.
+                var certificateOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(directoriesOffset + 4 * 8, 4));
+                var certificateSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(directoriesOffset + 4 * 8 + 4, 4));
+                if (certificateOffset != 0 && certificateSize > 0)
+                    signatureInfo = TryRange(data.Length, certificateOffset, certificateSize, out _)
+                        ? "Таблица сертификата Authenticode присутствует; подпись и цепочка доверия не проверялись."
+                        : "Обнаружено некорректное смещение таблицы сертификата; подпись не проверялась.";
+            }
+        }
+        return new("PE", architecture, sections, imports, strings, signatureInfo);
+    }
+
+    private static BinaryArtifactReport InspectElf(ReadOnlySpan<byte> data)
+    {
+        var strings = ExtractStrings(data);
+        if (data.Length < 52) return Invalid("ELF", "Не хватает данных для ELF-заголовка.", strings);
+        var is64 = data[4] switch { 1 => false, 2 => true, _ => (bool?)null };
+        var littleEndian = data[5] == 1;
+        if (is64 is null || (!littleEndian && data[5] != 2)) return Invalid("ELF", "Класс или порядок байтов ELF не поддерживается.", strings);
+        var is64Bit = is64.Value;
+        if (data.Length < (is64Bit ? 64 : 52)) return Invalid("ELF", "Не хватает данных для ELF-заголовка выбранного класса.", strings);
+        var machine = ReadU16(data, 18, littleEndian);
+        var architecture = machine switch { 3 => "x86", 62 => "x64", 40 => "ARM", 183 => "ARM64", 8 => "MIPS", 243 => "RISC-V", _ => $"неизвестно ({machine})" };
+        ulong sectionTableOffset = is64Bit ? ReadU64(data, 40, littleEndian) : ReadU32(data, 32, littleEndian);
+        var sectionEntrySize = ReadU16(data, is64Bit ? 58 : 46, littleEndian);
+        var sectionCount = ReadU16(data, is64Bit ? 60 : 48, littleEndian);
+        var namesIndex = ReadU16(data, is64Bit ? 62 : 50, littleEndian);
+        var minimumEntrySize = is64Bit ? 64 : 40;
+        if (sectionCount == 0)
+            return new($"ELF {(is64Bit ? "64-bit" : "32-bit")} · {(littleEndian ? "little-endian" : "big-endian")}", architecture,
+                Array.Empty<string>(), Array.Empty<string>(), strings, "Формат подписи не проверялся.", "Таблица секций отсутствует.");
+        if (sectionCount > MaximumSections || sectionEntrySize < minimumEntrySize || namesIndex >= sectionCount ||
+            !TryRange(data.Length, sectionTableOffset, (ulong)sectionEntrySize * (ulong)sectionCount, out _))
+            return Invalid("ELF", "Таблица секций некорректна или превышает лимит.", strings);
+
+        var entries = new List<ElfSection>(sectionCount);
+        for (var index = 0; index < sectionCount; index++)
+        {
+            var offset = checked((int)(sectionTableOffset + (ulong)index * (ulong)sectionEntrySize));
+            var nameOffset = ReadU32(data, offset, littleEndian);
+            var type = ReadU32(data, offset + 4, littleEndian);
+            ulong fileOffset = is64Bit ? ReadU64(data, offset + 24, littleEndian) : ReadU32(data, offset + 16, littleEndian);
+            ulong size = is64Bit ? ReadU64(data, offset + 32, littleEndian) : ReadU32(data, offset + 20, littleEndian);
+            uint link = ReadU32(data, offset + (is64Bit ? 40 : 24), littleEndian);
+            ulong entrySize = is64Bit ? ReadU64(data, offset + 56, littleEndian) : ReadU32(data, offset + 36, littleEndian);
+            if (type != 8 && size > 0 && !TryRange(data.Length, fileOffset, size, out _))
+                return Invalid("ELF", "Секция указывает за границы файла.", strings);
+            entries.Add(new(nameOffset, type, fileOffset, size, link, entrySize));
+        }
+        var stringSection = entries[namesIndex];
+        if (!TryRange(data.Length, stringSection.Offset, stringSection.Size, out var stringTableOffset))
+            return Invalid("ELF", "Таблица имён секций повреждена.", strings);
+        var stringTable = data.Slice(stringTableOffset, checked((int)stringSection.Size));
+        var sections = new List<string>(sectionCount);
+        foreach (var section in entries)
+        {
+            var name = ReadStringAt(stringTable, section.NameOffset, MaximumNameBytes);
+            if (name.Length > 0) sections.Add(name);
+        }
+        var imports = new List<string>();
+        foreach (var section in entries.Where(x => x.Type == 6))
+        {
+            if (section.Link >= entries.Count || section.EntrySize == 0 || section.Size / section.EntrySize > MaximumImports) continue;
+            var linkedStrings = entries[(int)section.Link];
+            if (!TryRange(data.Length, linkedStrings.Offset, linkedStrings.Size, out var linkedOffset)) continue;
+            var dynamicStrings = data.Slice(linkedOffset, checked((int)linkedStrings.Size));
+            var count = (int)(section.Size / section.EntrySize);
+            for (var index = 0; index < count; index++)
+            {
+                var offset = checked((int)(section.Offset + (ulong)index * section.EntrySize));
+                var tag = is64Bit ? ReadU64(data, offset, littleEndian) : ReadU32(data, offset, littleEndian);
+                var value = is64Bit ? ReadU64(data, offset + 8, littleEndian) : ReadU32(data, offset + 4, littleEndian);
+                if (tag == 0) break;
+                if (tag == 1 && value <= int.MaxValue)
+                {
+                    var library = ReadStringAt(dynamicStrings, (uint)value, MaximumNameBytes);
+                    if (library.Length > 0) imports.Add(library);
+                }
+            }
+        }
+        var endianLabel = littleEndian ? "little-endian" : "big-endian";
+        return new($"ELF {(is64Bit ? "64-bit" : "32-bit")} · {endianLabel}", architecture, sections, imports, strings,
+            "Формат подписи не проверялся.");
+    }
+
+    private static BinaryArtifactReport Invalid(string format, string note, IReadOnlyList<string> strings) =>
+        new(format, "не определено", Array.Empty<string>(), Array.Empty<string>(), strings, "не проверялась", note);
+
+    private static bool TryRvaToOffset(IReadOnlyList<PeSection> sections, uint rva, int fileLength, out int offset)
+    {
+        foreach (var section in sections)
+        {
+            if (rva < section.VirtualAddress) continue;
+            var delta = (ulong)rva - section.VirtualAddress;
+            if (delta >= section.RawSize) continue;
+            var rawOffset = (ulong)section.RawOffset + delta;
+            if (rawOffset <= int.MaxValue && rawOffset < (ulong)fileLength) { offset = (int)rawOffset; return true; }
+        }
+        offset = 0;
+        return false;
+    }
+
+    private static bool TryRange(int length, ulong offset, ulong size, out int intOffset)
+    {
+        if (offset <= (ulong)length && size <= (ulong)length - offset && offset <= int.MaxValue)
+        { intOffset = (int)offset; return true; }
+        intOffset = 0; return false;
+    }
+
+    private static string ReadAsciiZ(ReadOnlySpan<byte> data, int maxLength)
+    {
+        var length = 0;
+        while (length < data.Length && length < maxLength && data[length] is >= 0x20 and <= 0x7e) length++;
+        return length == 0 ? "" : Encoding.ASCII.GetString(data[..length]);
+    }
+
+    private static string ReadStringAt(ReadOnlySpan<byte> table, uint offset, int maxLength)
+    {
+        if (offset >= table.Length) return "";
+        return ReadAsciiZ(table[(int)offset..], maxLength);
+    }
+
+    private static IReadOnlyList<string> ExtractStrings(ReadOnlySpan<byte> data)
+    {
+        var results = new List<string>(MaximumPrintableStrings);
+        var start = -1;
+        for (var index = 0; index <= data.Length && results.Count < MaximumPrintableStrings; index++)
+        {
+            var printable = index < data.Length && data[index] is >= 0x20 and <= 0x7e;
+            if (printable && start < 0) start = index;
+            if (printable) continue;
+            if (start >= 0 && index - start >= 5) results.Add(Encoding.ASCII.GetString(data.Slice(start, Math.Min(index - start, 160))));
+            start = -1;
+        }
+        return results;
+    }
+
+    private static ushort ReadU16(ReadOnlySpan<byte> data, int offset, bool littleEndian) => littleEndian
+        ? BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2)) : BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2));
+    private static uint ReadU32(ReadOnlySpan<byte> data, int offset, bool littleEndian) => littleEndian
+        ? BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4)) : BinaryPrimitives.ReadUInt32BigEndian(data.Slice(offset, 4));
+    private static ulong ReadU64(ReadOnlySpan<byte> data, int offset, bool littleEndian) => littleEndian
+        ? BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(offset, 8)) : BinaryPrimitives.ReadUInt64BigEndian(data.Slice(offset, 8));
+
+    private sealed record PeSection(uint VirtualAddress, uint VirtualSize, uint RawOffset, uint RawSize);
+    private sealed record ElfSection(uint NameOffset, uint Type, ulong Offset, ulong Size, uint Link, ulong EntrySize);
+}

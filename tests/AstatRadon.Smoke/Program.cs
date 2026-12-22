@@ -145,6 +145,60 @@ Check(startupWindowSource.Contains("=> \"изображение PNG\"", StringCo
       !startupWindowSource.Contains("Windows PE executable", StringComparison.Ordinal),
     "Desktop file signature inspection presents supported format names in Russian");
 
+var peFixture = new byte[0x400];
+peFixture[0] = (byte)'M'; peFixture[1] = (byte)'Z';
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x3c, 4), 0x80);
+"PE\0\0"u8.CopyTo(peFixture.AsSpan(0x80, 4));
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x84, 2), 0x8664);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x86, 2), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x94, 2), 0xf0);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(peFixture.AsSpan(0x98, 2), 0x20b);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x98 + 108, 4), 16);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x98 + 112 + 8, 4), 0x1000);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x98 + 112 + 12, 4), 40);
+".rdata"u8.CopyTo(peFixture.AsSpan(0x188, 8));
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x190, 4), 0x100);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x194, 4), 0x1000);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x198, 4), 0x200);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x19c, 4), 0x200);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(peFixture.AsSpan(0x20c, 4), 0x1040);
+"KERNEL32.dll"u8.CopyTo(peFixture.AsSpan(0x240));
+var peReport = BinaryArtifactInspector.Inspect(peFixture);
+var malformedPeReport = BinaryArtifactInspector.Inspect(new byte[] { (byte)'M', (byte)'Z', 0x00 });
+var elfFixture = new byte[0x300];
+new byte[] { 0x7f, (byte)'E', (byte)'L', (byte)'F', 2, 1, 1 }.CopyTo(elfFixture, 0);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(18, 2), 62);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(40, 8), 0x80);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(58, 2), 64);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(60, 2), 4);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(62, 2), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0xc0, 4), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0xc4, 4), 3);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0xd8, 8), 0x200);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0xe0, 8), 30);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x100, 4), 10);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x104, 4), 3);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x118, 8), 0x240);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x120, 8), 12);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x140, 4), 18);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x144, 4), 6);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x158, 8), 0x260);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x160, 8), 32);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(0x168, 4), 2);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x178, 8), 16);
+"\0.shstrtab\0.dynstr\0.dynamic\0"u8.CopyTo(elfFixture.AsSpan(0x200));
+"\0libdemo.so\0"u8.CopyTo(elfFixture.AsSpan(0x240));
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x260, 8), 1);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfFixture.AsSpan(0x268, 8), 1);
+var elfReport = BinaryArtifactInspector.Inspect(elfFixture);
+Check(peReport is { Format: "PE", Architecture: "x64" } && peReport.Sections.Any(x => x.StartsWith(".rdata", StringComparison.Ordinal)) &&
+      peReport.Imports.Contains("KERNEL32.dll", StringComparer.OrdinalIgnoreCase) && peReport.PrintableStrings.Any(x => x.Contains("KERNEL32.dll", StringComparison.Ordinal)) &&
+      malformedPeReport is { Format: "PE", ParseNote: not null } && elfReport is { Format: "ELF 64-bit · little-endian", Architecture: "x64" } &&
+      elfReport.Sections.Contains(".shstrtab", StringComparer.Ordinal) && elfReport.Imports.Contains("libdemo.so", StringComparer.Ordinal) &&
+      startupWindowSource.Contains("BinaryArtifactInspector.Inspect(bytes)", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("maxBinaryReviewBytes = 16L * 1024 * 1024", StringComparison.Ordinal),
+    "Bounded local reverse-engineering review extracts PE imports, ELF sections, and printable strings without executing files");
+
 Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, 1.5, 1920, 1040) == (1920, 1040) &&
       WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1366, 728) == (1366, 728) &&

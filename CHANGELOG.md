@@ -112,3 +112,9 @@ Desktop settings now have dedicated navigation for account security, local stora
 - Academy CTF now includes a synthetic, offline-only software-version applicability exercise. It uses no real vendor or CVE, runs no code, and contacts no network target; the answer and XP are server-validated.
 - The Russian and English BLACK OPS module catalogues mark Exploit Laboratory as partial and state that virtual machines, snapshots, and restore are still unavailable.
 - Verification: full Release build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, and all 11 Website/tool regressions passed. PostgreSQL integration could not start because this checkout has no `.tools/services/local-pg.xml`.
+
+## 2026-12-22 · BLACK OPS Reverse Engineering Lab · 0.5.0 experiment
+
+- Desktop File Inspector now performs local, bounded static review of PE/ELF headers, architecture, section names, PE imported library names, ELF dynamic libraries, and up to 40 initial printable strings for files up to 16 MiB. No binary is executed or uploaded.
+- Authenticode trust is not established: the report only notes whether a PE certificate table is present. Signature validation, deeper metadata extraction, disassembly, and additional formats remain unavailable. RU/EN BLACK OPS catalogues and documentation mark the module partial.
+- Verification: full Release solution build (0 warnings/errors), ServerChecks, Desktop Smoke (including synthetic PE/ELF and malformed-header fixtures), and 11 Website/tool regressions passed. PostgreSQL integration could not start because this checkout has no `.tools/services/local-pg.xml`.

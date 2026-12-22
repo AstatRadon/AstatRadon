@@ -298,3 +298,9 @@
 - Academy CTF adds a synthetic offline exercise for software-version applicability. No real vendor/CVE, code execution, or network target is involved; answer and XP are server-validated.
 - RU/EN BLACK OPS catalogues now describe Exploit Laboratory as partial and explicitly list VM snapshots and restore as unavailable.
 - Release build (0 warnings/errors), ServerChecks, Desktop Smoke, and 11 Website/tool regressions passed. PostgreSQL integration could not start because this checkout has no `.tools/services/local-pg.xml`.
+
+## 2026-12-22 · BLACK OPS Reverse Engineering Lab · 0.5.0 experiment
+
+- Desktop File Inspector adds local bounded PE/ELF static inspection for files up to 16 MiB: architecture and sections, PE imports, ELF dynamic-library names, and up to 40 initial printable strings. Files are not executed or uploaded.
+- Certificate-table presence is not a trust verdict. Authenticode validation, deeper metadata extraction, disassembly, and additional formats remain unavailable. RU/EN BLACK OPS catalogues and GitHub docs mark the module partial.
+- Release build (0 warnings/errors), ServerChecks, Desktop Smoke with synthetic PE/ELF and malformed-header fixtures, and 11 Website/tool regressions passed. PostgreSQL integration could not start because `.tools/services/local-pg.xml` is absent from this checkout.
