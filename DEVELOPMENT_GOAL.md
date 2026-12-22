@@ -1906,3 +1906,11 @@ BLACK OPS operation-scoped DNS now accepts A, AAAA, CNAME, MX, NS and TXT record
 ## BLACK OPS recon request privacy · 2026-12-22
 
 BLACK OPS DNS, domain RDAP, Certificate Transparency and RIPEstat routes now accept operation-scoped POST JSON requests. The Desktop sends domains, record types and IPs in request bodies instead of URLs, reducing exposure in proxy/access logs. Exact scope, active membership, UseTools and audit checks remain enforced. The API authorization integration matrix and route inventory (86 Community / 115 Program) pass; Release build, ServerChecks, Desktop Smoke, PowerShell syntax, all 12 Website regression scripts and diff check passed. Portable x64 package `artifacts/AstatRadon-0.5.0-blackops-recon-post-json-20261222-r1-win-x64.zip` is 149701003 bytes (SHA-256 `526774372159B1DECDA4D6EE52E97598D5C254D1F6CEF0AA55075839EEBD554F`, 821 entries, 543 non-empty Desktop payload files, launcher and startup manifest present, no PDB). GitHub Quality [#1291](https://github.com/AstatRadon/AstatRadon/actions/runs/51160076510) passed Windows release/regressions and PostgreSQL community authorization integration, including denial of query-string GET and out-of-scope requests. Production stays unchanged.
+
+## BLACK OPS · Tactical room notifications · 2026-12-22
+
+- [x] Add operation-linked unread notifications when a BLACK OPS message is sent; notify only other confirmed, active operation members with enabled BLACK OPS access, MFA, and `Communicate`.
+- [x] Keep notification text metadata-only; never copy message content into a notification, and commit message, audit, and notifications atomically.
+- [ ] Add PostgreSQL integration assertions for recipient scoping, notification metadata and message-content omission; run Release, ServerChecks, Desktop Smoke, Website regressions, API script syntax, route inventory, and portable x64 inspection.
+- [x] Update public RU/EN BLACK OPS descriptions and implementation status. Production remains unchanged.
+- [ ] Push source to GitHub and verify Windows and PostgreSQL CI; local PostgreSQL integration could not run because no fixture or test password is configured.

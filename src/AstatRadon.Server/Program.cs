@@ -751,6 +751,7 @@ if (args.Contains("--migrate"))
             created_at timestamptz NOT NULL DEFAULT now(), read_at timestamptz,
             UNIQUE(account,event_key));
         ALTER TABLE astatradon.support_notifications ALTER COLUMN ticket DROP NOT NULL;
+        ALTER TABLE astatradon.support_notifications ADD COLUMN IF NOT EXISTS operation uuid REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE;
         CREATE INDEX IF NOT EXISTS support_notifications_unread ON astatradon.support_notifications(account,created_at DESC) WHERE read_at IS NULL;
         CREATE TABLE IF NOT EXISTS astatradon.forum_topics (
             id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, author uuid NOT NULL REFERENCES astatradon.accounts(id),
@@ -2869,6 +2870,20 @@ app.MapPost("/black-ops/operations/{operationId:guid}/messages/{room?}",async(Gu
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var allowed=new NpgsqlCommand("SELECT o.id FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status<>'closed' FOR UPDATE OF o",connection,transaction)){Add(allowed,operationId,actor.Value);if(await allowed.ExecuteScalarAsync(ct) is not Guid)return Results.StatusCode(403);}
     long id;DateTime createdAt;await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_messages(operation,author,room,body) VALUES($1,$2,$3,$4) RETURNING id,created_at",connection,transaction)){Add(insert,operationId,actor.Value,room,body);await using var reader=await insert.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.StatusCode(500);id=reader.GetInt64(0);createdAt=reader.GetDateTime(1);}
+    await using(var notify=new NpgsqlCommand("""
+        INSERT INTO astatradon.support_notifications(account,ticket,operation,event_key,summary)
+        SELECT member.account,NULL,operation.id,'blackops:'||operation.id::text||':'||$2||':'||$3::text,
+            'Новое сообщение в комнате «'||CASE $2 WHEN 'general' THEN 'Общая' WHEN 'intelligence' THEN 'Разведка' WHEN 'coordination' THEN 'Координация' ELSE 'Отчёты' END||'» операции «'||operation.title||'».'
+        FROM astatradon.black_ops_operations operation
+        JOIN astatradon.black_ops_operation_members member ON member.operation=operation.id AND member.account<>$4
+        JOIN astatradon.accounts account ON account.id=member.account AND account.confirmed AND account.deleted_at IS NULL
+        JOIN astatradon.black_ops_access access ON access.account=member.account AND access.enabled AND access.permissions @> ARRAY['Communicate']::text[]
+        JOIN astatradon.black_ops_roles role ON role.role_key=access.role_key AND role.is_system AND NOT role.assignable AND role.permissions @> ARRAY['AccessBlackOperations']::text[]
+        JOIN astatradon.account_mfa mfa ON mfa.account=member.account AND mfa.enabled_at IS NOT NULL
+        WHERE operation.id=$1
+          AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state moderation WHERE moderation.account=member.account AND (moderation.blocked OR moderation.suspended_until>now()))
+        ON CONFLICT(account,event_key) DO NOTHING
+        """,connection,transaction)){Add(notify,operationId,room,id,actor.Value);await notify.ExecuteNonQueryAsync(ct);}
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'message_sent',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"Room {room} · message {id} · {body.Length} characters");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Created($"/black-ops/operations/{operationId:D}/messages/{room}",new{id,room,createdAt});
 });
 

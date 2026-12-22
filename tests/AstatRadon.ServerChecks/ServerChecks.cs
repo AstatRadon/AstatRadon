@@ -258,9 +258,13 @@ internal static class ServerChecks
             !programSource.Contains("invalid_black_ops_room", StringComparison.Ordinal) ||
             !programSource.Contains("messages/{room?}", StringComparison.Ordinal) ||
             !programSource.Contains("'message_sent'", StringComparison.Ordinal) ||
+            !programSource.Contains("INSERT INTO astatradon.support_notifications(account,ticket,operation,event_key,summary)", StringComparison.Ordinal) ||
+            !programSource.Contains("role.permissions @> ARRAY['AccessBlackOperations']::text[]", StringComparison.Ordinal) ||
+            !programSource.Contains("mfa.enabled_at IS NOT NULL", StringComparison.Ordinal) ||
+            !programSource.Contains("'blackops:'||operation.id::text||':'||$2||':'||$3::text", StringComparison.Ordinal) ||
             !programSource.Contains("o.status<>'closed' FOR UPDATE OF o", StringComparison.Ordinal))
-            throw new InvalidOperationException("BLACK OPS messages must be operation-scoped, permission-checked, audited, and locked against writes after closure.");
-        Console.WriteLine("PASS BLACK OPS operation communications are permission-checked, member-scoped, audited, and closed-operation writes are locked out");
+            throw new InvalidOperationException("BLACK OPS messages and their notifications must be operation-scoped, permission-checked, private, audited, and locked against writes after closure.");
+        Console.WriteLine("PASS BLACK OPS communications notify only eligible members with metadata-only operation-linked alerts");
         Console.WriteLine("PASS PostgreSQL migrations reject destructive table/column/schema drops and truncation");
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
         using (var publicIntelHandler = PublicIntelHttpHandler.CreateHandler())

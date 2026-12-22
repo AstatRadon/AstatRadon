@@ -474,6 +474,10 @@ $probe$;
     Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql WHERE account='$outsiderFixtureId'"
     $messageSent=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $messageBody
     Assert-Status $messageSent 201 'BLACK OPS operation member with Communicate can send an audited message'
+    $roomNotifications=@(Invoke-RestMethod ($base+'account/notifications') -SkipCertificateCheck -Headers $otherHeaders)
+    $messageNotification=@($roomNotifications|Where-Object{$_.type -eq 'black_ops' -and $_.operationId -eq $operationId})
+    if($messageNotification.Count -ne 1 -or $messageNotification[0].summary -notmatch 'Общая' -or $messageNotification[0].summary -match 'approved operation begins'){throw 'BLACK OPS room notification was missing, duplicated, or exposed message content.'}
+    Write-Output 'PASS BLACK OPS message notifications are operation-linked, member-scoped, and omit message content'
     $messageList=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -Headers $otherHeaders)
     $messageId=[long]($messageSent.Content|ConvertFrom-Json).id
     if(@($messageList|Where-Object{$_.id -eq $messageId -and $_.author -and $_.body -eq 'The approved operation begins with a passive review of the declared scope.'}).Count -ne 1){throw 'Operation member could not read the sent message with author attribution.'}

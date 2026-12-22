@@ -5667,10 +5667,11 @@ try {
         else foreach (var notification in supportNotifications)
         {
             var card = new StackPanel { Spacing = 6, Padding = new Thickness(12), Background = Brush(UiTokens.Card) };
-            var accountNotice = notification.Type == "account" || notification.TicketId <= 0;
-            card.Children.Add(new TextBlock { Text = accountNotice ? "Уведомление аккаунта" : $"#{notification.TicketId} · {notification.Subject}", FontSize = 15, Foreground = Brush(UiTokens.AccentBright), TextWrapping = TextWrapping.Wrap });
+            var accountNotice = notification.Type == "account" || notification.TicketId <= 0 && notification.OperationId is null;
+            var blackOpsNotice = notification.Type == "black_ops" && notification.OperationId is not null;
+            card.Children.Add(new TextBlock { Text = blackOpsNotice ? $"BLACK OPS · {notification.Subject}" : accountNotice ? "Уведомление аккаунта" : $"#{notification.TicketId} · {notification.Subject}", FontSize = 15, Foreground = Brush(UiTokens.AccentBright), TextWrapping = TextWrapping.Wrap });
             card.Children.Add(new TextBlock { Text = $"{notification.Summary}\n{notification.CreatedAt.ToLocalTime():g}", Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap });
-            var target = accountNotice ? null : tickets.FirstOrDefault(ticket => ticket.Id == notification.TicketId);
+            var target = accountNotice || blackOpsNotice ? null : tickets.FirstOrDefault(ticket => ticket.Id == notification.TicketId);
             if (target is not null)
                 card.Children.Add(Button("Открыть обращение", async () =>
                 {
@@ -5684,6 +5685,20 @@ try {
                         await RefreshNotificationSummaryAsync();
                     }
                     catch (Exception ex) { status.Text = "Не удалось открыть уведомление поддержки: " + Explain(ex); }
+                }));
+            else if (blackOpsNotice)
+                card.Children.Add(Button("Открыть BLACK OPS", async () =>
+                {
+                    try
+                    {
+                        await api.MarkSupportNotificationReadAsync(notification.Id);
+                        notificationDialog?.Hide();
+                        page = "BLACK OPS";
+                        RenderPage();
+                        await BuildBlackOperationsWorkspaceAsync();
+                        await RefreshNotificationSummaryAsync();
+                    }
+                    catch (Exception ex) { status.Text = "Не удалось открыть BLACK OPS: " + Explain(ex); }
                 }));
             else if (accountNotice)
                 card.Children.Add(Button("Отметить прочитанным", async () =>
@@ -7052,11 +7067,13 @@ try {
                 foreach(var notification in notifications)
                 {
                     var alert=new StackPanel{Background=Brush(UiTokens.AlertSurface),Padding=new Thickness(12),Spacing=5,Margin=new Thickness(0,4,0,4)};
-                    var accountNotice=notification.Type=="account"||notification.TicketId<=0;
-                    alert.Children.Add(new TextBlock{Text=accountNotice?"Уведомление аккаунта":$"Уведомление · #{notification.TicketId} · {notification.Subject}",Foreground=Brush(UiTokens.AccentBright),TextWrapping=TextWrapping.Wrap});
+                    var accountNotice=notification.Type=="account"||notification.TicketId<=0&&notification.OperationId is null;
+                    var blackOpsNotice=notification.Type=="black_ops"&&notification.OperationId is not null;
+                    alert.Children.Add(new TextBlock{Text=blackOpsNotice?$"BLACK OPS · {notification.Subject}":accountNotice?"Уведомление аккаунта":$"Уведомление · #{notification.TicketId} · {notification.Subject}",Foreground=Brush(UiTokens.AccentBright),TextWrapping=TextWrapping.Wrap});
                     alert.Children.Add(new TextBlock{Text=$"{notification.Summary} · {notification.CreatedAt.ToLocalTime():g}",Foreground=Brush(UiTokens.AlertText),TextWrapping=TextWrapping.Wrap});
-                    var target=accountNotice?null:tickets.FirstOrDefault(ticket=>ticket.Id==notification.TicketId);
+                    var target=accountNotice||blackOpsNotice?null:tickets.FirstOrDefault(ticket=>ticket.Id==notification.TicketId);
                     if(target is not null)alert.Children.Add(Button("Открыть обращение",async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);await OpenSupportTicketAsync(target);page="Support";RenderPage();}));
+                    else if(blackOpsNotice)alert.Children.Add(Button("Открыть BLACK OPS",async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);page="BLACK OPS";RenderPage();await BuildBlackOperationsWorkspaceAsync();}));
                     else if(accountNotice)alert.Children.Add(Button("Отметить прочитанным",async()=>{await api.MarkSupportNotificationReadAsync(notification.Id);page="Support";RenderPage();}));
                     body.Children.Add(alert);
                 }

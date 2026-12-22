@@ -319,7 +319,7 @@ public sealed record ModerationReportDto(long Id, long MessageId, string Reason,
 public sealed record ModerationQueueItemDto(string Name,long AstatId,string Role,bool Blocked,DateTimeOffset? SuspendedUntil,DateTimeOffset? MutedUntil,bool ReviewRequired,string? ReviewReason,int WarningCount,string? LatestWarning);
 public sealed record SupportTicketDto(long Id,string Category,string Subject,string Status,string Priority,DateTimeOffset CreatedAt,DateTimeOffset UpdatedAt,string Owner,long OwnerAstatId,long Messages,Guid? AssigneeId=null,string? Assignee=null,int? Rating=null);
 public sealed record SupportAssigneeDto(Guid Id,string Username,long AstatId,string Role);
-public sealed record SupportNotificationDto(long Id,long TicketId,string Summary,DateTimeOffset CreatedAt,string Subject,string Type="support");
+public sealed record SupportNotificationDto(long Id,long TicketId,string Summary,DateTimeOffset CreatedAt,string Subject,string Type="support",Guid? OperationId=null);
 public sealed record CreatedSupportTicketDto(long Id);
 public sealed record SupportMessageDto(long Id,string Body,DateTimeOffset CreatedAt,string Sender,long SenderAstatId,string Role,long? AttachmentId=null,string? AttachmentName=null);
 public sealed record CreatedSupportAttachmentDto(long Id,string FileName,int Size,string Sha256);
