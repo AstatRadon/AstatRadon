@@ -4442,6 +4442,11 @@ try {
                         {
                             var taskDueAt = Timestamp(item, "dueAt");
                             report.AppendLine($"- {Text(item, "title")} · статус: {Text(item, "status")} · приоритет: {(item.TryGetProperty("priority", out var taskPriority) ? taskPriority.ToString() : "—")} · срок UTC: {(taskDueAt == "—" ? "не задан" : taskDueAt)} · создано: {Timestamp(item, "createdAt")} · изменено: {Timestamp(item, "updatedAt")} — {Text(item, "description")}");
+                            if (item.TryGetProperty("dependsOn", out var dependencyIds) && dependencyIds.ValueKind == JsonValueKind.Array && dependencyIds.GetArrayLength() > 0)
+                            {
+                                var dependencyTitles = dependencyIds.EnumerateArray().Where(x => x.TryGetGuid(out _)).Select(x => tasks.FirstOrDefault(candidate => candidate.TryGetProperty("id", out var candidateId) && candidateId.TryGetGuid(out var candidateGuid) && candidateGuid == x.GetGuid())).Select(candidate => candidate.ValueKind == JsonValueKind.Object && candidate.TryGetProperty("title", out var candidateTitle) ? candidateTitle.GetString() ?? "Задача" : "Задача");
+                                report.AppendLine("  - Выполнять после: " + string.Join(", ", dependencyTitles));
+                            }
                         }
                         report.AppendLine();
                         report.AppendLine("## Матрица связей");
@@ -4763,10 +4768,38 @@ try {
                         var dueLabel = task.TryGetProperty("dueAt", out var dueValue) && dueValue.ValueKind == JsonValueKind.String && dueValue.TryGetDateTimeOffset(out var dueAt)
                             ? $" · срок {dueAt.ToLocalTime():dd.MM.yyyy HH:mm}" : " · срок не задан";
                         taskRows.Children.Add(new TextBlock { Text = $"{taskTitle} · {taskState} · приоритет {taskPriority}{(string.IsNullOrWhiteSpace(assignee) ? "" : " · " + assignee)}{dueLabel}\n{taskDescription}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        if (task.TryGetProperty("dependsOn", out var prerequisitesValue) && prerequisitesValue.ValueKind == JsonValueKind.Array && prerequisitesValue.GetArrayLength() > 0)
+                        {
+                            var prerequisiteNames = prerequisitesValue.EnumerateArray().Where(x => x.TryGetGuid(out _)).Select(x => tasks.FirstOrDefault(candidate => candidate.TryGetProperty("id", out var candidateId) && candidateId.TryGetGuid(out var candidateGuid) && candidateGuid == x.GetGuid())).Select(candidate => candidate.ValueKind == JsonValueKind.Object && candidate.TryGetProperty("title", out var candidateTitle) ? candidateTitle.GetString() ?? "Задача" : "Удалённая задача");
+                            taskRows.Children.Add(new TextBlock { Text = "Предпосылки: " + string.Join(", ", prerequisiteNames), Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                        }
                         var canUpdateTask = task.TryGetProperty("canUpdateStatus", out var canUpdateTaskValue) && canUpdateTaskValue.ValueKind == JsonValueKind.True;
                         var canAssignTask = task.TryGetProperty("canAssign", out var canAssignTaskValue) && canAssignTaskValue.ValueKind == JsonValueKind.True;
                         if (canAssignTask && task.TryGetProperty("id", out var assignTaskIdValue) && assignTaskIdValue.TryGetGuid(out var assignTaskId))
                         {
+                            if (taskState == "open")
+                            {
+                                var dependencySelector = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Предпосылка: задача должна быть завершена первой", MinWidth = 260 };
+                                var existingDependencyIds = prerequisitesValue.ValueKind == JsonValueKind.Array ? prerequisitesValue.EnumerateArray().Where(x => x.TryGetGuid(out _)).Select(x => x.GetGuid()).ToHashSet() : new HashSet<Guid>();
+                                foreach (var candidate in tasks)
+                                {
+                                    if (!candidate.TryGetProperty("id", out var candidateIdValue) || !candidateIdValue.TryGetGuid(out var candidateId) || candidateId == assignTaskId || existingDependencyIds.Contains(candidateId)) continue;
+                                    var candidateLabel = candidate.TryGetProperty("title", out var candidateTitleValue) ? candidateTitleValue.GetString() ?? "Задача" : "Задача";
+                                    dependencySelector.Items.Add(new ComboBoxItem { Content = candidateLabel, Tag = candidateId });
+                                }
+                                var dependencyReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Причина, минимум 8 символов", MaxLength = 500 };
+                                if (dependencySelector.Items.Count > 0)
+                                {
+                                    taskRows.Children.Add(dependencySelector);
+                                    taskRows.Children.Add(dependencyReason);
+                                    taskRows.Children.Add(Button("Добавить предпосылку", async () =>
+                                    {
+                                        if (dependencySelector.SelectedItem is not ComboBoxItem selectedDependency || selectedDependency.Tag is not Guid prerequisiteId || dependencyReason.Text.Trim().Length < 8) { status.Text = "Выберите задачу-предпосылку и укажите причину не короче 8 символов."; return; }
+                                        try { await account.AddBlackOperationsTaskDependencyAsync(operation.Id, assignTaskId, prerequisiteId, dependencyReason.Text.Trim()); status.Text = "Предпосылка добавлена; задача станет доступна после её завершения."; await LoadOperations(); }
+                                        catch (Exception ex) { status.Text = "Не удалось добавить предпосылку: " + Explain(ex); }
+                                    }));
+                                }
+                            }
                             var currentDueAt = task.TryGetProperty("dueAt", out var editableDueValue) && editableDueValue.TryGetDateTimeOffset(out var editableDue)
                                 ? editableDue.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "";
                             var dueDateEditor = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Срок UTC (пусто — очистить)", PlaceholderText = "ГГГГ-ММ-ДД ЧЧ:ММ", MaxLength = 16, Text = currentDueAt };

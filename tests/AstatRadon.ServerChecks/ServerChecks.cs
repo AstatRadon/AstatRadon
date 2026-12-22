@@ -68,6 +68,7 @@ internal static class ServerChecks
             "ALTER TABLE astatradon.black_ops_access ADD COLUMN IF NOT EXISTS permissions text[] NOT NULL DEFAULT '{}'",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operations",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_members",
+            "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_task_dependencies",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_approvals",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_materials",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_entities",
@@ -82,6 +83,7 @@ internal static class ServerChecks
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/members\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/members\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/assignee\"",
+            "app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/dependencies\"",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/approvals\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid}/decision\"",
@@ -178,6 +180,13 @@ internal static class ServerChecks
             !programSource.Contains("ORDER BY requested_at DESC,id DESC LIMIT 1", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS approval requests must serialize pending reviews and activation must use the latest decision.");
         Console.WriteLine("PASS BLACK OPS activation requires the latest independent approval and serializes pending review requests");
+        if (!programSource.Contains("WITH RECURSIVE prerequisites(id)", StringComparison.Ordinal) ||
+            !programSource.Contains("black_ops_task_dependency_cycle", StringComparison.Ordinal) ||
+            !programSource.Contains("black_ops_task_prerequisites_unresolved", StringComparison.Ordinal) ||
+            !programSource.Contains("d.depends_on ORDER BY d.created_at", StringComparison.Ordinal) ||
+            !programSource.Contains("'task_dependency_added'", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS task sequencing must reject cycles, gate execution on completed prerequisites, return dependencies, and audit changes.");
+        Console.WriteLine("PASS BLACK OPS task sequencing rejects dependency cycles and blocks execution until prerequisites are done");
         Console.WriteLine("PASS BLACK OPS membership is distinct from account administration roles, Owner/MFA protected, audited, and revokes sessions on changes");
         var blackOpsAuthorizationSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsAuthorization.cs"));
         if (!blackOpsAuthorizationSource.Contains("public static async Task<bool> HasAccessAsync", StringComparison.Ordinal) ||

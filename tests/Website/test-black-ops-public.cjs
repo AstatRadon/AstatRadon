@@ -65,5 +65,9 @@ assert.match(ruPage, /одновременно может ожидать тол�
 assert.match(enPage, /latest independent review must approve activation/i, 'English module catalog must state that activation requires the latest independent review');
 assert.match(enPage, /newer rejection supersedes an older approval/i, 'English module catalog must disclose that a newer rejection supersedes an older approval');
 assert.match(enPage, /only one review can be pending/i, 'English module catalog must disclose the single-pending-review rule');
+assert.match(ruPage, /задачи могут зависеть от других задач/i, 'Russian module catalog must disclose task sequencing');
+assert.match(ruPage, /начать работу можно только после завершения всех предпосылок/i, 'Russian module catalog must disclose the prerequisite execution gate');
+assert.match(enPage, /tasks can depend on other tasks/i, 'English module catalog must disclose task sequencing');
+assert.match(enPage, /task cannot start until every prerequisite is completed/i, 'English module catalog must disclose the prerequisite execution gate');
 
 console.log('PASS BLACK OPS public pages: 25 modules per language, announcement article pages, metadata, homepage entry, and sitemap/robots');

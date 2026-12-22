@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Operation task sequencing · 2026-12-22
+
+Added operation-scoped task prerequisites with cycle and duplicate rejection, task-list/report visibility, and a server gate that prevents work from starting until all prerequisites are completed. Dependency changes are written to operation audit history. Route inventory now covers 86 Community and 112 Program routes.
+
 ## ASTAT BLACK OPS — Current approval lifecycle · 2026-12-22
 
 Operation activation now requires the latest independent approval to be approved. A newer rejection invalidates older approval for activation. The server serializes approval requests by locking the operation row and permits only one pending review at a time. Added PostgreSQL integration checks for pending-request collision, stale approval rejection, and a fresh approval path.

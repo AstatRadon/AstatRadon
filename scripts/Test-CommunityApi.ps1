@@ -273,6 +273,7 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members';body=(@{accountIdentifier=$probeMemberId;role='analyst';reason='Authorization boundary probe'}|ConvertTo-Json -Compress)},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/dependencies';body='{"dependsOn":"00000000-0000-0000-0000-000000000003","reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals';body='{"reason":"Authorization boundary probe"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals/00000000-0000-0000-0000-000000000002/decision';body='{"decision":"approved","reason":"Authorization boundary probe"}'},
@@ -540,6 +541,28 @@ $probe$;
     Assert-Status $taskReassigned 200 'BLACK OPS lead can reassign a task to an operation member'
     $reassignmentAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_assigned' AND detail LIKE 'Task ${taskId}:%'")
     if($reassignmentAuditCount -ne 2){throw "Unassign and reassign changes should each be audited; found $reassignmentAuditCount."}
+    $prerequisiteTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Prerequisite review';description='Complete this isolated fixture prerequisite first';priority=1}|ConvertTo-Json -Compress)
+    Assert-Status $prerequisiteTaskResponse 201 'BLACK OPS lead can create a prerequisite task'
+    $prerequisiteTaskId=[string]($prerequisiteTaskResponse.Content|ConvertFrom-Json).id
+    $nonLeadDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{dependsOn=$prerequisiteTaskId;reason='Member cannot change task sequencing'}|ConvertTo-Json -Compress)
+    Assert-Status $nonLeadDependency 403 'BLACK OPS task sequencing is lead-only'
+    $dependencyCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$prerequisiteTaskId;reason='Finish prerequisite review before verification'}|ConvertTo-Json -Compress)
+    Assert-Status $dependencyCreated 201 'BLACK OPS lead can define a task prerequisite'
+    $duplicateDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$prerequisiteTaskId;reason='Duplicate prerequisite probe'}|ConvertTo-Json -Compress)
+    Assert-Status $duplicateDependency 409 'BLACK OPS task sequencing rejects duplicate dependencies'
+    $cycleDependency=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/dependencies") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{dependsOn=$taskId;reason='This reverse edge would form a cycle'}|ConvertTo-Json -Compress)
+    Assert-Status $cycleDependency 409 'BLACK OPS task sequencing rejects dependency cycles'
+    $blockedTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Attempt before prerequisite completion'}|ConvertTo-Json -Compress)
+    Assert-Status $blockedTaskStatus 409 'BLACK OPS task cannot start before its prerequisites are done'
+    if(($blockedTaskStatus.Content|ConvertFrom-Json).error -ne 'black_ops_task_prerequisites_unresolved'){throw 'Task prerequisite denial returned the wrong conflict reason.'}
+    $prerequisiteCompleted=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Begin the prerequisite review'}|ConvertTo-Json -Compress)
+    Assert-Status $prerequisiteCompleted 200 'BLACK OPS lead can start the prerequisite task'
+    $prerequisiteCompleted=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$prerequisiteTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='done';reason='Prerequisite review is complete'}|ConvertTo-Json -Compress)
+    Assert-Status $prerequisiteCompleted 200 'BLACK OPS lead can complete the prerequisite task'
+    $listedTasks=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $outsiderHeaders)
+    if(@($listedTasks|Where-Object{$_.id -eq $taskId -and @($_.dependsOn) -contains $prerequisiteTaskId}).Count -ne 1){throw 'Task listing did not include its prerequisite.'}
+    $dependencyAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_dependency_added' AND detail LIKE 'Task ${taskId}:%'")
+    if($dependencyAuditCount -ne 1){throw 'Task prerequisite creation was not audited exactly once.'}
     $nonmemberTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body (@{status='in_progress';reason='Nonmember status probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonmemberTaskStatus 403 'A nonmember cannot change operation task status'
     $assigneeTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Begin the assigned verification'}|ConvertTo-Json -Compress)

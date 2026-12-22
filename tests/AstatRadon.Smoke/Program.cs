@@ -1456,6 +1456,10 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Срок (необязательно, UTC)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить срок", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить исполнителя", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Предпосылка: задача должна быть завершена первой", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Добавить предпосылку", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Выполнять после:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddBlackOperationsTaskDependencyAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("canAssign", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Ответственный", StringComparison.Ordinal) &&
       mainWindowSource.Contains("new BlackOperationsTaskCreateRequest(taskTitle.Text.Trim(), taskDescription.Text.Trim(), priorityValue, assignedTo, dueAt)", StringComparison.Ordinal) &&

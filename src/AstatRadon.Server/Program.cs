@@ -462,6 +462,15 @@ if (args.Contains("--migrate"))
         CREATE INDEX IF NOT EXISTS black_ops_operation_tasks_list
             ON astatradon.black_ops_operation_tasks(operation,status,priority,created_at DESC);
         ALTER TABLE astatradon.black_ops_operation_tasks ADD COLUMN IF NOT EXISTS due_at timestamptz;
+        CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_task_dependencies (
+            operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
+            task uuid NOT NULL REFERENCES astatradon.black_ops_operation_tasks(id) ON DELETE CASCADE,
+            depends_on uuid NOT NULL REFERENCES astatradon.black_ops_operation_tasks(id) ON DELETE CASCADE,
+            created_by uuid NOT NULL REFERENCES astatradon.accounts(id),
+            created_at timestamptz NOT NULL DEFAULT now(),
+            PRIMARY KEY(operation,task,depends_on),
+            CHECK(task<>depends_on));
+        CREATE INDEX IF NOT EXISTS black_ops_task_dependencies_prerequisite ON astatradon.black_ops_operation_task_dependencies(operation,depends_on,task);
         CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_materials (
             id uuid PRIMARY KEY,
             operation uuid NOT NULL REFERENCES astatradon.black_ops_operations(id) ON DELETE CASCADE,
@@ -3080,6 +3089,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
     if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ReadTasks", ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
         SELECT t.id,t.title,t.description,t.priority,t.status,t.assigned_to,COALESCE(a.name,''),t.created_by,t.created_at,t.updated_at,t.due_at,
+               COALESCE((SELECT array_agg(d.depends_on ORDER BY d.created_at) FROM astatradon.black_ops_operation_task_dependencies d WHERE d.operation=t.operation AND d.task=t.id),ARRAY[]::uuid[]),
                (member.member_role='lead' OR t.assigned_to=$2),(member.member_role='lead' AND o.status<>'closed')
         FROM astatradon.black_ops_operation_tasks t
         JOIN astatradon.black_ops_operations o ON o.id=t.operation
@@ -3095,7 +3105,8 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
         status = reader.GetString(4), assignedTo = reader.IsDBNull(5) ? (Guid?)null : reader.GetGuid(5),
         assignee = reader.GetString(6), createdBy = reader.GetGuid(7), createdAt = reader.GetDateTime(8), updatedAt = reader.GetDateTime(9),
         dueAt = reader.IsDBNull(10) ? (DateTime?)null : reader.GetDateTime(10),
-        canUpdateStatus = reader.GetBoolean(11), canAssign = reader.GetBoolean(12)
+        dependsOn = reader.GetFieldValue<Guid[]>(11),
+        canUpdateStatus = reader.GetBoolean(12), canAssign = reader.GetBoolean(13)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(tasks);
@@ -3161,6 +3172,23 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks", async (Guid operat
     });
 });
 
+app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/dependencies", async (Guid operationId, Guid taskId, HttpContext ctx, BlackOperationsTaskDependencyRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var auth=ctx.Request.Headers.Authorization.ToString(); if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
+    var reason=request.Reason?.Trim(); if(request.DependsOn==Guid.Empty||reason is null||reason.Length is <8 or >500)return Results.BadRequest(new{error="invalid_black_ops_task_dependency"});
+    var actor=await SignedInAccountId(db,ctx,ct); if(actor is null)return Results.Unauthorized(); if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"ManageTasks",ct))return Results.StatusCode(403);
+    await using var connection=await db.OpenConnectionAsync(ct); await using var transaction=await connection.BeginTransactionAsync(ct);
+    string? operationStatus;
+    await using(var lockOperation=new NpgsqlCommand("SELECT o.status FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead' WHERE o.id=$1 FOR UPDATE OF o",connection,transaction)){Add(lockOperation,operationId,actor.Value);operationStatus=await lockOperation.ExecuteScalarAsync(ct) as string;}
+    if(operationStatus is null)return Results.StatusCode(403); if(operationStatus=="closed")return Results.Conflict(new{error="black_ops_operation_closed"});
+    await using(var validate=new NpgsqlCommand("SELECT status FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND id=$2 FOR UPDATE",connection,transaction)){Add(validate,operationId,taskId);if(await validate.ExecuteScalarAsync(ct) as string!="open")return Results.Conflict(new{error="black_ops_task_dependency_target_must_be_open"});}
+    await using(var cycle=new NpgsqlCommand(""" WITH RECURSIVE prerequisites(id) AS (SELECT $3::uuid UNION SELECT d.depends_on FROM astatradon.black_ops_operation_task_dependencies d JOIN prerequisites p ON d.task=p.id WHERE d.operation=$1) SELECT EXISTS(SELECT 1 FROM prerequisites WHERE id=$2) """,connection,transaction)){Add(cycle,operationId,taskId,request.DependsOn);if(await cycle.ExecuteScalarAsync(ct) is true)return Results.Conflict(new{error="black_ops_task_dependency_cycle"});}
+    await using(var existing=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_task_dependencies WHERE operation=$1 AND task=$2 AND depends_on=$3)",connection,transaction)){Add(existing,operationId,taskId,request.DependsOn);if(await existing.ExecuteScalarAsync(ct) is true)return Results.Conflict(new{error="black_ops_task_dependency_exists"});}
+    await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_task_dependencies(operation,task,depends_on,created_by) SELECT $1,$2,$3,$4 WHERE EXISTS(SELECT 1 FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND id=$2) AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND id=$3) ON CONFLICT DO NOTHING",connection,transaction)){Add(insert,operationId,taskId,request.DependsOn,actor.Value);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.BadRequest(new{error="black_ops_task_dependency_must_be_distinct_member_of_operation"});}
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'task_dependency_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"Task {taskId:D} depends on task {request.DependsOn:D}: {reason}");await audit.ExecuteNonQueryAsync(ct);}
+    await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Created($"/black-ops/operations/{operationId:D}/tasks/{taskId:D}/dependencies",new{taskId,dependsOn=request.DependsOn});
+});
+
 app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status", async (Guid operationId, Guid taskId, HttpContext ctx, BlackOperationsTaskStatusRequest request, CancellationToken ct) => {
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
@@ -3203,6 +3231,11 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
     }
     if (memberRole != "lead" && assignedTo != accountId) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (operationStatus == "closed") return Results.Conflict(new { error = "black_ops_operation_closed" });
+    if(nextStatus=="in_progress"){
+        await using var prerequisites=new NpgsqlCommand("SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies d JOIN astatradon.black_ops_operation_tasks prerequisite ON prerequisite.operation=d.operation AND prerequisite.id=d.depends_on WHERE d.operation=$1 AND d.task=$2 AND prerequisite.status<>'done'",connection,transaction);
+        Add(prerequisites,operationId,taskId);var blockedCount=Convert.ToInt32(await prerequisites.ExecuteScalarAsync(ct),System.Globalization.CultureInfo.InvariantCulture);
+        if(blockedCount>0)return Results.Conflict(new{error="black_ops_task_prerequisites_unresolved",unresolvedPrerequisiteCount=blockedCount});
+    }
     var allowedTransition = (currentStatus, nextStatus) is
         ("open", "in_progress") or ("open", "cancelled") or
         ("in_progress", "open") or ("in_progress", "done") or ("in_progress", "cancelled");
@@ -4582,6 +4615,7 @@ record BlackOperationsTaskRequest(string? Title,string? Description,int Priority
 record BlackOperationsTaskStatusRequest(string? Status,string? Reason);
 record BlackOperationsTaskAssigneeRequest(Guid? AssignedTo,string? Reason);
 record BlackOperationsTaskDueDateRequest(DateTimeOffset? DueAt,string? Reason);
+record BlackOperationsTaskDependencyRequest(Guid DependsOn,string? Reason);
 record BlackOperationsApprovalRequest(string? Reason);
 record BlackOperationsApprovalDecisionRequest(string? Decision,string? Reason);
 record BlackOperationsMaterialRequest(string? Title,string? SourceLabel,string? SourceReference,string? Summary,int Confidence,string? Classification,string? Sha256);
