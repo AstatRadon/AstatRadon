@@ -24,6 +24,8 @@ for (const [language, html] of [['Russian', ruPage], ['English', enPage]]) {
   assert.match(html, /CVE/);
   assert.match(html, /authorized|разрешён/i);
   assert.match(html, /not yet implemented|ещё не реализованы/i);
+  assert.match(html, /class="bo-titleWide"/);
+  assert.match(html, /class="bo-titleNarrow"/);
   assert.doesNotMatch(html, /password\s*=|api[_-]?key\s*=|BEGIN (?:RSA |OPENSSH )?PRIVATE KEY/i);
 }
 

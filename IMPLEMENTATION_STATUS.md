@@ -694,3 +694,5 @@ The public announcement is now available as separate Russian and English source 
 GitHub Actions #1179 для коммита `2b7b2ea` завершился успешно: Windows Release, ServerChecks, Desktop Smoke, юридический release gate, Website/Control Center regressions и PostgreSQL community authorization integration. Production-сайт не развёртывался.
 
 Публичный GitHub API повторно подтвердил описание репозитория и все десять требуемых topics: cybersecurity, digital-forensics, ethical-hacking, incident-response, investigation-platform, osint, red-team, security-research, threat-intelligence, windows. Ранее статус «не удалось обновить» устарел. Это обновление метаданных репозитория не меняет блокировку публикации сайта: Terms/Privacy всё ещё требуют одобрения владельца.
+
+На RU/EN исходных страницах добавлена отдельная мобильная раскладка слогана; узкий headless-предпросмотр показал, что короткие строки помещаются. BLACK OPS public regression test подтвердил обе версии и проходит. Полная проверка реальных CSS viewport, клавиатуры и screen reader всё ещё не закрыта.
