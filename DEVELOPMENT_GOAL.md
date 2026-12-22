@@ -4,7 +4,7 @@ Updated: 2026-12-22
 
 ## Current development checkpoint · 2026-12-22
 
-Operation Center has a first partial increment in source: assigned members can create operation drafts and list only their own assigned operations. Scope and authorization basis are recorded but are not verified and cannot authorize action. User assignment, task workflows, status transitions, approvals, and audit history viewing remain open. RU/EN public descriptions now match this limited state. Release build, Desktop Smoke, ServerChecks, 65 Website regressions, and route inventory passed; runtime PostgreSQL integration remains unverified because test PostgreSQL is unavailable in this checkout. A portable x64 candidate is built and its archive integrity metadata is recorded in IMPLEMENTATION_STATUS.md. Do not deploy production without the release approval described below.
+Operation Center has a first partial increment in source: assigned members can create operation drafts and list only their own assigned operations. Scope and authorization basis are recorded but are not verified and cannot authorize action. User assignment, task workflows, status transitions, approvals, and audit history viewing remain open. RU/EN public descriptions now match this limited state. Release build, Desktop Smoke, ServerChecks, 65 Website regressions, route inventory, and GitHub Quality run #1189 (including PostgreSQL community authorization integration) passed. A portable x64 candidate is built and its archive integrity metadata is recorded in IMPLEMENTATION_STATUS.md. Do not deploy production without the release approval described below.
 
 ## Active objective
 
