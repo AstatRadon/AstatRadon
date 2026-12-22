@@ -4,11 +4,11 @@ Updated: 2026-12-22
 
 ## Current development checkpoint · Operation Center approvals
 
-Operation leads can request reasoned review of a draft; a separate non-lead member can approve or reject it, and leads cannot self-approve. Draft-to-active requires an approved request. Request, decision and transition are audited. Desktop presents the workflow. Release build, ServerChecks, Desktop Smoke and route inventory (86 Community/95 Program) pass locally. The PostgreSQL integration script covers the complete workflow but needs a CI run; this checkout lacks `.tools/services/local-pg.xml`. Production remains untouched.
+Operation leads can request reasoned review of a draft; a separate non-lead member can approve or reject it, and leads cannot self-approve. Draft-to-active requires an approved request. Request, decision and transition are audited. Desktop presents the workflow. Release build, ServerChecks, Desktop Smoke and route inventory (86 Community/95 Program) pass locally. GitHub Quality run [#1214](https://github.com/AstatRadon/AstatRadon/actions/runs/51056045692) passed the complete PostgreSQL integration and Windows Release/regression suite. Production remains untouched.
 
 ## Previous checkpoint · Operation Center tasks
 
-Operation leads can assign an already-active BLACK OPS specialist with MFA to an open operation by ASTAT ID or UUID. Leads can create operation tasks, optionally assign each only to a member of that operation, and record creation and status changes in operation history. Members see tasks only inside assigned operations; only the lead or task assignee can change status, and closed operations reject task edits. A separate member approval is required to activate a draft; request, decision and transition are audited. PostgreSQL integration is configured in CI; this checkout lacks its isolated fixture (`.tools/services/local-pg.xml`), so end-to-end authorization checks for approvals are awaiting CI. Production remains untouched.
+Operation leads can assign an already-active BLACK OPS specialist with MFA to an open operation by ASTAT ID or UUID. Leads can create operation tasks, optionally assign each only to a member of that operation, and record creation and status changes in operation history. Members see tasks only inside assigned operations; only the lead or task assignee can change status, and closed operations reject task edits. A separate member approval is required to activate a draft; request, decision and transition are audited. GitHub Quality run #1214 passed PostgreSQL integration for approvals and operation authorization. Production remains untouched.
 
 ## Current development checkpoint · 2026-12-22
 
