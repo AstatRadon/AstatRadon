@@ -102,7 +102,9 @@ assert.equal(dynamicRank.nodeValue, 'Новобранец', 'server-provided ran
 
 function htmlFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.isDirectory() && ['terms', 'privacy'].includes(entry.name)) return [];
+    // BLACK OPS supplies dedicated Russian and English pages with their own language metadata;
+    // tests/Website/test-black-ops-public.cjs verifies both instead of the shared locale script.
+    if (entry.isDirectory() && ['terms', 'privacy', 'black-ops'].includes(entry.name)) return [];
     const target = path.join(directory, entry.name);
     return entry.isDirectory() ? htmlFiles(target) : entry.name === 'index.html' ? [target] : [];
   });
@@ -125,7 +127,7 @@ for (const page of pages) {
 const resetHtml = fs.readFileSync(path.join(root, 'reset/index.html'), 'utf8');
 assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js\?v=20261209-nexus-brand-r1" defer><\/script>/,
   'reset page localization must wait until document.body exists');
-const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'Nexus', 'ASTAT Nexus', '◉　Nexus', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online', 'custom_support', 'ManageSupport, ViewAuditLogs']);
+const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'Nexus', 'ASTAT Nexus', '◉　Nexus', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online', 'custom_support', 'ManageSupport, ViewAuditLogs', 'BLACK OPS', 'EXPOSE THE THREAT.', 'FOLLOW THE EVIDENCE.']);
 const staticLabels = new Set();
 for (const page of pages) {
   const html = fs.readFileSync(page, 'utf8')
@@ -162,7 +164,8 @@ const mixedTechnicalWhitelist = new Set([
   'Поиск DNS · Cloudflare DoH', 'Сведения об IP-адресе · RIPEstat',
   'Поиск сведений о домене · публичный реестр RDAP', 'Поиск уязвимостей · NIST NVD',
   'На сайт AstatRadon', 'Аватар PNG/JPEG/WebP', 'Баннер PNG/JPEG/WebP',
-  'Код TOTP или восстановления'
+  'Код TOTP или восстановления', 'ASTAT BLACK OPS · ЭКСПЕРИМЕНТ',
+  'Изучить подразделение BLACK OPS ↗'
 ]);
 const mixedLabels = new Set();
 for (const page of pages) {

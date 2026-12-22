@@ -112,7 +112,8 @@ assert.equal(dynamicRank.nodeValue, 'Новобранец', 'server-provided ran
 
 function htmlFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    if (directory === path.join(root, 'src') && entry.isDirectory() && ['terms', 'privacy'].includes(entry.name)) return [];
+    // Dedicated BLACK OPS RU/EN pages are validated by tests/Website/test-black-ops-public.cjs.
+    if (directory === path.join(root, 'src') && entry.isDirectory() && ['terms', 'privacy', 'black-ops'].includes(entry.name)) return [];
     const target = path.join(directory, entry.name);
     return entry.isDirectory() ? htmlFiles(target) : entry.name === 'index.html' ? [target] : [];
   });
@@ -139,7 +140,7 @@ for (const page of pages) {
 const resetHtml = fs.readFileSync(path.join(root, 'src/reset/index.html'), 'utf8');
 assert.match(resetHtml, /<script src="\/localization\/ru-RU\.js(?:\?[^\"]*)?" defer><\/script>/,
   'reset page localization must wait until document.body exists');
-const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'Nexus', 'ASTAT Nexus', '◉　Nexus', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online']);
+const staticUiWhitelist = new Set(['A', 'AR', 'AR  /  RADON', 'ASTAT', 'AstatRadon', 'Nexus', 'ASTAT Nexus', '◉　Nexus', 'API', '● API', 'IP', 'CISA KEV', 'NIST NVD', 'PostgreSQL', 'SHA-256', 'GitHub ↗', 'astatradon.online', 'BLACK OPS', 'EXPOSE THE THREAT.', 'FOLLOW THE EVIDENCE.']);
 const staticLabels = new Set();
 for (const page of pages) {
   const html = fs.readFileSync(page, 'utf8')

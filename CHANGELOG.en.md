@@ -1,0 +1,11 @@
+# AstatRadon public changelog — English
+
+## ASTAT BLACK OPS experiment announcement · 2026-12-22
+
+Introduced a public, bilingual description of ASTAT BLACK OPS as an experimental direction within the existing AstatRadon platform. Added the 25-module catalogue with explicit partial/planned labels, a lawful-use manifesto, architecture and security principles, and an indexable RU/EN `/black-ops/` source page. Added a public homepage entry, metadata, structured data, sitemap, and robots policy. Closed operations, the dedicated role, and newly listed modules are not claimed as implemented. The page source is prepared for review; a live-site release is tracked separately.
+
+## Administration user directory
+
+The native Desktop admin user directory now uses server-backed filters, sorting, page size, totals, and previous/next navigation. Verification is recorded in [IMPLEMENTATION_STATUS.en.md](IMPLEMENTATION_STATUS.en.md).
+
+See the [Russian changelog](CHANGELOG.md). This public log excludes internal release-package details.

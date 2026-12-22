@@ -1610,3 +1610,100 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - 2026-12-15 current-source package refresh: built `artifacts/AstatRadon-0.5.0-forum-interactions-20261215-win-x64.zip` from HEAD `37cc6c6b9ebf4f93090fa5ac0dfef0a77c0f7fdf` (149,595,686 bytes; SHA-256 `5CAA30F3A3060C1556DB24BE1917B76C17AFEBB885E7DEC35C38A81C5B0DE5F5`). All 543 Desktop manifest hashes match and the archive contains no PDB files. PR Quality run `49515496449` passed Windows and PostgreSQL jobs for this exact source. Interactive launch was deferred per the user's screen-use restriction; the Website candidate gate was not bypassed because Terms/Privacy approval is outstanding. No production service or data changed.
 
 - 2026-12-15: Fixed historical claimability for the seasonal Winter Learner and limited Launch Cohort achievements. Eligibility uses event/account history, so late viewing does not forfeit a qualifying award. ServerChecks passed, including a regression guard and validation of all 64 catalog definitions/translations. Source is committed to PR #59; production publication remains gated by approved Terms/Privacy pages and final owner acceptance.
+
+## ASTAT BLACK OPS — дополнительная глобальная цель
+
+## Этап 1 — публичная информация (высший приоритет)
+
+- [x] Русская и английская документация README, BLACK OPS, mission, architecture, roadmap, security, ethics, acceptable use, contributing, changelog и implementation status.
+- [x] README: логотип, официальный сайт, миссия, достоверная история, архитектура, существующие функции и ограничения.
+- [x] Перечислить все 25 модулей с точным статусом implemented / partial / planned.
+- [ ] Добавить публично безопасные реальные скриншоты после подготовки снимков без личных или закрытых данных.
+- [x] Публичная `/black-ops/`: первый экран, анимированная сеть, миссия, подразделение, правила, 25 модулей, архитектура workflow, roadmap, доступ, безопасность, контакты через официальный Support, GitHub и обновления.
+- [x] Главная страница, description, canonical, Open Graph, Schema.org, sitemap.xml, robots.txt и ссылки без обязательной регистрации.
+- [ ] Публичная новость об объявлении эксперимента; только проверенные сведения.
+- [x] Проверить RU/EN страницу, локальные тесты структуры и индексации. Визуальный browser/mobile/accessibility review ещё не выполнен.
+- [ ] Обновить GitHub description/topics при наличии доступного разрешённого канала записи.
+- [ ] Собрать кандидат сайта и публичной документации; получить release-проверки и публиковать только после прохождения обязательных ворот.
+
+## Этап 2 — закрытое подразделение
+
+- [ ] Вкладка BLACK OPS остаётся частью нативного Desktop.
+- [ ] Создать функциональную роль `BlackOperationsSpecialist`, русское/английское название, `BOS`, цвет `#C1121F` и эмблему.
+- [ ] Роль не наследует права администратора, модератора или Owner.
+- [ ] Owner-only серверное назначение и отзыв; self-assignment невозможен.
+- [ ] Обязательная MFA, повторная авторизация критических действий и отзыв активных сессий.
+- [ ] Backend capability check на каждый API-вызов; раздельные права инструментов и материалов.
+- [ ] История назначения и использования; тесты IDOR, BOLA, privilege escalation и конкурентных изменений.
+- [ ] Без роли публичное описание доступно, закрытые API и данные недоступны.
+
+## Этап 3 — 25 модулей
+
+- [ ] 01 Operation Center
+- [ ] 02 Intelligence Transfer
+- [ ] 03 Target Matrix
+- [ ] 04 Attack Surface Analyzer (только owned/authorized scope)
+- [ ] 05 Vulnerability Hunter (NVD/CVE/CVSS/CISA KEV/EPSS)
+- [ ] 06 Exploit Laboratory (изолированные учебные среды)
+- [ ] 07 ASTAT Terminal (ограниченная локальная/разрешённая область)
+- [ ] 08 Network Recon
+- [ ] 09 Reverse Engineering Lab
+- [ ] 10 Malware Analysis (статический анализ сначала)
+- [ ] 11 Credential Security Lab (только собственные/учебные credentials)
+- [ ] 12 Web Attack Simulator (изоляция)
+- [ ] 13 Digital Forensics
+- [ ] 14 IOC Hunter
+- [ ] 15 Red Team Simulator (только контролируемая лаборатория)
+- [ ] 16 Operation Workflow
+- [ ] 17 ASTAT Tactical AI (без автономного доступа/действий)
+- [ ] 18 Tactical Communications
+- [ ] 19 Black Vault
+- [ ] 20 Operation Report
+- [ ] 21 ASTAT SHADOW (публичные данные и собственная инфраструктура)
+- [ ] 22 ASTAT SPECTRE (предоставленный PCAP/PCAPNG)
+- [ ] 23 ASTAT CERBERUS (проверенная изоляция; не запускать на host)
+- [ ] 24 ASTAT HYDRA (защитное моделирование)
+- [ ] 25 ASTAT NEMESIS (управляемая инфраструктура и ответственное реагирование)
+
+## Этап 4 — взаимодействие подразделений
+
+- [ ] `INTELLIGENCE → TRANSFER → REVIEW → BLACK OPS → FORENSICS → RESPONSE → REPORT`.
+- [ ] В операции: ID, название, цель, ответственный, участники, явная разрешённая область и основание активных проверок.
+- [ ] Приоритет, состояние, материалы, журнал действий, согласования и итог.
+- [ ] На каждом шаге проверять область, разрешение, provenance и разделение подтверждённого/гипотез.
+- [ ] Запретить несанкционированное проникновение, слежку, кражу, саботаж и ответные атаки.
+
+## Этап 5 — профессиональные инструменты
+
+- [ ] Исследовать Nmap, Wireshark/TShark, ExifTool, YARA, Ghidra, Volatility, Autopsy, CyberChef, OWASP ZAP, ClamAV и Binwalk.
+- [ ] Проверить официальное происхождение, версии, лицензии и условия распространения до упаковки.
+- [ ] ASTAT Tool Engine: параметры, проверка области, прогресс, отмена, структурированные результаты и экспорт.
+- [ ] Не устанавливать неизвестные бинарные файлы или скрипты автоматически.
+- [ ] Не запускать исследуемые образы на основной системе; динамический анализ только в подтверждённой изоляции.
+
+## Этап 6 — дизайн
+
+- [ ] Тема: `#050507`, `#111116`, crimson `#C1121F`, dark red `#780000`, orange `#FF4D0D`, green `#00E676`, text `#F5F5F7`.
+- [ ] Русский интерфейс; фирменные названия модулей допустимо оставить на английском.
+- [ ] Компактные таблицы, графы, временные линии, состояния и сообщения ошибок.
+- [ ] Нативный Desktop; не превращать его в webview-оболочку.
+- [ ] Проверить DPI, клавиатуру, accessibility, reduced motion и узкие экраны.
+
+## Этап 7 — безопасность и масштабирование
+
+- [ ] Локальные тяжёлые вычисления; сервер — аккаунты, разрешения, согласованные операции и коммуникации.
+- [ ] Изоляция материалов между операциями и серверная авторизация всех запросов.
+- [ ] Шифрование, rate limits, IDOR/BOLA, SSRF, command injection, безопасная загрузка файлов.
+- [ ] Минимизация данных, retention, неизменяемый аудит, резервное копирование и восстановление.
+- [ ] Миграции и хранилища проверены на горизонтальное масштабирование.
+- [ ] Проверить SQL injection, XSS, CSRF, session revocation, replay, MFA и гонки смены роли.
+
+## Этап 8 — приёмка и выпуск
+
+- [ ] Перед этапом оставить Git checkpoint.
+- [ ] После каждого этапа обновлять CHANGELOG и IMPLEMENTATION_STATUS.
+- [ ] API-, Desktop-, Website-, security- и regression-тесты проходят.
+- [ ] Portable Windows x64 собран, проверены содержимое и SHA-256.
+- [ ] Синхронизация API/Desktop/website проверена; live сайт обновлять только после release gates и явной авторизации.
+- [ ] Не менять production данные и не развёртывать VPS без разрешения.
+- [ ] Зафиксировать точные ограничения: ключи, лицензии, API, инфраструктура и неготовые модули.

@@ -670,3 +670,14 @@ Verification: Full solution Release build passed with 0 warnings/errors; ServerC
 Completed the next administration parity slice in the native Desktop app. Administrator user search now sends server-side state/role filters, sort field/direction, page number, and selectable page size; it reads authoritative total/page headers, shows a five-column directory view, and supports previous/next pages. The role filter is populated from the server role hierarchy. Existing detail and moderation actions remain available, and API authorization remains unchanged.
 
 Verification: full solution Release build passed with 0 warnings/errors; Desktop Smoke and ServerChecks passed. GitHub Actions run 51009724281 passed Windows Release/regression checks and PostgreSQL community authorization integration. x64 portable archive `artifacts/AstatRadon-0.5.0-admin-users-r2-20261222-win-x64.zip` contains 818 files, no PDB files, size 149,633,576 bytes, SHA-256 `E15CE4E978E29375C6741EFC9D168852823B1D64C3525E5D172F6494F09D58FA`.
+## ASTAT BLACK OPS — публичное описание · 2026-12-22
+
+Созданы RU/EN README, манифест, архитектурные, roadmap, security, ethics, acceptable-use и contribution документы. Каталог перечисляет все 25 модулей и отличает частичные существующие компоненты от запланированных функций. Добавлены RU/EN исходные страницы `/black-ops/`, блок объявления, ссылки с главной, метаданные, Schema.org, `sitemap.xml`, `robots.txt` и локальный regression guard. Опубликованный снимок `sites/astatradon/dist` не менялся. Production-сайт этим коммитом не обновлён.
+
+Публичный page smoke test проходит. Проверка полного сайта и release gates ещё продолжается. Запланированные закрытые функции не объявляются реализованными.
+
+## ASTAT BLACK OPS — публичный информационный этап · 2026-12-22
+
+Подготовлены русская и английская версии публичной документации и страницы `/black-ops/`. Каталог содержит все 25 модулей и явно различает частичные базовые возможности от запланированных функций BLACK OPS. На главной странице добавлена ссылка и анонс; добавлены метаданные страниц, Schema.org, sitemap.xml и robots.txt. Публичные материалы не содержат закрытых расследований и не объявляют закрытую роль или инструменты запущенными. Официальный Support указан как канал контакта.
+
+Проверка: все 83 Website/tool проверки в текущем рабочем дереве прошли; включая новый BLACK OPS public source test, локализацию и legal-route gate. `git diff --check` прошёл. Визуальный браузерный просмотр, реальные публично безопасные скриншоты и GitHub repository description/topics остаются незавершёнными. Сайт ещё не опубликован: release candidate blocked existing legal gate because Terms and registration version are still marked unapproved. Не обходить gate; опубликовать только после прохождения утверждённого release flow. Закрытая разработка не начата до завершения публичного этапа.

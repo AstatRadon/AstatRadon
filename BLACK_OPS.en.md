@@ -1,0 +1,103 @@
+# ASTAT BLACK OPS — public experiment brief
+
+**ASTAT BLACK OPS — Experimental Investigation Division**
+**EXPOSE THE THREAT. FOLLOW THE EVIDENCE.**
+
+[Русский](BLACK_OPS.md) · [Mission](MISSION.en.md) · [Architecture](ARCHITECTURE.en.md) · [Roadmap](ROADMAP.en.md) · [Security](SECURITY.en.md) · [Ethics](ETHICS.en.md) · [Acceptable use](ACCEPTABLE_USE.en.md) · [Contributing](CONTRIBUTING.en.md)
+
+## Public manifesto
+
+AstatRadon BLACK OPS is an experimental direction within the AstatRadon Intelligence Platform. It brings together digital intelligence, technical research, cyber-threat analysis, digital forensics, and specialist coordination.
+
+Our goal is to build tools that help identify threats, establish verifiable relationships between digital artifacts, investigate incidents, and produce technically supported evidence.
+
+BLACK OPS is intended to bring intelligence analysts, security researchers, forensic specialists, and responders into one protected workspace.
+
+The platform is intended for lawful investigations, authorized security research, and efforts against cybercrime. The project is under active development.
+
+## What exists today
+
+The private BLACK OPS division, its dedicated role, operation center, rooms, permissions, and new tools are **not implemented yet**. This document is a public plan, not a feature-completion claim.
+
+Existing AstatRadon includes separate building blocks: local investigation notes and links; local selected-file checks and SHA-256; an encrypted local Evidence Vault; public DNS/RDAP/IP context; some NVD and CISA KEV information; and learning exercises. These are ordinary product capabilities, not the BLACK OPS division. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for current evidence.
+
+## Module catalog
+
+| # | Module | Intended purpose | Status |
+| --- | --- | --- | --- |
+| 01 | Operation Center | Operations, participants, tasks, priority, approvals, and action history | Planned |
+| 02 | Intelligence Transfer | Transfer material with source, confidence, and integrity tracking | Planned |
+| 03 | Target Matrix | Artifact relationship graph that separates facts from hypotheses | Planned |
+| 04 | Attack Surface Analyzer | Inventory of owned or explicitly authorized infrastructure only | Partial: general local/public web and network checks exist; BLACK OPS scope control does not |
+| 05 | Vulnerability Hunter | Match versions to NVD/CVE, CVSS, CISA KEV, and EPSS | Partial: some public NVD/KEV data exists; full asset matching does not |
+| 06 | Exploit Laboratory | Isolated test systems, training scenarios, and snapshots | Planned |
+| 07 | ASTAT Terminal | Restricted work in local labs or authorized environments | Planned |
+| 08 | Network Recon | DNS, RDAP, ASN, and authorized-resource diagnostics | Partial: public lookups and local diagnostics exist; the module and authorized active checks do not |
+| 09 | Reverse Engineering Lab | Static analysis of formats, strings, sections, imports, and signatures | Planned |
+| 10 | Malware Analysis | Static analysis, hashes, YARA, and permitted reputation services | Partial: some local file checks and hashing exist; YARA and the lab are not integrated |
+| 11 | Credential Security Lab | Owned passwords, training hashes, and storage policies | Planned |
+| 12 | Web Attack Simulator | Isolated educational exercises for vulnerability classes | Planned |
+| 13 | Digital Forensics | Lawfully obtained files, metadata, logs, and timelines | Partial: local notes, hashing, and Evidence Vault exist; a complete forensics module does not |
+| 14 | IOC Hunter | Indicator matching against lawful sources with provenance | Partial: public information and some IOC integrations exist; operation workflow does not |
+| 15 | Red Team Simulator | Lab-only MITRE ATT&CK training scenarios | Planned |
+| 16 | Operation Workflow | Review sequences, tasks, and approvals | Planned |
+| 17 | ASTAT Tactical AI | Classification and reviewable hypotheses with human oversight | Planned |
+| 18 | Tactical Communications | Private rooms and material exchange within an authorized operation | Planned: existing Nexus is not a BLACK OPS room |
+| 19 | Black Vault | Evidence isolation, encryption, integrity, and chain of custody | Partial: local encrypted Evidence Vault exists; server-side operation isolation does not |
+| 20 | Operation Report | Sources, evidence, timeline, limits, and findings | Planned |
+| 21 | ASTAT SHADOW | Public indicators and changes to owned infrastructure | Planned |
+| 22 | ASTAT SPECTRE | Analysis of supplied PCAP/PCAPNG without covert capture | Planned |
+| 23 | ASTAT CERBERUS | Dynamic analysis only in a verified isolated lab | Planned; samples must never run on the user's primary system |
+| 24 | ASTAT HYDRA | Defensive scenario modelling, graphs, and prioritization | Planned |
+| 25 | ASTAT NEMESIS | Response coordination in managed infrastructure and report preparation | Planned |
+
+“Partial” refers to ordinary existing AstatRadon features, not a ready BLACK OPS module. A module must not display fabricated results or be called operational before backend checks, isolation, and tests are complete.
+
+## Division workflow
+
+`INTELLIGENCE → TRANSFER → REVIEW → BLACK OPS → FORENSICS → RESPONSE → REPORT
+
+An analyst transfers sourced material. A reviewer checks provenance and whether the proposed action is lawful. Technical analysis stays within the approved scope. Forensic handling records originals, hashes, and transfer history. Responsible specialists determine next steps. Reports separate supported findings, hypotheses, and limitations.
+
+Every future operation must have a unique ID, name, purpose, owner, participants, exact authorized scope, basis for active checks, priority, status, material, action history, approvals, and outcome. Suspicion is not the infrastructure owner's consent.
+
+## Role and access — design requiremen
+
+Planned key: `BlackOperationsSpecialist`; display name: “Специалист BLACK OPS” / “Black Operations Specialist”; abbreviation `BOS`; color `#C1121F`. This is a functional role and must not grant administrator, moderator, or Owner permissions.
+
+Only the platform Owner can grant or revoke the role through a protected server mechanism. Every tool request needs a separate permission checked by the backend. MFA, reauthentication for critical actions, access history, active-session revocation, and prevention of self-assignment are required before private access is enabled. Until implemented, private access stays disabled.
+
+## Tool integration and boundaries
+
+Compatibility research may cover Nmap, Wireshark/TShark, ExifTool, YARA, Ghidra, Volatility, Autopsy, CyberChef, OWASP ZAP, ClamAV, and Binwalk. Listing a tool does not mean it is installed or supported. Before distribution, verify official provenance, versions, licences, redistribution terms, and secure update paths. Unknown executables must not be installed automatically.
+
+ASTAT Tool Engine is planned to provide local parameter validation, clear scope confirmation, cancellation, observable progress, structured results, and export. A terminal for escalation, covert data collection, or managing third-party systems is out of scope.
+
+## Public and private information
+
+The public page is intended to be indexable and contains only descriptions, statuses, general rules, and public updates. Private APIs, operations, participant names, non-public indicators, evidence, and operational rooms remain behind server authorization. No hidden instructions for search engines or AI systems are used.
+
+## Delivery stages
+
+1. Public documentation and an open `/black-ops/` page with accurate status labels.
+2. Functional role, MFA checks, server capability checks, and access audit.
+3. Operation model, scope, participants, approvals, and material isolation.
+4. Low-risk local analyzers and existing public-source APIs.
+5. Verified third-party tool packages and isolated labs.
+6. End-to-end API, Desktop, website, authorization, storage, and recovery verification.
+
+No dates or external integrations are promised. See [ROADMAP.en.md](ROADMAP.en.md) and [DEVELOPMENT_GOAL.md](DEVELOPMENT_GOAL.md).
+
+## Related documents
+
+| Topic | Русский | English |
+| --- | --- | --- |
+| Mission | [MISSION.md](MISSION.md) | [MISSION.en.md](MISSION.en.md) |
+| Architecture | [ARCHITECTURE.md](ARCHITECTURE.md) | [ARCHITECTURE.en.md](ARCHITECTURE.en.md) |
+| Roadmap | [ROADMAP.md](ROADMAP.md) | [ROADMAP.en.md](ROADMAP.en.md) |
+| Security | [SECURITY.md](SECURITY.md) | [SECURITY.en.md](SECURITY.en.md) |
+| Ethics | [ETHICS.md](ETHICS.md) | [ETHICS.en.md](ETHICS.en.md) |
+| Acceptable use | [ACCEPTABLE_USE.md](ACCEPTABLE_USE.md) | [ACCEPTABLE_USE.en.md](ACCEPTABLE_USE.en.md) |
+| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.en.md](CONTRIBUTING.en.md) |
+
+Official channels: [website](https://astatradon.online/) and [repository](https://github.com/AstatRadon/AstatRadon). This experiment does not claim successful investigations, partnerships, or institutional cooperation.

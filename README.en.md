@@ -1,0 +1,97 @@
+<p align="center"><img src="Assets/Logo150.png" width="88" alt="AstatRadon"></p>
+
+# AstatRadon Intelligence Platform
+
+**An experimental platform for digital intelligence, security research, and digital forensics.**
+
+[Official website](https://astatradon.online/) · [ASTAT BLACK OPS](https://astatradon.online/black-ops/en/) · [Русский](README.md) · [Roadmap](DEVELOPMENT_ROADMAP.md)
+
+## Mission
+
+AstatRadon brings together tools for public information research, local analysis of digital artifacts, education, and specialist coordination. Its experimental ASTAT BLACK OPS direction explores a verifiable workflow connecting digital intelligence, evidence, authorized security research, and incident response.
+
+**EXPOSE THE THREAT. FOLLOW THE EVIDENCE.**
+
+The platform is intended for lawful investigations and work on systems that are owned or explicitly authorized. Suspicion does not grant permission to access another party's systems.
+
+## Product today
+
+AstatRadon is a native Windows x64 WinUI 3 application and public website backed by a shared ASP.NET Core API and PostgreSQL. Existing sections include Workspace, Arsenal, local Investigations, Nexus, Dispatch, Identity, Academy, Achievements, Releases, Support, and administration. Implemented capabilities and constraints are documented in [implementation status](IMPLEMENTATION_STATUS.md); a proposal is not presented as a completed feature.
+
+### Existing capabilities relevant to BLACK OPS
+
+- DNS, RDAP, and public IP/ASN context through shared API routes with source attribution and availability reporting.
+- Local investigation notes, IOCs, relationships, and events stored on the device.
+- Selected-file inspection, SHA-256 hashing, and a local encrypted Evidence Vault with integrity verification.
+- Public NVD/CISA KEV information and configured IOC sources; unavailable integrations are labelled as unavailable.
+- Learning content and isolated exercises using supplied demonstration data.
+
+## ASTAT BLACK OPS experiment
+
+BLACK OPS is a **planned specialist division**, not an already available operations system. Its private workspace, role, operation rooms, and new modules are not claimed as available. Existing accounts and backend remain in use; no parallel identity system is planned. Access is intended to rely on the server-managed `BlackOperationsSpecialist` role, without automatically granting administrator privileges.
+
+The [BLACK_OPS.md](BLACK_OPS.en.md) catalog describes all 25 modules, their current status, authorization boundaries, and delivery stages. Architecture, safety, ethics, and contribution documents are linked there in Russian and English.
+
+## The 25 modules
+
+1. Operation Center — operations and approvals.
+2. Intelligence Transfer — controlled transfer of material.
+3. Target Matrix — artifacts and verifiable relationships.
+4. Attack Surface Analyzer — inventory of explicitly authorized infrastructure.
+5. Vulnerability Hunter — version matching for CVE, CVSS, CISA KEV, and EPSS.
+6. Exploit Laboratory — isolated educational research.
+7. ASTAT Terminal — local labs and authorized servers.
+8. Network Recon — DNS, RDAP, ASN, and authorized-resource diagnostics.
+9. Reverse Engineering Lab — static file analysis.
+10. Malware Analysis — safe static analysis and signatures.
+11. Credential Security Lab — owned passwords and training hashes.
+12. Web Attack Simulator — isolated educational scenarios only.
+13. Digital Forensics — lawfully obtained digital artifacts.
+14. IOC Hunter — indicator matching against lawful sources.
+15. Red Team Simulator — lab-only MITRE ATT&CK scenarios.
+16. Operation Workflow — tasks, checks, and approvals.
+17. ASTAT Tactical AI — reviewable hypotheses without autonomous system access.
+18. Tactical Communications — private rooms and material exchange.
+19. Black Vault — isolated evidence storage and chain of custody.
+20. Operation Report — sources, timeline, and supported conclusions.
+21. ASTAT SHADOW — public indicators and owned infrastructure monitoring.
+22. ASTAT SPECTRE — analysis of supplied PCAP/PCAPNG.
+23. ASTAT CERBERUS — planned isolated dynamic-analysis lab.
+24. ASTAT HYDRA — defensive scenario modelling and prioritization.
+25. ASTAT NEMESIS — response coordination in managed infrastructure.
+
+See [BLACK_OPS.en.md](BLACK_OPS.en.md) for precise status and usage boundaries. Active testing, sample execution, and external-tool integrations are not considered implemented until isolation, authorization, validation, and audit controls exist.
+
+## Workflow and architecture
+
+`INTELLIGENCE → TRANSFER → REVIEW → BLACK OPS → FORENSICS → RESPONSE → REPORT`
+
+Desktop performs heavy local analysis. The backend owns shared identity, server authorization, approvals, communications, and audit. Operation data and evidence must be isolated by operation. Scope, basis for authorized checks, participants, approvals, actions, and outcomes are recorded. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Build
+
+Check the official website for the actual published version, channel, and SHA-256 of available packages. Development requires .NET SDK 10 and Node.js 22 for the website:
+
+```powershell
+dotnet build AstatRadon.sln -c Release
+dotnet run --project tests/AstatRadon.ServerChecks/AstatRadon.ServerChecks.csproj -c Release
+dotnet run --project tests/AstatRadon.Smoke/AstatRadon.Smoke.csproj -c Release
+```
+
+See `scripts/` for isolated API and mail integration checks. Never put server secrets in clients, source control, or logs.
+
+## Safety and responsible use
+
+BLACK OPS prohibits unauthorized access, credential theft, covert surveillance, sabotage, and retaliation. Active checks require a verified scope and authorization basis. Unknown files must not run on the user's primary system. Public findings must distinguish facts, hypotheses, data provenance, and methodological limits. Read [SECURITY.md](SECURITY.md), [ETHICS.md](ETHICS.md), and [ACCEPTABLE_USE.md](ACCEPTABLE_USE.md).
+
+## History and status
+
+The product evolves as one Desktop + Website + API platform. Current features and limitations are tracked in [CHANGELOG.md](CHANGELOG.md) and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). BLACK OPS is at the public-description and design stage. The roadmap is not a promise of dates, integrations, or investigative outcomes.
+
+## Screenshots
+
+Public-safe BLACK OPS screenshots will be added after verifiable screens exist and can be captured without personal or restricted investigation data. The existing product has a public demonstration on the [home page](https://astatradon.online/); its sample cards are labelled as examples.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md), the security requirements, and test-data rules before contributing. Do not submit real secrets, personal information, or restricted investigation material.

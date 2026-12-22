@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — публичное объявление эксперимента · 2026-12-22
+
+Подготовлены русская и английская документация, каталог всех 25 модулей с фактическими статусами, открытые страницы `/black-ops/` и `/black-ops/en/`, а также ссылка на главной странице. Добавлены description, canonical, Open Graph, Schema.org, sitemap и robots. Закрытая роль, операции и новые модули явно обозначены как не реализованные. Исходник сайта подготовлен для review; текущий опубликованный `dist` не изменялся.
+
 ## Desktop administration user directory
 
 The native Desktop admin user directory now uses the server's paginated search API, with state and dynamic role filters, sort field and direction, selectable page size, total counts, and previous/next navigation. Results are shown in a compact directory table while keeping the existing account detail and moderation actions. Server-side capability checks remain authoritative.

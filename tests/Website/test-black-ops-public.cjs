@@ -1,0 +1,42 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '../..');
+const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
+const ruPage = read('sites/astatradon/src/black-ops/index.html');
+const enPage = read('sites/astatradon/src/black-ops/en/index.html');
+const home = read('sites/astatradon/src/index.html');
+const moduleCatalog = read('BLACK_OPS.md');
+const sitemap = read('sites/astatradon/src/sitemap.xml');
+const robots = read('sites/astatradon/src/robots.txt');
+
+for (const [language, html] of [['Russian', ruPage], ['English', enPage]]) {
+  assert.match(html, new RegExp(`<html lang="${language === 'Russian' ? 'ru' : 'en'}">`));
+  assert.match(html, /name="description"/);
+  assert.match(html, /property="og:title"/);
+  assert.match(html, /application\/ld\+json/);
+  assert.match(html, /hreflang="ru"/);
+  assert.match(html, /hreflang="en"/);
+  assert.equal((html.match(/class="bo-module"/g) || []).length, 25, `${language} page must describe all 25 modules`);
+  assert.match(html, /CVE/);
+  assert.match(html, /authorized|разрешён/i);
+  assert.match(html, /not yet implemented|ещё не реализованы/i);
+  assert.doesNotMatch(html, /password\s*=|api[_-]?key\s*=|BEGIN (?:RSA |OPENSSH )?PRIVATE KEY/i);
+}
+
+assert.equal((moduleCatalog.match(/^\| \d{2} \|/gm) || []).length, 25, 'GitHub module catalog must contain exactly 25 entries');
+const moduleNames = [...moduleCatalog.matchAll(/^\| \d{2} \| ([^|]+) \|/gm)].map(match => match[1].trim());
+for (const name of moduleNames) {
+  assert.ok(ruPage.includes(`<h3>${name}</h3>`), `Russian page is missing ${name}`);
+  assert.ok(enPage.includes(`<h3>${name}</h3>`), `English page is missing ${name}`);
+}
+assert.match(home, /href="\/black-ops\/"/);
+assert.match(home, /name="description"/);
+assert.match(home, /application\/ld\+json/);
+assert.match(home, /black-ops\/home-promo\.css/);
+assert.match(sitemap, /https:\/\/astatradon\.online\/black-ops\//);
+assert.match(sitemap, /https:\/\/astatradon\.online\/black-ops\/en\//);
+assert.match(robots, /Sitemap: https:\/\/astatradon\.online\/sitemap\.xml/);
+
+console.log('PASS BLACK OPS public pages: 25 modules per language, accurate status labels, metadata, homepage entry, and sitemap/robots');

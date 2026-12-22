@@ -1,0 +1,21 @@
+# Implementation status — English
+
+## ASTAT BLACK OPS public information · 2026-12-22
+
+Prepared English and Russian documentation, a complete 25-module public catalogue with current status labels, a bilingual `/black-ops/` source page, and a homepage entry with description, Open Graph, and Schema.org metadata. Added public sitemap and robots files. Local public-page regression is in progress. Existing `sites/astatradon/dist` remains untouched. The live site has not been changed by this source-only work.
+
+Not implemented: the private BLACK OPS role and API, operation model, rooms, scope approval, and the 25 new modules. Existing local investigations, Evidence Vault, public DNS/RDAP, NVD/KEV, and learning capabilities are described only as separate building blocks.
+
+## Desktop administration user directory · 2026-12-22
+
+The native Desktop admin search sends server-side state and dynamic role filters, sort field/direction, page, and page size. It reads authoritative totals, displays a compact five-column table, and keeps account detail and moderation actions.
+
+Verification: Release solution build, Desktop Smoke, and ServerChecks passed. GitHub Actions run 51009724281 passed Windows Release/regression checks and PostgreSQL community authorization integration. The x64 portable archive `artifacts/AstatRadon-0.5.0-admin-users-r2-20261222-win-x64.zip` contains 818 files, no PDB files, size 149,633,576 bytes, SHA-256 `E15CE4E978E29375C6741EFC9D168852823B1D64C3525E5D172F6494F09D58FA`.
+
+See the [Russian implementation status](IMPLEMENTATION_STATUS.md).
+
+## ASTAT BLACK OPS — Public information stage · 2026-12-22
+
+Prepared Russian and English public documentation and the `/black-ops/` source page. The catalog lists all 25 modules and distinguishes partial existing foundations from planned BLACK OPS functions. The homepage now links to the experiment; page metadata, Schema.org, sitemap.xml, and robots.txt were updated. Public materials contain no closed investigations and do not claim the protected role or tools are available. Official Support is listed as the contact route.
+
+Verification: all 75 Website/tool checks in the current worktree passed, including the new BLACK OPS public source test, localization, and legal-route gate. `git diff --check` passed. Browser visual review, real public-safe screenshots, and GitHub repository description/topics remain incomplete. The site has not been published: the existing release candidate gate reports that Terms and registration version are still unapproved. Do not bypass the gate; publish only after the approved release flow passes. Closed-subdivision implementation has not started before the public stage is complete.
