@@ -283,6 +283,7 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix/entities';body='{"label":"fixture.example","kind":"domain","summary":"Authorization boundary test entity","classification":"hypothesis","confidence":3,"sourceReference":"fixture"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix/links';body='{"fromEntity":"00000000-0000-0000-0000-000000000002","toEntity":"00000000-0000-0000-0000-000000000003","relation":"resolves to","explanation":"Authorization boundary fixture relation","classification":"hypothesis","confidence":2}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/dns?domain=example.org&type=A'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface';body='{"assetType":"domain","identifier":"fixture.example","details":"Authorization boundary inventory observation","scopeReference":"fixture.example","classification":"fact","confidence":3,"sourceReference":"fixture"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/status';body='{"status":"in_progress","reason":"Authorization boundary probe"}'}
@@ -308,6 +309,7 @@ $probe$;
         @{method='Post';route='account/admin/role-definitions/custom_fixture_role/delete';body='{}'},
         @{method='Post';route='account/admin/roles';body='{"userName":"fixture","role":"Member","reason":"authorization probe"}'},
         @{method='Post';route='account/admin/black-ops/access';body=(ConvertTo-Json -Compress -Depth 4 -InputObject @{accountId=$fixtureId;enabled=$false;reason='authorization probe';reauthPassword='fixture-only';reauthTotpCode='000000'})},
+        @{method='Post';route='account/admin/black-ops/permissions';body=(ConvertTo-Json -Compress -Depth 4 -InputObject @{accountId=$fixtureId;permissions=@();reason='authorization probe';reauthPassword='fixture-only';reauthTotpCode='000000'})},
         @{method='Post';route='account/admin/moderation';body='{"userName":"fixture","action":"warn","reason":"authorization probe"}'},
         @{method='Post';route='account/admin/moderation/appeals/1/review';body='{"decision":"declined","response":"authorization probe"}'},
         @{method='Post';route='account/admin/reset';body='{"userName":"fixture","reason":"authorization probe","password":"authorization probe"}'},
