@@ -384,7 +384,7 @@ $probe$;
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
     $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body $statusBody
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
-    $invalidStatusBody=@{status='draft';reason='Invalid reverse transition'}|ConvertTo-Json -Compress
+    $invalidStatusBody=@{status='paused';reason='Invalid transition from draft'}|ConvertTo-Json -Compress
     $invalidStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body $invalidStatusBody
     Assert-Status $invalidStatus 409 'BLACK OPS rejects an invalid operation status transition'
     $historyAfter=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $headers)
