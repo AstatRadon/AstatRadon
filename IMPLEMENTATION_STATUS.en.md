@@ -1,5 +1,11 @@
 # Implementation status — English
 
+## ASTAT BLACK OPS — Owner access management in Desktop · 2026-12-22
+
+The native Desktop now has an Owner-only BLACK OPS membership view backed by the existing server endpoints. It supports account search, server-backed access/MFA display, reasoned grant or revocation with password and MFA step-up, session revocation reporting, and per-account access history. Membership is separate from the account administration role, and non-Owner navigation fails closed. This screen does not imply the closed operation workspace or its modules are complete.
+
+The Release solution build, Desktop Smoke, and ServerChecks passed with zero build warnings/errors. PostgreSQL positive-path integration was not run because no isolated local PostgreSQL test service or data directory is present in this checkout. No database migration or production deployment occurred.
+
 ## ASTAT BLACK OPS public information · 2026-12-22
 
 Prepared English and Russian documentation, a complete 25-module public catalogue with current status labels, a bilingual `/black-ops/` source page, and a homepage entry with description, Open Graph, and Schema.org metadata. Added public sitemap and robots files. Local public-page regression is in progress. Existing `sites/astatradon/dist` remains untouched. The live site has not been changed by this source-only work.

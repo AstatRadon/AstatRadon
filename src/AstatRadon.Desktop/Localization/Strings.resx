@@ -33,6 +33,7 @@
   <data name="Navigation.Admin Overview" xml:space="preserve"><value>Панель управления</value></data>
   <data name="Navigation.Users" xml:space="preserve"><value>Пользователи</value></data>
   <data name="Navigation.Roles &amp; Permissions" xml:space="preserve"><value>Роли и разрешения</value></data>
+  <data name="Navigation.BLACK OPS Access" xml:space="preserve"><value>Доступ BLACK OPS</value></data>
   <data name="Navigation.Professional Statuses" xml:space="preserve"><value>Профессиональные статусы</value></data>
   <data name="Navigation.Community Settings" xml:space="preserve"><value>Настройки сообщества</value></data>
   <data name="Navigation.Audit Logs" xml:space="preserve"><value>Журнал аудита</value></data>

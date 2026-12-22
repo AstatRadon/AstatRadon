@@ -1,5 +1,11 @@
 # AstatRadon public changelog — English
 
+## ASTAT BLACK OPS — Owner access management in Desktop · 2026-12-22
+
+Added an Owner-only native Desktop view for BLACK OPS membership. Owners can search accounts, inspect server-backed grant state and MFA status, record a reason, complete password and MFA step-up, review session-revocation results, and inspect grant/revoke history. The membership remains separate from the account administration role.
+
+Verification: Release solution build, Desktop Smoke, and ServerChecks passed. PostgreSQL positive-path integration was not run because this checkout has no isolated local PostgreSQL test service/data directory. No production deployment.
+
 ## ASTAT BLACK OPS — protected membership foundation · 2026-12-22
 
 Added separate BLACK OPS membership state, grant/revocation audit, Owner-only APIs with MFA and step-up authentication, target-session revocation, and a fail-closed server authorization helper. The account's general administrative role is unchanged. UI, positive PostgreSQL scenarios, and BLACK OPS operations remain in progress.

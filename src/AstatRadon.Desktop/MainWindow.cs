@@ -124,7 +124,7 @@ public sealed class MainWindow : Window
         ("NavigationGroup.Development", ["Academy", "Achievements", "Leaderboard"]),
         ("NavigationGroup.Account", ["Identity", "Security", "Account Security", "Plans", "Support"]),
         ("NavigationGroup.System", ["Releases", "GitHub", "Roadmap", "System Status", "Settings", "Local Storage", "API Integrations", "Release Management"]),
-        ("NavigationGroup.Admin", ["Admin Overview", "Users", "Roles & Permissions", "Professional Statuses", "Security Policies", "Community Settings", "Moderation", "Audit Logs", "Platform Admin", "Official Contacts"])
+        ("NavigationGroup.Admin", ["Admin Overview", "Users", "Roles & Permissions", "BLACK OPS Access", "Professional Statuses", "Security Policies", "Community Settings", "Moderation", "Audit Logs", "Platform Admin", "Official Contacts"])
     ];
     private static readonly (string Key, string Label)[] OverviewWidgets =
     [
@@ -296,7 +296,7 @@ public sealed class MainWindow : Window
                 b.Click += (_, _) => _ = Run(() =>
                 {
                     App.RecordDiagnosticStage("navigation:click");
-                    page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Account Security" => "Безопасность аккаунта", "Local Storage" => "Локальное хранилище", "API Integrations" => "Интеграции API", "Release Management" => "Управление выпусками", "Official Contacts" => "Официальные контакты", "Security Policies" => "Политики безопасности", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "Professional Statuses" => "Профессиональные статусы", "Community Settings" => "Настройки сообщества", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item };
+                    page = item switch { "Workspace" => "Обзор", "Settings" => "Настройки", "Account Security" => "Безопасность аккаунта", "Local Storage" => "Локальное хранилище", "API Integrations" => "Интеграции API", "Release Management" => "Управление выпусками", "Official Contacts" => "Официальные контакты", "Security Policies" => "Политики безопасности", "Moderation" => "Модерация", "Admin Overview" => "Панель управления", "Users" => "Пользователи", "Roles & Permissions" => "Роли и разрешения", "BLACK OPS Access" => "Доступ BLACK OPS", "Professional Statuses" => "Профессиональные статусы", "Community Settings" => "Настройки сообщества", "Audit Logs" => "Журнал аудита", "Platform Admin" => "Управление платформой", _ => item };
                     RenderPage();
                     return Task.CompletedTask;
                 });
@@ -550,6 +550,7 @@ public sealed class MainWindow : Window
             case "Панель управления": if (RequireAccount()) _ = Run(BuildAdminOverviewAsync); break;
             case "Пользователи": if (RequireAccount()) _ = Run(BuildAdminUsersAsync); break;
             case "Роли и разрешения": if (RequireAccount()) _ = Run(BuildAdminRolesAsync); break;
+            case "Доступ BLACK OPS": if (RequireAccount() && vm.IsOwner) _ = Run(BuildBlackOperationsAccessAsync); break;
             case "Профессиональные статусы": if (RequireAccount()) _ = Run(BuildProfessionalStatusesAsync); break;
             case "Настройки сообщества": if (RequireAccount()) _ = Run(BuildCommunitySettingsAsync); break;
             case "Политики безопасности": if (RequireAccount()) _ = Run(BuildAdminSecurityPoliciesAsync); break;
@@ -4249,6 +4250,104 @@ try {
         }
     }
 
+    private async Task BuildBlackOperationsAccessAsync()
+    {
+        if (!vm.IsOwner)
+        {
+            Card("Доступ ограничен", "Управлять членством BLACK OPS может только настроенный Owner.");
+            return;
+        }
+
+        Card("Членство ASTAT BLACK OPS", "Это отдельный доступ, не административная роль аккаунта. Выдача или отзыв завершит все активные сессии выбранного пользователя; его MFA должна быть включена для выдачи доступа.");
+        var query = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Имя, email, ASTAT ID или UUID", MinWidth = 360 };
+        var results = new StackPanel { Spacing = 8 };
+        var accessRows = new StackPanel { Spacing = 6 };
+        async Task LoadAccess()
+        {
+            accessRows.Children.Clear();
+            var entries = await account.GetBlackOperationsAccessAsync();
+            foreach (var entry in entries)
+            {
+                var name = entry.TryGetProperty("userName", out var n) ? n.GetString() ?? "Аккаунт" : "Аккаунт";
+                var enabled = entry.TryGetProperty("enabled", out var e) && e.GetBoolean();
+                var mfa = entry.TryGetProperty("mfaEnabled", out var m) && m.GetBoolean();
+                var reason = entry.TryGetProperty("reason", out var r) ? r.GetString() ?? "" : "";
+                var changed = entry.TryGetProperty("changedAt", out var c) && c.TryGetDateTime(out var timestamp) ? timestamp.ToLocalTime().ToString("g") : "";
+                accessRows.Children.Add(new TextBlock { Text = $"{name} · {(enabled ? "доступ активен" : "отозван")} · MFA {(mfa ? "включена" : "не включена")} · изменено {changed}\nПричина: {reason}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) });
+            }
+            if (entries.Count == 0) accessRows.Children.Add(new TextBlock { Text = "Записей о членстве BLACK OPS пока нет.", Foreground = Brush(UiTokens.MutedText) });
+        }
+        try { await LoadAccess(); }
+        catch (Exception ex) { Card("Список членства недоступен", Explain(ex)); }
+        Card("Состояние доступа", "Данные поступают только из Owner-only API и не сохраняются локально.");
+        body.Children.Add(accessRows);
+        body.Children.Add(Button("Обновить список", async () => { try { await LoadAccess(); } catch (Exception ex) { status.Text = Explain(ex); } }));
+
+        async Task Search()
+        {
+            results.Children.Clear();
+            if (string.IsNullOrWhiteSpace(query.Text)) { status.Text = "Введите запрос для поиска пользователя."; return; }
+            try
+            {
+                var users = await account.SearchUsersAsync(query.Text.Trim());
+                var current = await account.GetBlackOperationsAccessAsync();
+                foreach (var user in users.Where(user => user.AccountId != Guid.Empty && !user.Roles.Contains("Owner", StringComparer.Ordinal)))
+                {
+                    var member = current.FirstOrDefault(entry => entry.TryGetProperty("accountId", out var id) && id.GetGuid() == user.AccountId);
+                    var enabled = member.ValueKind == JsonValueKind.Object && member.TryGetProperty("enabled", out var enabledValue) && enabledValue.GetBoolean();
+                    var row = new StackPanel { Spacing = 6, Padding = new Thickness(12), Background = Brush(UiTokens.Card) };
+                    row.Children.Add(new TextBlock { Text = $"{user.UserName} · {user.Email} · #{user.AstatId:D15}\nEmail подтверждён: {(user.EmailConfirmed ? "да" : "нет")} · BLACK OPS: {(enabled ? "активен" : "не активен")}", Foreground = Brush(UiTokens.Text), TextWrapping = TextWrapping.Wrap });
+                    row.Children.Add(Button(enabled ? "Отозвать доступ" : "Выдать доступ", async () =>
+                    {
+                        var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Основание, 8–500 символов", MinWidth = 420, MaxLength = 500, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90 };
+                        var details = new StackPanel { Spacing = 8 };
+                        details.Children.Add(new TextBlock { Text = $"{(enabled ? "Доступ будет отозван" : "Доступ будет выдан")}. Все активные сессии аккаунта будут завершены. Укажите проверяемое основание.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
+                        details.Children.Add(reason);
+                        var confirm = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Изменить членство BLACK OPS", Content = details, PrimaryButtonText = "Продолжить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot }.ShowAsync();
+                        var trimmedReason = reason.Text.Trim();
+                        if (confirm != ContentDialogResult.Primary || trimmedReason.Length is < 8 or > 500) { if (confirm == ContentDialogResult.Primary) status.Text = "Основание должно содержать от 8 до 500 символов."; return; }
+                        var credentials = await PromptAdminReauthenticationAsync("Подтвердите изменение доступа BLACK OPS кодом MFA");
+                        if (credentials is null) return;
+                        try
+                        {
+                            var outcome = await account.SetBlackOperationsAccessAsync(user.AccountId, !enabled, trimmedReason, credentials.Value.Password, credentials.Value.TotpCode);
+                            var revoked = outcome.TryGetProperty("revokedSessions", out var sessions) ? sessions.GetInt32() : 0;
+                            status.Text = $"Членство обновлено; завершено сессий: {revoked}. Изменение записано в аудит.";
+                            await LoadAccess();
+                            await Search();
+                        }
+                        catch (Exception ex) { status.Text = "Изменение не выполнено: " + Explain(ex); }
+                    }));
+                    row.Children.Add(Button("История доступа", async () =>
+                    {
+                        try
+                        {
+                            var history = await account.GetBlackOperationsAccessHistoryAsync(user.AccountId);
+                            foreach (var item in history)
+                            {
+                                var action = item.TryGetProperty("enabled", out var state) && state.GetBoolean() ? "Выдан" : "Отозван";
+                                var actor = item.TryGetProperty("actor", out var by) ? by.GetString() : "Owner";
+                                var why = item.TryGetProperty("reason", out var whyValue) ? whyValue.GetString() : "";
+                                var when = item.TryGetProperty("createdAt", out var at) && at.TryGetDateTime(out var date) ? date.ToLocalTime().ToString("g") : "";
+                                accessRows.Children.Add(new TextBlock { Text = $"{user.UserName}: {action} · {when} · {actor} · {why}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                            }
+                            if (history.Count == 0) status.Text = "История изменений для этого аккаунта пуста.";
+                        }
+                        catch (Exception ex) { status.Text = "История недоступна: " + Explain(ex); }
+                    }));
+                    results.Children.Add(row);
+                }
+                if (results.Children.Count == 0) results.Children.Add(new TextBlock { Text = "Подходящие аккаунты не найдены.", Foreground = Brush(UiTokens.MutedText) });
+            }
+            catch (Exception ex) { status.Text = "Поиск аккаунта: " + Explain(ex); }
+        }
+        var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        toolbar.Children.Add(query);
+        toolbar.Children.Add(Button("Найти аккаунт", async () => await Search()));
+        body.Children.Add(toolbar);
+        body.Children.Add(results);
+    }
+
     private async Task BuildAdminSecurityPoliciesAsync()
     {
         if (vm.ServerCapabilities?.CanManageSecurity != true)
@@ -6295,6 +6394,8 @@ try {
         "Пользователи" => DesktopText.Get("Navigation.Users"),
         "Roles & Permissions" => DesktopText.Get("Navigation.Roles & Permissions"),
         "Роли и разрешения" => DesktopText.Get("Navigation.Roles & Permissions"),
+        "BLACK OPS Access" => DesktopText.Get("Navigation.BLACK OPS Access"),
+        "Доступ BLACK OPS" => DesktopText.Get("Navigation.BLACK OPS Access"),
         "Professional Statuses" => DesktopText.Get("Navigation.Professional Statuses"),
         "Профессиональные статусы" => DesktopText.Get("Navigation.Professional Statuses"),
         "Community Settings" => DesktopText.Get("Navigation.Community Settings"),

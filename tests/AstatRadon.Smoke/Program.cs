@@ -195,10 +195,12 @@ Check(AdminNavigationPolicy.CanAccess("Admin Overview", true, moderatorCapabilit
       AdminNavigationPolicy.CanAccess("Community Settings", true, communitySettingsCapabilities) &&
       AdminNavigationPolicy.CanAccess("Audit Logs", true, auditCapabilities) &&
       AdminNavigationPolicy.CanAccess("Platform Admin", true, ownerCapabilities) &&
+      AdminNavigationPolicy.CanAccess("BLACK OPS Access", true, ownerCapabilities) &&
       AdminNavigationPolicy.CanAccess("Official Contacts", true, ownerCapabilities) &&
       AdminNavigationPolicy.CanAccess("Security Policies", true, securityPolicyCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Security Policies", true, moderatorCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Official Contacts", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("BLACK OPS Access", true, moderatorCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Users", false, usersCapabilities) &&
       !AdminNavigationPolicy.CanAccess("Users", true, null) &&
       !AdminNavigationPolicy.CanAccess("Users", true, moderatorCapabilities) &&
@@ -208,6 +210,7 @@ Check(AdminNavigationPolicy.CanAccess("Admin Overview", true, moderatorCapabilit
       AdminNavigationPolicy.IsAdministrativeItem("Community Settings") &&
       AdminNavigationPolicy.IsAdministrativeItem("Official Contacts") &&
       AdminNavigationPolicy.IsAdministrativeItem("Security Policies") &&
+      AdminNavigationPolicy.IsAdministrativeItem("BLACK OPS Access") &&
       !AdminNavigationPolicy.IsAdministrativeItem("Arsenal"),
     "Desktop admin navigation maps each page to its exact server capability and fails closed for guests, missing grants, and unknown routes");
 
@@ -915,7 +918,7 @@ var requiredDesktopTextKeys = new[]
     "Navigation.Nexus", "Navigation.Forum", "Navigation.Dispatch", "Navigation.Identity", "Navigation.Security", "Navigation.Academy",
     "Navigation.Achievements", "Navigation.Leaderboard", "Navigation.Releases", "Navigation.Roadmap", "Navigation.System Status",
     "Navigation.Plans", "Navigation.Support", "Navigation.GitHub", "Navigation.Settings", "Navigation.Moderation",
-    "Navigation.Admin Overview", "Navigation.Users", "Navigation.Roles & Permissions", "Navigation.Professional Statuses",
+    "Navigation.Admin Overview", "Navigation.Users", "Navigation.Roles & Permissions", "Navigation.BLACK OPS Access", "Navigation.Professional Statuses",
     "Navigation.Audit Logs", "Navigation.Platform Admin", "Navigation.Local Storage", "Navigation.API Integrations",
     "Navigation.Release Management", "Navigation.Account Security", "Navigation.Official Contacts", "Navigation.Security Policies", "NavigationGroup.Workspace", "NavigationGroup.Community",
     "NavigationGroup.Development", "NavigationGroup.Account", "NavigationGroup.System", "NavigationGroup.Admin",
@@ -1334,7 +1337,12 @@ Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", String
 Check(mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Security\", \"Account Security\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.System\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\", \"Local Storage\", \"API Integrations\", \"Release Management\"])", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Security Policies\", \"Community Settings\", \"Moderation\", \"Audit Logs\", \"Platform Admin\", \"Official Contacts\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"BLACK OPS Access\", \"Professional Statuses\", \"Security Policies\", \"Community Settings\", \"Moderation\", \"Audit Logs\", \"Platform Admin\", \"Official Contacts\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Доступ BLACK OPS\": if (RequireAccount() && vm.IsOwner) _ = Run(BuildBlackOperationsAccessAsync); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetBlackOperationsAccessAsync(user.AccountId, !enabled", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsAccessAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsAccessHistoryAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("JsonContent.Create(new { accountId, enabled, reason, reauthPassword, reauthTotpCode })", StringComparison.Ordinal) &&
       mainWindowSource.Contains("\"Безопасность аккаунта\" => new[] { \"Безопасность\", \"Доверенные устройства\", \"Активные сессии\", \"Уведомления\" }") &&
       mainWindowSource.Contains("\"Интеграции API\" => new[] { \"Сеть\", \"API-ключи\" }") &&
       mainWindowSource.Contains("\"Официальные контакты\" => new[] { \"Официальные контакты\" }") &&

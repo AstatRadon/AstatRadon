@@ -348,6 +348,27 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<AdminUserInfo>>(ct)) ?? new List<AdminUserInfo>();
 	}
 
+	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsAccessAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "account/admin/black-ops/access", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
+	public async Task<JsonElement> SetBlackOperationsAccessAsync(Guid accountId, bool enabled, string reason,
+		string reauthPassword, string? reauthTotpCode, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, "account/admin/black-ops/access",
+			JsonContent.Create(new { accountId, enabled, reason, reauthPassword, reauthTotpCode }), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
+	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsAccessHistoryAsync(Guid accountId, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
+			$"account/admin/black-ops/access-history/{accountId:D}", null, ct);
+		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
+	}
+
 	public async Task<AdminUserSearchPage> SearchAdminUsersAsync(string query, int page = 1, int pageSize = 25,
 		string state = "all", string sort = "created", string direction = "desc", string role = "", CancellationToken ct = default)
 	{
