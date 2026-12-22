@@ -584,7 +584,9 @@ $probe$;
     $reportContentTwo=$reportContent+"`n`nRevision two."
     $reportVersionTwo=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{content=$reportContentTwo;reason='Save updated analyst findings in second version'}|ConvertTo-Json -Compress)
     Assert-Status $reportVersionTwo 201 'Operation lead can append a second report version'
-    $reportVersions=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders)
+    $reportVersionsResponse=Invoke-RestMethod ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders
+    $reportVersions=@($reportVersionsResponse)
+    if($reportVersions.Count -eq 1 -and $reportVersions[0] -is [array]){$reportVersions=@($reportVersions[0])}
     $expectedReportHashTwo=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContentTwo)))
     if($reportVersions.Count -ne 2 -or $reportVersions[0].version -ne 2 -or $reportVersions[0].content -ne $reportContentTwo -or $reportVersions[0].sha256 -ne $expectedReportHashTwo -or $reportVersions[1].version -ne 1 -or $reportVersions[1].content -ne $reportContent -or $reportVersions[1].sha256 -ne $expectedReportHash){
         $actualReportVersions=$reportVersions|ConvertTo-Json -Depth 4 -Compress
