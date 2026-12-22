@@ -59,7 +59,7 @@ if (-not $legalVersions.ContainsKey('Terms') -or -not $legalVersions.ContainsKey
 
 $routes = @(
     '/', '/tools/', '/intelligence/', '/forum/', '/academy/', '/profile/',
-    '/achievements/', '/workspace/', '/roadmap/', '/releases/', '/status/',
+    '/achievements/', '/workspace/', '/roadmap/', '/releases/', '/status/', '/black-ops/', '/sitemap.xml', '/robots.txt',
     '/support/', '/control/', '/terms/', '/privacy/', '/health', '/api/health', '/api/releases',
     '/download/release.json'
 )
@@ -75,6 +75,19 @@ foreach ($route in $routes) {
         continue
     }
     Write-Output "PASS HTTP 200 $route"
+
+    if ($route -eq '/black-ops/') {
+        $moduleCount = [regex]::Matches([string]$response.Content, 'class="bo-module"').Count
+        if ($moduleCount -ne 25) { $failures.Add("Public BLACK OPS page contains $moduleCount module cards; expected 25.") }
+        elseif ($response.Content -notmatch '(?i)ASTAT BLACK OPS') { $failures.Add('Public BLACK OPS page is missing its division title.') }
+        else { Write-Output 'PASS BLACK OPS public page title and all 25 module cards' }
+    }
+    if ($route -eq '/sitemap.xml' -and ([string]$response.Content -notmatch 'https://astatradon\.online/black-ops/')) {
+        $failures.Add('Public sitemap does not list the BLACK OPS page.')
+    }
+    if ($route -eq '/robots.txt' -and ([string]$response.Content -notmatch '(?im)^Sitemap:\s*https://astatradon\.online/sitemap\.xml\s*$')) {
+        $failures.Add('Public robots.txt does not identify the sitemap URL.')
+    }
 
     if ($route -in @('/terms/', '/privacy/')) {
         $documentName = if ($route -eq '/terms/') { 'Terms' } else { 'Privacy' }

@@ -1872,3 +1872,7 @@ Added a passive, operation-scoped Certificate Transparency lookup for an exact p
 Portable x64 build for this increment: `artifacts/AstatRadon-0.5.0-blackops-scoped-ct-20261222-r1-win-x64.zip` (149,700,469 bytes; SHA-256 `CA660ABBDFE2590E5531869A37A6BF50C5CF203316169E85BED7F2935F916C69`; 821 entries, launcher and `artifacts/startup/files.tsv` present, no PDB). Local build, ServerChecks, Desktop Smoke, all 11 Website/tool regressions, API script syntax, route inventory (86/115), and diff checks pass. PostgreSQL integration awaits GitHub CI; production remains unchanged.
 
 GitHub Quality [#1287](https://github.com/AstatRadon/AstatRadon/actions/runs/51154448125) passed both Windows release/regression and PostgreSQL community authorization integration, including denial of an out-of-scope CT query before provider contact. The route-count correction is included in commit `447edfc`. Production was not deployed.
+
+## Публичный BLACK OPS gate · 2026-12-22
+
+Добавлен source regression для русской и английской публичных страниц, 25 карточек модулей, четырёх BLACK OPS URL в sitemap и ссылки на sitemap в robots.txt. Локальная проверка прошла. Read-only preflight production подтвердил 404 для `/black-ops/`, `/sitemap.xml`, `/robots.txt`, `/terms/` и `/privacy/`; остальные проверенные маршруты и соответствие API/download manifest прошли. Публичный релиз заблокирован: исходники не опубликованы, а обязательные legal routes также недоступны. Production не изменялся.

@@ -1,0 +1,28 @@
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..', 'src');
+const ru = fs.readFileSync(path.join(root, 'black-ops', 'index.html'), 'utf8');
+const en = fs.readFileSync(path.join(root, 'black-ops', 'en', 'index.html'), 'utf8');
+const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
+const robots = fs.readFileSync(path.join(root, 'robots.txt'), 'utf8');
+
+for (const [label, html, lang, modules] of [
+  ['Russian', ru, 'ru', ['ASTAT BLACK OPS', 'bo-module']],
+  ['English', en, 'en', ['ASTAT BLACK OPS', 'bo-module']],
+]) {
+  if (!html.includes(`<html lang="${lang}">`)) throw new Error(`${label} BLACK OPS language metadata is incorrect`);
+  if (!html.includes('EXPERIMENT') || !html.includes('closed functions')) {
+    if (label === 'English' && !html.includes('experimental')) throw new Error(`${label} BLACK OPS page does not disclose experimental status`);
+  }
+  const moduleCount = (html.match(/class="bo-module"/g) || []).length;
+  if (moduleCount !== 25) throw new Error(`${label} BLACK OPS page has ${moduleCount} module cards; expected 25`);
+  for (const phrase of modules) if (!html.includes(phrase)) throw new Error(`${label} page is missing ${phrase}`);
+  console.log(`PASS ${label} BLACK OPS page: metadata and 25 module cards`);
+}
+
+for (const route of ['/black-ops/', '/black-ops/en/', '/black-ops/announcement/', '/black-ops/en/announcement/']) {
+  if (!sitemap.includes(`https://astatradon.online${route}</loc>`)) throw new Error(`Sitemap is missing ${route}`);
+}
+if (!robots.includes('Sitemap: https://astatradon.online/sitemap.xml')) throw new Error('robots.txt is missing the canonical sitemap URL');
+console.log('PASS sitemap and robots.txt include BLACK OPS routes');

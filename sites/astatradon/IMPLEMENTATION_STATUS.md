@@ -124,3 +124,7 @@ Each new IOC query clears stale map markers and resets the active threat-type fi
 ## Workspace Web Configuration Audit · 0.5.0 local candidate
 
 The former Coming Soon catalog entry now opens a local analyzer for pasted HTTP response headers or a JSON header object. It checks common security headers, basic CSP patterns, wildcard CORS with credentials, Set-Cookie attributes, duplicate headers, and risky `Referrer-Policy: unsafe-url`. Input is bounded to 64 KiB, 200 header values, and 8192 characters per value. The UI explains that no request is sent and that TLS, actual server behavior, and complete CSP correctness are outside this check. `tools/test-web-config-audit.cjs` covers parsing, bounds, findings, script/catalog wiring, and absence of network calls. Browser visual QA remains open.
+
+## BLACK OPS public source verification · 2026-12-22
+
+Added `test-blackops-public-source.cjs` to protect RU/EN page metadata, 25 module cards per language, four BLACK OPS sitemap routes and the canonical robots sitemap reference. The source regression passes. Read-only production preflight confirms HTTP 404 for `/black-ops/`, `/sitemap.xml`, `/robots.txt`, `/terms/` and `/privacy/`; all other checked routes and API/download manifest consistency pass. Public source remains undeployed. Legal-page and production release gates remain open.
