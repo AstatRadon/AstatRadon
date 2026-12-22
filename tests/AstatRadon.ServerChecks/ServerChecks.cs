@@ -91,6 +91,9 @@ internal static class ServerChecks
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/matrix/links\"",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/surface\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/surface\"",
+            "app.MapGet(\"/intel/epss\"",
+            "api.first.org/data/v1/epss?cve=",
+            "^CVE-\\d{4}-\\d{4,}$",
             "o.status='active' AND EXISTS(SELECT 1 FROM regexp_split_to_table(o.authorized_scope,E'[,;\\\\n]+') AS scope_entries(scope_entry) WHERE lower(trim(scope_entry))=lower($6))",
             "surface_asset_added",
             "material.review_status='pending' AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members lead",
@@ -248,7 +251,7 @@ internal static class ServerChecks
             throw new InvalidOperationException("PostgreSQL pool size configuration must remain within safe bounds.");
         Console.WriteLine("PASS PostgreSQL pool defaults bound concurrent connections, prune idle connections, and clamp configured limits");
         var sqlSourceFiles = Directory.GetFiles(serverSource, "*.cs", SearchOption.AllDirectories);
-        foreach (var clientName in new[] { "NvdIntel", "CisaKev", "CertTransparency" })
+        foreach (var clientName in new[] { "NvdIntel", "CisaKev", "FirstEpss", "CertTransparency" })
         {
             var clientStart = programSource.IndexOf($"AddHttpClient(\"{clientName}\"", StringComparison.Ordinal);
             var clientEnd = clientStart < 0 ? -1 : programSource.IndexOf('\n', clientStart);
@@ -256,7 +259,7 @@ internal static class ServerChecks
             if (!clientRegistration.Contains("ConfigurePrimaryHttpMessageHandler(()=>PublicIntelHttpHandler.CreateHandler())", StringComparison.Ordinal))
                 throw new InvalidOperationException($"Public intelligence client {clientName} must use the redirect- and cookie-disabled handler.");
         }
-        Console.WriteLine("PASS NVD, CISA KEV, and Certificate Transparency clients use the redirect-safe public intelligence handler");
+        Console.WriteLine("PASS NVD, CISA KEV, FIRST EPSS, and Certificate Transparency clients use the redirect-safe public intelligence handler");
         var communityEndpointSource = File.ReadAllText(Path.Combine(serverSource, "CommunityEndpoints.cs"));
         if (!communityEndpointSource.Contains("RoadmapDisplayText.IsValidCategory(r.Category?.Trim())", StringComparison.Ordinal))
             throw new InvalidOperationException("Roadmap writes must reject categories outside the shared localized category catalog.");
@@ -1334,6 +1337,7 @@ internal static class ServerChecks
         var nvdHandler = new NvdResponseHandler(
             "{\"vulnerabilities\":[{}]}",
             "{\"totalResults\":0,\"vulnerabilities\":[]}");
+        var epssHandler = new NvdResponseHandler("{\"data\":[{\"cve\":\"CVE-2024-0001\",\"epss\":\"0.12\",\"percentile\":\"0.75\",\"date\":\"2026-12-22\"}]}");
         var statusCheckHandler = new StatusCheckHandler();
         await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -1343,6 +1347,8 @@ internal static class ServerChecks
                 .UseSetting("AuthenticationRateLimit:RequestsPerMinute", "3")
                 .ConfigureTestServices(services => services.AddHttpClient("NvdIntel")
                     .ConfigurePrimaryHttpMessageHandler(() => nvdHandler)
+                    .Services.AddHttpClient("FirstEpss")
+                    .ConfigurePrimaryHttpMessageHandler(() => epssHandler)
                     .Services.AddHttpClient("PublicStatusCheck")
                     .ConfigurePrimaryHttpMessageHandler(() => statusCheckHandler));
         });
@@ -1354,6 +1360,14 @@ internal static class ServerChecks
             if (validEmptyNvd.StatusCode != HttpStatusCode.OK)
                 throw new InvalidOperationException($"NVD response with zero totalResults returned {validEmptyNvd.StatusCode}");
         Console.WriteLine("PASS NVD endpoint rejects unpageable upstream responses and accepts a valid empty result page");
+        using (var invalidEpss = await http.GetAsync("/intel/epss?cve=not-a-cve"))
+            if (invalidEpss.StatusCode != HttpStatusCode.BadRequest)
+                throw new InvalidOperationException($"EPSS malformed CVE query returned {invalidEpss.StatusCode}");
+        using (var validEpss = await http.GetAsync("/intel/epss?cve=CVE-2024-0001"))
+        using (var epssJson = await System.Text.Json.JsonDocument.ParseAsync(await validEpss.Content.ReadAsStreamAsync()))
+            if (validEpss.StatusCode != HttpStatusCode.OK || epssJson.RootElement.GetProperty("source").GetString() != "FIRST EPSS" || epssJson.RootElement.GetProperty("results")[0].GetProperty("percentile").GetString() != "0.75")
+                throw new InvalidOperationException($"EPSS valid lookup or response normalization failed ({validEpss.StatusCode})");
+        Console.WriteLine("PASS FIRST EPSS accepts bounded CVE IDs, rejects invalid input, and returns source-attributed scores");
         using var health = await http.GetAsync("/health");
         if (health.StatusCode != HttpStatusCode.ServiceUnavailable)
             throw new InvalidOperationException($"Health returned {health.StatusCode}");

@@ -29,6 +29,7 @@ builder.Services.AddHttpClient("PublicStatusCheck",client=>{client.Timeout=TimeS
 var publicIntelUserAgent=$"AstatRadon/{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"dev"} public-intelligence-client";
 builder.Services.AddHttpClient("NvdIntel",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>PublicIntelHttpHandler.CreateHandler());
 builder.Services.AddHttpClient("CisaKev",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>PublicIntelHttpHandler.CreateHandler());
+builder.Services.AddHttpClient("FirstEpss",client=>{client.Timeout=TimeSpan.FromSeconds(10);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>PublicIntelHttpHandler.CreateHandler());
 builder.Services.AddHttpClient("CertTransparency",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>PublicIntelHttpHandler.CreateHandler());
 builder.Services.AddHttpClient("AbuseCh",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
 builder.Services.AddHttpClient("IanaRdapBootstrap",client=>{client.Timeout=TimeSpan.FromSeconds(8);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
@@ -1180,6 +1181,22 @@ app.MapGet("/intel/cve",async(string? q,IntelResponseCache cache,IHttpClientFact
         }
         if(!ReferenceEquals(page,firstPage))page.Dispose();
         var payload=JsonSerializer.SerializeToElement(new{source="NIST NVD",query,totalResults,updatedAt=DateTimeOffset.UtcNow,results});cache.Set(key,payload,TimeSpan.FromMinutes(10));return Results.Ok(payload);
+    }
+    catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
+});
+app.MapGet("/intel/epss",async(string? cve,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>
+{
+    var ids=(cve??"").Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(x=>x.ToUpperInvariant()).Distinct(StringComparer.Ordinal).ToArray();
+    if(ids.Length is <1 or >20||ids.Any(x=>!Regex.IsMatch(x,@"^CVE-\d{4}-\d{4,}$",RegexOptions.CultureInvariant)))return Results.BadRequest(new{message="Укажите от 1 до 20 корректных CVE ID через запятую."});
+    var key="epss:"+string.Join(',',ids.Order(StringComparer.Ordinal));if(cache.TryGetValue<JsonElement>(key,out var cached))return Results.Ok(cached);
+    try
+    {
+        using var response=await clients.CreateClient("FirstEpss").GetAsync("https://api.first.org/data/v1/epss?cve="+Uri.EscapeDataString(string.Join(',',ids)),HttpCompletionOption.ResponseHeadersRead,ct);
+        if((int)response.StatusCode==429)return Results.StatusCode(429);if(!response.IsSuccessStatusCode)return Results.StatusCode(503);
+        var body=await ReadBoundedResponseAsync(response.Content,256_000,ct);if(body is null)return Results.StatusCode(502);using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=12});
+        if(!json.RootElement.TryGetProperty("data",out var records)||records.ValueKind!=JsonValueKind.Array)return Results.StatusCode(502);
+        var data=records.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.Object&&x.TryGetProperty("cve",out var idNode)&&idNode.ValueKind==JsonValueKind.String&&ids.Contains(idNode.GetString(),StringComparer.Ordinal)).Select(x=>new{cve=x.GetProperty("cve").GetString(),epss=x.TryGetProperty("epss",out var score)?score.GetString():null,percentile=x.TryGetProperty("percentile",out var percentile)?percentile.GetString():null,date=x.TryGetProperty("date",out var date)?date.GetString():null}).ToArray();
+        var payload=JsonSerializer.SerializeToElement(new{source="FIRST EPSS",updatedAt=DateTimeOffset.UtcNow,results=data});cache.Set(key,payload,TimeSpan.FromHours(1));return Results.Ok(payload);
     }
     catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}
 });

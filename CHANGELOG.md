@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — FIRST EPSS lookup · 2026-12-22
+
+Added bounded, exact-CVE FIRST EPSS lookups to the API and Desktop Threat Intelligence catalog. The API accepts 1–20 syntactically valid CVE IDs, caches results, and rejects redirects, oversized responses, and malformed queries. Desktop shows EPSS probability and percentile with the source date, and states that EPSS is not severity or proof that a CVE affects an observed asset. Vulnerability Hunter remains partial: product/version applicability matching is not implemented.
+
 ## ASTAT BLACK OPS — Target Matrix first increment · 2026-12-22
 
 Added operation-scoped entities and directed links with explicit fact/hypothesis/lead labels, confidence, and source context. Server authorization keeps graph data within operation membership, requires both link endpoints to belong to the same operation, blocks writes to closed operations, and records changes in operation history. Desktop provides the first graph view and entry forms. Claims are not automatically verified or enriched. Local build, security checks, Desktop Smoke, Website regressions, and the 101-route inventory pass; Portable x64 archive built (149,661,086 bytes; SHA-256 `0480002094A7756EC3CB5B82926DE547DAB9EC255598A9A043109C3AA11BF925`). PostgreSQL integration CI is pending.

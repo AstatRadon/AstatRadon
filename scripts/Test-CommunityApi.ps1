@@ -818,6 +818,7 @@ $probe$;
         @{method='Post';route='intel/urlhaus'},
         @{method='Post';route='intel/registration-country'},
         @{method='Get';route='intel/cve'},
+        @{method='Get';route='intel/epss?cve=not-a-cve'},
         @{method='Get';route='intel/kev'},
         @{method='Get';route='health'},
         @{method='Get';route='api/health'},

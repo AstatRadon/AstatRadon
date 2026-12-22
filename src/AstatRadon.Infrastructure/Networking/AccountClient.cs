@@ -335,6 +335,13 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
+	public async Task<JsonElement> LookupEpssAsync(string cveIds, CancellationToken ct = default(CancellationToken))
+	{
+		using HttpResponseMessage response = await client.GetAsync(CreateRequestUri("intel/epss?cve=" + Uri.EscapeDataString(cveIds)), ct);
+		await CheckAsync(response, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task UpdatePlatformSettingsAsync(PlatformSettingsRequest settings, CancellationToken ct = default(CancellationToken))
 	{
 		using (await AuthorizedAsync(HttpMethod.Put, "account/admin/platform-settings", JsonContent.Create(settings), ct))

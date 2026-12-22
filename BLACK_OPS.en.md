@@ -29,7 +29,7 @@ Existing AstatRadon includes separate building blocks: local investigation notes
 | 02 | Intelligence Transfer | Transfer material with source, confidence, and integrity tracking | Planned |
 | 03 | Target Matrix | Artifact relationship graph that separates facts from hypotheses | Planned |
 | 04 | Attack Surface Analyzer | Inventory of owned or explicitly authorized infrastructure only | Partial: general local/public web and network checks exist; BLACK OPS scope control does not |
-| 05 | Vulnerability Hunter | Match versions to NVD/CVE, CVSS, CISA KEV, and EPSS | Partial: some public NVD/KEV data exists; full asset matching does not |
+| 05 | Vulnerability Hunter | Match versions to NVD/CVE, CVSS, CISA KEV, and EPSS | Partial: NVD/CVSS and CISA KEV are available separately; FIRST EPSS now returns scores for exact CVE IDs. Product/version applicability matching and a unified assessment are not implemented |
 | 06 | Exploit Laboratory | Isolated test systems, training scenarios, and snapshots | Planned |
 | 07 | ASTAT Terminal | Restricted work in local labs or authorized environments | Planned |
 | 08 | Network Recon | DNS, RDAP, ASN, and authorized-resource diagnostics | Partial: public lookups and local diagnostics exist; the module and authorized active checks do not |

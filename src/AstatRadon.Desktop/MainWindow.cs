@@ -2898,7 +2898,7 @@ public sealed class MainWindow : Window
             ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
             ["Log Analysis"] = [("Локальный анализ журнала", "logs.file", "Установлено · только локально")],
             ["Text Analysis"] = [("Анализ текста", "analyze", "Установлено · локально"), ("Проверка регулярного выражения", "regex.test", "Установлено · локально"), ("Кодировка UTF-8", "utf8", "Установлено · локально")],
-            ["Threat Intelligence"] = [("Поиск IOC · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация IP · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация домена · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация URL · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Репутация хеша · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Обзор CVE · NVD", "cve.search", "Установлено · NVD"), ("Лента угроз · CISA KEV", "kev.feed", "Установлено · CISA")],
+            ["Threat Intelligence"] = [("Поиск IOC · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация IP · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация домена · ThreatFox", "threatfox.lookup", threatFoxReady ? "Установлено · ThreatFox" : "API Required"), ("Репутация URL · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Репутация хеша · URLhaus", "urlhaus.lookup", urlhausReady ? "Установлено · URLhaus" : "API Required"), ("Обзор CVE · NVD", "cve.search", "Установлено · NVD"), ("EPSS · вероятность эксплуатации", "epss.lookup", "Установлено · FIRST EPSS"), ("Лента угроз · CISA KEV", "kev.feed", "Установлено · CISA")],
             ["Cryptography"] = [("Генератор паролей · CSPRNG", "password.generate", "Установлено"), ("SHA-256", "sha256", "Установлено"), ("SHA-512", "sha512", "Установлено"), ("Кодирование Base64", "base64.encode", "Установлено"), ("Декодирование Base64", "base64.decode", "Установлено"), ("Генератор UUID", "uuid", "Установлено"), ("Проверка кодировки текста", "utf8", "Установлено")],
             ["Programming"] = [("Форматирование JSON", "json.pretty", "Установлено · локально"), ("Форматирование XML", "xml.pretty", "Установлено · локально"), ("Шаблоны кода", "code.template", "Установлено · локально"), ("Обзор локальных процессов", "system.processes", "Установлено · локально")],
             ["Converters"] = [("Кодирование URL", "url.encode", "Установлено · локально"), ("Декодирование URL", "url.decode", "Установлено · локально"), ("Base64", "base64.encode", "Установлено · локально"), ("Преобразование времени", "timestamp.convert", "Установлено · локально"), ("Генератор UUID", "uuid", "Установлено · локально")],
@@ -2952,6 +2952,7 @@ public sealed class MainWindow : Window
             ["threatfox.lookup"] = "Ищет точный IOC в ThreatFox; необходим сохранённый API-ключ.",
             ["urlhaus.lookup"] = "Проверяет точный IOC через URLhaus; необходим сохранённый API-ключ.",
             ["cve.search"] = "Ищет уязвимости по NVD и отображает опубликованные исходные сведения.",
+            ["epss.lookup"] = "Показывает публичную оценку вероятности эксплуатации FIRST EPSS для одного или нескольких CVE ID.",
             ["kev.feed"] = "Показывает уязвимости из каталога CISA Known Exploited Vulnerabilities.",
             ["password.generate"] = "Создаёт случайный пароль средствами криптографического генератора системы.",
             ["sha256"] = "Вычисляет SHA-256 для введённых данных локально.", ["sha512"] = "Вычисляет SHA-512 для введённых данных локально.",
@@ -3017,6 +3018,7 @@ public sealed class MainWindow : Window
                 "threatfox.lookup" => "ThreatFox",
                 "urlhaus.lookup" => "URLhaus",
                 "cve.search" => "NIST NVD",
+                "epss.lookup" => "FIRST EPSS",
                 "kev.feed" => "CISA KEV",
                 "dns.lookup" => "системный DNS-резолвер",
                 _ => "указанный публичный узел"
@@ -3027,6 +3029,7 @@ public sealed class MainWindow : Window
                 "ripe.ip" => "8.8.8.8",
                 "ripe.asn" => "AS3333",
                 "cve.search" => "CVE-2024-0001 или короткий поисковый запрос",
+                "epss.lookup" => "CVE-2024-0001,CVE-2023-0002",
                 "kev.feed" => "CVE-2024-0001 или пустой фильтр",
                 "profile.lookup" => "точное имя пользователя",
                 "sha256" or "sha512" => "любая строка или текст для анализа",
@@ -3137,7 +3140,7 @@ public sealed class MainWindow : Window
         tool.SelectionChanged += (_, _) => UpdateToolStatus();
         UpdateToolStatus();
         static bool RequiresTextInput(string id) => id is
-            "dns.lookup" or "rdap.lookup" or "ripe.ip" or "ripe.asn" or "cert.search" or "cve.search" or
+            "dns.lookup" or "rdap.lookup" or "ripe.ip" or "ripe.asn" or "cert.search" or "cve.search" or "epss.lookup" or
             "threatfox.lookup" or "urlhaus.lookup" or "profile.lookup" or "source.verify" or "ping.monitor" or
             "network.trace" or "port.audit" or "service.inspect" or "http.inspect" or "tls.inspect" or
             "web.audit" or "analyze" or "regex.test" or "utf8" or "sha256" or "sha512" or "url.inspect" or "code.template" or
@@ -3236,6 +3239,14 @@ public sealed class MainWindow : Window
                 }
                 else if (entry.Item2 == "cve.search")
                     output.Text = await SearchNvdAsync(input.Text, runToken);
+                else if (entry.Item2 == "epss.lookup")
+                {
+                    var epss = await account.LookupEpssAsync(input.Text.Trim(), runToken);
+                    var results = epss.TryGetProperty("results", out var records) && records.ValueKind == JsonValueKind.Array
+                        ? records.EnumerateArray().Select(x => $"{(x.TryGetProperty("cve", out var id) ? id.GetString() : "CVE неизвестен")} · EPSS {(x.TryGetProperty("epss", out var score) ? score.GetString() : "н/д")} · percentile {(x.TryGetProperty("percentile", out var percentile) ? percentile.GetString() : "н/д")} · дата {(x.TryGetProperty("date", out var date) ? date.GetString() : "н/д")}").ToArray()
+                        : Array.Empty<string>();
+                    output.Text = results.Length == 0 ? "FIRST EPSS: оценки для указанных CVE не найдены." : "Источник: FIRST EPSS. Оценка описывает вероятность наблюдения эксплуатации, а не критичность и не подтверждение применимости CVE к активу.\n\n" + string.Join("\n", results);
+                }
                 else if (entry.Item2 == "rdap.lookup")
                     output.Text = await SearchRdapAsync(input.Text, runToken);
                 else if (entry.Item2 == "ripe.ip")
@@ -3294,7 +3305,7 @@ public sealed class MainWindow : Window
                     try { await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent)); }
                     catch (Exception ex) { status.Text = "Инструмент выполнен, но история не сохранена: " + Explain(ex); }
                 }
-                status.Text = entry.Item2 switch { "dns.lookup" => "Готово · системный DNS", "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "port.audit" => "Готово · проверка разрешённых портов", "ping.monitor" => "Готово · сетевой Ping", "network.trace" => "Готово · трассировка маршрута", "source.verify" => "Готово · публичный HTTPS/TLS", "http.inspect" or "headers.inspect" => "Готово · HTTP-заголовки", "tls.inspect" => "Готово · TLS-сертификат", "web.audit" => "Готово · проверка веб-безопасности", "threatfox.lookup" => "Готово · ThreatFox", "urlhaus.lookup" => "Готово · URLhaus", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", _ => "Готово · операция выполнена" };
+                status.Text = entry.Item2 switch { "dns.lookup" => "Готово · системный DNS", "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "port.audit" => "Готово · проверка разрешённых портов", "ping.monitor" => "Готово · сетевой Ping", "network.trace" => "Готово · трассировка маршрута", "source.verify" => "Готово · публичный HTTPS/TLS", "http.inspect" or "headers.inspect" => "Готово · HTTP-заголовки", "tls.inspect" => "Готово · TLS-сертификат", "web.audit" => "Готово · проверка веб-безопасности", "threatfox.lookup" => "Готово · ThreatFox", "urlhaus.lookup" => "Готово · URLhaus", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", "epss.lookup" => "Готово · FIRST EPSS", _ => "Готово · операция выполнена" };
             }
             catch (OperationCanceledException) { output.Text = ""; status.Text = "Операция отменена или превысила лимит времени. Незавершённый результат не сохранён."; }
             catch (Exception ex)

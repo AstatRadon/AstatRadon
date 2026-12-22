@@ -1,5 +1,9 @@
 # AstatRadon public changelog — English
 
+## ASTAT BLACK OPS — FIRST EPSS lookup · 2026-12-22
+
+Added bounded, exact-CVE FIRST EPSS lookups to the API and Desktop Threat Intelligence catalog. The API accepts 1–20 syntactically valid CVE IDs, caches results, and rejects redirects, oversized responses, and malformed queries. Desktop shows EPSS probability and percentile with the source date, and states that EPSS is not severity or proof that a CVE affects an observed asset. Vulnerability Hunter remains partial: product/version applicability matching is not implemented.
+
 ## ASTAT BLACK OPS — Owner access management in Desktop · 2026-12-22
 
 Added an Owner-only native Desktop view for BLACK OPS membership. Owners can search accounts, inspect server-backed grant state and MFA status, record a reason, complete password and MFA step-up, review session-revocation results, and inspect grant/revoke history. The membership remains separate from the account administration role.
