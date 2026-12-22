@@ -285,6 +285,7 @@ $probe$;
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/dns?domain=example.org&type=A'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/rdap/domain?domain=example.org'},
+        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/ripe/ip?address=1.1.1.1'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface';body='{"assetType":"domain","identifier":"fixture.example","details":"Authorization boundary inventory observation","scopeReference":"fixture.example","classification":"fact","confidence":3,"sourceReference":"fixture"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/status';body='{"status":"in_progress","reason":"Authorization boundary probe"}'}
@@ -442,6 +443,8 @@ $probe$;
     Assert-Status $outOfScopeDns 403 'BLACK OPS scoped DNS denies a valid public domain outside the active operation scope before making a provider request'
     $outOfScopeRdap=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/rdap/domain?domain=example.org") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
     Assert-Status $outOfScopeRdap 403 'BLACK OPS scoped RDAP denies a valid public domain outside the active operation scope before contacting IANA or a registry'
+    $outOfScopeRipe=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/ripe/ip?address=1.1.1.1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $outOfScopeRipe 403 'BLACK OPS scoped RIPEstat denies a public IP outside the active operation scope before making a provider request'
     $approvalHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($approvalHistory|Where-Object{$_.action -eq 'approval_requested'}).Count -ne 1 -or @($approvalHistory|Where-Object{$_.action -eq 'approval_decided'}).Count -ne 1){throw 'Approval request and independent decision were not recorded in operation audit history.'}
     $materialBody=@{title='Preserve source record';sourceLabel='Public advisory test fixture';sourceReference='fixture:public-advisory-01';summary='The advisory reports a versioned issue in a test-owned product.';confidence=4;classification='fact';sha256=('a'*64)}|ConvertTo-Json -Compress
@@ -868,7 +871,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 108){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 109){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

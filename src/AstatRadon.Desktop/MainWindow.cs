@@ -4598,6 +4598,26 @@ try {
                             }
                             catch (Exception ex) { reconOutput.Text = "Проверка отклонена или недоступна: " + Explain(ex); }
                         }));
+                        var reconIpInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Точный публичный IP из разрешённой области", PlaceholderText = "IP, точно указанный в scope", MaxLength = 64, MinWidth = 280 };
+                        row.Children.Add(reconIpInput);
+                        row.Children.Add(Button("Проверить маршрут и ASN в scope", async () =>
+                        {
+                            var scopedIp = reconIpInput.Text.Trim();
+                            if (string.IsNullOrWhiteSpace(scopedIp)) { status.Text = "Введите публичный IP из точной разрешённой области операции."; return; }
+                            try
+                            {
+                                var lookup = await account.LookupBlackOperationsScopedRipeIpAsync(operation.Id, scopedIp);
+                                var prefix = lookup.TryGetProperty("prefix", out var prefixNode) ? prefixNode.GetString() ?? "не опубликован" : "не опубликован";
+                                var asns = lookup.TryGetProperty("announcingAsns", out var asnNodes) && asnNodes.ValueKind == JsonValueKind.Array
+                                    ? string.Join("\n", asnNodes.EnumerateArray().Select(x => $"AS{(x.TryGetProperty("number", out var number) ? number.ToString() : "?")} · {(x.TryGetProperty("holder", out var holder) ? holder.GetString() : "не опубликован")}"))
+                                    : "Объявляющие ASN не опубликованы.";
+                                var source = lookup.TryGetProperty("source", out var sourceNode) ? sourceNode.GetString() : "RIPEstat";
+                                var time = lookup.TryGetProperty("observedAt", out var timeNode) && timeNode.TryGetDateTimeOffset(out var observedAt) ? observedAt.ToLocalTime().ToString("g") : "сейчас";
+                                reconOutput.Text = $"IP · {scopedIp}\nПрефикс: {prefix}\nASN:\n{asns}\nИсточник: {source} · время: {time}\nСетевой маршрут не является геолокацией или атрибуцией.";
+                                status.Text = "Пассивная проверка RIPEstat выполнена и записана в аудит операции.";
+                            }
+                            catch (Exception ex) { reconOutput.Text = "Проверка отклонена или недоступна: " + Explain(ex); }
+                        }));
                         row.Children.Add(reconOutput);
                     }
                 }

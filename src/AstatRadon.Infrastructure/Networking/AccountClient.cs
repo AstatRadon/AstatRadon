@@ -498,6 +498,13 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> LookupBlackOperationsScopedRipeIpAsync(Guid operationId, string address, CancellationToken ct = default)
+	{
+		var path = $"black-ops/operations/{operationId:D}/recon/ripe/ip?address={Uri.EscapeDataString(address)}";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, path, null, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsHistoryAsync(Guid operationId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,
