@@ -21,3 +21,8 @@ Prepared Russian and English public documentation and the `/black-ops/` source p
 Verification: all 75 Website/tool checks in the current worktree passed, including the new BLACK OPS public source test, localization, and legal-route gate. `git diff --check` passed. Browser visual review, real public-safe screenshots, and GitHub repository description/topics remain incomplete. The site has not been published: the existing release candidate gate reports that Terms and registration version are still unapproved. Do not bypass the gate; publish only after the approved release flow passes. Closed-subdivision implementation has not started before the public stage is complete.
 
 The public announcement now has separate Russian and English source pages with Article metadata and sitemap entries; the focused BLACK OPS test verifies both. Live deployment remains behind the existing unapproved Terms/Privacy legal gate.
+
+
+#### Follow-up · 2026-12-22
+
+Added standalone RU/EN announcement pages, Article metadata, and sitemap entries; the BLACK OPS regression test covers them. Commit c90c7c6 was pushed to GitHub; Actions run #1177 passed Windows Release, ServerChecks, Desktop Smoke, Website regressions, and PostgreSQL integration. Visual review and public-safe screenshots are still outstanding. The live site currently returns 404 for all four BLACK OPS and announcement routes. Publication remains gated because Terms/Privacy are marked unapproved. The gate must not be bypassed.

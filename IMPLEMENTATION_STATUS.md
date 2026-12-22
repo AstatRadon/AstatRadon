@@ -680,6 +680,11 @@ Verification: full solution Release build passed with 0 warnings/errors; Desktop
 
 Подготовлены русская и английская версии публичной документации и страницы `/black-ops/`. Каталог содержит все 25 модулей и явно различает частичные базовые возможности от запланированных функций BLACK OPS. На главной странице добавлена ссылка и анонс; добавлены метаданные страниц, Schema.org, sitemap.xml и robots.txt. Публичные материалы не содержат закрытых расследований и не объявляют закрытую роль или инструменты запущенными. Официальный Support указан как канал контакта.
 
-Проверка: все 83 Website/tool проверки в текущем рабочем дереве прошли; включая новый BLACK OPS public source test, локализацию и legal-route gate. `git diff --check` прошёл. Визуальный браузерный просмотр, реальные публично безопасные скриншоты и GitHub repository description/topics остаются незавершёнными. Сайт ещё не опубликован: release candidate blocked existing legal gate because Terms and registration version are still marked unapproved. Не обходить gate; опубликовать только после прохождения утверждённого release flow. Закрытая разработка не начата до завершения публичного этапа.
+Проверка: все 75 локальных проверок сайта прошли, включая тест BLACK OPS, локализацию и юридический release gate; `git diff --check` прошёл. Реальные безопасные скриншоты и визуальная проверка браузера, мобильного вида и доступности ещё не выполнены. Изменить описание и темы репозитория через доступные инструменты записи не удалось. Исходники на ветке GitHub, но на live-сайте маршруты BLACK OPS и анонса пока возвращают 404. Публикация кандидата блокируется существующим legal gate: документы Terms/Privacy помечены как неутверждённые. Обходить gate нельзя; live выпуск — только после утверждения юридических страниц и штатных release checks.
 
 The public announcement is now available as separate Russian and English source pages with Article metadata and sitemap entries; the focused BLACK OPS test verifies both. Live deployment remains behind the existing unapproved Terms/Privacy legal gate.
+
+
+#### Дополнение · 2026-12-22
+
+Добавлены отдельные RU/EN страницы анонса эксперимента, Article metadata и sitemap entries; их проверяет BLACK OPS regression test. Коммит c90c7c6 отправлен в GitHub; GitHub Actions #1177 завершился успешно (Windows Release, ServerChecks, Desktop Smoke, Website regressions и PostgreSQL integration). Закрытый этап по-прежнему не начат, поскольку публичная публикация и проверка визуальных материалов остаются открытыми.
