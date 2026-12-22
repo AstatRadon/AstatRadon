@@ -184,7 +184,8 @@ internal static class ServerChecks
             !programSource.Contains("black_ops_task_dependency_cycle", StringComparison.Ordinal) ||
             !programSource.Contains("black_ops_task_prerequisites_unresolved", StringComparison.Ordinal) ||
             !programSource.Contains("d.depends_on ORDER BY d.created_at", StringComparison.Ordinal) ||
-            !programSource.Contains("'task_dependency_added'", StringComparison.Ordinal))
+            !programSource.Contains("'task_dependency_added'", StringComparison.Ordinal) ||
+            !programSource.Contains("COALESCE((member.member_role='lead' OR t.assigned_to=$2),false)", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS task sequencing must reject cycles, gate execution on completed prerequisites, return dependencies, and audit changes.");
         Console.WriteLine("PASS BLACK OPS task sequencing rejects dependency cycles and blocks execution until prerequisites are done");
         Console.WriteLine("PASS BLACK OPS membership is distinct from account administration roles, Owner/MFA protected, audited, and revokes sessions on changes");

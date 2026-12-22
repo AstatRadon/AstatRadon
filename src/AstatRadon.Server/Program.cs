@@ -3090,7 +3090,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
     await using var command = db.CreateCommand("""
         SELECT t.id,t.title,t.description,t.priority,t.status,t.assigned_to,COALESCE(a.name,''),t.created_by,t.created_at,t.updated_at,t.due_at,
                COALESCE((SELECT array_agg(d.depends_on ORDER BY d.created_at) FROM astatradon.black_ops_operation_task_dependencies d WHERE d.operation=t.operation AND d.task=t.id),ARRAY[]::uuid[]),
-               (member.member_role='lead' OR t.assigned_to=$2),(member.member_role='lead' AND o.status<>'closed')
+               COALESCE((member.member_role='lead' OR t.assigned_to=$2),false),(member.member_role='lead' AND o.status<>'closed')
         FROM astatradon.black_ops_operation_tasks t
         JOIN astatradon.black_ops_operations o ON o.id=t.operation
         JOIN astatradon.black_ops_operation_members member ON member.operation=t.operation AND member.account=$2
