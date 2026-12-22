@@ -1675,7 +1675,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 ## Этап 3 — 25 модулей
 
-- [ ] 01 Operation Center — черновики, приоритеты, статусы, история и задачи реализованы частично; задачи создаёт ответственный и назначает только членам операции, переходы статусов задач и согласования остаются открытыми.
+- [ ] 01 Operation Center — черновики, приоритеты и статусы операций, история, одобрение запуска, приоритетные задачи с назначением участникам и отчёт реализованы частично; остаются открыты другие workflow-переходы и полная проверка процедуры.
 - [ ] 02 Intelligence Transfer
 - [ ] 03 Target Matrix
 - [ ] 04 Attack Surface Analyzer (только owned/authorized scope)
@@ -1690,11 +1690,11 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [ ] 13 Digital Forensics
 - [ ] 14 IOC Hunter
 - [ ] 15 Red Team Simulator (только контролируемая лаборатория)
-- [ ] 16 Operation Workflow
+- [ ] 16 Operation Workflow — задача/статус, назначение, одобрение черновика и журнал доступны частично; аналитические последовательности, шаблоны проверок и полная проверка workflow открыты.
 - [ ] 17 ASTAT Tactical AI (без автономного доступа/действий)
 - [ ] 18 Tactical Communications
 - [ ] 19 Black Vault
-- [ ] 20 Operation Report
+- [ ] 20 Operation Report — частичный локальный confidential Markdown-снимок состава команды, материалов, ссылок, поверхности, задач, согласований, ленты событий и полей аналитика; серверное версионирование и сертифицированное неизменяемое хранение открыты.
 - [ ] 21 ASTAT SHADOW (публичные данные и собственная инфраструктура)
 - [ ] 22 ASTAT SPECTRE (предоставленный PCAP/PCAPNG)
 - [ ] 23 ASTAT CERBERUS (проверенная изоляция; не запускать на host)
@@ -1825,4 +1825,4 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Push task assignment controls (`d292cb3`) and verify the increment with GitHub Quality CI (#1256 passed Windows and PostgreSQL jobs).
 - [x] Add current member names, operation roles, and ASTAT IDs to the local operation report; update the bilingual public module descriptions and regression assertion.
 - [x] Rebuild and inspect portable x64 package for report team roster (821 entries, 544 Desktop files, no PDBs).
-- [ ] Push report team roster and bilingual descriptions; verify GitHub Quality CI.
+- [x] Push report team roster and bilingual descriptions (`eafbe53`); GitHub Quality #1257 passed Windows and PostgreSQL jobs.
