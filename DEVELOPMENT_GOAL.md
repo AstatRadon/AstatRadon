@@ -2,6 +2,10 @@
 
 Updated: 2026-12-22
 
+## BLACK OPS checkpoint · IOC Hunter adds URLhaus · 2026-12-22
+
+Added operation-scoped URLhaus exact lookup for public HTTP(S) URLs and SHA-256 values. The route requires the same active operation, exact scope match, `UseTools`, and external-query confirmation as ThreatFox; values stay in JSON POST bodies. URL responses are validated before provider access, response fields and hashes are bounded/sanitized, and successful cache hits and provider queries are audited. Desktop lets the member select ThreatFox or URLhaus, confirm external submission, review bounded results and explicitly save a low-confidence hypothesis summary. Local Release build, ServerChecks, Desktop Smoke (207), all 15 website regressions, 86 Community/117 Program route inventory, API script syntax and diff checks passed. GitHub PostgreSQL integration and Windows regression run are pending for this checkpoint. Portable archive: `artifacts/AstatRadon-0.5.0-blackops-ioc-providers-20261222-r6-win-x64.zip` (149,704,561 bytes; SHA-256 `8D777261DBD89A3220BBE60D9C60AC1A82788FD09D73961B88AA6D2EE74A2545`; 821 entries, 543 Desktop payload files, no PDB). Production remains untouched.
+
 ## BLACK OPS checkpoint · IOC Hunter Desktop workflow · 2026-12-22
 
 The operation UI requires explicit consent before sending an in-scope IOC to ThreatFox; the server also requires a confirmation flag. It renders at most 30 bounded results as text, warns that zero matches do not establish absence and that external reports do not establish attribution, and offers a separate user action to submit a short hypothesis summary to operation materials. The material uses low confidence and retains a SHA-256 only when the IOC itself is a 64-character hash. No provider response is saved automatically. Solution Release build, Desktop Smoke (207 assertions), ServerChecks, all 15 website regressions, route inventory and portable artifact verification passed. PostgreSQL API integration remains pending.

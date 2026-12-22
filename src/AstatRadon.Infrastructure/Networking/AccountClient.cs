@@ -498,6 +498,13 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> LookupBlackOperationsUrlhausAsync(Guid operationId, string ioc, CancellationToken ct = default)
+	{
+		var path = $"black-ops/operations/{operationId:D}/ioc/urlhaus";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, path, JsonContent.Create(new { ioc, confirmedExternalLookup = true }), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<JsonElement> LookupBlackOperationsScopedDomainRdapAsync(Guid operationId, string domain, CancellationToken ct = default)
 	{
 		var path = $"black-ops/operations/{operationId:D}/recon/rdap/domain";
