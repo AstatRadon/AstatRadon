@@ -4450,7 +4450,7 @@ try {
                         report.AppendLine();
                         report.AppendLine("## Журнал событий");
                         if (history.Count == 0) report.AppendLine("События не зарегистрированы.");
-                        foreach (var item in history)
+                        foreach (var item in history.Reverse())
                         {
                             var when = item.TryGetProperty("createdAt", out var date) && date.TryGetDateTimeOffset(out var timestamp) ? timestamp.ToString("O") : "время не указано";
                             report.AppendLine($"- {when} · {Text(item, "actor")} · {Text(item, "action")}: {Text(item, "detail")}");
@@ -4472,7 +4472,7 @@ try {
                         report.AppendLine(string.IsNullOrWhiteSpace(limitationsInput.Text) ? "Не заполнены." : limitationsInput.Text.Trim());
                         report.AppendLine();
                         report.AppendLine("## Ограничения автоматической выгрузки");
-                        report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. Он не является неизменяемой копией или заверенным заключением. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности, связи и журнал ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
+                        report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. История показана в хронологическом порядке, но содержит только последние 200 событий. Отчёт не является неизменяемой копией или заверенным заключением. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности и связи ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
                         var picker = new FileSavePicker { SuggestedFileName = $"black-ops-operation-{operation.Id:N}-report" };
                         picker.FileTypeChoices.Add("Markdown", [".md"]);
                         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));

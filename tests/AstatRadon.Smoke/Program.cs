@@ -1440,6 +1440,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("## Ручной инвентарь поверхности атаки", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Выводы аналитика", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Аналитическая часть отчёта", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("history.Reverse()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История показана в хронологическом порядке", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Ограничения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("сервер не проверяет документ разрешения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Назначить участника", StringComparison.Ordinal) &&
