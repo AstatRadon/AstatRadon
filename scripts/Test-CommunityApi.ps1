@@ -477,6 +477,15 @@ $probe$;
     $messageList=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -Headers $otherHeaders)
     $messageId=[long]($messageSent.Content|ConvertFrom-Json).id
     if(@($messageList|Where-Object{$_.id -eq $messageId -and $_.author -and $_.body -eq 'The approved operation begins with a passive review of the declared scope.'}).Count -ne 1){throw 'Operation member could not read the sent message with author attribution.'}
+    $roomMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/intelligence") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{body='Passive intelligence notes remain isolated in their operation room.';room='intelligence'}|ConvertTo-Json -Compress)
+    Assert-Status $roomMessage 201 'BLACK OPS operation member can post to an explicit operation room'
+    $intelligenceMessages=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages/intelligence") -SkipCertificateCheck -Headers $otherHeaders)
+    $coordinationMessages=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/messages/coordination") -SkipCertificateCheck -Headers $otherHeaders)
+    $roomMessageId=[long]($roomMessage.Content|ConvertFrom-Json).id
+    if(@($intelligenceMessages|Where-Object{$_.id -eq $roomMessageId}).Count -ne 1 -or @($coordinationMessages|Where-Object{$_.id -eq $roomMessageId}).Count -ne 0){throw 'Operation messages leaked between distinct rooms.'}
+    Write-Output 'PASS BLACK OPS operation rooms keep messages isolated by operation and room'
+    $invalidRoom=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages/private") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $invalidRoom 400 'BLACK OPS tactical communications reject unknown rooms'
     $nonmemberMessages=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberMessages 403 'Nonmember cannot read private BLACK OPS operation messages'
     $invalidMessage=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"body":"  "}'

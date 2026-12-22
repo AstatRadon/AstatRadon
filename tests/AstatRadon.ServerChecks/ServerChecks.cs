@@ -254,6 +254,9 @@ internal static class ServerChecks
         Console.WriteLine("PASS BLACK OPS permission validator accepts known capabilities and rejects unknown privilege names");
         if (!programSource.Contains("/black-ops/operations/{operationId:guid}/messages", StringComparison.Ordinal) ||
             !programSource.Contains("black_ops_operation_messages", StringComparison.Ordinal) ||
+            !programSource.Contains("black_ops_operation_messages_room_list", StringComparison.Ordinal) ||
+            !programSource.Contains("invalid_black_ops_room", StringComparison.Ordinal) ||
+            !programSource.Contains("messages/{room?}", StringComparison.Ordinal) ||
             !programSource.Contains("'message_sent'", StringComparison.Ordinal) ||
             !programSource.Contains("o.status<>'closed' FOR UPDATE OF o", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS messages must be operation-scoped, permission-checked, audited, and locked against writes after closure.");

@@ -405,15 +405,15 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return (await response.Content.ReadFromJsonAsync<List<BlackOperationsOperation>>(ct)) ?? new List<BlackOperationsOperation>();
 	}
 
-	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsMessagesAsync(Guid operationId, CancellationToken ct = default)
+	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsMessagesAsync(Guid operationId, string room = "general", CancellationToken ct = default)
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/messages", null, ct);
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/messages/{Uri.EscapeDataString(room)}", null, ct);
 		return (await response.Content.ReadFromJsonAsync<List<JsonElement>>(ct)) ?? new List<JsonElement>();
 	}
 
-	public async Task<JsonElement> SendBlackOperationsMessageAsync(Guid operationId, string body, CancellationToken ct = default)
+	public async Task<JsonElement> SendBlackOperationsMessageAsync(Guid operationId, string body, string room = "general", CancellationToken ct = default)
 	{
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/messages", JsonContent.Create(new { body }), ct);
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/messages/{Uri.EscapeDataString(room)}", JsonContent.Create(new { body, room }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 

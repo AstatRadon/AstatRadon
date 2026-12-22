@@ -2,7 +2,7 @@
 
 ## ASTAT BLACK OPS — Scoped operation communications · 2026-12-22
 
-Added plain-text messaging for operation members with a separate Communicate capability. The server limits messages to 4,000 characters, returns the latest 100, serializes writes against operation closure, and audits message ID and character count without storing message content in audit metadata. Desktop displays the operation feed and send control. Closed operations and nonmembers cannot send or read. Module 18 remains partial; no real-time delivery, attachments, or moderation workflow is claimed.
+Added four operation-isolated message rooms: general, intelligence, coordination, and reporting. Reading and sending require current membership and a separate Communicate capability. The server limits messages to 4,000 characters, returns the latest 100 per room, serializes writes against operation closure, and audits room, message ID, and character count without storing message content in audit metadata. Desktop provides the room selector and feed. Module 18 remains partial; no real-time delivery, attachments, or moderation workflow is claimed.
 
 ## ASTAT BLACK OPS — Operation report versions · 2026-12-22
 

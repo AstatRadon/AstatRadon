@@ -4347,22 +4347,35 @@ try {
                 try
                 {
                     var messageRows = new StackPanel { Spacing = 3 };
-                    var messages = await account.GetBlackOperationsMessagesAsync(operation.Id);
-                    messageRows.Children.Add(new TextBlock { Text = "Тактическая связь · последние сообщения", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-                    if (messages.Count == 0) messageRows.Children.Add(new TextBlock { Text = "Сообщений пока нет.", Foreground = Brush(UiTokens.MutedText) });
-                    foreach (var message in messages)
+                    messageRows.Children.Add(new TextBlock { Text = "Тактическая связь · комнаты операции", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                    var roomSelector = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Комната тактической связи", ItemsSource = new[] { "Общая", "Разведка", "Координация", "Отчёты" }, SelectedIndex = 0, MinWidth = 180 };
+                    var roomNames = new[] { "general", "intelligence", "coordination", "reporting" };
+                    var messageList = new StackPanel { Spacing = 3 };
+                    messageRows.Children.Add(roomSelector);
+                    messageRows.Children.Add(messageList);
+                    async Task RefreshMessages()
                     {
-                        var author = message.TryGetProperty("author", out var authorValue) ? authorValue.GetString() ?? "Участник" : "Участник";
-                        var text = message.TryGetProperty("body", out var bodyValue) ? bodyValue.GetString() ?? "" : "";
-                        var at = message.TryGetProperty("createdAt", out var createdValue) && createdValue.TryGetDateTimeOffset(out var stamp) ? stamp.ToLocalTime().ToString("g") : "";
-                        messageRows.Children.Add(new TextBlock { Text = $"{author} · {at}\n{text}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        messageList.Children.Clear();
+                        var selectedRoom = Math.Clamp(roomSelector.SelectedIndex, 0, roomNames.Length - 1);
+                        var messages = await account.GetBlackOperationsMessagesAsync(operation.Id, roomNames[selectedRoom]);
+                        if (messages.Count == 0) messageList.Children.Add(new TextBlock { Text = "В этой комнате сообщений пока нет.", Foreground = Brush(UiTokens.MutedText) });
+                        foreach (var message in messages)
+                        {
+                            var author = message.TryGetProperty("author", out var authorValue) ? authorValue.GetString() ?? "Участник" : "Участник";
+                            var text = message.TryGetProperty("body", out var bodyValue) ? bodyValue.GetString() ?? "" : "";
+                            var at = message.TryGetProperty("createdAt", out var createdValue) && createdValue.TryGetDateTimeOffset(out var stamp) ? stamp.ToLocalTime().ToString("g") : "";
+                            messageList.Children.Add(new TextBlock { Text = $"{author} · {at}\n{text}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        }
                     }
+                    await RefreshMessages();
+                    roomSelector.SelectionChanged += async (_, _) => { try { await RefreshMessages(); } catch (Exception ex) { status.Text = "Не удалось загрузить комнату: " + Explain(ex); } };
                     var messageInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Сообщение участникам этой операции", PlaceholderText = "Текст до 4000 символов", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55 };
                     messageRows.Children.Add(messageInput);
                     messageRows.Children.Add(Button("Отправить в операцию", async () =>
                     {
                         if (string.IsNullOrWhiteSpace(messageInput.Text)) { status.Text = "Введите текст сообщения."; return; }
-                        try { await account.SendBlackOperationsMessageAsync(operation.Id, messageInput.Text); status.Text = "Сообщение отправлено участникам операции."; await LoadOperations(); }
+                        var selectedRoom = Math.Clamp(roomSelector.SelectedIndex, 0, roomNames.Length - 1);
+                        try { await account.SendBlackOperationsMessageAsync(operation.Id, messageInput.Text, roomNames[selectedRoom]); messageInput.Text = ""; status.Text = "Сообщение отправлено в комнату операции."; await RefreshMessages(); }
                         catch (Exception ex) { status.Text = "Не удалось отправить сообщение: " + Explain(ex); }
                     }));
                     row.Children.Add(messageRows);

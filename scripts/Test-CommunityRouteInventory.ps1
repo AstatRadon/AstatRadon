@@ -69,13 +69,15 @@ foreach ($match in [regex]::Matches($programSource, 'app\.MapMethods\("([^"]+)"\
 if ($programDeclarations.Count -ne 119) { throw "Program endpoint inventory contains $($programDeclarations.Count) method/path routes; review route classification." }
 
 foreach ($declaration in $programDeclarations) {
-    $parts = foreach ($part in $declaration.Template.Trim('/').Split('/')) {
+    $hasOptionalRoom = $declaration.Template -match '/\{[^}]+\?\}$'
+    $routeTemplate = $declaration.Template -replace '/\{[^}]+\?\}$', ''
+    $parts = foreach ($part in $routeTemplate.Trim('/').Split('/')) {
         if ($part -match '^\{[^}:]+:long\}$') { '\d+' }
         elseif ($part -match '^\{[^}:]+:guid\}$') { '[0-9a-fA-F-]{36}' }
         elseif ($part -match '^\{[^}]+\}$') { '[^/]+' }
         else { [regex]::Escape($part) }
     }
-    $pattern = '^/' + ($parts -join '/') + '$'
+    $pattern = '^/' + ($parts -join '/') + $(if($hasOptionalRoom){'(?:/[^/]+)?'}else{''}) + '$'
     $matches = @($probes | Where-Object { $_.Method -ieq $declaration.Method -and $_.Path -match $pattern })
     if ($matches.Count -ne 1) {
         throw "Program route $($declaration.Method) $($declaration.Template) has $($matches.Count) explicit classification probes; expected exactly one."
