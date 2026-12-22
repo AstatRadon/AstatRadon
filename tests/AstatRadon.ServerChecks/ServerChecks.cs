@@ -94,6 +94,8 @@ internal static class ServerChecks
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/surface\"",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/recon/dns\"",
             "BlackOperationsPermissions.HasAsync(db,actor.Value,\"UseTools\",ct)",
+            "authorizedScope.Split([',',';','\\n','\\r']",
+            "Contains(domain,StringComparer.OrdinalIgnoreCase)",
             "'scoped_dns_lookup'",
             "app.MapGet(\"/intel/epss\"",
             "api.first.org/data/v1/epss?cve=",

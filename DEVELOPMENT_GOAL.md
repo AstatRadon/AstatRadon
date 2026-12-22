@@ -1778,3 +1778,9 @@ Added an operation-scoped passive DNS action to the Desktop client and API. Only
 
 Verification: Release solution build passed with 0 warnings/errors; ServerChecks passed including endpoint/capability/audit regression assertions; Desktop Smoke passed; all 65 Website tests passed; `git diff --check` passed. PostgreSQL runtime integration could not start because this checkout has no `.tools/services/local-pg.xml`. No production deployment or published-site change was made.
 Portable x64 candidate: `artifacts/AstatRadon-0.5.0-blackops-netrecon-20261222-r1-win-x64.zip`, 149,685,227 bytes, SHA-256 `85EC396743850AA2EE6A460BD17BC46E96DD689A1E1AA549B3A3E71CCD1575FE`; 821 entries, 543 Desktop payload files, launcher and manifest present, no PDB files.
+
+# ASTAT BLACK OPS checkpoint · exact Network Recon scope gate · 2026-12-22
+
+Hardened the passive DNS authorization check after PostgreSQL CI showed that the initial SQL scope predicate did not deny an out-of-scope query. The server now loads the active operation scope for a current member, parses comma/semicolon/newline-separated entries, and performs a whole-item case-insensitive comparison in application code before contacting Cloudflare. `UseTools` remains mandatory; invalid, inactive, nonmember, out-of-scope, and unauthorized requests stop before provider access. ServerChecks now assert the explicit whole-item comparison. The PostgreSQL fixture assigns the capabilities needed for its tested lead/member scenarios and probes out-of-scope DNS denial.
+
+Release solution build passed with 0 warnings/errors and ServerChecks passed. The PostgreSQL integration CI is being rerun after this correction. Portable x64 archive: `artifacts/AstatRadon-0.5.0-blackops-netrecon-20261222-r2-win-x64.zip`, 149,685,222 bytes, SHA-256 `65D04E3A3875ADBF9FC5A7E60657851BB8717E1076EAE05E8D1DE17A7F4186B9`; 821 entries, 543 Desktop payload files, launcher and manifest present, no PDB files. No production deployment.
