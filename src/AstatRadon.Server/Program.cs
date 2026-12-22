@@ -3031,10 +3031,10 @@ app.MapPost("/black-ops/operations/{operationId:guid}/surface",async(Guid operat
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'surface_asset_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{id:D} · {assetType} · {classification} · declared scope {scope}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/surface",new{id});
 });
 
-app.MapGet("/black-ops/operations/{operationId:guid}/recon/dns",async(Guid operationId,HttpContext ctx,IHttpClientFactory clients,CancellationToken ct)=>{
+app.MapPost("/black-ops/operations/{operationId:guid}/recon/dns",async(Guid operationId,HttpContext ctx,BlackOperationsReconDnsRequest request,IHttpClientFactory clients,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
-    var domain=ctx.Request.Query["domain"].ToString().Trim().TrimEnd('.').ToLowerInvariant();
-    var type=ctx.Request.Query["type"].ToString().Trim().ToUpperInvariant();
+    var domain=request.Domain?.Trim().TrimEnd('.').ToLowerInvariant()??"";
+    var type=request.Type?.Trim().ToUpperInvariant()??"";
     if(domain.Length is <3 or >253||!domain.Contains('.')||domain.Split('.').Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant))||Regex.IsMatch(domain,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||type is not("A" or "AAAA" or "CNAME" or "MX" or "NS" or "TXT"))return Results.BadRequest(new{error="invalid_scoped_dns_query"});
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"UseTools",ct))return Results.StatusCode(403);
     string? authorizedScope=null;
@@ -3052,9 +3052,9 @@ app.MapGet("/black-ops/operations/{operationId:guid}/recon/dns",async(Guid opera
     }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
 });
 
-app.MapGet("/black-ops/operations/{operationId:guid}/recon/rdap/domain",async(Guid operationId,HttpContext ctx,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>{
+app.MapPost("/black-ops/operations/{operationId:guid}/recon/rdap/domain",async(Guid operationId,HttpContext ctx,BlackOperationsReconDomainRequest request,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
-    var domain=ctx.Request.Query["domain"].ToString().Trim().TrimEnd('.').ToLowerInvariant();var labels=domain.Split('.');
+    var domain=request.Domain?.Trim().TrimEnd('.').ToLowerInvariant()??"";var labels=domain.Split('.');
     if(domain.Length>253||labels.Length<2||labels.Last().Length<2||Regex.IsMatch(domain,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||labels.Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)))return Results.BadRequest(new{error="invalid_scoped_rdap_domain"});
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"UseTools",ct))return Results.StatusCode(403);
     string? authorizedScope=null;await using(var allowed=db.CreateCommand("SELECT o.authorized_scope FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active'")){Add(allowed,operationId,actor.Value);var value=await allowed.ExecuteScalarAsync(ct);if(value is string scope)authorizedScope=scope;}
@@ -3070,9 +3070,9 @@ app.MapGet("/black-ops/operations/{operationId:guid}/recon/rdap/domain",async(Gu
     }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
 });
 
-app.MapGet("/black-ops/operations/{operationId:guid}/recon/certificates",async(Guid operationId,HttpContext ctx,IHttpClientFactory clients,CancellationToken ct)=>{
+app.MapPost("/black-ops/operations/{operationId:guid}/recon/certificates",async(Guid operationId,HttpContext ctx,BlackOperationsReconDomainRequest request,IHttpClientFactory clients,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
-    var domain=ctx.Request.Query["domain"].ToString().Trim().TrimEnd('.').ToLowerInvariant();var labels=domain.Split('.');
+    var domain=request.Domain?.Trim().TrimEnd('.').ToLowerInvariant()??"";var labels=domain.Split('.');
     if(domain.Length>253||labels.Length<2||labels.Last().Length<2||Regex.IsMatch(domain,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||labels.Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant)))return Results.BadRequest(new{error="invalid_scoped_certificate_domain"});
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"UseTools",ct))return Results.StatusCode(403);
     string? authorizedScope=null;await using(var allowed=db.CreateCommand("SELECT o.authorized_scope FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active'")){Add(allowed,operationId,actor.Value);var value=await allowed.ExecuteScalarAsync(ct);if(value is string scope)authorizedScope=scope;}
@@ -3085,9 +3085,9 @@ app.MapGet("/black-ops/operations/{operationId:guid}/recon/certificates",async(G
         await using(var audit=db.CreateCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'scoped_certificate_transparency_lookup',$3)")){Add(audit,operationId,actor.Value,$"{domain} · crt.sh · {results.Length} rows · {observedAt:O}");await audit.ExecuteNonQueryAsync(ct);}ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{domain,source="Certificate Transparency · crt.sh",observedAt,total=results.Length,results,note="Записи CT показывают публикации сертификатов, а не текущую доступность, владение доменом или личность оператора."});
     }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
 });
-app.MapGet("/black-ops/operations/{operationId:guid}/recon/ripe/ip",async(Guid operationId,HttpContext ctx,IHttpClientFactory clients,CancellationToken ct)=>{
+app.MapPost("/black-ops/operations/{operationId:guid}/recon/ripe/ip",async(Guid operationId,HttpContext ctx,BlackOperationsReconIpRequest request,IHttpClientFactory clients,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
-    var raw=ctx.Request.Query["address"].ToString().Trim();if(raw.Length>64||!IPAddress.TryParse(raw.Trim('[',']'),out var address)||!IsPublicRdapAddress(address))return Results.BadRequest(new{error="invalid_scoped_public_ip"});if(address.IsIPv4MappedToIPv6)address=address.MapToIPv4();var ip=address.ToString();
+    var raw=request.Address?.Trim()??"";if(raw.Length>64||!IPAddress.TryParse(raw.Trim('[',']'),out var address)||!IsPublicRdapAddress(address))return Results.BadRequest(new{error="invalid_scoped_public_ip"});if(address.IsIPv4MappedToIPv6)address=address.MapToIPv4();var ip=address.ToString();
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"UseTools",ct))return Results.StatusCode(403);
     string? authorizedScope=null;await using(var allowed=db.CreateCommand("SELECT o.authorized_scope FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active'")){Add(allowed,operationId,actor.Value);var value=await allowed.ExecuteScalarAsync(ct);if(value is string scope)authorizedScope=scope;}
     if(authorizedScope is null||!authorizedScope.Split([',',';','\n','\r'],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Contains(ip,StringComparer.OrdinalIgnoreCase))return Results.StatusCode(403);
@@ -4715,6 +4715,9 @@ record BlackOperationsMaterialReviewRequest(string? Decision,string? Reason);
 record BlackOperationsEntityRequest(string? Label,string? Kind,string? Summary,string? Classification,int Confidence,string? SourceReference);
 record BlackOperationsEntityLinkRequest(Guid FromEntity,Guid ToEntity,string? Relation,string? Explanation,string? Classification,int Confidence);
 record BlackOperationsSurfaceAssetRequest(string? AssetType,string? Identifier,string? Details,string? ScopeReference,string? Classification,int Confidence,string? SourceReference);
+record BlackOperationsReconDnsRequest(string? Domain,string? Type);
+record BlackOperationsReconDomainRequest(string? Domain);
+record BlackOperationsReconIpRequest(string? Address);
 record ProfessionalStatusRequest(string? Status, string? Reason);
 record ProfessionalStatusDefinitionRequest(string? Key, string? Title, string? Description, string? Color, string? Icon, int DisplayPriority);
 record ModerationAppealAccessRequest(string? Mode,string? Email,string? Password,string? Message,string? TotpCode);

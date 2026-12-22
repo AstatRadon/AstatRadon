@@ -286,10 +286,10 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix/entities';body='{"label":"fixture.example","kind":"domain","summary":"Authorization boundary test entity","classification":"hypothesis","confidence":3,"sourceReference":"fixture"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix/links';body='{"fromEntity":"00000000-0000-0000-0000-000000000002","toEntity":"00000000-0000-0000-0000-000000000003","relation":"resolves to","explanation":"Authorization boundary fixture relation","classification":"hypothesis","confidence":2}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface'},
-        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/dns?domain=example.org&type=A'},
-        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/rdap/domain?domain=example.org'},
-        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/certificates?domain=example.org'},
-        @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/ripe/ip?address=1.1.1.1'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/dns';body='{"domain":"example.org","type":"A"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/rdap/domain';body='{"domain":"example.org"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/certificates';body='{"domain":"example.org"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/ripe/ip';body='{"address":"1.1.1.1"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface';body='{"assetType":"domain","identifier":"fixture.example","details":"Authorization boundary inventory observation","scopeReference":"fixture.example","classification":"fact","confidence":3,"sourceReference":"fixture"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks';body='{"title":"Probe task","description":"Check access boundaries","priority":2,"assignedTo":null,"dueAt":"2026-12-24T12:00:00Z"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/tasks/00000000-0000-0000-0000-000000000002/status';body='{"status":"in_progress","reason":"Authorization boundary probe"}'},
@@ -463,13 +463,15 @@ $probe$;
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
     $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $statusBody
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
-    $outOfScopeDns=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/dns?domain=example.org&type=A") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    $outOfScopeDns=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/dns") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","type":"A"}'
     Assert-Status $outOfScopeDns 403 'BLACK OPS scoped DNS denies a valid public domain outside the active operation scope before making a provider request'
-    $outOfScopeRdap=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/rdap/domain?domain=example.org") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    $legacyDnsQuery=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/dns?domain=example.org&type=A") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $legacyDnsQuery 405 'BLACK OPS scoped DNS does not accept identifier-bearing GET query strings'
+    $outOfScopeRdap=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/rdap/domain") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org"}'
     Assert-Status $outOfScopeRdap 403 'BLACK OPS scoped RDAP denies a valid public domain outside the active operation scope before contacting IANA or a registry'
-    $outOfScopeCertificates=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/certificates?domain=example.org") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    $outOfScopeCertificates=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/certificates") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org"}'
     Assert-Status $outOfScopeCertificates 403 'BLACK OPS scoped Certificate Transparency denies a domain outside the active operation scope before contacting crt.sh'
-    $outOfScopeRipe=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/ripe/ip?address=1.1.1.1") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    $outOfScopeRipe=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/ripe/ip") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"address":"1.1.1.1"}'
     Assert-Status $outOfScopeRipe 403 'BLACK OPS scoped RIPEstat denies a public IP outside the active operation scope before making a provider request'
     $approvalHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($approvalHistory|Where-Object{$_.action -eq 'approval_requested'}).Count -ne 1 -or @($approvalHistory|Where-Object{$_.action -eq 'approval_decided'}).Count -ne 1){throw 'Approval request and independent decision were not recorded in operation audit history.'}

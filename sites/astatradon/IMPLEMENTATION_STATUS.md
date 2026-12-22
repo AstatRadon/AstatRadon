@@ -133,3 +133,8 @@ Added `test-blackops-public-source.cjs` to protect RU/EN page metadata, 25 modul
 ## BLACK OPS Network Recon · 2026-12-22
 
 Operation-scoped DNS supports A, AAAA, CNAME, MX, NS and TXT records in the API and Desktop. The request remains limited to an exact authorized domain in an active operation, requires UseTools, and records audit metadata. ServerChecks verifies the complete backend allowlist and Desktop selector. This remains a passive lookup; no scanning was added.
+
+
+## Network Recon request privacy · 2026-12-22
+
+All four operation-scoped BLACK OPS lookup APIs accept POST JSON. Domain and IP identifiers no longer travel in the Desktop request URL. Access still requires an active exact scope match, operation membership and UseTools; accepted lookups remain audited. ServerChecks, Desktop Smoke, Release build and all 12 Website regressions pass. The API integration script is syntactically valid and verifies that the legacy GET form returns 405; its PostgreSQL-backed end-to-end run is pending CI. A portable x64 package has been rebuilt and inspected; production remains untouched.

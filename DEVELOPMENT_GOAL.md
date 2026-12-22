@@ -1881,3 +1881,8 @@ GitHub Quality [#1287](https://github.com/AstatRadon/AstatRadon/actions/runs/511
 ## Network Recon increment · 2026-12-22
 
 BLACK OPS operation-scoped DNS now accepts A, AAAA, CNAME, MX, NS and TXT records, aligned with the shared public DNS catalog. Desktop exposes all six types. Every lookup remains passive, requires UseTools, active operation membership and exact domain-to-scope equality, and is audited without caching private response data. ServerChecks authorization inventory now asserts the backend allowlist and Desktop options. Release build, ServerChecks, Desktop Smoke, all 12 Website regression scripts and diff checks passed. Portable x64 archive $archive is 149700531 bytes (SHA-256 $sha, 821 entries, 543 non-empty Desktop payload files, launcher and startup manifest present, no PDB). GitHub CI is pending; production remains untouched.
+
+
+## BLACK OPS recon request privacy · 2026-12-22
+
+BLACK OPS DNS, domain RDAP, Certificate Transparency and RIPEstat routes now accept operation-scoped POST JSON requests. The Desktop sends domains, record types and IPs in request bodies instead of URLs, reducing exposure in proxy/access logs. Exact scope, active membership, UseTools and audit checks remain enforced. The API authorization integration matrix and route inventory (86 Community / 115 Program) pass; Release build, ServerChecks, Desktop Smoke, PowerShell syntax, all 12 Website regression scripts and diff check passed. Portable x64 package $archive is 149701003 bytes (SHA-256 $sha, 821 entries, 543 non-empty Desktop payload files, launcher and startup manifest present, no PDB). GitHub PostgreSQL integration is not yet available for this commit; production stays unchanged.

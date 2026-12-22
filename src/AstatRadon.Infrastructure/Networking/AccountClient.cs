@@ -486,29 +486,29 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 
 	public async Task<JsonElement> LookupBlackOperationsScopedDnsAsync(Guid operationId, string domain, string type, CancellationToken ct = default)
 	{
-		var path = $"black-ops/operations/{operationId:D}/recon/dns?domain={Uri.EscapeDataString(domain)}&type={Uri.EscapeDataString(type)}";
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, path, null, ct);
+		var path = $"black-ops/operations/{operationId:D}/recon/dns";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, path, JsonContent.Create(new { domain, type }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
 	public async Task<JsonElement> LookupBlackOperationsScopedDomainRdapAsync(Guid operationId, string domain, CancellationToken ct = default)
 	{
-		var path = $"black-ops/operations/{operationId:D}/recon/rdap/domain?domain={Uri.EscapeDataString(domain)}";
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, path, null, ct);
+		var path = $"black-ops/operations/{operationId:D}/recon/rdap/domain";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, path, JsonContent.Create(new { domain }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
 	public async Task<JsonElement> LookupBlackOperationsScopedRipeIpAsync(Guid operationId, string address, CancellationToken ct = default)
 	{
-		var path = $"black-ops/operations/{operationId:D}/recon/ripe/ip?address={Uri.EscapeDataString(address)}";
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, path, null, ct);
+		var path = $"black-ops/operations/{operationId:D}/recon/ripe/ip";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, path, JsonContent.Create(new { address }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
 	public async Task<JsonElement> LookupBlackOperationsScopedCertificatesAsync(Guid operationId, string domain, CancellationToken ct = default)
 	{
-		var path = $"black-ops/operations/{operationId:D}/recon/certificates?domain={Uri.EscapeDataString(domain)}";
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, path, null, ct);
+		var path = $"black-ops/operations/{operationId:D}/recon/certificates";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, path, JsonContent.Create(new { domain }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 

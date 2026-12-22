@@ -5,6 +5,7 @@ const path = require('node:path');
 const workspace = fs.readFileSync(path.resolve(__dirname, '../src/workspace/workspace.js'), 'utf8');
 const api = fs.readFileSync(path.resolve(__dirname, '../../../src/AstatRadon.Server/Program.cs'), 'utf8');
 const publicTools = fs.readFileSync(path.resolve(__dirname, '../src/tools/tools.js'), 'utf8');
+const accountClient = fs.readFileSync(path.resolve(__dirname, '../../../src/AstatRadon.Infrastructure/Networking/AccountClient.cs'), 'utf8');
 
 assert.ok(workspace.includes("if(name==='Domain Intelligence'){const domain=new URL('https://'+v).hostname;const data=await sharedIntel('/intel/rdap/domain','domain',domain,{},controller.signal)"),
   'domain lookup must use the shared RDAP API');
@@ -30,8 +31,20 @@ assert.ok(workspace.includes("name==='Certificate Intelligence'){const domain=ne
   'certificate lookup must use the shared JSON POST API');
 assert.match(api, /MapMethods\("\/intel\/certificates",\["GET","POST"\]/,
   'certificate API must accept JSON POST');
-assert.match(api, /MapGet\("\/black-ops\/operations\/\{operationId:guid\}\/recon\/certificates"/,
-  'BLACK OPS must expose an operation-scoped Certificate Transparency route');
+for (const route of ['dns', 'rdap/domain', 'certificates', 'ripe/ip']) {
+  assert.match(api, new RegExp(`MapPost\\("/black-ops/operations/\\{operationId:guid\\}/recon/${route.replace('/', '\\/')}"`),
+    `BLACK OPS ${route} lookups must submit identifiers in JSON POST bodies`);
+}
+assert.doesNotMatch(api, /MapGet\("\/black-ops\/operations\/\{operationId:guid\}\/recon\//,
+  'BLACK OPS must not retain query-string GET aliases for scoped identifiers');
+assert.match(accountClient, /LookupBlackOperationsScopedDnsAsync[\s\S]{0,300}HttpMethod\.Post, path, JsonContent\.Create\(new \{ domain, type \}\)/,
+  'Desktop scoped DNS must keep the domain and record type out of the request URL');
+assert.match(accountClient, /LookupBlackOperationsScopedDomainRdapAsync[\s\S]{0,300}HttpMethod\.Post, path, JsonContent\.Create\(new \{ domain \}\)/,
+  'Desktop scoped RDAP must keep the domain out of the request URL');
+assert.match(accountClient, /LookupBlackOperationsScopedRipeIpAsync[\s\S]{0,300}HttpMethod\.Post, path, JsonContent\.Create\(new \{ address \}\)/,
+  'Desktop scoped RIPEstat must keep the IP out of the request URL');
+assert.match(accountClient, /LookupBlackOperationsScopedCertificatesAsync[\s\S]{0,300}HttpMethod\.Post, path, JsonContent\.Create\(new \{ domain \}\)/,
+  'Desktop scoped CT must keep the domain out of the request URL');
 assert.match(api, /authorizedScope\.Split\(\[',',';','\\n','\\r'\][\s\S]{0,180}Contains\(domain,StringComparer\.OrdinalIgnoreCase\)/,
   'scoped certificate lookup must require an exact declared scope entry');
 assert.ok(api.includes("'scoped_certificate_transparency_lookup'"),
@@ -39,4 +52,4 @@ assert.ok(api.includes("'scoped_certificate_transparency_lookup'"),
 assert.ok(api.includes('ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{domain,source="Certificate Transparency · crt.sh"'),
   'scoped certificate results must be returned with private no-store headers');
 
-console.log('PASS domain and certificate lookups use JSON POST, with same-origin 405 compatibility for older APIs');
+console.log('PASS shared and BLACK OPS intelligence inputs use JSON POST; BLACK OPS recon routes require active exact scope and audit');
