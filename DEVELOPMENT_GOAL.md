@@ -1820,3 +1820,6 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Push chronology refinement and verify GitHub CI; Quality run #1253 passed Windows and PostgreSQL jobs.
 - [x] Resolve matrix relationship entity IDs to labels plus UUIDs in the report and verify with Desktop Smoke and portable x64 r5.
 - [ ] Push report-label refinement and verify GitHub CI.
+- [x] Add Desktop controls for task priority and assignment to an existing operation member; preserve server-side membership and permission checks.
+- [x] Rebuild and inspect portable x64 package for task assignment controls (821 entries, 544 Desktop files, no PDBs).
+- [ ] Push task assignment controls and verify the increment with GitHub Quality CI.

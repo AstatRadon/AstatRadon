@@ -1446,6 +1446,9 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("## Ограничения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("сервер не проверяет документ разрешения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Назначить участника", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Приоритет задачи", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Ответственный", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new BlackOperationsTaskCreateRequest(taskTitle.Text.Trim(), taskDescription.Text.Trim(), priorityValue, assignedTo)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить статус", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&

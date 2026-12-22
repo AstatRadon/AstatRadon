@@ -828,3 +828,8 @@ Report event history is now emitted oldest-to-newest for readable chronology. Th
 ## ASTAT BLACK OPS — Report relationship labels · 2026-12-22
 
 Relationship-matrix edges in the report now resolve entity IDs to the corresponding entity labels while retaining UUIDs for exact cross-reference. Release Desktop build and updated Desktop Smoke checks passed. Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-report-20261222-r5-win-x64.zip`: 149,690,286 bytes, SHA-256 `AD60818059CF2D3354383D5CC65294E40174E74A8D82D3EBD43AFF7088E4FD74`, 821 entries, 544 Desktop payload files, launcher and manifest present, no PDB files. This is a presentation-only report refinement; operation authorization remains server-enforced. Production Website/API/database were not changed.
+GitHub Quality run [#1255](https://github.com/AstatRadon/AstatRadon/actions/runs/51114098994) passed Windows and PostgreSQL jobs.
+
+## ASTAT BLACK OPS — Task assignment controls · 2026-12-22
+
+Operation leads can now select a priority and assign a new task directly to a current operation member in the Desktop UI. Unassigned remains available; the API still validates membership and role permissions server-side. The change closes a client UI gap over existing protected API behavior. Local Release build passed with 0 warnings/errors and Desktop Smoke passed. Portable archive `artifacts/AstatRadon-0.5.0-blackops-taskassign-20261222-r1-win-x64.zip`: 149,690,492 bytes, SHA-256 `66817C3C82F61879804A999FEDE4A49D11064BE8E8D2CFFF6818A2960B2C7CFD`; 821 entries, 544 Desktop files, launcher and manifest present, no PDB files. This increment is staged locally for commit/CI. Production remains unchanged.

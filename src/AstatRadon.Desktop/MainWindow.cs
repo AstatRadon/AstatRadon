@@ -4792,14 +4792,30 @@ try {
                 {
                     var taskTitle = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Новая задача", PlaceholderText = "Например: проверить артефакт", MaxLength = 160 };
                     var taskDescription = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Описание и ожидаемый результат", MaxLength = 2000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55 };
+                    var taskPriority = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Приоритет задачи", MinWidth = 160 };
+                    foreach (var taskPriorityOption in new[] { (1, "Высокий"), (2, "Обычный"), (3, "Низкий") }) taskPriority.Items.Add(new ComboBoxItem { Content = taskPriorityOption.Item2, Tag = taskPriorityOption.Item1 });
+                    taskPriority.SelectedIndex = 1;
+                    var taskAssignee = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ответственный", MinWidth = 220 };
+                    taskAssignee.Items.Add(new ComboBoxItem { Content = "Не назначена", Tag = null });
+                    foreach (var member in members)
+                    {
+                        if (!member.TryGetProperty("accountId", out var memberAccountValue) || !memberAccountValue.TryGetGuid(out var memberAccountId)) continue;
+                        var memberName = member.TryGetProperty("userName", out var memberNameValue) ? memberNameValue.GetString() ?? "Участник" : "Участник";
+                        taskAssignee.Items.Add(new ComboBoxItem { Content = memberName, Tag = memberAccountId });
+                    }
+                    taskAssignee.SelectedIndex = 0;
                     row.Children.Add(taskTitle);
                     row.Children.Add(taskDescription);
+                    row.Children.Add(taskPriority);
+                    row.Children.Add(taskAssignee);
                     row.Children.Add(Button("Создать задачу", async () =>
                     {
                         if (taskTitle.Text.Trim().Length < 3 || taskDescription.Text.Trim().Length < 8) { status.Text = "Укажите название и описание задачи."; return; }
+                        if (taskPriority.SelectedItem is not ComboBoxItem selectedPriority || selectedPriority.Tag is not int priorityValue) { status.Text = "Выберите приоритет задачи."; return; }
+                        var assignedTo = taskAssignee.SelectedItem is ComboBoxItem selectedAssignee && selectedAssignee.Tag is Guid assigneeId ? assigneeId : (Guid?)null;
                         try
                         {
-                            await account.CreateBlackOperationsTaskAsync(operation.Id, new BlackOperationsTaskCreateRequest(taskTitle.Text.Trim(), taskDescription.Text.Trim(), 2));
+                            await account.CreateBlackOperationsTaskAsync(operation.Id, new BlackOperationsTaskCreateRequest(taskTitle.Text.Trim(), taskDescription.Text.Trim(), priorityValue, assignedTo));
                             status.Text = "Задача создана и записана в историю операции.";
                             await LoadOperations();
                         }
