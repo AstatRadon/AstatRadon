@@ -128,3 +128,8 @@ The former Coming Soon catalog entry now opens a local analyzer for pasted HTTP 
 ## BLACK OPS public source verification · 2026-12-22
 
 Added `test-blackops-public-source.cjs` to protect RU/EN page metadata, 25 module cards per language, four BLACK OPS sitemap routes and the canonical robots sitemap reference. The source regression passes. Read-only production preflight confirms HTTP 404 for `/black-ops/`, `/sitemap.xml`, `/robots.txt`, `/terms/` and `/privacy/`; all other checked routes and API/download manifest consistency pass. Public source remains undeployed. Legal-page and production release gates remain open.
+
+
+## BLACK OPS Network Recon · 2026-12-22
+
+Operation-scoped DNS supports A, AAAA, CNAME, MX, NS and TXT records in the API and Desktop. The request remains limited to an exact authorized domain in an active operation, requires UseTools, and records audit metadata. ServerChecks verifies the complete backend allowlist and Desktop selector. This remains a passive lookup; no scanning was added.

@@ -96,6 +96,7 @@ internal static class ServerChecks
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/surface\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/surface\"",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/recon/dns\"",
+            "type is not(\"A\" or \"AAAA\" or \"CNAME\" or \"MX\" or \"NS\" or \"TXT\")",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/recon/rdap/domain\"",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/recon/certificates\"",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/recon/ripe/ip\"",
@@ -1086,6 +1087,8 @@ internal static class ServerChecks
         }
         var repositoryRoot = Path.GetFullPath(Path.Combine(sourceRoot, ".."));
         var desktopAchievementUi = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+        if (!desktopAchievementUi.Contains("new[] { \"A\", \"AAAA\", \"CNAME\", \"MX\", \"NS\", \"TXT\" }", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS Network Recon Desktop must offer all six passive DNS record types.");
         var webProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "sites", "astatradon", "src", "profile", "profile.js"));
         var websiteProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "website", "profile", "profile.js"));
         foreach (var item in achievementCatalog.Values)

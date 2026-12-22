@@ -1876,3 +1876,8 @@ GitHub Quality [#1287](https://github.com/AstatRadon/AstatRadon/actions/runs/511
 ## Публичный BLACK OPS gate · 2026-12-22
 
 Добавлен source regression для русской и английской публичных страниц, 25 карточек модулей, четырёх BLACK OPS URL в sitemap и ссылки на sitemap в robots.txt. Локальная проверка прошла. Read-only preflight production подтвердил 404 для `/black-ops/`, `/sitemap.xml`, `/robots.txt`, `/terms/` и `/privacy/`; остальные проверенные маршруты и соответствие API/download manifest прошли. Публичный релиз заблокирован: исходники не опубликованы, а обязательные legal routes также недоступны. Production не изменялся.
+
+
+## Network Recon increment · 2026-12-22
+
+BLACK OPS operation-scoped DNS now accepts A, AAAA, CNAME, MX, NS and TXT records, aligned with the shared public DNS catalog. Desktop exposes all six types. Every lookup remains passive, requires UseTools, active operation membership and exact domain-to-scope equality, and is audited without caching private response data. ServerChecks authorization inventory now asserts the backend allowlist and Desktop options. Release build, ServerChecks, Desktop Smoke, all 12 Website regression scripts and diff checks passed. Portable x64 archive $archive is 149700531 bytes (SHA-256 $sha, 821 entries, 543 non-empty Desktop payload files, launcher and startup manifest present, no PDB). GitHub CI is pending; production remains untouched.

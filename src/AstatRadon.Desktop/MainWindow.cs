@@ -4737,7 +4737,7 @@ try {
                         }));
                         var reconDomainInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Точный домен из разрешённой области", PlaceholderText = "example.org", MaxLength = 253, MinWidth = 280 };
                         var reconTypeInput = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Тип DNS", MinWidth = 120 };
-                        foreach (var dnsType in new[] { "A", "AAAA", "MX", "TXT" }) reconTypeInput.Items.Add(new ComboBoxItem { Content = dnsType, Tag = dnsType });
+                        foreach (var dnsType in new[] { "A", "AAAA", "CNAME", "MX", "NS", "TXT" }) reconTypeInput.Items.Add(new ComboBoxItem { Content = dnsType, Tag = dnsType });
                         reconTypeInput.SelectedIndex = 0;
                         var reconOutput = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
                         row.Children.Add(reconDomainInput);

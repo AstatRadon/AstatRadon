@@ -3035,7 +3035,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/recon/dns",async(Guid opera
     if(db is null)return Results.StatusCode(503);
     var domain=ctx.Request.Query["domain"].ToString().Trim().TrimEnd('.').ToLowerInvariant();
     var type=ctx.Request.Query["type"].ToString().Trim().ToUpperInvariant();
-    if(domain.Length is <3 or >253||!domain.Contains('.')||domain.Split('.').Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant))||Regex.IsMatch(domain,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||type is not("A" or "AAAA" or "MX" or "TXT"))return Results.BadRequest(new{error="invalid_scoped_dns_query"});
+    if(domain.Length is <3 or >253||!domain.Contains('.')||domain.Split('.').Any(label=>label.Length is 0 or >63||!Regex.IsMatch(label,"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",RegexOptions.CultureInvariant))||Regex.IsMatch(domain,@"\.(local|localhost|internal|test|invalid|example)$",RegexOptions.CultureInvariant)||type is not("A" or "AAAA" or "CNAME" or "MX" or "NS" or "TXT"))return Results.BadRequest(new{error="invalid_scoped_dns_query"});
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"UseTools",ct))return Results.StatusCode(403);
     string? authorizedScope=null;
     await using(var allowed=db.CreateCommand("SELECT o.authorized_scope FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active'")){Add(allowed,operationId,actor.Value);var value=await allowed.ExecuteScalarAsync(ct);if(value is string scope)authorizedScope=scope;}
