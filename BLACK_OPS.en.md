@@ -17,7 +17,7 @@ The platform is intended for lawful investigations, authorized security research
 
 ## What exists today
 
-Owner-only management of separate BLACK OPS membership and its grant/revoke audit are now implemented in the server foundation and Desktop. The private workspace, the complete `BlackOperationsSpecialist` functional role, operation/material permissions, Operation Center, rooms, and new tools are **not implemented yet**. This remains a public plan, not a feature-completion claim.
+Owner-only management of separate BLACK OPS membership and its grant/revoke audit are implemented in the server foundation and Desktop. The first limited Operation Center increment is also available to assigned members: they can create draft operations and see only operations to which they belong. Recording a scope and authorization basis does not verify either or authorize technical actions. Member assignment, tasks, status changes, approvals, and operation-history viewing are not implemented yet. The complete `BlackOperationsSpecialist` functional role, rooms, and new tools remain in development. This is not a claim that the division is ready.
 
 Existing AstatRadon includes separate building blocks: local investigation notes and links; local selected-file checks and SHA-256; an encrypted local Evidence Vault; public DNS/RDAP/IP context; some NVD and CISA KEV information; and learning exercises. These are ordinary product capabilities, not the BLACK OPS division. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for current evidence.
 
@@ -25,7 +25,7 @@ Existing AstatRadon includes separate building blocks: local investigation notes
 
 | # | Module | Intended purpose | Status |
 | --- | --- | --- | --- |
-| 01 | Operation Center | Operations, participants, tasks, priority, approvals, and action history | Planned |
+| 01 | Operation Center | Operations, participants, tasks, priority, approvals, and action history | Partial: draft creation and member-scoped list; the remaining workflows are planned |
 | 02 | Intelligence Transfer | Transfer material with source, confidence, and integrity tracking | Planned |
 | 03 | Target Matrix | Artifact relationship graph that separates facts from hypotheses | Planned |
 | 04 | Attack Surface Analyzer | Inventory of owned or explicitly authorized infrastructure only | Partial: general local/public web and network checks exist; BLACK OPS scope control does not |

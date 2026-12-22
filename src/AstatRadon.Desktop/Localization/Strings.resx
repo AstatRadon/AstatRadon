@@ -7,6 +7,7 @@
   <data name="Navigation.Workspace" xml:space="preserve"><value>Обзор</value></data>
   <data name="Navigation.Arsenal" xml:space="preserve"><value>Арсенал</value></data>
   <data name="Navigation.Investigations" xml:space="preserve"><value>Расследования</value></data>
+  <data name="Navigation.BLACK OPS" xml:space="preserve"><value>BLACK OPS</value></data>
   <data name="Navigation.Intelligence Map" xml:space="preserve"><value>Карта разведданных</value></data>
   <data name="Navigation.Nexus" xml:space="preserve"><value>Nexus</value></data>
   <data name="Navigation.Forum" xml:space="preserve"><value>Форум</value></data>

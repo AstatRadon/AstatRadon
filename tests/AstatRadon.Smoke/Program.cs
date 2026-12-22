@@ -915,6 +915,7 @@ var desktopTextKeys = desktopTextResources.Root?.Elements("data")
 var requiredDesktopTextKeys = new[]
 {
     "Navigation.Workspace", "Navigation.Arsenal", "Navigation.Investigations", "Navigation.Intelligence Map",
+    "Navigation.BLACK OPS",
     "Navigation.Nexus", "Navigation.Forum", "Navigation.Dispatch", "Navigation.Identity", "Navigation.Security", "Navigation.Academy",
     "Navigation.Achievements", "Navigation.Leaderboard", "Navigation.Releases", "Navigation.Roadmap", "Navigation.System Status",
     "Navigation.Plans", "Navigation.Support", "Navigation.GitHub", "Navigation.Settings", "Navigation.Moderation",
@@ -1334,7 +1335,14 @@ Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", String
       mainWindowSource.Contains("if (gatewayScreen && !reducedMotion)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("constellationTimer.Stop()", StringComparison.Ordinal),
     "Desktop reduced-motion preference persists and stops Gateway animation");
-Check(mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
+Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\", \"Arsenal\", \"Investigations\", \"Intelligence Map\", \"BLACK OPS\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("blackOperationsEnabled && vm.HasProfileAccount ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildBlackOperationsWorkspaceAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CreateBlackOperationsAsync(new BlackOperationsCreateRequest", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsSelfAccessAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Security\", \"Account Security\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.System\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\", \"Local Storage\", \"API Integrations\", \"Release Management\"])", StringComparison.Ordinal) &&
       mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"BLACK OPS Access\", \"Professional Statuses\", \"Security Policies\", \"Community Settings\", \"Moderation\", \"Audit Logs\", \"Platform Admin\", \"Official Contacts\"])", StringComparison.Ordinal) &&

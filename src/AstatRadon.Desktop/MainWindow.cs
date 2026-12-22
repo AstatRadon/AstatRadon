@@ -119,7 +119,7 @@ public sealed class MainWindow : Window
     private static DateTimeOffset lastSourceVerification = DateTimeOffset.MinValue;
     private static readonly (string Heading, string[] Items)[] NavigationGroups =
     [
-        ("NavigationGroup.Workspace", ["Workspace", "Arsenal", "Investigations", "Intelligence Map"]),
+        ("NavigationGroup.Workspace", ["Workspace", "Arsenal", "Investigations", "Intelligence Map", "BLACK OPS"]),
         ("NavigationGroup.Community", ["Nexus", "Forum", "Dispatch"]),
         ("NavigationGroup.Development", ["Academy", "Achievements", "Leaderboard"]),
         ("NavigationGroup.Account", ["Identity", "Security", "Account Security", "Plans", "Support"]),
@@ -193,6 +193,7 @@ public sealed class MainWindow : Window
     private string nexusSearchQuery = "";
     private bool refreshingDirectDialogs;
     private bool guestMode;
+    private bool blackOperationsEnabled;
     private string? pendingNexusSearch;
     private string? pendingForumSearch;
     private string? pendingDispatchSearch;
@@ -470,6 +471,7 @@ public sealed class MainWindow : Window
             }
             App.RecordDiagnosticStage("workspace:restore-start");
             await vm.RestoreAccountAsync(PromptTrustedDeviceSecondFactorAsync);
+            await RefreshBlackOperationsAccessAsync();
             App.RecordDiagnosticStage("workspace:restore-complete");
             status.Text = vm.HasProfileAccount ? "Сессия приложения загружена" : "Войдите в аккаунт ASTAT Gateway";
         }
@@ -558,6 +560,7 @@ public sealed class MainWindow : Window
             case "Управление платформой": if (RequireAccount() && vm.IsOwner) _ = Run(BuildPlatformAdminAsync); break;
             case "Официальные контакты": if (RequireAccount() && vm.IsOwner) _ = Run(BuildSettingsAsync); break;
             case "Investigations": _ = Run(BuildInvestigationsAsync); break;
+            case "BLACK OPS": if (blackOperationsEnabled && RequireAccount()) _ = Run(BuildBlackOperationsWorkspaceAsync); break;
             case "Intelligence Map": _ = Run(BuildIntelligenceMapAsync); break;
             case "Academy": _ = Run(BuildAcademyAsync); break;
             case "Achievements": if (RequireAccount()) _ = Run(BuildAchievementsAsync); break;
@@ -1631,6 +1634,7 @@ public sealed class MainWindow : Window
                 App.RecordDiagnosticStage(vm.HasProfileAccount ? "auth:desktop-success" : "auth:desktop-rejected");
                 if (vm.HasProfileAccount)
                 {
+                    await RefreshBlackOperationsAccessAsync();
                     guestMode = false;
                     status.Text = "Сессия аккаунта подключена";
                     page = "Обзор";
@@ -4250,6 +4254,67 @@ try {
         }
     }
 
+    private async Task RefreshBlackOperationsAccessAsync()
+    {
+        blackOperationsEnabled = false;
+        if (vm.HasProfileAccount)
+        {
+            try { blackOperationsEnabled = await account.GetBlackOperationsSelfAccessAsync(); }
+            catch { blackOperationsEnabled = false; }
+        }
+        UpdateBlackOperationsNavigationVisibility();
+    }
+
+    private async Task BuildBlackOperationsWorkspaceAsync()
+    {
+        if (!blackOperationsEnabled || !vm.HasProfileAccount)
+        {
+            Card("Доступ BLACK OPS отсутствует", "Состояние доступа проверяется сервером. Войдите в назначенный аккаунт с включённой MFA.");
+            return;
+        }
+
+        Card("ASTAT BLACK OPS · Operation Center", "Создавайте черновики только для разрешённых исследований. Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение и не запускают сетевые действия.");
+        var title = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Название операции", Header = "Название операции", MaxLength = 160 };
+        var objective = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Цель и ожидаемый результат", Header = "Цель", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
+        var scope = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Точная разрешённая область и исключения", Header = "Разрешённая область", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
+        var basis = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Основание или ссылка на подтверждение разрешения", Header = "Основание разрешения", MaxLength = 2000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 60 };
+        var priority = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Приоритет операции", MinWidth = 180 };
+        foreach (var item in new[] { (1, "Высокий"), (2, "Обычный"), (3, "Низкий") }) priority.Items.Add(new ComboBoxItem { Content = item.Item2, Tag = item.Item1 });
+        priority.SelectedIndex = 1;
+        foreach (var field in new[] { title, objective, scope, basis }) body.Children.Add(field);
+        body.Children.Add(priority);
+        var operationRows = new StackPanel { Spacing = 8 };
+        async Task LoadOperations()
+        {
+            operationRows.Children.Clear();
+            var operations = await account.GetBlackOperationsAsync();
+            if (operations.Count == 0) operationRows.Children.Add(new TextBlock { Text = "У вас пока нет назначенных операций.", Foreground = Brush(UiTokens.MutedText) });
+            foreach (var operation in operations)
+            {
+                var row = new StackPanel { Spacing = 6, Padding = new Thickness(14), Background = Brush(UiTokens.Card) };
+                row.Children.Add(new TextBlock { Text = $"{operation.Title} · {operation.Status} · приоритет {operation.Priority}", Foreground = Brush(UiTokens.Text), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+                row.Children.Add(new TextBlock { Text = $"Операция {operation.Id:D}\nЦель: {operation.Objective}\nРазрешённая область: {operation.AuthorizedScope}\nОснование: {operation.AuthorizationBasis}\nОтветственный: {operation.Creator} · создано {operation.CreatedAt.ToLocalTime():g}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                operationRows.Children.Add(row);
+            }
+        }
+        body.Children.Add(Button("Создать черновик операции", async () =>
+        {
+            if (priority.SelectedItem is not ComboBoxItem selected || selected.Tag is not int level) { status.Text = "Выберите приоритет."; return; }
+            try
+            {
+                var created = await account.CreateBlackOperationsAsync(new BlackOperationsCreateRequest(title.Text.Trim(), objective.Text.Trim(), scope.Text.Trim(), basis.Text.Trim(), level));
+                if (!created.TryGetProperty("id", out var id)) throw new InvalidDataException("Сервер не вернул идентификатор операции.");
+                title.Text = objective.Text = scope.Text = basis.Text = "";
+                status.Text = $"Черновик операции {id.GetGuid():D} создан и записан в журнал.";
+                await LoadOperations();
+            }
+            catch (Exception ex) { status.Text = "Операция не создана: " + Explain(ex); }
+        }));
+        body.Children.Add(Button("Обновить список операций", async () => { try { await LoadOperations(); } catch (Exception ex) { status.Text = Explain(ex); } }));
+        try { await LoadOperations(); }
+        catch (Exception ex) { Card("Операции недоступны", Explain(ex)); }
+    }
+
     private async Task BuildBlackOperationsAccessAsync()
     {
         if (!vm.IsOwner)
@@ -6345,11 +6410,19 @@ try {
         var hasVisibleAdminPage = shellRail.Children.OfType<Button>().Any(button => button.Tag is string tag && IsAdminNavigationItem(tag) && button.Visibility == Visibility.Visible);
         foreach (var heading in shellRail.Children.OfType<TextBlock>().Where(text => Equals(text.Tag, "AdminHeading")))
             heading.Visibility = !navigationCollapsed && hasVisibleAdminPage ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBlackOperationsNavigationVisibility();
+    }
+
+    private void UpdateBlackOperationsNavigationVisibility()
+    {
+        if (shellRail is null) return;
+        foreach (var button in shellRail.Children.OfType<Button>().Where(button => Equals(button.Tag, "BLACK OPS")))
+            button.Visibility = blackOperationsEnabled && vm.HasProfileAccount ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static string NavigationGlyph(string item) => item switch
     {
-        "Workspace" => "⌂", "Arsenal" => "⌘", "Investigations" => "◎", "Intelligence Map" => "◇",
+        "Workspace" => "⌂", "Arsenal" => "⌘", "Investigations" => "◎", "Intelligence Map" => "◇", "BLACK OPS" => "◈",
         "Nexus" => "◉", "Forum" => "▤", "Dispatch" => "▣", "Identity" => "◌", "Security" => "⛨",
         "Academy" => "⌂", "Achievements" => "⬡", "Leaderboard" => "♜", "Releases" => "↓", "Plans" => "◈",
         "Support" => "✉", "GitHub" => "⌘", "Roadmap" => "↗", "System Status" => "●",
@@ -6362,6 +6435,7 @@ try {
         "Workspace" => DesktopText.Get("Navigation.Workspace"),
         "Arsenal" => DesktopText.Get("Navigation.Arsenal"),
         "Investigations" => DesktopText.Get("Navigation.Investigations"),
+        "BLACK OPS" => DesktopText.Get("Navigation.BLACK OPS"),
         "Intelligence Map" => DesktopText.Get("Navigation.Intelligence Map"),
         "Nexus" => DesktopText.Get("Navigation.Nexus"),
         "Forum" => DesktopText.Get("Navigation.Forum"),

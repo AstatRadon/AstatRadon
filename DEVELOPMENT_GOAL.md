@@ -2,6 +2,10 @@
 
 Updated: 2026-12-22
 
+## Current development checkpoint · 2026-12-22
+
+Operation Center has a first partial increment in source: assigned members can create operation drafts and list only their own assigned operations. Scope and authorization basis are recorded but are not verified and cannot authorize action. User assignment, task workflows, status transitions, approvals, and audit history viewing remain open. RU/EN public descriptions now match this limited state. Release build, Desktop Smoke, ServerChecks, 65 Website regressions, and route inventory passed; runtime PostgreSQL integration remains unverified because test PostgreSQL is unavailable in this checkout. A portable x64 candidate is built and its archive integrity metadata is recorded in IMPLEMENTATION_STATUS.md. Do not deploy production without the release approval described below.
+
 ## Active objective
 
 Complete the user-provided “ASTATRADON — GLOBAL DEVELOPMENT TASK, Version 0.5.0 — Platform Overhaul” while preserving existing data and avoiding unapproved destructive production changes. The specification covers the Desktop app, public Website, API, PostgreSQL/local storage, authentication and roles, user-facing modules, security, accessibility, localization, performance, documentation, release packaging, and verification. The detailed implementation record is in [docs/PLATFORM_OVERHAUL_0.5.0.md](docs/PLATFORM_OVERHAUL_0.5.0.md); the attached specification remains the source of the full requirement list.

@@ -264,6 +264,17 @@ $probe$;
         Assert-Status $unauthenticated 401 "Unauthenticated admin read is denied: $route"
     }
     Write-Output "PASS all $($adminReadRoutes.Count) administrative read routes require an active session"
+    $blackOpsRoutes=@(
+        @{method='Get';route='black-ops/operations'},
+        @{method='Post';route='black-ops/operations';body='{"title":"Probe operation","objective":"Authorization boundary probe","authorizedScope":"Owned lab only; no external targets","authorizationBasis":"Owner-approved local test fixture","priority":2}'}
+    )
+    foreach($route in $blackOpsRoutes){
+        $request=@{Uri=($base+$route.route);Method=$route.method;SkipCertificateCheck=$true;SkipHttpErrorCheck=$true}
+        if($route.ContainsKey('body')){$request.ContentType='application/json';$request.Body=$route.body}
+        $response=Invoke-WebRequest @request
+        Assert-Status $response 401 "Unauthenticated BLACK OPS route is denied: $($route.method)"
+    }
+    Write-Output 'PASS BLACK OPS Operation Center routes require an active session'
     $academyProbeCourses=@(Get-Content (Join-Path $root 'sites/astatradon/src/academy/courses.json') -Raw | ConvertFrom-Json)
     foreach($course in $academyProbeCourses){$course|Add-Member -NotePropertyName correct -NotePropertyValue 0 -Force}
     $academyCatalogAuthorizationProbe=ConvertTo-Json -InputObject @{courses=$academyProbeCourses} -Depth 30 -Compress
@@ -352,6 +363,13 @@ $probe$;
     $memberBlackOpsAccess=Invoke-RestMethod ($base+'account/black-ops/access') -SkipCertificateCheck -Headers $headers
     if($memberBlackOpsAccess.enabled -or $memberBlackOpsAccess.role){throw 'An unassigned member received BLACK OPS access.'}
     Write-Output 'PASS unassigned member can inspect only their own BLACK OPS access state'
+    foreach($route in $blackOpsRoutes){
+        $request=@{Uri=($base+$route.route);Method=$route.method;SkipCertificateCheck=$true;SkipHttpErrorCheck=$true;Headers=$headers}
+        if($route.ContainsKey('body')){$request.ContentType='application/json';$request.Body=$route.body}
+        $response=Invoke-WebRequest @request
+        Assert-Status $response 403 "Unassigned account cannot use Operation Center: $($route.method)"
+    }
+    Write-Output 'PASS Operation Center denies valid sessions without BLACK OPS membership'
     $foreignOrigin='https://cross-origin-probe.invalid'
     $cookieOnlyProfile=Invoke-WebRequest ($base+'account/profile') -SkipCertificateCheck -Headers @{Origin=$foreignOrigin;Cookie="access_token=$access; refresh_token=$refresh"} -SkipHttpErrorCheck
     Assert-Status $cookieOnlyProfile 401 'Bearer credentials in cookies do not authenticate an API request'
@@ -609,6 +627,7 @@ $probe$;
     $communityProbes=[System.Collections.Generic.List[object]]::new()
     foreach($route in $adminReadRoutes){$communityProbes.Add([pscustomobject]@{Method='Get';Path='/'+(($route -split '\?',2)[0].Trim('/'))})}
     foreach($route in $adminWriteRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
+    foreach($route in $blackOpsRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
     foreach($route in $accountRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
     foreach($route in $deviceAuthRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
     foreach($route in $communityAuthRoutes){$communityProbes.Add([pscustomobject]@{Method=$route.method;Path='/'+(($route.route -split '\?',2)[0].Trim('/'))})}
@@ -691,7 +710,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 79){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 81){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'
