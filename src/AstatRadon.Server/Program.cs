@@ -3034,11 +3034,12 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials", async (Guid ope
     await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actorId.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
     await using var command=db.CreateCommand("""
         SELECT material.id,material.title,material.source_label,material.source_reference,material.summary,material.confidence,material.classification,material.sha256,material.review_status,material.submitted_at,COALESCE(submitter.name,material.submitted_by::text),material.review_reason,material.reviewed_at,COALESCE(reviewer.name,material.reviewed_by::text),
-          (material.review_status='pending' AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members lead WHERE lead.operation=material.operation AND lead.account=$2 AND lead.member_role='lead' AND lead.account<>material.submitted_by))
+          (material.review_status='pending' AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members lead WHERE lead.operation=material.operation AND lead.account=$2 AND lead.member_role='lead' AND lead.account<>material.submitted_by)),
+          EXISTS(SELECT 1 FROM astatradon.black_ops_material_files attached WHERE attached.material=material.id)
         FROM astatradon.black_ops_operation_materials material LEFT JOIN astatradon.accounts submitter ON submitter.id=material.submitted_by LEFT JOIN astatradon.accounts reviewer ON reviewer.id=material.reviewed_by
         WHERE material.operation=$1 ORDER BY material.submitted_at DESC,material.id LIMIT 200
         """);Add(command,operationId,actorId.Value);await using var reader=await command.ExecuteReaderAsync(ct);var rows=new List<object>();
-    while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),title=reader.GetString(1),sourceLabel=reader.GetString(2),sourceReference=reader.GetString(3),summary=reader.GetString(4),confidence=reader.GetInt16(5),classification=reader.GetString(6),sha256=reader.IsDBNull(7)?null:reader.GetString(7),reviewStatus=reader.GetString(8),submittedAt=reader.GetDateTime(9),submittedBy=reader.GetString(10),reviewReason=reader.IsDBNull(11)?null:reader.GetString(11),reviewedAt=reader.IsDBNull(12)?(DateTime?)null:reader.GetDateTime(12),reviewer=reader.IsDBNull(13)?null:reader.GetString(13),canReview=reader.GetBoolean(14)});
+    while(await reader.ReadAsync(ct))rows.Add(new{id=reader.GetGuid(0),title=reader.GetString(1),sourceLabel=reader.GetString(2),sourceReference=reader.GetString(3),summary=reader.GetString(4),confidence=reader.GetInt16(5),classification=reader.GetString(6),sha256=reader.IsDBNull(7)?null:reader.GetString(7),reviewStatus=reader.GetString(8),submittedAt=reader.GetDateTime(9),submittedBy=reader.GetString(10),reviewReason=reader.IsDBNull(11)?null:reader.GetString(11),reviewedAt=reader.IsDBNull(12)?(DateTime?)null:reader.GetDateTime(12),reviewer=reader.IsDBNull(13)?null:reader.GetString(13),canReview=reader.GetBoolean(14),hasFile=reader.GetBoolean(15)});
     ctx.Response.Headers.CacheControl="no-store";return Results.Ok(rows);
 });
 
@@ -3053,7 +3054,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
     if(db is null)return Results.StatusCode(503);
     if(!BlackVaultEncryption.TryLoadKey(cfg["Security:BlackVaultEncryptionKey"],out var vaultKey))return Results.StatusCode(503);
     var fileName=request.FileName?.Trim();
-    if(fileName is null||fileName.Length is <1 or >180||fileName.IndexOfAny(['\\','/','\0'])>=0||string.IsNullOrWhiteSpace(request.ContentBase64)||request.ContentBase64.Length>2_097_152)return Results.BadRequest(new{error="invalid_black_vault_file"});
+    if(fileName is null||fileName.Length is <1 or >180||fileName.IndexOfAny(['\\','/','\0','<','>','"',':','|','?','*'])>=0||fileName.Any(char.IsControl)||fileName is "." or ".."||fileName.EndsWith('.')||fileName.EndsWith(' ')||string.IsNullOrWhiteSpace(request.ContentBase64)||request.ContentBase64.Length>2_097_152)return Results.BadRequest(new{error="invalid_black_vault_file"});
     byte[] plaintext;try{plaintext=Convert.FromBase64String(request.ContentBase64);}catch(FormatException){return Results.BadRequest(new{error="invalid_black_vault_file"});}
     if(plaintext.Length is <1 or >1_572_864)return Results.BadRequest(new{error="black_vault_file_size_limit"});
     var digest=Convert.ToHexString(SHA256.HashData(plaintext));
@@ -3074,13 +3075,13 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
 
 app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/file",async(Guid operationId,Guid materialId,HttpContext ctx,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
-    if(!BlackVaultEncryption.TryLoadKey(cfg["Security:BlackVaultEncryptionKey"],out var vaultKey))return Results.StatusCode(503);
     var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"ReadMaterials",ct))return Results.StatusCode(403);
     await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
     byte version;byte[] nameNonce,nameCiphertext,nameTag,contentNonce,contentCiphertext,contentTag;string expectedHash;int expectedBytes;
     await using(var query=db.CreateCommand("SELECT file.format_version,file.filename_nonce,file.filename_ciphertext,file.filename_tag,file.content_nonce,file.content_ciphertext,file.content_tag,file.plaintext_sha256,file.plaintext_bytes FROM astatradon.black_ops_material_files file JOIN astatradon.black_ops_operation_materials item ON item.id=file.material WHERE item.operation=$1 AND item.id=$2")){
         Add(query,operationId,materialId);await using var reader=await query.ExecuteReaderAsync(ct);if(!await reader.ReadAsync(ct))return Results.NotFound();version=checked((byte)reader.GetInt16(0));nameNonce=reader.GetFieldValue<byte[]>(1);nameCiphertext=reader.GetFieldValue<byte[]>(2);nameTag=reader.GetFieldValue<byte[]>(3);contentNonce=reader.GetFieldValue<byte[]>(4);contentCiphertext=reader.GetFieldValue<byte[]>(5);contentTag=reader.GetFieldValue<byte[]>(6);expectedHash=reader.GetString(7);expectedBytes=reader.GetInt32(8);
     }
+    if(!BlackVaultEncryption.TryLoadKey(cfg["Security:BlackVaultEncryptionKey"],out var vaultKey))return Results.StatusCode(503);
     try{
         var plainName=BlackVaultEncryption.Decrypt(new(version,"filename",nameNonce,nameCiphertext,nameTag),vaultKey,materialId,"filename");
         var plainContent=BlackVaultEncryption.Decrypt(new(version,"content",contentNonce,contentCiphertext,contentTag),vaultKey,materialId,"content");

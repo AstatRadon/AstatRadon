@@ -1,8 +1,12 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Black Vault Desktop attachments · 2026-12-23
+
+Desktop material cards now expose attachment upload and download through the encrypted API. Upload is limited client-side and server-side to 1.5 MiB; download verifies the server digest locally before opening a save picker. The API audit logs attachment retrieval without logging file contents.
+
 ## ASTAT BLACK OPS — Black Vault encrypted attachment API · 2026-12-22
 
-Added member-scoped upload and download routes for a single file per operation material. The server verifies SHA-256 and stores the file and filename as AES-256-GCM ciphertext under a separate 32-byte key; uploads and successful downloads are audited. Files are limited to 1.5 MiB. Desktop controls and production key provisioning remain open.
+Added member-scoped upload and download routes for a single file per operation material. The server verifies SHA-256 and stores the file and filename as AES-256-GCM ciphertext under a separate 32-byte key; uploads and successful downloads are audited. Files are limited to 1.5 MiB. Server key provisioning remains open.
 
 ## ASTAT BLACK OPS — Black Vault encryption foundation · 2026-12-22
 

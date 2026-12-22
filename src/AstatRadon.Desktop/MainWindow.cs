@@ -4466,6 +4466,8 @@ try {
                         {
                             report.AppendLine($"- **{Text(item, "title")}** · {Text(item, "classification")} · проверка: {Text(item, "reviewStatus")} · уверенность: {(item.TryGetProperty("confidence", out var confidence) ? confidence.ToString() : "—")}/5 · передал: {Text(item, "submittedBy")} · время: {Timestamp(item, "submittedAt")}");
                             report.AppendLine($"  - Источник: {Text(item, "sourceLabel")}; ссылка/идентификатор: {Text(item, "sourceReference")}");
+                            if (item.TryGetProperty("hasFile", out var attachmentValue) && attachmentValue.ValueKind == JsonValueKind.True)
+                                report.AppendLine("  - Вложение: зашифрованный файл Black Vault присутствует; его байты не включены в Markdown-экспорт.");
                             report.AppendLine("  - Сводка: " + Text(item, "summary"));
                             var hash = Text(item, "sha256", "");
                             if (!string.IsNullOrWhiteSpace(hash)) report.AppendLine("  - SHA-256: " + hash);
@@ -4617,7 +4619,7 @@ try {
                 try
                 {
                     var materials = await account.GetBlackOperationsMaterialsAsync(operation.Id);
-                    if (materials.Count == 0) materialRows.Children.Add(new TextBlock { Text = "Записей пока нет. Передаются только текстовые сведения и контрольная сумма, не файлы.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                    if (materials.Count == 0) materialRows.Children.Add(new TextBlock { Text = "Записей пока нет. К материалу можно приложить зашифрованный сервером файл размером до 1,5 МиБ.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
                     foreach (var material in materials)
                     {
                         string ReadText(string key, string fallback = "") => material.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? fallback : fallback;
@@ -4631,9 +4633,55 @@ try {
                         var sha256 = ReadText("sha256");
                         var reviewReason = ReadText("reviewReason");
                         var materialId = material.TryGetProperty("id", out var idValue) && idValue.TryGetGuid(out var parsedId) ? parsedId : Guid.Empty;
+                        var hasFile = material.TryGetProperty("hasFile", out var fileValue) && fileValue.ValueKind == JsonValueKind.True;
                         materialRows.Children.Add(new TextBlock { Text = $"{materialTitle} · {classification} · уверенность {confidence}/5 · проверка: {reviewStatus}\nИсточник: {sourceLabel}{(string.IsNullOrWhiteSpace(sourceReference) ? "" : " · " + sourceReference)}\n{summary}{(string.IsNullOrWhiteSpace(sha256) ? "" : "\nSHA-256: " + sha256)}{(string.IsNullOrWhiteSpace(reviewReason) ? "" : "\nРешение: " + reviewReason)}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                         if (materialId != Guid.Empty)
                         {
+                            if (hasFile)
+                            {
+                                materialRows.Children.Add(Button("Скачать зашифрованное вложение", async () =>
+                                {
+                                    try
+                                    {
+                                        var downloaded = await account.DownloadBlackOperationsMaterialFileAsync(operation.Id, materialId);
+                                        var suggestedName = downloaded.TryGetProperty("fileName", out var fileNameValue) ? fileNameValue.GetString() ?? "evidence.bin" : "evidence.bin";
+                                        var encodedContent = downloaded.TryGetProperty("contentBase64", out var contentValue) ? contentValue.GetString() : null;
+                                        var expectedDigest = downloaded.TryGetProperty("sha256", out var digestValue) ? digestValue.GetString() : null;
+                                        if (string.IsNullOrWhiteSpace(encodedContent) || string.IsNullOrWhiteSpace(expectedDigest)) { status.Text = "Сервер вернул неполные данные вложения."; return; }
+                                        var bytes = Convert.FromBase64String(encodedContent);
+                                        var actualDigest = Convert.ToHexString(SHA256.HashData(bytes));
+                                        if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(actualDigest), Encoding.ASCII.GetBytes(expectedDigest))) { CryptographicOperations.ZeroMemory(bytes); status.Text = "SHA-256 вложения не совпал; файл не сохранён."; return; }
+                                        var picker = new FileSavePicker { SuggestedFileName = Path.GetFileName(suggestedName) };
+                                        picker.FileTypeChoices.Add("Файл доказательства", new List<string> { Path.GetExtension(suggestedName) is { Length: > 1 } extension ? extension : ".bin" });
+                                        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                        var destination = await picker.PickSaveFileAsync();
+                                        if (destination is null) { CryptographicOperations.ZeroMemory(bytes); return; }
+                                        try { await FileIO.WriteBytesAsync(destination, bytes); }
+                                        finally { CryptographicOperations.ZeroMemory(bytes); }
+                                        status.Text = $"Вложение сохранено. SHA-256: {actualDigest}";
+                                    }
+                                    catch (Exception ex) { status.Text = "Не удалось скачать вложение: " + Explain(ex); }
+                                }));
+                            }
+                            else
+                            {
+                                materialRows.Children.Add(Button("Прикрепить файл (до 1,5 МиБ)", async () =>
+                                {
+                                    try
+                                    {
+                                        var picker = new FileOpenPicker(); picker.FileTypeFilter.Add("*"); InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                                        var selected = await picker.PickSingleFileAsync(); if (selected is null) return;
+                                        var info = new FileInfo(selected.Path); if (info.Length is < 1 or > 1_572_864) { status.Text = "Файл должен быть от 1 байта до 1,5 МиБ."; return; }
+                                        var bytes = await File.ReadAllBytesAsync(selected.Path);
+                                        var digest = Convert.ToHexString(SHA256.HashData(bytes));
+                                        try { await account.UploadBlackOperationsMaterialFileAsync(operation.Id, materialId, Path.GetFileName(selected.Name), Convert.ToBase64String(bytes), digest); }
+                                        finally { CryptographicOperations.ZeroMemory(bytes); }
+                                        status.Text = $"Вложение зашифровано и сохранено сервером. SHA-256: {digest}";
+                                        await LoadOperations();
+                                    }
+                                    catch (Exception ex) { status.Text = "Не удалось прикрепить файл: " + Explain(ex); }
+                                }));
+                            }
                             materialRows.Children.Add(Button("Проверить цепочку хранения", async () =>
                             {
                                 try
@@ -4682,7 +4730,7 @@ try {
                     materialClassInput.SelectedIndex = 0;
                     var materialHashInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "SHA-256 (если применимо)", MaxLength = 64 };
                     foreach (var field in new Control[] { materialTitleInput, materialSourceInput, materialReferenceInput, materialSummaryInput, materialConfidenceInput, materialClassInput, materialHashInput }) row.Children.Add(field);
-                    row.Children.Add(new TextBlock { Text = "Файлы не загружаются; ссылка не извлекается автоматически. Не добавляйте секреты или персональные данные.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                    row.Children.Add(new TextBlock { Text = "К добавленной записи можно приложить один файл до 1,5 МиБ; сервер зашифрует содержимое и имя. Ссылки не извлекаются автоматически. Не загружайте пароли или неразрешённые личные данные.", Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
                     row.Children.Add(Button("Добавить запись материала", async () =>
                     {
                         if (materialTitleInput.Text.Trim().Length < 3 || materialSourceInput.Text.Trim().Length < 3 || materialSummaryInput.Text.Trim().Length < 10 || materialConfidenceInput.SelectedItem is not ComboBoxItem confidenceItem || confidenceItem.Tag is not int score || materialClassInput.SelectedItem is not ComboBoxItem classItem || classItem.Tag is not string classKey)
