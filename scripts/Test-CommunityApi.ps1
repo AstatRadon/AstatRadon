@@ -502,6 +502,16 @@ $probe$;
     $taskId=([string]($taskCreated.Content|ConvertFrom-Json).id)
     $memberTasks=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/tasks") -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($memberTasks|Where-Object{$_.id -eq $taskId -and $_.assignedTo -eq $outsiderFixtureId -and $_.status -eq 'open'}).Count -ne 1){throw 'Assigned operation member could not read the task or task assignment.'}
+    $nonLeadReassignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{assignedTo=$fixtureId;reason='Nonlead reassignment denial probe'}|ConvertTo-Json -Compress)
+    Assert-Status $nonLeadReassignment 403 'Assigned analyst cannot reassign an operation task'
+    $nonmemberReassignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$fixtureId;reason='Reject nonmember task assignee'}|ConvertTo-Json -Compress)
+    Assert-Status $nonmemberReassignment 400 'BLACK OPS lead cannot assign a task to a nonmember'
+    $taskUnassigned=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;reason='Temporarily return task to queue'}|ConvertTo-Json -Compress)
+    Assert-Status $taskUnassigned 200 'BLACK OPS lead can return a task to the unassigned queue'
+    $taskReassigned=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$outsiderFixtureId;reason='Assign task back to operation analyst'}|ConvertTo-Json -Compress)
+    Assert-Status $taskReassigned 200 'BLACK OPS lead can reassign a task to an operation member'
+    $reassignmentAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_assigned' AND detail LIKE 'Task ${taskId}:%'")
+    if($reassignmentAuditCount -ne 2){throw "Unassign and reassign changes should each be audited; found $reassignmentAuditCount."}
     $nonmemberTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body (@{status='in_progress';reason='Nonmember status probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonmemberTaskStatus 403 'A nonmember cannot change operation task status'
     $assigneeTaskStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/status") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Begin the assigned verification'}|ConvertTo-Json -Compress)
@@ -520,6 +530,8 @@ $probe$;
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $closedStatusBody
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
+    $closedTaskReassignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$taskId/assignee") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assignedTo=$null;reason='Closed operation reassignment denial'}|ConvertTo-Json -Compress)
+    Assert-Status $closedTaskReassignment 409 'Closed operation rejects task reassignment'
     $closedSurfaceWrite=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{assetType='service';identifier='closed.example:443';details='This write must be rejected after operation closure.';scopeReference='Loopback test container only';classification='fact';confidence=1;sourceReference='fixture:closed'}|ConvertTo-Json -Compress)
     Assert-Status $closedSurfaceWrite 403 'Closed operation rejects Attack Surface inventory writes'
     $invalidStatusBody=@{status='active';reason='Invalid transition from closed'}|ConvertTo-Json -Compress

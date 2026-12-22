@@ -1828,4 +1828,5 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Push report team roster and bilingual descriptions (`eafbe53`); GitHub Quality #1257 passed Windows and PostgreSQL jobs.
 - [x] Add server-enforced task reassignment limited to the lead and current operation members; audit reason and old/new assignee; expose the control in Desktop.
 - [x] Verify Release, ServerChecks, Desktop Smoke, all 77 Website/Control Center regressions, and inspect portable x64 archive.
+- [x] Add PostgreSQL integration probes for lead-only reassignment, operation-member validation, audited unassign/reassign, and closed-operation denial; script parses.
 - [ ] Push task reassignment and verify GitHub Quality CI.
