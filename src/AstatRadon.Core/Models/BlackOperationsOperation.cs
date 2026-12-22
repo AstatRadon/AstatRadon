@@ -20,3 +20,5 @@ public sealed record BlackOperationsCreateRequest(
     string AuthorizedScope,
     string AuthorizationBasis,
     int Priority);
+
+public sealed record BlackOperationsTaskCreateRequest(string Title, string Description, int Priority, Guid? AssignedTo = null);

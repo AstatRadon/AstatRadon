@@ -4304,6 +4304,42 @@ try {
                     memberRows.Children.Add(new TextBlock { Text = $"Команда: {memberName}{memberPublicId} · {memberRole}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
                 }
                 row.Children.Add(memberRows);
+                var taskRows = new StackPanel { Spacing = 4 };
+                try
+                {
+                    var tasks = await account.GetBlackOperationsTasksAsync(operation.Id);
+                    if (tasks.Count == 0) taskRows.Children.Add(new TextBlock { Text = "Задач пока нет.", Foreground = Brush(UiTokens.MutedText) });
+                    foreach (var task in tasks)
+                    {
+                        var taskTitle = task.TryGetProperty("title", out var taskTitleValue) ? taskTitleValue.GetString() ?? "Задача" : "Задача";
+                        var taskDescription = task.TryGetProperty("description", out var taskDescriptionValue) ? taskDescriptionValue.GetString() ?? "" : "";
+                        var taskState = task.TryGetProperty("status", out var taskStateValue) ? taskStateValue.GetString() ?? "open" : "open";
+                        var taskPriority = task.TryGetProperty("priority", out var taskPriorityValue) && taskPriorityValue.TryGetInt32(out var taskPriorityNumber) ? taskPriorityNumber : 2;
+                        var assignee = task.TryGetProperty("assignee", out var assigneeValue) ? assigneeValue.GetString() ?? "" : "";
+                        taskRows.Children.Add(new TextBlock { Text = $"{taskTitle} · {taskState} · приоритет {taskPriority}{(string.IsNullOrWhiteSpace(assignee) ? "" : " · " + assignee)}\n{taskDescription}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                    }
+                }
+                catch (Exception ex) { taskRows.Children.Add(new TextBlock { Text = "Задачи недоступны: " + Explain(ex), Foreground = Brush(UiTokens.Warning), TextWrapping = TextWrapping.Wrap }); }
+                row.Children.Add(new TextBlock { Text = "Задачи операции", Foreground = Brush(UiTokens.Accent), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                row.Children.Add(taskRows);
+                if (operation.MemberRole == "lead" && operation.Status != "closed")
+                {
+                    var taskTitle = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Новая задача", PlaceholderText = "Например: проверить артефакт", MaxLength = 160 };
+                    var taskDescription = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Описание и ожидаемый результат", MaxLength = 2000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55 };
+                    row.Children.Add(taskTitle);
+                    row.Children.Add(taskDescription);
+                    row.Children.Add(Button("Создать задачу", async () =>
+                    {
+                        if (taskTitle.Text.Trim().Length < 3 || taskDescription.Text.Trim().Length < 8) { status.Text = "Укажите название и описание задачи."; return; }
+                        try
+                        {
+                            await account.CreateBlackOperationsTaskAsync(operation.Id, new BlackOperationsTaskCreateRequest(taskTitle.Text.Trim(), taskDescription.Text.Trim(), 2));
+                            status.Text = "Задача создана и записана в историю операции.";
+                            await LoadOperations();
+                        }
+                        catch (Exception ex) { status.Text = "Не удалось создать задачу: " + Explain(ex); }
+                    }));
+                }
                 if (operation.MemberRole == "lead" && operation.Status != "closed")
                 {
                     var memberId = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "ASTAT ID или UUID участника BLACK OPS", PlaceholderText = "Например: #000000000000123", MaxLength = 80 };

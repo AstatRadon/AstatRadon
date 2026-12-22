@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Operation Center tasks · 2026-12-22
+
+Added protected, operation-scoped task listing and lead-only task creation. A lead may assign a task only to an existing operation member; members see tasks only within operations they belong to. Creation is recorded in operation audit history. Desktop shows task lists and provides lead task creation. Task status changes and approvals remain planned. The Russian and English module catalogues and root README now reflect this partial status. The new PostgreSQL integration scenarios are queued for CI; no production deployment occurred.
+
 ## ASTAT BLACK OPS — Owner access management in Desktop · 2026-12-22
 
 Added the Owner-only native Desktop view for BLACK OPS membership. Owners can search accounts, review current grant state and MFA status, provide a recorded reason, complete password and MFA step-up, and inspect grant/revoke history. The server remains authoritative, account administration role stays separate, and the server revokes target sessions after a membership change.

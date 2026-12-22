@@ -2,13 +2,13 @@
 
 Updated: 2026-12-22
 
-## Current development checkpoint · Operation Center team assignment
+## Current development checkpoint · Operation Center tasks
 
-Operation leads can now assign an already-active BLACK OPS specialist with MFA to an open operation by ASTAT ID or UUID. The server validates current role, permission, MFA and account state under a locked transaction, rejects non-lead assignments, exposes rosters only to assigned operation members, and records the assignment reason in operation history. Release build, ServerChecks, Desktop Smoke, all 75 Website checks, PowerShell syntax, and the 86 Community/89 Program route inventory pass locally. The PostgreSQL integration job must confirm assignment and IDOR boundaries before this increment is accepted. Tasks, approvals and the other 24 modules remain active scope. Production remains untouched.
+Operation leads can assign an already-active BLACK OPS specialist with MFA to an open operation by ASTAT ID or UUID. Leads can now create operation tasks, optionally assign each only to a member of that operation, and record task creation in the same transactional operation history. Members see tasks only inside operations where they are assigned. The task status workflow and approvals remain open. Local Release build passes with zero warnings/errors; PowerShell syntax and route inventory (86 Community/91 Program) pass. PostgreSQL integration is configured in CI; this checkout lacks its isolated PostgreSQL fixture (`.tools/services/local-pg.xml`), so the new end-to-end task scenario is awaiting CI. Production remains untouched.
 
 ## Current development checkpoint · 2026-12-22
 
-Operation Center supports member-scoped drafts/listing, lead-only validated lifecycle transitions, reasoned audit entries, member-visible history, and lead-controlled assignment of eligible BLACK OPS specialists with MFA to open operations. Assigned team rosters are visible only to operation members. The protected functional role `BlackOperationsSpecialist` is separately cataloged with only `AccessBlackOperations`; access also requires MFA and an eligible account state. It is not an administrative role. Scope and authorization basis remain user-entered claims and do not authorize actions or run checks. Tasks, approvals, tool/material permissions, rooms, and the remaining modules are open. RU/EN public descriptions state this partial status. Do not deploy production without the release approval described below.
+Operation Center supports member-scoped drafts/listing, lead-only validated lifecycle transitions, reasoned audit entries, member-visible history, lead-controlled assignment of eligible BLACK OPS specialists with MFA, and lead-created tasks assigned only to members. Members see tasks only inside their operation. Task status transitions and approvals remain open. The protected functional role `BlackOperationsSpecialist` is separately cataloged with only `AccessBlackOperations`; access also requires MFA and an eligible account state. It is not an administrative role. Scope and authorization basis remain user-entered claims and do not authorize actions or run checks. Tool/material permissions, rooms, and the remaining modules are open. RU/EN public descriptions state this partial status. Do not deploy production without the release approval described below.
 
 ## Active objective
 
@@ -20,7 +20,7 @@ The user has also supplied the separate “ASTATRADON — BLACK OPS EXPERIMENT�
 
 ## Current verified state
 
-- 2026-12-22 BLACK OPS Operation Center: lead-only lifecycle transitions, reasoned transactional audit records, member-scoped history, desktop controls, and RU/EN public disclosure are implemented. GitHub Quality run #1196 passed PostgreSQL integration and Windows release/security/Smoke/Website checks. Package metadata is recorded in IMPLEMENTATION_STATUS.md. Assignment beyond the creator, task and approval workflows, and dedicated specialist-role integration remain open. No production deployment.
+- 2026-12-22 BLACK OPS Operation Center: lead-only lifecycle transitions, reasoned transactional audit records, member-scoped history/rosters/tasks, MFA-validated member assignment, lead-created tasks assigned only to team members, Desktop controls, and RU/EN public disclosure are implemented. Existing GitHub Quality run #1199 passed role/access integration; run #1202 passed PostgreSQL integration including scoped member assignment but its Windows job failed in an unrelated degraded-login test after the shared rate limit returned 429 instead of 503. The test now accepts either fail-closed response and passed locally; run #1203 is awaiting CI. Current task changes add integration checks, with CI still pending. Package metadata is recorded in IMPLEMENTATION_STATUS.md. Task status changes, approvals, and the remaining modules are open. No production deployment.
 
 - 2026-12-15 achievement icon rendering: commit `f3848144f5575ac8b83d801ece923fe4c0403e2f` pushes the server catalog's icon to Desktop progress and both Web profile sources. ServerChecks verifies all 64 catalog icons are mapped/rendered; Desktop Release build and Smoke, the focused Website achievement test, full ServerChecks, and GitHub Quality run #1015 passed. A fresh Desktop package `artifacts/AstatRadon-0.5.0-achievement-icons-20261215-win-x64.zip` (149,601,501 bytes; SHA-256 `88F160F2FFC00CCFC97CE00DCBDBC38368179853B04E08EFE4CF6F2996AFA070`) has 543/543 manifest hashes, no PDB symbols, and packaged Startup `--inspect` exits 0. Production website and paired release remain gated; no production state changed.
 - 2026-12-15 Guest Dispatch update: commit `9de01374e35529f338126fc96c292572be7fa81a` is pushed to the working branch. Guests can see bounded public announcement summaries in Desktop; full bodies, read receipts, and archive still require authentication. The fresh portable package is `artifacts/AstatRadon-0.5.0-dispatch-public-qa3-20261215-win-x64.zip` (149,600,663 bytes; SHA-256 `4399ACA82D59FF0A838351129F37A482B800C5076CE5378C74F285E897DB3E3A`), with 543/543 manifest hashes verified. GitHub Quality run #940 (`49529908424`) passed both Windows release/security/Smoke/Website/legal-gate and PostgreSQL community integration jobs.
@@ -1656,7 +1656,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 
 ## Этап 3 — 25 модулей
 
-- [ ] 01 Operation Center — черновики, приоритеты, статусы и история; назначение/состав команды реализованы частично, задачи и согласования остаются открытыми.
+- [ ] 01 Operation Center — черновики, приоритеты, статусы, история и задачи реализованы частично; задачи создаёт ответственный и назначает только членам операции, переходы статусов задач и согласования остаются открытыми.
 - [ ] 02 Intelligence Transfer
 - [ ] 03 Target Matrix
 - [ ] 04 Attack Surface Analyzer (только owned/authorized scope)
