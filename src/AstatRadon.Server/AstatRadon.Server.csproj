@@ -9,25 +9,38 @@
     <ProjectReference Include="../AstatRadon.Core/AstatRadon.Core.csproj" />
     <PackageReference Include="Npgsql" Version="10.0.0" />
     <PackageReference Include="MailKit" Version="4.18.2" />
-    <Content Include="../../website/academy/courses.json" Link="Academy/courses.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="SkiaSharp" Version="4.158.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.158.0" Condition="'$(RuntimeIdentifier)' == '' or '$(RuntimeIdentifier)' == 'win-x64'" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.158.0" Condition="'$(RuntimeIdentifier)' == 'linux-x64' or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Linux')))" />
+    <Content Update="wwwroot/confirm.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../sites/astatradon/src/academy/courses.json" Link="Academy/courses.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-  <Target Name="SyncWorkspaceWebAssets" BeforeTargets="PrepareForBuild">
+  <Target Name="SyncCommunityWorkspaceAssets" BeforeTargets="PrepareForBuild">
     <ItemGroup>
-      <WorkspaceWebAsset Include="../../website/workspace/**/*" />
-      <WorkspaceLocalizationAsset Include="../../website/localization/ru-RU.js" />
-      <EmailConfirmationAsset Include="../../website/confirm.js" />
+      <CommunityWorkspaceAsset Include="../../sites/astatradon/src/workspace/**/*" />
+      <CommunityLocalizationAsset Include="../../sites/astatradon/src/localization/ru-RU.js" />
+      <CommunityControlStyles Include="../../sites/astatradon/src/control/control.css" />
+      <CommunityControlScript Include="../../sites/astatradon/src/control/control.js" />
+      <CommunityControlDialogs Include="../../sites/astatradon/src/control/action-dialogs.js" />
+      <CommunityControlPage Include="../../sites/astatradon/src/control/index.html" />
     </ItemGroup>
-    <Copy SourceFiles="@(WorkspaceWebAsset)"
-          DestinationFiles="@(WorkspaceWebAsset->'$(MSBuildProjectDirectory)/wwwroot/workspace/%(RecursiveDir)%(Filename)%(Extension)')"
+    <Copy SourceFiles="@(CommunityWorkspaceAsset)"
+          DestinationFiles="@(CommunityWorkspaceAsset->'$(MSBuildProjectDirectory)/wwwroot/workspace/%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(WorkspaceLocalizationAsset)"
-          DestinationFiles="@(WorkspaceLocalizationAsset->'$(MSBuildProjectDirectory)/wwwroot/localization/ru-RU.js')"
+    <Copy SourceFiles="@(CommunityLocalizationAsset)"
+          DestinationFiles="@(CommunityLocalizationAsset->'$(MSBuildProjectDirectory)/wwwroot/localization/ru-RU.js')"
           SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(EmailConfirmationAsset)"
-          DestinationFiles="@(EmailConfirmationAsset->'$(MSBuildProjectDirectory)/wwwroot/confirm.js')"
+    <Copy SourceFiles="@(CommunityControlStyles)"
+          DestinationFiles="@(CommunityControlStyles->'$(MSBuildProjectDirectory)/wwwroot/control/control.css')"
           SkipUnchangedFiles="true" />
-    <ItemGroup>
-      <Content Update="wwwroot/confirm.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    </ItemGroup>
+    <Copy SourceFiles="@(CommunityControlScript)"
+          DestinationFiles="@(CommunityControlScript->'$(MSBuildProjectDirectory)/wwwroot/control/control.js')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(CommunityControlDialogs)"
+          DestinationFiles="@(CommunityControlDialogs->'$(MSBuildProjectDirectory)/wwwroot/control/action-dialogs.js')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(CommunityControlPage)"
+          DestinationFiles="@(CommunityControlPage->'$(MSBuildProjectDirectory)/wwwroot/control/index.html')"
+          SkipUnchangedFiles="true" />
   </Target>
 </Project>

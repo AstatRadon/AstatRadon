@@ -4,6 +4,7 @@
 /recovery/embedded/
 /recovery/extracted-resources/
 /artifacts/
+/sites/astatradon/dist/
 /.vs/
 **/bin/
 **/obj/

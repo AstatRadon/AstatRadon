@@ -3,6 +3,47 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Application.Resources>
-    <ResourceDictionary />
+    <ResourceDictionary>
+      <!-- ContentDialog creates controls in a popup tree outside the window's
+           local resources. Keep input states dark in that tree as well. -->
+      <SolidColorBrush x:Key="TextControlBackground" Color="#111218" />
+      <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#1A1B22" />
+      <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#111218" />
+      <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#151922" />
+      <SolidColorBrush x:Key="TextControlForeground" Color="#F1F3F5" />
+      <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F1F3F5" />
+      <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F1F3F5" />
+      <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#929BAD" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#929BAD" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#929BAD" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#929BAD" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundDisabled" Color="#737B8F" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="#292F3A" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#3A414D" />
+      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF7849" />
+      <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#292F3A" />
+
+      <SolidColorBrush x:Key="ComboBoxBackground" Color="#111218" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#1A1B22" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#1A1B22" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#151922" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#111218" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#111218" />
+      <SolidColorBrush x:Key="ComboBoxForeground" Color="#F1F3F5" />
+      <SolidColorBrush x:Key="ComboBoxForegroundPointerOver" Color="#F1F3F5" />
+      <SolidColorBrush x:Key="ComboBoxForegroundPressed" Color="#F1F3F5" />
+      <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#929BAD" />
+      <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#F1F3F5" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#292F3A" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#3A414D" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#3A414D" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="#292F3A" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushFocused" Color="#FF7849" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundBorderBrushUnfocused" Color="#292F3A" />
+      <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocused" Color="#929BAD" />
+      <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundPointerOver" Color="#929BAD" />
+      <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundPressed" Color="#929BAD" />
+      <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundDisabled" Color="#737B8F" />
+    </ResourceDictionary>
   </Application.Resources>
 </Application>

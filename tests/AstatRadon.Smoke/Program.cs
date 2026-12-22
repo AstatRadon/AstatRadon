@@ -1,8 +1,22 @@
-using AstatRadon.Application.Authentication;
 using AstatRadon.Application.Tools;
+using AstatRadon.Core.Diagnostics;
+using AstatRadon.Application.Authentication;
 using AstatRadon.Core.Models;
 using AstatRadon.Core.Tools;
+using AstatRadon.Infrastructure.Networking;
 using AstatRadon.Infrastructure.Persistence;
+using AstatRadon.Server;
+using AstatRadon.Desktop.Services;
+using AstatRadon.Desktop;
+using Microsoft.Extensions.Logging;
+using System.Security.Cryptography;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using System.IO.Compression;
+using System.Xml.Linq;
 
 static void Check(bool passed, string test)
 {
@@ -11,112 +25,767 @@ static void Check(bool passed, string test)
     Console.WriteLine($"PASS {test}");
 }
 
-var desktopSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
-Check(desktopSource.Contains("PlaceholderText = \"Электронная почта\"", StringComparison.Ordinal) &&
-      !desktopSource.Contains("PlaceholderText = \"Email\"", StringComparison.Ordinal),
-    "Native Desktop sign-in, registration, and recovery email field is Russian");
-Check(desktopSource.Contains("Prompt(\"Официальный email поддержки\"", StringComparison.Ordinal) &&
-      desktopSource.Contains("Prompt(\"Официальный URL GitHub\"", StringComparison.Ordinal) &&
-      desktopSource.Contains("Prompt(\"URL официального сайта\"", StringComparison.Ordinal) &&
-      desktopSource.Contains("Prompt(\"Название платформы\"", StringComparison.Ordinal) &&
-      !desktopSource.Contains("Prompt(\"Support email\"", StringComparison.Ordinal),
-    "Owner platform-contact prompts are Russian");
+Check(TlsCertificatePolicy.IsTrusted(SslPolicyErrors.None) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNameMismatch) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateChainErrors) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNotAvailable) &&
+      !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNameMismatch | SslPolicyErrors.RemoteCertificateChainErrors),
+    "TLS certificate policy trusts only certificates with no platform validation errors");
 
-Check(desktopSource.Contains("CornerRadius = new CornerRadius(8)", StringComparison.Ordinal) &&
-      desktopSource.Contains("MinHeight = 36", StringComparison.Ordinal) &&
-      desktopSource.Contains("button.PointerEntered", StringComparison.Ordinal) &&
-      desktopSource.Contains("button.PointerExited", StringComparison.Ordinal),
-    "Shared Desktop cards and buttons use rounded surfaces, accessible hit height, and hover feedback");
+static async Task<bool> VerifyPinnedHostConnectionAsync()
+{
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+    var resolutionCount = 0;
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    var acceptedTask = listener.AcceptTcpClientAsync(timeout.Token);
+    using var connected = await PinnedHostConnection.ConnectAsync(
+        "scope.example.test",
+        port,
+        (host, _) =>
+        {
+            resolutionCount++;
+            return Task.FromResult(host == "scope.example.test" ? new[] { IPAddress.Loopback } : Array.Empty<IPAddress>());
+        },
+        timeout.Token);
+    using var accepted = await acceptedTask;
+    return resolutionCount == 1 &&
+           ((IPEndPoint)accepted.Client.RemoteEndPoint!).Address.Equals(IPAddress.Loopback) &&
+           ((IPEndPoint)connected.Client.RemoteEndPoint!).Address.Equals(IPAddress.Loopback);
+}
 
-Check(desktopSource.Contains("РАБОЧАЯ СРЕДА", StringComparison.Ordinal) &&
-      desktopSource.Contains("СООБЩЕСТВО", StringComparison.Ordinal) &&
-      desktopSource.Contains("РАЗВИТИЕ", StringComparison.Ordinal) &&
-      desktopSource.Contains("АДМИНИСТРИРОВАНИЕ", StringComparison.Ordinal) &&
-      desktopSource.Contains("Поиск по разделам", StringComparison.Ordinal) &&
-      desktopSource.Contains("ui:navigation-collapsed", StringComparison.Ordinal) &&
-      desktopSource.Contains("SetNavigationCollapsed", StringComparison.Ordinal) &&
-      desktopSource.Contains("AutomationProperties.SetName(button, NavigationLabel(item))", StringComparison.Ordinal),
-    "Desktop navigation is grouped, searchable, keyboard-accessible, and remembers collapsed state");
+Check(await VerifyPinnedHostConnectionAsync(),
+    "Authorized TLS probes connect to an address from the single validated DNS resolution");
 
-Check(desktopSource.Contains("private async Task OpenGlobalSearchAsync()", StringComparison.Ordinal) &&
-      desktopSource.Contains("private async Task<(List<GlobalSearchHit> Hits, List<string> Failures)> SearchGlobalSourcesAsync", StringComparison.Ordinal) &&
-      desktopSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&
-      desktopSource.Contains("api.SearchMessagesAsync(term, channelInfo.Slug, \"all\")", StringComparison.Ordinal) &&
-      desktopSource.Contains("api.GetNewsAsync()", StringComparison.Ordinal) &&
-      desktopSource.Contains("store.SearchNotesAsync(term)", StringComparison.Ordinal) &&
-      desktopSource.Contains("pendingNexusSearch = term", StringComparison.Ordinal) &&
-      desktopSource.Contains("pendingForumSearch = term", StringComparison.Ordinal),
-    "Desktop common search queries authorized server modules and local data, then opens the matching channel or section");
+static string FindRepositoryRoot()
+{
+    var configuredRoot = Environment.GetEnvironmentVariable("ASTATRADON_REPO_ROOT");
+    if (!string.IsNullOrWhiteSpace(configuredRoot) &&
+        Directory.Exists(Path.Combine(configuredRoot, "src", "AstatRadon.Desktop")))
+        return Path.GetFullPath(configuredRoot);
+
+    for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+    {
+        if (Directory.Exists(Path.Combine(directory.FullName, "src", "AstatRadon.Desktop")) &&
+            Directory.Exists(Path.Combine(directory.FullName, "tests", "AstatRadon.Smoke")))
+            return directory.FullName;
+    }
+
+    throw new DirectoryNotFoundException("Set ASTATRADON_REPO_ROOT to the checked-out AstatRadon source directory.");
+}
+
+var repositoryRoot = FindRepositoryRoot();
+var defaultAppDataDirectory = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstatRadon");
+var qaProfileName = "smoke-profile-" + Guid.NewGuid().ToString("N");
+Check(AppDataDirectory.Resolve(Array.Empty<string>()) == defaultAppDataDirectory,
+    "Default app data directory remains unchanged without a QA profile");
+Check(AppDataDirectory.Resolve(new[] { "--qa-profile", qaProfileName }) ==
+      Path.Combine(defaultAppDataDirectory, "QAProfiles", qaProfileName) &&
+      AppDataDirectory.Resolve(new[] { "--qa-profile=" + qaProfileName }) ==
+      Path.Combine(defaultAppDataDirectory, "QAProfiles", qaProfileName),
+    "Both QA profile argument forms resolve beneath the dedicated profile directory");
+foreach (var invalidProfileArguments in new[]
+         {
+             new[] { "--qa-profile" },
+             new[] { "--qa-profile", "../outside" },
+             new[] { "--qa-profile", "a/b" },
+             new[] { "--qa-profile", "one", "--qa-profile", "two" }
+         })
+{
+    var rejected = false;
+    try { _ = AppDataDirectory.Resolve(invalidProfileArguments); }
+    catch (ArgumentException) { rejected = true; }
+    if (!rejected) throw new InvalidOperationException("Unsafe QA profile arguments must be rejected.");
+}
+Check(!Directory.Exists(Path.Combine(defaultAppDataDirectory, "QAProfiles", qaProfileName)),
+    "Resolving a QA profile does not create or alter user data");
+var profileResolverSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Infrastructure", "Persistence", "AppDataDirectory.cs"));
+var qaDesktopAppSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Desktop", "App.xaml.cs"));
+var qaLauncherSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
+Check(profileResolverSource.Contains("QAProfiles", StringComparison.Ordinal) &&
+      qaDesktopAppSource.Contains("AppDataDirectory.Resolve()", StringComparison.Ordinal) &&
+      qaLauncherSource.Contains("startInfo.ArgumentList.Add(\"--qa-profile\")", StringComparison.Ordinal),
+    "Desktop data stores use the shared QA profile and the launcher forwards it");
+var startupWindowSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var workspaceInitializationSource = startupWindowSource.Substring(
+    startupWindowSource.IndexOf("public async Task InitializeWorkspaceAsync()", StringComparison.Ordinal));
+Check(workspaceInitializationSource.IndexOf("await localStore.InitializeAsync()", StringComparison.Ordinal) >= 0 &&
+      workspaceInitializationSource.IndexOf("await localStore.InitializeAsync()", StringComparison.Ordinal) <
+      workspaceInitializationSource.IndexOf("localStore.GetSettingAsync", StringComparison.Ordinal),
+    "A fresh Desktop profile initializes its local SQLite schema before the first settings read");
+var startupLauncherSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
+
+var localFileHashPosition = startupWindowSource.IndexOf("HashLocalFileBoundedAsync(file.Path, maxAnalysisBytes, runToken)", StringComparison.Ordinal);
+var localFileExifLimitPosition = startupWindowSource.IndexOf("entry.Item2 == \"file.exif\" && fileInfo.Length > 20L * 1024 * 1024", StringComparison.Ordinal);
+var localFileReadPosition = startupWindowSource.IndexOf("ReadLocalFileBoundedAsync(file.Path,", StringComparison.Ordinal);
+Check(localFileHashPosition >= 0 && localFileExifLimitPosition >= 0 && localFileReadPosition > localFileExifLimitPosition &&
+      startupWindowSource.Contains("IncrementalHash.CreateHash(HashAlgorithmName.SHA256)", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("maximumBytes + 1 - total", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("ReadLocalFileBoundedAsync(file.Path, 5L * 1024 * 1024, runToken)", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("InspectLocalFileSignatureAsync(file.Name, file.Path", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("CountLogLines(text)", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("match = match.NextMatch()", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("Regex.Matches(source, pattern", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("text.Split('\\n')", StringComparison.Ordinal),
+    "Desktop local file hashing, signature, EXIF, and log analysis enforce streaming size bounds");
+Check(startupWindowSource.Contains("=> \"изображение PNG\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"изображение JPEG\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"изображение GIF\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"документ PDF\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"ZIP-архив (включая форматы на его основе)\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"исполняемый файл Windows (PE)\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"исполняемый файл Linux/Unix (ELF)\"", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("=> \"RAR-архив\"", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("PNG image", StringComparison.Ordinal) &&
+      !startupWindowSource.Contains("Windows PE executable", StringComparison.Ordinal),
+    "Desktop file signature inspection presents supported format names in Russian");
+
+Check(WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1920, 1040) == (1440, 920) &&
+      WindowSizePolicy.ResolvePixelSize(1440, 920, 1.5, 1920, 1040) == (1920, 1040) &&
+      WindowSizePolicy.ResolvePixelSize(1440, 920, 1, 1366, 728) == (1366, 728) &&
+      WindowSizePolicy.ResolvePixelSize(900, 600, 1.5, 1920, 1040) == (1350, 900) &&
+      WindowSizePolicy.ResolvePixelSize(1440, 920, double.NaN, 0, 0) == (1440, 920),
+    "Desktop startup window size respects logical DPI dimensions and active display work-area bounds");
+
+var displayConfigurations = new (int WorkWidth, int WorkHeight, double Scale)[]
+{
+    (800, 600, 1), (1366, 728, 1), (1920, 1040, 1),
+    (2560, 1400, 1.25), (1920, 1040, 1.5), (3840, 2100, 2)
+};
+Check(displayConfigurations.All(display =>
+    {
+        var size = WindowSizePolicy.ResolvePixelSize(1920, 1200, display.Scale, display.WorkWidth, display.WorkHeight);
+        return size.Width > 0 && size.Height > 0 &&
+               size.Width <= display.WorkWidth && size.Height <= display.WorkHeight;
+    }),
+    "Desktop startup window remains within small, standard, ultrawide/high-DPI display work areas");
+Check(WindowSizePolicy.ResolvePixelPosition(2076, 156, 1920, 1040, 1920, 0, 1920, 1040) == (1920, 0) &&
+      WindowSizePolicy.ResolvePixelPosition(-400, -120, 1440, 900, 0, 0, 1920, 1040) == (0, 0) &&
+      WindowSizePolicy.ResolvePixelPosition(3000, 100, 1400, 900, 1920, 0, 1920, 1040) == (2440, 100) &&
+      WindowSizePolicy.ResolvePixelPosition(120, 80, 900, 700, 0, 0, 0, 0) == (120, 80),
+    "Desktop startup repositions restored windows fully inside the nearest monitor work area");
+Check(startupWindowSource.Contains("WindowSizePolicy.ResolvePixelPosition", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("AppWindow.MoveAndResize", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("workArea.Value.X", StringComparison.Ordinal) &&
+      startupWindowSource.Contains("workArea.Value.Y", StringComparison.Ordinal),
+    "Desktop startup applies the clamped position and size when restoring the window");
+Check(startupLauncherSource.Contains("ShowWindow(hwnd,ShowWindowNormal)", StringComparison.Ordinal) &&
+      !startupLauncherSource.Contains("ShowWindow(hwnd,3)", StringComparison.Ordinal),
+    "Desktop launcher preserves the restored window size instead of forcing maximize");
+
+var noAdminCapabilities = new AccountCapabilities(false, false, false, false, false, false, false, false, false);
+var moderatorCapabilities = noAdminCapabilities with { CanModerateCommunity = true };
+var usersCapabilities = noAdminCapabilities with { CanManageUsers = true };
+var rolesCapabilities = noAdminCapabilities with { CanManageRoles = true };
+var auditCapabilities = noAdminCapabilities with { CanViewAuditLogs = true };
+var statusesCapabilities = noAdminCapabilities with { CanManageProfessionalStatuses = true };
+var communitySettingsCapabilities = noAdminCapabilities with { CanManageCommunitySettings = true };
+var securityPolicyCapabilities = noAdminCapabilities with { CanManageSecurity = true };
+var ownerCapabilities = noAdminCapabilities with { IsOwner = true };
+Check(AdminNavigationPolicy.CanAccess("Admin Overview", true, moderatorCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Moderation", true, moderatorCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Users", true, usersCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Roles & Permissions", true, rolesCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Professional Statuses", true, statusesCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Community Settings", true, communitySettingsCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Audit Logs", true, auditCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Platform Admin", true, ownerCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Official Contacts", true, ownerCapabilities) &&
+      AdminNavigationPolicy.CanAccess("Security Policies", true, securityPolicyCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Security Policies", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Official Contacts", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Users", false, usersCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Users", true, null) &&
+      !AdminNavigationPolicy.CanAccess("Users", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Community Settings", true, moderatorCapabilities) &&
+      !AdminNavigationPolicy.CanAccess("Unknown", true, ownerCapabilities) &&
+      AdminNavigationPolicy.IsAdministrativeItem("Audit Logs") &&
+      AdminNavigationPolicy.IsAdministrativeItem("Community Settings") &&
+      AdminNavigationPolicy.IsAdministrativeItem("Official Contacts") &&
+      AdminNavigationPolicy.IsAdministrativeItem("Security Policies") &&
+      !AdminNavigationPolicy.IsAdministrativeItem("Arsenal"),
+    "Desktop admin navigation maps each page to its exact server capability and fails closed for guests, missing grants, and unknown routes");
+
+Check(ToolPackageStore.IsPublicAddress(IPAddress.Parse("8.8.8.8")) &&
+      ToolPackageStore.IsPublicAddress(IPAddress.Parse("2606:4700:4700::1111")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Loopback) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("10.0.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("172.20.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("192.168.1.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("169.254.1.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("100.64.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("192.0.2.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("198.51.100.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("203.0.113.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("240.0.0.1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("fc00::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("fe80::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("2001:db8::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("2002:7f00:1::1")) &&
+      !ToolPackageStore.IsPublicAddress(IPAddress.Parse("3fff::1")),
+    "Imported tool URL host checks allow public IPv4/IPv6 and reject local, reserved, and documentation ranges");
+
+Check(ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://example.com/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("http://example.com/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://user:secret@example.com/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://example.com:8443/tools/archive.zip"), requireZipPath: true) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://example.com/tools/archive"), requireZipPath: true) &&
+      ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://assets.example.com/download?id=123"), requireZipPath: false) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://user:secret@assets.example.com/download"), requireZipPath: false) &&
+      !ToolPackageStore.IsSafeToolArchiveUri(new Uri("https://assets.example.com:9443/download"), requireZipPath: false),
+    "Imported tool downloads and redirects require HTTPS port 443 and reject embedded credentials");
+using (var publicFeedHandler = PublicFeedHttpHandler.CreateHandler())
+    Check(!publicFeedHandler.AllowAutoRedirect && !publicFeedHandler.UseCookies &&
+          startupWindowSource.Split("new HttpClient(PublicFeedHttpHandler.CreateHandler())", StringSplitOptions.None).Length - 1 == 3,
+        "Desktop public-feed HTTP handler blocks redirects and cookie persistence");
+
+var importedPackageFixture = Path.Combine(Path.GetTempPath(), $"AstatRadon-import-smoke-{Guid.NewGuid():N}");
+Directory.CreateDirectory(importedPackageFixture);
+try
+{
+    var packageArchivePath = Path.Combine(importedPackageFixture, "trusted-tool.zip");
+    using (var archive = ZipFile.Open(packageArchivePath, ZipArchiveMode.Create))
+    using (var writer = new StreamWriter(archive.CreateEntry("scripts/check.py").Open()))
+        writer.Write("print('safe fixture')");
+
+    var packageStore = new ToolPackageStore(Path.Combine(importedPackageFixture, "catalog"));
+    var package = await packageStore.ImportFileAsync(packageArchivePath);
+    var launchFiles = await packageStore.ListLinuxEntryFilesAsync(package);
+    var extraction = await packageStore.ExtractTemporaryAsync(package);
+    try
+    {
+        Check(launchFiles.SequenceEqual(["scripts/check.py"]) &&
+              File.ReadAllText(Path.Combine(extraction, "scripts", "check.py")) == "print('safe fixture')",
+            "Imported Linux ZIP lists and safely extracts only the selected .py/.sh entry paths");
+    }
+    finally { ToolPackageStore.TryDeleteDirectory(extraction); }
+
+    var traversalArchivePath = Path.Combine(importedPackageFixture, "traversal.zip");
+    using (var archive = ZipFile.Open(traversalArchivePath, ZipArchiveMode.Create))
+    using (var writer = new StreamWriter(archive.CreateEntry("../escape.py").Open()))
+        writer.Write("print('must not extract')");
+    var traversalRejected = false;
+    try { await packageStore.ImportFileAsync(traversalArchivePath); }
+    catch (InvalidDataException) { traversalRejected = true; }
+
+    var symlinkArchivePath = Path.Combine(importedPackageFixture, "symlink.zip");
+    using (var archive = ZipFile.Open(symlinkArchivePath, ZipArchiveMode.Create))
+    {
+        var symlink = archive.CreateEntry("scripts/linked.py");
+        symlink.ExternalAttributes = unchecked((int)(0xA000u << 16));
+        await using var writer = new StreamWriter(symlink.Open());
+        await writer.WriteAsync("print('must not follow a link')");
+    }
+    var symlinkRejected = false;
+    try { await packageStore.ImportFileAsync(symlinkArchivePath); }
+    catch (InvalidDataException) { symlinkRejected = true; }
+    var compressionArchivePath = Path.Combine(importedPackageFixture, "compression.zip");
+    using (var archive = ZipFile.Open(compressionArchivePath, ZipArchiveMode.Create))
+    using (var writer = new StreamWriter(archive.CreateEntry("scripts/large.txt").Open()))
+        writer.Write(new string('A', 1_000_001));
+    var compressionBombRejected = false;
+    try { await packageStore.ImportFileAsync(compressionArchivePath); }
+    catch (InvalidDataException) { compressionBombRejected = true; }
+    await packageStore.RemoveAsync(package);
+    Check(traversalRejected && symlinkRejected && compressionBombRejected && !(await packageStore.LoadAsync()).Any(),
+        "Imported Linux ZIP rejects traversal paths, symbolic links, and extreme compression ratios, and package removal clears only its local catalog entry");
+}
+finally
+{
+    if (Directory.Exists(importedPackageFixture)) Directory.Delete(importedPackageFixture, recursive: true);
+}
+
+var desktopShellSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "ViewModels", "ShellViewModel.cs"));
+var unauthorizedSessionHandlers = System.Text.RegularExpressions.Regex.Matches(desktopShellSource,
+    @"catch\s*\(AccountApiException ex2\)\s*when\s*\(ex2\.StatusCode\s*==\s*HttpStatusCode\.Unauthorized\)\s*\{\s*account\.Restore\(null\);\s*ClearAuthenticatedUiState\(");
+var clearAuthenticatedState = System.Text.RegularExpressions.Regex.Match(desktopShellSource,
+    @"private void ClearAuthenticatedUiState\(string profileMessage\)\s*\{(?<body>[\s\S]*?)\n\s*\}\s*private Task GenerateAsync");
+var clearStateBody = clearAuthenticatedState.Success ? clearAuthenticatedState.Groups["body"].Value : "";
+Check(unauthorizedSessionHandlers.Count >= 2 &&
+      clearStateBody.Contains("CanManageRoles = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("CanManageUsers = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("CanViewAuditLogs = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("IsOwner = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("HasProfileAccount = false", StringComparison.Ordinal) &&
+      clearStateBody.Contains("ProfileAccountId = null", StringComparison.Ordinal) &&
+      clearStateBody.Contains("AdminUsers.Clear()", StringComparison.Ordinal) &&
+      clearStateBody.Contains("ModerationWarnings.Clear()", StringComparison.Ordinal) &&
+      clearStateBody.Contains("Sessions.Clear()", StringComparison.Ordinal) &&
+      clearStateBody.Contains("ServerCapabilities = null", StringComparison.Ordinal),
+    "Expired or revoked Desktop sessions clear cached identity, permissions, and administrative data");
+
+var progressionMainWindowSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var diagnosticAppSource = File.ReadAllText(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Desktop", "App.xaml.cs"));
+Check(diagnosticAppSource.Contains("RecordDiagnosticStage(string stage)", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("stage.Length > 80", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("diagnostics.log", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("c is >= 'a' and <= 'z'", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("or ':' or '-' or '_'", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
+      diagnosticAppSource.Contains("crashes.log", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("page:render-start", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("page:content-built", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("auth:desktop-success", StringComparison.Ordinal),
+    "Desktop crash breadcrumbs use bounded, allow-listed markers without user data");
+var startupGatewaySource = await File.ReadAllTextAsync(Path.Combine(repositoryRoot, "src", "AstatRadon.Startup", "Gateway.cs"));
+Check(startupGatewaySource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
+      startupGatewaySource.Contains("maximumBytes: 128_000", StringComparison.Ordinal),
+    "Startup Gateway failure logging uses the shared bounded writer");
+var startupSource = await File.ReadAllTextAsync(Path.Combine(repositoryRoot, "src", "AstatRadon.Startup", "Startup.cs"));
+Check(startupSource.Contains("BoundedDiagnosticFile.Append", StringComparison.Ordinal) &&
+      !startupSource.Contains("AppendAllText", StringComparison.Ordinal),
+    "Startup inspection diagnostics use the shared bounded writer");
+Check(progressionMainWindowSource.Contains("private static string ProgressionSourceDisplayText", StringComparison.Ordinal) &&
+      progressionMainWindowSource.Contains("История временно недоступна. Проверьте соединение", StringComparison.Ordinal) &&
+      !progressionMainWindowSource.Contains("Эта функция появится после обновления серверного API", StringComparison.Ordinal),
+    "Desktop progression history uses user-facing event names and a truthful retry message");
+var emptyLinkGraphBranch = System.Text.RegularExpressions.Regex.Match(progressionMainWindowSource,
+    @"if\s*\(links\.Count\s*==\s*0\)\s*\{(?<body>[\s\S]*?)return;\s*\}");
+Check(emptyLinkGraphBranch.Success &&
+      emptyLinkGraphBranch.Groups["body"].Value.Contains("К кейсам и заметкам", StringComparison.Ordinal),
+    "The empty local link graph keeps a visible route back to investigations");
+
+var renderGeneration = new RenderGeneration();
+var firstRenderGeneration = renderGeneration.Begin();
+var secondRenderGeneration = renderGeneration.Begin();
+Check(!renderGeneration.IsCurrent(firstRenderGeneration) && renderGeneration.IsCurrent(secondRenderGeneration),
+    "A newer page render invalidates delayed updates from an older render");
+
+var diagnosticDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-safe-log-smoke-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(diagnosticDirectory);
+var diagnosticLog = Path.Combine(diagnosticDirectory, "events.log");
+try
+{
+    using var logProvider = new SafeLogProvider(diagnosticLog);
+    var logger = logProvider.CreateLogger("Smoke");
+    try { ThrowForDiagnosticLog(); }
+    catch (Exception exception)
+    {
+        logger.Log(LogLevel.Critical, new EventId(9), "formatted-secret-canary", exception,
+            static (state, _) => state);
+    }
+    var logged = await File.ReadAllTextAsync(diagnosticLog);
+    Check(logged.Contains(nameof(ThrowForDiagnosticLog), StringComparison.Ordinal) &&
+          !logged.Contains("exception-secret-canary", StringComparison.Ordinal) &&
+          !logged.Contains("formatted-secret-canary", StringComparison.Ordinal),
+        "Safe diagnostics record exception stack traces without exception messages or formatted user input");
+
+    var boundedLogger = logProvider.CreateLogger(new string('x', 1000));
+    for (var index = 0; index < 6000; index++)
+        boundedLogger.Log(LogLevel.Warning, new EventId(index), "ignored user-provided formatted state", null, static (state, _) => state);
+    var rotatedEventLog = await File.ReadAllTextAsync(diagnosticLog);
+    Check(new FileInfo(diagnosticLog).Length <= 1_000_000 &&
+          new FileInfo(diagnosticLog + ".1").Length <= 1_000_000 &&
+          rotatedEventLog.Contains(new string('x', 160), StringComparison.Ordinal) &&
+          !rotatedEventLog.Contains(new string('x', 161), StringComparison.Ordinal),
+        "Application event logs rotate within an exact byte limit and cap categories");
+
+    var crashLog = Path.Combine(diagnosticDirectory, "crashes.log");
+    var entryLength = BoundedDiagnosticFile.MaximumBytes * 3 / 5;
+    var firstEntry = new string('a', entryLength);
+    var secondEntry = new string('b', entryLength);
+    var thirdEntry = new string('c', entryLength);
+    BoundedDiagnosticFile.Append(crashLog, firstEntry);
+    BoundedDiagnosticFile.Append(crashLog, secondEntry);
+    BoundedDiagnosticFile.Append(crashLog, thirdEntry);
+    var currentCrashLog = await File.ReadAllTextAsync(crashLog);
+    var previousCrashLog = await File.ReadAllTextAsync(crashLog + ".1");
+    Check(new FileInfo(crashLog).Length <= BoundedDiagnosticFile.MaximumBytes &&
+          new FileInfo(crashLog + ".1").Length <= BoundedDiagnosticFile.MaximumBytes &&
+          currentCrashLog == thirdEntry && previousCrashLog == secondEntry,
+        "Crash diagnostics rotate at a fixed size and retain only the latest two bounded segments");
+}
+finally
+{
+    if (Directory.Exists(diagnosticDirectory)) Directory.Delete(diagnosticDirectory, recursive: true);
+}
+
+static void ThrowForDiagnosticLog() => throw new InvalidOperationException("exception-secret-canary");
 
 Check(ToolEngine.Execute("sha256", "abc").Contains(
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     StringComparison.OrdinalIgnoreCase), "SHA-256");
 
-var staleSession = new SessionResponse("old-access", "old-refresh", DateTimeOffset.UtcNow.AddDays(1));
-var sessionVault = new SmokeSessionVault { Stored = staleSession };
-var accountGateway = new SmokeAccountGateway();
-var gateway = new GatewayViewModel(accountGateway, sessionVault);
-await gateway.RequireInteractiveSignInAsync();
-Check(sessionVault.LoadCount == 0 && sessionVault.Stored is null && accountGateway.Session is null && !gateway.IsAuthenticated,
-    "Gateway discards saved sessions and requires interactive sign-in");
+var formattedJson = ToolEngine.Execute("json.pretty", "{\"ok\":true,\"items\":[1,2]}");
+using (var parsedJson = JsonDocument.Parse(formattedJson))
+{
+    Check(formattedJson.Contains('\n') && parsedJson.RootElement.GetProperty("items").GetArrayLength() == 2,
+        "JSON formatter validates input and emits readable formatted JSON");
+}
+var malformedJsonRejected = false;
+try { ToolEngine.Execute("json.pretty", "{\"ok\":"); }
+catch (System.Text.Json.JsonException) { malformedJsonRejected = true; }
+Check(malformedJsonRejected, "JSON formatter rejects incomplete JSON");
+var invalidJsonMessage = ToolExecutionErrorDisplayText.Describe(new System.Text.Json.JsonException("The input does not contain any JSON tokens. LineNumber: 0."));
+var invalidXmlMessage = ToolExecutionErrorDisplayText.Describe(new System.Xml.XmlException("Unexpected end of file at line 1, position 2."));
+var unexpectedToolErrorMessage = ToolExecutionErrorDisplayText.Describe(new InvalidOperationException("private implementation detail"));
+Check(invalidJsonMessage.Contains("Некорректный JSON", StringComparison.Ordinal) &&
+      invalidXmlMessage.Contains("Некорректный XML", StringComparison.Ordinal) &&
+      unexpectedToolErrorMessage.Contains("Не удалось выполнить операцию", StringComparison.Ordinal) &&
+      !invalidJsonMessage.Contains("JsonException", StringComparison.Ordinal) &&
+      !invalidJsonMessage.Contains("LineNumber", StringComparison.Ordinal) &&
+      !unexpectedToolErrorMessage.Contains("private implementation detail", StringComparison.Ordinal),
+    "Arsenal tool failures use concise Russian guidance without exposing raw parser or implementation errors");
 
-gateway.Email = "user@example.com";
-await gateway.LoginAsync("Valid-password-123!");
-Check(gateway.IsAuthenticated && sessionVault.Stored is null,
-    "Gateway keeps authenticated session in memory only");
+var formattedXml = ToolEngine.Execute("xml.pretty", "<root><item id=\"1\">ok</item></root>");
+Check(formattedXml.Contains('\n') && XDocument.Parse(formattedXml).Root?.Element("item")?.Value == "ok",
+    "XML formatter validates input and emits readable formatted XML");
+Check(ToolEngine.Execute("code.template", "python").Contains("if __name__ == \"__main__\":", StringComparison.Ordinal),
+    "Python code template is available through the shared tool engine");
 
-var shellSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "ViewModels", "ShellViewModel.cs"));
-Check(!shellSource.Contains("vault.LoadAsync()", StringComparison.Ordinal) &&
-      !shellSource.Contains("vault.SaveAsync(account.Session)", StringComparison.Ordinal) &&
-      shellSource.Contains("public async Task RestoreAccountAsync(SessionResponse? startupSession = null)", StringComparison.Ordinal),
-    "Desktop startup cannot restore a persistent refresh token");
+using (var apiAddressHttp = new HttpClient())
+{
+    var apiAddressClient = new AccountClient(apiAddressHttp);
+    apiAddressClient.Configure("https://astatradon.online/");
+    apiAddressClient.Configure("https://api.astatradon.online/");
+    apiAddressClient.Configure("https://localhost/");
+    var rejectedApiAddresses = new[]
+    {
+        "https://unexpected.astatradon.online/",
+        "https://astatradon.online.evil.example/",
+        "https://evil-astatradon.online/",
+        "https://example.com/",
+        "http://astatradon.online/",
+        "https://user@astatradon.online/",
+        "https://astatradon.online/?target=other",
+        "https://astatradon.online/#other"
+    };
+    var allUntrustedAddressesRejected = true;
+    foreach (var address in rejectedApiAddresses)
+    {
+        try { apiAddressClient.Configure(address); allUntrustedAddressesRejected = false; }
+        catch (ArgumentException) { }
+    }
+    Check(allUntrustedAddressesRejected,
+        "Account API client accepts only the approved HTTPS API hosts or loopback and rejects other subdomains, URL credentials, query, and fragments");
+}
 
-var startupSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Startup.cs"));
-var gatewaySource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Gateway.cs"));
-Check(startupSource.Contains("PipeOptions.CurrentUserOnly", StringComparison.Ordinal) &&
-      startupSource.Contains("--astat-session-pipe", StringComparison.Ordinal) &&
-      startupSource.Contains("pendingStartupSession = null", StringComparison.Ordinal) &&
-      startupSource.Contains("localReady && toolsReady", StringComparison.Ordinal) &&
-      startupSource.Contains(@"artifacts\startup\probe\Probe.exe", StringComparison.Ordinal) &&
-      !gatewaySource.Contains("GatewaySessionVault", StringComparison.Ordinal) &&
-      gatewaySource.Contains("File.Delete(SessionPath)", StringComparison.Ordinal),
-    "Startup transfers the authenticated session once over a local pipe and removes legacy disk sessions");
+var catalogRequestMatched = false;
+var catalogHandler = new DelegateHttpMessageHandler((request, _) =>
+{
+    catalogRequestMatched = request.Method == HttpMethod.Get &&
+        request.RequestUri == new Uri("https://astatradon.online/releases");
+    return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+    {
+        RequestMessage = request,
+        Content = new StringContent(
+            "[{\"version\":\"0.5.0\",\"channel\":\"Beta\",\"sizeBytes\":149011451,\"sha256\":\"da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669\"}]",
+            Encoding.UTF8, "application/json")
+    });
+});
+using (var catalogHttp = new HttpClient(catalogHandler))
+{
+    var catalogClient = new AccountClient(catalogHttp);
+    catalogClient.Configure("https://astatradon.online");
+    var releases = await catalogClient.GetPublicReleasesAsync();
+    Check(catalogRequestMatched && releases.Count == 1 &&
+          releases[0].GetProperty("version").GetString() == "0.5.0" &&
+          releases[0].GetProperty("channel").GetString() == "Beta" &&
+          releases[0].GetProperty("sizeBytes").GetInt64() == 149011451 &&
+          releases[0].GetProperty("sha256").GetString() == "da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669",
+        "Desktop API client requests and parses the public release catalog");
+}
 
-var portableReleaseSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "scripts", "Build-PortableRelease.ps1"));
-var startupBuildSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "scripts", "Build-Startup.ps1"));
-Check(portableReleaseSource.Contains("-r win-x64 --self-contained true", StringComparison.Ordinal) &&
-      !portableReleaseSource.Contains("src/AstatRadon.Server", StringComparison.Ordinal) &&
-      startupBuildSource.Contains("Probe -c Release -r win-x64 --self-contained true", StringComparison.Ordinal) &&
-      startupBuildSource.Contains("AstatRadon.Startup.csproj -c Release -r win-x64 --self-contained true", StringComparison.Ordinal) &&
-      startupSource.Contains("if(!serverIncluded)", StringComparison.Ordinal),
-    "Portable Desktop, Startup, and diagnostic probe are self-contained; local server checks are optional");
-Check(gatewaySource.Contains("https://astatradon.online/", StringComparison.Ordinal) &&
-      startupSource.Contains("new Uri(PublicApi+\"api/health\")", StringComparison.Ordinal) &&
-      startupSource.Contains("Публичный API · HTTPS /health", StringComparison.Ordinal),
-    "Portable startup reports live public API health without blocking local tools");
-Check(gatewaySource.Contains("AddField(loginPage, \"Электронная почта\"", StringComparison.Ordinal) &&
-      gatewaySource.Contains("AddField(registerPage, \"Электронная почта\"", StringComparison.Ordinal) &&
-      gatewaySource.Contains("AddField(recoveryPage, \"Электронная почта\"", StringComparison.Ordinal),
-    "Gateway email field labels are fully localized in Russian");
-Check(startupSource.Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", StringComparison.Ordinal) &&
-      !startupSource.Contains("YOUR SECURITY. YOUR CONTROL.", StringComparison.Ordinal) &&
-      (await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs")))
-          .Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", StringComparison.Ordinal),
-    "Desktop and Gateway brand taglines use the Russian interface language");
+using (var throttledCatalogHttp = new HttpClient(new DelegateHttpMessageHandler((request, _) =>
+{
+    return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests)
+    {
+        RequestMessage = request,
+        Content = new StringContent("{}", Encoding.UTF8, "application/json")
+    });
+})))
+{
+    var throttledCatalogClient = new AccountClient(throttledCatalogHttp);
+    throttledCatalogClient.Configure("https://astatradon.online");
+    var receivedRateLimit = false;
+    try { await throttledCatalogClient.GetPublicReleasesAsync(); }
+    catch (AccountApiException ex)
+    {
+        receivedRateLimit = ex.StatusCode == System.Net.HttpStatusCode.TooManyRequests &&
+            ex.Message.Contains("Слишком много запросов", StringComparison.Ordinal);
+    }
+    Check(receivedRateLimit, "Desktop release catalog reports HTTP 429 as concise Russian guidance");
+}
 
-var siteReleaseSource = await File.ReadAllTextAsync(Path.Combine(
-    Directory.GetCurrentDirectory(), "scripts", "Build-SiteReleaseCandidate.ps1"));
-Check(siteReleaseSource.Contains("$source=Join-Path $root 'website'", StringComparison.Ordinal) &&
-      siteReleaseSource.Contains("if(Test-Path -LiteralPath $existing)", StringComparison.Ordinal) &&
-      !siteReleaseSource.Contains("Set-Content -LiteralPath $sourceIndex", StringComparison.Ordinal) &&
-      !siteReleaseSource.Contains("Join-Path $source 'download/release.json'", StringComparison.Ordinal),
-    "Website release builder packages the tracked source without requiring a missing nested checkout or modifying source files");
+var eventRequestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var eventHandler = new DelegateHttpMessageHandler((_, _) =>
+{
+    eventRequestStarted.TrySetResult();
+    return Task.FromException<HttpResponseMessage>(new HttpRequestException("network-canary"));
+});
+using (var eventHttp = new HttpClient(eventHandler))
+using (var eventCancellation = new CancellationTokenSource())
+{
+    var eventAccount = new AccountClient(eventHttp);
+    eventAccount.Configure("https://astatradon.online");
+    eventAccount.Restore(new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddMinutes(5)));
+    var eventClient = new CommunityApiClient(eventAccount);
+    var eventListener = eventClient.ListenForMessageEventsAsync("general", static _ => { }, eventCancellation.Token);
+    await eventRequestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    eventCancellation.Cancel();
+    await eventListener.WaitAsync(TimeSpan.FromSeconds(2));
+    Check(eventListener.IsCompletedSuccessfully, "Nexus event-stream cancellation during reconnect backoff completes cleanly");
+}
+
+var releaseBytes = Encoding.UTF8.GetBytes("verified package bytes");
+var releaseManifestJson = JsonSerializer.Serialize(new
+{
+    version = "0.5.0",
+    channel = "Beta",
+    name = "AstatRadon-0.5.0.zip",
+    size = releaseBytes.Length,
+    sha256 = Convert.ToHexString(SHA256.HashData(releaseBytes)),
+    parts = new[] { "part-0.bin" }
+});
+var releaseRoot = new Uri("https://astatradon.online/download/");
+var forbiddenReleaseRootRequests = 0;
+using (var forbiddenReleaseHttp = new HttpClient(new DelegateHttpMessageHandler((request, _) =>
+       {
+           forbiddenReleaseRootRequests++;
+           return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { RequestMessage = request });
+       })))
+{
+    var forbiddenReleaseRootsRejected = true;
+    foreach (var root in new[] { "https://api.astatradon.online/download/", "https://unexpected.astatradon.online/download/" })
+    {
+        try { await new ReleasePackageDownloader(forbiddenReleaseHttp).GetManifestAsync(new Uri(root)); forbiddenReleaseRootsRejected = false; }
+        catch (InvalidOperationException) { }
+    }
+    Check(forbiddenReleaseRootsRejected && forbiddenReleaseRootRequests == 0,
+        "Release package downloader rejects API and unexpected subdomains before any network request");
+}
+var releaseHandler = new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+{
+    RequestMessage = request,
+    Content = request.RequestUri!.AbsolutePath.EndsWith("release.json", StringComparison.Ordinal)
+        ? new StringContent(releaseManifestJson, Encoding.UTF8, "application/json")
+        : new ByteArrayContent(releaseBytes)
+}));
+using (var releaseHttp = new HttpClient(releaseHandler))
+{
+    var downloader = new ReleasePackageDownloader(releaseHttp);
+    var releaseTestDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-release-smoke-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var manifest = await downloader.GetManifestAsync(releaseRoot);
+        var reports = new List<ReleaseDownloadProgress>();
+        var saved = await downloader.DownloadAndVerifyAsync(releaseRoot, manifest, releaseTestDirectory,
+            new InlineProgress<ReleaseDownloadProgress>(reports.Add));
+        Check(File.ReadAllBytes(saved).SequenceEqual(releaseBytes) && reports.Any(item => item.BytesReceived == releaseBytes.Length),
+            "Release downloader streams package parts and reports progress");
+        var second = await downloader.DownloadAndVerifyAsync(releaseRoot, manifest, releaseTestDirectory);
+        Check(Path.GetFileName(second) == "AstatRadon-0.5.0 (2).zip" && File.ReadAllBytes(saved).SequenceEqual(releaseBytes),
+            "Release downloader never overwrites an existing package");
+
+        var unsafeManifestRejected = false;
+        try { ReleasePackageDownloader.ValidateManifest(manifest with { Parts = ["../outside.bin"] }); }
+        catch (InvalidDataException) { unsafeManifestRejected = true; }
+        Check(unsafeManifestRejected, "Release downloader rejects path traversal in package parts");
+        var skippedPartRejected = false;
+        try { ReleasePackageDownloader.ValidateManifest(manifest with { Parts = ["part-1.bin"] }); }
+        catch (InvalidDataException) { skippedPartRejected = true; }
+        Check(skippedPartRejected, "Release downloader requires a gap-free ordered package manifest");
+
+        var wrongHashRejected = false;
+        try { await downloader.DownloadAndVerifyAsync(releaseRoot, manifest with { Sha256 = new string('0', 64) }, releaseTestDirectory); }
+        catch (InvalidDataException) { wrongHashRejected = true; }
+        Check(wrongHashRejected && Directory.GetFiles(releaseTestDirectory, "*.download").Length == 0 && Directory.GetFiles(releaseTestDirectory, "*.zip").Length == 2,
+            "Release downloader deletes unverified temporary files and never publishes a mismatched archive");
+
+        var hangingHandler = new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            RequestMessage = request,
+            Content = new StreamContent(new HangingReadStream())
+        }));
+        using var hangingHttp = new HttpClient(hangingHandler) { Timeout = Timeout.InfiniteTimeSpan };
+        var stalledDownloadTimedOut = false;
+        try
+        {
+            await new ReleasePackageDownloader(hangingHttp, TimeSpan.FromMilliseconds(100))
+                .DownloadAndVerifyAsync(releaseRoot, manifest, releaseTestDirectory);
+        }
+        catch (TimeoutException) { stalledDownloadTimedOut = true; }
+        Check(stalledDownloadTimedOut && Directory.GetFiles(releaseTestDirectory, "*.download").Length == 0 &&
+              Directory.GetFiles(releaseTestDirectory, "*.zip").Length == 2,
+            "Release downloader times out stalled response bodies and removes partial packages");
+
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        var cancellationObserved = false;
+        try { await downloader.DownloadAndVerifyAsync(releaseRoot, manifest, releaseTestDirectory, cancellationToken: canceled.Token); }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check(cancellationObserved && Directory.GetFiles(releaseTestDirectory, "*.download").Length == 0,
+            "Release downloader honors cancellation without leaving partial data");
+
+        var redirectHandler = new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Redirect)
+        {
+            RequestMessage = request,
+            Headers = { Location = new Uri("https://downloads.example.invalid/release.json") }
+        }));
+        using var redirectHttp = new HttpClient(redirectHandler);
+        var redirectRejected = false;
+        try { await new ReleasePackageDownloader(redirectHttp).GetManifestAsync(releaseRoot); }
+        catch (HttpRequestException) { redirectRejected = true; }
+        Check(redirectRejected, "Release downloader rejects redirects before following an alternate host");
+
+        var oversizedManifestBytes = Encoding.UTF8.GetBytes(releaseManifestJson + new string(' ', 128 * 1024 + 1));
+        var oversizedManifestHandler = new DelegateHttpMessageHandler((request, _) =>
+        {
+            var content = new StreamContent(new MemoryStream(oversizedManifestBytes, writable: false));
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+            content.Headers.ContentLength = null;
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { RequestMessage = request, Content = content });
+        });
+        using var oversizedManifestHttp = new HttpClient(oversizedManifestHandler);
+        var oversizedManifestRejected = false;
+        try { await new ReleasePackageDownloader(oversizedManifestHttp).GetManifestAsync(releaseRoot); }
+        catch (InvalidDataException) { oversizedManifestRejected = true; }
+        Check(oversizedManifestRejected, "Release downloader bounds chunked manifests without Content-Length");
+    }
+    finally { if (Directory.Exists(releaseTestDirectory)) Directory.Delete(releaseTestDirectory, recursive: true); }
+}
+
+using (var publisherKey = RSA.Create(2048))
+{
+    var unsigned = new ReleasePackageManifest("0.5.0", "Beta", "AstatRadon-0.5.0.zip", releaseBytes.Length,
+        Convert.ToHexString(SHA256.HashData(releaseBytes)), ["part-0.bin"]);
+    var signature = Convert.ToBase64String(publisherKey.SignData(
+        ReleasePackageDownloader.GetSignaturePayload(unsigned), HashAlgorithmName.SHA256, RSASignaturePadding.Pss));
+    var signed = unsigned with { Signature = signature };
+    using var signedHttp = new HttpClient(new DelegateHttpMessageHandler((request, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+    {
+        RequestMessage = request,
+        Content = new ByteArrayContent(releaseBytes)
+    })));
+    var signedDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-signed-release-smoke-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var verifier = new ReleasePackageDownloader(signedHttp, trustedPublisherPublicKeyPem: publisherKey.ExportSubjectPublicKeyInfoPem());
+        var signedPath = await verifier.DownloadAndVerifyAsync(releaseRoot, signed, signedDirectory);
+        Check(File.Exists(signedPath), "Release downloader verifies the configured publisher RSA-PSS signature in addition to SHA-256");
+
+        var rejectedBadSignature = false;
+        try { await verifier.DownloadAndVerifyAsync(releaseRoot, signed with { Signature = Convert.ToBase64String(new byte[256]) }, signedDirectory); }
+        catch (InvalidDataException) { rejectedBadSignature = true; }
+        var rejectedUnsigned = false;
+        try { await verifier.DownloadAndVerifyAsync(releaseRoot, unsigned, signedDirectory); }
+        catch (InvalidDataException) { rejectedUnsigned = true; }
+        Check(rejectedBadSignature && rejectedUnsigned && Directory.GetFiles(signedDirectory, "*.download").Length == 0 &&
+              Directory.GetFiles(signedDirectory, "*.zip").Length == 1,
+            "Trusted release verification rejects altered or unsigned manifests and removes unverified files");
+
+        var unconfiguredVerifierRejectedSignedManifest = false;
+        try { await new ReleasePackageDownloader(signedHttp).DownloadAndVerifyAsync(releaseRoot, signed, signedDirectory); }
+        catch (InvalidDataException) { unconfiguredVerifierRejectedSignedManifest = true; }
+        Check(unconfiguredVerifierRejectedSignedManifest,
+            "Release downloader refuses to treat a signed manifest as trusted when no publisher key is configured");
+
+        var privateKeyRejected = false;
+        try { _ = new ReleasePackageDownloader(signedHttp, trustedPublisherPublicKeyPem: publisherKey.ExportRSAPrivateKeyPem()); }
+        catch (ArgumentException) { privateKeyRejected = true; }
+        Check(privateKeyRejected, "Release downloader configuration accepts only public publisher keys");
+    }
+    finally { if (Directory.Exists(signedDirectory)) Directory.Delete(signedDirectory, recursive: true); }
+}
+
+using (var intelCache = new IntelResponseCache(sizeLimitBytes: 2048, maxEntryBytes: 1024))
+{
+    Check(IntelResponseCache.DefaultSizeLimitBytes == 16L * 1024 * 1024 &&
+        IntelResponseCache.DefaultMaxEntryBytes == 2L * 1024 * 1024,
+        "Default intelligence cache remains small for constrained server hosts");
+    using var document = JsonDocument.Parse("{\"status\":\"ready\"}");
+    var response = document.RootElement.Clone();
+    intelCache.Set("small", response, TimeSpan.FromMinutes(1));
+    Check(intelCache.TryGetValue<JsonElement>("small", out var cached) && cached.GetProperty("status").GetString() == "ready",
+        "Bounded intelligence cache returns normal cached JSON responses");
+    intelCache.Set("oversized", response, TimeSpan.FromMinutes(1), estimatedSizeBytes: 1025);
+    Check(!intelCache.TryGetValue<JsonElement>("oversized", out _),
+        "Bounded intelligence cache skips entries above the per-entry ceiling");
+}
+
+if (OperatingSystem.IsWindows())
+{
+    var keyVault = new DeviceTrustVault();
+    using var testDeviceKey = keyVault.CreateKeyPair();
+    try
+    {
+        if (keyVault.IsHardwareKey(testDeviceKey))
+        {
+            bool privateExportRejected = false;
+            try
+            {
+                byte[] exported = testDeviceKey.ExportPkcs8PrivateKey();
+                CryptographicOperations.ZeroMemory(exported);
+            }
+            catch (CryptographicException) { privateExportRejected = true; }
+            Check(privateExportRejected, "TPM device key is non-exportable");
+        }
+        else
+        {
+            byte[] privateKey = testDeviceKey.ExportPkcs8PrivateKey();
+            try { Check(privateKey.Length > 0, "DPAPI software device-key fallback remains usable without TPM"); }
+            finally { CryptographicOperations.ZeroMemory(privateKey); }
+        }
+    }
+    finally { keyVault.DeleteTemporaryKey(testDeviceKey); }
+
+    var fixtureDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-device-trust-smoke-" + Guid.NewGuid().ToString("N"));
+    var fixtureVault = new DeviceTrustVault(fixtureDirectory);
+    try
+    {
+        string? sidPseudonym = await fixtureVault.CreateSidPseudonymAsync();
+        Guid deviceId = Guid.NewGuid();
+        using (var signingKey = fixtureVault.CreateKeyPair())
+        {
+            await fixtureVault.SaveAsync(deviceId, "smoke-trust-token", signingKey, sidPseudonym, strictIp: true);
+            var storedCredential = await fixtureVault.LoadAsync();
+            Check(storedCredential is { TrustToken: "smoke-trust-token", StrictIp: true } &&
+                  storedCredential.DeviceId == deviceId &&
+                  storedCredential.TpmProtected == fixtureVault.IsHardwareKey(signingKey) &&
+                  (!storedCredential.TpmProtected || string.IsNullOrEmpty(storedCredential.PrivateKeyPkcs8)),
+                "Device Trust stores only TPM key metadata or DPAPI-protected software key material");
+
+            using var restoredKey = fixtureVault.OpenKey(storedCredential!);
+            using var verifier = ECDsa.Create();
+            verifier.ImportSubjectPublicKeyInfo(signingKey.ExportSubjectPublicKeyInfo(), out _);
+            byte[] proofData = System.Text.Encoding.UTF8.GetBytes("device-trust-roundtrip");
+            byte[] proof = restoredKey.SignData(proofData, HashAlgorithmName.SHA256);
+            Check(verifier.VerifyData(proofData, proof, HashAlgorithmName.SHA256), "Device Trust key survives protected save/load and can sign again");
+        }
+
+        fixtureVault.Delete();
+        Check(await fixtureVault.LoadAsync() is null, "Device Trust revoke removes the protected local credential");
+
+        string installIdPath = Path.Combine(fixtureDirectory, "install-id.txt");
+        await File.WriteAllBytesAsync(installIdPath, new byte[65]);
+        string repairedInstallId = await fixtureVault.GetInstallIdAsync();
+        Check(Guid.TryParseExact(repairedInstallId, "N", out _) && new FileInfo(installIdPath).Length == 32,
+            "Device Trust replaces an oversized local install identifier without reading it unbounded");
+
+        string credentialPath = Path.Combine(fixtureDirectory, "device-trust.dat");
+        await File.WriteAllBytesAsync(credentialPath, new byte[1024 * 1024 + 1]);
+        Check(await fixtureVault.LoadAsync() is null && !File.Exists(credentialPath),
+            "Device Trust discards an oversized protected credential before decryption");
+    }
+    finally
+    {
+        fixtureVault.Delete();
+        foreach (var fileName in new[] { "install-id.txt", "install-id.txt.tmp", "device-trust.dat", "device-trust.dat.tmp" })
+        {
+            var fixtureFile = Path.Combine(fixtureDirectory, fileName);
+            if (File.Exists(fixtureFile)) File.Delete(fixtureFile);
+        }
+        if (Directory.Exists(fixtureDirectory)) Directory.Delete(fixtureDirectory);
+    }
+}
 
 var model = new ToolViewModel
 {
@@ -130,17 +799,1283 @@ var passwords = PasswordGenerator.Generate(new PasswordOptions(24, 3));
 Check(passwords.Length == 3 && passwords.All(password => password.Length == 24),
     "Password generation");
 
+var savedSession = new SessionResponse("access", "refresh", DateTimeOffset.UtcNow.AddHours(1));
+var account = new SmokeAccount(savedSession);
+var vault = new SmokeSessionVault(savedSession);
+var gateway = new GatewayViewModel(account, vault);
+Check(!gateway.RememberMe, "Remembered sign-in is opt-in by default");
+await gateway.RestoreRememberedSessionAsync();
+Check(account.Session is null && vault.StoredSession is null && vault.LoadCalls == 0,
+    "Startup requires fresh sign-in and clears a legacy saved session");
+Check(account.ProfileCalls == 0, "Startup does not validate a stored refresh token");
+
+if (OperatingSystem.IsWindows())
+{
+    var sessionDirectory = Path.Combine(Path.GetTempPath(), "AstatRadon-session-vault-smoke-" + Guid.NewGuid().ToString("N"));
+    var sessionFile = Path.Combine(sessionDirectory, "session.dat");
+    var temporarySessionFile = sessionFile + ".tmp";
+    try
+    {
+        var protectedVault = new SessionVault(sessionDirectory);
+        await protectedVault.SaveAsync(savedSession);
+        var protectedSessionBytes = await File.ReadAllBytesAsync(sessionFile);
+        var protectedText = Encoding.UTF8.GetString(protectedSessionBytes);
+        CryptographicOperations.ZeroMemory(protectedSessionBytes);
+        Check(!protectedText.Contains(savedSession.AccessToken, StringComparison.Ordinal) &&
+              !protectedText.Contains(savedSession.RefreshToken, StringComparison.Ordinal),
+            "Remembered Desktop sessions remain DPAPI-protected on disk");
+        var restoredSession = await protectedVault.LoadAsync();
+        Check(restoredSession == savedSession, "SessionVault can restore a current-user protected session during the active application flow");
+
+        await File.WriteAllBytesAsync(sessionFile, new byte[1024 * 1024 + 1]);
+        Check(await protectedVault.LoadAsync() is null && !File.Exists(sessionFile),
+            "SessionVault discards an oversized protected session before decryption");
+
+        byte[] temporaryPlaintext = JsonSerializer.SerializeToUtf8Bytes(savedSession);
+        byte[] temporaryProtected = ProtectedData.Protect(temporaryPlaintext, null, DataProtectionScope.CurrentUser);
+        try { await File.WriteAllBytesAsync(temporarySessionFile, temporaryProtected); }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(temporaryPlaintext);
+            CryptographicOperations.ZeroMemory(temporaryProtected);
+        }
+        await protectedVault.SaveAsync(null);
+        Check(!File.Exists(sessionFile) && !File.Exists(temporarySessionFile),
+            "Logout clears both the persisted session and any interrupted-write temporary session");
+
+        Directory.CreateDirectory(sessionFile);
+        bool saveFailureObserved = false;
+        try { await protectedVault.SaveAsync(savedSession); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { saveFailureObserved = true; }
+        Check(saveFailureObserved && !File.Exists(temporarySessionFile),
+            "Failed SessionVault writes remove temporary protected session data");
+    }
+    finally
+    {
+        if (Directory.Exists(sessionFile)) Directory.Delete(sessionFile, recursive: true);
+        if (File.Exists(sessionFile)) File.Delete(sessionFile);
+        if (File.Exists(temporarySessionFile)) File.Delete(temporarySessionFile);
+        if (Directory.Exists(sessionDirectory)) Directory.Delete(sessionDirectory, recursive: true);
+    }
+}
+
+var launcherSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Startup.cs"));
+var launcherGatewaySource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Startup", "Gateway.cs"));
+var portableReleaseSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "scripts", "Build-PortableRelease.ps1"));
+var startupBuildSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "scripts", "Build-Startup.ps1"));
+var desktopProjectSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "AstatRadon.Desktop.csproj"));
+var handoffSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "LoginHandoff.cs"));
+var shellSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "ViewModels", "ShellViewModel.cs"));
+var trustVaultSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "DeviceTrustVault.cs"));
+var accountClientSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Networking", "AccountClient.cs"));
+var localStoreSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "LocalStore.cs"));
+var investigationArchiveSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Infrastructure", "Persistence", "InvestigationArchiveStore.cs"));
+var desktopAppSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "App.xaml.cs"));
+var mainWindowSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var communityApiClientSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
+Check(mainWindowSource.Contains("case \"Dispatch\": _ = Run(() => BuildDispatchAsync(currentGeneration)); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private bool IsCurrentDispatchRender(int generation) =>", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("renderGeneration.IsCurrent(generation) && page == \"Dispatch\";", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private Border BuildDispatchSkeleton()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(loadingText, \"Загрузка новостей\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (!IsCurrentDispatchRender(generation)) return;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetPublicNewsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (authenticated && !n.Read)", StringComparison.Ordinal) &&
+      communityApiClientSource.Contains("account.GetPublicAsync<IReadOnlyList<PublicNewsDto>>(\"dispatch/public\", ct)", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("Последние публичные новости доступны без входа.", StringComparison.Ordinal),
+    "Desktop guests can read public Dispatch cards while account-specific read receipts stay authenticated");
+Check(mainWindowSource.Contains("new Uri(\"https://astatradon.online/download/\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("uri.IdnHost.Equals(\"astatradon.online\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("apiUri.IdnHost.Equals(\"api.astatradon.online\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("parsed.IdnHost.EndsWith(\".astatradon.online\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+    "Desktop release origins and API settings use the explicit official-host allowlist");
+var desktopTextResources = XDocument.Load(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "Localization", "Strings.resx"));
+var desktopTextKeys = desktopTextResources.Root?.Elements("data")
+    .Select(element => (string?)element.Attribute("name"))
+    .Where(name => !string.IsNullOrWhiteSpace(name))
+    .ToHashSet(StringComparer.Ordinal) ?? [];
+var requiredDesktopTextKeys = new[]
+{
+    "Navigation.Workspace", "Navigation.Arsenal", "Navigation.Investigations", "Navigation.Intelligence Map",
+    "Navigation.Nexus", "Navigation.Forum", "Navigation.Dispatch", "Navigation.Identity", "Navigation.Security", "Navigation.Academy",
+    "Navigation.Achievements", "Navigation.Leaderboard", "Navigation.Releases", "Navigation.Roadmap", "Navigation.System Status",
+    "Navigation.Plans", "Navigation.Support", "Navigation.GitHub", "Navigation.Settings", "Navigation.Moderation",
+    "Navigation.Admin Overview", "Navigation.Users", "Navigation.Roles & Permissions", "Navigation.Professional Statuses",
+    "Navigation.Audit Logs", "Navigation.Platform Admin", "Navigation.Local Storage", "Navigation.API Integrations",
+    "Navigation.Release Management", "Navigation.Account Security", "Navigation.Official Contacts", "Navigation.Security Policies", "NavigationGroup.Workspace", "NavigationGroup.Community",
+    "NavigationGroup.Development", "NavigationGroup.Account", "NavigationGroup.System", "NavigationGroup.Admin",
+    "Shell.Tagline", "Shell.Context", "Shell.Platform", "Shell.ConnectionDescription", "Shell.Session", "Shell.Arsenal",
+    "Shell.LocalOperations", "Shell.Account", "Shell.Unauthenticated", "Shell.Owner", "Shell.SignInRequired",
+    "Shell.AccountMenu", "Shell.CollapseNavigation", "Shell.ExpandNavigation", "Settings.LanguageTitle",
+    "Settings.LanguageDescription", "Settings.LanguageDefault", "Arsenal.ThreatIntelligence"
+};
+Check(requiredDesktopTextKeys.All(desktopTextKeys.Contains) &&
+      desktopTextResources.Root!.Elements("data").All(element => !string.IsNullOrWhiteSpace(element.Element("value")?.Value)) &&
+      mainWindowSource.Contains("DesktopText.Get(group.Heading)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("DesktopText.Get(\"Navigation.Identity\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("DesktopText.Get(\"Arsenal.ThreatIntelligence\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("NavigationLabel(page).ToUpperInvariant()", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Переключение языка пока недоступно", StringComparison.Ordinal),
+    "Desktop shell navigation, page heading, and language guidance use complete centralized Russian resources");
+var responsiveWrapPanelSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "ResponsiveWrapPanel.cs"));
+var academyCourses = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "academy", "courses.json")));
+var academyChallenges = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "academy", "ctf.json")));
+Check(academyCourses.RootElement.EnumerateArray().All(course =>
+          AcademyDisplayText.CourseTitle(course.GetProperty("title").GetString()!) != course.GetProperty("title").GetString() &&
+          (AcademyDisplayText.CourseLevel(course.GetProperty("level").GetString()!).StartsWith("ВВЕДЕНИЕ", StringComparison.Ordinal) ||
+           AcademyDisplayText.CourseLevel(course.GetProperty("level").GetString()!).StartsWith("ПЕСОЧНИЦА", StringComparison.Ordinal))) &&
+      academyChallenges.RootElement.EnumerateArray().All(challenge =>
+          AcademyDisplayText.ChallengeTitle(challenge.GetProperty("title").GetString()!) != challenge.GetProperty("title").GetString() &&
+          AcademyDisplayText.Difficulty(challenge.GetProperty("difficulty").GetString()!) != challenge.GetProperty("difficulty").GetString()) &&
+      academyChallenges.RootElement.GetArrayLength() == 5 &&
+      new[] { "Beginner", "Easy", "Medium", "Hard", "Expert" }.All(level =>
+          academyChallenges.RootElement.EnumerateArray().Any(challenge => challenge.GetProperty("difficulty").GetString() == level)) &&
+      mainWindowSource.Contains("AcademyDisplayText.CourseTitle", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AcademyDisplayText.ChallengeTitle", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AcademyDisplayText.Difficulty", StringComparison.Ordinal),
+    "Desktop Academy course titles, levels, CTF titles, and difficulty are localized while catalog keys remain unchanged");
+Check(AcademyDisplayText.CourseTitleFromId("osint-fundamentals") == "Основы OSINT" &&
+      AcademyDisplayText.CourseTitleFromId("ethical-hacking") == "Этичный взлом" &&
+      AcademyDisplayText.CourseTitleFromId("digital-forensics") == "Цифровая криминалистика" &&
+      AcademyDisplayText.CourseTitleFromId("network-security") == "Безопасность сетей" &&
+      AcademyDisplayText.CourseTitleFromId("web-security") == "Безопасность веб-приложений" &&
+      AcademyDisplayText.CourseTitleFromId("linux-fundamentals") == "Основы Linux" &&
+      AcademyDisplayText.CourseTitleFromId("programming") == "Программирование" &&
+      AcademyDisplayText.CourseTitleFromId("ctf-challenges") == "Задания CTF" &&
+      AcademyDisplayText.CourseTitleFromId("digital-privacy") == "Цифровая приватность" &&
+      AcademyDisplayText.CourseTitleFromId("future-course") is null,
+    "Shared Academy localization resolves all course IDs and leaves unknown IDs for safe generic fallback");
+var initialPasswordHint = mainWindowSource.IndexOf("UpdatePasswordStrength(password.Password);", StringComparison.Ordinal);
+var passwordChangedHandler = mainWindowSource.IndexOf("password.PasswordChanged +=", StringComparison.Ordinal);
+Check(initialPasswordHint >= 0 && initialPasswordHint < passwordChangedHandler &&
+      mainWindowSource.Contains("passwordStrength.Visibility = register ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
+    "Registration shows its initial local password-strength guidance before password entry");
+Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("https://astatradon.online/terms/", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("https://astatradon.online/privacy/", StringComparison.Ordinal),
+    "Desktop registration presents separate accessible legal consents and opens the official document URLs");
+var communityClientSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"));
+var communityEndpointsSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "CommunityEndpoints.cs"));
+Check(communityClientSource.Contains("RateSupportTicketAsync", StringComparison.Ordinal) &&
+      communityClientSource.Contains("int? Rating=null", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Оценка поддержки", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RateSupportTicketAsync(ticket.Id, score)", StringComparison.Ordinal),
+    "Desktop ticket owner can rate a completed support ticket and read its saved rating");
+Check(communityClientSource.Contains("const int maximumBytes=131072", StringComparison.Ordinal) &&
+      communityClientSource.Contains("ReadAsStreamAsync(ct)", StringComparison.Ordinal) &&
+      communityClientSource.Contains("X-Content-SHA256", StringComparison.Ordinal) &&
+      communityClientSource.Contains("CryptographicOperations.FixedTimeEquals(actualHash,expectedHash)", StringComparison.Ordinal) &&
+      communityClientSource.Contains("CryptographicOperations.ZeroMemory(content)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("finally{CryptographicOperations.ZeroMemory(content);}", StringComparison.Ordinal),
+    "Desktop support attachment downloads are size-bounded, hash-verified, and clear the content buffer after use");
+var forumWebsiteSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "sites", "astatradon", "src", "forum", "forum.js"));
+Check(mainWindowSource.Contains("Параметры HTTPS · заголовки ответа", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сертификат TLS", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Поддержка: " + '"', StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("HTTPS configuration · response headers", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Support: " + '"', StringComparison.Ordinal),
+    "Desktop HTTPS and Support status messages use Russian labels");
+Check(communityClientSource.Contains("UpdateForumTopicAsync", StringComparison.Ordinal) &&
+      communityClientSource.Contains("UpdateForumReplyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Изменить тему", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Изменить ответ", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("UPDATE astatradon.forum_topics SET category=$3,title=$4,body=$5,tags=$6,updated_at=now() WHERE id=$1 AND author=$2 AND deleted_at IS NULL AND NOT locked", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("p.author=$3", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("edited_at=now()", StringComparison.Ordinal) &&
+      forumWebsiteSource.Contains("async function editTopic", StringComparison.Ordinal) &&
+      forumWebsiteSource.Contains("async function editPost", StringComparison.Ordinal) &&
+      forumWebsiteSource.Contains("if(post.own&&!t.locked)", StringComparison.Ordinal),
+    "Forum topic/reply editing is owner-only in Desktop, Website, and API and records edit timestamps");
+var serverProgramSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
+Check(communityClientSource.Contains("ToggleMessageReactionAsync", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("AllowedMessageReactions.Contains(request.Emoji", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("CanRead(db,channel,actor.Value.Id,actorRole,ct)", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("bool_or(account=$3) AS reacted", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("bool_or(account=$5) AS reacted", StringComparison.Ordinal) &&
+      serverProgramSource.Contains("PRIMARY KEY(message,account,emoji)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("m.Reactions?.FirstOrDefault", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (nexusSearchActive) await SearchMessages(nexusSearchQuery)", StringComparison.Ordinal),
+    "Nexus reactions are authenticated, channel-authorized, deduplicated, aggregated, and displayed in Desktop");
+Check(communityClientSource.Contains("bool IsClosed = false", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("c.IsClosed ? $\"🔒 {c.Title}\" : c.Title", StringComparison.Ordinal),
+    "Desktop identifies closed Nexus channels supplied by the shared API");
+Check(RoleCatalog.RussianName("CoOwner") == "Совладелец" &&
+      RoleCatalog.RussianName("SuperAdministrator") == "Суперадминистратор" &&
+      RoleCatalog.RussianName("SecurityOfficer") == "Специалист безопасности" &&
+      RoleCatalog.RussianName("CommunityManager") == "Менеджер сообщества" &&
+      RoleCatalog.RussianName("unknown-role") == "unknown-role",
+    "Desktop role labels translate built-in roles and preserve unknown server values");
+Check(AchievementDisplayText.Title("First Trace") == "Первый след" &&
+      AchievementDisplayText.Title("Winter Learner") == "Зимний ученик" &&
+      AchievementDisplayText.Title("Launch Cohort") == "Первая сотня аккаунтов" &&
+      AchievementDisplayText.Title("First Week") == "Первая неделя" &&
+      AchievementDisplayText.Title("unknown-title") == "unknown-title" &&
+      AchievementDisplayText.Rarity("Legendary") == "Легендарная" &&
+      AchievementDisplayText.Rarity("Hidden") == "Скрытая" &&
+      AchievementDisplayText.Rarity("future-rarity") == "future-rarity" &&
+      mainWindowSource.Contains("AchievementDisplayText.Title(badge.Title)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("recentAwards.Select(x => AchievementDisplayText.Title(x.Title))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AchievementDisplayText.Rarity(badge.Rarity)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoleCatalog.RussianName(m.Role)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoleCatalog.RussianName(profile.Role)", StringComparison.Ordinal),
+    "Desktop profile, Nexus, and achievement surfaces translate server display metadata without changing keys");
+Check(HealthDisplayText.Component("Email Service") == "Почтовая служба" &&
+      HealthDisplayText.Status("Operational") == "Работает" &&
+      HealthDisplayText.Status("future-state") == "future-state" &&
+      mainWindowSource.Contains("HealthDisplayText.Component(name)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("HealthDisplayText.Status(state)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("HealthDisplayText.Component(componentHistory.Key)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("HealthDisplayText.Status(x.State)", StringComparison.Ordinal),
+    "Desktop System Status and health history translate known health labels and preserve unknown API values");
+Check(RoadmapDisplayText.Status("In Development") == "В разработке" &&
+      RoadmapDisplayText.Status("future-status") == "future-status" &&
+      RoadmapDisplayText.Priority("High") == "Высокий" &&
+      RoadmapDisplayText.Priority("future-priority") == "future-priority" &&
+      RoadmapDisplayText.Category("Desktop") == "Настольное приложение" &&
+      RoadmapDisplayText.Category("Tipes") == "Неизвестная категория" &&
+      RoadmapDisplayText.IsValidCategory("Platform") &&
+      !RoadmapDisplayText.IsValidCategory("Tipes") &&
+      mainWindowSource.Contains("RoadmapDisplayText.Status(status)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoadmapDisplayText.Category(category)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RoadmapDisplayText.Priority(priority)", StringComparison.Ordinal),
+    "Desktop Roadmap translates known workflow values while preserving backend keys and future values");
+Check(CommunityDisplayText.NewsCategory("Security Advisory") == "Предупреждение безопасности" &&
+      CommunityDisplayText.NewsCategoryValue("Новые инструменты") == "New Tools" &&
+      CommunityDisplayText.ForumCategory("Digital Forensics") == "Цифровая криминалистика" &&
+      CommunityDisplayText.ForumCategoryValue("Красная команда") == "Red Team" &&
+      CommunityDisplayText.TicketStatus("Waiting for User") == "Ожидает ответа" &&
+      CommunityDisplayText.TicketStatusValue("Решено") == "Resolved" &&
+      CommunityDisplayText.TicketCategory("Technical") == "Техническая проблема" &&
+      CommunityDisplayText.TicketCategory("Appeal") == "Обжалование блокировки" &&
+      CommunityDisplayText.TicketCategoryValue("Безопасность") == "Security" &&
+      CommunityDisplayText.TicketPriority("Urgent") == "Срочный" &&
+      CommunityDisplayText.Severity("Critical") == "Критический" &&
+      CommunityDisplayText.NewsCategory("future-category") == "future-category" &&
+      mainWindowSource.Contains("CommunityDisplayText.NewsCategory(n.Category)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.ForumCategory(topic.Category)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.TicketStatus(ticket.Status)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.TicketCategory(ticket.Category)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CommunityDisplayText.TicketPriority(ticket.Priority)", StringComparison.Ordinal),
+    "Desktop Community filters and content use Russian labels while retaining backend category, status, and priority values");
+Check(mainWindowSource.Contains("api.GetCommunityRoleCatalogAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Tag = $\"role:{role.Key}\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"Администрация\", \"AdminGroup\")", StringComparison.Ordinal) &&
+      File.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"))
+          .Contains("community/role-catalog", StringComparison.Ordinal),
+    "Desktop Nexus role filters load the shared catalog and retain validated backend role keys");
+Check(launcherSource.Contains("if (!inspect && !gatewayOnly) ClearLegacySession();", StringComparison.Ordinal) &&
+      launcherSource.Contains("private static void ClearLegacySession()", StringComparison.Ordinal) &&
+      !launcherSource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("SaveGatewaySessionAsync", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("TryRestoreGatewaySessionAsync", StringComparison.Ordinal),
+    "Normal Windows launches clear legacy auth while diagnostic launch modes preserve it; no path saves or restores a session");
+Check(launcherGatewaySource.Contains("AddField(loginPage, \"Электронная почта\"", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("AddField(registerPage, \"Электронная почта\"", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("AddField(recoveryPage, \"Электронная почта\"", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("Код TOTP или восстановления", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("AddField(loginPage, \"Email\"", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("recovery code", StringComparison.OrdinalIgnoreCase),
+    "Gateway credential and MFA labels are Russian");
+Check(launcherSource.Contains("ВАША БЕЗОПАСНОСТЬ. ВАШ КОНТРОЛЬ.", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("КАНАЛ: ЗАЩИЩЁН", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("СВЯЗЬ / СИГНАЛ", StringComparison.Ordinal) &&
+      !launcherSource.Contains("YOUR SECURITY. YOUR CONTROL.", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("TRACE: SECURE", StringComparison.Ordinal) &&
+      !launcherGatewaySource.Contains("LINK / SIGNAL", StringComparison.Ordinal),
+    "Visible Gateway brand and status captions are Russian");
+var desktopMainWindowSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+Check(desktopMainWindowSource.Contains("Prompt(\"Официальный email поддержки\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("Prompt(\"Официальный URL GitHub\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("Prompt(\"URL официального сайта\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("Prompt(\"Название платформы\"", StringComparison.Ordinal) &&
+      !desktopMainWindowSource.Contains("Prompt(\"Support email\"", StringComparison.Ordinal),
+    "Owner platform-contact prompts are Russian");
+Check(desktopMainWindowSource.Contains("const string projectRepository = \"https://github.com/AstatRadon/AstatRadon\"", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("string.IsNullOrWhiteSpace(configuredUrl) ? projectRepository : configuredUrl", StringComparison.Ordinal) &&
+      desktopMainWindowSource.Contains("uri.Host.Equals(\"github.com\", StringComparison.OrdinalIgnoreCase)", StringComparison.Ordinal),
+    "Desktop GitHub page falls back to the verified project repository and opens only safe GitHub HTTPS links");
+Check(launcherSource.Contains("localBackendAvailable", StringComparison.Ordinal) &&
+      launcherSource.Contains("CheckPublicApi()", StringComparison.Ordinal) &&
+      launcherSource.Contains("Environment.ExitCode=localChecksReady?0:1", StringComparison.Ordinal) &&
+      launcherSource.Contains("localChecksReady=desktop && tools", StringComparison.Ordinal) &&
+      launcherSource.Contains("new Uri(new Uri(PublicApi),\"health\")", StringComparison.Ordinal) &&
+      launcherSource.Contains("if(localBackendAvailable)", StringComparison.Ordinal) &&
+      launcherSource.Contains("Платформа недоступна. Локальные инструменты остаются доступными.", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("foreach($part in 'desktop')", StringComparison.Ordinal) &&
+      (portableReleaseSource.Contains("--self-contained true", StringComparison.Ordinal) ||
+       portableReleaseSource.Contains("'--self-contained','true'", StringComparison.Ordinal)) &&
+      portableReleaseSource.Contains("Extension -ne '.pdb'", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("unexpectedly contains PDB symbols", StringComparison.Ordinal) &&
+      startupBuildSource.Contains("--self-contained true", StringComparison.Ordinal) &&
+      !portableReleaseSource.Contains("-r linux-x64", StringComparison.Ordinal),
+    "Portable Desktop ships self-contained runtimes, reports API health separately, and validates local package integrity offline");
+Check(launcherGatewaySource.Contains("Продолжить как гость · локальные инструменты", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("OpenDesktop(guestOffline: true)", StringComparison.Ordinal) &&
+      launcherSource.Contains("ArgumentList.Add(\"--guest-offline\")", StringComparison.Ordinal) &&
+      desktopAppSource.Contains("GuestOfflineLaunch = Environment.GetCommandLineArgs().Skip(1).Concat(", StringComparison.Ordinal) &&
+      desktopAppSource.Contains("if (GuestOfflineLaunch) LoginHandoff.ClearPending()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (App.GuestOfflineLaunch)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("guestMode = true;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("page = \"Arsenal\";", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("workspace:offline-guest", StringComparison.Ordinal),
+    "Gateway offers an explicit offline guest route that clears pending auth and opens local Arsenal without restoring an account session");
+Check(portableReleaseSource.Contains("[string]$LauncherVersion=''", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("[AllowEmptyString()]", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("[ValidatePattern('^$|^[A-Za-z0-9-]+$')]", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("Sort-Object LastWriteTimeUtc -Descending", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("AstatRadon.runtimeconfig.json", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("No complete startup launcher release was found", StringComparison.Ordinal),
+    "Portable release packaging auto-selects the newest complete launcher and rejects missing or incomplete launcher inputs before publishing");
+Check(portableReleaseSource.Contains("[string]$BuildBaseOutputPath=''", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("-p:BaseOutputPath=$buildBase", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("BuildBaseOutputPath must not be inside the portable package directory.", StringComparison.Ordinal) &&
+      portableReleaseSource.IndexOf("BuildBaseOutputPath must not be inside the portable package directory.", StringComparison.Ordinal) <
+      portableReleaseSource.IndexOf("New-Item -ItemType Directory -Path $package", StringComparison.Ordinal),
+    "Portable release packaging validates isolated build outputs before creating the package and rejects nested intermediates");
+Check(desktopProjectSource.Contains("<Version>0.5.0</Version>", StringComparison.Ordinal) &&
+      portableReleaseSource.Contains("-p:Version=$Version", StringComparison.Ordinal),
+    "Unstamped Desktop QA builds identify as 0.5.0 while release packaging supplies the selected release version");
+Check(launcherGatewaySource.Contains("LoginHandoff.WriteAsync", StringComparison.Ordinal) &&
+      shellSource.Contains("LoginHandoff.TakeAsync", StringComparison.Ordinal) &&
+      handoffSource.Contains("ProtectedData.Protect", StringComparison.Ordinal) &&
+      handoffSource.Contains("ProtectedData.Unprotect", StringComparison.Ordinal) &&
+      handoffSource.Contains("MaximumAge", StringComparison.Ordinal) &&
+      handoffSource.Contains("MaximumHandoffFileBytes = 1024 * 1024", StringComparison.Ordinal) &&
+      handoffSource.Contains("BoundedFileReader.ReadAllBytesAsync(ClaimPath", StringComparison.Ordinal) &&
+      handoffSource.Contains("ex is IOException or InvalidDataException", StringComparison.Ordinal) &&
+      handoffSource.Contains("File.Move(PathName, ClaimPath, overwrite: false)", StringComparison.Ordinal) &&
+      handoffSource.IndexOf("File.Delete(ClaimPath)", StringComparison.Ordinal) < handoffSource.IndexOf("ProtectedData.Unprotect", StringComparison.Ordinal),
+    "Gateway transfers one short-lived DPAPI session that Desktop consumes once");
+Check(launcherGatewaySource.Contains("gatewayVisible = true;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("Text = \"AstatRadon · ASTAT Gateway\";", StringComparison.Ordinal),
+    "Gateway window title reflects the active sign-in screen");
+Check(launcherGatewaySource.Contains("AcceptButton = page == loginPage ? loginSubmit : page == registerPage ? registerSubmit : recoverySubmit;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("loginSubmit = AddAction(loginPage", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerSubmit = AddAction(registerPage", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("recoverySubmit = AddAction(recoveryPage", StringComparison.Ordinal),
+    "Gateway Enter key submits the active login, registration, or recovery form");
+Check(launcherGatewaySource.Contains("string email = loginPage.Visible ? loginEmail.Text :", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerPage.Visible ? registerEmail.Text : recoveryEmail.Text;", StringComparison.Ordinal),
+    "Gateway resend-confirmation uses the email from the active form");
+Check(launcherGatewaySource.Contains("acceptTerms.AccessibleName = \"Согласие с условиями использования\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptPrivacy.AccessibleName = \"Согласие с политикой конфиденциальности\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptTerms.SetBounds(18, 324, 400, 26);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptPrivacy.SetBounds(18, 356, 400, 26);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.Text = \"Документы: Условия · Политика\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.AccessibleName = \"Документы регистрации: условия использования и политика конфиденциальности\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("const string termsLabel = \"Условия\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("const string privacyLabel = \"Политика\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.SetBounds(18, 386, 386, 22);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerSubmit = AddAction(registerPage, \"Создать аккаунт\", 18, 420, RegisterFromGateway);", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("int height = registerPage.Visible ? 660", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("page == registerPage ? 474", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptTerms.TabIndex = 11;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("acceptPrivacy.TabIndex = 12;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("legalDocuments.TabIndex = 13;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("registerSubmit.TabIndex = 14;", StringComparison.Ordinal),
+    "Gateway registration visibly separates and keyboard-orders both legal consents before the document links and submit action");
+Check(launcherGatewaySource.Contains("input.AccessibleName = label;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("input.AccessibleDescription = secret ?", StringComparison.Ordinal),
+    "Gateway fields expose their labels and secure-input role to assistive technology");
+Check(launcherGatewaySource.Contains("gatewayMessage.AccessibleName = \"Статус ASTAT Gateway\";", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("gatewayMessage.AccessibleRole = AccessibleRole.StatusBar;", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("gatewayMessage.LiveSetting = System.Windows.Forms.Automation.AutomationLiveSetting.Polite;", StringComparison.Ordinal),
+    "Gateway authentication status is announced politely to assistive technology");
+var gatewayTotpCapture = launcherGatewaySource.IndexOf("string totp = loginTotp.Text.Trim();", StringComparison.Ordinal);
+var gatewayLoginTask = launcherGatewaySource.IndexOf("var authenticated = await Task.Run", StringComparison.Ordinal);
+Check(gatewayTotpCapture >= 0 && gatewayTotpCapture < gatewayLoginTask &&
+      launcherGatewaySource.Contains("TotpCode: totp", StringComparison.Ordinal),
+    "Gateway captures TOTP on the UI thread before starting background login work");
+Check(launcherGatewaySource.Contains("if (!ShouldRetainLoginPasswordForRetry(ex)) loginPassword.Clear();", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("loginTotp.Clear();", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("private static bool ShouldRetainLoginPasswordForRetry(Exception exception)", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("HttpStatusCode.BadGateway", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("HttpStatusCode.ServiceUnavailable", StringComparison.Ordinal) &&
+      launcherGatewaySource.Contains("HttpStatusCode.GatewayTimeout", StringComparison.Ordinal),
+    "Gateway keeps the password only for transient login failures and always clears one-time MFA codes");
+Check(shellSource.Contains("GetSettingAsync(\"deviceTrustEnabled\") == \"true\"", StringComparison.Ordinal) &&
+      shellSource.Contains("LoginTrustedDeviceAsync(trustVault)", StringComparison.Ordinal) &&
+      shellSource.Contains("deviceTrustEnabled\", \"false\"", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("ProtectedData.Protect", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("DataProtectionScope.CurrentUser", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("HMACSHA256.HashData", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SignData(Encoding.UTF8.GetBytes(canonical)", StringComparison.Ordinal) &&
+      shellSource.Contains("requestTrustedSecondFactor()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RestoreAccountAsync(PromptTrustedDeviceSecondFactorAsync)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PromptTrustedDeviceSecondFactorAsync", StringComparison.Ordinal),
+    "Trusted startup is explicit opt-in, uses DPAPI device proof, and prompts for MFA without storing the entered code");
+var normalizedShellSource = shellSource.Replace("\r\n", "\n", StringComparison.Ordinal);
+Check(normalizedShellSource.Contains("private async Task AuthenticateAndLoadProfileAsync(LoginRequest request)", StringComparison.Ordinal) &&
+      normalizedShellSource.Contains("await account.LoginAsync(request);", StringComparison.Ordinal) &&
+      normalizedShellSource.Contains("account.Restore(null);\n\t\t\tClearAuthenticatedUiState(\"Не удалось загрузить профиль. Войдите снова.\");\n\t\t\tawait vault.SaveAsync(null);", StringComparison.Ordinal) &&
+      normalizedShellSource.Contains("AuthenticateAndLoadProfileAsync(new LoginRequest(Email, password))", StringComparison.Ordinal) &&
+      !normalizedShellSource.Contains("await account.LoginAsync(new LoginRequest(Email, password));\n\t\t\tawait vault.SaveAsync(RememberMe ? account.Session : null);", StringComparison.Ordinal),
+    "A login is cleared from memory and the device vault when profile loading fails after authentication");
+Check(trustVaultSource.Contains("CngProvider.MicrosoftPlatformCryptoProvider", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("CngExportPolicies.None", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("OpenKey(DeviceCredential credential)", StringComparison.Ordinal) &&
+      trustVaultSource.Contains("DeleteStoredTpmKey()", StringComparison.Ordinal) &&
+      accountClientSource.Contains("vault.OpenKey(credential)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("storedCredential.TpmProtected", StringComparison.Ordinal),
+    "Device Trust uses a non-exportable TPM key when available, DPAPI fallback otherwise, and removes local hardware keys on revoke");
+Check(shellSource.Contains("catch (Exception ex) when (ex is CryptographicException or NotSupportedException)", StringComparison.Ordinal) &&
+      shellSource.Contains("Ключ доверенного устройства недоступен. Автоматический вход отключён", StringComparison.Ordinal) &&
+      shellSource.Contains("await store.SetSettingAsync(\"deviceTrustEnabled\", \"false\")", StringComparison.Ordinal),
+    "Unavailable or migrated hardware keys clear Device Trust and return startup to password sign-in");
+Check(mainWindowSource.Contains("ui:navigation-collapsed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("VerticalScrollBarVisibility = ScrollBarVisibility.Auto", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(navigationToggle", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("NavigationGlyph", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (shellRail is not null) shellRail.Visibility", StringComparison.Ordinal),
+    "Desktop navigation scrolls, collapses persistently, exposes accessible names, and retains role-gated items");
+Check(mainWindowSource.Contains("await sessionVault.SaveAsync(null)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await account.RevokeTrustedDeviceAsync(item.DeviceId,password);if((await deviceTrustVault.LoadAsync())?.DeviceId==item.DeviceId){deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync(\"deviceTrustEnabled\",\"false\");}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await account.RevokeAllTrustedDevicesAsync(password);deviceTrustVault.Delete();await sessionVault.SaveAsync(null);await local.SetSettingAsync(\"deviceTrustEnabled\",\"false\");", StringComparison.Ordinal),
+    "Revoking Device Trust also clears any persisted refresh session before password sign-in is required");
+Check(mainWindowSource.Contains("UseSystemFocusVisuals = true", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(b, text)", StringComparison.Ordinal),
+    "Common Desktop buttons keep the native keyboard focus indicator and expose their Russian labels to assistive technology");
+Check(mainWindowSource.Contains("TextControlBackgroundFocused", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextControlForegroundFocused", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextControlPlaceholderForegroundFocused", StringComparison.Ordinal),
+    "Focused Desktop text inputs retain readable dark-theme surfaces, text, and placeholders");
+Check(mainWindowSource.Contains("editor.Resources[\"TextControlBackgroundFocused\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("editor.Resources[\"TextControlForegroundFocused\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("editor.Resources[\"TextControlBorderBrushFocused\"]", StringComparison.Ordinal),
+    "Profile editor popup inputs carry focused-state resources in their own popup tree");
+Check(mainWindowSource.Contains("AutomationProperties.SetName(modes, \"Режим ASTAT Gateway\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(username, \"Имя пользователя\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(email, \"Электронная почта\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("email.Loaded += (_, _) => DispatcherQueue.TryEnqueue(() =>", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (email.XamlRoot is not null && email.Visibility == Visibility.Visible)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("email.Focus(FocusState.Keyboard);", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(password, \"Пароль\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(visiblePassword, \"Пароль\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(confirm, \"Повторите пароль\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(action, actionText)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite)", StringComparison.Ordinal),
+    "Gateway inputs have explicit spoken labels, the action label tracks its mode, and application status is politely announced");
+Check(mainWindowSource.Contains("var categoryCards = new ResponsiveWrapPanel { Spacing = 8, MinimumItemWidth = 185, MaximumItemWidth = 220", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("categoryButton.Content = new TextBlock { Text = item.Label, FontSize = 13, TextWrapping = TextWrapping.Wrap", StringComparison.Ordinal),
+    "Arsenal category buttons keep long Russian labels readable at wide and compact window sizes");
+Check(mainWindowSource.Contains("AutomationProperties.SetName(category, \"Категория инструментов\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(tool, \"Выбранный инструмент\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(viewFilter, \"Фильтр отображения инструментов\")", StringComparison.Ordinal),
+    "Arsenal category, tool, and view filters expose descriptive screen-reader names");
+Check(ShellLayoutPolicy.ShouldShowContextPane(1280, gatewayScreen: false) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(1279.99, gatewayScreen: false) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(1280, gatewayScreen: true) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(double.NaN, gatewayScreen: false) &&
+      !ShellLayoutPolicy.ShouldShowContextPane(double.PositiveInfinity, gatewayScreen: false),
+    "Desktop context pane layout follows the exact responsive breakpoint and safely handles gateway and non-finite widths");
+Check(ShellLayoutPolicy.MinimumWindowWidthDip == 760 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(1) == 760 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(1.5) == 1140 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(double.NaN) == 760 &&
+      ShellLayoutPolicy.ResolveMinimumWidthPixels(0) == 760,
+    "Desktop minimum window width is DPI-aware and handles invalid display scales safely");
+Check(mainWindowSource.Contains("ShellLayoutPolicy.ShouldShowContextPane(windowWidth, gatewayScreen)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ApplyMinimumWindowWidth()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("presenter.PreferredMinimumWidth = ShellLayoutPolicy.ResolveMinimumWidthPixels(scale)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ApplyResponsiveShellLayout(root.ActualWidth)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("root.SizeChanged += (_, args) => ApplyResponsiveShellLayout(args.NewSize.Width)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var gatewayScreen = !vm.HasProfileAccount && !guestMode;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ApplyResponsiveShellLayout(shellRoot.ActualWidth)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("shellContextColumn.Width = new GridLength(showContext ? 236 : 0)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("shellContext.Visibility = showContext ? Visibility.Visible : Visibility.Collapsed", StringComparison.Ordinal),
+    "Desktop reclaims the context pane below 1280 effective pixels during resize and page navigation, and keeps it hidden on Gateway");
+Check(mainWindowSource.Contains("AppWindow.Changed += (_, args)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("args.DidSizeChange", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TimeSpan.FromMilliseconds(700)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:window-width-dip", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:window-height-dip", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (widthDip < ShellLayoutPolicy.MinimumWindowWidthDip || heightDip < 480) return;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RasterizationScale", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:remember-window-size", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddWindowSizePreferenceAsync", StringComparison.Ordinal),
+    "Desktop window size preference persists debounced DIP dimensions and restores within the active display bounds");
+Check(mainWindowSource.Contains("private ScrollViewer? bodyScrollViewer", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("bodyScrollViewer = new ScrollViewer", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("!string.Equals(lastRenderedPage, page, StringComparison.Ordinal) || lastRenderedGatewayScreen != gatewayScreen", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("bodyScrollViewer?.ChangeView(null, 0, null, true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("lastRenderedGatewayScreen = gatewayScreen", StringComparison.Ordinal),
+    "Desktop resets shared page scrolling on route or Gateway-mode changes, so returning to sign-in starts at the top");
+Check(mainWindowSource.Contains("GetSettingAsync(\"ui:reduced-motion\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetSettingAsync(\"ui:reduced-motion\", enabled.ToString())", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("IsChecked = reducedMotion", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (gatewayScreen && !reducedMotion)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("constellationTimer.Stop()", StringComparison.Ordinal),
+    "Desktop reduced-motion preference persists and stops Gateway animation");
+Check(mainWindowSource.Contains("(\"NavigationGroup.Community\", [\"Nexus\", \"Forum\", \"Dispatch\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Account\", [\"Identity\", \"Security\", \"Account Security\", \"Plans\", \"Support\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.System\", [\"Releases\", \"GitHub\", \"Roadmap\", \"System Status\", \"Settings\", \"Local Storage\", \"API Integrations\", \"Release Management\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("(\"NavigationGroup.Admin\", [\"Admin Overview\", \"Users\", \"Roles & Permissions\", \"Professional Statuses\", \"Security Policies\", \"Community Settings\", \"Moderation\", \"Audit Logs\", \"Platform Admin\", \"Official Contacts\"])", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Безопасность аккаунта\" => new[] { \"Безопасность\", \"Доверенные устройства\", \"Активные сессии\", \"Уведомления\" }") &&
+      mainWindowSource.Contains("\"Интеграции API\" => new[] { \"Сеть\", \"API-ключи\" }") &&
+      mainWindowSource.Contains("\"Официальные контакты\" => new[] { \"Официальные контакты\" }") &&
+      mainWindowSource.Contains("GetAdminSecurityPoliciesAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("snapshot.AuthenticationRequestsPerMinute", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Политики безопасности\": if (RequireAccount()) _ = Run(BuildAdminSecurityPoliciesAsync); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Управление платформой\": if (RequireAccount() && vm.IsOwner) _ = Run(BuildPlatformAdminAsync); break;", StringComparison.Ordinal),
+    "Desktop navigation groups profile/support under account and updates/GitHub under system while preserving community and gated administration");
+Check(mainWindowSource.Contains("new MenuFlyout()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Text = \"Мой профиль\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Text = \"Безопасность аккаунта\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Text = \"История входов\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.LogoutCommand.ExecuteAsync(null)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("accountIdentity.IsEnabled = vm.HasProfileAccount", StringComparison.Ordinal),
+    "Desktop account menu exposes profile, security, login history, and server-backed sign-out only when signed in");
+Check(mainWindowSource.Contains("\"Nexus\" => DesktopText.Get(\"Navigation.Nexus\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private static string NavigationLabel(string item)", StringComparison.Ordinal),
+    "Desktop preserves Nexus as the branded name in localized navigation");
+var logoutUiStart = mainWindowSource.IndexOf("await vm.LogoutCommand.ExecuteAsync(null);", StringComparison.Ordinal);
+var logoutFinally = mainWindowSource.IndexOf("finally", logoutUiStart, StringComparison.Ordinal);
+var guestModeReset = mainWindowSource.IndexOf("guestMode = false;", logoutFinally, StringComparison.Ordinal);
+var logoutOverview = mainWindowSource.IndexOf("page = \"Обзор\";", logoutUiStart, StringComparison.Ordinal);
+var logoutRender = mainWindowSource.IndexOf("RenderPage();", logoutFinally, StringComparison.Ordinal);
+Check(logoutUiStart >= 0 && logoutFinally > logoutUiStart && guestModeReset > logoutFinally &&
+        logoutOverview > guestModeReset && logoutRender > logoutOverview &&
+        mainWindowSource.Contains("await OnUiThreadAsync(() =>", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("vm.SetUiDispatcher(DispatcherQueue)", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("private readonly Grid bodyHost = new();", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("Grid.SetColumn(body, gatewayScreen ? 1 : 0);", StringComparison.Ordinal) &&
+        mainWindowSource.Contains("Grid.SetColumnSpan(body, gatewayScreen ? 1 : 3);", StringComparison.Ordinal) &&
+        !mainWindowSource.Contains("body.HorizontalAlignment = gatewayScreen", StringComparison.Ordinal),
+    "Logout always rebuilds the centered Gateway view without mutating its WinUI alignment");
+var logoutMethodStart = shellSource.IndexOf("private Task LogoutAsync()", StringComparison.Ordinal);
+var logoutMethodEnd = shellSource.IndexOf("private Task GenerateAsync()", logoutMethodStart, StringComparison.Ordinal);
+var logoutMethod = logoutMethodStart >= 0 && logoutMethodEnd > logoutMethodStart
+    ? shellSource[logoutMethodStart..logoutMethodEnd]
+    : "";
+Check(logoutMethod.Contains("finally", StringComparison.Ordinal) &&
+      logoutMethod.Contains("account.Restore(null)", StringComparison.Ordinal) &&
+      logoutMethod.Contains("try { await vault.SaveAsync(null); }", StringComparison.Ordinal) &&
+      logoutMethod.Contains("finally { await OnUiThreadAsync(() => ClearAuthenticatedUiState(", StringComparison.Ordinal) &&
+      logoutMethod.Contains("await vault.SaveAsync(null)", StringComparison.Ordinal) &&
+      logoutMethod.Contains("HasProfileAccount = false", StringComparison.Ordinal) &&
+      logoutMethod.Contains("CanManageRoles = false", StringComparison.Ordinal) &&
+      logoutMethod.Contains("ModerationWarnings.Clear()", StringComparison.Ordinal) &&
+      logoutMethod.Contains("сервер не подтвердил отзыв сессии", StringComparison.Ordinal),
+    "Desktop logout clears local credentials and user-scoped state even when server revocation fails");
+Check(mainWindowSource.Contains("BuildAdminOverviewAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildAdminUsersAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildAdminRolesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildAdminAuditAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("UpdateAdminNavigationVisibility", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AdminOverviewAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AdminAuditAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetRoleCatalogAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("CreateRoleAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("UpdateRoleAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("DeleteRoleAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetRoleHistoryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Создание и настройка пользовательской роли", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Разрешения", StringComparison.Ordinal),
+    "Desktop administrative role UI loads, creates, edits, assigns, deletes, and audits server-backed roles");
+var adminOverviewStart = mainWindowSource.IndexOf("private async Task BuildAdminOverviewAsync()", StringComparison.Ordinal);
+var adminOverviewEnd = mainWindowSource.IndexOf("private async Task BuildAdminUsersAsync()", adminOverviewStart, StringComparison.Ordinal);
+var adminOverviewUi = adminOverviewStart >= 0 && adminOverviewEnd > adminOverviewStart
+    ? mainWindowSource[adminOverviewStart..adminOverviewEnd]
+    : "";
+Check(adminOverviewUi.Contains("if (!vm.CanManageUsers)", StringComparison.Ordinal) &&
+      !adminOverviewUi.Contains("if (!vm.CanModerateCommunity)", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("openReports", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("openSupportTickets", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("activeModerationCases", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("GetPublicSystemHealthAsync", StringComparison.Ordinal) &&
+      adminOverviewUi.Contains("vm.CanViewAuditLogs", StringComparison.Ordinal),
+    "Desktop Command Center follows its API permission and shows live queue, service-health, and authorized audit data");
+var adminUsersStart = mainWindowSource.IndexOf("private async Task BuildAdminUsersAsync()", StringComparison.Ordinal);
+var adminUsersEnd = mainWindowSource.IndexOf("private async Task BuildProfessionalStatusesAsync()", adminUsersStart, StringComparison.Ordinal);
+var adminUsersUi = adminUsersStart >= 0 && adminUsersEnd > adminUsersStart ? mainWindowSource[adminUsersStart..adminUsersEnd] : "";
+Check(adminUsersUi.Contains("SearchAdminUsersAsync", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("statePicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("rolePicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("sortPicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("pageSizePicker", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("previousButton.IsEnabled", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("nextButton.IsEnabled", StringComparison.Ordinal) &&
+      adminUsersUi.Contains("ПОЛЬЗОВАТЕЛЬ / ASTAT ID", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetAdminRoleHierarchyAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SearchAdminUsersAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&state=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&sort=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&direction=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("&role=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("X-Total-Count", StringComparison.Ordinal) &&
+      accountClientSource.Contains("X-Current-Page", StringComparison.Ordinal),
+    "Desktop user directory uses server-backed role/state filters, sorting, page size, and bounded pagination totals");
+Check(mainWindowSource.Contains("Открыть карточку администратора", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetAdminUserDetailsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetAdminUserNotesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddAdminUserNoteAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("account/admin/users/{accountId:D}/detail", StringComparison.Ordinal) &&
+      accountClientSource.Contains("account/admin/users/{accountId:D}/notes", StringComparison.Ordinal),
+    "Native Desktop admin user cards show server-scoped session and audit details and support private admin notes");
+Check(mainWindowSource.Contains("data.Total / (double)data.PageSize", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Изменение роли", StringComparison.Ordinal) &&
+      accountClientSource.Contains("account/admin/audit?page=", StringComparison.Ordinal) &&
+      accountClientSource.Contains("X-Total-Count", StringComparison.Ordinal),
+    "Native Desktop Audit Center searches, filters, and pages through authorized server results");
+var moderationUiStart = mainWindowSource.IndexOf("private async Task BuildUserModerationAsync()", StringComparison.Ordinal);
+var moderationUiEnd = mainWindowSource.IndexOf("private async Task BuildAcademyAsync()", moderationUiStart, StringComparison.Ordinal);
+var moderationUi = moderationUiStart >= 0 && moderationUiEnd > moderationUiStart
+    ? mainWindowSource[moderationUiStart..moderationUiEnd]
+    : "";
+Check(moderationUi.Contains("account.GetRoleCatalogAsync()", StringComparison.Ordinal) &&
+      moderationUi.Contains("assignable.ValueKind == JsonValueKind.True", StringComparison.Ordinal) &&
+      moderationUi.Contains("Выберите роль из серверного каталога.", StringComparison.Ordinal) &&
+      !moderationUi.Contains("new[]{\"Admin\",\"Moderator\",\"Analyst\",\"Member\",\"Guest\"}", StringComparison.Ordinal),
+    "Desktop moderation assigns only currently assignable roles from the server catalog");
+Check(mainWindowSource.Contains("BuildProfessionalStatusesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Professional Statuses", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanManageProfessionalStatuses", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Основание должно содержать от 3 до 500 символов", StringComparison.Ordinal) &&
+      accountClientSource.Contains("SearchProfessionalStatusUsersAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("AssignProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetProfessionalStatusHistoryAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("CreateProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("UpdateProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("DeleteProfessionalStatusAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetProfessionalStatusCatalogHistoryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Создать или изменить пользовательский статус", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("системные статусы защищены", StringComparison.Ordinal),
+    "Desktop professional-status UI is capability-gated and supports audited custom catalog CRUD, assignment, and history");
+Check(mainWindowSource.Contains("Текущий план аккаунта", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.AccountPlan", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanManageSupport", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("не показываются вымышленные цены", StringComparison.Ordinal) &&
+      shellSource.Contains("AccountPlan = p.Plan", StringComparison.Ordinal),
+    "Plans page shows the server-backed current plan and account capabilities without fake pricing");
+Check(mainWindowSource.Contains("private async Task ShowProfile(string username)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PrimaryButtonText = \"Открыть полный профиль\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("profile.FeaturedAchievements.Contains", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetProfileAsync(username)", StringComparison.Ordinal),
+    "Desktop opens compact profile cards with authorized public details and a full-profile action");
+Check(mainWindowSource.Contains("BuildIdentitySkeleton", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Загружаем профиль…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetName(loadingText, \"Загрузка профиля\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("IsCurrentIdentityRender(generation)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("body.Children.Remove(loading)", StringComparison.Ordinal),
+    "Identity shows an accessible loading state and ignores stale profile responses after navigation");
+Check(mainWindowSource.Contains("featuredControls", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("featuredAchievements", StringComparison.Ordinal) &&
+      communityClientSource.Contains("FeaturedAchievements", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("featured_achievements", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("earnedCodes.Contains", StringComparison.Ordinal),
+    "Profile owners can select up to three earned public badges and the API filters selections against earned state");
+Check(mainWindowSource.Contains("customLinks.Text.Split", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new HyperlinkButton", StringComparison.Ordinal) &&
+      communityClientSource.Contains("string[]? CustomLinks", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("SafePublicLink", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("show(\"customLinks\")", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("custom_links=COALESCE", StringComparison.Ordinal),
+    "Profile links are owner-editable, HTTPS-only, privacy-gated, and preserved for older clients");
+Check(mainWindowSource.Contains("[\"displayName\"] = new() { Content = \"Отображаемое имя\", IsChecked = visibility.GetValueOrDefault(\"displayName\", true) }", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("displayName=optional(4,\"displayName\")", StringComparison.Ordinal),
+    "Profile owners can hide their optional display name while legacy profiles keep their current public visibility");
+Check(mainWindowSource.Contains("p.CourseCount is int courseCount", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("p.CtfCount is int ctfCount", StringComparison.Ordinal) &&
+      communityClientSource.Contains("int? CourseCount", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("academy_completions WHERE account=$1", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("academy_ctf_completions WHERE account=$1", StringComparison.Ordinal),
+    "Public Identity shows server-backed Academy and CTF progress only under activity privacy");
+var serverSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Server", "Program.cs"));
+var profileResponseSource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Models", "ProfileResponse.cs"));
+Check(serverSource.Contains("new AccountCapabilities(", StringComparison.Ordinal) &&
+      serverSource.Contains("CanManageAcademy: await RolePermissions.HasAsync", StringComparison.Ordinal) &&
+      serverSource.Contains("CanManageCommunitySettings: await RolePermissions.HasAsync", StringComparison.Ordinal) &&
+      profileResponseSource.Contains("bool CanManageAcademy = false", StringComparison.Ordinal) &&
+      profileResponseSource.Contains("bool CanManageCommunitySettings = false", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetAdminChannelPoliciesAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("UpdateChannelPolicyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CanManageCommunitySettings != true", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanModerateCommunity == true", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanManageRoles == true", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanManageUsers == true", StringComparison.Ordinal) &&
+      shellSource.Contains("capabilities?.CanViewAuditLogs == true", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanManageUsers", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("vm.CanViewAuditLogs", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("ProfileRoleName.Contains(\"модератор\"", StringComparison.Ordinal),
+    "Administrative navigation and controls use server-computed capabilities and fail closed without them");
+Check(communityEndpointsSource.Contains("PlatformPermission.PublishNews", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("PlatformPermission.ManageAcademy", StringComparison.Ordinal),
+    "News and Academy administration use their server permission keys");
+var globalSearchMethodStart = mainWindowSource.IndexOf("private async Task OpenGlobalSearchAsync()", StringComparison.Ordinal);
+var globalSearchMethodEnd = mainWindowSource.IndexOf("private void BuildNexus()", globalSearchMethodStart, StringComparison.Ordinal);
+var globalSearchMethodSource = globalSearchMethodStart >= 0 && globalSearchMethodEnd > globalSearchMethodStart
+    ? mainWindowSource[globalSearchMethodStart..globalSearchMethodEnd]
+    : "";
+var globalSearchAuthGuard = globalSearchMethodSource.IndexOf("if (vm.HasProfileAccount)", StringComparison.Ordinal);
+var globalSearchForumSearch = globalSearchMethodSource.IndexOf("api.GetForumTopicsAsync(term)", StringComparison.Ordinal);
+Check(mainWindowSource.Contains("OpenGlobalSearchAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetName(query, \"Общий поиск по доступным разделам и локальным заметкам\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("dialog.Opened += (_, _) => query.Focus(FocusState.Programmatic)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("query.KeyDown += (_, args)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("args.Key != Windows.System.VirtualKey.Enter", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("_ = Run(SearchAsync)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("MaxLength = 100", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("term.Length is < 2 or > 100", StringComparison.Ordinal) &&
+      globalSearchAuthGuard >= 0 && globalSearchAuthGuard < globalSearchForumSearch &&
+      globalSearchMethodSource.Contains("Войдите, чтобы искать по форуму, Nexus и новостям.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetForumTopicsAsync(term)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.SearchMessagesAsync(term)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetNewsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("store.SearchNotesAsync(term)", StringComparison.Ordinal) &&
+      globalSearchMethodSource.Contains("hits.Take(60)", StringComparison.Ordinal) &&
+      globalSearchMethodSource.Contains("Показано 60 из {hits.Count} результатов.", StringComparison.Ordinal) &&
+      globalSearchMethodSource.Contains("pendingAcademyCourseId = courseId", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("string.Equals(pendingAcademyCourseId, courseId, StringComparison.Ordinal)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await OpenAcademyCourseAsync(course, courseId, completed, serverCompleted, local)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("button.Visibility != Visibility.Visible", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("hits.Add(new(\"Раздел\"", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("channel=rd.GetString(11)", StringComparison.Ordinal),
+    "Global search covers visible navigation and real authorized API/local sources without exposing hidden admin pages");
+Check(mainWindowSource.Contains("PlaceholderText = \"Поиск в Nexus (2–100 символов)\", MaxLength = 100", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PlaceholderText=\"Поиск по темам (до 100 символов)\",MaxLength=100", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("query.Length is > 0 and < 2", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("query.Length > 100", StringComparison.Ordinal) &&
+      communityEndpointsSource.Contains("q.Trim().Length is <2 or >100", StringComparison.Ordinal),
+    "Desktop Forum and Nexus search limits match API validation");
+Check(accountClientSource.Contains("LoginHistoryAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("MarkLoginHistoryReadAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RefreshNotificationSummaryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowNotificationCenterAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetSupportNotificationsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.MarkSupportNotificationReadAsync(notification.Id)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ticketLookupError = Explain(ex)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Не удалось загрузить список обращений; уведомление останется непрочитанным.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Новые уведомления безопасности и поддержки", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowLoginHistoryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddLoginHistorySettingsAsync", StringComparison.Ordinal),
+    "Desktop notification center combines backend-backed security and support notifications while preserving login history");
+Check(localStoreSource.Contains("RestoreAsync(string source) => _ = await ImportBackupAsync(source)", StringComparison.Ordinal) &&
+      localStoreSource.Contains("INSERT OR IGNORE INTO notes", StringComparison.Ordinal) &&
+      localStoreSource.Contains("INSERT OR IGNORE INTO settings", StringComparison.Ordinal),
+    "Local restore merges validated backup records without deleting or overwriting existing data");
+Check(investigationArchiveSource.Contains("EvidenceVaultStore.VerifyEncryptedCopyAsync", StringComparison.Ordinal) &&
+      investigationArchiveSource.Contains("MaxArchiveBytes", StringComparison.Ordinal) &&
+      investigationArchiveSource.Contains("ReparsePoint", StringComparison.Ordinal) &&
+      mainWindowSource.Contains(".arvbackup", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("InvestigationArchiveStore.ImportAsync", StringComparison.Ordinal),
+    "Investigation archive validates encrypted evidence, bounds ZIP contents, rejects path links, and is wired to Desktop backup settings");
+var contentDialogCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+ContentDialog\s*\{").Count;
+var darkContentDialogCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+ContentDialog\s*\{\s*RequestedTheme\s*=\s*ElementTheme\.Dark").Count;
+Check(contentDialogCount > 0 && darkContentDialogCount == contentDialogCount,
+    "Every Desktop ContentDialog explicitly follows the dark platform theme");
+var inputControlCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{").Count;
+var darkInputControlCount = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{\s*RequestedTheme\s*=\s*ElementTheme\.Dark,\s*Background\s*=\s*Brush\(UiTokens\.(?:Canvas|Surface)\),\s*Foreground\s*=\s*Brush\(UiTokens\.(?:Text|TextPrimary)\),\s*BorderBrush\s*=\s*Brush\(UiTokens\.CardBorder\)").Count;
+Check(inputControlCount > 0 && darkInputControlCount == inputControlCount,
+    "Every Desktop text input and selector explicitly uses a dark surface, readable foreground, and contrasting border");
+var applicationResources = File.ReadAllText(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "App.xaml"));
+Check(applicationResources.Contains("x:Key=\"TextControlBackgroundFocused\" Color=\"#111218\"", StringComparison.Ordinal) &&
+      applicationResources.Contains("x:Key=\"ComboBoxBackgroundFocused\" Color=\"#111218\"", StringComparison.Ordinal) &&
+      applicationResources.Contains("x:Key=\"TextControlForegroundFocused\" Color=\"#F1F3F5\"", StringComparison.Ordinal),
+    "Application-level WinUI input-state resources keep focused popup controls dark and readable");
+var accessibleInputNames = new[]
+{
+    "SetName(iocProvider, \"Провайдер для проверки IOC\")",
+    "SetName(filter, \"Фильтр категорий новостей\")",
+    "SetName(runtimePicker, \"Среда выполнения скрипта WSL\")",
+    "SetName(editor, label)",
+    "SetName(role, $\"Новая роль пользователя {user.UserName}\")",
+    "SetName(action, $\"Действие модерации для {user.UserName}\")",
+    "SetName(periodFilter, \"Период рейтинга\")",
+    "SetName(directionFilter, \"Раздел рейтинга\")",
+    "SetName(picker, \"Категория обращения в поддержку\")",
+    "SetName(rating, \"Оценка поддержки от 1 до 5\")",
+    "SetName(states, \"Новый статус обращения\")",
+    "SetName(priorities, \"Новый приоритет обращения\")",
+    "SetName(assignees, \"Ответственный за обращение\")",
+    "SetName(box, title)"
+};
+Check(accessibleInputNames.All(name => mainWindowSource.Contains(name, StringComparison.Ordinal)),
+    "Dynamic selectors and text fields expose purpose-specific Russian UI Automation names");
+var inputSourceLines = mainWindowSource.Split('\n');
+var variableInputInitializers = System.Text.RegularExpressions.Regex.Matches(
+    mainWindowSource, @"var\s+(?<name>\w+)\s*=\s*new\s+(?:TextBox|PasswordBox|ComboBox)\s*\{(?<props>[^}]*)\}");
+var controlsWithAccessibleCue = 0;
+foreach (System.Text.RegularExpressions.Match initializer in variableInputInitializers)
+{
+    var properties = initializer.Groups["props"].Value;
+    if (System.Text.RegularExpressions.Regex.IsMatch(properties, @"\b(?:PlaceholderText|Header)\s*="))
+    {
+        controlsWithAccessibleCue++;
+        continue;
+    }
+
+    var initializerLine = mainWindowSource.AsSpan(0, initializer.Index).Count('\n');
+    var followingLines = string.Join("\n", inputSourceLines.Skip(initializerLine + 1).Take(5));
+    var name = System.Text.RegularExpressions.Regex.Escape(initializer.Groups["name"].Value);
+    if (System.Text.RegularExpressions.Regex.IsMatch(
+            followingLines, $@"AutomationProperties\.SetName\(\s*{name}\s*,"))
+        controlsWithAccessibleCue++;
+}
+Check(variableInputInitializers.Count > 0 &&
+      controlsWithAccessibleCue == variableInputInitializers.Count,
+    $"Every variable text input and selector has a placeholder, header, or nearby UI Automation name ({controlsWithAccessibleCue}/{variableInputInitializers.Count})");
+Check(mainWindowSource.Contains("var toolCards = new StackPanel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("categoryCards", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new ResponsiveWrapPanel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center", StringComparison.Ordinal) &&
+      responsiveWrapPanelSource.Contains("GetColumnCount", StringComparison.Ordinal) &&
+      responsiveWrapPanelSource.Contains("GetItemWidth", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Копировать результат", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранить результат…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("В расследование", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Запустить", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("В избранное", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("i · Справка", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowToolHelpAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RequestedTheme = ElementTheme.Dark", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var box = new TextBox { RequestedTheme = ElementTheme.Dark", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Background = Brush(UiTokens.Card)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Выполняется… Максимальное время", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("● Выполняется…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var localInput = input.Text;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RunLocalArsenal(entry.Item2, localInput)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Windows DPAPI", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SaveEncryptedCopyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("VerifyEncryptedCopyAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("файл не включается в SQLite-резервную копию", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отменить выполнение", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CancellationTokenSource(TimeSpan.FromMinutes(2))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RunWindowsSecurityAuditAsync(runToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RunWindowsSecurityAuditAsync(CancellationToken cancellationToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CreateLinkedTokenSource(cancellationToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("process.Kill(entireProcessTree: true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("WaitForExitAsync(reapTimeout.Token)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Дочерний процесс проверки не завершился после команды остановки", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("arsenal:history-enabled", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История выключена и очищена", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SearchNvdAsync(input.Text, runToken)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Network Diagnostics", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Training Tools", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("academy.local", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Экспорт отчёта…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("DrawGraph(zoom.Value)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Maximum = 1.6", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("CornerRadius = new CornerRadius(7)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("PointerEntered", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var primaryActions = new StackPanel { Orientation = Orientation.Horizontal", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("var secondaryActions = new StackPanel { Orientation = Orientation.Horizontal", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("actions.Children.Add(secondaryActions)", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("BuildComingSoon", StringComparison.Ordinal),
+    "Arsenal per-tool launch/favorites/help, 15 categories, local investigation capture, exports, graph, and shared rounded buttons are wired");
+Check(mainWindowSource.Contains("output.Text = \"\";", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ToolExecutionErrorDisplayText.Describe(ex)", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Ошибка: \" + ex.GetType().Name", StringComparison.Ordinal),
+    "Arsenal clears stale results before reruns and presents failures through the safe localized error mapper");
+Check(mainWindowSource.Contains("\"dns.lookup\" => \"Готово · системный DNS\"", StringComparison.Ordinal),
+    "Arsenal labels DNS completion as a system resolver lookup, not local-only analysis");
+Check(mainWindowSource.Contains("\"source.verify\" => \"Готово · публичный HTTPS/TLS\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"network.trace\" => \"Готово · трассировка маршрута\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("_ => \"Готово · операция выполнена\"", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("_ => \"Готово • локальный анализ\"", StringComparison.Ordinal),
+    "Arsenal does not label network operations as local-only and gives specific completion status for common network tools");
+var arsenalCatalogStart = mainWindowSource.IndexOf("var catalog = new Dictionary", StringComparison.Ordinal);
+var arsenalCatalogEnd = arsenalCatalogStart < 0 ? -1 : mainWindowSource.IndexOf("var legacyToolLabels", arsenalCatalogStart, StringComparison.Ordinal);
+var arsenalDispatcherStart = mainWindowSource.IndexOf("runSelectedToolAsync = async", StringComparison.Ordinal);
+var arsenalDispatcherEnd = arsenalDispatcherStart < 0 ? -1 : mainWindowSource.IndexOf("historyButton = Button(\"\", async () =>", arsenalDispatcherStart, StringComparison.Ordinal);
+var arsenalCatalog = arsenalCatalogStart >= 0 && arsenalCatalogEnd > arsenalCatalogStart
+    ? mainWindowSource[arsenalCatalogStart..arsenalCatalogEnd]
+    : string.Empty;
+var arsenalDispatcher = arsenalDispatcherStart >= 0 && arsenalDispatcherEnd > arsenalDispatcherStart
+    ? mainWindowSource[arsenalDispatcherStart..arsenalDispatcherEnd]
+    : string.Empty;
+var catalogToolMatches = System.Text.RegularExpressions.Regex.Matches(
+    arsenalCatalog, "\\(\"[^\"\\r\\n]*\",\\s*\"([a-z0-9.]+)\",\\s*\"[^\"\\r\\n]*\"\\)");
+var catalogToolIds = catalogToolMatches.Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+var implementedToolIds = new HashSet<string>(StringComparer.Ordinal);
+foreach (System.Text.RegularExpressions.Match conditional in System.Text.RegularExpressions.Regex.Matches(
+             arsenalDispatcher, "entry\\.Item2\\s*(?:==|is)\\s*([^;\\r\\n\\)]+)"))
+    foreach (System.Text.RegularExpressions.Match id in System.Text.RegularExpressions.Regex.Matches(
+                 conditional.Groups[1].Value, "\"([a-z0-9.]+)\""))
+        implementedToolIds.Add(id.Groups[1].Value);
+var sharedToolEngine = await File.ReadAllTextAsync(Path.Combine(
+    repositoryRoot, "src", "AstatRadon.Core", "Tools", "ToolEngine.cs"));
+foreach (System.Text.RegularExpressions.Match id in System.Text.RegularExpressions.Regex.Matches(
+             sharedToolEngine, "(?m)^\\s*\"([a-z0-9.]+)\"\\s*=>"))
+    implementedToolIds.Add(id.Groups[1].Value);
+var unhandledCatalogTools = catalogToolIds.Except(implementedToolIds, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+Check(catalogToolMatches.Count > 0 && catalogToolIds.Count > 0 && unhandledCatalogTools.Length == 0,
+    "Every Arsenal catalog operation has a Desktop dispatcher or shared local-tool implementation");
+Check(mainWindowSource.Contains("BuildImportedLinuxToolsSectionAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Импортированные Linux-инструменты · WSL", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Запускайте только код из источника, которому доверяете.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Запустить непроверенный код?", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Скрипт получит права пользователя этого WSL-дистрибутива", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("/mnt/c", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RefreshLinuxRuntimeAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ImportToolArchiveAsync(file.Path)", StringComparison.Ordinal) &&
+      mainWindowSource.IndexOf("await viewModel.LoadImportedPackagesAsync();", StringComparison.Ordinal) <
+          mainWindowSource.IndexOf("packagePicker.ItemsSource = viewModel.ImportedPackages;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("RunSelectedLinuxToolAsync", StringComparison.Ordinal),
+    "Imported WSL tools are reachable in Arsenal and disclose host access with per-run confirmation");
+Check(mainWindowSource.Contains("BuildOverviewAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("BuildOverviewSkeleton", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("overviewLoadingPlaceholder", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Загружаем обзор…", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetName(loadingText, \"Загрузка обзора\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("body.Children.Remove(overviewLoadingPlaceholder)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetProgressionAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetNewsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetForumTopicsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await store.SearchNotesAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Настроить виджеты", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ui:overview-widgets", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ConfigureOverviewWidgetsAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("JsonSerializer.Serialize(selected)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("active-cases", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("recent-tools", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("favorite-tools", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetSettingAsync(\"arsenal:recent\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetSettingAsync(\"arsenal:favorites\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetOverviewUpdateSummaryAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("GetPublicReleasesAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("release.TryGetProperty(\"channel\", out var channel) && string.Equals(channel.GetString(), websitePackage.Channel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (matchingApiRelease && selectedChannelMatches)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Скачивание включается только при совпадении канала, версии, размера и SHA-256", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Доступно обновление · {displayChannel}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("updates:channel", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new[] { \"Stable\", \"Beta\", \"Alpha\" }", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private static string LocalizeReleaseChannel(string channel)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Alpha\" => \"Альфа\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Tag = item", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("selector.SelectedIndex = channel switch", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Канал: {displayChannel}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("notifications", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Открыть уведомления", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("status.Text = \"Сессия аккаунта подключена\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("overview:progress-failed-", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("new ProgressBar { Minimum = 0, Maximum = total", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (visibleWidgets.Contains(\"rank\") || visibleWidgets.Contains(\"achievements\"))", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("visibleWidgets.Contains(\"news\")", StringComparison.Ordinal),
+    "Workspace dashboard shows an accessible skeleton while loading, then uses server/local data and configurable widgets");
+Check(mainWindowSource.Contains("private void OverviewCard(string title, string description)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private static void ArrangeOverviewCards(Grid grid, double width)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("OverviewCardLayoutPolicy.GetColumnCount(width)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("OverviewCardLayoutPolicy.GetGridPosition(index, columns)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Grid.SetRow(card, row);", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Grid.SetColumn(card, column);", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("overviewCardsGrid.SizeChanged", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("OverviewCard(\"Последние новости\"", StringComparison.Ordinal),
+    "Dashboard widgets use a responsive 1/2/3-column layout and recalculate after window resizing");
+Check(OverviewCardLayoutPolicy.GetColumnCount(0) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(-1) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(double.NaN) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(double.NegativeInfinity) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(double.PositiveInfinity) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(639.99) == 1 &&
+      OverviewCardLayoutPolicy.GetColumnCount(640) == 2 &&
+      OverviewCardLayoutPolicy.GetColumnCount(1119.99) == 2 &&
+      OverviewCardLayoutPolicy.GetColumnCount(1120) == 3,
+    "Dashboard column policy switches at the exact 640 and 1120 DIP breakpoints");
+Check(OverviewCardLayoutPolicy.GetGridPosition(0, 1) == (0, 0) &&
+      OverviewCardLayoutPolicy.GetGridPosition(8, 1) == (8, 0) &&
+      OverviewCardLayoutPolicy.GetGridPosition(5, 2) == (2, 1) &&
+      OverviewCardLayoutPolicy.GetGridPosition(8, 3) == (2, 2),
+    "Dashboard card indexes map to the expected grid row and column in one-, two-, and three-column layouts");
+Check(OverviewCardLayoutPolicy.ShouldStackQuickActions(0) &&
+      OverviewCardLayoutPolicy.ShouldStackQuickActions(819.99) &&
+      !OverviewCardLayoutPolicy.ShouldStackQuickActions(820) &&
+      OverviewCardLayoutPolicy.ShouldStackQuickActions(double.NaN) &&
+      OverviewCardLayoutPolicy.ShouldStackQuickActions(double.PositiveInfinity),
+    "Dashboard quick actions stack below their inline-width breakpoint");
+Check(mainWindowSource.Contains("Text = NavigationLabel(page)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Интеллектуальная платформа AstatRadon", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalizeCardTitle(title)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalizeRank(x.Rank)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Recruit\" => \"Новобранец\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ASTAT · Обновления", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"Nexus\" => DesktopText.Get(\"Navigation.Nexus\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("new(\"Nexus\", message.Author", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Имя пользователя и ASTAT ID изменить нельзя.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Текущая версия настольного приложения:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Идентификатор CVE или ключевые слова", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("той же серверной части, что и сайт", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("встроенным механизмом инструментов", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сервер не вернул историю релизов.", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Поиск по имени пользователя, адресу эл. почты", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("записано в журнал аудита", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("будут проверены подпись, токен, режим IP", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("последняя версия канала «{displayChannel}»:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("string.IsNullOrEmpty(uri.UserInfo)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Открыть источник загрузки · {releaseUri.IdnHost}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Для проверки обновлений выбран канал: {LocalizeReleaseChannel(selectedChannel)}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Точное имя пользователя AstatRadon", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Введите точное имя пользователя", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Имя пользователя: {profile.Username}", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Последний опубликованный Stable", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Точный username AstatRadon", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Backend не вернул историю релизов", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Поиск по username", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("В строгом режиме IP сравнивается", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Модерация в настольном приложении", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Moderation from Desktop", StringComparison.Ordinal),
+    "Desktop page headers and core platform cards use Russian display labels without changing internal routes");
+Check(mainWindowSource.Contains("private void ShowToast(string message, bool isError)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("toastTimer.Interval = TimeSpan.FromSeconds(6)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ShowToast(message, isError: true)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AutomationProperties.SetLiveSetting(toastText, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("status.Text = message", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Desktop UI operation failed", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("b.Click += (_, _) => _ = Run(() =>", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("private static async Task Run(Func<Task> action) { try { await action(); } catch { } }", StringComparison.Ordinal),
+    "Sync and async button failures are logged safely and appear in the status line and accessible toast");
+var guardedAsyncRoutes = new[]
+{
+    "BuildForumAsync", "BuildDispatchAsync", "BuildIdentityAsync", "BuildArsenalPageAsync",
+    "BuildSettingsAsync", "BuildSecurityAsync", "BuildModerationAsync", "BuildAdminOverviewAsync", "BuildAdminUsersAsync",
+    "BuildAdminRolesAsync", "BuildProfessionalStatusesAsync", "BuildAdminAuditAsync", "BuildInvestigationsAsync",
+    "BuildIntelligenceMapAsync", "BuildAcademyAsync", "BuildAchievementsAsync", "BuildRankAsync", "BuildReleasesAsync",
+    "BuildRoadmapAsync", "BuildSystemStatusAsync", "BuildSupportAsync", "BuildGitHubAsync", "BuildOverviewAsync"
+};
+Check(guardedAsyncRoutes.All(builder => builder == "BuildOverviewAsync"
+        ? mainWindowSource.Contains("_ = Run(() => BuildOverviewAsync(currentGeneration));", StringComparison.Ordinal)
+        : builder == "BuildIdentityAsync"
+            ? mainWindowSource.Contains("_ = Run(() => BuildIdentityAsync(currentGeneration));", StringComparison.Ordinal)
+        : builder == "BuildDispatchAsync"
+            ? mainWindowSource.Contains("_ = Run(() => BuildDispatchAsync(currentGeneration));", StringComparison.Ordinal)
+        : mainWindowSource.Contains($"_ = Run({builder});", StringComparison.Ordinal)),
+    "Async page builders route through the guarded UI error handler");
+Check(mainWindowSource.Contains("NavigationGroup.Development\", [\"Academy\", \"Achievements\", \"Leaderboard\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Leaderboard\": if (RequireAccount()) _ = Run(BuildRankAsync); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Navigation.Leaderboard", StringComparison.Ordinal),
+    "User leaderboard has a dedicated localized, authenticated Desktop navigation page");
+Check(mainWindowSource.Contains("NavigationGroup.Account\", [\"Identity\", \"Security\", \"Account Security\", \"Plans\", \"Support\"]", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Security\": if (RequireAccount()) _ = Run(BuildSecurityAsync); break;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("securityItem.Click += (_, _) => { page = \"Security\"; RenderPage(); };", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddLoginHistorySettingsAsync();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddDeviceTrustSettingsAsync();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddSessionSettingsAsync();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("await AddSecurityNotificationSettingsAsync();", StringComparison.Ordinal),
+    "Security has a dedicated localized, authenticated page with account and device controls");
+Check(mainWindowSource.Contains("private bool IsCurrentOverviewRender(int generation)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (!IsCurrentOverviewRender(generation)) return;", StringComparison.Ordinal),
+    "Overview stops applying delayed results after navigation changes the rendered page");
+Check(mainWindowSource.Contains("Скачать и проверить пакет", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отменить загрузку", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Открыть папку загрузок", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Проверка RSA-подписи доступна после настройки доверенного ключа издателя", StringComparison.Ordinal),
+    "Releases provides cancellable SHA-256 downloads, optional trusted signature verification, and no auto-install");
+Check(mainWindowSource.Contains("public const string Surface = \"#111218\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string Success = \"#32D583\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string AccentBright = \"#FF7040\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string NavigationSurface = \"#17181F\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("public const string MapLabelSurface = \"#CC101116\"", StringComparison.Ordinal) &&
+      !System.Text.RegularExpressions.Regex.IsMatch(mainWindowSource, "Brush\\(\"#[0-9A-Fa-f]{6}\"\\)", System.Text.RegularExpressions.RegexOptions.CultureInvariant) &&
+      !mainWindowSource.Contains("Brush(\"#111218\")", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Brush(\"#32D583\")", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("Brush(\"#FF7040\")", StringComparison.Ordinal),
+    "Desktop surfaces and repeated semantic colors use the shared named token palette");
+var toolAvailabilitySource = await File.ReadAllTextAsync(Path.Combine(
+    Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Models", "ToolAvailabilityDisplayText.cs"));
+Check(LocalNoteDisplayText.Title("Case · DNS review") == "Кейс · DNS review" &&
+      LocalNoteDisplayText.Title("Research · Domain report") == "Исследование · Domain report" &&
+      LocalNoteDisplayText.Title("Entity · host · example.org") == "Сущность · host · example.org" &&
+      LocalNoteDisplayText.Title("Evidence · sample.txt") == "Доказательство · sample.txt" &&
+      LocalNoteDisplayText.Kind("Evidence") == "Доказательство" &&
+      LocalNoteDisplayText.Status("On Hold") == "Приостановлен" &&
+      LocalNoteDisplayText.Priority("Critical") == "Критический" &&
+      LocalNoteDisplayText.Title("Custom user title") == "Custom user title" &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Title(note.Title)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Kind(note.Kind)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Status(note.Status)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LocalNoteDisplayText.Priority(note.Priority)", StringComparison.Ordinal),
+    "Local investigation titles, kinds, statuses, and priorities use Russian labels without changing persisted keys");
+Check(ToolAvailabilityDisplayText.Label("API Required") == "Требуется API-ключ" &&
+      ToolAvailabilityDisplayText.Label("api_required") == "Требуется API-ключ" &&
+      ToolAvailabilityDisplayText.Label("ready") == "Доступно" &&
+      ToolAvailabilityDisplayText.Label("Coming Soon") == "Запланировано" &&
+      ToolAvailabilityDisplayText.Label("new_future_state") == "new_future_state" &&
+      mainWindowSource.Contains("ToolAvailabilityDisplayText.Label(item.State)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("ToolAvailabilityDisplayText.Label(tuple.Item3)", StringComparison.Ordinal) &&
+      toolAvailabilitySource.Contains("_ => availability", StringComparison.Ordinal),
+    "Arsenal availability labels are centralized in Russian while stable status keys and unknown future values are preserved");
+ Check(mainWindowSource.Contains("[\"dns.lookup\"] = \"Разрешает доменное имя через системный DNS-резолвер Windows. Результат может зависеть от DNS-настроек и локального кэша; общий API не используется.\"", StringComparison.Ordinal) &&
+       mainWindowSource.Contains("\"dns.lookup\" => \"системный DNS-резолвер\"", StringComparison.Ordinal),
+     "Desktop Arsenal accurately describes DNS lookup as a system resolver operation, not a shared API call");
+Check(mainWindowSource.Contains("static bool RequiresTextInput(string id)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("input.StartBringIntoView();", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"url.inspect\" or \"code.template\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("\"code.template\" => \"Python\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Язык шаблона: Python, C#, C++, JavaScript", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Введите данные в поле ниже, затем запустите выбранный инструмент.", StringComparison.Ordinal),
+    "Desktop Arsenal takes users to the input field when a selected tool needs text and the field is empty");
+ Check(mainWindowSource.Contains("Поиск по настройкам", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case CheckBox checkBox:", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("TextBlock textBlock => textBlock.Text", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Активные сессии", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("account.SessionsAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("account.RevokeSessionAsync(session)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Локальные данные", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("case \"Releases\"", StringComparison.Ordinal),
+    "Settings search covers categorized local/server preferences and exposes backend session review and revocation");
+var settingsRouteStart = mainWindowSource.IndexOf("case \"Настройки\":", StringComparison.Ordinal);
+var settingsRouteEnd = settingsRouteStart < 0 ? -1 : mainWindowSource.IndexOf("case \"Модерация\":", settingsRouteStart, StringComparison.Ordinal);
+var settingsBuilderStart = mainWindowSource.IndexOf("private async Task BuildSettingsAsync()", StringComparison.Ordinal);
+var settingsBuilderEnd = settingsBuilderStart < 0 ? -1 : mainWindowSource.IndexOf("private async Task AddArsenalHistoryPreferenceAsync()", settingsBuilderStart, StringComparison.Ordinal);
+var settingsBuilder = settingsBuilderStart >= 0 && settingsBuilderEnd > settingsBuilderStart
+    ? mainWindowSource[settingsBuilderStart..settingsBuilderEnd]
+    : string.Empty;
+Check(settingsRouteEnd > settingsRouteStart &&
+      mainWindowSource[settingsRouteStart..settingsRouteEnd].Contains("_ = Run(BuildSettingsAsync)", StringComparison.Ordinal) &&
+      !mainWindowSource[settingsRouteStart..settingsRouteEnd].Contains("RequireAccount()", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await AddSettingsGroup(\"Внешний вид\"", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await AddSettingsGroup(\"API-ключи\"", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("if (vm.HasProfileAccount)", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await AddSettingsGroup(\"Активные сессии\", AddSessionSettingsAsync)", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("await account.GetPlatformSettingsAsync()", StringComparison.Ordinal),
+    "Guest Settings exposes local preferences while account security and platform data remain authenticated");
+Check(mainWindowSource.Contains("AddArsenalHistoryPreferenceAsync", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Сохранять названия недавно запущенных инструментов Arsenal", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetSettingAsync(\"arsenal:history-enabled\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("SetSettingAsync(\"arsenal:recent\", string.Empty)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Локальная история Arsenal выключена, список недавних инструментов очищен.", StringComparison.Ordinal),
+    "Privacy settings persist Arsenal history preference and clear recent tools when disabled");
+Check(settingsBuilder.Contains("AutomationProperties.SetName(categoryFilter, \"Категория настроек\")", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("AutomationProperties.SetName(settingsSearch, \"Поиск по настройкам\")", StringComparison.Ordinal) &&
+      settingsBuilder.Contains("AutomationProperties.SetName(selector, \"Канал обновлений\")", StringComparison.Ordinal),
+    "Settings category, search, and update-channel controls expose descriptive screen-reader names");
+Check(mainWindowSource.Contains("AddCredentialEditor(\"URLhaus\", \"URLhaus\", \"URLhaus · ключ API\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("AddCredentialEditor(\"ThreatFox\", \"ThreatFox\", \"ThreatFox · ключ API\")", StringComparison.Ordinal),
+    "Russian Settings localizes URLhaus and ThreatFox credential field names");
+Check(mainWindowSource.Contains("notifications:login-history-auto-refresh", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("private bool securityNotificationsEnabled;", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("securityNotificationsEnabled = string.Equals(await localStore.GetSettingAsync(\"notifications:login-history-auto-refresh\"), \"true\"", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (vm.HasProfileAccount) await RefreshNotificationSummaryAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("if (securityNotificationsEnabled)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("unreadSupportCount = (await api.GetSupportNotificationsAsync()).Count", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("История входов остаётся доступна вручную", StringComparison.Ordinal),
+    "Security notification preference controls login polling while support notification counts refresh independently");
+
 var directory = Directory.CreateTempSubdirectory("astatradon-smoke-");
 try
 {
+    if (OperatingSystem.IsWindows())
+    {
+        var evidenceSource = Path.Combine(directory.FullName, "evidence-source.bin");
+        var evidenceEncrypted = Path.Combine(directory.FullName, "evidence.arve");
+        var evidenceTampered = Path.Combine(directory.FullName, "evidence-tampered.arve");
+        var evidenceBytes = Enumerable.Range(0, 180_000).Select(i => (byte)((i * 31 + 17) & 255)).ToArray();
+        await File.WriteAllBytesAsync(evidenceSource, evidenceBytes);
+        var savedEvidence = await EvidenceVaultStore.SaveEncryptedCopyAsync(evidenceSource, evidenceEncrypted);
+        Check(savedEvidence.Size == evidenceBytes.Length && savedEvidence.Sha256 == Convert.ToHexString(SHA256.HashData(evidenceBytes)) && EvidenceVaultStore.IsEncryptedCopy(evidenceEncrypted), "Evidence Vault encrypts local copies with DPAPI and records the source SHA-256");
+        var encryptedFileBytes = await File.ReadAllBytesAsync(evidenceEncrypted);
+        Check(encryptedFileBytes.AsSpan().IndexOf(evidenceBytes) < 0, "Evidence Vault files do not contain the plaintext source bytes");
+        var verifiedEvidence = await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceEncrypted, savedEvidence.Sha256);
+        Check(verifiedEvidence.Match && verifiedEvidence.Size == evidenceBytes.Length, "Evidence Vault verifies encrypted content without writing plaintext copies");
+        var emptyEvidence = Path.Combine(directory.FullName, "empty.bin");
+        var emptyEncrypted = Path.Combine(directory.FullName, "empty.arve");
+        await File.WriteAllBytesAsync(emptyEvidence, []);
+        var savedEmpty = await EvidenceVaultStore.SaveEncryptedCopyAsync(emptyEvidence, emptyEncrypted);
+        var verifiedEmpty = await EvidenceVaultStore.VerifyEncryptedCopyAsync(emptyEncrypted, savedEmpty.Sha256);
+        Check(verifiedEmpty.Match && verifiedEmpty.Size == 0, "Evidence Vault handles empty files");
+        File.Copy(evidenceEncrypted, evidenceTampered);
+        var tamperedBytes = await File.ReadAllBytesAsync(evidenceTampered);
+        tamperedBytes[200] ^= 0x40;
+        await File.WriteAllBytesAsync(evidenceTampered, tamperedBytes);
+        var tamperingRejected = false;
+        try { tamperingRejected = !(await EvidenceVaultStore.VerifyEncryptedCopyAsync(evidenceTampered, savedEvidence.Sha256)).Match; }
+        catch (CryptographicException) { tamperingRejected = true; }
+        Check(tamperingRejected, "Evidence Vault rejects modified DPAPI-protected chunks");
+
+        var archiveVault = Path.Combine(directory.FullName, "archive-vault");
+        var restoredVault = Path.Combine(directory.FullName, "restored-vault");
+        Directory.CreateDirectory(archiveVault);
+        var archiveBlob = Path.Combine(archiveVault, "0123456789abcdef0123456789abcdef.arve");
+        File.Copy(evidenceEncrypted, archiveBlob);
+        var archiveSource = new LocalStore(Path.Combine(directory.FullName, "archive-source.sqlite"));
+        await archiveSource.InitializeAsync();
+        await archiveSource.SaveNoteAsync(new Note("archive-case", "Portable case", "Case data", false, false, DateTimeOffset.UtcNow, "Case", "Active", "High", "backup"));
+        await archiveSource.SaveNoteAsync(new Note("archive-evidence", "Evidence · sample", $"SHA-256: {savedEvidence.Sha256}\nЛокальная копия: {archiveBlob}", false, false, DateTimeOffset.UtcNow, "Evidence"));
+        var archivePath = Path.Combine(directory.FullName, "investigation.arvbackup");
+        await InvestigationArchiveStore.ExportAsync(archiveSource, archivePath, archiveVault);
+        var archiveTarget = new LocalStore(Path.Combine(directory.FullName, "archive-target.sqlite"));
+        await archiveTarget.InitializeAsync();
+        await archiveTarget.SaveNoteAsync(new Note("archive-case", "Local case", "Keep this version", false, false, DateTimeOffset.UtcNow, "Case"));
+        Check(await InvestigationArchiveStore.ImportAsync(archiveTarget, archivePath, restoredVault) == 1, "Investigation archive restores only non-conflicting records");
+        var restoredEvidence = (await archiveTarget.SearchNotesAsync()).Single(note => note.Id == "archive-evidence");
+        var restoredEvidencePath = restoredEvidence.Content.Split('\n').Single(line => line.StartsWith("Локальная копия: ", StringComparison.Ordinal))["Локальная копия: ".Length..];
+        var restoredVerification = await EvidenceVaultStore.VerifyEncryptedCopyAsync(restoredEvidencePath, savedEvidence.Sha256);
+        Check(File.Exists(restoredEvidencePath) && restoredVerification.Match && (await archiveTarget.SearchNotesAsync()).Single(note => note.Id == "archive-case").Content == "Keep this version", "Investigation archive remaps authenticated encrypted evidence and preserves ID conflicts");
+    }
+
     var path = Path.Combine(directory.FullName, "test.sqlite");
     var store = new LocalStore(path);
     await store.InitializeAsync();
     await store.SetSettingAsync("smoke", "saved");
     await store.SaveNoteAsync(new Note("smoke", "Test title", "Test note", false, false, DateTimeOffset.UtcNow));
+    await store.SetSettingAsync("backup-only", "imported");
+    await store.SaveNoteAsync(new Note("backup-only", "Backup note", "From the backup", false, false, DateTimeOffset.UtcNow));
+    await store.SaveNoteAsync(new Note("case-1", "Case · DNS review", "Case notes", false, false, DateTimeOffset.UtcNow, "Case", "Active", "High", "osint, dns"));
     var reopened = new LocalStore(path);
     Check(await reopened.GetSettingAsync("smoke") == "saved", "SQLite setting persistence");
-    Check((await reopened.SearchNotesAsync()).Single().Content == "Test note", "SQLite note persistence");
+    var persistedNotes = await reopened.SearchNotesAsync();
+    Check(persistedNotes.Count == 3 && persistedNotes.Single(n => n.Id == "case-1") is { Kind: "Case", Status: "Active", Priority: "High", Tags: "osint, dns" }, "SQLite note and case metadata persistence");
+    var backupPath = Path.Combine(directory.FullName, "backup.db");
+    await reopened.BackupAsync(backupPath);
+    var targetPath = Path.Combine(directory.FullName, "target.db");
+    var target = new LocalStore(targetPath);
+    await target.InitializeAsync();
+    await target.SetSettingAsync("smoke", "keep-local");
+    await target.SaveNoteAsync(new Note("smoke", "Local title", "Local version", false, false, DateTimeOffset.UtcNow));
+    await target.SaveNoteAsync(new Note("local-only", "Local note", "Preserve this", false, false, DateTimeOffset.UtcNow));
+    Check(await target.ImportBackupAsync(backupPath) == 2, "Backup import adds only non-conflicting notes");
+    var mergedNotes = await target.SearchNotesAsync();
+    Check(mergedNotes.Count == 4 && mergedNotes.Single(n => n.Id == "smoke").Content == "Local version" && mergedNotes.Any(n => n.Id == "backup-only") && mergedNotes.Any(n => n.Id == "local-only") && mergedNotes.Single(n => n.Id == "case-1") is { Kind: "Case", Status: "Active", Priority: "High", Tags: "osint, dns" }, "Backup import preserves case metadata and local notes on ID conflicts");
+    Check(await target.GetSettingAsync("smoke") == "keep-local" && await target.GetSettingAsync("backup-only") == "imported", "Backup import preserves local settings and restores missing settings");
+
+    var legacyPath = Path.Combine(directory.FullName, "legacy.sqlite");
+    using (var legacy = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={legacyPath}"))
+    {
+        legacy.Open();
+        using var command = legacy.CreateCommand();
+        command.CommandText = "CREATE TABLE schema_version(version INTEGER PRIMARY KEY); INSERT INTO schema_version VALUES(1); CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE notes(id TEXT PRIMARY KEY,title TEXT NOT NULL,content TEXT NOT NULL,pinned INTEGER NOT NULL DEFAULT 0,favorite INTEGER NOT NULL DEFAULT 0,updated TEXT NOT NULL); INSERT INTO notes VALUES('legacy','Old note','Keep this record',0,0,'2026-01-01T00:00:00.0000000+00:00');";
+        command.ExecuteNonQuery();
+    }
+    var legacyBackupPath = Path.Combine(directory.FullName, "legacy-backup.sqlite");
+    File.Copy(legacyPath, legacyBackupPath);
+    var migrated = new LocalStore(legacyPath);
+    await migrated.InitializeAsync();
+    var migratedNote = (await migrated.SearchNotesAsync()).Single();
+    Check(migratedNote is { Id: "legacy", Content: "Keep this record", Kind: "Note", Status: "Open", Priority: "Normal", Tags: "" }, "Additive SQLite migration preserves legacy notes and supplies default case fields");
+    var legacyBackupTarget = new LocalStore(Path.Combine(directory.FullName, "legacy-target.sqlite"));
+    await legacyBackupTarget.InitializeAsync();
+    Check(await legacyBackupTarget.ImportBackupAsync(legacyBackupPath) == 1 && (await legacyBackupTarget.SearchNotesAsync()).Single() is { Id: "legacy", Kind: "Note", Status: "Open" }, "Legacy version-1 backup imports without losing note records");
 }
 finally
 {
@@ -148,27 +2083,64 @@ finally
     directory.Delete(recursive: true);
 }
 
-sealed class SmokeAccountGateway : IAccountGateway
+sealed class SmokeAccount(SessionResponse? initialSession) : IAccountGateway
 {
-    public SessionResponse? Session { get; private set; }
+    public SessionResponse? Session { get; private set; } = initialSession;
+    public int ProfileCalls { get; private set; }
     public void Restore(SessionResponse? session) => Session = session;
     public Task RegisterAsync(RegisterRequest request, CancellationToken ct = default) => Task.CompletedTask;
-    public Task LoginAsync(LoginRequest request, CancellationToken ct = default)
-    {
-        Session = new SessionResponse("in-memory-access", "in-memory-refresh", DateTimeOffset.UtcNow.AddHours(1));
-        return Task.CompletedTask;
-    }
-    public Task LogoutAsync(CancellationToken ct = default) { Session = null; return Task.CompletedTask; }
+    public Task LoginAsync(LoginRequest request, CancellationToken ct = default) => Task.CompletedTask;
+    public Task LogoutAsync(CancellationToken ct = default) => Task.CompletedTask;
     public Task RequestResetAsync(string email, CancellationToken ct = default) => Task.CompletedTask;
     public Task ResendAsync(string email, CancellationToken ct = default) => Task.CompletedTask;
-    public Task<ProfileResponse> ProfileAsync(CancellationToken ct = default) => Task.FromResult(
-        new ProfileResponse("smoke", "smoke-user", "user@example.com", true, "Free", DateTimeOffset.UtcNow));
+    public Task<ProfileResponse> ProfileAsync(CancellationToken ct = default)
+    {
+        ProfileCalls++;
+        throw new InvalidOperationException("Profile should not be requested during startup.");
+    }
 }
 
-sealed class SmokeSessionVault : ISessionVault
+sealed class SmokeSessionVault(SessionResponse? storedSession) : ISessionVault
 {
-    public SessionResponse? Stored { get; set; }
-    public int LoadCount { get; private set; }
-    public Task<SessionResponse?> LoadAsync() { LoadCount++; return Task.FromResult(Stored); }
-    public Task SaveAsync(SessionResponse? session) { Stored = session; return Task.CompletedTask; }
+    public SessionResponse? StoredSession { get; private set; } = storedSession;
+    public int LoadCalls { get; private set; }
+    public Task<SessionResponse?> LoadAsync()
+    {
+        LoadCalls++;
+        return Task.FromResult(StoredSession);
+    }
+    public Task SaveAsync(SessionResponse? session)
+    {
+        StoredSession = session;
+        return Task.CompletedTask;
+    }
+}
+
+sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+{
+    public void Report(T value) => report(value);
+}
+
+sealed class DelegateHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => send(request, cancellationToken);
+}
+
+sealed class HangingReadStream : Stream
+{
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+    public override void Flush() => throw new NotSupportedException();
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        return 0;
+    }
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }

@@ -1,0 +1,122 @@
+## Критические права Owner · 2026-12-18
+
+Backend требует совпадения роли Owner и настроенной личности владельца для публикации новостей и критического управления платформой. Старые не-владелецкие grants блокируются, скрываются из каталога и исключаются из проверки назначения. Следующий явный запуск `--migrate` обновит встроенные определения ролей. Удалён отдельный жёстко заданный список прав: сервер использует общий каталог ролей. Назначение и управление пользовательскими ролями повторно проверяют разрешения и иерархию по заблокированным строкам внутри транзакции. ServerChecks проверяет сохранение Legacy Administrator и Analyst, а также эти проверки полномочий. Остальные части Administration Overhaul продолжаются.
+
+## Апелляции модерации · 2026-12-18
+
+Сделан портал, доступный при активной блокировке/приостановке: пароль и MFA проверяются при каждой операции, обычная сессия не создаётся; пользователь видит санкцию, срок, историю и ответ команды. Очередь апелляций добавлена в Website и нативный Desktop. Backend проверяет разрешение и иерархию ролей, пишет решение в аудит; принятие снимает только всё ещё действующую санкцию, связанную с апелляцией. Все 60 Website-проверок, 77 ServerChecks, 154 Desktop Smoke пройдены, x64 сборки завершились без предупреждений/ошибок. Additive-миграция пока не применена; теста с live PostgreSQL и production-развёртывания не было. Остальные части Administration Overhaul ещё требуют реализации.
+
+## Подробности Audit Center · 2026-12-18
+
+В таблице аудита Website добавлено доступное подробное окно события с результатом, категорией, автором, целью, временем, причиной и значениями до/после. Все 59 Website-проверок проходят. Production не обновлялся.
+
+## Управление каталогом профессиональных статусов · 2026-12-18
+
+Website, Desktop и backend поддерживают разрешённые сервером создание, изменение, удаление и историю custom-статусов. Встроенные записи неизменяемы, используемые записи нельзя удалить, снимки до/после попадают в центральный Audit Center. Пройдены 59 Website checks, ServerChecks, Desktop Smoke и x64 Release-сборки; предупреждений и ошибок нет. Production не обновлялся; публикация сайта по-прежнему ограничена незакрытой проверкой юридических документов.
+
+## Professional status catalog · 2026-12-18
+
+The shared catalog now includes all 14 requested professional labels. Professional status remains separate from administrative roles and does not grant capabilities. Existing custom entries survive catalog synchronization. All 59 Website checks, ServerChecks, Desktop Smoke, Release x64 build, and packaging passed without warnings or errors. Desktop package `artifacts/AstatRadon-0.5.0-admin-status-catalog-20261218-win-x64.zip` contains 821 entries with no PDB files; SHA-256 `055AD4CFA0C7D4C60D31BCD8796FFC7162761B9FA0E4676FB27EA04BBE5B7FEA`. Production was not changed.
+
+## Admin Audit Center · 2026-12-18
+
+Server-side audit filters, 50-entry paging and totals now power the Website and native Desktop. Role events retain old/new role keys, and private reads require `ViewAuditLogs` with `no-store`. Website exports the authorized page as CSV/JSON with formula injection protection. All 58 Website checks, ServerChecks and Desktop Smoke passed; Release x64 built without warnings/errors. Desktop package `artifacts/AstatRadon-0.5.0-admin-audit-r2-20261218-win-x64.zip` contains 821 entries with no PDB files; SHA-256 `4C1EBAFC28C2DAB6DB042704D0E6CF2F3E0EAE22C95E87636886693B5AFCEF07`. Production was not changed.
+
+## Admin user detail cards · 2026-12-18
+
+The Website and native Desktop user directories now open server-backed detail cards with identifiers, state, role/professional history and permission-gated account activity. Session responses omit tokens and IPs. Private notes are append-only, limited to `ManageAccounts` and leave an audit event. Role changes persist old and new role values through additive PostgreSQL columns. Website regressions, ServerChecks, Desktop Smoke, Release x64 build, and the 821-entry ZIP validation passed; the build had zero warnings/errors and no PDB files. The matching Desktop candidate is `artifacts/AstatRadon-0.5.0-admin-card-20261218-win-x64.zip` (SHA-256 `F92DF57635F0CD98E8D3683680F084DBA9C4BFB6EB8520E24C61347E26E9B877`). Production files are untouched.
+
+## Admin user directory · 2026-12-18
+
+The Control Center user directory now supports filters for account state and role, parameterized server-side sorting, 50-row pagination and server-provided result totals. The API continues to enforce ManageUsers and returns private results with `no-store`. Website regression tests, ServerChecks, Desktop Smoke and the x64 Release build passed. Publishing remains blocked by the Terms/Privacy draft gate and still requires release authorization.
+
+## Command Center dashboard · 2026-12-18
+
+- Added live open complaint, support, moderation-case and recent-warning counts to the server dashboard. Counts are withheld unless the actor has the matching capability; recent admin events are returned only to audit readers. Private overview responses use `no-store`.
+- Website Control Center renders real service-health components from `/status/health`. Desktop dashboard access now matches the API's `ManageUsers` permission and shows queue, service-health and audit summaries only where authorized.
+- Website and API-served Control Center assets are byte-identical; compressed variants passed source-hash validation. Portable x64 archive `artifacts/AstatRadon-0.5.0-command-center-20261218-win-x64.zip` built successfully (SHA-256 `BD46738CD3CA74F50E9ACF645AD56B75767E0FDCE667B9D53F7E0C6CA5320A8B). The site source remains local pending legal-page approval and release authorization.
+## Administration overhaul · 2026-12-18
+
+- Desktop user moderation and Website Control Center now read assignable roles and role priorities from authenticated server endpoints. The server exposes moderation/account-management capabilities and protects its role hierarchy response with `no-store`.
+- Desktop Smoke, Website behavior, and ServerChecks coverage added. Compressed Website/server Control Center variants and browser cache versions are synchronized and verified against their sources.
+- The changes are committed and pushed to `codex/astatradon-investigations-layout-20261204` (`081bdfe`; no merge to `main`). The main site and production API remain unchanged; publishing the site is blocked by the Terms/Privacy draft gate.
+## 2026-12-01 · Platform Overhaul 0.5.0 local candidate
+
+- Updated the public website source version and download manifest to the matching 0.5.0 Desktop candidate. Candidate build output is isolated under `artifacts/`; maintained `src/` and the existing `dist/` are not overwritten.
+- Added and checked the Russian dynamic display resource, Workspace Evidence Vault, investigation notebook, and Web Configuration Audit. All five website behavior checks pass; all 23 JavaScript source files pass `node --check`.
+- Website archive SHA-256 `036A2798742F3E603B87B4A534BF5D14B31124E55E7D168357FC63CCFC5A1D17`; Desktop archive SHA-256 `C240E12929F9B87A459ABBD438A903D5CAD8D423079A09B7EE3F14C378DA9C21`.
+- Local candidate only; it is not the active public site. Full end-to-end/API compatibility, UI and DPI review, and release acceptance remain open.
+## 0.4.79 · Shared backend intelligence
+
+Website tools and Workspace DNS and public-IP lookups now use the AstatRadon API routes. Rate limits and caching are applied server-side; no production deployment or runtime checks were performed.
+
+# Website implementation status · 2026-11-30
+
+## Platform overhaul localization and candidate · 2026-12-01
+
+Academy now displays Russian course names and CTF challenge titles/difficulty labels through the shared `ru-RU.js` display resource; API IDs, difficulty values, and course keys remain unchanged. The localization regression test covers every bundled course and CTF challenge. Website localization JavaScript checks pass.
+
+`Build-SiteReleaseCandidate.ps1` now writes the version and download manifest into candidate staging only. It leaves `src/index.html`, `src/download/release.json`, and the existing `dist/` untouched. Candidate `artifacts/AstatRadon-Website-0.5.0-candidate.zip` was created locally and its download chunks verify against the exact self-contained Desktop archive. No production files or account data changed.
+
+The Intelligence page has an offline Natural Earth country basemap, accessible zoomable map controls and an explicit-consent RDAP form for public IP registration-country metadata. IANA chooses the RIR RDAP server; the API rejects hostnames and special-use addresses, bootstrap URLs containing userinfo/query/fragment, and redirects outside bounded HTTPS hosts listed by the bootstrap. It limits the response, caches successful country records and omits RDAP contacts. The client maps a valid country code to a Natural Earth label point and explains the limits of the registration country. RIPEstat IP Intelligence parses IPv6 literals and rejects non-global and special-purpose ranges, including `3fff::/20`.
+
+The CVE/IOC feeds still provide no geolocation. No coordinates are inferred from domains, DNS, routing, IP reputation, vendors or threat-actor assumptions. RDAP interoperability and the end-user consent flow have not been runtime-verified. System Status presents future Maintenance separately as planned work. Candidates 0.4.63 are packaged locally; production and its data remain unchanged.
+
+Production release still requires isolated API integration verification, a current root-only backup immediately before switching, and explicit owner approval.
+
+
+Public System Status separates future maintenance from incidents and overlays active scheduled work onto the component health view without masking an outage. 0.4.64 Website candidate is packaged locally; no runtime verification or production change.
+
+
+Candidate 0.4.65 aligns with the new native Desktop Roadmap and System Status views using existing public API data. No server route or schema change.
+
+Desktop companion candidate 0.4.66 displays recent samples from the existing public status history endpoint without deriving uptime metrics.
+
+Desktop 0.4.67 uses the existing public Roadmap and System Status routes without requiring a session; private route authorization remains separate.
+
+Desktop candidate 0.4.68 reuses public Intelligence API routes and Natural Earth assets from this site. RDAP markers mean registration country only; public feed data is not mapped without valid coordinates and provenance.
+
+Matching Desktop candidate 0.4.69 surfaces HTTPS source references from the shared feeds and explicit Unknown severity when unavailable.
+
+Desktop candidate 0.4.70 filters IOC records by provider-returned threat type and displays upstream feed update metadata.
+
+Intelligence IOC type filters now use provider response data; CVE update labels use upstream API metadata instead of local render time.
+
+URLhaus IOC responses are normalized from their actual top-level fields; no result is fabricated when URLhaus returns no URL.
+
+Threat-type selection now controls both IOC cards and source-verified map markers.
+
+Each new IOC query clears stale map markers and resets the active threat-type filter before fetching.
+
+## 0.4.80 · DNS record coverage
+
+- Website lookups request all six validated record types through the shared backend API.
+
+
+## 0.4.81 · Matching Desktop release
+
+- Website candidate metadata matches the 0.4.81 Desktop archive. No production change or runtime verification.
+
+
+## 0.4.82 · JSON request bodies
+
+- Website tools and Workspace submit DNS and IP lookup values in JSON POST bodies; legacy GET API remains supported.
+
+## 0.5.0 local candidate · Workspace Evidence Vault
+
+- Replaced the nonfunctional “Coming Soon” Evidence Vault catalog entry with browser-local encryption/decryption for files up to 20 MiB.
+- The `.arve` format uses PBKDF2-SHA-256 (210,000 iterations) to derive an AES-256-GCM key. Random salt and nonce are stored with authenticated ciphertext; original filename and MIME type are encrypted. The download name is random.
+- Files and passphrases are not uploaded or persisted. Encryption requires a passphrase of at least 12 characters. Decryption reports authentication failure for a wrong passphrase or altered container.
+- `tools/test-evidence-vault.cjs` passes round-trip, wrong-password, tamper, filename privacy, and catalog wiring checks. This is a local candidate; no production files were changed.
+
+## 0.5.0 local candidate · Workspace investigation tools
+
+- Enabled Entity Manager, Link Graph, and Timeline Builder with browser-local records. Entities can be searched, edited, and deleted; deleting an entity removes only its connected edges. Timeline events can be edited/deleted and render in chronological order.
+- Link Graph renders an SVG of explicitly entered relationships, supports zoom, caps the visible graph at 40 entities, and does not infer causality.
+- All investigation data remains in a separate localStorage key and is never sent to the server. JSON backup export and add-only merge import preserve existing same-ID records; backups are unencrypted and the UI discloses this.
+- `tools/test-investigation-tools.cjs` verifies entity persistence, links, event storage, delete cascade, malformed import rejection, and non-destructive merge. Runtime visual review remains open.
+
+
+## Workspace Web Configuration Audit · 0.5.0 local candidate
+
+The former Coming Soon catalog entry now opens a local analyzer for pasted HTTP response headers or a JSON header object. It checks common security headers, basic CSP patterns, wildcard CORS with credentials, Set-Cookie attributes, duplicate headers, and risky `Referrer-Policy: unsafe-url`. Input is bounded to 64 KiB, 200 header values, and 8192 characters per value. The UI explains that no request is sent and that TLS, actual server behavior, and complete CSP correctness are outside this check. `tools/test-web-config-audit.cjs` covers parsing, bounds, findings, script/catalog wiring, and absence of network calls. Browser visual QA remains open.
