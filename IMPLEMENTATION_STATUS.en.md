@@ -26,3 +26,4 @@ The public announcement now has separate Russian and English source pages with A
 #### Follow-up · 2026-12-22
 
 Added standalone RU/EN announcement pages, Article metadata, and sitemap entries; the BLACK OPS regression test covers them. Commit c90c7c6 was pushed to GitHub; Actions run #1177 passed Windows Release, ServerChecks, Desktop Smoke, Website regressions, and PostgreSQL integration. Visual review and public-safe screenshots are still outstanding. The live site currently returns 404 for all four BLACK OPS and announcement routes. Publication remains gated because Terms/Privacy are marked unapproved. The gate must not be bypassed.
+Visual preview of both BLACK OPS pages and announcement pages found and helped fix a broken CSS path on the English announcement. Regression checks now validate the RU/EN CSS paths; all 75 local Website/tool checks passed after the fix. Narrow mobile layout and screen-reader testing remain outstanding.

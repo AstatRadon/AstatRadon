@@ -68,3 +68,7 @@ Desktop settings now have dedicated navigation for account security, local stora
 ## ASTAT BLACK OPS — отдельное объявление · 2026-12-22
 
 Добавлены отдельные RU/EN страницы объявления эксперимента с NewsArticle structured data, переводом, ссылками и индексированием в sitemap. Закрытые функции остаются обозначены как план.
+
+## ASTAT BLACK OPS — предпросмотр и stylesheet fix · 2026-12-22
+
+Визуальная проверка локальных RU/EN исходников выявила неверную относительную ссылку на BLACK OPS CSS в английской странице анонса. Исправлен путь; regression test теперь проверяет обе stylesheet-ссылки. Обе страницы и оба анонса повторно проверены в изолированном предпросмотре.

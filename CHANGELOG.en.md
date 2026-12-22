@@ -13,3 +13,7 @@ See the [Russian changelog](CHANGELOG.md). This public log excludes internal rel
 ## ASTAT BLACK OPS — standalone announcement · 2026-12-22
 
 Added separate Russian and English experiment announcement pages with NewsArticle structured data, translated navigation, internal and GitHub links, and sitemap entries. Closed features remain clearly labelled as planned.
+
+## ASTAT BLACK OPS — preview and stylesheet fix · 2026-12-22
+
+Visual review of the local RU/EN source found a wrong relative BLACK OPS CSS link on the English announcement page. Fixed the path and added regression assertions for both stylesheet links. Both language pages and announcement pages were rechecked in an isolated preview.
