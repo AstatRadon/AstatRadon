@@ -376,6 +376,14 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> SetBlackOperationsPermissionsAsync(Guid accountId, IReadOnlyCollection<string> permissions,
+		string reason, string reauthPassword, string? reauthTotpCode, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, "account/admin/black-ops/permissions",
+			JsonContent.Create(new { accountId, permissions, reason, reauthPassword, reauthTotpCode }), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<IReadOnlyList<JsonElement>> GetBlackOperationsAccessHistoryAsync(Guid accountId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get,

@@ -385,6 +385,7 @@ if (args.Contains("--migrate"))
             changed_at timestamptz NOT NULL DEFAULT now(),
             reason text NOT NULL CHECK (length(reason) BETWEEN 8 AND 500));
         ALTER TABLE astatradon.black_ops_access ADD COLUMN IF NOT EXISTS role_key text NOT NULL DEFAULT 'BlackOperationsSpecialist';
+        ALTER TABLE astatradon.black_ops_access ADD COLUMN IF NOT EXISTS permissions text[] NOT NULL DEFAULT '{}';
         DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='black_ops_access_role_fk' AND conrelid='astatradon.black_ops_access'::regclass) THEN
                 ALTER TABLE astatradon.black_ops_access ADD CONSTRAINT black_ops_access_role_fk
@@ -401,6 +402,8 @@ if (args.Contains("--migrate"))
             revoked_sessions integer NOT NULL CHECK (revoked_sessions >= 0),
             created_at timestamptz NOT NULL DEFAULT now());
         ALTER TABLE astatradon.black_ops_access_audit ADD COLUMN IF NOT EXISTS role_key text NOT NULL DEFAULT 'BlackOperationsSpecialist';
+        ALTER TABLE astatradon.black_ops_access_audit ADD COLUMN IF NOT EXISTS permissions_before text[] NOT NULL DEFAULT '{}';
+        ALTER TABLE astatradon.black_ops_access_audit ADD COLUMN IF NOT EXISTS permissions_after text[] NOT NULL DEFAULT '{}';
         DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='black_ops_access_audit_role_fk' AND conrelid='astatradon.black_ops_access_audit'::regclass) THEN
                 ALTER TABLE astatradon.black_ops_access_audit ADD CONSTRAINT black_ops_access_audit_role_fk
@@ -2645,12 +2648,13 @@ app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOper
     if (request.Enabled && !targetMfaEnabled)
         return Results.Conflict(new { error = "black_ops_member_mfa_required" });
 
-    bool? currentAccess;
+    bool? currentAccess = null;
+    string[] currentPermissions = [];
     await using (var current = new NpgsqlCommand(
-        "SELECT enabled FROM astatradon.black_ops_access WHERE account=$1 FOR UPDATE", connection, transaction)) {
+        "SELECT enabled,permissions FROM astatradon.black_ops_access WHERE account=$1 FOR UPDATE", connection, transaction)) {
         Add(current, request.AccountId);
-        var value = await current.ExecuteScalarAsync(ct);
-        currentAccess = value is bool enabled ? enabled : null;
+        await using var reader = await current.ExecuteReaderAsync(ct);
+        if (await reader.ReadAsync(ct)) { currentAccess = reader.GetBoolean(0); currentPermissions = reader.GetFieldValue<string[]>(1); }
     }
     if (currentAccess == request.Enabled)
         return Results.Conflict(new { error = "black_ops_access_unchanged" });
@@ -2661,9 +2665,10 @@ app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOper
         revokedSessions = await revoke.ExecuteNonQueryAsync(ct);
     }
     await using (var current = new NpgsqlCommand("""
-        INSERT INTO astatradon.black_ops_access(account,role_key,enabled,granted_by,granted_at,changed_at,reason)
-        VALUES($1,'BlackOperationsSpecialist',$2,$3,now(),now(),$4)
+        INSERT INTO astatradon.black_ops_access(account,role_key,enabled,granted_by,granted_at,changed_at,reason,permissions)
+        VALUES($1,'BlackOperationsSpecialist',$2,$3,now(),now(),$4,'{}')
         ON CONFLICT(account) DO UPDATE SET enabled=EXCLUDED.enabled,
+            permissions=CASE WHEN EXCLUDED.enabled THEN astatradon.black_ops_access.permissions ELSE '{}' END,
             granted_by=CASE WHEN EXCLUDED.enabled THEN EXCLUDED.granted_by ELSE astatradon.black_ops_access.granted_by END,
             granted_at=CASE WHEN EXCLUDED.enabled THEN now() ELSE astatradon.black_ops_access.granted_at END,
             changed_at=now(),reason=EXCLUDED.reason
@@ -2672,10 +2677,10 @@ app.MapPost("/account/admin/black-ops/access", async (HttpContext ctx, BlackOper
         await current.ExecuteNonQueryAsync(ct);
     }
     await using (var audit = new NpgsqlCommand("""
-        INSERT INTO astatradon.black_ops_access_audit(account,actor,role_key,enabled,reason,revoked_sessions)
-        VALUES($1,$2,'BlackOperationsSpecialist',$3,$4,$5)
+        INSERT INTO astatradon.black_ops_access_audit(account,actor,role_key,enabled,reason,revoked_sessions,permissions_before,permissions_after)
+        VALUES($1,$2,'BlackOperationsSpecialist',$3,$4,$5,$6,$7)
         """, connection, transaction)) {
-        Add(audit, request.AccountId, actor.Value.Id, request.Enabled, reason, revokedSessions);
+        Add(audit, request.AccountId, actor.Value.Id, request.Enabled, reason, revokedSessions, currentPermissions, request.Enabled ? currentPermissions : Array.Empty<string>());
         await audit.ExecuteNonQueryAsync(ct);
     }
     await using (var adminAudit = new NpgsqlCommand("""
@@ -2699,7 +2704,7 @@ app.MapGet("/account/admin/black-ops/access", async (HttpContext ctx, Cancellati
     await using var command = db.CreateCommand("""
         SELECT access.account,a.name,access.role_key,role.title,role.title_en,role.abbreviation,role.color,role.icon,role.permissions,access.enabled,
                EXISTS(SELECT 1 FROM astatradon.account_mfa m WHERE m.account=a.id AND m.enabled_at IS NOT NULL),
-               access.granted_at,access.changed_at,access.reason
+               access.granted_at,access.changed_at,access.reason,access.permissions
         FROM astatradon.black_ops_access access JOIN astatradon.accounts a ON a.id=access.account
         JOIN astatradon.black_ops_roles role ON role.role_key=access.role_key
         WHERE a.deleted_at IS NULL ORDER BY access.changed_at DESC,access.account LIMIT 500
@@ -2712,10 +2717,47 @@ app.MapGet("/account/admin/black-ops/access", async (HttpContext ctx, Cancellati
             abbreviation = reader.GetString(5), color = reader.GetString(6), icon = reader.GetString(7),
             permissions = reader.GetFieldValue<string[]>(8)
         }, enabled = reader.GetBoolean(9), mfaEnabled = reader.GetBoolean(10),
-        grantedAt = reader.GetDateTime(11), changedAt = reader.GetDateTime(12), reason = reader.GetString(13)
+        grantedAt = reader.GetDateTime(11), changedAt = reader.GetDateTime(12), reason = reader.GetString(13),
+        permissions = reader.GetFieldValue<string[]>(14)
     });
     ctx.Response.Headers.CacheControl = "no-store";
     return Results.Ok(entries);
+});
+
+app.MapPost("/account/admin/black-ops/permissions", async (HttpContext ctx, BlackOperationsPermissionsRequest request, CancellationToken ct) => {
+    if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    var reason=request.Reason?.Trim();
+    if(request.AccountId==Guid.Empty || reason is null || reason.Length is <8 or >500 || request.Permissions is null || request.Permissions.Length>32)
+        return Results.BadRequest(new { error="invalid_black_ops_permissions_request" });
+    if(!BlackOperationsPermissions.IsValidSet(request.Permissions)) return Results.BadRequest(new { error="unknown_black_ops_permission" });
+    await using var connection=await db.OpenConnectionAsync(ct); await using var tx=await connection.BeginTransactionAsync(ct);
+    var actor=await ReadLockedActor(connection,tx,ctx,ct);
+    if(actor is null)return Results.Unauthorized();
+    if(actor.Value.Role!="Owner" || ownerAccountId!=actor.Value.Id)return Results.StatusCode(403);
+    if(request.AccountId==actor.Value.Id)return Results.BadRequest(new { error="owner_cannot_self_assign_black_ops_permissions" });
+    await using(var mfa=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.account_mfa WHERE account=$1 AND enabled_at IS NOT NULL)",connection,tx)) {
+        Add(mfa,actor.Value.Id); if(await mfa.ExecuteScalarAsync(ct) is not true)return Results.Conflict(new { error="owner_mfa_required_for_black_ops_administration" });
+    }
+    var reauth=await AdminReauthentication.VerifyAsync(connection,tx,actor.Value.Id,request.ReauthPassword,request.ReauthTotpCode,hasher,cfg["Security:TotpEncryptionKey"],ct);
+    if(AdminReauthentication.FailureResult(reauth) is IResult failure)return failure;
+    string[] before; bool enabled;
+    await using(var current=new NpgsqlCommand("SELECT enabled,permissions FROM astatradon.black_ops_access WHERE account=$1 FOR UPDATE",connection,tx)) {
+        Add(current,request.AccountId); await using var reader=await current.ExecuteReaderAsync(ct);
+        if(!await reader.ReadAsync(ct))return Results.NotFound(); enabled=reader.GetBoolean(0);before=reader.GetFieldValue<string[]>(1);
+    }
+    if(!enabled)return Results.Conflict(new { error="black_ops_membership_disabled" });
+    bool eligible;
+    await using(var target=new NpgsqlCommand("SELECT a.confirmed AND a.deleted_at IS NULL AND EXISTS(SELECT 1 FROM astatradon.account_mfa m WHERE m.account=a.id AND m.enabled_at IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state s WHERE s.account=a.id AND (s.blocked OR s.suspended_until>now())) FROM astatradon.accounts a WHERE a.id=$1",connection,tx)) {
+        Add(target,request.AccountId); eligible=await target.ExecuteScalarAsync(ct) is true;
+    }
+    if(!eligible)return Results.Conflict(new { error="black_ops_member_not_eligible" });
+    var after=request.Permissions.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+    if(before.SequenceEqual(after,StringComparer.Ordinal))return Results.Conflict(new { error="black_ops_permissions_unchanged" });
+    await using(var update=new NpgsqlCommand("UPDATE astatradon.black_ops_access SET permissions=$2,changed_at=now(),reason=$3 WHERE account=$1",connection,tx)){Add(update,request.AccountId,after,reason);await update.ExecuteNonQueryAsync(ct);}
+    int revoked; await using(var sessions=new NpgsqlCommand("DELETE FROM astatradon.sessions WHERE account=$1",connection,tx)){Add(sessions,request.AccountId);revoked=await sessions.ExecuteNonQueryAsync(ct);}
+    await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_access_audit(account,actor,role_key,enabled,reason,revoked_sessions,permissions_before,permissions_after) VALUES($1,$2,'BlackOperationsSpecialist',true,$3,$4,$5,$6)",connection,tx)){Add(audit,request.AccountId,actor.Value.Id,reason,revoked,before,after);await audit.ExecuteNonQueryAsync(ct);}
+    await using(var adminAudit=new NpgsqlCommand("INSERT INTO astatradon.admin_audit(actor,target,action,reason) VALUES($1,$2,'black_ops_permissions_changed',$3)",connection,tx)){Add(adminAudit,actor.Value.Id,request.AccountId,reason);await adminAudit.ExecuteNonQueryAsync(ct);}
+    await tx.CommitAsync(ct);return Results.Ok(new { accountId=request.AccountId,permissions=after,revokedSessions=revoked });
 });
 
 app.MapGet("/account/admin/black-ops/access-history/{accountId:guid}", async (Guid accountId, HttpContext ctx, CancellationToken ct) => {
@@ -2755,7 +2797,7 @@ app.MapGet("/black-ops/operations", async (HttpContext ctx, CancellationToken ct
         if (value is Guid id) accountId = id;
     }
     if (accountId is null) return Results.Unauthorized();
-    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct))
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ViewOperations", ct))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     await using var command = db.CreateCommand("""
@@ -2796,7 +2838,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/members", async (Guid opera
         if (value is Guid id) accountId = id;
     }
     if (accountId is null) return Results.Unauthorized();
-    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct))
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ViewOperations", ct))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using (var membership = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")) {
         Add(membership, operationId, accountId.Value);
@@ -2843,7 +2885,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/members", async (Guid oper
         if (value is Guid id) accountId = id;
     }
     if (accountId is null) return Results.Unauthorized();
-    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct))
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ManageMembers", ct))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     await using var connection = await db.OpenConnectionAsync(ct);
@@ -2898,7 +2940,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/members", async (Guid oper
 app.MapGet("/black-ops/operations/{operationId:guid}/materials", async (Guid operationId,HttpContext ctx,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
     Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid parsedActorId)actorId=parsedActorId;}
-    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actorId.Value,"ReadMaterials",ct))return Results.StatusCode(403);
     await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actorId.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
     await using var command=db.CreateCommand("""
         SELECT material.id,material.title,material.source_label,material.source_reference,material.summary,material.confidence,material.classification,material.sha256,material.review_status,material.submitted_at,COALESCE(submitter.name,material.submitted_by::text),material.review_reason,material.reviewed_at,COALESCE(reviewer.name,material.reviewed_by::text),
@@ -2915,7 +2957,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials",async(Guid oper
     var title=request.Title?.Trim();var source=request.SourceLabel?.Trim();var reference=request.SourceReference?.Trim()??"";var summary=request.Summary?.Trim();var classification=request.Classification?.Trim().ToLowerInvariant();var hash=request.Sha256?.Trim();
     if(title is null||title.Length is <3 or >160||source is null||source.Length is <3 or >200||reference.Length>500||summary is null||summary.Length is <10 or >4000||request.Confidence is <1 or >5||classification is not("fact" or "hypothesis" or "lead")||(hash is not null&&(hash.Length!=64||!hash.All(Uri.IsHexDigit))))return Results.BadRequest(new{error="invalid_black_ops_material"});
     Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
-    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actorId.Value,"SubmitMaterials",ct))return Results.StatusCode(403);
     var newMaterialId=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var insert=new NpgsqlCommand(""" INSERT INTO astatradon.black_ops_operation_materials(id,operation,title,source_label,source_reference,summary,confidence,classification,sha256,submitted_by) SELECT $1,o.id,$3,$4,$5,$6,$7,$8,$9,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$10 AND o.status<>'closed' """,connection,transaction)){Add(insert,newMaterialId,actorId.Value,title,source,reference,summary,request.Confidence,classification,(object?)hash??DBNull.Value,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_submitted',$3)",connection,transaction)){Add(audit,operationId,actorId.Value,$"{newMaterialId:D} · {classification} · confidence {request.Confidence} · source {source}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/materials",new{id=newMaterialId,reviewStatus="pending"});
@@ -2924,7 +2966,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials",async(Guid oper
 app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/review",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialReviewRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();var decision=request.Decision?.Trim().ToLowerInvariant();var reason=request.Reason?.Trim();if(decision is not("accepted" or "rejected")||reason is null||reason.Length is <8 or >1000)return Results.BadRequest(new{error="invalid_material_review"});
     Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
-    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actorId.Value,"ReviewMaterials",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);Guid submitter;
     await using(var check=new NpgsqlCommand(""" SELECT item.submitted_by FROM astatradon.black_ops_operation_materials item JOIN astatradon.black_ops_operations o ON o.id=item.operation AND o.status<>'closed' JOIN astatradon.black_ops_operation_members m ON m.operation=item.operation AND m.account=$3 AND m.member_role='lead' WHERE item.id=$1 AND item.operation=$2 AND item.review_status='pending' AND item.submitted_by<>$3 FOR UPDATE OF item,o """,connection,transaction)){Add(check,materialId,operationId,actorId.Value);var value=await check.ExecuteScalarAsync(ct);if(value is not Guid id)return Results.StatusCode(403);submitter=id;}
     await using(var update=new NpgsqlCommand("UPDATE astatradon.black_ops_operation_materials SET review_status=$2,review_reason=$3,reviewed_by=$4,reviewed_at=now() WHERE id=$1",connection,transaction)){Add(update,materialId,decision,reason,actorId.Value);await update.ExecuteNonQueryAsync(ct);}
@@ -2932,7 +2974,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
 });
 
 app.MapGet("/black-ops/operations/{operationId:guid}/matrix",async(Guid operationId,HttpContext ctx,CancellationToken ct)=>{
-    if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actor.Value,ct))return Results.StatusCode(403);
+    if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"ReadMatrix",ct))return Results.StatusCode(403);
     await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
     await using var entityCommand=db.CreateCommand("SELECT id,label,kind,summary,classification,confidence,source_reference,created_at FROM astatradon.black_ops_operation_entities WHERE operation=$1 ORDER BY created_at DESC,id LIMIT 300");Add(entityCommand,operationId);await using var er=await entityCommand.ExecuteReaderAsync(ct);var entities=new List<object>();while(await er.ReadAsync(ct))entities.Add(new{id=er.GetGuid(0),label=er.GetString(1),kind=er.GetString(2),summary=er.GetString(3),classification=er.GetString(4),confidence=er.GetInt16(5),sourceReference=er.GetString(6),createdAt=er.GetDateTime(7)});await er.CloseAsync();
     await using var linkCommand=db.CreateCommand("SELECT id,from_entity,to_entity,relation,explanation,classification,confidence,created_at FROM astatradon.black_ops_operation_entity_links WHERE operation=$1 ORDER BY created_at DESC,id LIMIT 500");Add(linkCommand,operationId);await using var lr=await linkCommand.ExecuteReaderAsync(ct);var links=new List<object>();while(await lr.ReadAsync(ct))links.Add(new{id=lr.GetGuid(0),fromEntity=lr.GetGuid(1),toEntity=lr.GetGuid(2),relation=lr.GetString(3),explanation=lr.GetString(4),classification=lr.GetString(5),confidence=lr.GetInt16(6),createdAt=lr.GetDateTime(7)});
@@ -2941,20 +2983,20 @@ app.MapGet("/black-ops/operations/{operationId:guid}/matrix",async(Guid operatio
 
 app.MapPost("/black-ops/operations/{operationId:guid}/matrix/entities",async(Guid operationId,HttpContext ctx,BlackOperationsEntityRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var label=request.Label?.Trim();var kind=request.Kind?.Trim().ToLowerInvariant();var summary=request.Summary?.Trim();var classification=request.Classification?.Trim().ToLowerInvariant();var source=request.SourceReference?.Trim()??"";if(label is null||label.Length is <2 or >180||kind is not("domain" or "ip" or "url" or "email" or "hash" or "account" or "other")||summary is null||summary.Length is <10 or >2000||classification is not("fact" or "hypothesis" or "lead")||request.Confidence is <1 or >5||source.Length>500)return Results.BadRequest(new{error="invalid_black_ops_entity"});
-    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actor.Value,ct))return Results.StatusCode(403);var id=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"EditMatrix",ct))return Results.StatusCode(403);var id=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_entities(id,operation,label,kind,summary,classification,confidence,source_reference,created_by) SELECT $1,o.id,$3,$4,$5,$6,$7,$8,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$9 AND o.status<>'closed'",connection,transaction)){Add(insert,id,actor.Value,label,kind,summary,classification,request.Confidence,source,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'matrix_entity_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{id:D} · {kind} · {classification}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/matrix",new{id});
 });
 
 app.MapPost("/black-ops/operations/{operationId:guid}/matrix/links",async(Guid operationId,HttpContext ctx,BlackOperationsEntityLinkRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var relation=request.Relation?.Trim();var explanation=request.Explanation?.Trim();var classification=request.Classification?.Trim().ToLowerInvariant();if(request.FromEntity==Guid.Empty||request.ToEntity==Guid.Empty||request.FromEntity==request.ToEntity||relation is null||relation.Length is <3 or >120||explanation is null||explanation.Length is <10 or >1000||classification is not("fact" or "hypothesis" or "lead")||request.Confidence is <1 or >5)return Results.BadRequest(new{error="invalid_black_ops_link"});
-    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actor.Value,ct))return Results.StatusCode(403);var id=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"EditMatrix",ct))return Results.StatusCode(403);var id=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_entity_links(id,operation,from_entity,to_entity,relation,explanation,classification,confidence,created_by) SELECT $1,o.id,$3,$4,$5,$6,$7,$8,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$9 AND o.status<>'closed' AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_entities e WHERE e.operation=o.id AND e.id=$3) AND EXISTS(SELECT 1 FROM astatradon.black_ops_operation_entities e WHERE e.operation=o.id AND e.id=$4)",connection,transaction)){Add(insert,id,actor.Value,request.FromEntity,request.ToEntity,relation,explanation,classification,request.Confidence,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'matrix_link_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{request.FromEntity:D} → {request.ToEntity:D} · {relation} · {classification}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/matrix",new{id});
 });
 
 app.MapGet("/black-ops/operations/{operationId:guid}/surface",async(Guid operationId,HttpContext ctx,CancellationToken ct)=>{
-    if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actor.Value,ct))return Results.StatusCode(403);
+    if(db is null)return Results.StatusCode(503);var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"ReadSurface",ct))return Results.StatusCode(403);
     await using(var member=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(member,operationId,actor.Value);if(await member.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
     await using var command=db.CreateCommand("SELECT id,asset_type,identifier,details,scope_reference,classification,confidence,source_reference,created_at FROM astatradon.black_ops_surface_assets WHERE operation=$1 ORDER BY created_at DESC,id LIMIT 500");Add(command,operationId);await using var reader=await command.ExecuteReaderAsync(ct);var assets=new List<object>();while(await reader.ReadAsync(ct))assets.Add(new{id=reader.GetGuid(0),assetType=reader.GetString(1),identifier=reader.GetString(2),details=reader.GetString(3),scopeReference=reader.GetString(4),classification=reader.GetString(5),confidence=reader.GetInt16(6),sourceReference=reader.GetString(7),createdAt=reader.GetDateTime(8)});ctx.Response.Headers.CacheControl="no-store";return Results.Ok(assets);
 });
@@ -2962,7 +3004,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/surface",async(Guid operati
 app.MapPost("/black-ops/operations/{operationId:guid}/surface",async(Guid operationId,HttpContext ctx,BlackOperationsSurfaceAssetRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);var assetType=request.AssetType?.Trim().ToLowerInvariant();var identifier=request.Identifier?.Trim();var details=request.Details?.Trim();var scope=request.ScopeReference?.Trim();var classification=request.Classification?.Trim().ToLowerInvariant();var source=request.SourceReference?.Trim()??"";
     if(assetType is not("domain" or "technology" or "service" or "certificate" or "configuration")||identifier is null||identifier.Length is <2 or >240||details is null||details.Length is <10 or >2000||scope is null||scope.Length is <2 or >500||classification is not("fact" or "hypothesis" or "lead")||request.Confidence is <1 or >5||source.Length>500)return Results.BadRequest(new{error="invalid_black_ops_surface_asset"});
-    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actor.Value,ct))return Results.StatusCode(403);var id=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"EditSurface",ct))return Results.StatusCode(403);var id=Guid.NewGuid();await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_surface_assets(id,operation,asset_type,identifier,details,scope_reference,classification,confidence,source_reference,created_by) SELECT $1,o.id,$3,$4,$5,$6,$7,$8,$9,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$10 AND o.status='active' AND EXISTS(SELECT 1 FROM regexp_split_to_table(o.authorized_scope,E'[,;\\n]+') AS scope_entries(scope_entry) WHERE lower(trim(scope_entry))=lower($6))",connection,transaction)){Add(insert,id,actor.Value,assetType,identifier,details,scope,classification,request.Confidence,source,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'surface_asset_added',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{id:D} · {assetType} · {classification} · declared scope {scope}");await audit.ExecuteNonQueryAsync(ct);}await transaction.CommitAsync(ct);return Results.Created($"/black-ops/operations/{operationId:D}/surface",new{id});
 });
@@ -2981,7 +3023,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/tasks", async (Guid operati
         if (await actor.ExecuteScalarAsync(ct) is Guid id) accountId = id;
     }
     if (accountId is null) return Results.Unauthorized();
-    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ReadTasks", ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var command = db.CreateCommand("""
         SELECT t.id,t.title,t.description,t.priority,t.status,t.assigned_to,COALESCE(a.name,''),t.created_by,t.created_at,t.updated_at,
                (member.member_role='lead' OR t.assigned_to=$2)
@@ -3021,7 +3063,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks", async (Guid operat
         if (await actor.ExecuteScalarAsync(ct) is Guid id) accountId = id;
     }
     if (accountId is null) return Results.Unauthorized();
-    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ManageTasks", ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     var taskId = Guid.NewGuid();
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -3080,7 +3122,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/status
         if (await actor.ExecuteScalarAsync(ct) is Guid id) accountId = id;
     }
     if (accountId is null) return Results.Unauthorized();
-    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "UpdateAssignedTasks", ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
     string? currentStatus;
@@ -3149,7 +3191,7 @@ app.MapPost("/black-ops/operations", async (HttpContext ctx, BlackOperationsCrea
         if (value is Guid id) accountId = id;
     }
     if (accountId is null) return Results.Unauthorized();
-    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct))
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ManageOperations", ct))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     var operationId = Guid.NewGuid();
@@ -3199,7 +3241,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/history", async (Guid opera
         if (value is Guid id) accountId = id;
     }
     if (accountId is null) return Results.Unauthorized();
-    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct))
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ViewOperations", ct))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     await using (var membership = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")) {
         Add(membership, operationId, accountId.Value);
@@ -3230,7 +3272,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/approvals", async (Guid ope
     Guid? actorId=null;
     await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")) { Add(actor,Digest(auth[7..])); var value=await actor.ExecuteScalarAsync(ct); if(value is Guid id)actorId=id; }
     if(actorId is null)return Results.Unauthorized();
-    if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    if(!await BlackOperationsPermissions.HasAsync(db,actorId.Value,"ViewOperations",ct))return Results.StatusCode(403);
     await using(var memberCheck=db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")){Add(memberCheck,operationId,actorId.Value);if(await memberCheck.ExecuteScalarAsync(ct) is not true)return Results.StatusCode(403);}
     await using var command=db.CreateCommand("""
         SELECT a.id,a.status,a.request_reason,a.requested_at,COALESCE(requester.name,a.requested_by::text),a.decision_reason,a.decided_at,COALESCE(decider.name,a.decided_by::text),
@@ -3247,7 +3289,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/approvals", async (Guid op
     if(db is null)return Results.StatusCode(503); var auth=ctx.Request.Headers.Authorization.ToString(); if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
     var reason=request.Reason?.Trim(); if(reason is null||reason.Length is <8 or >1000)return Results.BadRequest(new{error="invalid_approval_reason"});
     Guid? actorId=null; await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
-    if(actorId is null)return Results.Unauthorized(); if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    if(actorId is null)return Results.Unauthorized(); if(!await BlackOperationsPermissions.HasAsync(db,actorId.Value,"ManageApprovals",ct))return Results.StatusCode(403);
     var approvalId=Guid.NewGuid(); await using var connection=await db.OpenConnectionAsync(ct); await using var transaction=await connection.BeginTransactionAsync(ct);
     await using(var insert=new NpgsqlCommand(""" INSERT INTO astatradon.black_ops_operation_approvals(id,operation,request_reason,requested_by) SELECT $1,o.id,$3,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead' WHERE o.id=$4 AND o.status='draft' """,connection,transaction)){Add(insert,approvalId,actorId.Value,reason,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'approval_requested',$3)",connection,transaction)){Add(audit,operationId,actorId.Value,reason);await audit.ExecuteNonQueryAsync(ct);} await transaction.CommitAsync(ct); return Results.Created($"/black-ops/operations/{operationId:D}/approvals",new{id=approvalId,status="requested"});
@@ -3257,7 +3299,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid
     if(db is null)return Results.StatusCode(503);var auth=ctx.Request.Headers.Authorization.ToString();if(!auth.StartsWith("Bearer ",StringComparison.OrdinalIgnoreCase)||auth.Length!=50)return Results.Unauthorized();
     var decision=request.Decision?.Trim().ToLowerInvariant();var reason=request.Reason?.Trim();if(decision is not("approved" or "rejected")||reason is null||reason.Length is <8 or >1000)return Results.BadRequest(new{error="invalid_approval_decision"});
     Guid? actorId=null;await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
-    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsAuthorization.HasAccessAsync(db,actorId.Value,ct))return Results.StatusCode(403);
+    if(actorId is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actorId.Value,"ManageApprovals",ct))return Results.StatusCode(403);
     await using var connection=await db.OpenConnectionAsync(ct);await using var transaction=await connection.BeginTransactionAsync(ct);Guid requester;
     await using(var check=new NpgsqlCommand(""" SELECT a.requested_by FROM astatradon.black_ops_operation_approvals a JOIN astatradon.black_ops_operations o ON o.id=a.operation AND o.status='draft' JOIN astatradon.black_ops_operation_members m ON m.operation=a.operation AND m.account=$3 AND m.member_role<>'lead' WHERE a.id=$1 AND a.operation=$2 AND a.status='requested' AND a.requested_by<>$3 FOR UPDATE OF a,o """,connection,transaction)){Add(check,approvalId,operationId,actorId.Value);var value=await check.ExecuteScalarAsync(ct);if(value is not Guid id)return Results.StatusCode(403);requester=id;}
     await using(var update=new NpgsqlCommand("UPDATE astatradon.black_ops_operation_approvals SET status=$2,decision_reason=$3,decided_by=$4,decided_at=now() WHERE id=$1",connection,transaction)){Add(update,approvalId,decision,reason,actorId.Value);await update.ExecuteNonQueryAsync(ct);}
@@ -3284,7 +3326,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
         if (value is Guid id) accountId = id;
     }
     if (accountId is null) return Results.Unauthorized();
-    if (!await BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct))
+    if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ManageOperations", ct))
         return Results.StatusCode(StatusCodes.Status403Forbidden);
 
     await using var connection = await db.OpenConnectionAsync(ct);
@@ -4359,6 +4401,7 @@ record MfaEnrollRequest(string? Password);
 record RoleDefinitionRequest(string? Key,string? Title,string? Description,string? Color,string? Icon,int Priority,string[]? Permissions,bool Assignable,string? ReauthPassword=null,string? ReauthTotpCode=null);
 record AdminReauthenticationRequest(string? ReauthPassword,string? ReauthTotpCode);
 record BlackOperationsAccessRequest(Guid AccountId,bool Enabled,string? Reason,string? ReauthPassword,string? ReauthTotpCode);
+record BlackOperationsPermissionsRequest(Guid AccountId,string[]? Permissions,string? Reason,string? ReauthPassword,string? ReauthTotpCode);
 record BlackOperationsCreateRequest(string? Title,string? Objective,string? AuthorizedScope,string? AuthorizationBasis,int Priority);
 record BlackOperationsStatusRequest(string? Status,string? Reason);
 record BlackOperationsMemberRequest(string? AccountIdentifier,string? Role,string? Reason);

@@ -1,8 +1,12 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Separate account capabilities · 2026-12-22
+
+Added distinct server-enforced BLACK OPS capabilities for operation/member management, material read/submit/review, matrix and attack-surface read/edit, tasks, approvals, and `UseTools`. Owner-only grants/revokes require step-up password/MFA, eligible membership, and a reason; the server audits before/after arrays and revokes target sessions. Membership revocation clears all capabilities. Desktop provides per-capability management. No executable BLACK OPS tools or use-event auditing have been implemented. Local Release build and ServerChecks passed; PostgreSQL integration is unavailable in this checkout. RU/EN site source and public docs updated; deployed `dist/` and live services were not changed. Desktop Smoke, all 65 Website regressions, ServerChecks, and `git diff --check` passed. The portable x64 package was built and its 543 Desktop manifest hashes were verified. PostgreSQL integration was unavailable locally. Live services were not changed.
+
 ## ASTAT BLACK OPS — Authenticode validation · 2026-12-22
 
-Desktop File Inspector now verifies Authenticode using the Windows trust provider, local policy and locally available certificate chain. It does not retrieve certificates over the network and explicitly reports that revocation status was not checked. File inspection remains local, bounded, and non-executing; module 09 is still partial. Release build (0 warnings/errors), ServerChecks, Desktop Smoke (unsupported content and a locally installed signed application), and 11 Website regressions pass. Portable archive: `artifacts/AstatRadon-0.5.0-blackops-authenticode-20261222-r1-win-x64.zip` (149,681,844 bytes; SHA-256 `35BF050F825564CE8E28071670C3A71F9E8093072881CA663FED2A65B4B70290`, 821 entries, 543 Desktop files, launcher and manifest present, no PDB files). No production deployment.
+Desktop File Inspector now verifies Authenticode using the Windows trust provider, local policy and locally available certificate chain. It does not retrieve certificates over the network and explicitly reports that revocation status was not checked. File inspection remains local, bounded, and non-executing; module 09 is still partial. Release build, ServerChecks, Desktop Smoke (unsupported content and a locally installed signed application), and Website regressions passed. Live services were not changed.
 
 ## ASTAT BLACK OPS — FIRST EPSS lookup · 2026-12-22
 

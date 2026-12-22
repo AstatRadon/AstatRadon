@@ -65,6 +65,7 @@ internal static class ServerChecks
         foreach (var required in new[] {
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_access",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_access_audit",
+            "ALTER TABLE astatradon.black_ops_access ADD COLUMN IF NOT EXISTS permissions text[] NOT NULL DEFAULT '{}'",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operations",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_members",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_operation_approvals",
@@ -110,18 +111,31 @@ internal static class ServerChecks
             "SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)",
             "INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)",
             "JOIN astatradon.black_ops_operation_members member ON member.operation=o.id AND member.account=$1",
-            "BlackOperationsAuthorization.HasAccessAsync(db, accountId.Value, ct)",
             "authorized_scope text NOT NULL",
             "authorization_basis text NOT NULL",
             "app.MapGet(\"/account/black-ops/access\"",
             "app.MapPost(\"/account/admin/black-ops/access\"",
             "app.MapGet(\"/account/admin/black-ops/access-history/{accountId:guid}\"",
+            "app.MapPost(\"/account/admin/black-ops/permissions\"",
             "owner_cannot_self_assign_black_ops",
             "owner_mfa_required_for_black_ops_administration",
             "black_ops_member_mfa_required",
             "DELETE FROM astatradon.sessions WHERE account=$1",
             "INSERT INTO astatradon.black_ops_access_audit",
             "AdminReauthentication.VerifyAsync(connection, transaction, actor.Value.Id",
+            "permissions_before,permissions_after",
+            "black_ops_permissions_changed",
+            "BlackOperationsPermissions.HasAsync(db, accountId.Value, \"ViewOperations\", ct)",
+            "BlackOperationsPermissions.HasAsync(db, accountId.Value, \"ManageOperations\", ct)",
+            "BlackOperationsPermissions.HasAsync(db,actorId.Value,\"ReadMaterials\",ct)",
+            "BlackOperationsPermissions.HasAsync(db,actorId.Value,\"SubmitMaterials\",ct)",
+            "BlackOperationsPermissions.HasAsync(db,actor.Value,\"EditMatrix\",ct)",
+            "BlackOperationsPermissions.HasAsync(db,actor.Value,\"EditSurface\",ct)",
+            "BlackOperationsPermissions.HasAsync(db, accountId.Value, \"ManageTasks\", ct)",
+            "BlackOperationsPermissions.HasAsync(db,actorId.Value,\"ManageApprovals\",ct)",
+            "owner_cannot_self_assign_black_ops_permissions",
+            "black_ops_permissions_unchanged",
+            "black_ops_member_not_eligible",
         })
             if (!programSource.Contains(required, StringComparison.Ordinal))
                 throw new InvalidOperationException($"BLACK OPS access control is missing required server guard: {required}");
@@ -140,6 +154,17 @@ internal static class ServerChecks
             throw new InvalidOperationException("BLACK OPS runtime authorization must require the protected specialist role, its scoped permission, active membership, enabled MFA, and an eligible account state.");
         Console.WriteLine("PASS BLACK OPS uses the protected, non-admin specialist role with a server-checked functional permission");
         Console.WriteLine("PASS BLACK OPS runtime access fails closed unless role, permission, membership, MFA, and account state are currently valid");
+        var blackOpsPermissionsSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsPermissions.cs"));
+        if (!blackOpsPermissionsSource.Contains("\"UseTools\"", StringComparison.Ordinal) ||
+            !blackOpsPermissionsSource.Contains("BlackOperationsAuthorization.HasAccessAsync(db, accountId, ct)", StringComparison.Ordinal) ||
+            !blackOpsPermissionsSource.Contains("permissions @> ARRAY[$2]::text[]", StringComparison.Ordinal) ||
+            !blackOpsPermissionsSource.Contains("public static bool IsValidSet", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS capabilities must be catalogued, separately stored, validated, and require specialist membership.");
+        Console.WriteLine("PASS BLACK OPS capabilities are separately catalogued, validated, membership-bound, and enforced at operation/module routes");
+        if (!AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "SubmitMaterials", "UseTools"]) ||
+            AstatRadon.Server.Security.BlackOperationsPermissions.IsValidSet(["ReadMaterials", "RootAdministrator"]))
+            throw new InvalidOperationException("BLACK OPS permission validation must accept only known capabilities and reject arbitrary elevated names.");
+        Console.WriteLine("PASS BLACK OPS permission validator accepts known capabilities and rejects unknown privilege names");
         Console.WriteLine("PASS PostgreSQL migrations reject destructive table/column/schema drops and truncation");
         var vectorSecret = System.Text.Encoding.ASCII.GetBytes("12345678901234567890");
         using (var publicIntelHandler = PublicIntelHttpHandler.CreateHandler())
@@ -557,6 +582,7 @@ internal static class ServerChecks
                                          handler.Contains("ownerAccountId != actor.Value.Id", StringComparison.Ordinal)) ||
                                         (handler.Contains("actor.Value.Role!=\"Owner\"", StringComparison.Ordinal) &&
                                          handler.Contains("ownerAccountId != actor.Value.Id", StringComparison.Ordinal)) || delegatesAuthorization;
+                hasPermissionGate |= handler.Contains("actor.Value.Role!=\"Owner\" || ownerAccountId!=actor.Value.Id", StringComparison.Ordinal);
                 if (!hasAuthenticatedActor || !hasPermissionGate)
                     unguardedAdminRoutes.Add($"{Path.GetFileName(path)}:{routePath}");
             }

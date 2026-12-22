@@ -4744,7 +4744,10 @@ try {
                 var mfa = entry.TryGetProperty("mfaEnabled", out var m) && m.GetBoolean();
                 var reason = entry.TryGetProperty("reason", out var r) ? r.GetString() ?? "" : "";
                 var changed = entry.TryGetProperty("changedAt", out var c) && c.TryGetDateTime(out var timestamp) ? timestamp.ToLocalTime().ToString("g") : "";
-                accessRows.Children.Add(new TextBlock { Text = $"{name} · {(enabled ? roleTitle ?? "роль BLACK OPS" : "доступ отозван")} · MFA {(mfa ? "включена" : "не включена")} · изменено {changed}\nПричина: {reason}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) });
+                var permissionSummary = entry.TryGetProperty("permissions", out var permissionValues) && permissionValues.ValueKind == JsonValueKind.Array
+                    ? string.Join(", ", permissionValues.EnumerateArray().Where(value => value.ValueKind == JsonValueKind.String).Select(value => value.GetString()))
+                    : "";
+                accessRows.Children.Add(new TextBlock { Text = $"{name} · {(enabled ? roleTitle ?? "роль BLACK OPS" : "доступ отозван")} · MFA {(mfa ? "включена" : "не включена")} · изменено {changed}\nПолномочия: {(string.IsNullOrEmpty(permissionSummary) ? "не назначены" : permissionSummary)}\nПричина: {reason}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) });
             }
             if (entries.Count == 0) accessRows.Children.Add(new TextBlock { Text = "Записей о членстве BLACK OPS пока нет.", Foreground = Brush(UiTokens.MutedText) });
         }
@@ -4806,6 +4809,56 @@ try {
                         }
                         catch (Exception ex) { status.Text = "История недоступна: " + Explain(ex); }
                     }));
+                    if (enabled)
+                    {
+                        row.Children.Add(Button("Полномочия BLACK OPS", async () =>
+                        {
+                            var latest = await account.GetBlackOperationsAccessAsync();
+                            var entry = latest.FirstOrDefault(item => item.TryGetProperty("accountId", out var id) && id.GetGuid() == user.AccountId);
+                            var existing = entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("permissions", out var values) && values.ValueKind == JsonValueKind.Array
+                                ? values.EnumerateArray().Where(value => value.ValueKind == JsonValueKind.String).Select(value => value.GetString()!).ToHashSet(StringComparer.Ordinal)
+                                : new HashSet<string>(StringComparer.Ordinal);
+                            var permissionLabels = new (string Key, string Label)[]
+                            {
+                                ("ViewOperations", "Просмотр операций и истории"), ("ManageOperations", "Создание и управление операциями"),
+                                ("ManageMembers", "Назначение участников"), ("ReadMaterials", "Чтение материалов"),
+                                ("SubmitMaterials", "Передача материалов"), ("ReviewMaterials", "Проверка материалов"),
+                                ("ReadMatrix", "Просмотр матрицы сущностей"), ("EditMatrix", "Изменение матрицы сущностей"),
+                                ("ReadSurface", "Просмотр поверхности атаки"), ("EditSurface", "Изменение поверхности атаки"),
+                                ("ReadTasks", "Просмотр задач"), ("ManageTasks", "Создание и назначение задач"),
+                                ("UpdateAssignedTasks", "Изменение статуса назначенной задачи"),
+                                ("ManageApprovals", "Запрос и обработка согласований"), ("UseTools", "Использование инструментов")
+                            };
+                            var checks = permissionLabels.Select(item => new CheckBox
+                            {
+                                Content = item.Label, IsChecked = existing.Contains(item.Key),
+                                Tag = item.Key, Foreground = Brush(UiTokens.Text),
+                                Margin = new Thickness(0, 2, 0, 2)
+                            }).ToArray();
+                            var permissionPanel = new StackPanel { Spacing = 2, MaxHeight = 440 };
+                            foreach (var check in checks) permissionPanel.Children.Add(check);
+                            var reason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Основание, 8–500 символов", MaxLength = 500 };
+                            var content = new StackPanel { Spacing = 8 };
+                            content.Children.Add(new TextBlock { Text = "Полномочия проверяются сервером отдельно. После сохранения все сессии аккаунта завершатся; пользователь войдёт повторно.", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.TextSecondary) });
+                            content.Children.Add(permissionPanel);
+                            content.Children.Add(reason);
+                            var confirm = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Полномочия BLACK OPS", Content = content, PrimaryButtonText = "Сохранить", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot }.ShowAsync();
+                            var trimmedReason = reason.Text.Trim();
+                            if (confirm != ContentDialogResult.Primary) return;
+                            if (trimmedReason.Length is < 8 or > 500) { status.Text = "Основание должно содержать от 8 до 500 символов."; return; }
+                            var credentials = await PromptAdminReauthenticationAsync("Подтвердите изменение полномочий BLACK OPS кодом MFA");
+                            if (credentials is null) return;
+                            try
+                            {
+                                var selected = checks.Where(check => check.IsChecked == true).Select(check => (string)check.Tag!).ToArray();
+                                var outcome = await account.SetBlackOperationsPermissionsAsync(user.AccountId, selected, trimmedReason, credentials.Value.Password, credentials.Value.TotpCode);
+                                var revoked = outcome.TryGetProperty("revokedSessions", out var sessions) ? sessions.GetInt32() : 0;
+                                status.Text = $"Полномочия сохранены; завершено сессий: {revoked}. Изменение записано в аудит.";
+                                await LoadAccess();
+                            }
+                            catch (Exception ex) { status.Text = "Полномочия не изменены: " + Explain(ex); }
+                        }));
+                    }
                     results.Children.Add(row);
                 }
                 if (results.Children.Count == 0) results.Children.Add(new TextBlock { Text = "Подходящие аккаунты не найдены.", Foreground = Brush(UiTokens.MutedText) });
