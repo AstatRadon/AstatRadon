@@ -4,7 +4,11 @@
 
 Added the Owner-only native Desktop view for BLACK OPS membership. Owners can search accounts, review current grant state and MFA status, provide a recorded reason, complete password and MFA step-up, and inspect grant/revoke history. The server remains authoritative, account administration role stays separate, and the server revokes target sessions after a membership change.
 
-Verification: Release solution build, Desktop Smoke, and ServerChecks passed. PostgreSQL positive-path integration was not run because this checkout has no isolated local PostgreSQL test service or data directory. No production deployment.
+Verification: Release solution build, Desktop Smoke, and ServerChecks passed. PostgreSQL positive-path integration was not run because this checkout has no isolated local PostgreSQL test service or data directory.
+
+## ASTAT BLACK OPS — current access status on public pages · 2026-12-22
+
+Updated the Russian and English BLACK OPS pages to state precisely that Owner-only membership management is implemented while the private workspace, operational permissions, rooms, and tools remain in development. Website regression suite: 65/65 passed.
 
 ## ASTAT BLACK OPS — защищённое членство, серверная основа · 2026-12-22
 

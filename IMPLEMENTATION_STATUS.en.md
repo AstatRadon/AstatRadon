@@ -6,6 +6,8 @@ The native Desktop now has an Owner-only BLACK OPS membership view backed by the
 
 The Release solution build, Desktop Smoke, and ServerChecks passed with zero build warnings/errors. PostgreSQL positive-path integration was not run because no isolated local PostgreSQL test service or data directory is present in this checkout. No database migration or production deployment occurred.
 
+The source-only Russian and English public pages now describe the same partial state. All 65 Website regression checks passed. The published site was not changed because its existing legal route gate remains in force.
+
 ## ASTAT BLACK OPS public information · 2026-12-22
 
 Prepared English and Russian documentation, a complete 25-module public catalogue with current status labels, a bilingual `/black-ops/` source page, and a homepage entry with description, Open Graph, and Schema.org metadata. Added public sitemap and robots files. Local public-page regression is in progress. Existing `sites/astatradon/dist` remains untouched. The live site has not been changed by this source-only work.

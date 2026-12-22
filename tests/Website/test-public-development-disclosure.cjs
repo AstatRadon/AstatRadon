@@ -26,6 +26,14 @@ const publicChangelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
 assert.ok(publicChangelog.startsWith('# AstatRadon 0.5.0 — Platform Overhaul'), 'public release notes must use the product release title');
 assert.doesNotMatch(publicChangelog, /candidate|кандидат|artifacts[\\/]|secretsIncluded|rollback|production|\br\d+-/i, 'public release notes must not contain temporary build or deployment metadata');
 
+const blackOpsPages = [
+  fs.readFileSync(path.join(root, 'sites/astatradon/src/black-ops/index.html'), 'utf8'),
+  fs.readFileSync(path.join(root, 'sites/astatradon/src/black-ops/en/index.html'), 'utf8')
+];
+assert.ok(blackOpsPages[0].includes('Owner-only управление членством') && blackOpsPages[0].includes('рабочая вкладка') &&
+  blackOpsPages[1].includes('Owner-only membership management') && blackOpsPages[1].includes('private workspace'),
+  'public BLACK OPS pages must distinguish implemented membership management from the planned private workspace');
+
 const developmentDisclosure = /AI-generated|ChatGPT|OpenAI|Codex|Claude|Aider|recovery build|recovered version|recovered code|decompil|source reconstruction|reconstruction of (?:the )?(?:WinUI|Desktop) source|ожидают восстановления исходников|восстановления исходников WinUI|PDB\s*(?:и|and)\s*XBF|восстановленных сервисов|восстановленного[^\n]*кода/i;
 
 for (const relativePath of publicTextFiles) {

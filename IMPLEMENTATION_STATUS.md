@@ -4,6 +4,8 @@ The native Desktop now has an Owner-only BLACK OPS membership view backed by the
 
 Release solution build passed with zero warnings/errors; Desktop Smoke and ServerChecks passed. PostgreSQL grant/revoke positive-path integration could not run because this checkout has no isolated local PostgreSQL test service/data directory. No migration was applied to a database and production was not deployed.
 
+The source-only RU/EN public pages now describe this exact partial state. All 65 Website regression checks passed; the published site was not changed because its existing legal route gate remains in force.
+
 ## PostgreSQL integration migration bootstrap · 2026-12-18
 
 Resolved fresh-database migration setup and additive catalog-count failures. The PostgreSQL suite exposed and led to a fix for unconfigured Owner role rows inheriting stored permissions. The unauthenticated admin-write matrix now uses valid note, role, professional-status, appeal-review, roadmap-category, community-policy, and Academy catalog payloads (including server-only answer indexes), with an existing forum-topic target fixture so probes test authorization rather than validation or missing data. Updated route inventory to resolve the dynamic fixture ID and one Website regression fixture to match the current Control Center asset version. API Release build and ServerChecks pass locally; Desktop Smoke and all 63 Website checks passed before the latest RBAC/test edits. The configured Owner settings probe now includes the required step-up password. PostgreSQL CI rerun remains pending. No production deployment.

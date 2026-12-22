@@ -17,7 +17,7 @@ The platform is intended for lawful investigations, authorized security research
 
 ## What exists today
 
-The private BLACK OPS division, its dedicated role, operation center, rooms, permissions, and new tools are **not implemented yet**. This document is a public plan, not a feature-completion claim.
+Owner-only management of separate BLACK OPS membership and its grant/revoke audit are now implemented in the server foundation and Desktop. The private workspace, the complete `BlackOperationsSpecialist` functional role, operation/material permissions, Operation Center, rooms, and new tools are **not implemented yet**. This remains a public plan, not a feature-completion claim.
 
 Existing AstatRadon includes separate building blocks: local investigation notes and links; local selected-file checks and SHA-256; an encrypted local Evidence Vault; public DNS/RDAP/IP context; some NVD and CISA KEV information; and learning exercises. These are ordinary product capabilities, not the BLACK OPS division. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for current evidence.
 
@@ -65,7 +65,7 @@ Every future operation must have a unique ID, name, purpose, owner, participants
 
 Planned key: `BlackOperationsSpecialist`; display name: “Специалист BLACK OPS” / “Black Operations Specialist”; abbreviation `BOS`; color `#C1121F`. This is a functional role and must not grant administrator, moderator, or Owner permissions.
 
-Only the platform Owner can grant or revoke the role through a protected server mechanism. Every tool request needs a separate permission checked by the backend. MFA, reauthentication for critical actions, access history, active-session revocation, and prevention of self-assignment are required before private access is enabled. Until implemented, private access stays disabled.
+Owner-only membership management and history are implemented. Grant/revoke requires Owner MFA, password and second-factor step-up, a reason, and revokes the target's active sessions; a target must have MFA enabled before a grant. This is not yet a complete `BlackOperationsSpecialist` role: per-tool and material permissions, a private tab, and operational modules remain unimplemented, so operational access stays disabled.
 
 ## Tool integration and boundaries
 
