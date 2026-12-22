@@ -28,37 +28,44 @@ public static class BlackVaultEncryption
         }
     }
 
-    public static EncryptedPayload Encrypt(ReadOnlySpan<byte> plaintext, ReadOnlySpan<byte> key, Guid materialId)
+    public static EncryptedPayload Encrypt(ReadOnlySpan<byte> plaintext, ReadOnlySpan<byte> key, Guid materialId, string purpose = "content")
     {
         ValidateKey(key);
         if (materialId == Guid.Empty) throw new ArgumentException("A material ID is required.", nameof(materialId));
+        ValidatePurpose(purpose);
         var nonce = RandomNumberGenerator.GetBytes(NonceBytes);
         var ciphertext = new byte[plaintext.Length];
         var tag = new byte[TagBytes];
         using var aes = new AesGcm(key, TagBytes);
-        aes.Encrypt(nonce, plaintext, ciphertext, tag, AssociatedData(materialId));
-        return new EncryptedPayload(FormatVersion, nonce, ciphertext, tag);
+        aes.Encrypt(nonce, plaintext, ciphertext, tag, AssociatedData(materialId, purpose));
+        return new EncryptedPayload(FormatVersion, purpose, nonce, ciphertext, tag);
     }
 
-    public static byte[] Decrypt(EncryptedPayload payload, ReadOnlySpan<byte> key, Guid materialId)
+    public static byte[] Decrypt(EncryptedPayload payload, ReadOnlySpan<byte> key, Guid materialId, string expectedPurpose = "content")
     {
         ValidateKey(key);
         ArgumentNullException.ThrowIfNull(payload);
         if (materialId == Guid.Empty) throw new ArgumentException("A material ID is required.", nameof(materialId));
-        if (payload.Version != FormatVersion || payload.Nonce.Length != NonceBytes || payload.Tag.Length != TagBytes)
+        ValidatePurpose(expectedPurpose);
+        if (payload.Version != FormatVersion || payload.Purpose != expectedPurpose || payload.Nonce.Length != NonceBytes || payload.Tag.Length != TagBytes)
             throw new CryptographicException("Unsupported or malformed Black Vault encrypted payload.");
         var plaintext = new byte[payload.Ciphertext.Length];
         using var aes = new AesGcm(key, TagBytes);
-        aes.Decrypt(payload.Nonce, payload.Ciphertext, payload.Tag, plaintext, AssociatedData(materialId));
+        aes.Decrypt(payload.Nonce, payload.Ciphertext, payload.Tag, plaintext, AssociatedData(materialId, expectedPurpose));
         return plaintext;
     }
 
-    private static byte[] AssociatedData(Guid materialId) => Encoding.UTF8.GetBytes($"ASTAT-BLACK-VAULT\n{FormatVersion}\n{materialId:N}");
+    private static byte[] AssociatedData(Guid materialId, string purpose) => Encoding.UTF8.GetBytes($"ASTAT-BLACK-VAULT\n{FormatVersion}\n{materialId:N}\n{purpose}");
+
+    private static void ValidatePurpose(string purpose)
+    {
+        if (purpose is not ("content" or "filename")) throw new ArgumentException("Unsupported Black Vault payload purpose.", nameof(purpose));
+    }
 
     private static void ValidateKey(ReadOnlySpan<byte> key)
     {
         if (key.Length != KeyBytes) throw new CryptographicException("Black Vault requires a distinct 256-bit encryption key.");
     }
 
-    public sealed record EncryptedPayload(int Version, byte[] Nonce, byte[] Ciphertext, byte[] Tag);
+    public sealed record EncryptedPayload(int Version, string Purpose, byte[] Nonce, byte[] Ciphertext, byte[] Tag);
 }

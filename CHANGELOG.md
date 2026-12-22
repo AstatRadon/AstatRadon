@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Black Vault encrypted attachment API · 2026-12-22
+
+Added member-scoped upload and download routes for a single file per operation material. The server verifies SHA-256 and stores the file and filename as AES-256-GCM ciphertext under a separate 32-byte key; uploads and successful downloads are audited. Files are limited to 1.5 MiB. Desktop controls and production key provisioning remain open.
+
 ## ASTAT BLACK OPS — Black Vault encryption foundation · 2026-12-22
 
 Added a separately keyed AES-256-GCM primitive for future server-side Black Vault files, with per-payload nonce, authentication tag, and material-ID-bound associated data. Automated checks cover valid round trip and rejection of tampered bytes, material substitution, malformed keys, and incorrect key length. No file upload/storage/download is exposed yet.
