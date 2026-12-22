@@ -44,16 +44,20 @@ internal static class ServerChecks
         var custodyTime = DateTimeOffset.Parse("2026-12-22T12:00:00.0000000+00:00", System.Globalization.CultureInfo.InvariantCulture);
         var firstHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 1, "submitted", custodyActor, "fact · source archive · supplied sha256 none", custodyTime, custodyGenesis);
         var secondHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 2, "accepted", custodyActor, "reviewed independently", custodyTime.AddMinutes(1), firstHash);
+        var thirdHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 3, "file_attached", custodyActor, "SHA-256 ABC · 12 bytes", custodyTime.AddMinutes(2), secondHash);
+        var fourthHash = BlackVaultCustody.ComputeEventHash(custodyMaterial, 4, "file_downloaded", custodyActor, "SHA-256 ABC · 12 bytes", custodyTime.AddMinutes(3), thirdHash);
         var custodyEvents = new[]
         {
             new BlackVaultCustody.CustodyEvent(1, "submitted", custodyActor, "fact · source archive · supplied sha256 none", custodyTime, custodyGenesis, firstHash),
-            new BlackVaultCustody.CustodyEvent(2, "accepted", custodyActor, "reviewed independently", custodyTime.AddMinutes(1), firstHash, secondHash)
+            new BlackVaultCustody.CustodyEvent(2, "accepted", custodyActor, "reviewed independently", custodyTime.AddMinutes(1), firstHash, secondHash),
+            new BlackVaultCustody.CustodyEvent(3, "file_attached", custodyActor, "SHA-256 ABC · 12 bytes", custodyTime.AddMinutes(2), secondHash, thirdHash),
+            new BlackVaultCustody.CustodyEvent(4, "file_downloaded", custodyActor, "SHA-256 ABC · 12 bytes", custodyTime.AddMinutes(3), thirdHash, fourthHash)
         };
         if (!BlackVaultCustody.Verify(custodyMaterial, custodyEvents) ||
             BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[0] with { Detail = "tampered" }, custodyEvents[1]]) ||
             BlackVaultCustody.Verify(custodyMaterial, [custodyEvents[1], custodyEvents[0]]))
             throw new InvalidOperationException("Black Vault custody chain must validate intact events and reject tampering or reordering.");
-        Console.WriteLine("PASS Black Vault custody chain verifies and detects tampering/reordering");
+        Console.WriteLine("PASS Black Vault custody chain verifies submission, review, attachment and download events and detects tampering/reordering");
         var vaultKey = System.Security.Cryptography.RandomNumberGenerator.GetBytes(BlackVaultEncryption.KeyBytes);
         var vaultMaterial = Guid.Parse("2a4ad7d0-5514-48bc-960a-6fd98f11d331");
         var vaultPlaintext = System.Text.Encoding.UTF8.GetBytes("evidence payload · private file bytes");

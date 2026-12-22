@@ -538,6 +538,8 @@ $probe$;
     if([int]$fileUpload.StatusCode -ne 201 -or $fileUploadResult.encryptedAtRest -ne $true -or $fileUploadResult.sha256 -ne $evidenceHash){throw 'Black Vault file upload did not report encrypted storage and the server-computed digest.'}
     $downloadedEvidence=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/file") -SkipCertificateCheck -Headers $outsiderHeaders
     if($downloadedEvidence.fileName -ne 'evidence fixture.txt' -or $downloadedEvidence.sha256 -ne $evidenceHash -or $downloadedEvidence.contentBase64 -ne [Convert]::ToBase64String($evidenceBytes)){throw 'Black Vault encrypted file round trip changed its name, bytes or digest.'}
+    $fileCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $outsiderHeaders
+    if($fileCustody.verified -ne $true -or @($fileCustody.events).Count -ne 3 -or $fileCustody.events[1].action -ne 'file_attached' -or $fileCustody.events[1].detail -notlike "*SHA-256 $evidenceHash*" -or $fileCustody.events[2].action -ne 'file_downloaded' -or $fileCustody.events[2].detail -notlike "*SHA-256 $evidenceHash*"){throw 'Black Vault attachment and download did not extend the verifiable custody chain with the server-verified digest.'}
     $nonmemberEvidence=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
     Assert-Status $nonmemberEvidence 403 'Black Vault file download denies a nonmember'
     $fileHashMismatch=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{fileName='other.txt';contentBase64=[Convert]::ToBase64String($evidenceBytes);sha256=('0'*64)}|ConvertTo-Json -Compress)
@@ -547,7 +549,7 @@ $probe$;
     $materialReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/review") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='accepted';reason='Source context and integrity reference reviewed'}|ConvertTo-Json -Compress)
     Assert-Status $materialReview 200 'BLACK OPS lead can review a different member material submission'
     $reviewedCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $otherHeaders
-    if($reviewedCustody.verified -ne $true -or @($reviewedCustody.events).Count -ne 2 -or $reviewedCustody.events[1].action -ne 'accepted'){throw 'BLACK OPS review did not extend a verifiable custody chain.'}
+    if($reviewedCustody.verified -ne $true -or @($reviewedCustody.events).Count -ne 4 -or $reviewedCustody.events[3].action -ne 'accepted'){throw 'BLACK OPS review did not extend a verifiable custody chain after attachment access.'}
     $reviewedMaterials=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($reviewedMaterials|Where-Object{$_.id -eq $materialId -and $_.reviewStatus -eq 'accepted' -and $_.reviewReason -like '*integrity reference reviewed*' -and $_.canReview -eq $false}).Count -ne 1){throw 'Lead review result or reason was not persisted to the member-visible material record.'}
     $materialHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)

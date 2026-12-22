@@ -3069,6 +3069,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid
         Add(store,materialId,actor.Value,operationId,BlackVaultEncryption.FormatVersion,encryptedName.Nonce,encryptedName.Ciphertext,encryptedName.Tag,encryptedContent.Nonce,encryptedContent.Ciphertext,encryptedContent.Tag,digest,plaintext.Length);
         if(await store.ExecuteNonQueryAsync(ct)!=1){await transaction.RollbackAsync(ct);return Results.StatusCode(409);}
     }
+    await BlackVaultCustody.AppendAsync(connection,transaction,materialId,"file_attached",actor.Value,$"SHA-256 {digest} · {plaintext.Length} bytes",DateTimeOffset.UtcNow,ct);
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_file_attached',$3)",connection,transaction)){Add(audit,operationId,actor.Value,$"{materialId:D} · SHA-256 {digest} · {plaintext.Length} bytes");await audit.ExecuteNonQueryAsync(ct);}
     await transaction.CommitAsync(ct);ctx.Response.Headers.CacheControl="no-store";return Results.Created($"/black-ops/operations/{operationId:D}/materials/{materialId:D}/file",new{materialId,sha256=digest,bytes=plaintext.Length,encryptedAtRest=true});
 });
@@ -3088,8 +3089,11 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
         var actualHash=Convert.ToHexString(SHA256.HashData(plainContent));
         if(plainContent.Length!=expectedBytes||!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(actualHash),Encoding.ASCII.GetBytes(expectedHash)))return Results.StatusCode(503);
         await using(var auditConnection=await db.OpenConnectionAsync(ct))
-        await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_file_downloaded',$3)",auditConnection)){
+        await using(var auditTransaction=await auditConnection.BeginTransactionAsync(ct)){
+            await BlackVaultCustody.AppendAsync(auditConnection,auditTransaction,materialId,"file_downloaded",actor.Value,$"SHA-256 {actualHash} · {plainContent.Length} bytes",DateTimeOffset.UtcNow,ct);
+            await using var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'material_file_downloaded',$3)",auditConnection,auditTransaction);
             Add(audit,operationId,actor.Value,$"{materialId:D} · SHA-256 {actualHash} · {plainContent.Length} bytes");await audit.ExecuteNonQueryAsync(ct);
+            await auditTransaction.CommitAsync(ct);
         }
         ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{materialId,fileName=Encoding.UTF8.GetString(plainName),contentBase64=Convert.ToBase64String(plainContent),sha256=actualHash,bytes=plainContent.Length});
     }catch(CryptographicException){return Results.StatusCode(503);}finally{CryptographicOperations.ZeroMemory(vaultKey);}

@@ -19,6 +19,17 @@ public static class BlackVaultCustody
         DateTimeOffset occurredAt,
         CancellationToken cancellationToken)
     {
+        // Lock the material itself before reading the tail. This also serializes
+        // the first concurrent events, when no custody row exists to lock yet.
+        await using (var materialLock = new NpgsqlCommand(
+            "SELECT id FROM astatradon.black_ops_operation_materials WHERE id=$1 FOR UPDATE",
+            connection, transaction))
+        {
+            materialLock.Parameters.AddWithValue(materialId);
+            if (await materialLock.ExecuteScalarAsync(cancellationToken) is not Guid)
+                throw new InvalidOperationException("Custody material does not exist.");
+        }
+
         // PostgreSQL timestamptz stores microseconds. Millisecond precision keeps
         // the canonical value identical before and after the database round trip.
         occurredAt = DateTimeOffset.FromUnixTimeMilliseconds(occurredAt.ToUnixTimeMilliseconds());
