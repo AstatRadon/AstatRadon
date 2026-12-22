@@ -432,12 +432,28 @@ $probe$;
     $approvalCreated=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='Review the scope and authorization evidence before activation'}|ConvertTo-Json -Compress)
     Assert-Status $approvalCreated 201 'BLACK OPS lead can request a separate member review'
     $approvalId=[string]($approvalCreated.Content|ConvertFrom-Json).id
+    $pendingApprovalDuplicate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='Duplicate review must wait for the pending decision'}|ConvertTo-Json -Compress)
+    Assert-Status $pendingApprovalDuplicate 409 'BLACK OPS prevents concurrent pending approval requests'
+    if(($pendingApprovalDuplicate.Content|ConvertFrom-Json).error -ne 'approval_already_pending'){throw 'A duplicate pending approval returned the wrong conflict reason.'}
     $selfDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$approvalId/decision") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Lead self-approval probe'}|ConvertTo-Json -Compress)
     Assert-Status $selfDecision 403 'BLACK OPS lead cannot decide their own approval request'
     $memberApprovals=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/approvals") -SkipCertificateCheck -Headers $outsiderHeaders)
     if(@($memberApprovals|Where-Object{$_.id -eq $approvalId -and $_.status -eq 'requested' -and $_.canDecide}).Count -ne 1){throw 'Independent reviewer could not read and decide the approval request.'}
     $approvalDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$approvalId/decision") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Scope and authorization basis reviewed'}|ConvertTo-Json -Compress)
     Assert-Status $approvalDecision 200 'BLACK OPS separate member can approve an operation'
+    $duplicateApproval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='A second pending approval must not be opened'}|ConvertTo-Json -Compress)
+    Assert-Status $duplicateApproval 201 'BLACK OPS may request a new review after the previous review is decided'
+    $rejectedApprovalId=[string]($duplicateApproval.Content|ConvertFrom-Json).id
+    $rejectedApproval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$rejectedApprovalId/decision") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='rejected';reason='Scope needs narrower and clearer boundaries'}|ConvertTo-Json -Compress)
+    Assert-Status $rejectedApproval 200 'BLACK OPS reviewer can reject a subsequent approval request'
+    $staleApprovalActivation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Must not rely on an older approval'}|ConvertTo-Json -Compress)
+    Assert-Status $staleApprovalActivation 409 'BLACK OPS activation cannot rely on an older approval after the latest request was rejected'
+    if(($staleApprovalActivation.Content|ConvertFrom-Json).error -ne 'approval_required'){throw 'Activation accepted or misclassified a stale approval after the latest review was rejected.'}
+    $finalApproval=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{reason='Revised boundaries have now been reviewed for activation'}|ConvertTo-Json -Compress)
+    Assert-Status $finalApproval 201 'BLACK OPS lead can request a fresh approval after rejection'
+    $finalApprovalId=[string]($finalApproval.Content|ConvertFrom-Json).id
+    $finalDecision=Invoke-WebRequest ($base+"black-ops/operations/$operationId/approvals/$finalApprovalId/decision") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{decision='approved';reason='Revised scope is clear and authorization is documented'}|ConvertTo-Json -Compress)
+    Assert-Status $finalDecision 200 'BLACK OPS reviewer can approve the latest request'
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
     $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $statusBody
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'

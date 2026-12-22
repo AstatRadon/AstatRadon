@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Current approval lifecycle · 2026-12-22
+
+Operation activation now requires the latest independent approval to be approved. A newer rejection invalidates older approval for activation. The server serializes approval requests by locking the operation row and permits only one pending review at a time. Added PostgreSQL integration checks for pending-request collision, stale approval rejection, and a fresh approval path.
+
 ## ASTAT BLACK OPS — Operation closure task gate · 2026-12-22
 
 The API now blocks operation closure while any task is open or in progress. Leads can close the operation after every task is completed or cancelled. The gate runs under the operation lock and is covered by PostgreSQL integration checks. RU/EN BLACK OPS descriptions explain the condition; the overall Operation Center remains partial.

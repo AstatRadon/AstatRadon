@@ -170,6 +170,14 @@ internal static class ServerChecks
             !programSource.Contains("'task_due_date_changed'", StringComparison.Ordinal) ||
             !programSource.Contains("black_ops_task_due_date_unchanged", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS task deadlines must be migrated compatibly, returned to members, and stored as UTC timestamps.");
+        var approvalRequestStart = programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals\"", StringComparison.Ordinal);
+        var approvalRequestEnd = approvalRequestStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/approvals/{approvalId:guid}/decision\"", approvalRequestStart, StringComparison.Ordinal);
+        var approvalRequestRoute = approvalRequestEnd > approvalRequestStart ? programSource[approvalRequestStart..approvalRequestEnd] : "";
+        if (!approvalRequestRoute.Contains("FOR UPDATE OF o", StringComparison.Ordinal) ||
+            !approvalRequestRoute.Contains("approval_already_pending", StringComparison.Ordinal) ||
+            !programSource.Contains("ORDER BY requested_at DESC,id DESC LIMIT 1", StringComparison.Ordinal))
+            throw new InvalidOperationException("BLACK OPS approval requests must serialize pending reviews and activation must use the latest decision.");
+        Console.WriteLine("PASS BLACK OPS activation requires the latest independent approval and serializes pending review requests");
         Console.WriteLine("PASS BLACK OPS membership is distinct from account administration roles, Owner/MFA protected, audited, and revokes sessions on changes");
         var blackOpsAuthorizationSource = File.ReadAllText(Path.Combine(serverSource, "Security", "BlackOperationsAuthorization.cs"));
         if (!blackOpsAuthorizationSource.Contains("public static async Task<bool> HasAccessAsync", StringComparison.Ordinal) ||

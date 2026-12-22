@@ -1847,3 +1847,7 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Verify Release (0 warnings/errors), ServerChecks, Desktop Smoke, all 77 Website/Control Center regressions, API script syntax, route inventory (86/111), and portable x64 contents/hash.
 - [x] Push the operation closure gate (`5d58988`) and verify GitHub Quality #1270 passed Windows and PostgreSQL jobs, including unresolved-task denial and closure after cancellation.
 - [ ] Continue BLACK OPS implementation; production publishing remains gated by legal approval and explicit release authorization.
+
+## BLACK OPS checkpoint · Current approval lifecycle · 2026-12-22
+
+Draft activation now checks only the most recently requested independent review, so a newer rejection supersedes an earlier approval. Approval creation locks the operation row and rejects a second request while one is pending. Integration coverage verifies both protections and a fresh approval path after rejection. Local Release build, ServerChecks, Desktop Smoke, 77 Website/tool regressions, API script syntax, route inventory (86/111), and portable x64 archive checks passed. Portable archive: `artifacts/AstatRadon-0.5.0-blackops-approval-latest-20261222-r1-win-x64.zip`, SHA-256 `4462C0550667334A396B869557C826B5FFA892761A4F755B03E8CFDA86F14F9C`. GitHub PostgreSQL CI remains the next verification gate. Production is unchanged.

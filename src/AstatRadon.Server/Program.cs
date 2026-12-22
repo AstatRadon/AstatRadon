@@ -3456,7 +3456,9 @@ app.MapPost("/black-ops/operations/{operationId:guid}/approvals", async (Guid op
     Guid? actorId=null; await using(var actor=db.CreateCommand("SELECT s.account FROM astatradon.sessions s JOIN astatradon.accounts a ON a.id=s.account WHERE s.access=$1 AND s.expires>now() AND a.confirmed AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM astatradon.moderation_state m WHERE m.account=a.id AND (m.blocked OR m.suspended_until>now()))")){Add(actor,Digest(auth[7..]));var value=await actor.ExecuteScalarAsync(ct);if(value is Guid id)actorId=id;}
     if(actorId is null)return Results.Unauthorized(); if(!await BlackOperationsPermissions.HasAsync(db,actorId.Value,"ManageApprovals",ct))return Results.StatusCode(403);
     var approvalId=Guid.NewGuid(); await using var connection=await db.OpenConnectionAsync(ct); await using var transaction=await connection.BeginTransactionAsync(ct);
-    await using(var insert=new NpgsqlCommand(""" INSERT INTO astatradon.black_ops_operation_approvals(id,operation,request_reason,requested_by) SELECT $1,o.id,$3,$2 FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead' WHERE o.id=$4 AND o.status='draft' """,connection,transaction)){Add(insert,approvalId,actorId.Value,reason,operationId);if(await insert.ExecuteNonQueryAsync(ct)!=1)return Results.StatusCode(403);}
+    await using(var operationLock=new NpgsqlCommand(""" SELECT o.id FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 AND m.member_role='lead' WHERE o.id=$1 AND o.status='draft' FOR UPDATE OF o """,connection,transaction)){Add(operationLock,operationId,actorId.Value);if(await operationLock.ExecuteScalarAsync(ct) is not Guid)return Results.StatusCode(403);}
+    await using(var pending=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_approvals WHERE operation=$1 AND status='requested')",connection,transaction)){Add(pending,operationId);if(await pending.ExecuteScalarAsync(ct) is true)return Results.Conflict(new{error="approval_already_pending"});}
+    await using(var insert=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_approvals(id,operation,request_reason,requested_by) VALUES($1,$2,$3,$4)",connection,transaction)){Add(insert,approvalId,operationId,reason,actorId.Value);await insert.ExecuteNonQueryAsync(ct);}
     await using(var audit=new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'approval_requested',$3)",connection,transaction)){Add(audit,operationId,actorId.Value,reason);await audit.ExecuteNonQueryAsync(ct);} await transaction.CommitAsync(ct); return Results.Created($"/black-ops/operations/{operationId:D}/approvals",new{id=approvalId,status="requested"});
 });
 
@@ -3518,7 +3520,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
         if (unfinishedCount > 0) return Results.Conflict(new { error = "black_ops_tasks_not_resolved", unfinishedTaskCount = unfinishedCount });
     }
     if(currentStatus=="draft"&&nextStatus=="active"){
-        await using var approval=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_approvals WHERE operation=$1 AND status='approved')",connection,transaction);
+        await using var approval=new NpgsqlCommand("SELECT status='approved' FROM astatradon.black_ops_operation_approvals WHERE operation=$1 ORDER BY requested_at DESC,id DESC LIMIT 1",connection,transaction);
         Add(approval,operationId); if(await approval.ExecuteScalarAsync(ct) is not true)return Results.Conflict(new{error="approval_required"});
     }
     await using (var update = new NpgsqlCommand("""
