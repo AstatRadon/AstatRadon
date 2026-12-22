@@ -494,7 +494,7 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	public async Task<JsonElement> LookupBlackOperationsThreatFoxAsync(Guid operationId, string ioc, CancellationToken ct = default)
 	{
 		var path = $"black-ops/operations/{operationId:D}/ioc/threatfox";
-		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, path, JsonContent.Create(new { ioc }), ct);
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, path, JsonContent.Create(new { ioc, confirmedExternalLookup = true }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 

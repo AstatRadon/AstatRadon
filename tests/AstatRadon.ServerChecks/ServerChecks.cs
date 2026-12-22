@@ -109,6 +109,7 @@ internal static class ServerChecks
             "Contains(ioc,StringComparer.OrdinalIgnoreCase)",
             "'scoped_ioc_lookup'",
             "ThreatFeeds:ThreatFoxAuthKey",
+            "external_lookup_confirmation_required",
             "'scoped_dns_lookup'",
             "'scoped_rdap_domain_lookup'",
             "'scoped_certificate_transparency_lookup'",

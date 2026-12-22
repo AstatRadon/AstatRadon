@@ -287,7 +287,7 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/matrix/links';body='{"fromEntity":"00000000-0000-0000-0000-000000000002","toEntity":"00000000-0000-0000-0000-000000000003","relation":"resolves to","explanation":"Authorization boundary fixture relation","classification":"hypothesis","confidence":2}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/dns';body='{"domain":"example.org","type":"A"}'},
-        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/threatfox';body='{"ioc":"198.51.100.10"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/threatfox';body='{"ioc":"198.51.100.10","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/rdap/domain';body='{"domain":"example.org"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/certificates';body='{"domain":"example.org"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/ripe/ip';body='{"address":"1.1.1.1"}'},
@@ -464,9 +464,11 @@ $probe$;
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
     $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $statusBody
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
+    $unconfirmedThreatFox=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/threatfox") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"198.51.100.10"}'
+    Assert-Status $unconfirmedThreatFox 400 'BLACK OPS scoped ThreatFox requires explicit external-query confirmation'
     $outOfScopeDns=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/dns") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","type":"A"}'
     Assert-Status $outOfScopeDns 403 'BLACK OPS scoped DNS denies a valid public domain outside the active operation scope before making a provider request'
-    $outOfScopeThreatFox=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/threatfox") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"198.51.100.10"}'
+    $outOfScopeThreatFox=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/threatfox") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"198.51.100.10","confirmedExternalLookup":true}'
     Assert-Status $outOfScopeThreatFox 403 'BLACK OPS scoped IOC lookup denies an indicator outside the active operation scope before making a provider request'
     $legacyDnsQuery=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/dns?domain=example.org&type=A") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
     Assert-Status $legacyDnsQuery 405 'BLACK OPS scoped DNS does not accept identifier-bearing GET query strings'
@@ -984,7 +986,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 115){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 116){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

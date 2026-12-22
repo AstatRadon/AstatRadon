@@ -3056,7 +3056,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/ioc/threatfox",async(Guid 
     if(db is null)return Results.StatusCode(503);
     var ioc=request.Ioc?.Trim()??"";
     if(ioc.Length is <3 or >255||ioc.Any(char.IsControl)||ioc.Contains(' '))return Results.BadRequest(new{error="invalid_scoped_ioc"});
-    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"UseTools",ct))return Results.StatusCode(403);
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"UseTools",ct))return Results.StatusCode(403);if(!request.ConfirmedExternalLookup)return Results.BadRequest(new{error="external_lookup_confirmation_required"});
     string? authorizedScope=null;await using(var allowed=db.CreateCommand("SELECT o.authorized_scope FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active'")){Add(allowed,operationId,actor.Value);var value=await allowed.ExecuteScalarAsync(ct);if(value is string scope)authorizedScope=scope;}
     if(authorizedScope is null||!authorizedScope.Split([',',';',(char)10,(char)13],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Contains(ioc,StringComparer.OrdinalIgnoreCase))return Results.StatusCode(403);
     var authKey=cfg["ThreatFeeds:ThreatFoxAuthKey"];if(string.IsNullOrWhiteSpace(authKey))return Results.Json(new{source="ThreatFox",state="api_required",message="ThreatFox API key is not configured on the server."},statusCode:503);
@@ -4736,7 +4736,7 @@ record BlackOperationsEntityRequest(string? Label,string? Kind,string? Summary,s
 record BlackOperationsEntityLinkRequest(Guid FromEntity,Guid ToEntity,string? Relation,string? Explanation,string? Classification,int Confidence);
 record BlackOperationsSurfaceAssetRequest(string? AssetType,string? Identifier,string? Details,string? ScopeReference,string? Classification,int Confidence,string? SourceReference);
 record BlackOperationsReconDnsRequest(string? Domain,string? Type);
-record BlackOperationsScopedIocRequest(string? Ioc);
+record BlackOperationsScopedIocRequest(string? Ioc,bool ConfirmedExternalLookup);
 record BlackOperationsReconDomainRequest(string? Domain);
 record BlackOperationsReconIpRequest(string? Address);
 record ProfessionalStatusRequest(string? Status, string? Reason);
