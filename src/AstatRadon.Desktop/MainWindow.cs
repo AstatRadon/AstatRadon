@@ -4384,11 +4384,16 @@ try {
                         var tasks = await account.GetBlackOperationsTasksAsync(operation.Id);
                         var history = await account.GetBlackOperationsHistoryAsync(operation.Id);
                         var approvals = await account.GetBlackOperationsApprovalsAsync(operation.Id);
+                        var matrix = await account.GetBlackOperationsMatrixAsync(operation.Id);
+                        var surfaceAssets = await account.GetBlackOperationsSurfaceAssetsAsync(operation.Id);
                         static string Text(JsonElement item, string key, string fallback = "—") =>
                             item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? fallback : fallback;
+                        static string Timestamp(JsonElement item, string key) =>
+                            item.TryGetProperty(key, out var value) && value.TryGetDateTimeOffset(out var timestamp) ? timestamp.ToString("O") : "—";
                         var report = new StringBuilder();
                         report.AppendLine("# Отчёт операции BLACK OPS");
                         report.AppendLine();
+                        report.AppendLine("> КОНФИДЕНЦИАЛЬНО · предназначено для участников этой операции");
                         report.AppendLine($"Сформирован: {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}");
                         report.AppendLine($"Операция: {operation.Id:D}");
                         report.AppendLine($"Статус: {operation.Status} · приоритет: {operation.Priority}");
@@ -4406,24 +4411,42 @@ try {
                         if (materials.Count == 0) report.AppendLine("Материалы не зарегистрированы.");
                         foreach (var item in materials)
                         {
-                            report.AppendLine($"- **{Text(item, "title")}** · {Text(item, "classification")} · проверка: {Text(item, "reviewStatus")} · уверенность: {(item.TryGetProperty("confidence", out var confidence) ? confidence.ToString() : "—")}/5");
+                            report.AppendLine($"- **{Text(item, "title")}** · {Text(item, "classification")} · проверка: {Text(item, "reviewStatus")} · уверенность: {(item.TryGetProperty("confidence", out var confidence) ? confidence.ToString() : "—")}/5 · передал: {Text(item, "submittedBy")} · время: {Timestamp(item, "submittedAt")}");
                             report.AppendLine($"  - Источник: {Text(item, "sourceLabel")}; ссылка/идентификатор: {Text(item, "sourceReference")}");
                             report.AppendLine("  - Сводка: " + Text(item, "summary"));
                             var hash = Text(item, "sha256", "");
                             if (!string.IsNullOrWhiteSpace(hash)) report.AppendLine("  - SHA-256: " + hash);
                             var reviewReason = Text(item, "reviewReason", "");
-                            if (!string.IsNullOrWhiteSpace(reviewReason)) report.AppendLine("  - Решение проверки: " + reviewReason);
+                            if (!string.IsNullOrWhiteSpace(reviewReason)) report.AppendLine($"  - Проверил: {Text(item, "reviewer")} · время: {Timestamp(item, "reviewedAt")} · причина: {reviewReason}");
                         }
                         report.AppendLine();
                         report.AppendLine("## Задачи");
                         if (tasks.Count == 0) report.AppendLine("Задачи не зарегистрированы.");
                         foreach (var item in tasks)
-                            report.AppendLine($"- {Text(item, "title")} · статус: {Text(item, "status")} · приоритет: {(item.TryGetProperty("priority", out var taskPriority) ? taskPriority.ToString() : "—")} — {Text(item, "description")}");
+                            report.AppendLine($"- {Text(item, "title")} · статус: {Text(item, "status")} · приоритет: {(item.TryGetProperty("priority", out var taskPriority) ? taskPriority.ToString() : "—")} · создано: {Timestamp(item, "createdAt")} · изменено: {Timestamp(item, "updatedAt")} — {Text(item, "description")}");
+                        report.AppendLine();
+                        report.AppendLine("## Матрица связей");
+                        if (!matrix.TryGetProperty("entities", out var entities) || entities.ValueKind != JsonValueKind.Array || entities.GetArrayLength() == 0) report.AppendLine("Сущности не зарегистрированы.");
+                        else foreach (var item in entities.EnumerateArray())
+                            report.AppendLine($"- {Text(item, "label")} · {Text(item, "kind")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var entityConfidence) ? entityConfidence.ToString() : "—")}/5 · источник: {Text(item, "sourceReference")} · время: {Timestamp(item, "createdAt")} — {Text(item, "summary")}");
+                        if (matrix.TryGetProperty("links", out var links) && links.ValueKind == JsonValueKind.Array)
+                        {
+                            report.AppendLine();
+                            report.AppendLine("Связи:");
+                            if (links.GetArrayLength() == 0) report.AppendLine("Связи между сущностями не зарегистрированы.");
+                            foreach (var item in links.EnumerateArray())
+                                report.AppendLine($"- {Text(item, "fromEntity")} → {Text(item, "toEntity")} · {Text(item, "relation")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var linkConfidence) ? linkConfidence.ToString() : "—")}/5 · время: {Timestamp(item, "createdAt")} — {Text(item, "explanation")}");
+                        }
+                        report.AppendLine();
+                        report.AppendLine("## Ручной инвентарь поверхности атаки");
+                        if (surfaceAssets.Count == 0) report.AppendLine("Активы не зарегистрированы.");
+                        foreach (var item in surfaceAssets)
+                            report.AppendLine($"- {Text(item, "assetType")} · {Text(item, "identifier")} · scope: {Text(item, "scopeReference")} · {Text(item, "classification")} · уверенность {(item.TryGetProperty("confidence", out var assetConfidence) ? assetConfidence.ToString() : "—")}/5 · источник: {Text(item, "sourceReference")} · время: {Timestamp(item, "createdAt")} — {Text(item, "details")}");
                         report.AppendLine();
                         report.AppendLine("## Согласования");
                         if (approvals.Count == 0) report.AppendLine("Запросы согласования не зарегистрированы.");
                         foreach (var item in approvals)
-                            report.AppendLine($"- {Text(item, "status")} · запросил {Text(item, "requestedBy")}: {Text(item, "requestReason")}. Решение: {Text(item, "decisionReason")}");
+                            report.AppendLine($"- {Text(item, "status")} · запросил {Text(item, "requestedBy")} · время: {Timestamp(item, "requestedAt")}: {Text(item, "requestReason")}. Решение: {Text(item, "decisionReason")} · решил {Text(item, "decidedBy")} · время: {Timestamp(item, "decidedAt")}");
                         report.AppendLine();
                         report.AppendLine("## Журнал событий");
                         if (history.Count == 0) report.AppendLine("События не зарегистрированы.");
@@ -4433,11 +4456,23 @@ try {
                             report.AppendLine($"- {when} · {Text(item, "actor")} · {Text(item, "action")}: {Text(item, "detail")}");
                         }
                         report.AppendLine();
-                        report.AppendLine("## Выводы");
-                        report.AppendLine("Добавьте выводы после экспертной проверки перечисленных материалов. Этот отчёт сам по себе не устанавливает личность оператора, причинность или факт правонарушения.");
+                        var summaryInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Краткое резюме", PlaceholderText = "Что исследовалось и каков результат", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
+                        var findingsInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Выводы аналитика", PlaceholderText = "Укажите основания и ссылки на материалы; отделите факты от гипотез", MaxLength = 8000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110 };
+                        var limitationsInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Ограничения и методика", PlaceholderText = "Недостающие данные, метод, временные и технические ограничения", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 85 };
+                        var reportDraftFields = new StackPanel { Spacing = 10, Children = { summaryInput, findingsInput, limitationsInput } };
+                        var reportDraftDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Аналитическая часть отчёта", Content = new ScrollViewer { Content = reportDraftFields, MaxHeight = 560 }, PrimaryButtonText = "Продолжить к сохранению", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
+                        if (await reportDraftDialog.ShowAsync() != ContentDialogResult.Primary) return;
+                        report.AppendLine("## Краткое резюме");
+                        report.AppendLine(string.IsNullOrWhiteSpace(summaryInput.Text) ? "Не заполнено." : summaryInput.Text.Trim());
                         report.AppendLine();
-                        report.AppendLine("## Ограничения");
-                        report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. Он не является неизменяемой копией или заверенным заключением. Указанная область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события.");
+                        report.AppendLine("## Выводы аналитика");
+                        report.AppendLine(string.IsNullOrWhiteSpace(findingsInput.Text) ? "Не заполнены. Этот отчёт сам по себе не устанавливает личность оператора, причинность или факт правонарушения." : findingsInput.Text.Trim());
+                        report.AppendLine();
+                        report.AppendLine("## Методика и ограничения");
+                        report.AppendLine(string.IsNullOrWhiteSpace(limitationsInput.Text) ? "Не заполнены." : limitationsInput.Text.Trim());
+                        report.AppendLine();
+                        report.AppendLine("## Ограничения автоматической выгрузки");
+                        report.AppendLine("Это локально сформированный снимок данных, доступных текущему участнику на момент экспорта. Он не является неизменяемой копией или заверенным заключением. Область и основание сохранены со слов создателя; сервер не проверяет документ разрешения. Отсутствие записи не доказывает отсутствие события. Материалы, задачи, сущности, связи и журнал ограничены серверными лимитами выдачи; проверьте исходные записи перед публикацией или передачей отчёта.");
                         var picker = new FileSavePicker { SuggestedFileName = $"black-ops-operation-{operation.Id:N}-report" };
                         picker.FileTypeChoices.Add("Markdown", [".md"]);
                         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));

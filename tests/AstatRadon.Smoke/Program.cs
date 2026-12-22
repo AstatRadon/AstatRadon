@@ -1431,9 +1431,15 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       accountClientSource.Contains("AssignBlackOperationsMemberAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMaterialsAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsTasksAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsMatrixAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackOperationsSurfaceAssetsAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Показать историю действий", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сформировать отчёт операции…", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("## Матрица связей", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("## Ручной инвентарь поверхности атаки", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("## Выводы аналитика", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Аналитическая часть отчёта", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Ограничения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("сервер не проверяет документ разрешения", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Назначить участника", StringComparison.Ordinal) &&

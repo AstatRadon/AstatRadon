@@ -1808,3 +1808,11 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Update bilingual GitHub and website module statuses for Operation Workflow and Operation Report.
 - [x] Run Release build, ServerChecks, Desktop Smoke with report export assertions, all 65 Website regression tests, route inventory (86 Community / 109 Program), and portable x64 packaging.
 - [x] Commit and push selected BLACK OPS changes after local verification; GitHub Quality run #1248 passed. Production publication remains separate.
+## BLACK OPS Operation Report evidence coverage · 2026-12-22
+
+- [x] Include member-permitted material, matrix entities/links, surface inventory, tasks, approvals, and event timeline in the local report.
+- [x] Include source, classification, confidence, review state, SHA-256 and server timestamps when available.
+- [x] Add analyst-entered summary, findings, methodology and limitations before local save; label the export confidential.
+- [x] Verify Release, ServerChecks, Desktop Smoke, Website regression tests, route authorization inventory, and portable x64 package.
+- [ ] Run GitHub Quality CI for this increment and record its result.
+- [ ] Continue implementing remaining BLACK OPS modules; this report is still mutable/local and is not certified evidence preservation.
