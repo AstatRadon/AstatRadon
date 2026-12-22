@@ -28,6 +28,7 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<JsonElement> GetKevFeedAsync(string query = "", CancellationToken ct = default) => account.GetPublicAsync<JsonElement>("intel/kev?q=" + Uri.EscapeDataString(query.Trim()), ct);
     public Task<JsonElement> LookupThreatFoxAsync(string ioc, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/threatfox", new { ioc }, ct);
     public Task<JsonElement> LookupUrlhausAsync(string ioc, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/urlhaus", new { ioc }, ct);
+    public Task<JsonElement> LookupBlackOperationsThreatFoxAsync(Guid operationId, string ioc, CancellationToken ct = default) => account.LookupBlackOperationsThreatFoxAsync(operationId, ioc, ct);
     public Task<JsonElement> LookupRegistrationCountryAsync(string address, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/registration-country", new { address }, ct);
     public Task<JsonElement> LookupDnsAsync(string domain, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/dns", new { domain = domain.Trim(), types = "A,AAAA,CNAME,MX,NS,TXT" }, ct);
     public Task<JsonElement> LookupRipeIpAsync(string address, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/ripe/ip", new { address = address.Trim() }, ct);

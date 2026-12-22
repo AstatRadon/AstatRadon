@@ -3052,6 +3052,26 @@ app.MapPost("/black-ops/operations/{operationId:guid}/recon/dns",async(Guid oper
     }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
 });
 
+app.MapPost("/black-ops/operations/{operationId:guid}/ioc/threatfox",async(Guid operationId,HttpContext ctx,BlackOperationsScopedIocRequest request,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var ioc=request.Ioc?.Trim()??"";
+    if(ioc.Length is <3 or >255||ioc.Any(char.IsControl)||ioc.Contains(' '))return Results.BadRequest(new{error="invalid_scoped_ioc"});
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"UseTools",ct))return Results.StatusCode(403);
+    string? authorizedScope=null;await using(var allowed=db.CreateCommand("SELECT o.authorized_scope FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active'")){Add(allowed,operationId,actor.Value);var value=await allowed.ExecuteScalarAsync(ct);if(value is string scope)authorizedScope=scope;}
+    if(authorizedScope is null||!authorizedScope.Split([',',';',(char)10,(char)13],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Contains(ioc,StringComparer.OrdinalIgnoreCase))return Results.StatusCode(403);
+    var authKey=cfg["ThreatFeeds:ThreatFoxAuthKey"];if(string.IsNullOrWhiteSpace(authKey))return Results.Json(new{source="ThreatFox",state="api_required",message="ThreatFox API key is not configured on the server."},statusCode:503);
+    var updatedAt=DateTimeOffset.UtcNow;var cacheKey="black-ops-threatfox:"+operationId.ToString("N")+":"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ioc.ToLowerInvariant())));
+    if(cache.TryGetValue<JsonElement>(cacheKey,out var cached)){await using(var audit=db.CreateCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'scoped_ioc_lookup',$3)")){Add(audit,operationId,actor.Value,$"ThreatFox · {ioc} · cached result · {updatedAt:O}");await audit.ExecuteNonQueryAsync(ct);}ctx.Response.Headers.CacheControl="no-store";return Results.Ok(cached);}
+    try{
+        using var outbound=new HttpRequestMessage(HttpMethod.Post,"https://threatfox-api.abuse.ch/api/v1/"){Content=JsonContent.Create(new{query="search_ioc",search_term=ioc,exact_match=true})};outbound.Headers.TryAddWithoutValidation("Auth-Key",authKey);
+        using var response=await clients.CreateClient("AbuseCh").SendAsync(outbound,HttpCompletionOption.ResponseHeadersRead,ct);if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==HttpStatusCode.TooManyRequests?429:503);
+        var bytes=await ReadBoundedResponseAsync(response.Content,2_000_000,ct);if(bytes is null)return Results.StatusCode(502);using var document=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=32});var rows=new List<object>();
+        if(document.RootElement.TryGetProperty("data",out var data)&&data.ValueKind==JsonValueKind.Array)foreach(var item in data.EnumerateArray().Take(30)){string? Read(string name)=>item.TryGetProperty(name,out var node)&&node.ValueKind==JsonValueKind.String?(node.GetString() is{Length:>500} text?text[..500]:node.GetString()):null;rows.Add(new{ioc=Read("ioc"),iocType=Read("ioc_type"),malware=Read("malware"),threatType=Read("threat_type"),confidence=item.TryGetProperty("confidence_level",out var confidence)&&confidence.TryGetInt32(out var score)?score:(int?)null,firstSeen=Read("first_seen_utc"),lastSeen=Read("last_seen_utc"),reference=Read("reference")});}
+        var payload=JsonSerializer.SerializeToElement(new{source="ThreatFox",state="ready",query=ioc,updatedAt,results=rows});
+        await using(var audit=db.CreateCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'scoped_ioc_lookup',$3)")){Add(audit,operationId,actor.Value,$"ThreatFox · {ioc} · {rows.Count} results · {updatedAt:O}");await audit.ExecuteNonQueryAsync(ct);}cache.Set(cacheKey,payload,TimeSpan.FromMinutes(5));ctx.Response.Headers.CacheControl="no-store";return Results.Ok(payload);
+    }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
+});
+
 app.MapPost("/black-ops/operations/{operationId:guid}/recon/rdap/domain",async(Guid operationId,HttpContext ctx,BlackOperationsReconDomainRequest request,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
     var domain=request.Domain?.Trim().TrimEnd('.').ToLowerInvariant()??"";var labels=domain.Split('.');
@@ -4716,6 +4736,7 @@ record BlackOperationsEntityRequest(string? Label,string? Kind,string? Summary,s
 record BlackOperationsEntityLinkRequest(Guid FromEntity,Guid ToEntity,string? Relation,string? Explanation,string? Classification,int Confidence);
 record BlackOperationsSurfaceAssetRequest(string? AssetType,string? Identifier,string? Details,string? ScopeReference,string? Classification,int Confidence,string? SourceReference);
 record BlackOperationsReconDnsRequest(string? Domain,string? Type);
+record BlackOperationsScopedIocRequest(string? Ioc);
 record BlackOperationsReconDomainRequest(string? Domain);
 record BlackOperationsReconIpRequest(string? Address);
 record ProfessionalStatusRequest(string? Status, string? Reason);
