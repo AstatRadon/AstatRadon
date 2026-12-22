@@ -2,7 +2,7 @@
 
 ## ASTAT BLACK OPS — Operation report versions · 2026-12-22
 
-Added server-side operation report versioning. Leads can save generated Markdown snapshots with monotonically increasing versions, server-computed SHA-256, author, timestamp, and reason; members can inspect and export the latest 20. Version creation is audited and serialized. Hashes do not certify report completeness or evidence custody.
+Added server-side operation report versioning. Leads can save generated Markdown snapshots with monotonically increasing versions, server-computed SHA-256, author, timestamp, and reason; members can inspect and export the latest 20. Version creation is audited and serialized, and nonmembers are denied access. Hashes do not certify report completeness or evidence custody.
 
 ## ASTAT BLACK OPS — Operation task sequencing · 2026-12-22
 

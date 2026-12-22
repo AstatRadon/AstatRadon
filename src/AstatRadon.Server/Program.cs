@@ -3479,6 +3479,10 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Gu
     var accountId = await SignedInAccountId(db, ctx, ct);
     if (accountId is null) return Results.Unauthorized();
     if (!await BlackOperationsPermissions.HasAsync(db, accountId.Value, "ViewOperations", ct)) return Results.StatusCode(403);
+    await using (var membership = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)")) {
+        Add(membership, operationId, accountId.Value);
+        if (await membership.ExecuteScalarAsync(ct) is not true) return Results.StatusCode(403);
+    }
     await using var command = db.CreateCommand("""
         SELECT v.version,v.content,v.sha256,v.reason,v.created_at,COALESCE(a.name,'Удалённый аккаунт')
         FROM astatradon.black_ops_operation_report_versions v
