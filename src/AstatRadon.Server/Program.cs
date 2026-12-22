@@ -3511,6 +3511,12 @@ app.MapPost("/black-ops/operations/{operationId:guid}/status", async (Guid opera
         ("active", "paused") or ("active", "closed") or
         ("paused", "active") or ("paused", "closed");
     if (!allowedTransition) return Results.Conflict(new { error = "invalid_black_ops_status_transition", currentStatus });
+    if (nextStatus == "closed") {
+        await using var unfinished = new NpgsqlCommand("SELECT count(*) FROM astatradon.black_ops_operation_tasks WHERE operation=$1 AND status NOT IN ('done','cancelled')", connection, transaction);
+        Add(unfinished, operationId);
+        var unfinishedCount = Convert.ToInt32(await unfinished.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
+        if (unfinishedCount > 0) return Results.Conflict(new { error = "black_ops_tasks_not_resolved", unfinishedTaskCount = unfinishedCount });
+    }
     if(currentStatus=="draft"&&nextStatus=="active"){
         await using var approval=new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_approvals WHERE operation=$1 AND status='approved')",connection,transaction);
         Add(approval,operationId); if(await approval.ExecuteScalarAsync(ct) is not true)return Results.Conflict(new{error="approval_required"});

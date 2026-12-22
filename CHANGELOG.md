@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — Operation closure task gate · 2026-12-22
+
+The API now blocks operation closure while any task is open or in progress. Leads can close the operation after every task is completed or cancelled. The gate runs under the operation lock and is covered by PostgreSQL integration checks. RU/EN BLACK OPS descriptions explain the condition; the overall Operation Center remains partial.
+
 ## ASTAT BLACK OPS — Task deadlines in operation reports · 2026-12-22
 
 Operation Report now includes each task's UTC deadline in the local Markdown export and labels missing deadlines as not set. This keeps the report aligned with the task list and operation audit. RU/EN BLACK OPS catalogs and website source describe the exported deadline data; module status remains partial.

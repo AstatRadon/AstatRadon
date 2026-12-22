@@ -120,6 +120,8 @@ internal static class ServerChecks
             "black_ops_task_assignee_must_be_member",
             "member_role='lead'",
             "invalid_black_ops_status_transition",
+            "black_ops_tasks_not_resolved",
+            "status NOT IN ('done','cancelled')",
             "allowedTransition",
             "SELECT EXISTS(SELECT 1 FROM astatradon.black_ops_operation_members WHERE operation=$1 AND account=$2)",
             "INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail)",

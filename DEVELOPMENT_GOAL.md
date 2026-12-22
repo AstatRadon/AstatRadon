@@ -1842,4 +1842,8 @@ Release solution build passed with 0 warnings/errors; ServerChecks, Desktop Smok
 - [x] Include task UTC deadlines (and an explicit “not set” value) in the local Operation Report and cover it in Desktop Smoke and bilingual Website regression assertions.
 - [x] Rebuild and inspect portable x64; verify 821 ZIP entries, 543 Desktop files, startup manifest, no PDB files, and SHA-256.
 - [x] Push the report improvement (`8037ad6`) and verify GitHub Quality #1268 passed Windows and PostgreSQL jobs.
+- [x] Require all operation tasks to be completed or cancelled before closure; enforce the gate while holding the operation lock.
+- [x] Add PostgreSQL probes for unresolved-task denial and successful closure after cancellation, plus ServerChecks and RU/EN Website assertions.
+- [x] Verify Release (0 warnings/errors), ServerChecks, Desktop Smoke, all 77 Website/Control Center regressions, API script syntax, route inventory (86/111), and portable x64 contents/hash.
+- [ ] Push the operation closure gate and confirm PostgreSQL authorization CI.
 - [ ] Continue BLACK OPS implementation; production publishing remains gated by legal approval and explicit release authorization.

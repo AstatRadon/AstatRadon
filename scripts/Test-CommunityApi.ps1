@@ -539,6 +539,14 @@ $probe$;
     $taskStatusAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='task_status_changed' AND detail LIKE 'Task ${taskId}:%'")
     if($taskStatusAuditCount -lt 2){throw "Both assignee task status changes must be recorded in audit history; found $taskStatusAuditCount."}
     Write-Output 'PASS BLACK OPS tasks are lead-created, member-assigned, scoped, updated only by lead/assignee, and audited'
+    $unfinishedTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Closure gate task';description='Must be resolved before closure';priority=1}|ConvertTo-Json -Compress)
+    Assert-Status $unfinishedTaskResponse 201 'BLACK OPS lead can create a task for closure-gate probe'
+    $unfinishedTaskId=([string]($unfinishedTaskResponse.Content|ConvertFrom-Json).id)
+    $closeWithUnfinished=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='closed';reason='Attempt closure while task is unresolved'}|ConvertTo-Json -Compress)
+    Assert-Status $closeWithUnfinished 409 'BLACK OPS cannot close an operation with unresolved tasks'
+    if(([string]($closeWithUnfinished.Content|ConvertFrom-Json).error) -ne 'black_ops_tasks_not_resolved'){throw 'Unresolved-task closure denial returned an unexpected reason.'}
+    $cancelUnfinished=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$unfinishedTaskId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Cancel task after confirming scope change'}|ConvertTo-Json -Compress)
+    Assert-Status $cancelUnfinished 200 'BLACK OPS lead can cancel an unresolved task before closure'
     $closedStatusBody=@{status='closed';reason='Complete the integration transition'}|ConvertTo-Json -Compress
     $closedStatus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $closedStatusBody
     Assert-Status $closedStatus 200 'BLACK OPS lead can close an active operation'
