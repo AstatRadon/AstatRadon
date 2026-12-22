@@ -563,7 +563,7 @@ $probe$;
     $materialReview=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/review") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{decision='accepted';reason='Source context and integrity reference reviewed'}|ConvertTo-Json -Compress)
     Assert-Status $materialReview 200 'BLACK OPS lead can review a different member material submission'
     $reviewedCustody=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/custody") -SkipCertificateCheck -Headers $otherHeaders
-    if($reviewedCustody.verified -ne $true -or @($reviewedCustody.events).Count -ne 4 -or $reviewedCustody.events[3].action -ne 'accepted'){throw 'BLACK OPS review did not extend a verifiable custody chain after attachment access.'}
+    if($reviewedCustody.verified -ne $true -or @($reviewedCustody.events).Count -ne 6 -or $reviewedCustody.events[5].action -ne 'accepted'){throw 'BLACK OPS review did not extend a verifiable custody chain after attachment re-encryption and access.'}
     $reviewedMaterials=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($reviewedMaterials|Where-Object{$_.id -eq $materialId -and $_.reviewStatus -eq 'accepted' -and $_.reviewReason -like '*integrity reference reviewed*' -and $_.canReview -eq $false}).Count -ne 1){throw 'Lead review result or reason was not persisted to the member-visible material record.'}
     $materialHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
