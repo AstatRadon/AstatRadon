@@ -280,3 +280,7 @@ Workspace now builds role and professional-status filters from the server catalo
 ## BLACK OPS — Operation tabletop summary save · CI result
 
 GitHub Quality [#1405](https://github.com/AstatRadon/AstatRadon/actions/runs/51298248284) passed both Windows release/regression and PostgreSQL community authorization integration jobs for commit `730933fcfe00cdaeb6accafb80503ccb4685bffb`.
+
+## ASTAT BLACK OPS — фильтр по профессиональным статусам · 2026-12-23
+
+Поиск и история Nexus теперь поддерживают фильтр по актуальному профессиональному статусу автора. Сервер сверяет ключ статуса с каталогом и отклоняет отсутствующие значения. Добавлена PostgreSQL-интеграционная проверка назначения статуса, выборки по нему и отказа для неизвестного статуса.

@@ -1508,6 +1508,13 @@ $probe$;
     $customMessage=Invoke-RestMethod ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body="custom-role-filter-$suffix"}|ConvertTo-Json -Compress)
     $customRoleMessages=Invoke-RestMethod ($base+"community/channels/general/messages?roleFilter=role%3A$roleKey") -SkipCertificateCheck -Headers $headers
     if(@($customRoleMessages|Where-Object {$_.id -eq $customMessage.id}).Count -ne 1){throw 'Nexus custom-role filter did not return the matching author message.'}
+    Invoke-Sql "UPDATE astatradon.accounts SET professional_status='Analyst' WHERE id='$otherFixtureId'"
+    $customStatusMessage=Invoke-RestMethod ($base+'community/channels/general/messages') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{body="custom-status-filter-$suffix"}|ConvertTo-Json -Compress)
+    $customStatusMessages=Invoke-RestMethod ($base+'community/channels/general/messages?roleFilter=status%3AAnalyst') -SkipCertificateCheck -Headers $headers
+    if(@($customStatusMessages|Where-Object {$_.id -eq $customStatusMessage.id}).Count -ne 1){throw 'Nexus professional-status filter did not return the matching author message.'}
+    $unknownStatusFilter=Invoke-WebRequest ($base+'community/channels/general/messages?roleFilter=status%3Ano_such_status') -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
+    Assert-Status $unknownStatusFilter 400 'Nexus filter rejects a status key absent from the live catalog'
+    Write-Output 'PASS Nexus status filter matches current professional-status assignments and rejects unknown catalog keys'
     $customRoleSearch=Invoke-RestMethod ($base+"community/search?q=custom-role-filter-$suffix&roleFilter=role%3A$roleKey") -SkipCertificateCheck -Headers $headers
     if(@($customRoleSearch|Where-Object {$_.id -eq $customMessage.id}).Count -ne 1){throw 'Nexus search custom-role filter did not return the matching author message.'}
     Write-Output 'PASS community role catalog and Nexus history/search filters include assigned custom roles'

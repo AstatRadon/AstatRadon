@@ -2092,3 +2092,7 @@ Workspace теперь строит фильтры из серверных ка�
 ## BLACK OPS — Operation tabletop summary save · CI result
 
 GitHub Quality [#1405](https://github.com/AstatRadon/AstatRadon/actions/runs/51298248284) passed both Windows release/regression and PostgreSQL community authorization integration jobs for commit `730933fcfe00cdaeb6accafb80503ccb4685bffb`.
+
+### BLACK OPS · интеграция фильтра профессиональных статусов · 2026-12-23
+
+Расширен `scripts/Test-CommunityApi.ps1`: сценарий назначает тестовому участнику Analyst, создаёт его сообщение, проверяет его выдачу через `roleFilter=status:Analyst` и подтверждает HTTP 400 для отсутствующего статуса. Website-регрессия связывает эти интеграционные проверки с динамическими фильтрами; API-скрипт успешно разобран PowerShell parser. Release build прошёл без предупреждений и ошибок; Desktop Smoke, ServerChecks, все 66 Website regressions, BLACK OPS public-source regression и `git diff --check` прошли. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-status-filter-integration-20261223-r1-win-x64.zip`: 149747644 bytes, SHA-256 `1930C0ACD4750BE91AF01BD2A9B6FFEF5E2964029F0B8BD72868D6D4169ABD7F` (821 entries, launcher and startup manifest present, no PDB). GitHub PostgreSQL integration result awaits CI for this commit.

@@ -8,6 +8,7 @@ const websiteHtml = fs.readFileSync(path.join(root, 'sites/astatradon/src/worksp
 const website = fs.readFileSync(path.join(root, 'sites/astatradon/src/workspace/workspace.js'), 'utf8');
 const desktop = fs.readFileSync(path.join(root, 'src/AstatRadon.Desktop/MainWindow.cs'), 'utf8');
 const desktopApi = fs.readFileSync(path.join(root, 'src/AstatRadon.Desktop/CommunityApiClient.cs'), 'utf8');
+const apiIntegration = fs.readFileSync(path.join(root, 'scripts/Test-CommunityApi.ps1'), 'utf8');
 
 assert.match(server, /MapGet\("\/community\/role-catalog"/);
 assert.match(server, /ResolveCommunityRoleFilterAsync/);
@@ -20,6 +21,8 @@ assert.match(website, /api\('\/community\/professional-status-catalog'\)/);
 assert.match(website, /option\.value=`role:\$\{role\.key\}`/);
 assert.match(website, /option\.value=`status:\$\{status\.key\}`/);
 assert.doesNotMatch(website, /AdminModerator|AdminGroup|\['Аналитики \(профильный статус\)'/);
+assert.match(apiIntegration, /roleFilter=status%3AAnalyst/);
+assert.match(apiIntegration, /status%3Ano_such_status/);
 assert.match(websiteHtml, /id="role-filter"/);
 assert.doesNotMatch(websiteHtml, /<option value="(?:Owner|Admin|Moderator|Member)">/);
 assert.match(desktopApi, /GetCommunityRoleCatalogAsync/);
