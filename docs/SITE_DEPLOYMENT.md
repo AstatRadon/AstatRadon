@@ -907,3 +907,8 @@ API можно остановить командой `systemctl disable --now as
 - Published immutable root `/srv/astatradon/releases/site-20261223-blackops-vault-key-ids-r1/root`; rollback `/srv/astatradon/current.rollback-blackops-vault-key-ids-20261223r1` targets `/srv/astatradon/releases/site-20261223-blackops-mobile-overflow-r1/root`. Full root-only snapshot: `/srv/astatradon/backups/site-blackops-vault-key-ids-20261223r1/root`; recursive comparison confirms it matches the previous root.
 - Static payload archive SHA-256: `E11BA1218D33484CCF3FAECB82C0002F6CC8F6D1EF4A09FA6D242C3A1FA79400`. Live RU/EN Black Vault descriptions match the candidate hashes `464478723f684294917c5b60cc8d138e6b2eba71079b7b0541072865819afcd7` and `ffdee1def35937560ca6d739df6eddaad36ac729da01325fbd9e31ae975fb56d`.
 - Both BLACK OPS routes and `/control/` return 200; API health is `ready`; `nginx -t` passed. No API or PostgreSQL changes or service restarts occurred.
+
+## BLACK OPS Black Vault custody integrity source · 2026-12-23
+
+- RU/EN source pages now state that the server verifies the complete custody chain before appending and blocks writes if validation fails. All 12 Website regressions passed, including the new wording assertion.
+- Static publication is pending. `Build-SiteReleaseCandidate.ps1` stopped before creating a candidate because the public Terms/Privacy approval version is marked unapproved. The gate was not bypassed; no VPS or hosted files were modified in this step.

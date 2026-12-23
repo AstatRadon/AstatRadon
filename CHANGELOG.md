@@ -3,6 +3,8 @@
 ## ASTAT BLACK OPS — Black Vault custody tamper detection · 2026-12-23
 
 Each new Black Vault custody event now requires successful verification of the full existing material chain while holding a per-material lock. Corrupted history blocks download/rekey/review appends and rolls back the surrounding transaction. PostgreSQL integration deliberately tampers with a prior event and verifies a 503, `verified=false`, and no appended event. The API integration harness now passes UTF-8 SQL through temporary files for reliable Windows execution. Full Release build, ServerChecks, Desktop Smoke, and the new PostgreSQL tamper scenario passed. Verification currently scans the full chain for each append (O(n)); production API and database remain unchanged.
+
+RU/EN public module descriptions and all 12 Website regressions were updated to describe this fail-closed behavior. Static publication is pending the required Terms/Privacy approval marker; the site candidate builder correctly refused to proceed, and the live site was left unchanged.
 ## ASTAT BLACK OPS — keyboard navigation · 2026-12-23
 
 Added localized skip-to-content links and a visible focus treatment to the Russian and English BLACK OPS landing and announcement pages. The main landmark is programmatically focusable so keyboard users can bypass repeated navigation. Website regressions cover all four pages. Full device, keyboard traversal, and screen-reader acceptance remain open.
