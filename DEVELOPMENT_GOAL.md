@@ -38,6 +38,10 @@ Added operation-member discussion to each material. The append-only comments API
 
 Updated: 2026-12-23
 
+## ASTAT BLACK OPS — Operation Report read-time integrity · 2026-12-23
+
+The server recomputes SHA-256 for every numbered report version before returning it, compares digests in constant time, and rejects the whole history with HTTP 409 if any content no longer matches its saved hash. A PostgreSQL regression deliberately alters one disposable version, verifies that content is withheld, restores it, and checks successful verification. This detects content/hash divergence; report completeness and certified external evidence preservation remain open. Release build (0 warnings/errors), ServerChecks, Desktop Smoke, 66 Website regressions, 13 site-tool regressions, API script syntax, public disclosure regression, and diff checks pass. Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-report-read-integrity-20261223-r1-win-x64.zip` (149,762,647 bytes, SHA-256 `310489707756CB7CA9AF9D7E0D9344B316310CD4248C6310294AA1AAE59E0C3B`; 821 entries, launcher and manifest present, no PDB). GitHub PostgreSQL tamper/restore integration is pending.
+
 ## BLACK OPS checkpoint · Black Vault declared digest binding · 2026-12-23
 
 Digital Forensics / Black Vault now binds a material's optional declared SHA-256 to its attachment: the server's atomic attachment insert accepts only the matching digest. A mismatch returns conflict without storing an encrypted file or adding a custody event. The PostgreSQL integration test verifies both the denial and unchanged storage/history, then uploads the matching fixture. Release build passed with 0 warnings/errors; ServerChecks, Desktop Smoke, all 78 Website/site-tool regressions, API route inventory (86 Community / 133 Program), PowerShell syntax, and public disclosure checks passed. Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-vault-digest-bind-20261223-r1-win-x64.zip`: 149724142 bytes, SHA-256 `7F96C9E016D0084E5022CFF34E262CF620A1980477E06FCC15E6987D7A02222D` (821 entries, launcher and startup manifest present, no PDB). GitHub CI pending. No production change.
@@ -1775,7 +1779,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [ ] 17 ASTAT Tactical AI (без автономного доступа/действий)
 - [ ] 18 Tactical Communications
 - [ ] 19 Black Vault — operation-scoped material metadata and SHA-256 submission/review/file custody events are API-verifiable; member-scoped upload/download stores one per-material attachment as separately keyed AES-256-GCM ciphertext (filename included), checks SHA-256, enforces 1.5 MiB, and audits transfer. Desktop has upload/download with digest verification, per-key usage counts, and lead-triggered per-file re-encryption with an auditable reason. Active and retained server key IDs are supported; production key provisioning, key recovery, bulk re-encryption/retirement, backup/restore, external anchoring, and immutable audit remain open. Additive startup migrations expand the legacy custody action constraint and add attachment key IDs.
-- [ ] 20 Operation Report — частичный локальный confidential Markdown-снимок состава команды, материалов, ссылок, поверхности, задач, согласований, ленты событий и полей аналитика; серверное версионирование и сертифицированное неизменяемое хранение открыты.
+- [ ] 20 Operation Report — конфиденциальный Markdown-снимок и серверные нумерованные версии с SHA-256, причиной и аудитом уже доступны. Сервер повторно хеширует содержимое при чтении, сравнивает хеши за постоянное время и прекращает выдачу всей истории при несовпадении; полнота отчёта, заверенная внешняя фиксация и неизменяемое хранение остаются открыты.
 - [ ] 21 ASTAT SHADOW (публичные данные и собственная инфраструктура)
 - [ ] 22 ASTAT SPECTRE (предоставленный PCAP/PCAPNG)
 - [ ] 23 ASTAT CERBERUS (проверенная изоляция; не запускать на host)

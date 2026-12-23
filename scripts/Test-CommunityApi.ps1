@@ -931,13 +931,26 @@ $probe$;
     $reportVersions=@($reportVersionsResponse)
     if($reportVersions.Count -eq 1 -and $reportVersions[0] -is [array]){$reportVersions=@($reportVersions[0])}
     $expectedReportHashTwo=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($reportContentTwo)))
-    if($reportVersions.Count -ne 2 -or $reportVersions[0].version -ne 2 -or $reportVersions[0].content -ne $reportContentTwo -or $reportVersions[0].sha256 -ne $expectedReportHashTwo -or $reportVersions[1].version -ne 1 -or $reportVersions[1].content -ne $reportContent -or $reportVersions[1].sha256 -ne $expectedReportHash){
+    if($reportVersions.Count -ne 2 -or $reportVersions[0].version -ne 2 -or $reportVersions[0].content -ne $reportContentTwo -or $reportVersions[0].sha256 -ne $expectedReportHashTwo -or !$reportVersions[0].integrityVerified -or $reportVersions[1].version -ne 1 -or $reportVersions[1].content -ne $reportContent -or $reportVersions[1].sha256 -ne $expectedReportHash -or !$reportVersions[1].integrityVerified){
         $actualReportVersions=$reportVersions|ConvertTo-Json -Depth 4 -Compress
         throw "Operation member did not receive both immutable report snapshots in reverse version order with intact content/hash. Actual=$actualReportVersions; ExpectedHashes=$expectedReportHashTwo,$expectedReportHash; Count=$($reportVersions.Count)"
     }
+    $escapedReportContent=$reportContent.Replace("'","''")
+    Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='tampered' WHERE operation='$operationId' AND version=1;"
+    try{
+        $tamperedReportRead=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+        Assert-Status $tamperedReportRead 409 'Server report history fails closed when stored content no longer matches its saved SHA-256'
+        if($tamperedReportRead.Content -match 'Revision one|Tampered report fixture'){throw 'Report integrity failure response leaked version content.'}
+    } finally {
+        Invoke-Sql "UPDATE astatradon.black_ops_operation_report_versions SET content='$escapedReportContent' WHERE operation='$operationId' AND version=1;"
+    }
+    $restoredReportRead=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -SkipCertificateCheck -Headers $outsiderHeaders -SkipHttpErrorCheck
+    Assert-Status $restoredReportRead 200 'Server report history resumes only after the fixture content is restored'
+    $restoredReportVersions=@($restoredReportRead.Content|ConvertFrom-Json)
+    if(@($restoredReportVersions|Where-Object{$_.version -eq 1 -and $_.content -eq $reportContent -and $_.integrityVerified}).Count -ne 1){throw 'Report history did not verify the restored version content against its saved SHA-256.'}
     $reportAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND action='report_version_created' AND detail LIKE 'Version %'")
     if($reportAuditCount -ne 2){throw "Each report version must be audited once; found $reportAuditCount."}
-    Write-Output 'PASS BLACK OPS server report versions are lead-created, member-readable, append-only snapshots with monotonic versions, server hashes, and audit entries'
+    Write-Output 'PASS BLACK OPS report versions are lead-created, member-readable, append-only snapshots with server hashes, read-time integrity checks, and audit entries'
     $raceTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Concurrent access revocation probe';description='Disposable task for a deterministic authorization race test';priority=1;assignedTo=$outsiderFixtureId}|ConvertTo-Json -Compress)
     Assert-Status $raceTaskResponse 201 'BLACK OPS lead can create a task for access-revocation race isolation'
     $raceTaskId=[string]($raceTaskResponse.Content|ConvertFrom-Json).id

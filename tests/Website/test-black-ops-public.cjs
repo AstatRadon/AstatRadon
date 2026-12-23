@@ -94,6 +94,8 @@ assert.match(enPage, /numbered server versions with time, reason, and SHA-256/i,
 assert.match(ruPage, /участникам доступны последние 20 версий/i, 'Russian page must disclose the server report history limit');
 assert.match(enPage, /export the latest 20 as Markdown/i, 'English page must disclose the server report history limit');
 assert.match(ruPage, /не подтверждает полноту или юридическую силу/i, 'Russian page must disclose the limits of report hashes');
-assert.match(enPage, /does not prove completeness or legal validity/i, 'English page must disclose the limits of report hashes');
+assert.match(enPage, /Hash checks do not prove completeness or legal validity/i, 'English page must disclose the limits of report hashes');
+assert.match(ruPage, /при чтении сервер повторно вычисляет хеш содержимого и прекращает выдачу всей истории при несовпадении/i, 'Russian page must describe fail-closed read-time integrity verification');
+assert.match(enPage, /on read, the server recomputes each content hash and stops the entire history response on mismatch/i, 'English page must describe fail-closed read-time integrity verification');
 
 console.log('PASS BLACK OPS public pages: 25 modules per language, announcement article pages, metadata, homepage entry, and sitemap/robots');

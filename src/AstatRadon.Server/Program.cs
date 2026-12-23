@@ -4029,11 +4029,22 @@ app.MapGet("/black-ops/operations/{operationId:guid}/report-versions", async (Gu
     Add(command, operationId, accountId.Value);
     await using var reader = await command.ExecuteReaderAsync(ct);
     var versions = new List<object>();
-    while (await reader.ReadAsync(ct)) versions.Add(new {
-        version = reader.GetInt32(0), content = reader.GetString(1), sha256 = reader.GetString(2),
-        reason = reader.GetString(3), createdAt = reader.GetDateTime(4), createdBy = reader.GetString(5)
-    });
+    var integrityFailure = false;
+    while (await reader.ReadAsync(ct)) {
+        var content = reader.GetString(1);
+        var recordedHash = reader.GetString(2);
+        var actualHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
+        if (!CryptographicOperations.FixedTimeEquals(Convert.FromHexString(recordedHash), Convert.FromHexString(actualHash))) {
+            integrityFailure = true;
+            continue;
+        }
+        versions.Add(new {
+            version = reader.GetInt32(0), content, sha256 = recordedHash, integrityVerified = true,
+            reason = reader.GetString(3), createdAt = reader.GetDateTime(4), createdBy = reader.GetString(5)
+        });
+    }
     ctx.Response.Headers.CacheControl = "no-store";
+    if (integrityFailure) return Results.Conflict(new { error = "black_ops_report_integrity_check_failed" });
     return Results.Ok(versions);
 });
 
