@@ -2,7 +2,7 @@
 
 ## ASTAT BLACK OPS — Tactical Review explicit material selection · 2026-12-23
 
-Desktop now lets analysts choose up to 25 accepted records from the operation's bounded material list, shows the chosen count, and opens prompt preview only after selection. Copy remains a separate explicit action. Updated bilingual README and public site source to describe the actual flow. This does not add a model connector, network transmission, answer import, or production deployment.
+Desktop now lets analysts choose up to 25 accepted records from the operation's bounded material list, shows the chosen count, and opens prompt preview only after selection. Copy remains a separate explicit action. Updated bilingual README and public site source to describe the actual flow. This does not add a model connector, network transmission, or answer import.
 
 ## ASTAT BLACK OPS — Tactical Review prompt foundation · 2026-12-23
 
