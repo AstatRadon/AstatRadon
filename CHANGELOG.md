@@ -1,5 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## ASTAT BLACK OPS — ASTAT Terminal PostgreSQL authorization integration · 2026-12-23
+
+Добавлены и прошли в полном API-интеграционном наборе PostgreSQL проверки активного члена операции, `UseTools`, списка команд, fingerprint области и append-only аудита ASTAT Terminal. Проверяются отказы для shell-команды, malformed fingerprint, неучастника и пользователя без `UseTools`.
+
 ## ASTAT BLACK OPS — ASTAT SHADOW on-demand DNS snapshots · 2026-12-23
 
 ASTAT SHADOW now stores explicitly confirmed, on-demand DNS snapshots for an exact in-scope domain, exposes scoped history and SHA-256 change detection, and notifies eligible operation members. Background monitoring and Certificate Transparency monitoring remain unimplemented.

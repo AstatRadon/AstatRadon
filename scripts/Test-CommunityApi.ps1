@@ -284,6 +284,7 @@ $probe$;
         @{method='Post';route='black-ops/operations';body='{"title":"Probe operation","objective":"Authorization boundary probe","authorizedScope":"Owned lab only; no external targets","authorizationBasis":"Owner-approved local test fixture","priority":2}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/history'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/report-versions'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/terminal-authorizations';body='{"commandKey":"sha256","scopeFingerprint":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/report-versions';body='{"content":"fixture report","reason":"Authorization probe reason"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/status';body='{"status":"active","reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/members'},
@@ -578,6 +579,25 @@ $probe$;
     $statusBody=@{status='active';reason='Approved test transition'}|ConvertTo-Json -Compress
     $statusChanged=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $statusBody
     Assert-Status $statusChanged 200 'BLACK OPS lead can move a draft operation to active'
+    $terminalFingerprint='A' * 64
+    $terminalAuthorizationBody=@{commandKey='sha256';scopeFingerprint=$terminalFingerprint}|ConvertTo-Json -Compress
+    $terminalAuthorized=Invoke-WebRequest ($base+"black-ops/operations/$operationId/terminal-authorizations") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $terminalAuthorizationBody
+    Assert-Status $terminalAuthorized 201 'ASTAT Terminal authorizes a supported local command for an active operation member'
+    $terminalAuthorizationPayload=$terminalAuthorized.Content|ConvertFrom-Json
+    if(!$terminalAuthorizationPayload.authorized -or $terminalAuthorizationPayload.commandKey -ne 'sha256' -or $terminalAuthorizationPayload.scopeFingerprint -ne $terminalFingerprint){throw 'ASTAT Terminal authorization did not return the exact bounded command and folder fingerprint.'}
+    $terminalAuditDetail="Local read-only command sha256; scope SHA-256 $terminalFingerprint. Server authorized the attempt; execution and results remain local."
+    if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND actor='$outsiderFixtureId' AND action='terminal_command_authorized' AND detail='$terminalAuditDetail'") -ne '1'){throw 'ASTAT Terminal did not append only the authorized command and folder digest to operation audit.'}
+    $terminalInvalidFingerprint=Invoke-WebRequest ($base+"black-ops/operations/$operationId/terminal-authorizations") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{commandKey='ls';scopeFingerprint='not-a-digest'}|ConvertTo-Json -Compress)
+    Assert-Status $terminalInvalidFingerprint 400 'ASTAT Terminal rejects malformed local-scope fingerprints'
+    $terminalUnsupportedCommand=Invoke-WebRequest ($base+"black-ops/operations/$operationId/terminal-authorizations") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{commandKey='powershell';scopeFingerprint=$terminalFingerprint}|ConvertTo-Json -Compress)
+    Assert-Status $terminalUnsupportedCommand 400 'ASTAT Terminal denies shell commands at the server boundary'
+    $terminalNonmember=Invoke-WebRequest ($base+"black-ops/operations/$operationId/terminal-authorizations") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers -ContentType 'application/json' -Body $terminalAuthorizationBody
+    Assert-Status $terminalNonmember 403 'ASTAT Terminal denies local commands to users outside the active operation'
+    Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'UseTools') WHERE account='$outsiderFixtureId'"
+    $terminalMissingCapability=Invoke-WebRequest ($base+"black-ops/operations/$operationId/terminal-authorizations") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $terminalAuthorizationBody
+    Assert-Status $terminalMissingCapability 403 'ASTAT Terminal requires the server-side UseTools capability'
+    Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=$blackOpsPermissionsSql WHERE account='$outsiderFixtureId'"
+    Write-Output 'PASS ASTAT Terminal command authorization validates allowlist, digest, active operation membership and UseTools before an append-only operation audit entry'
     $messageBody=@{body='The approved operation begins with a passive review of the declared scope.'}|ConvertTo-Json -Compress
     Invoke-Sql "UPDATE astatradon.black_ops_access SET permissions=array_remove(permissions,'Communicate') WHERE account='$outsiderFixtureId'"
     $missingCommunicate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/messages") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
@@ -1460,7 +1480,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 137){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 138){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

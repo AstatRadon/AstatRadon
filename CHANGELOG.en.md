@@ -1,5 +1,9 @@
 # AstatRadon public changelog — English
 
+## ASTAT BLACK OPS — ASTAT Terminal PostgreSQL authorization integration · 2026-12-23
+
+Added live PostgreSQL integration checks for active operation membership, `UseTools`, the server command allowlist, local-scope fingerprint validation, and append-only authorization audit. The suite verifies denial for a shell command, malformed fingerprint, nonmember, and member without `UseTools`.
+
 ## Administration Overhaul — Support/user-data permission separation · 2026-12-23
 
 Added PostgreSQL API integration checks confirming that the support-only role can handle support tickets but cannot read confidential user details (`ManageUsers`) or read/create private user notes (`ManageAccounts`).
