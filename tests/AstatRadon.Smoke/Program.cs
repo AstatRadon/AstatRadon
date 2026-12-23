@@ -358,6 +358,8 @@ tlsPayload[5] = 1; tlsPayload[6] = (byte)(clientHelloBody.Length >> 16); tlsPayl
 var tlsMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsPayload, 443), 1);
 var pcapMainWindowSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var pcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture));
+var udpFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("UDP"));
+var emptyTcpFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("TCP"));
 var rawTcpPacket = new byte[40]; rawTcpPacket[0] = 0x45; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(rawTcpPacket.AsSpan(2, 2), 40); rawTcpPacket[9] = 6;
 new byte[] { 203, 0, 113, 7 }.CopyTo(rawTcpPacket, 12);
 new byte[] { 192, 0, 2, 9 }.CopyTo(rawTcpPacket, 16);
@@ -370,6 +372,7 @@ var bigEndianPcap = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPc
 var pcapNgFixture = BuildPcapNg(ethernetUdpFrame);
 var pcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(pcapNgFixture));
 var dnsPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(dnsFrame)));
+var udpFilteredPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(ethernetUdpFrame)), filter: new PcapPacketFilter("UDP"));
 var bigEndianPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(rawTcpPacket, littleEndian: false, linkType: 101)));
 var malformedPcapNgRejected = false;
 try { _ = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(ethernetUdpFrame, corruptFinalLength: true))); }
@@ -380,7 +383,13 @@ catch (InvalidDataException) { invalidPcapRejected = true; }
 var truncatedPcapRejected = false;
 try { _ = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture[..^1])); }
 catch (InvalidDataException) { truncatedPcapRejected = true; }
+var invalidPcapFilterRejected = false;
+try { _ = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture), filter: new PcapPacketFilter("SHELL")); }
+catch (ArgumentException) { invalidPcapFilterRejected = true; }
 Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCount: 1, TruncatedPacketCount: 1 } &&
+      udpFilteredReport is { PacketCount: 1, SummaryPacketCount: 1, AppliedProtocolFilter: "UDP" } && udpFilteredReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 &&
+      emptyTcpFilteredReport is { PacketCount: 1, SummaryPacketCount: 0, AppliedProtocolFilter: "TCP" } && emptyTcpFilteredReport.ProtocolCounts.Count == 0 && emptyTcpFilteredReport.TopConnections.Count == 0 &&
+      udpFilteredPcapNgReport is { PacketCount: 1, SummaryPacketCount: 1, AppliedProtocolFilter: "UDP" } && udpFilteredPcapNgReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && invalidPcapFilterRejected &&
       pcapReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && pcapReport.TopEndpoints.Any(x => x.Endpoint == "192.0.2.10:5353") &&
       pcapReport.TopConnections.Any(x => x is { Protocol: "UDP", Source: "192.0.2.10:5353", Destination: "198.51.100.20:53", Packets: 1 }) &&
       dnsPcapReport.ApplicationMetadata.Any(x => x is { Kind: "DNS question", Value: "www.example.com · A · 1 пак." }) &&
@@ -402,8 +411,9 @@ Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCo
       dnsPcapNgReport.ApplicationMetadata.Any(x => x is { Kind: "DNS question", Value: "www.example.com · A · 1 пак." }) &&
       bigEndianPcapNgReport is { Format: "PCAP-NG 1.x", LinkType: "Raw IP", PacketCount: 1 } &&
       bigEndianPcapNgReport.ProtocolCounts.GetValueOrDefault("TCP") == 1 && bigEndianPcapNgReport.TopEndpoints.Any(x => x.Endpoint == "203.0.113.7:443") &&
-      pcapMainWindowSource.Contains("PcapMetadataAnalyzer.Analyze(capture, runToken)", StringComparison.Ordinal) &&
-      pcapMainWindowSource.Contains("PcapNgMetadataAnalyzer.Analyze(capture, runToken)", StringComparison.Ordinal) &&
+      pcapMainWindowSource.Contains("PcapMetadataAnalyzer.Analyze(capture, runToken, packetFilter)", StringComparison.Ordinal) &&
+      pcapMainWindowSource.Contains("PcapNgMetadataAnalyzer.Analyze(capture, runToken, packetFilter)", StringComparison.Ordinal) &&
+      pcapMainWindowSource.Contains("Фильтр сводки:", StringComparison.Ordinal) &&
       pcapMainWindowSource.Contains("\"pcap.analyze\"", StringComparison.Ordinal),
     "SPECTRE local PCAP/PCAP-NG summaries handle byte order, validated UDP/TCP headers, IPv6 extensions, IP-declared lengths, fragments, truncation, and malformed captures without packet payloads");
 Check(!signatureProbe.Trusted && signatureProbe.StatusCode == unchecked((int)0x800B0003) &&

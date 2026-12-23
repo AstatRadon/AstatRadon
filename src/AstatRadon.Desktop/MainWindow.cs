@@ -3304,6 +3304,12 @@ public sealed class MainWindow : Window
                     if (entry.Item2 == "file.exif" && fileInfo.Length > 20L * 1024 * 1024) throw new InvalidDataException("Для анализа EXIF поддерживаются JPEG размером до 20 МиБ.");
                     if (entry.Item2 == "pcap.analyze")
                     {
+                        var protocolSelector = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.TextPrimary), BorderBrush = Brush(UiTokens.CardBorder), ItemsSource = new[] { "Все распознанные протоколы", "TCP", "UDP", "ICMPv4", "ICMPv6" }, SelectedIndex = 0, MinWidth = 280 };
+                        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(protocolSelector, "Фильтр протокола PCAP");
+                        var filterChoice = await new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Фильтр сводки SPECTRE", Content = protocolSelector, PrimaryButtonText = "Анализировать", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot }.ShowAsync();
+                        if (filterChoice != ContentDialogResult.Primary) return;
+                        var selectedProtocol = protocolSelector.SelectedItem as string;
+                        var packetFilter = selectedProtocol is null or "Все распознанные протоколы" ? null : new PcapPacketFilter(selectedProtocol);
                         await using var capture = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
                         var captureMagic = new byte[4];
                         var magicRead = capture.Read(captureMagic);
@@ -3311,13 +3317,13 @@ public sealed class MainWindow : Window
                         if (magicRead != captureMagic.Length) throw new InvalidDataException("Файл слишком короткий для заголовка PCAP.");
                         var isPcapNg = captureMagic.AsSpan().SequenceEqual(new byte[] { 0x0A, 0x0D, 0x0D, 0x0A });
                         var report = await Task.Run(() => isPcapNg
-                            ? PcapNgMetadataAnalyzer.Analyze(capture, runToken)
-                            : PcapMetadataAnalyzer.Analyze(capture, runToken), runToken);
+                            ? PcapNgMetadataAnalyzer.Analyze(capture, runToken, packetFilter)
+                            : PcapMetadataAnalyzer.Analyze(capture, runToken, packetFilter), runToken);
                         var protocolLines = report.ProtocolCounts.Count == 0 ? "нет распознанных пакетов" : string.Join("\n", report.ProtocolCounts.Select(item => $"  {item.Key}: {item.Value:N0}"));
                         var endpointLines = report.TopEndpoints.Count == 0 ? "нет" : string.Join("\n", report.TopEndpoints.Select(item => $"  {item.Endpoint} · {item.Packets:N0}"));
                         var connectionLines = report.TopConnections.Count == 0 ? "нет распознанных соединений" : string.Join("\n", report.TopConnections.Select(item => $"  {item.Protocol}: {item.Source} → {item.Destination} · {item.Packets:N0}"));
                         var applicationLines = report.ApplicationMetadata.Count == 0 ? "не распознаны" : string.Join("\n", report.ApplicationMetadata.Select(item => $"  {item.Kind}: {item.Value}"));
-                        output.Text = $"Файл: {file.Name}\nФормат: {report.Format}\nКанальный уровень: {report.LinkType}\nПакетов: {report.PacketCount:N0}\nОбрезанных записей: {report.TruncatedPacketCount:N0}\nНераспознанных заголовков: {report.UnclassifiedPacketCount:N0}\nПервый пакет UTC: {report.FirstPacketUtc?.ToString("O") ?? "нет"}\nПоследний пакет UTC: {report.LastPacketUtc?.ToString("O") ?? "нет"}\nПротоколы:\n{protocolLines}\nЧастые адреса/порты:\n{endpointLines}\nСоединения:\n{connectionLines}\nВыбранные поля DNS/HTTP/TLS:\n{applicationLines}\n\n{report.Limitations}";
+                        output.Text = $"Файл: {file.Name}\nФормат: {report.Format}\nКанальный уровень: {report.LinkType}\nПакетов в файле: {report.PacketCount:N0}\nФильтр сводки: {report.AppliedProtocolFilter ?? "все распознанные протоколы"}\nПакетов в сводке: {report.SummaryPacketCount:N0}\nОбрезанных записей: {report.TruncatedPacketCount:N0}\nНераспознанных заголовков: {report.UnclassifiedPacketCount:N0}\nПервый пакет UTC: {report.FirstPacketUtc?.ToString("O") ?? "нет"}\nПоследний пакет UTC: {report.LastPacketUtc?.ToString("O") ?? "нет"}\nПротоколы:\n{protocolLines}\nЧастые адреса/порты:\n{endpointLines}\nСоединения:\n{connectionLines}\nВыбранные поля DNS/HTTP/TLS:\n{applicationLines}\n\n{report.Limitations}";
                     }
                     else if (entry.Item2 == "file.hash")
                     {

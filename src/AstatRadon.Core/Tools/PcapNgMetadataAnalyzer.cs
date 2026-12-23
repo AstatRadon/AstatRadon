@@ -14,9 +14,10 @@ public static class PcapNgMetadataAnalyzer
 
     private sealed record Interface(uint LinkType, uint SnapLength, ulong TimestampDenominator);
 
-    public static PcapMetadataReport Analyze(Stream input, CancellationToken cancellationToken = default)
+    public static PcapMetadataReport Analyze(Stream input, CancellationToken cancellationToken = default, PcapPacketFilter? filter = null)
     {
         ArgumentNullException.ThrowIfNull(input);
+        filter?.Validate();
         if (!input.CanRead) throw new ArgumentException("Поток не поддерживает чтение.", nameof(input));
         if (input.CanSeek && input.Length - input.Position > MaximumCaptureBytes)
             throw new InvalidDataException("PCAP-NG превышает локальный лимит 100 МиБ.");
@@ -30,6 +31,7 @@ public static class PcapNgMetadataAnalyzer
         var packetCount = 0;
         var truncatedCount = 0;
         var unclassifiedCount = 0;
+        var summaryPacketCount = 0;
         DateTimeOffset? first = null;
         DateTimeOffset? last = null;
         var linkNames = new HashSet<string>(StringComparer.Ordinal);
@@ -125,7 +127,7 @@ public static class PcapNgMetadataAnalyzer
                 try { timestamp = DateTimeOffset.FromUnixTimeSeconds((long)seconds).AddTicks((long)((timestampValue % iface.TimestampDenominator) * (ulong)TimeSpan.TicksPerSecond / iface.TimestampDenominator)); }
                 catch (ArgumentOutOfRangeException ex) { throw new InvalidDataException("Временная метка PCAP-NG вне диапазона.", ex); }
                 ProcessPacket(bodyData.Slice(20, (int)Math.Min(capturedLength, PrefixBytes)), capturedLength, originalLength, iface.LinkType,
-                    timestamp, protocols, endpoints, connections, applicationMetadata, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref first, ref last);
+                    timestamp, protocols, endpoints, connections, applicationMetadata, filter, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref summaryPacketCount, ref first, ref last);
             }
             else if (blockType == 3) // Simple Packet Block, section interface 0, timestamp unavailable
             {
@@ -137,12 +139,12 @@ public static class PcapNgMetadataAnalyzer
                 if (capturedLength > 1024 * 1024 || 4 + paddedLength > (ulong)bodyData.Length)
                     throw new InvalidDataException("Simple packet block PCAP-NG обрезан.");
                 ProcessPacket(bodyData.Slice(4, (int)Math.Min(capturedLength, PrefixBytes)), capturedLength, originalLength, interfaces[0].LinkType,
-                    null, protocols, endpoints, connections, applicationMetadata, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref first, ref last);
+                    null, protocols, endpoints, connections, applicationMetadata, filter, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref summaryPacketCount, ref first, ref last);
             }
         }
 
         if (!hasSection || linkNames.Count == 0) throw new InvalidDataException("PCAP-NG не содержит поддерживаемого интерфейса.");
-        return new("PCAP-NG 1.x", string.Join(", ", linkNames.Order(StringComparer.Ordinal)), packetCount, truncatedCount,
+        return new PcapMetadataReport("PCAP-NG 1.x", string.Join(", ", linkNames.Order(StringComparer.Ordinal)), packetCount, truncatedCount,
             unclassifiedCount, first, last,
             protocols.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).ToDictionary(x => x.Key, x => x.Value),
             endpoints.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(20)
@@ -153,25 +155,30 @@ public static class PcapNgMetadataAnalyzer
             applicationMetadata.OrderByDescending(x => x.Value).ThenBy(x => x.Key.Kind, StringComparer.Ordinal)
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
-            "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов, из доступного префикса извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI; IPv6 extension headers обрабатываются с ограничением, непервые фрагменты пропускаются. TCP-потоки не собираются. Payload и другие HTTP-заголовки не сохраняются и не показываются; чтение не является захватом трафика или доказательством атрибуции.");
+            "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов, из доступного префикса извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI; IPv6 extension headers обрабатываются с ограничением, непервые фрагменты пропускаются. Фильтр протокола применяется при обходе файла. TCP-потоки не собираются. Payload и другие HTTP-заголовки не сохраняются и не показываются; чтение не является захватом трафика или доказательством атрибуции.")
+        { AppliedProtocolFilter = filter?.Protocol, SummaryPacketCount = summaryPacketCount };
     }
 
     private static void ProcessPacket(ReadOnlySpan<byte> prefix, uint capturedLength, uint originalLength, uint linkType,
         DateTimeOffset? timestamp, Dictionary<string, int> protocols, Dictionary<string, int> endpoints,
         Dictionary<(string Protocol, string Source, string Destination), int> connections,
         Dictionary<(string Kind, string Value), int> applicationMetadata,
-        ref int packetCount, ref int truncatedCount, ref int unclassifiedCount, ref DateTimeOffset? first, ref DateTimeOffset? last)
+        PcapPacketFilter? filter, ref int packetCount, ref int truncatedCount, ref int unclassifiedCount, ref int summaryPacketCount,
+        ref DateTimeOffset? first, ref DateTimeOffset? last)
     {
         if (capturedLength < originalLength) truncatedCount++;
+        var packet = PcapMetadataAnalyzer.ClassifyPacket(prefix, linkType);
+        var matchesFilter = packet is not null && (filter is null || filter.Matches(packet.Value.Protocol));
+        if (filter is null || matchesFilter)
         if (PcapApplicationHeaderAnalyzer.Analyze(prefix, linkType) is { } metadata)
         {
             var key = (metadata.Kind, metadata.Value);
             applicationMetadata[key] = applicationMetadata.GetValueOrDefault(key) + 1;
         }
-        var packet = PcapMetadataAnalyzer.ClassifyPacket(prefix, linkType);
         if (packet is null) unclassifiedCount++;
-        else
+        else if (matchesFilter)
         {
+            summaryPacketCount++;
             protocols[packet.Value.Protocol] = protocols.GetValueOrDefault(packet.Value.Protocol) + 1;
             foreach (var endpoint in packet.Value.Endpoints)
                 if (endpoints.Count < MaximumUniqueEndpoints || endpoints.ContainsKey(endpoint))

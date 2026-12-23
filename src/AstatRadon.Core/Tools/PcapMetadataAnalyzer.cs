@@ -18,7 +18,11 @@ public sealed record PcapMetadataReport(
     IReadOnlyList<PcapEndpointSummary> TopEndpoints,
     IReadOnlyList<PcapConnectionSummary> TopConnections,
     IReadOnlyList<PcapApplicationMetadata> ApplicationMetadata,
-    string Limitations);
+    string Limitations)
+{
+    public string? AppliedProtocolFilter { get; init; }
+    public int SummaryPacketCount { get; init; }
+}
 
 /// <summary>Reads classic PCAP record headers and bounded packet prefixes. Packet payloads are never retained.</summary>
 public static class PcapMetadataAnalyzer
@@ -29,9 +33,10 @@ public static class PcapMetadataAnalyzer
     private const int PacketPrefixBytes = 256;
     private const int MaximumUniqueEndpoints = 20_000;
 
-    public static PcapMetadataReport Analyze(Stream input, CancellationToken cancellationToken = default)
+    public static PcapMetadataReport Analyze(Stream input, CancellationToken cancellationToken = default, PcapPacketFilter? filter = null)
     {
         ArgumentNullException.ThrowIfNull(input);
+        filter?.Validate();
         if (!input.CanRead) throw new ArgumentException("Поток не поддерживает чтение.", nameof(input));
         if (input.CanSeek && input.Length - input.Position > MaximumCaptureBytes)
             throw new InvalidDataException("PCAP превышает локальный лимит 100 МиБ.");
@@ -63,6 +68,7 @@ public static class PcapMetadataAnalyzer
         var packets = 0;
         var truncated = 0;
         var unclassified = 0;
+        var summaryPackets = 0;
         DateTimeOffset? first = null;
         DateTimeOffset? last = null;
 
@@ -99,8 +105,9 @@ public static class PcapMetadataAnalyzer
 
             var packet = ClassifyPacket(prefix, linkType);
             if (packet is null) unclassified++;
-            else
+            else if (filter is null || filter.Matches(packet.Value.Protocol))
             {
+                summaryPackets++;
                 protocols[packet.Value.Protocol] = protocols.GetValueOrDefault(packet.Value.Protocol) + 1;
                 foreach (var endpoint in packet.Value.Endpoints)
                 {
@@ -113,7 +120,7 @@ public static class PcapMetadataAnalyzer
                     connections[connection] = connections.GetValueOrDefault(connection) + 1;
                 }
             }
-            if (PcapApplicationHeaderAnalyzer.Analyze(prefix, linkType) is { } metadata)
+            if ((filter is null || packet is not null && filter.Matches(packet.Value.Protocol)) && PcapApplicationHeaderAnalyzer.Analyze(prefix, linkType) is { } metadata)
             {
                 var key = (metadata.Kind, metadata.Value);
                 applicationMetadata[key] = applicationMetadata.GetValueOrDefault(key) + 1;
@@ -123,7 +130,7 @@ public static class PcapMetadataAnalyzer
             packets++;
         }
 
-        return new("Classic PCAP 2.4", linkName, packets, truncated, unclassified, first, last,
+        return new PcapMetadataReport("Classic PCAP 2.4", linkName, packets, truncated, unclassified, first, last,
             protocols.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).ToDictionary(x => x.Key, x => x.Value),
             endpoints.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapEndpointSummary(x.Key, x.Value)).ToArray(),
@@ -133,7 +140,8 @@ public static class PcapMetadataAnalyzer
             applicationMetadata.OrderByDescending(x => x.Value).ThenBy(x => x.Key.Kind, StringComparer.Ordinal)
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
-            "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов, из доступного префикса извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI; IPv6 extension headers обрабатываются с ограничением, непервые фрагменты пропускаются. TCP-потоки не собираются. Payload и другие HTTP-заголовки не сохраняются и не показываются. PCAP-NG и неизвестные link type не поддерживаются; метаданные не доказывают атрибуцию или событие.");
+            "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов, из доступного префикса извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI; IPv6 extension headers обрабатываются с ограничением, непервые фрагменты пропускаются. Фильтр протокола применяется при обходе файла. TCP-потоки не собираются. Payload и другие HTTP-заголовки не сохраняются и не показываются. Метаданные не доказывают атрибуцию или событие.")
+        { AppliedProtocolFilter = filter?.Protocol, SummaryPacketCount = summaryPackets };
     }
 
     internal static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)
