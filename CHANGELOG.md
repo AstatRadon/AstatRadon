@@ -430,3 +430,6 @@ Documented the existing local protocol, IP-address, and port filters consistentl
 ## ASTAT BLACK OPS — ASTAT HYDRA local scenario editor · 2026-12-23
 
 Desktop can edit, import, and save bounded local synthetic tabletop scenarios as JSON. The JSON is never executed; scenarios are not synchronized to operation data.
+## ASTAT SPECTRE — ограниченная сборка TCP-потоков · 2026-12-24
+
+SPECTRE теперь локально собирает непрерывный префикс TCP для анализа DNS-over-TCP, HTTP method/Host и TLS ClientHello SNI. Память ограничена 256 потоками и 16 КиБ на поток; при пропуске последовательности разбор потока прекращается, повторы и перекрывающиеся сегменты игнорируются. Байты payload не сохраняются после анализа и не показываются. Добавлены Smoke-сценарии разделённого HTTP-запроса в classic PCAP и PCAP-NG, повтора сегмента и разрыва последовательности. Полная Release-сборка: 0 предупреждений и ошибок; Desktop Smoke, ServerChecks и все 12 site-tool проверок прошли. Portable x64: `artifacts/AstatRadon-0.5.0-blackops-spectre-tcp-reassembly-20261224-r1-win-x64.zip`, 151004361 байт, SHA-256 `1107C94EF6AA277641D22F1021D39A27C4ADD8DF7BE639F1F03BFFFB0C1AB817`, 825 элементов, один launcher, один startup manifest, PDB нет. GitHub CI для этого изменения ещё не запускался; production сайт и API не менялись.

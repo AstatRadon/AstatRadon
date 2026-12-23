@@ -8,7 +8,7 @@ public static class PcapNgMetadataAnalyzer
     private const int MaximumCaptureBytes = 100 * 1024 * 1024;
     private const int MaximumPackets = 1_000_000;
     private const int MaximumBlockBytes = 2 * 1024 * 1024;
-    private const int PrefixBytes = 256;
+    private const int PrefixBytes = 1024 * 1024;
     private const int MaximumUniqueEndpoints = 20_000;
     private const uint SectionHeader = 0x0A0D0D0A;
 
@@ -27,6 +27,7 @@ public static class PcapNgMetadataAnalyzer
         var endpoints = new Dictionary<string, int>(StringComparer.Ordinal);
         var connections = new Dictionary<(string Protocol, string Source, string Destination), int>();
         var applicationMetadata = new Dictionary<(string Kind, string Value), int>();
+        var tcpStreams = new PcapTcpStreamAssembler();
         var interfaces = new List<Interface>();
         var packetCount = 0;
         var truncatedCount = 0;
@@ -127,7 +128,7 @@ public static class PcapNgMetadataAnalyzer
                 try { timestamp = DateTimeOffset.FromUnixTimeSeconds((long)seconds).AddTicks((long)((timestampValue % iface.TimestampDenominator) * (ulong)TimeSpan.TicksPerSecond / iface.TimestampDenominator)); }
                 catch (ArgumentOutOfRangeException ex) { throw new InvalidDataException("Временная метка PCAP-NG вне диапазона.", ex); }
                 ProcessPacket(bodyData.Slice(20, (int)Math.Min(capturedLength, PrefixBytes)), capturedLength, originalLength, iface.LinkType,
-                    timestamp, protocols, endpoints, connections, applicationMetadata, filter, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref summaryPacketCount, ref first, ref last);
+                    timestamp, protocols, endpoints, connections, applicationMetadata, tcpStreams, filter, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref summaryPacketCount, ref first, ref last);
             }
             else if (blockType == 3) // Simple Packet Block, section interface 0, timestamp unavailable
             {
@@ -139,7 +140,7 @@ public static class PcapNgMetadataAnalyzer
                 if (capturedLength > 1024 * 1024 || 4 + paddedLength > (ulong)bodyData.Length)
                     throw new InvalidDataException("Simple packet block PCAP-NG обрезан.");
                 ProcessPacket(bodyData.Slice(4, (int)Math.Min(capturedLength, PrefixBytes)), capturedLength, originalLength, interfaces[0].LinkType,
-                    null, protocols, endpoints, connections, applicationMetadata, filter, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref summaryPacketCount, ref first, ref last);
+                    null, protocols, endpoints, connections, applicationMetadata, tcpStreams, filter, ref packetCount, ref truncatedCount, ref unclassifiedCount, ref summaryPacketCount, ref first, ref last);
             }
         }
 
@@ -155,14 +156,14 @@ public static class PcapNgMetadataAnalyzer
             applicationMetadata.OrderByDescending(x => x.Value).ThenBy(x => x.Key.Kind, StringComparer.Ordinal)
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
-            "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов, из доступного префикса извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI; IPv6 extension headers обрабатываются с ограничением, непервые фрагменты пропускаются. Фильтр протокола применяется при обходе файла. TCP-потоки не собираются. Payload и другие HTTP-заголовки не сохраняются и не показываются; чтение не является захватом трафика или доказательством атрибуции.")
+            "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов; извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI. Для TCP собираются только непрерывные префиксы до 16 КиБ в пределах до 256 потоков; при пропуске сегмента поток отбрасывается. IPv6 extension headers и фильтры ограничены. Payload и другие HTTP-заголовки не сохраняются в отчёте; чтение не является захватом трафика или доказательством атрибуции.")
         { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPacketCount };
     }
 
     private static void ProcessPacket(ReadOnlySpan<byte> prefix, uint capturedLength, uint originalLength, uint linkType,
         DateTimeOffset? timestamp, Dictionary<string, int> protocols, Dictionary<string, int> endpoints,
         Dictionary<(string Protocol, string Source, string Destination), int> connections,
-        Dictionary<(string Kind, string Value), int> applicationMetadata,
+        Dictionary<(string Kind, string Value), int> applicationMetadata, PcapTcpStreamAssembler tcpStreams,
         PcapPacketFilter? filter, ref int packetCount, ref int truncatedCount, ref int unclassifiedCount, ref int summaryPacketCount,
         ref DateTimeOffset? first, ref DateTimeOffset? last)
     {
@@ -170,10 +171,14 @@ public static class PcapNgMetadataAnalyzer
         var packet = PcapMetadataAnalyzer.ClassifyPacket(prefix, linkType);
         var matchesFilter = packet is not null && (filter is null || filter.Matches(packet.Value.Protocol, packet.Value.Endpoints));
         if (matchesFilter || filter is null)
-        if (PcapApplicationHeaderAnalyzer.Analyze(prefix, linkType) is { } metadata)
         {
-            var key = (metadata.Kind, metadata.Value);
-            applicationMetadata[key] = applicationMetadata.GetValueOrDefault(key) + 1;
+            var isTcp = tcpStreams.TryAnalyze(prefix, linkType, out var metadata);
+            if (!isTcp) metadata = PcapApplicationHeaderAnalyzer.Analyze(prefix, linkType);
+            if (metadata is not null)
+            {
+                var key = (metadata.Kind, metadata.Value);
+                applicationMetadata[key] = applicationMetadata.GetValueOrDefault(key) + 1;
+            }
         }
         if (packet is null) unclassifiedCount++;
         else if (matchesFilter)

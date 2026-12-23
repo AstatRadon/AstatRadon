@@ -57,7 +57,11 @@ public static class PcapApplicationHeaderAnalyzer
         var tcpHeaderLength = (frame[transportOffset + 12] >> 4) * 4;
         if (tcpHeaderLength < 20 || frame.Length < transportOffset + tcpHeaderLength) return null;
         applicationOffset = transportOffset + tcpHeaderLength;
-        var payload = frame[applicationOffset..];
+        return AnalyzeTcpPayload(sourcePort, destinationPort, frame[applicationOffset..]);
+    }
+
+    public static PcapApplicationMetadata? AnalyzeTcpPayload(ushort sourcePort, ushort destinationPort, ReadOnlySpan<byte> payload)
+    {
         if (sourcePort == 53 || destinationPort == 53)
         {
             var dns = ReadDnsTcpQuestion(payload);

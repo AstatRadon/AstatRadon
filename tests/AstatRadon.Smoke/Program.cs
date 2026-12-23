@@ -56,6 +56,18 @@ static byte[] BuildClassicPcap(bool littleEndian, uint linkType, byte[] packet, 
     return data;
 }
 
+static byte[] BuildClassicPcapPackets(bool littleEndian, uint linkType, params byte[][] packets)
+{
+    using var stream = new MemoryStream();
+    stream.Write(BuildClassicPcap(littleEndian, linkType, packets[0], (uint)packets[0].Length).AsSpan(0, 24));
+    for (var i = 0; i < packets.Length; i++)
+    {
+        var single = BuildClassicPcap(littleEndian, linkType, packets[i], (uint)packets[i].Length);
+        stream.Write(single.AsSpan(24));
+    }
+    return stream.ToArray();
+}
+
 static byte[] BuildPcapNg(byte[] packet, bool corruptFinalLength = false, bool littleEndian = true, ushort linkType = 1)
 {
     using var stream = new MemoryStream();
@@ -91,7 +103,34 @@ static byte[] BuildPcapNg(byte[] packet, bool corruptFinalLength = false, bool l
     return stream.ToArray();
 }
 
-static byte[] BuildEthernetTcpFrame(byte[] payload, ushort destinationPort)
+static byte[] BuildPcapNgPackets(byte[][] packets, bool littleEndian = true, ushort linkType = 1)
+{
+    using var stream = new MemoryStream();
+    void U16(Span<byte> span, ushort value) { if (littleEndian) System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span, value); else System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(span, value); }
+    void U32(Span<byte> span, uint value) { if (littleEndian) System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span, value); else System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span, value); }
+    void AddBlock(uint type, byte[] body)
+    {
+        var length = 12 + body.Length; Span<byte> header = stackalloc byte[8]; U32(header, type); U32(header[4..], (uint)length); stream.Write(header); stream.Write(body);
+        Span<byte> trailer = stackalloc byte[4]; U32(trailer, (uint)length); stream.Write(trailer);
+    }
+    var section = new byte[16];
+    if (littleEndian) { section[0] = 0x4D; section[1] = 0x3C; section[2] = 0x2B; section[3] = 0x1A; }
+    else { section[0] = 0x1A; section[1] = 0x2B; section[2] = 0x3C; section[3] = 0x4D; }
+    U16(section.AsSpan(4, 2), 1); AddBlock(0x0A0D0D0A, section);
+    var iface = new byte[8]; U16(iface.AsSpan(0, 2), linkType); U32(iface.AsSpan(4, 4), 65_535); AddBlock(1, iface);
+    for (var index = 0; index < packets.Length; index++)
+    {
+        var packet = packets[index]; var paddedPacket = new byte[(packet.Length + 3) & ~3]; packet.CopyTo(paddedPacket, 0);
+        var enhanced = new byte[20 + paddedPacket.Length]; U32(enhanced.AsSpan(0, 4), 0);
+        var timestamp = 1_700_000_000_000_000UL + (uint)index;
+        U32(enhanced.AsSpan(4, 4), (uint)(timestamp >> 32)); U32(enhanced.AsSpan(8, 4), (uint)timestamp);
+        U32(enhanced.AsSpan(12, 4), (uint)packet.Length); U32(enhanced.AsSpan(16, 4), (uint)packet.Length); paddedPacket.CopyTo(enhanced, 20);
+        AddBlock(6, enhanced);
+    }
+    return stream.ToArray();
+}
+
+static byte[] BuildEthernetTcpFrame(byte[] payload, ushort destinationPort, uint sequence = 0)
 {
     var frame = new byte[14 + 20 + 20 + payload.Length];
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(12, 2), 0x0800);
@@ -99,7 +138,9 @@ static byte[] BuildEthernetTcpFrame(byte[] payload, ushort destinationPort)
     new byte[] { 192, 0, 2, 10 }.CopyTo(frame, 26); new byte[] { 198, 51, 100, 20 }.CopyTo(frame, 30);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(34, 2), 51_000);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(frame.AsSpan(36, 2), destinationPort);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(38, 4), sequence);
     frame[46] = 0x50;
+    frame[47] = 0x18;
     payload.CopyTo(frame, 54);
     return frame;
 }
@@ -356,6 +397,15 @@ tlsBodyStream.Write(new byte[] { (byte)(tlsExts.Length >> 8), (byte)tlsExts.Leng
 var tlsPayload = new byte[5 + 4 + clientHelloBody.Length]; tlsPayload[0] = 22; tlsPayload[1] = 3; tlsPayload[2] = 1; System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(tlsPayload.AsSpan(3, 2), (ushort)(tlsPayload.Length - 5));
 tlsPayload[5] = 1; tlsPayload[6] = (byte)(clientHelloBody.Length >> 16); tlsPayload[7] = (byte)(clientHelloBody.Length >> 8); tlsPayload[8] = (byte)clientHelloBody.Length; clientHelloBody.CopyTo(tlsPayload, 9);
 var tlsMetadata = PcapApplicationHeaderAnalyzer.Analyze(BuildEthernetTcpFrame(tlsPayload, 443), 1);
+var splitRequest = Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nHost: split.example\r\n\r\n");
+var splitPart1 = splitRequest[..20]; var splitPart2 = splitRequest[20..];
+var splitFrame1 = BuildEthernetTcpFrame(splitPart1, 80, 90_000);
+var splitFrame2 = BuildEthernetTcpFrame(splitPart2, 80, 90_000u + (uint)splitPart1.Length);
+var splitTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, splitFrame2)));
+var splitTcpPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNgPackets([splitFrame1, splitFrame2])));
+var retransmittedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, splitFrame1, splitFrame2)));
+var gapFrame = BuildEthernetTcpFrame(splitPart2, 80, 90_001u + (uint)splitPart1.Length);
+var gappedTcpPcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcapPackets(true, 1, splitFrame1, gapFrame)));
 var pcapMainWindowSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
 var pcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture));
 var udpFilteredReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length)), filter: new PcapPacketFilter("UDP"));
@@ -416,6 +466,10 @@ Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCo
       pcapNgReport is { Format: "PCAP-NG 1.x", LinkType: "Ethernet", PacketCount: 1 } &&
       pcapNgReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && pcapNgReport.TopEndpoints.Any(x => x.Endpoint == "192.0.2.10:5353") && malformedPcapNgRejected &&
       pcapNgReport.TopConnections.Any(x => x is { Protocol: "UDP", Source: "192.0.2.10:5353", Destination: "198.51.100.20:53", Packets: 1 }) &&
+      splitTcpPcapReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      splitTcpPcapNgReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      retransmittedTcpPcapReport.ApplicationMetadata.Any(x => x is { Kind: "HTTP request", Value: "GET · split.example · 1 пак." }) &&
+      gappedTcpPcapReport.ApplicationMetadata.All(x => x.Kind != "HTTP request") &&
       dnsPcapNgReport.ApplicationMetadata.Any(x => x is { Kind: "DNS question", Value: "www.example.com · A · 1 пак." }) &&
       bigEndianPcapNgReport is { Format: "PCAP-NG 1.x", LinkType: "Raw IP", PacketCount: 1 } &&
       bigEndianPcapNgReport.ProtocolCounts.GetValueOrDefault("TCP") == 1 && bigEndianPcapNgReport.TopEndpoints.Any(x => x.Endpoint == "203.0.113.7:443") &&

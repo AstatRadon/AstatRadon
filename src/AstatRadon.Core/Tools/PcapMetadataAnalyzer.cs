@@ -32,7 +32,7 @@ public static class PcapMetadataAnalyzer
     public const int MaximumCaptureBytes = 100 * 1024 * 1024;
     public const int MaximumPackets = 1_000_000;
     private const int MaximumCapturedPacketBytes = 1024 * 1024;
-    private const int PacketPrefixBytes = 256;
+    private const int PacketPrefixBytes = MaximumCapturedPacketBytes;
     private const int MaximumUniqueEndpoints = 20_000;
 
     public static PcapMetadataReport Analyze(Stream input, CancellationToken cancellationToken = default, PcapPacketFilter? filter = null)
@@ -67,6 +67,7 @@ public static class PcapMetadataAnalyzer
         var endpoints = new Dictionary<string, int>(StringComparer.Ordinal);
         var connections = new Dictionary<(string Protocol, string Source, string Destination), int>();
         var applicationMetadata = new Dictionary<(string Kind, string Value), int>();
+        var tcpStreams = new PcapTcpStreamAssembler();
         var packets = 0;
         var truncated = 0;
         var unclassified = 0;
@@ -122,10 +123,15 @@ public static class PcapMetadataAnalyzer
                     connections[connection] = connections.GetValueOrDefault(connection) + 1;
                 }
             }
-            if ((filter is null || packet is not null && filter.Matches(packet.Value.Protocol, packet.Value.Endpoints)) && PcapApplicationHeaderAnalyzer.Analyze(prefix, linkType) is { } metadata)
+            if (filter is null || packet is not null && filter.Matches(packet.Value.Protocol, packet.Value.Endpoints))
             {
-                var key = (metadata.Kind, metadata.Value);
-                applicationMetadata[key] = applicationMetadata.GetValueOrDefault(key) + 1;
+                var isTcp = tcpStreams.TryAnalyze(prefix, linkType, out var metadata);
+                if (!isTcp) metadata = PcapApplicationHeaderAnalyzer.Analyze(prefix, linkType);
+                if (metadata is not null)
+                {
+                    var key = (metadata.Kind, metadata.Value);
+                    applicationMetadata[key] = applicationMetadata.GetValueOrDefault(key) + 1;
+                }
             }
             first ??= timestamp;
             last = timestamp;
@@ -142,7 +148,7 @@ public static class PcapMetadataAnalyzer
             applicationMetadata.OrderByDescending(x => x.Value).ThenBy(x => x.Key.Kind, StringComparer.Ordinal)
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
-            "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов, из доступного префикса извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI; IPv6 extension headers обрабатываются с ограничением, непервые фрагменты пропускаются. Фильтр протокола применяется при обходе файла. TCP-потоки не собираются. Payload и другие HTTP-заголовки не сохраняются и не показываются. Метаданные не доказывают атрибуцию или событие.")
+            "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов; извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI. Для TCP собираются только непрерывные префиксы до 16 КиБ в пределах до 256 потоков; при пропуске сегмента поток отбрасывается. IPv6 extension headers и фильтры ограничены. Payload и другие HTTP-заголовки не сохраняются в отчёте. Метаданные не доказывают атрибуцию или событие.")
         { AppliedProtocolFilter = filter?.Protocol, AppliedAddressFilter = filter?.Address, AppliedPortFilter = filter?.Port, SummaryPacketCount = summaryPackets };
     }
 

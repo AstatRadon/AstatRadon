@@ -405,3 +405,6 @@ An exact-version technology CPE owned by operation A is tested through operation
 ## ASTAT BLACK OPS — ASTAT HYDRA local scenario editor · 2026-12-23
 
 Desktop can edit, import, and save bounded local synthetic tabletop scenarios as JSON. The JSON is never executed; scenarios are not synchronized to operation data.
+## 2026-12-24 · ASTAT SPECTRE: ограниченная сборка TCP
+
+Добавлена ограниченная локальная сборка непрерывных TCP-префиксов: до 256 потоков и 16 КиБ на поток. Разрыв останавливает разбор потока; повторы и перекрытия игнорируются. Smoke покрывает склейку HTTP в PCAP/PCAP-NG и обработку разрыва.
