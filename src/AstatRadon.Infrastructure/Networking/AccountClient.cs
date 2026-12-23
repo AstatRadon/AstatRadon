@@ -520,6 +520,12 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> ReviewBlackOperationsEntityAsync(Guid operationId, Guid entityId, string decision, string reason, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/matrix/entities/{entityId:D}/review", JsonContent.Create(new { decision, reason }), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<JsonElement> AddBlackOperationsEntityLinkAsync(Guid operationId, BlackOperationsEntityLinkCreateRequest request, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/matrix/links", JsonContent.Create(request), ct);

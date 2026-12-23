@@ -18,8 +18,8 @@ for (const [label, html, required] of [
   for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate Reverse Engineering Lab status: ${phrase}`);
 }
 for (const [label, html, required] of [
-  ['Russian', ru, ['Target Matrix', 'факт', 'гипотеза', 'автоматического обогащения']],
-  ['English', en, ['Target Matrix', 'fact, hypothesis, or lead', 'no automatic enrichment']],
+  ['Russian', ru, ['Target Matrix', 'факт', 'гипотеза', 'ReviewMatrix', 'принять или отклонить независимую проверку сущности', 'автоматическое обогащение не реализованы']],
+  ['English', en, ['Target Matrix', 'fact, hypothesis, or lead', 'ReviewMatrix', 'one-time independent review', 'automated enrichment are not implemented']],
 ]) {
   for (const phrase of required) if (!html.includes(phrase)) throw new Error(`${label} BLACK OPS page is missing accurate Target Matrix status: ${phrase}`);
 }

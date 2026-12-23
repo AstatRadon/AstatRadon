@@ -4893,6 +4893,23 @@ try {
                     {
                         var confidence = entity.TryGetProperty("confidence", out var confidenceValue) && confidenceValue.TryGetInt32(out var score) ? score : 0;
                         row.Children.Add(new TextBlock { Text = $"{EntityText(entity, "label")} · {EntityText(entity, "kind")} · {EntityText(entity, "classification")} · уверенность {confidence}/5\n{EntityText(entity, "summary")}\nИсточник: {EntityText(entity, "sourceReference", "не указан")}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        var reviewStatus = EntityText(entity, "reviewStatus", "pending");
+                        row.Children.Add(new TextBlock { Text = reviewStatus switch { "accepted" => $"Независимая проверка принята · {EntityText(entity, "reviewReason")}", "rejected" => $"Независимая проверка отклонена · {EntityText(entity, "reviewReason")}", _ => "Ожидает независимой проверки; исходная метка автора не подтверждена" }, Foreground = Brush(reviewStatus == "accepted" ? UiTokens.Success : reviewStatus == "rejected" ? UiTokens.Warning : UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                        if (reviewStatus == "pending" && operation.Status != "closed")
+                        {
+                            var entityId = EntityId(entity);
+                            row.Children.Add(Button("Проверить от имени другого участника", async () =>
+                            {
+                                var choice = await Prompt("Решение: accepted или rejected", "accepted");
+                                if (choice is null) return;
+                                var decision = choice.Trim().ToLowerInvariant();
+                                if (decision is not ("accepted" or "rejected")) { status.Text = "Решение должно быть accepted или rejected."; return; }
+                                var reason = await Prompt("Основание проверки (не менее 8 символов)");
+                                if (reason is null) return;
+                                try { await account.ReviewBlackOperationsEntityAsync(operation.Id, entityId, decision, reason.Trim()); status.Text = "Результат независимой проверки записан."; await LoadOperations(); }
+                                catch (Exception ex) { status.Text = "Проверка отклонена сервером или не сохранена: " + Explain(ex); }
+                            }));
+                        }
                     }
                     foreach (var link in links)
                     {
@@ -5578,7 +5595,7 @@ try {
                                 ("ViewOperations", "Просмотр операций и истории"), ("ManageOperations", "Создание и управление операциями"),
                                 ("ManageMembers", "Назначение участников"), ("ReadMaterials", "Чтение материалов"),
                                 ("SubmitMaterials", "Передача материалов"), ("ReviewMaterials", "Проверка материалов"),
-                                ("ReadMatrix", "Просмотр матрицы сущностей"), ("EditMatrix", "Изменение матрицы сущностей"),
+                                ("ReadMatrix", "Просмотр матрицы сущностей"), ("EditMatrix", "Изменение матрицы сущностей"), ("ReviewMatrix", "Независимая проверка сущностей матрицы"),
                                 ("ReadSurface", "Просмотр поверхности атаки"), ("EditSurface", "Изменение поверхности атаки"),
                                 ("ReadTasks", "Просмотр задач"), ("ManageTasks", "Создание и назначение задач"),
                                 ("UpdateAssignedTasks", "Изменение статуса назначенной задачи"),

@@ -37,7 +37,7 @@ public static class BlackOperationsPermissions
     [
         "ViewOperations", "ManageOperations", "ManageMembers",
         "ReadMaterials", "SubmitMaterials", "ReviewMaterials",
-        "ReadMatrix", "EditMatrix", "ReadSurface", "EditSurface",
+        "ReadMatrix", "EditMatrix", "ReviewMatrix", "ReadSurface", "EditSurface",
         "ReadTasks", "ManageTasks", "UpdateAssignedTasks", "ManageApprovals",
         "UseTools", "Communicate"
     ];

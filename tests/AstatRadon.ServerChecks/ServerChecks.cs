@@ -183,6 +183,7 @@ internal static class ServerChecks
             "material_file_rekeyed",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/matrix\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/matrix/entities\"",
+            "app.MapPost(\"/black-ops/operations/{operationId:guid}/matrix/entities/{entityId:guid}/review\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/matrix/links\"",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/surface\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/surface\"",
@@ -254,6 +255,10 @@ internal static class ServerChecks
             "BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,\"ReadMaterials\",ct)",
             "BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,\"SubmitMaterials\",ct)",
             "BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,\"EditMatrix\",ct)",
+            "BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,\"ReviewMatrix\",ct)",
+            "e.created_by<>$3",
+            "e.review_status='pending'",
+            "black_ops_matrix_entity_review_state_check",
             "BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,\"EditSurface\",ct)",
             "BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, \"ManageTasks\", ct)",
             "BlackOperationsPermissions.HasAsync(db, ctx,actorId.Value,\"ManageApprovals\",ct)",
@@ -1250,6 +1255,13 @@ internal static class ServerChecks
         var desktopAchievementUi = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Desktop", "MainWindow.cs"));
         if (!desktopAchievementUi.Contains("new[] { \"A\", \"AAAA\", \"CNAME\", \"MX\", \"NS\", \"TXT\" }", StringComparison.Ordinal))
             throw new InvalidOperationException("BLACK OPS Network Recon Desktop must offer all six passive DNS record types.");
+        var accountClientSource = File.ReadAllText(Path.Combine(repositoryRoot, "src", "AstatRadon.Infrastructure", "Networking", "AccountClient.cs"));
+        if (!desktopAchievementUi.Contains("reviewStatus == \"pending\"", StringComparison.Ordinal) ||
+            !desktopAchievementUi.Contains("ReviewBlackOperationsEntityAsync", StringComparison.Ordinal) ||
+            !desktopAchievementUi.Contains("ReviewMatrix", StringComparison.Ordinal) ||
+            !accountClientSource.Contains("matrix/entities/{entityId:D}/review", StringComparison.Ordinal))
+            throw new InvalidOperationException("Target Matrix Desktop must expose scoped independent entity review, its dedicated capability, and the matching API client route.");
+        Console.WriteLine("PASS Target Matrix Desktop displays pending/accepted/rejected entity review and calls the separate ReviewMatrix capability route");
         var webProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "sites", "astatradon", "src", "profile", "profile.js"));
         var websiteProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "website", "profile", "profile.js"));
         foreach (var item in achievementCatalog.Values)
