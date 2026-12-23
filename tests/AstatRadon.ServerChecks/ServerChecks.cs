@@ -1331,10 +1331,13 @@ internal static class ServerChecks
             throw new InvalidOperationException("Target Matrix Desktop must expose scoped independent entity and link review, its dedicated capability, and matching API client routes.");
         Console.WriteLine("PASS Target Matrix Desktop displays pending/accepted/rejected entity and link review and calls the separate ReviewMatrix capability routes");
         if (!desktopAchievementUi.Contains("LookupBlackOperationsSurfaceCpeAsync", StringComparison.Ordinal) ||
-            !desktopAchievementUi.Contains("Внешний запрос в NIST NVD", StringComparison.Ordinal) ||
+            !desktopAchievementUi.Contains("Внешние запросы NVD и FIRST EPSS", StringComparison.Ordinal) ||
+            !desktopAchievementUi.Contains("EPSS probability", StringComparison.Ordinal) ||
+            !programSource.Contains("epssStatus", StringComparison.Ordinal) ||
+            !programSource.Contains("CreateClient(\"FirstEpss\")", StringComparison.Ordinal) ||
             !accountClientSource.Contains("surface/{assetId:D}/cpe-vulnerabilities", StringComparison.Ordinal))
-            throw new InvalidOperationException("BLACK OPS CPE lookup must be tied to a surface asset, require visible external-query confirmation, and use the operation-scoped API client.");
-        Console.WriteLine("PASS BLACK OPS NVD CPE lookup is asset-scoped, explicitly confirmed, and routed through the authenticated operation API");
+            throw new InvalidOperationException("BLACK OPS CPE/EPSS lookup must be asset-scoped, disclose both external sources, project bounded EPSS context, and use the operation-scoped API client.");
+        Console.WriteLine("PASS BLACK OPS NVD CPE lookup discloses NVD and FIRST EPSS, projects bounded risk context, and remains operation-scoped");
         if (!desktopAchievementUi.Contains("Исправить описание / оценку", StringComparison.Ordinal) ||
             !desktopAchievementUi.Contains("История ревизий", StringComparison.Ordinal) ||
             !desktopAchievementUi.Contains("ReviseBlackOperationsSurfaceAssetAsync", StringComparison.Ordinal) ||
@@ -1712,7 +1715,7 @@ internal static class ServerChecks
             "{\"vulnerabilities\":[{}]}",
             "{\"totalResults\":0,\"vulnerabilities\":[]}",
             "{\"totalResults\":1,\"vulnerabilities\":[{\"cve\":{\"id\":\"CVE-2025-0101\",\"published\":\"2025-01-01T00:00:00.000\",\"descriptions\":[{\"lang\":\"en\",\"value\":\"Tomcat test advisory\"}],\"metrics\":{\"cvssMetricV31\":[{\"cvssData\":{\"baseScore\":7.5,\"baseSeverity\":\"HIGH\"}}]}}}]}");
-        var epssHandler = new NvdResponseHandler("{\"data\":[{\"cve\":\"CVE-2024-0001\",\"epss\":\"0.12\",\"percentile\":\"0.75\",\"date\":\"2026-12-22\"}]}");
+        var epssHandler = new NvdResponseHandler("{\"data\":[{\"cve\":\"CVE-2025-0101\",\"epss\":\"0.34\",\"percentile\":\"0.88\",\"date\":\"2026-12-22\"},{\"cve\":\"CVE-2024-0001\",\"epss\":\"0.12\",\"percentile\":\"0.75\",\"date\":\"2026-12-22\"}]}");
         var statusCheckHandler = new StatusCheckHandler();
         await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -1742,7 +1745,7 @@ internal static class ServerChecks
         using (var cpeJson = await System.Text.Json.JsonDocument.ParseAsync(await validCpe.Content.ReadAsStreamAsync()))
             if (validCpe.StatusCode != HttpStatusCode.OK || cpeJson.RootElement.GetProperty("matchBasis").GetString() != "NVD CPE applicability statement with isVulnerable=true" || cpeJson.RootElement.GetProperty("results")[0].GetProperty("severity").GetString() != "HIGH")
                 throw new InvalidOperationException($"NVD exact CPE match or CVSS projection failed ({validCpe.StatusCode})");
-        Console.WriteLine("PASS NVD matches exact CPE product/version against vulnerable applicability statements and returns CVSS");
+        Console.WriteLine("PASS NVD exact CPE match returns CVSS; EPSS has a separately source-attributed endpoint");
         using (var invalidEpss = await http.GetAsync("/intel/epss?cve=not-a-cve"))
             if (invalidEpss.StatusCode != HttpStatusCode.BadRequest)
                 throw new InvalidOperationException($"EPSS malformed CVE query returned {invalidEpss.StatusCode}");

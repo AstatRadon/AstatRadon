@@ -5311,7 +5311,7 @@ try {
                             {
                                 try
                                 {
-                                    var consent = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Внешний запрос в NIST NVD", Content = $"Точный CPE {cpe} будет передан в публичную базу NIST NVD для поиска известных уязвимостей. Запрос будет записан в аудит этой операции. Продолжить?", PrimaryButtonText = "Отправить запрос", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
+                                    var consent = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Внешние запросы NVD и FIRST EPSS", Content = $"Точный CPE {cpe} будет передан в публичную базу NIST NVD. Возвращённые CVE ID будут отправлены FIRST EPSS для оценки вероятности эксплуатации. Оба источника получат запрос; действие будет записано в аудит операции. Продолжить?", PrimaryButtonText = "Отправить запросы", CloseButtonText = "Отмена", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
                                     if (await consent.ShowAsync() != ContentDialogResult.Primary) return;
                                     var lookup = await account.LookupBlackOperationsSurfaceCpeAsync(operation.Id, surfaceAssetId);
                                     var rows = lookup.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.EnumerateArray().ToArray() : Array.Empty<JsonElement>();
@@ -5319,14 +5319,17 @@ try {
                                     var report = new StringBuilder();
                                     report.AppendLine($"NIST NVD · точный CPE: {cpe}");
                                     report.AppendLine($"Совпадений в NVD: {total}; показано: {rows.Length}.");
+                                    var epssStatus = lookup.TryGetProperty("epssStatus", out var epssStatusValue) ? epssStatusValue.GetString() : "unavailable";
+                                    report.AppendLine(epssStatus == "ready" ? "FIRST EPSS: вероятности рассчитаны для CVE из показанной выборки; это контекст приоритизации, а не подтверждение уязвимости." : "FIRST EPSS: источник недоступен для этой проверки.");
                                     report.AppendLine("Совпадение CPE не подтверждает, что уязвимость присутствует в конкретной установке. Сверьте конфигурацию и условия применимости вручную.");
                                     foreach (var item in rows)
                                     {
                                         var cveId = item.TryGetProperty("id", out var idValue) ? idValue.GetString() ?? "CVE без ID" : "CVE без ID";
                                         var severity = item.TryGetProperty("severity", out var severityValue) ? severityValue.GetString() ?? "оценка не указана" : "оценка не указана";
                                         var cvss = item.TryGetProperty("score", out var cvssValue) && cvssValue.ValueKind == JsonValueKind.Number ? cvssValue.ToString() : "CVSS не указан";
+                                        var epss = item.TryGetProperty("epss", out var epssValue) && epssValue.ValueKind == JsonValueKind.Number ? $" · EPSS {epssValue.GetDouble():P1}" : " · EPSS не указан";
                                         var description = item.TryGetProperty("description", out var descriptionValue) ? descriptionValue.GetString() ?? "" : "";
-                                        report.AppendLine($"\n{cveId} · {severity} · {cvss}\n{description}");
+                                        report.AppendLine($"\n{cveId} · {severity} · {cvss}{epss}\n{description}");
                                     }
                                     if (rows.Length == 0) report.AppendLine("NVD не вернул совпадений для этой страницы запроса.");
                                     var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "NVD · проверка CPE", Content = new ScrollViewer { Content = new TextBlock { Text = report.ToString(), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) }, MaxHeight = 520 }, PrimaryButtonText = "Сохранить как гипотезу", CloseButtonText = "Закрыть", DefaultButton = ContentDialogButton.Primary, XamlRoot = Content.XamlRoot };
@@ -5334,14 +5337,16 @@ try {
                                     var materialSummary = new StringBuilder();
                                     materialSummary.AppendLine($"NIST NVD exact CPE applicability lookup for {cpe}.");
                                     materialSummary.AppendLine($"NVD reported {total} result(s); this response contains {rows.Length}. Source timestamp: {(lookup.TryGetProperty("updatedAt", out var updatedValue) ? updatedValue.GetString() : "not provided")}.");
+                                    materialSummary.AppendLine($"FIRST EPSS status: {epssStatus}; probability values are prioritization context only.");
                                     materialSummary.AppendLine("Potential applicability only: the lookup does not prove that the reported vulnerable configuration is installed or reachable. Analyst validation is required.");
                                     foreach (var item in rows)
                                     {
                                         var cveId = item.TryGetProperty("id", out var idValue) ? idValue.GetString() ?? "unknown" : "unknown";
                                         var severity = item.TryGetProperty("severity", out var severityValue) ? severityValue.GetString() ?? "not supplied" : "not supplied";
                                         var cvss = item.TryGetProperty("score", out var cvssValue) && cvssValue.ValueKind == JsonValueKind.Number ? cvssValue.ToString() : "not supplied";
+                                        var epss = item.TryGetProperty("epss", out var epssValue) && epssValue.ValueKind == JsonValueKind.Number ? $" · FIRST EPSS probability {epssValue.GetDouble():P1}" : " · FIRST EPSS unavailable";
                                         var url = item.TryGetProperty("url", out var urlValue) ? urlValue.GetString() ?? "" : "";
-                                        materialSummary.AppendLine($"{cveId} · {severity} · CVSS {cvss}{(string.IsNullOrWhiteSpace(url) ? "" : " · " + url)}");
+                                        materialSummary.AppendLine($"{cveId} · {severity} · CVSS {cvss}{epss}{(string.IsNullOrWhiteSpace(url) ? "" : " · " + url)}");
                                     }
                                     var summary = materialSummary.ToString();
                                     if (summary.Length > 3900) summary = summary[..3900] + "\n[Response truncated for material storage.]";

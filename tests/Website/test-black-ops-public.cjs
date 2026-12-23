@@ -43,6 +43,8 @@ assert.match(ruPage, /ASTAT SPECTRE[\s\S]*до 20 направленных па�
 assert.match(enPage, /ASTAT SPECTRE[\s\S]*up to 20 directed address\/port pairs/);
 assert.match(ruPage, /ASTAT SPECTRE[\s\S]*минимальную длину UDP-заголовка и датаграммы[\s\S]*полный TCP-заголовок с допустимым data offset/);
 assert.match(enPage, /ASTAT SPECTRE[\s\S]*minimum UDP header\/datagram length[\s\S]*complete TCP headers with a valid data offset/);
+assert.match(ruPage, /Vulnerability Hunter[\s\S]*CVE ID в FIRST EPSS[\s\S]*контекстом приоритизации/);
+assert.match(enPage, /Vulnerability Hunter[\s\S]*CVE IDs to FIRST EPSS[\s\S]*prioritization context only/);
 assert.match(ruPage, /первый DNS question, HTTP method\/Host и TLS ClientHello SNI/);
 assert.match(enPage, /first DNS question, HTTP method\/Host, and TLS ClientHello SNI/);
 assert.match(ruPage, /IPv6 extension headers; непервые фрагменты IPv4\/IPv6 не интерпретируются как транспортные заголовки/);
