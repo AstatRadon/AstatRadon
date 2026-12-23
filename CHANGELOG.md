@@ -1,5 +1,10 @@
 # AstatRadon 0.5.0 — Platform Overhaul
 
+## Administration Overhaul — Audit export completeness · 2026-12-23
+
+The Admin Audit Center CSV now preserves event IDs and categories in exported records. Its description clarifies the current-page export scope; CSV quoting and spreadsheet-formula protection remain enabled.
+
+
 ## Administration Overhaul — Support/user-data permission separation · 2026-12-23
 
 Added PostgreSQL API integration checks confirming that the support-only role can handle support tickets but cannot read confidential user details (`ManageUsers`) or read/create private user notes (`ManageAccounts`).

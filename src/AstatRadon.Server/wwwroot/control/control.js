@@ -569,7 +569,7 @@ function downloadAudit(format) {
   let content, type, extension;
   if (format === 'json') { content = JSON.stringify(auditRecords, null, 2); type = 'application/json;charset=utf-8'; extension = 'json'; }
   else {
-    const fields = ['createdAt','actor','target','action','reason','oldValue','newValue'];
+    const fields = ['id','createdAt','source','actor','target','action','reason','oldValue','newValue'];
     const escape = (value) => { const raw = String(value ?? ''), safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return `"${safe.replaceAll('"', '""')}"`; };
     content = [fields.map(escape).join(','), ...auditRecords.map((record) => fields.map((field) => escape(record[field])).join(','))].join('\r\n');
     type = 'text/csv;charset=utf-8'; extension = 'csv';

@@ -23,6 +23,7 @@ assert.match(fs.readFileSync(path.join(control, 'action-dialogs.js'), 'utf8'), /
 assert.match(script, /apiResponse\(`\/account\/admin\/audit\?\$\{params\}`\)/, 'audit page must use the authorized no-store API response');
 assert.match(script, /X-Total-Count[\s\S]*X-Page-Size/, 'audit page must display server pagination metadata');
 assert.match(script, /replaceAll\('\"', '\"\"'\)/, 'CSV export must escape embedded quotes');
+assert.match(script, /const fields = \['id','createdAt','source','actor','target','action','reason','oldValue','newValue'\]/, 'CSV export must preserve event ID and category with the visible event data');
 assert.match(script, /\^\[=\+\\-@\\t\\r\]/, 'CSV export must prevent spreadsheet formula injection');
 assert.match(backend, /app\.MapGet\("\/account\/admin\/audit"[\s\S]*PlatformPermission\.ViewAuditLogs/, 'audit reads must retain the backend permission check');
 assert.match(backend, /query\.Length > 120 \|\| actionFilter\.Length > 80/, 'audit filters must be bounded');
