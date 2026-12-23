@@ -186,3 +186,8 @@ A manually inventoried technology asset with an exact CPE 2.3 can now be checked
 ## BLACK OPS mobile overflow fix · 2026-12-23
 
 The four RU/EN BLACK OPS landing and announcement pages now load the updated stylesheet cache key. Long section headings wrap safely on narrow viewports. Live checks at 320×720 and 375×812 CSS pixels show no horizontal overflow; keyboard skip-link navigation reaches and focuses the main landmark. All 12 Website regression scripts passed. Screen-reader testing and the overall BLACK OPS implementation remain open. Published as a reversible static-only site release; API and database were unchanged.
+
+
+## BLACK OPS Black Vault download cleanup · 2026-12-23
+
+Black Vault downloads now clear decrypted name and content byte buffers in a inally block. Release build (0 warnings/errors), ServerChecks, Desktop Smoke, API integration script syntax and diff check passed. Portable x64 ZIP: 149,713,606 bytes, SHA-256 2F8F661147DC2363A4E41616CF22D6E92C0D129E49A75F3718BDDD8AB0419F4A; 821 entries, one launcher, manifest present and no PDB files. Production unchanged; PostgreSQL CI pending.

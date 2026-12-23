@@ -1966,3 +1966,9 @@ All four public BLACK OPS pages now provide localized skip links, a focusable ma
 Fixed a heading overflow on the public BLACK OPS page at 320 CSS pixels and added a regression assertion for heading wrapping and cache-busted stylesheets. Published the static-only fix as immutable root `/srv/astatradon/releases/site-20261223-blackops-mobile-overflow-r1/root`; rollback `/srv/astatradon/current.rollback-blackops-mobile-overflow-20261223r1` targets `/srv/astatradon/releases/site-20261223-blackops-a11y-r1/root`. A root-only snapshot is `/srv/astatradon/backups/site-blackops-mobile-overflow-20261223r1/root`.
 
 Live browser viewport checks at 320×720 and 375×812 CSS pixels reported document widths 305 and 360 respectively, with no horizontal overflow. Keyboard Tab focused the localized skip link; Enter navigated to and focused `main#main`. All 12 Website regression scripts passed, including BLACK OPS public source. Screen-reader validation remains open. Production API and database were not changed; global BLACK OPS development remains in progress.
+
+### BLACK OPS Black Vault download-buffer cleanup · 2026-12-23
+
+The server now clears decrypted file-name and file-content byte buffers in a `finally` block after Black Vault downloads, including integrity-failure and exception paths. The returned response is built from the required string values before buffer cleanup. ServerChecks pins the cleanup invariant.
+
+Verification: Release solution build succeeded with 0 warnings/errors; ServerChecks, Desktop Smoke, API integration script syntax and `git diff --check` passed. Portable x64 archive `artifacts/AstatRadon-0.5.0-blackops-vault-download-zeroize-20261223-r1-win-x64.zip` is 149,713,606 bytes, SHA-256 `2F8F661147DC2363A4E41616CF22D6E92C0D129E49A75F3718BDDD8AB0419F4A`; 821 entries, one launcher, startup manifest present and no PDB files. Production remains unchanged; PostgreSQL-backed CI is pending.

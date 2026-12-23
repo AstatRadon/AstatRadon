@@ -3121,9 +3121,10 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
     if(!BlackVaultKeyRing.TryLoad(cfg,out var loadedKeyRing)||loadedKeyRing is null)return Results.StatusCode(503);
     using var keyRing=loadedKeyRing;
     if(!keyRing.TryGetKey(keyId,out var vaultKey))return Results.StatusCode(503);
+    byte[] plainName=[];byte[] plainContent=[];
     try{
-        var plainName=BlackVaultEncryption.Decrypt(new(version,"filename",nameNonce,nameCiphertext,nameTag),vaultKey.Span,materialId,"filename");
-        var plainContent=BlackVaultEncryption.Decrypt(new(version,"content",contentNonce,contentCiphertext,contentTag),vaultKey.Span,materialId,"content");
+        plainName=BlackVaultEncryption.Decrypt(new(version,"filename",nameNonce,nameCiphertext,nameTag),vaultKey.Span,materialId,"filename");
+        plainContent=BlackVaultEncryption.Decrypt(new(version,"content",contentNonce,contentCiphertext,contentTag),vaultKey.Span,materialId,"content");
         var actualHash=Convert.ToHexString(SHA256.HashData(plainContent));
         if(plainContent.Length!=expectedBytes||!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(actualHash),Encoding.ASCII.GetBytes(expectedHash)))return Results.StatusCode(503);
         await using(var auditConnection=await db.OpenConnectionAsync(ct))
@@ -3135,6 +3136,7 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
         }
         ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{materialId,fileName=Encoding.UTF8.GetString(plainName),contentBase64=Convert.ToBase64String(plainContent),sha256=actualHash,bytes=plainContent.Length});
     }catch(CryptographicException){return Results.StatusCode(503);}
+    finally{CryptographicOperations.ZeroMemory(plainName);CryptographicOperations.ZeroMemory(plainContent);}
 });
 
 app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/file/rekey",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialFileRekeyRequest request,CancellationToken ct)=>{
