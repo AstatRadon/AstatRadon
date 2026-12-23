@@ -4,6 +4,8 @@
 
 Each new Black Vault custody event now requires successful verification of the full existing material chain while holding a per-material lock. Corrupted history blocks download/rekey/review appends and rolls back the surrounding transaction. PostgreSQL integration deliberately tampers with a prior event and verifies a 503, `verified=false`, and no appended event. The API integration harness now passes UTF-8 SQL through temporary files for reliable Windows execution. Full Release build, ServerChecks, Desktop Smoke, and the new PostgreSQL tamper scenario passed. Verification currently scans the full chain for each append (O(n)); production API and database remain unchanged.
 
+The PostgreSQL test now also runs four concurrent downloads and verifies each file response plus custody-chain validity and event ordering. The full integration suite passes with exit code 0. Portable x64 was rebuilt and inspected: `artifacts/AstatRadon-0.5.0-blackops-vault-concurrency-20261223-r1-win-x64.zip` (149,713,684 bytes; SHA-256 `9AD0A4D994A91D51116DD232393CC993DEACDB572F7B80819201884267BB0BE4`; 821 entries, one launcher, startup manifest, no PDB files).
+
 RU/EN public module descriptions and all 12 Website regressions were updated to describe this fail-closed behavior. Static publication is pending the required Terms/Privacy approval marker; the site candidate builder correctly refused to proceed, and the live site was left unchanged.
 ## ASTAT BLACK OPS — keyboard navigation · 2026-12-23
 
