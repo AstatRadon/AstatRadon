@@ -462,6 +462,21 @@ $probe$;
     $secondOperationId=[string]($secondOperationResponse.Content|ConvertFrom-Json).id
     $secondMemberResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/members") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{accountIdentifier=$fixtureId;role='analyst';reason='Separate-operation isolation fixture'}|ConvertTo-Json -Compress)
     Assert-Status $secondMemberResponse 201 'BLACK OPS lead can assign a specialist to the second isolation fixture operation'
+    foreach($operationRead in @(
+        @{Path='messages/general';Label='communications'},
+        @{Path='members';Label='member roster'},
+        @{Path='materials';Label='materials'},
+        @{Path='matrix';Label='Target Matrix'},
+        @{Path='surface';Label='Attack Surface'},
+        @{Path='tasks';Label='tasks'},
+        @{Path='history';Label='operation history'},
+        @{Path='report-versions';Label='report versions'},
+        @{Path='approvals';Label='approvals'}
+    )){
+        $operationReadResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/$($operationRead.Path)") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+        Assert-Status $operationReadResponse 403 "A BLACK OPS specialist assigned only to another operation cannot read this operation's $($operationRead.Label)"
+    }
+    Write-Output 'PASS all operation-scoped read collections deny a specialist who is not assigned to the requested operation'
     $secondTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Second-operation task';description='Must not be rebound through another operation URL';priority=1;assignedTo=$fixtureId}|ConvertTo-Json -Compress)
     Assert-Status $secondTaskResponse 201 'BLACK OPS lead can create a task in the second isolation fixture operation'
     $secondTaskId=[string]($secondTaskResponse.Content|ConvertFrom-Json).id
