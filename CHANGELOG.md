@@ -2,7 +2,7 @@
 
 ## ASTAT BLACK OPS — Tactical Review prompt foundation · 2026-12-23
 
-Added a local prompt-preparation step for material review. Only independently accepted text records are included (maximum 25); attached files and unreviewed/rejected entries are excluded. The full prompt is shown before a user chooses to copy it. No model or network call occurs, and any external model response requires human verification. Automated analysis and answer import remain unimplemented. Release build, Desktop Smoke, ServerChecks, all 78 Website/site-tool regressions, and the legal-gate regression passed. Portable x64 archive SHA-256: `CC763BB796305C0097317B5118C692451ABD85A9463265E15843AF5B413296A2`. GitHub CI is pending; production is unchanged.
+Added a local prompt-preparation step for material review. Only independently accepted text records are included (maximum 25); attached files and unreviewed/rejected entries are excluded. The full prompt is shown before a user chooses to copy it. No model or network call occurs, and any external model response requires human verification. Automated analysis and answer import remain unimplemented. Release build, Desktop Smoke, ServerChecks, all 78 Website/site-tool regressions, and the legal-gate regression passed.
 
 ## ASTAT BLACK OPS — Black Vault custody log protection · 2026-12-23
 
