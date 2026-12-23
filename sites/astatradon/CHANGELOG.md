@@ -398,3 +398,6 @@ PostgreSQL-интеграция проверяет, что участник оп
 ## 2026-12-23 · Attack Surface: cross-operation object binding
 
 An exact-version technology CPE owned by operation A is tested through operation B's URL by a lead belonging to both operations. Patch, revision-history, and NVD lookup requests return 403, while the record remains unchanged and no revision is created. The full PostgreSQL API integration suite passed. Live site unchanged.
+## ASTAT BLACK OPS — Защита custody-журнала Black Vault · 2026-12-23
+
+События цепочки Black Vault нельзя напрямую изменить, удалить или очистить. Проверка целостности продолжается при чтении файла и добавлении нового события; при обнаруженном расхождении доступ к файлу закрывается.

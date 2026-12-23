@@ -1,5 +1,9 @@
 # AstatRadon public changelog — English
 
+## ASTAT BLACK OPS — Black Vault custody log protection · 2026-12-23
+
+Black Vault now rejects direct changes to existing custody events. The server continues to verify the event hash chain before adding new events or serving protected files, and reports chain failures without exposing the attachment.
+
 ## ASTAT BLACK OPS — Immutable operation audit · 2026-12-23
 
 Added PostgreSQL triggers that reject direct UPDATE, DELETE, and TRUNCATE against BLACK OPS operation audit rows. Cascading cleanup with deletion of the owning operation remains supported. Full PostgreSQL API integration verifies all three rejection paths preserve the original authorized audit row. Protection applies to normal SQL writes under the application database role; database owners/superusers can still alter schema or disable triggers. Production was not changed.

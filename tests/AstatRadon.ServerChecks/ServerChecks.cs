@@ -160,11 +160,15 @@ internal static class ServerChecks
             "CREATE OR REPLACE FUNCTION astatradon.reject_black_ops_operation_audit_truncate()",
             "black_ops_operation_audit_immutable_rows",
             "black_ops_operation_audit_immutable_truncate",
+            "CREATE OR REPLACE FUNCTION astatradon.reject_black_ops_material_custody_row_mutation()",
+            "CREATE OR REPLACE FUNCTION astatradon.reject_black_ops_material_custody_truncate()",
+            "black_ops_material_custody_immutable_rows",
+            "black_ops_material_custody_immutable_truncate",
             "USING ERRCODE='55000'"
         })
             if (!migrationSource.Contains(required, StringComparison.Ordinal))
                 throw new InvalidOperationException($"The BLACK OPS audit immutability migration is missing: {required}.");
-        Console.WriteLine("PASS BLACK OPS operation audit blocks direct row changes and TRUNCATE");
+        Console.WriteLine("PASS BLACK OPS and Black Vault audit rows block direct row changes and TRUNCATE");
         foreach (var required in new[] {
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_access",
             "CREATE TABLE IF NOT EXISTS astatradon.black_ops_access_audit",
