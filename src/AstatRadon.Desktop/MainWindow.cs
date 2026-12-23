@@ -6375,19 +6375,19 @@ try {
                 previousButton.IsEnabled = response.Page > 1;
                 nextButton.IsEnabled = response.Page < totalPages;
                 if (users.Count == 0) { results.Children.Add(new TextBlock { Text = "Пользователи не найдены.", Foreground = Brush(UiTokens.MutedText) }); return; }
-                results.Children.Add(BuildUserTableLine(["ПОЛЬЗОВАТЕЛЬ / ASTAT ID", "EMAIL", "РОЛЬ", "СОСТОЯНИЕ", "РЕГИСТРАЦИЯ"], true));
+                results.Children.Add(BuildUserTableLine(new[] { "ПОЛЬЗОВАТЕЛЬ / ASTAT ID", "EMAIL", "РОЛЬ", "СОСТОЯНИЕ", "РЕГИСТРАЦИЯ" }, true));
                 foreach (var user in users)
                 {
                     var roles = string.Join(", ", user.Roles.Select(RoleCatalog.RussianName));
                     var card = new StackPanel { Spacing = 5, Padding = new Thickness(12), Background = Brush(UiTokens.Card) };
                     var stateLabel = user.IsBlocked ? "Заблокирован" : user.ReviewRequired ? "На проверке" : user.SuspendedUntil > DateTimeOffset.UtcNow ? "Приостановлен" : user.MutedUntil > DateTimeOffset.UtcNow ? "Ограничен чат" : user.EmailConfirmed ? "Активен" : "Не подтверждён";
-                    card.Children.Add(BuildUserTableLine([
+                    card.Children.Add(BuildUserTableLine(new[] {
                         $"{user.UserName}\n#{user.AstatId:D15}",
                         $"{user.Email}\n{(user.EmailConfirmed ? "почта подтверждена" : "почта не подтверждена")}",
                         roles,
                         $"{stateLabel}\nПредупреждений: {user.WarningCount}",
                         user.CreatedAt.ToLocalTime().ToString("g")
-                    ], false));
+                    }, false));
                     card.Children.Add(Button("Открыть модерацию аккаунта", () => { pendingAdminSearch = user.UserName; page = "Модерация"; RenderPage(); }));
                     var detailPanel = new StackPanel { Spacing = 6, Visibility = Visibility.Collapsed };
                     var detailButton = Button("Открыть карточку администратора", async () =>
