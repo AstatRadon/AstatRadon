@@ -284,3 +284,7 @@ GitHub Quality [#1405](https://github.com/AstatRadon/AstatRadon/actions/runs/512
 ## ASTAT BLACK OPS — фильтр по профессиональным статусам · 2026-12-23
 
 Поиск и история Nexus теперь поддерживают фильтр по актуальному профессиональному статусу автора. Сервер сверяет ключ статуса с каталогом и отклоняет отсутствующие значения. Добавлена PostgreSQL-интеграционная проверка назначения статуса, выборки по нему и отказа для неизвестного статуса.
+
+## ASTAT BLACK OPS — фильтры Nexus в Desktop · 2026-12-23
+
+Desktop Nexus now loads role and professional-status filters from the same server catalogs as Workspace. Fixed administrative role groups and the special Analyst-only option have been removed from the client.

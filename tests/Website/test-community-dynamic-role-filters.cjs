@@ -29,7 +29,10 @@ assert.doesNotMatch(websiteHtml, /<option value="(?:Owner|Admin|Moderator|Member
 assert.match(desktopApi, /GetCommunityRoleCatalogAsync/);
 assert.match(desktopApi, /"community\/role-catalog"/);
 assert.match(desktop, /api\.GetCommunityRoleCatalogAsync\(\)/);
+assert.match(desktop, /api\.GetProfessionalStatusCatalogAsync\(\)/);
 assert.match(desktop, /Tag = \$"role:\{role\.Key\}"/);
+assert.match(desktop, /Tag = \$"status:\{status\.Key\}"/);
+assert.doesNotMatch(desktop, /AdminModerator|AdminGroup|Аналитики \(профильный статус\)/);
 assert.doesNotMatch(desktop, /\("Владелец", "Owner"\).*\("Участник", "Member"\)/s);
 
 console.log('PASS Website and Desktop role filters load the shared catalog and accept validated custom role keys');

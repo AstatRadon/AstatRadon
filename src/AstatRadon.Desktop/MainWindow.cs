@@ -2215,7 +2215,7 @@ public sealed class MainWindow : Window
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var channelBox = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 190, PlaceholderText = "Канал" };
         var roleBox = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 180, PlaceholderText = "Фильтр ролей" };
-        foreach (var r in new[] { ("Все", "all"), ("Администратор и модератор", "AdminModerator"), ("Администрация", "AdminGroup"), ("Аналитики (профильный статус)", "Analyst") }) roleBox.Items.Add(new ComboBoxItem { Content = r.Item1, Tag = r.Item2 });
+        roleBox.Items.Add(new ComboBoxItem { Content = "Все пользователи", Tag = "all" });
         roleBox.SelectedIndex = 0; roleBox.SelectionChanged += (_, _) => _ = Run(async () => { roleFilter = (roleBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all"; nexusSearchActive = false; nexusSearchQuery = ""; messageList.Clear(); await LoadMessages(false); });
         var search = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Width = 240, PlaceholderText = "Поиск в Nexus (2–100 символов)", MaxLength = 100 };
         var find = Button("Поиск", async () => await SearchMessages(search.Text));
@@ -2238,8 +2238,10 @@ public sealed class MainWindow : Window
             {
                 foreach (var role in await api.GetCommunityRoleCatalogAsync())
                     roleBox.Items.Add(new ComboBoxItem { Content = $"Только {role.Title}", Tag = $"role:{role.Key}" });
+                foreach (var status in await api.GetProfessionalStatusCatalogAsync())
+                    roleBox.Items.Add(new ComboBoxItem { Content = $"Статус: {status.Title}", Tag = $"status:{status.Key}" });
             }
-            catch { status.Text = "Каталог ролей сообщества недоступен; доступны общие фильтры."; }
+            catch { status.Text = "Каталог ролей и профессиональных статусов недоступен; доступен общий фильтр."; }
             var channels = await api.GetChannelsAsync(); box.Items.Clear();
             foreach (var c in channels) box.Items.Add(new ComboBoxItem { Content = c.IsClosed ? $"🔒 {c.Title}" : c.Title, Tag = c.Slug });
             var index = channels.ToList().FindIndex(c => c.Slug == channel); box.SelectedIndex = Math.Max(0, index);

@@ -1292,7 +1292,10 @@ Check(CommunityDisplayText.NewsCategory("Security Advisory") == "Предупр�
     "Desktop Community filters and content use Russian labels while retaining backend category, status, and priority values");
 Check(mainWindowSource.Contains("api.GetCommunityRoleCatalogAsync()", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Tag = $\"role:{role.Key}\"", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("(\"Администрация\", \"AdminGroup\")", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("api.GetProfessionalStatusCatalogAsync()", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Tag = $\"status:{status.Key}\"", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("AdminModerator", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("AdminGroup", StringComparison.Ordinal) &&
       File.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "CommunityApiClient.cs"))
           .Contains("community/role-catalog", StringComparison.Ordinal),
     "Desktop Nexus role filters load the shared catalog and retain validated backend role keys");
