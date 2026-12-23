@@ -181,3 +181,8 @@ Desktop settings now have dedicated navigation for account security, local stora
 ## ASTAT BLACK OPS — Operation-scoped NVD CPE review · 2026-12-23
 
 A manually inventoried technology asset with an exact CPE 2.3 can now be checked against NIST NVD from its operation card. Desktop shows the bounded response and lets an authorized member submit a source-attributed summary as a hypothesis material. The result explicitly requires analyst validation and does not claim that a vulnerable configuration is installed. Inventory of installed software and managed confirmed findings remain open.
+
+
+## BLACK OPS mobile overflow fix · 2026-12-23
+
+The four RU/EN BLACK OPS landing and announcement pages now load the updated stylesheet cache key. Long section headings wrap safely on narrow viewports. Live checks at 320×720 and 375×812 CSS pixels show no horizontal overflow; keyboard skip-link navigation reaches and focuses the main landmark. All 12 Website regression scripts passed. Screen-reader testing and the overall BLACK OPS implementation remain open. Published as a reversible static-only site release; API and database were unchanged.

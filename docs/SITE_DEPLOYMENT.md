@@ -894,3 +894,10 @@ API можно остановить командой `systemctl disable --now as
 - RU/EN landing and announcement pages and shared BLACK OPS stylesheet return 200 and match the candidate hashes. Live content includes localized skip links and the focusable main landmark. `/control/` is 200; `/api/health` is `ready`; Nginx/API remain active. `/terms/` and `/privacy/` remain 404. No API, database, or account data changed.
 - All 12 available Website tool regressions passed before publication. This does not claim device/browser keyboard traversal or screen-reader acceptance; those checks remain open.
 
+
+## BLACK OPS mobile overflow · 2026-12-23
+
+- Published immutable root `/srv/astatradon/releases/site-20261223-blackops-mobile-overflow-r1/root`; rollback `/srv/astatradon/current.rollback-blackops-mobile-overflow-20261223r1` points to `/srv/astatradon/releases/site-20261223-blackops-a11y-r1/root`. Root-only snapshot: `/srv/astatradon/backups/site-blackops-mobile-overflow-20261223r1/root`.
+- Site-only package SHA-256: `17962D8802D955AEF499EE4EBC17E211874FBB82C32487193EDA62768B955E4E`; embedded file manifest passed before publication. `nginx -t` passed before and after the atomic switch.
+- Browser checks of the live CSS at 320×720 and 375×812 CSS pixels measured document widths of 305 and 360 pixels; neither viewport had horizontal overflow. Tab then Enter moved focus from the localized skip link to `main#main`.
+- All 12 Website regression scripts passed. Screen-reader validation remains open. API, PostgreSQL, account data and services were not changed.

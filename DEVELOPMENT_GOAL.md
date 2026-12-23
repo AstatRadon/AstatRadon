@@ -1960,3 +1960,9 @@ The tested BLACK OPS public description is now published on the main website in 
 
 All four public BLACK OPS pages now provide localized skip links, a focusable main landmark, and visible keyboard focus styling. The regression and all 12 available Website tool checks pass. The update is live via a reversible static-only site release; API and database were not changed. Device-level mobile/keyboard and screen-reader review remains open, as do the global BLACK OPS development and release acceptance goals.
 
+
+### BLACK OPS narrow-screen accessibility · 2026-12-23
+
+Fixed a heading overflow on the public BLACK OPS page at 320 CSS pixels and added a regression assertion for heading wrapping and cache-busted stylesheets. Published the static-only fix as immutable root `/srv/astatradon/releases/site-20261223-blackops-mobile-overflow-r1/root`; rollback `/srv/astatradon/current.rollback-blackops-mobile-overflow-20261223r1` targets `/srv/astatradon/releases/site-20261223-blackops-a11y-r1/root`. A root-only snapshot is `/srv/astatradon/backups/site-blackops-mobile-overflow-20261223r1/root`.
+
+Live browser viewport checks at 320×720 and 375×812 CSS pixels reported document widths 305 and 360 respectively, with no horizontal overflow. Keyboard Tab focused the localized skip link; Enter navigated to and focused `main#main`. All 12 Website regression scripts passed, including BLACK OPS public source. Screen-reader validation remains open. Production API and database were not changed; global BLACK OPS development remains in progress.

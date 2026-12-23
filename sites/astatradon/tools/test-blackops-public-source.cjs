@@ -38,6 +38,8 @@ for (const [label, html, skipText] of [
 ]) {
   if (!html.includes(`class="bo-skipLink" href="#main">${skipText}</a>`)) throw new Error(`${label} is missing its localized keyboard skip link`);
   if (!html.includes('<main id="main" tabindex="-1">')) throw new Error(`${label} does not provide a focusable main landmark`);
+  if (!html.includes('black-ops.css?v=20261223-mobile-overflow-r1')) throw new Error(`${label} is missing the current responsive stylesheet version`);
 }
 if (!css.includes('.bo-skipLink:focus{left:8px}') || !css.includes('.blackOpsPage :focus-visible{outline:3px solid #ffb36b')) throw new Error('BLACK OPS pages are missing visible keyboard focus styling');
-console.log('PASS localized skip links, main landmarks, and visible keyboard focus on all four public pages');
+if (!css.includes('.bo-section h2{overflow-wrap:anywhere}')) throw new Error('BLACK OPS section headings can overflow narrow mobile viewports');
+console.log('PASS localized skip links, main landmarks, visible keyboard focus, and narrow-screen heading wrapping on all four public pages');
