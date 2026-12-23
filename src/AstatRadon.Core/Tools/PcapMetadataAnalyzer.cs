@@ -1,0 +1,228 @@
+using System.Buffers.Binary;
+using System.Net;
+
+namespace AstatRadon.Core.Tools;
+
+public sealed record PcapEndpointSummary(string Endpoint, int Packets);
+
+public sealed record PcapMetadataReport(
+    string Format,
+    string LinkType,
+    int PacketCount,
+    int TruncatedPacketCount,
+    int UnclassifiedPacketCount,
+    DateTimeOffset? FirstPacketUtc,
+    DateTimeOffset? LastPacketUtc,
+    IReadOnlyDictionary<string, int> ProtocolCounts,
+    IReadOnlyList<PcapEndpointSummary> TopEndpoints,
+    string Limitations);
+
+/// <summary>Reads classic PCAP record headers and bounded packet prefixes. Packet payloads are never retained.</summary>
+public static class PcapMetadataAnalyzer
+{
+    public const int MaximumCaptureBytes = 100 * 1024 * 1024;
+    public const int MaximumPackets = 1_000_000;
+    private const int MaximumCapturedPacketBytes = 1024 * 1024;
+    private const int PacketPrefixBytes = 256;
+    private const int MaximumUniqueEndpoints = 20_000;
+
+    public static PcapMetadataReport Analyze(Stream input, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (!input.CanRead) throw new ArgumentException("Поток не поддерживает чтение.", nameof(input));
+        if (input.CanSeek && input.Length - input.Position > MaximumCaptureBytes)
+            throw new InvalidDataException("PCAP превышает локальный лимит 100 МиБ.");
+
+        var budget = MaximumCaptureBytes;
+        var header = ReadExact(input, 24, ref budget, cancellationToken, allowEmpty: false);
+        var magic = BinaryPrimitives.ReadUInt32LittleEndian(header);
+        var littleEndian = magic switch
+        {
+            0xA1B2C3D4 or 0xA1B23C4D => true,
+            0xD4C3B2A1 or 0x4D3CB2A1 => false,
+            _ => throw new InvalidDataException("Файл не является классическим PCAP с поддерживаемой сигнатурой.")
+        };
+        var nanosecondResolution = magic is 0xA1B23C4D or 0x4D3CB2A1;
+        var major = ReadU16(header.AsSpan(4, 2), littleEndian);
+        var minor = ReadU16(header.AsSpan(6, 2), littleEndian);
+        if (major != 2 || minor != 4) throw new InvalidDataException("Поддерживается только классический PCAP версии 2.4.");
+        var snapLength = ReadU32(header.AsSpan(16, 4), littleEndian);
+        var linkType = ReadU32(header.AsSpan(20, 4), littleEndian);
+        if (snapLength == 0 || snapLength > MaximumCapturedPacketBytes)
+            throw new InvalidDataException("Заявленный snap length PCAP превышает допустимый предел 1 МиБ.");
+        var linkName = LinkTypeName(linkType);
+        if (linkName is null) throw new InvalidDataException($"Тип канального уровня {linkType} не поддерживается.");
+
+        var protocols = new Dictionary<string, int>(StringComparer.Ordinal);
+        var endpoints = new Dictionary<string, int>(StringComparer.Ordinal);
+        var packets = 0;
+        var truncated = 0;
+        var unclassified = 0;
+        DateTimeOffset? first = null;
+        DateTimeOffset? last = null;
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var firstByte = input.ReadByte();
+            if (firstByte < 0) break;
+            if (budget <= 0) throw new InvalidDataException("PCAP превышает локальный лимит 100 МиБ.");
+            budget--;
+            if (packets >= MaximumPackets) throw new InvalidDataException("Количество записей PCAP превышает локальный предел 1 000 000.");
+            var packetHeader = new byte[16];
+            packetHeader[0] = (byte)firstByte;
+            ReadExactInto(input, packetHeader.AsSpan(1), ref budget, cancellationToken);
+            var seconds = ReadU32(packetHeader.AsSpan(0, 4), littleEndian);
+            var fraction = ReadU32(packetHeader.AsSpan(4, 4), littleEndian);
+            var capturedLength = ReadU32(packetHeader.AsSpan(8, 4), littleEndian);
+            var originalLength = ReadU32(packetHeader.AsSpan(12, 4), littleEndian);
+            var fractionLimit = nanosecondResolution ? 1_000_000_000U : 1_000_000U;
+            if (fraction >= fractionLimit || capturedLength > snapLength || capturedLength > MaximumCapturedPacketBytes || originalLength < capturedLength)
+                throw new InvalidDataException("Заголовок записи PCAP содержит недопустимое время или длину пакета.");
+            DateTimeOffset timestamp;
+            try
+            {
+                var milliseconds = nanosecondResolution ? fraction / 1_000_000U : fraction / 1_000U;
+                timestamp = DateTimeOffset.FromUnixTimeSeconds(seconds).AddMilliseconds(milliseconds);
+            }
+            catch (ArgumentOutOfRangeException ex) { throw new InvalidDataException("Временная метка PCAP находится вне допустимого диапазона.", ex); }
+
+            var prefixLength = (int)Math.Min(capturedLength, PacketPrefixBytes);
+            var prefix = ReadExact(input, prefixLength, ref budget, cancellationToken, allowEmpty: true);
+            SkipExact(input, capturedLength - (uint)prefixLength, ref budget, cancellationToken);
+            if (capturedLength < originalLength) truncated++;
+
+            var packet = ClassifyPacket(prefix, linkType);
+            if (packet is null) unclassified++;
+            else
+            {
+                protocols[packet.Value.Protocol] = protocols.GetValueOrDefault(packet.Value.Protocol) + 1;
+                foreach (var endpoint in packet.Value.Endpoints)
+                {
+                    if (endpoints.Count < MaximumUniqueEndpoints || endpoints.ContainsKey(endpoint))
+                        endpoints[endpoint] = endpoints.GetValueOrDefault(endpoint) + 1;
+                }
+            }
+            first ??= timestamp;
+            last = timestamp;
+            packets++;
+        }
+
+        return new("Classic PCAP 2.4", linkName, packets, truncated, unclassified, first, last,
+            protocols.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).ToDictionary(x => x.Key, x => x.Value),
+            endpoints.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Take(20)
+                .Select(x => new PcapEndpointSummary(x.Key, x.Value)).ToArray(),
+            "Локальная сводка заголовков. Содержимое пакетов не сохраняется и не показывается. PCAP-NG и неизвестные link type не поддерживаются; метаданные сами по себе не доказывают атрибуцию или событие.");
+    }
+
+    private static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)
+    {
+        var offset = 0;
+        ushort etherType;
+        if (linkType == 1)
+        {
+            if (frame.Length < 14) return null;
+            etherType = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(12, 2));
+            offset = 14;
+            for (var depth = 0; depth < 2 && etherType is 0x8100 or 0x88A8 or 0x9100; depth++)
+            {
+                if (frame.Length < offset + 4) return null;
+                etherType = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 2, 2));
+                offset += 4;
+            }
+        }
+        else if (linkType == 113)
+        {
+            if (frame.Length < 16) return null;
+            etherType = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(14, 2));
+            offset = 16;
+        }
+        else
+        {
+            if (frame.Length == 0) return null;
+            etherType = (frame[0] >> 4) switch { 4 => 0x0800, 6 => 0x86DD, _ => (ushort)0 };
+        }
+
+        if (etherType == 0x0800)
+        {
+            if (frame.Length < offset + 20 || frame[offset] >> 4 != 4) return null;
+            var headerLength = (frame[offset] & 0x0F) * 4;
+            if (headerLength < 20 || frame.Length < offset + headerLength) return null;
+            var source = new IPAddress(frame.Slice(offset + 12, 4)).ToString();
+            var destination = new IPAddress(frame.Slice(offset + 16, 4)).ToString();
+            return Transport(frame, offset + headerLength, frame[offset + 9], source, destination);
+        }
+        if (etherType == 0x86DD)
+        {
+            if (frame.Length < offset + 40 || frame[offset] >> 4 != 6) return null;
+            var source = new IPAddress(frame.Slice(offset + 8, 16)).ToString();
+            var destination = new IPAddress(frame.Slice(offset + 24, 16)).ToString();
+            return Transport(frame, offset + 40, frame[offset + 6], source, destination);
+        }
+        return null;
+    }
+
+    private static (string Protocol, string[] Endpoints)? Transport(ReadOnlySpan<byte> frame, int offset, byte protocol, string source, string destination)
+    {
+        var label = protocol switch { 6 => "TCP", 17 => "UDP", 1 => "ICMPv4", 58 => "ICMPv6", _ => $"IP protocol {protocol}" };
+        if (protocol is 6 or 17)
+        {
+            if (frame.Length < offset + 4) return null;
+            var sourcePort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset, 2));
+            var destinationPort = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 2, 2));
+            return (label, [$"{source}:{sourcePort}", $"{destination}:{destinationPort}"]);
+        }
+        if (protocol is 1 or 58) return (label, [$"{source} ({label})", $"{destination} ({label})"]);
+        return (label, [$"{source} ({label})", $"{destination} ({label})"]);
+    }
+
+    private static string? LinkTypeName(uint type) => type switch
+    {
+        1 => "Ethernet",
+        101 or 12 => "Raw IP",
+        113 => "Linux cooked capture v1",
+        _ => null
+    };
+
+    private static ushort ReadU16(ReadOnlySpan<byte> data, bool littleEndian) => littleEndian
+        ? BinaryPrimitives.ReadUInt16LittleEndian(data) : BinaryPrimitives.ReadUInt16BigEndian(data);
+    private static uint ReadU32(ReadOnlySpan<byte> data, bool littleEndian) => littleEndian
+        ? BinaryPrimitives.ReadUInt32LittleEndian(data) : BinaryPrimitives.ReadUInt32BigEndian(data);
+
+    private static byte[] ReadExact(Stream stream, int length, ref int budget, CancellationToken cancellationToken, bool allowEmpty)
+    {
+        if (length == 0 && allowEmpty) return [];
+        if (length > budget) throw new InvalidDataException("PCAP превышает локальный лимит 100 МиБ.");
+        var result = new byte[length];
+        ReadExactInto(stream, result, ref budget, cancellationToken);
+        return result;
+    }
+
+    private static void ReadExactInto(Stream stream, Span<byte> destination, ref int budget, CancellationToken cancellationToken)
+    {
+        if (destination.Length > budget) throw new InvalidDataException("PCAP превышает локальный лимит 100 МиБ.");
+        var read = 0;
+        while (read < destination.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = stream.Read(destination[read..]);
+            if (count == 0) throw new InvalidDataException("PCAP обрывается внутри заголовка или записи.");
+            read += count;
+            budget -= count;
+        }
+    }
+
+    private static void SkipExact(Stream stream, uint length, ref int budget, CancellationToken cancellationToken)
+    {
+        if (length > budget) throw new InvalidDataException("PCAP превышает локальный лимит 100 МиБ.");
+        Span<byte> discard = stackalloc byte[8192];
+        while (length > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = stream.Read(discard[..(int)Math.Min((uint)discard.Length, length)]);
+            if (count == 0) throw new InvalidDataException("PCAP содержит неполную запись пакета.");
+            length -= (uint)count;
+            budget -= count;
+        }
+    }
+}

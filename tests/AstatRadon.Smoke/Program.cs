@@ -25,6 +25,37 @@ static void Check(bool passed, string test)
     Console.WriteLine($"PASS {test}");
 }
 
+static byte[] BuildClassicPcap(bool littleEndian, uint linkType, byte[] packet, uint originalLength, uint fraction = 123_456)
+{
+    var data = new byte[24 + 16 + packet.Length];
+    var magic = littleEndian ? new byte[] { 0xD4, 0xC3, 0xB2, 0xA1 } : new byte[] { 0xA1, 0xB2, 0xC3, 0xD4 };
+    magic.CopyTo(data, 0);
+    if (littleEndian)
+    {
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4, 2), 2);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(6, 2), 4);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(16, 4), 65_535);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(20, 4), linkType);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(24, 4), 1_700_000_000);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(28, 4), fraction);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(32, 4), (uint)packet.Length);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(36, 4), originalLength);
+    }
+    else
+    {
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(4, 2), 2);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(6, 2), 4);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(16, 4), 65_535);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(20, 4), linkType);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(24, 4), 1_700_000_000);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(28, 4), fraction);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(32, 4), (uint)packet.Length);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(36, 4), originalLength);
+    }
+    packet.CopyTo(data, 40);
+    return data;
+}
+
 Check(TlsCertificatePolicy.IsTrusted(SslPolicyErrors.None) &&
       !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNameMismatch) &&
       !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateChainErrors) &&
@@ -216,6 +247,36 @@ Check(peReport is { Format: "PE", Architecture: "x64" } && peReport.Sections.Any
       startupWindowSource.Contains("BinaryArtifactInspector.Inspect(bytes)", StringComparison.Ordinal) &&
       startupWindowSource.Contains("maxBinaryReviewBytes = 16L * 1024 * 1024", StringComparison.Ordinal),
     "Bounded local reverse-engineering review extracts PE imports, ELF sections, and printable strings without executing files");
+var ethernetUdpFrame = new byte[42];
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ethernetUdpFrame.AsSpan(12, 2), 0x0800);
+ethernetUdpFrame[14] = 0x45; ethernetUdpFrame[23] = 17;
+new byte[] { 192, 0, 2, 10 }.CopyTo(ethernetUdpFrame, 26);
+new byte[] { 198, 51, 100, 20 }.CopyTo(ethernetUdpFrame, 30);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ethernetUdpFrame.AsSpan(34, 2), 5353);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(ethernetUdpFrame.AsSpan(36, 2), 53);
+var pcapFixture = BuildClassicPcap(true, 1, ethernetUdpFrame, (uint)ethernetUdpFrame.Length + 8);
+var pcapMainWindowSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Desktop", "MainWindow.cs"));
+var pcapReport = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture));
+var rawTcpPacket = new byte[40]; rawTcpPacket[0] = 0x45; rawTcpPacket[9] = 6;
+new byte[] { 203, 0, 113, 7 }.CopyTo(rawTcpPacket, 12);
+new byte[] { 192, 0, 2, 9 }.CopyTo(rawTcpPacket, 16);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(rawTcpPacket.AsSpan(20, 2), 443);
+System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(rawTcpPacket.AsSpan(22, 2), 51_234);
+var bigEndianPcap = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(false, 101, rawTcpPacket, (uint)rawTcpPacket.Length)));
+var invalidPcapRejected = false;
+try { _ = PcapMetadataAnalyzer.Analyze(new MemoryStream("\u000a\u000d\u000d\u000a"u8.ToArray())); }
+catch (InvalidDataException) { invalidPcapRejected = true; }
+var truncatedPcapRejected = false;
+try { _ = PcapMetadataAnalyzer.Analyze(new MemoryStream(pcapFixture[..^1])); }
+catch (InvalidDataException) { truncatedPcapRejected = true; }
+Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCount: 1, TruncatedPacketCount: 1 } &&
+      pcapReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && pcapReport.TopEndpoints.Any(x => x.Endpoint == "192.0.2.10:5353") &&
+      pcapReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddMilliseconds(123) &&
+      bigEndianPcap is { LinkType: "Raw IP", PacketCount: 1 } && bigEndianPcap.ProtocolCounts.GetValueOrDefault("TCP") == 1 &&
+      bigEndianPcap.TopEndpoints.Any(x => x.Endpoint == "203.0.113.7:443") && invalidPcapRejected && truncatedPcapRejected &&
+      pcapMainWindowSource.Contains("PcapMetadataAnalyzer.Analyze(capture, runToken)", StringComparison.Ordinal) &&
+      pcapMainWindowSource.Contains("\"pcap.analyze\"", StringComparison.Ordinal),
+    "SPECTRE local classic-PCAP summary handles byte order, bounded UDP/TCP headers, truncation, and malformed captures without packet payloads");
 Check(!signatureProbe.Trusted && signatureProbe.StatusCode == unchecked((int)0x800B0003) &&
       signatureProbe.Summary.Contains("не распознала выбранный файл", StringComparison.Ordinal),
     "Windows Authenticode verification rejects unsupported local content without user interface or network certificate retrieval");

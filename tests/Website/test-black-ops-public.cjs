@@ -35,6 +35,10 @@ for (const name of moduleNames) {
   assert.ok(ruPage.includes(`<h3>${name}</h3>`), `Russian page is missing ${name}`);
   assert.ok(enPage.includes(`<h3>${name}</h3>`), `English page is missing ${name}`);
 }
+assert.match(ruPage, /ASTAT SPECTRE[\s\S]*classic PCAP 2\.4 до 100 МиБ[\s\S]*Содержимое пакетов не сохраняется и не показывается[\s\S]*перехват трафика не выполняется/);
+assert.match(enPage, /ASTAT SPECTRE[\s\S]*classic PCAP 2\.4 files up to 100 MiB[\s\S]*Packet contents are not stored or displayed[\s\S]*no traffic capture occurs/);
+assert.match(moduleCatalog, /\| 22 \| ASTAT SPECTRE[\s\S]*classic PCAP 2\.4 до 100 МиБ/);
+assert.match(read('BLACK_OPS.en.md'), /\| 22 \| ASTAT SPECTRE[\s\S]*classic PCAP 2\.4 files up to 100 MiB/);
 assert.match(ruPage, /После независимого одобрения и активации операции[\s\S]*точное совпадение scope-reference[\s\S]*DNS-наблюдения[\s\S]*Автоматическое сканирование ещё не реализовано/);
 assert.match(enPage, /independent approval and activation[\s\S]*exact match[\s\S]*Passive DNS observations[\s\S]*Automated scanning remains unimplemented/);
 assert.match(moduleCatalog, /после независимого одобрения и активации операции[\s\S]*точное совпадение scope-reference[\s\S]*Сетевые сканеры и автоматическая проверка активов не реализованы/);

@@ -2928,7 +2928,7 @@ public sealed class MainWindow : Window
             ["Domain Analysis"] = [("Анализ DNS", "dns.lookup", "Установлено · системный DNS"), ("Поиск домена RDAP", "rdap.lookup", "Установлено · RDAP"), ("Поиск сертификатов", "cert.search", "Установлено · Certificate Transparency"), ("Проверка HTTPS/TLS", "source.verify", "Установлено · публичный хост")],
             ["IP and ASN Analysis"] = [("Маршруты публичного IP", "ripe.ip", "Установлено · RIPEstat"), ("Обзор ASN", "ripe.asn", "Установлено · RIPEstat")],
             ["Web Security"] = [("Анализ HTTP · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Заголовки безопасности", "headers.inspect", "Установлено · ручной ввод"), ("Анализ TLS · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Анализ Cookie", "cookies.inspect", "Установлено · ручной ввод"), ("Анализ URL", "url.inspect", "Установлено"), ("Проверка конфигурации сайта", "web.audit", "Установлено · с разрешением")],
-            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
+            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · только classic PCAP"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
             ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
             ["Log Analysis"] = [("Локальный анализ журнала", "logs.file", "Установлено · только локально")],
             ["Text Analysis"] = [("Анализ текста", "analyze", "Установлено · локально"), ("Проверка регулярного выражения", "regex.test", "Установлено · локально"), ("Кодировка UTF-8", "utf8", "Установлено · локально")],
@@ -2961,6 +2961,7 @@ public sealed class MainWindow : Window
             ["profile.lookup"] = "Проверяет только публичный профиль по точному имени пользователя AstatRadon.",
             ["source.verify"] = "Проверяет разрешённый публичный HTTPS-хост, TLS и выбранные заголовки; тело ответа не читается.",
             ["file.inspect"] = "Читает выбранный файл локально и показывает ограниченные метаданные; файл не загружается.",
+            ["pcap.analyze"] = "Локально анализирует заголовки classic PCAP в пределах 100 МиБ; payload не сохраняется и не показывается, PCAP-NG не поддерживается.",
             ["case.manager"] = "Открывает локальные дела и заметки в существующем хранилище приложения.",
             ["evidence.vault"] = "Сохраняет локальную копию материала, зашифрованную Windows DPAPI для текущей учётной записи, и SHA-256.",
             ["link.graph"] = "Строит локальный граф связей из объектов и ссылок материалов расследования.",
@@ -3221,15 +3222,26 @@ public sealed class MainWindow : Window
                     if (!int.TryParse(lengthText, out var length) || length is < 8 or > 128) throw new ArgumentException("Введите целую длину от 8 до 128 символов.");
                     output.Text = PasswordGenerator.Generate(new PasswordOptions(length, Count: 1))[0];
                 }
-                else if (entry.Item2 is "file.inspect" or "file.hash" or "file.signature" or "file.exif")
+                else if (entry.Item2 is "file.inspect" or "file.hash" or "file.signature" or "file.exif" or "pcap.analyze")
                 {
-                    var picker = new FileOpenPicker(); picker.FileTypeFilter.Add("*"); InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+                    var picker = new FileOpenPicker();
+                    if (entry.Item2 == "pcap.analyze") { picker.FileTypeFilter.Add(".pcap"); picker.FileTypeFilter.Add(".cap"); }
+                    else picker.FileTypeFilter.Add("*");
+                    InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                     var file = await picker.PickSingleFileAsync(); if (file is null) return;
                     runToken.ThrowIfCancellationRequested();
                     var fileInfo = new FileInfo(file.Path); const long maxAnalysisBytes = 100L * 1024 * 1024;
                     if (fileInfo.Length > maxAnalysisBytes) throw new InvalidDataException("Для локального анализа поддерживаются файлы до 100 МиБ.");
                     if (entry.Item2 == "file.exif" && fileInfo.Length > 20L * 1024 * 1024) throw new InvalidDataException("Для анализа EXIF поддерживаются JPEG размером до 20 МиБ.");
-                    if (entry.Item2 == "file.hash")
+                    if (entry.Item2 == "pcap.analyze")
+                    {
+                        await using var capture = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
+                        var report = await Task.Run(() => PcapMetadataAnalyzer.Analyze(capture, runToken), runToken);
+                        var protocolLines = report.ProtocolCounts.Count == 0 ? "нет распознанных пакетов" : string.Join("\n", report.ProtocolCounts.Select(item => $"  {item.Key}: {item.Value:N0}"));
+                        var endpointLines = report.TopEndpoints.Count == 0 ? "нет" : string.Join("\n", report.TopEndpoints.Select(item => $"  {item.Endpoint} · {item.Packets:N0}"));
+                        output.Text = $"Файл: {file.Name}\nФормат: {report.Format}\nКанальный уровень: {report.LinkType}\nПакетов: {report.PacketCount:N0}\nОбрезанных записей: {report.TruncatedPacketCount:N0}\nНераспознанных заголовков: {report.UnclassifiedPacketCount:N0}\nПервый пакет UTC: {report.FirstPacketUtc?.ToString("O") ?? "нет"}\nПоследний пакет UTC: {report.LastPacketUtc?.ToString("O") ?? "нет"}\nПротоколы:\n{protocolLines}\nЧастые адреса/порты:\n{endpointLines}\n\n{report.Limitations}";
+                    }
+                    else if (entry.Item2 == "file.hash")
                     {
                         var (hash, byteCount) = await HashLocalFileBoundedAsync(file.Path, maxAnalysisBytes, runToken);
                         output.Text = $"Файл: {file.Name}\nРазмер: {byteCount:N0} байт\nSHA-256: {hash}";
@@ -3366,7 +3378,7 @@ public sealed class MainWindow : Window
                     try { await localStore.SetSettingAsync("arsenal:recent", string.Join('\n', recent)); }
                     catch (Exception ex) { status.Text = "Инструмент выполнен, но история не сохранена: " + Explain(ex); }
                 }
-                status.Text = entry.Item2 switch { "dns.lookup" => "Готово · системный DNS", "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "port.audit" => "Готово · проверка разрешённых портов", "ping.monitor" => "Готово · сетевой Ping", "network.trace" => "Готово · трассировка маршрута", "source.verify" => "Готово · публичный HTTPS/TLS", "http.inspect" or "headers.inspect" => "Готово · HTTP-заголовки", "tls.inspect" => "Готово · TLS-сертификат", "web.audit" => "Готово · проверка веб-безопасности", "threatfox.lookup" => "Готово · ThreatFox", "urlhaus.lookup" => "Готово · URLhaus", "logs.file" => "Готово · локальный журнал", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", "cpe.lookup" => "Готово · NIST NVD CPE", "epss.lookup" => "Готово · FIRST EPSS", _ => "Готово · операция выполнена" };
+                status.Text = entry.Item2 switch { "dns.lookup" => "Готово · системный DNS", "rdap.lookup" => "Готово · публичный RDAP", "ripe.ip" => "Готово · RIPEstat routing", "ripe.asn" => "Готово · RIPEstat AS Overview", "service.inspect" => "Готово · только явные порты", "port.audit" => "Готово · проверка разрешённых портов", "ping.monitor" => "Готово · сетевой Ping", "network.trace" => "Готово · трассировка маршрута", "source.verify" => "Готово · публичный HTTPS/TLS", "http.inspect" or "headers.inspect" => "Готово · HTTP-заголовки", "tls.inspect" => "Готово · TLS-сертификат", "web.audit" => "Готово · проверка веб-безопасности", "threatfox.lookup" => "Готово · ThreatFox", "urlhaus.lookup" => "Готово · URLhaus", "logs.file" => "Готово · локальный журнал", "pcap.analyze" => "Готово · локальный PCAP", "cert.search" => "Готово · Certificate Transparency", "kev.feed" => "Готово · CISA KEV", "cve.search" => "Готово · NIST NVD", "cpe.lookup" => "Готово · NIST NVD CPE", "epss.lookup" => "Готово · FIRST EPSS", _ => "Готово · операция выполнена" };
             }
             catch (OperationCanceledException) { output.Text = ""; status.Text = "Операция отменена или превысила лимит времени. Незавершённый результат не сохранён."; }
             catch (Exception ex)
