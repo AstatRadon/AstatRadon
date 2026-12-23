@@ -460,6 +460,12 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> GetBlackVaultKeyUsageAsync(CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, "black-ops/vault/key-usage", null, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<JsonElement> UploadBlackOperationsMaterialFileAsync(Guid operationId, Guid materialId, string fileName, string contentBase64, string sha256, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/file", JsonContent.Create(new { fileName, contentBase64, sha256 }), ct);
@@ -469,6 +475,12 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 	public async Task<JsonElement> DownloadBlackOperationsMaterialFileAsync(Guid operationId, Guid materialId, CancellationToken ct = default)
 	{
 		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Get, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/file", null, ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
+	public async Task<JsonElement> RekeyBlackOperationsMaterialFileAsync(Guid operationId, Guid materialId, string reason, CancellationToken ct = default)
+	{
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, $"black-ops/operations/{operationId:D}/materials/{materialId:D}/file/rekey", JsonContent.Create(new { reason }), ct);
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 

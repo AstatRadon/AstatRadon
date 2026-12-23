@@ -4314,6 +4314,25 @@ try {
         }
 
         Card("ASTAT BLACK OPS · Operation Center", "Создавайте черновики только для разрешённых исследований. Указанная область и основание сохраняются для журнала, но сами по себе не подтверждают разрешение и не запускают сетевые действия.");
+        body.Children.Add(Button("Использование ключей Black Vault", async () =>
+        {
+            try
+            {
+                var usage = await account.GetBlackVaultKeyUsageAsync();
+                var lines = new List<string> { $"Активный ID: {usage.GetProperty("activeKeyId").GetString()}" };
+                foreach (var key in usage.GetProperty("keys").EnumerateArray())
+                {
+                    var keyId = key.GetProperty("keyId").GetString() ?? "—";
+                    var configured = key.GetProperty("configured").GetBoolean();
+                    var active = key.GetProperty("active").GetBoolean();
+                    var count = key.GetProperty("fileCount").GetInt32();
+                    lines.Add($"{keyId} · {(active ? "активный" : "сохранённый ключ")} · {(configured ? "настроен" : "НЕТ В КОНФИГУРАЦИИ")} · файлов: {count}");
+                }
+                var dialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = "Использование ключей Black Vault", Content = new TextBlock { Text = string.Join("\n", lines), TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                await dialog.ShowAsync();
+            }
+            catch (Exception ex) { status.Text = "Сводка ключей недоступна: " + Explain(ex); }
+        }));
         var title = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Название операции", Header = "Название операции", MaxLength = 160 };
         var objective = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Цель и ожидаемый результат", Header = "Цель", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
         var scope = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "Точная разрешённая область и исключения", Header = "Разрешённая область", MaxLength = 4000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75 };
@@ -4662,6 +4681,26 @@ try {
                                     }
                                     catch (Exception ex) { status.Text = "Не удалось скачать вложение: " + Explain(ex); }
                                 }));
+                                if (operation.MemberRole == "lead")
+                                {
+                                    var rekeyReason = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Причина переупаковки ключа", PlaceholderText = "8–800 символов; будет записана в аудит", MaxLength = 800 };
+                                    materialRows.Children.Add(rekeyReason);
+                                    materialRows.Children.Add(Button("Переупаковать под активный ключ", async () =>
+                                    {
+                                        var reason = rekeyReason.Text.Trim();
+                                        if (reason.Length is < 8 or > 800) { status.Text = "Укажите причину от 8 до 800 символов."; return; }
+                                        try
+                                        {
+                                            var rekeyed = await account.RekeyBlackOperationsMaterialFileAsync(operation.Id, materialId, reason);
+                                            var previousKey = rekeyed.GetProperty("previousKeyId").GetString() ?? "—";
+                                            var nextKey = rekeyed.GetProperty("encryptionKeyId").GetString() ?? "—";
+                                            var verifiedHash = rekeyed.GetProperty("sha256").GetString() ?? "—";
+                                            status.Text = $"Вложение проверено и переупаковано: {previousKey} → {nextKey}. SHA-256: {verifiedHash}";
+                                            await LoadOperations();
+                                        }
+                                        catch (Exception ex) { status.Text = "Не удалось переупаковать вложение: " + Explain(ex); }
+                                    }));
+                                }
                             }
                             else
                             {

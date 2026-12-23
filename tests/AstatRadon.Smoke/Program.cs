@@ -1444,6 +1444,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       accountClientSource.Contains("AssignBlackOperationsMemberAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMaterialsAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsMaterialCustodyAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("GetBlackVaultKeyUsageAsync", StringComparison.Ordinal) &&
+      accountClientSource.Contains("RekeyBlackOperationsMaterialFileAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsTasksAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("CreateBlackOperationsReportVersionAsync", StringComparison.Ordinal) &&
       accountClientSource.Contains("GetBlackOperationsReportVersionsAsync", StringComparison.Ordinal) &&
@@ -1460,6 +1462,9 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("не является сертифицированным хранением доказательств", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Использование ключей Black Vault", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Переупаковать под активный ключ", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Причина переупаковки ключа", StringComparison.Ordinal) &&
       mainWindowSource.Contains("GetBlackOperationsMaterialCustodyAsync(operation.Id, reportMaterialId)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Цепочка хранения SHA-256:", StringComparison.Ordinal) &&
       mainWindowSource.Contains("срок UTC:", StringComparison.Ordinal) &&
