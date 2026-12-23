@@ -360,3 +360,4 @@ The local tabletop now shows a directed graph of three synthetic MITRE ATT&CK di
 
 Добавлен lead-only серверный шаблон из пяти аудируемых задач для подготовки и независимого согласования реагирования. Он не изолирует системы, не блокирует индикаторы, не собирает endpoint-данные и не отправляет материалы автоматически; интеграции с управляемой инфраструктурой пока нет.
  Локальные Release, Desktop Smoke, ServerChecks и все 78 сайт-регрессий прошли; серверная PostgreSQL-интеграция проверяется в GitHub CI.
+`n## Public status audit · 2026-12-23`n`nCorrected the BLACK OPS public catalog to reflect on-demand Certificate Transparency in ASTAT SHADOW and clarified that “Partial” means only listed capabilities are present. README history now describes current BLACK OPS access and experimental modules accurately, including the limited HYDRA, CERBERUS, and NEMESIS implementations. No capability or deployment changed.
