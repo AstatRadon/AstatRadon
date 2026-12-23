@@ -2249,3 +2249,5 @@ Desktop checks for `WindowsSandbox.exe` and warns when the current computer cann
 - 2026-12-23: `scripts/Test-CommunityApi.ps1` прошёл полный PostgreSQL-интеграционный набор, включая конкурентную гонку ASTAT Terminal: транзакция отзыва `UseTools` удерживает блокировку, запрос ожидает её, после commit получает 403, а количество успешных событий аудита не растёт. Инкремент затрагивает тест и документацию; portable-пакет, production API и live-сайт не менялись.
 
 - 2026-12-23: Full PostgreSQL integration passed after adding a BLACK OPS cross-operation Target Matrix entity review test. A member of operation A cannot review an entity belonging to operation B; the API returns 403 and PostgreSQL confirms no review state or reviewer mutation.
+
+- 2026-12-23: Full PostgreSQL integration passed after strengthening Attack Surface IDOR tests with a valid exact-version CPE and an actor who belongs to both operations. Patch, revision-history, and scoped NVD lookup through the wrong operation URL all return 403 without changing the source record or creating revision history.

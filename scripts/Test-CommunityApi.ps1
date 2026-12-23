@@ -845,8 +845,18 @@ $probe$;
     Assert-Status $cpeWithoutConsent 400 'Scoped NVD CPE lookup requires explicit external-query confirmation'
     $invalidCpeLookup=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface/$cpeAssetId/cpe-vulnerabilities") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"confirmedExternalLookup":true}'
     Assert-Status $invalidCpeLookup 400 'Scoped NVD CPE lookup rejects a technology asset with a wildcard version'
-    $crossOperationCpeLookup=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$surfaceId/cpe-vulnerabilities") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"confirmedExternalLookup":true}'
-    Assert-Status $crossOperationCpeLookup 403 'A technology asset from another operation cannot be used for a scoped NVD lookup'
+    $foreignCpeAssetBody=@{assetType='technology';identifier='cpe:2.3:a:apache:tomcat:9.0.70:*:*:*:*:*:*:*';details='A valid exact-version CPE that belongs only to the owning operation.';scopeReference='Loopback test container only';classification='fact';confidence=3;sourceReference='fixture:foreign-cpe'}|ConvertTo-Json -Compress
+    $foreignCpeAssetResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/surface") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $foreignCpeAssetBody
+    Assert-Status $foreignCpeAssetResponse 201 'BLACK OPS member can create a valid exact-CPE asset in the owning operation'
+    $foreignCpeAssetId=[string]($foreignCpeAssetResponse.Content|ConvertFrom-Json).id
+    $foreignCpeCrossOperationRevision=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$foreignCpeAssetId") -Method Patch -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body $surfaceRevisionBody
+    Assert-Status $foreignCpeCrossOperationRevision 403 'A valid technology asset from another operation cannot be revised through the current operation URL'
+    $foreignCpeCrossOperationHistory=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$foreignCpeAssetId/revisions") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders
+    Assert-Status $foreignCpeCrossOperationHistory 403 'A valid technology asset from another operation cannot expose revision history through the current operation URL'
+    $foreignCpeCrossOperationLookup=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/surface/$foreignCpeAssetId/cpe-vulnerabilities") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"confirmedExternalLookup":true}'
+    Assert-Status $foreignCpeCrossOperationLookup 403 'A valid exact-CPE asset from another operation cannot be used for a scoped NVD lookup'
+    if((Read-Sql "SELECT count(*) FROM astatradon.black_ops_surface_assets WHERE operation='$operationId' AND id='$foreignCpeAssetId' AND identifier='cpe:2.3:a:apache:tomcat:9.0.70:*:*:*:*:*:*:*' AND classification='fact' AND confidence=3") -ne '1' -or (Read-Sql "SELECT count(*) FROM astatradon.black_ops_surface_asset_revisions WHERE operation='$operationId' AND asset='$foreignCpeAssetId'") -ne '0'){throw 'Cross-operation Attack Surface probes changed the valid foreign CPE asset or created revision history.'}
+    Write-Output 'PASS valid foreign technology assets cannot be revised, inspected, or queried through another operation URL'
     Write-Output 'PASS Attack Surface inventory is operation-scoped, active-operation-only, restricted to the declared scope, source-labelled, classified, revisioned and audited; no network scanning is performed'
     $taskDueAt=[DateTimeOffset]::UtcNow.AddDays(2).ToString('O')
     $taskBody=@{title='Verify isolated artifact';description='Record hash and source for the test fixture';priority=1;assignedTo=$outsiderFixtureId;dueAt=$taskDueAt}|ConvertTo-Json -Compress

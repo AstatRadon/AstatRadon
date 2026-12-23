@@ -1246,3 +1246,7 @@ Desktop checks for `WindowsSandbox.exe` and warns when the current computer cann
 ## BLACK OPS checkpoint · Target Matrix entity review isolation · 2026-12-23
 
 Added a cross-operation review probe for a pending entity owned by a second BLACK OPS operation. A member of operation A receives 403 when attempting to accept an entity from operation B through operation A's review URL; PostgreSQL confirms the foreign entity remains pending with no reviewer. The full `scripts/Test-CommunityApi.ps1` suite passed on the isolated local PostgreSQL cluster. This is a test-only increment; no application binary, production service, or live site changed.
+
+## BLACK OPS checkpoint · Attack Surface object binding · 2026-12-23
+
+Strengthened the cross-operation Attack Surface probes with a valid exact-version technology CPE owned by operation A. A lead who is a member of both operations attempts to patch it, read its revisions, and request a scoped NVD lookup through operation B's URL. Each request must return 403; PostgreSQL verifies the CPE assessment is unchanged and no revision is created. This avoids treating an unsupported asset type or missing target-operation membership as evidence of object isolation. The full `scripts/Test-CommunityApi.ps1` suite passed on the isolated local PostgreSQL cluster. Test and documentation only; production and live site unchanged.

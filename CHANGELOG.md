@@ -398,3 +398,7 @@ PostgreSQL-интеграция проверяет ожидание запрос
 ## 2026-12-23 · Target Matrix: изоляция review сущностей
 
 PostgreSQL-интеграция проверяет, что участник операции A не может принять ожидающую review-сущность операции B через URL операции A: сервер возвращает 403, состояние сущности не меняется. Полный API-интеграционный набор прошёл; live site не публиковался.
+
+## 2026-12-23 · Attack Surface: cross-operation object binding
+
+An exact-version technology CPE owned by operation A is tested through operation B's URL by a lead belonging to both operations. Patch, revision-history, and NVD lookup requests return 403, while the record remains unchanged and no revision is created. The full PostgreSQL API integration suite passed. Live site unchanged.
