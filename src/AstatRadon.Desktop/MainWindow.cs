@@ -5311,6 +5311,23 @@ try {
                             }
                             catch (Exception ex) { reconOutput.Text = "Проверка отклонена или недоступна: " + Explain(ex); }
                         }));
+                        row.Children.Add(Button("Проверить PTR для IP из scope", async () =>
+                        {
+                            var scopedIp = reconIpInput.Text.Trim();
+                            if (string.IsNullOrWhiteSpace(scopedIp)) { status.Text = "Введите публичный IP, точно указанный в scope операции."; return; }
+                            try
+                            {
+                                var lookup = await account.LookupBlackOperationsScopedPtrAsync(operation.Id, scopedIp);
+                                var answers = lookup.TryGetProperty("answers", out var answerNodes) && answerNodes.ValueKind == JsonValueKind.Array
+                                    ? string.Join("\n", answerNodes.EnumerateArray().Select(x => $"{(x.TryGetProperty("name", out var name) ? name.GetString() : "не опубликовано")} · TTL {(x.TryGetProperty("ttl", out var ttl) ? ttl.ToString() : "?")}"))
+                                    : "PTR записи не опубликованы.";
+                                var source = lookup.TryGetProperty("source", out var sourceNode) ? sourceNode.GetString() : "Cloudflare DNS over HTTPS · PTR";
+                                var note = lookup.TryGetProperty("note", out var noteNode) ? noteNode.GetString() : "PTR не подтверждает текущий сервис или владельца.";
+                                reconOutput.Text = $"PTR · {scopedIp}\n{answers}\nИсточник: {source}\n{note}";
+                                status.Text = "Пассивный PTR lookup выполнен для точного IP из scope и записан в аудит операции.";
+                            }
+                            catch (Exception ex) { reconOutput.Text = "PTR lookup отклонён или недоступен: " + Explain(ex); }
+                        }));
                         row.Children.Add(reconOutput);
                     }
                 }

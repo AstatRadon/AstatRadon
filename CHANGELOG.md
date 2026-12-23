@@ -4,6 +4,8 @@
 
 Attack Surface Analyzer can now promote a selected name from a passive, exact-scope Certificate Transparency result into the operation's manual inventory. The entry retains the search scope, observation time, and crt.sh record link, and is labelled a low-confidence lead; it does not claim that a host is current, reachable, or owned by the operation. Existing server checks for operation membership, active status, exact scope, permission, and audit remain authoritative.
 
+Network Recon adds passive PTR reverse-DNS lookup for a public IP exactly listed in an active operation's authorized scope. The server audits the lookup and labels PTR data as a DNS association, not proof of ownership or attribution.
+
 ## ASTAT BLACK OPS — Capability revocation serialization — 2026-12-23
 
 Closed a TOCTOU race between BLACK OPS authorization and Owner capability revocation. A protected request now holds shared locks on access, account, and MFA records until its response completes. Revocation waits for already-authorized work; requests waiting on revocation re-evaluate permission and are denied after the revocation commits. Added a deterministic PostgreSQL integration test for the race and hardened transaction/connection cleanup. Bilingual BLACK OPS repository and website source descriptions now state the ordering guarantee. Full PostgreSQL integration, Release build, ServerChecks, Desktop Smoke, and all 78 Website/site-tool regressions passed. Full independent IDOR/BOLA route matrix remains open.

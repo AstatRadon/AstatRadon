@@ -318,6 +318,7 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/rdap/domain';body='{"domain":"example.org"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/certificates';body='{"domain":"example.org"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/ripe/ip';body='{"address":"1.1.1.1"}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/ptr';body='{"address":"1.1.1.1"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface';body='{"assetType":"domain","identifier":"fixture.example","details":"Authorization boundary inventory observation","scopeReference":"fixture.example","classification":"fact","confidence":3,"sourceReference":"fixture"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface/00000000-0000-0000-0000-000000000002/cpe-vulnerabilities';body='{"confirmedExternalLookup":true}'},
         @{method='Patch';route='black-ops/operations/00000000-0000-0000-0000-000000000001/surface/00000000-0000-0000-0000-000000000002';body='{"details":"Scoped asset revision fixture description.","classification":"hypothesis","confidence":3,"sourceReference":"fixture:revision"}'},
@@ -618,6 +619,8 @@ $probe$;
     Assert-Status $outOfScopeCertificates 403 'BLACK OPS scoped Certificate Transparency denies a domain outside the active operation scope before contacting crt.sh'
     $outOfScopeRipe=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/ripe/ip") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"address":"1.1.1.1"}'
     Assert-Status $outOfScopeRipe 403 'BLACK OPS scoped RIPEstat denies a public IP outside the active operation scope before making a provider request'
+    $outOfScopePtr=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/ptr") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"address":"1.1.1.1"}'
+    Assert-Status $outOfScopePtr 403 'BLACK OPS scoped PTR denies a public IP outside the active operation scope before making a provider request'
     $approvalHistory=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($approvalHistory|Where-Object{$_.action -eq 'approval_requested'}).Count -ne 1 -or @($approvalHistory|Where-Object{$_.action -eq 'approval_decided'}).Count -ne 1){throw 'Approval request and independent decision were not recorded in operation audit history.'}
     $materialBody=@{title='Preserve source record';sourceLabel='Public advisory test fixture';sourceReference='fixture:public-advisory-01';summary='The advisory reports a versioned issue in a test-owned product.';confidence=4;classification='fact';sha256=('a'*64)}|ConvertTo-Json -Compress

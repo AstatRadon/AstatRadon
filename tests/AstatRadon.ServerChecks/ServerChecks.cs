@@ -210,6 +210,7 @@ internal static class ServerChecks
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/recon/rdap/domain\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/recon/certificates\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/recon/ripe/ip\"",
+            "app.MapPost(\"/black-ops/operations/{operationId:guid}/recon/ptr\"",
             "BlackOperationsPermissions.HasAsync(db, ctx,actor.Value,\"UseTools\",ct)",
             "authorizedScope.Split([',',';','\\n','\\r']",
             "authorizedScope.Split([',',';',(char)10,(char)13]",
@@ -225,6 +226,7 @@ internal static class ServerChecks
             "'scoped_rdap_domain_lookup'",
             "'scoped_certificate_transparency_lookup'",
             "'scoped_ripe_ip_lookup'",
+            "'scoped_ptr_lookup'",
             "Contains(domain,StringComparer.OrdinalIgnoreCase)",
             "app.MapGet(\"/intel/epss\"",
             "api.first.org/data/v1/epss?cve=",
@@ -556,6 +558,12 @@ internal static class ServerChecks
                 throw new InvalidOperationException($"Public intelligence client {clientName} must use the redirect- and cookie-disabled handler.");
         }
         Console.WriteLine("PASS NVD, CISA KEV, FIRST EPSS, and Certificate Transparency clients use the redirect-safe public intelligence handler");
+
+        if (PublicReverseDns.GetQueryName(IPAddress.Parse("1.2.3.4")) != "4.3.2.1.in-addr.arpa" ||
+            PublicReverseDns.GetQueryName(IPAddress.Parse("2001:db8::1")) != "1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa" ||
+            PublicReverseDns.GetQueryName(IPAddress.Parse("::ffff:1.2.3.4")) != "4.3.2.1.in-addr.arpa")
+            throw new InvalidOperationException("PTR query names must follow IPv4 and IPv6 reverse DNS nibble ordering, including IPv4-mapped IPv6.");
+        Console.WriteLine("PASS PTR query-name construction follows IPv4 and IPv6 reverse DNS ordering");
         var communityEndpointSource = File.ReadAllText(Path.Combine(serverSource, "CommunityEndpoints.cs"));
         if (!communityEndpointSource.Contains("[\"lab-version-applicability\"]=(\"affected\",\"Medium\",150)", StringComparison.Ordinal))
             throw new InvalidOperationException("The synthetic offline version-applicability CTF challenge must have a server-verified answer and fixed reward.");

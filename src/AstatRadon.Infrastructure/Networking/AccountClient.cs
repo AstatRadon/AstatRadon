@@ -603,6 +603,13 @@ public sealed class AccountClient(HttpClient client) : IAccountGateway
 		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
 	}
 
+	public async Task<JsonElement> LookupBlackOperationsScopedPtrAsync(Guid operationId, string address, CancellationToken ct = default)
+	{
+		var path = $"black-ops/operations/{operationId:D}/recon/ptr";
+		using HttpResponseMessage response = await AuthorizedAsync(HttpMethod.Post, path, JsonContent.Create(new { address }), ct);
+		return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+	}
+
 	public async Task<JsonElement> LookupBlackOperationsScopedCertificatesAsync(Guid operationId, string domain, CancellationToken ct = default)
 	{
 		var path = $"black-ops/operations/{operationId:D}/recon/certificates";

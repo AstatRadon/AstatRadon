@@ -2,7 +2,9 @@
 
 ## ASTAT BLACK OPS — CT observation to surface inventory · 2026-12-23
 
-Attack Surface Analyzer can now promote a selected name from a passive, exact-scope Certificate Transparency result into the operation's manual inventory. The entry retains the searched scope, observation time, and crt.sh record link, and is labelled a low-confidence lead; it does not claim that a host is current, reachable, or owned by the operation. Existing server checks for operation membership, active status, exact scope, permission, and audit remain authoritative. Release build (0 warnings/errors), ServerChecks, Desktop Smoke, all 12 Website regressions, route inventory (86 Community / 132 Program), and API script syntax check passed. The PostgreSQL integration script could not run locally because this checkout lacks `.tools/services/local-pg.xml`; GitHub CI is pending. Portable x64 archive: `artifacts/AstatRadon-0.5.0-blackops-ct-import-20261223-r1-win-x64.zip` (149,723,176 bytes; SHA-256 `8555DD790462C8EAFFFBCB901643323656907E6ACCD53CD92D42B4ACA2A69261`; 821 entries, launcher and startup manifest present, no PDB). Website source and repository docs updated; production site/API were not deployed.
+Attack Surface Analyzer can now promote a selected name from a passive, exact-scope Certificate Transparency result into the operation's manual inventory. The entry retains the searched scope, observation time, and crt.sh record link, and is labelled a low-confidence lead; it does not claim that a host is current, reachable, or owned by the operation. Existing server checks for operation membership, active status, exact scope, permission, and audit remain authoritative.
+
+Network Recon adds passive PTR reverse-DNS lookup for a public IP exactly listed in an active operation's authorized scope. The server audits the lookup and labels PTR data as a DNS association, not proof of ownership or attribution.
 
 ## ASTAT BLACK OPS — Authenticode validation · 2026-12-22
 
