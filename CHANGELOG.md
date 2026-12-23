@@ -1,4 +1,9 @@
 # AstatRadon 0.5.0 — Platform Overhaul
+
+## ASTAT BLACK OPS — Cross-operation IDOR checks — 2026-12-23
+
+PostgreSQL integration now verifies that an operation A member cannot rebind task or material UUIDs created in operation B; the task mutation returns 403 and material discussion lookup returns 404. Full IDOR/BOLA route-matrix and concurrent access-revocation tests remain open.
+
 ## ASTAT BLACK OPS — Atomic role and capability checks — 2026-12-23
 
 BLACK OPS role access, MFA, account eligibility, and the requested module permission are now evaluated in one PostgreSQL query. ServerChecks inspect all 41 BLACK OPS operation routes and the combined guard. RU/EN public pages and repository docs now describe the existing passive, exact-scope `UseTools` integrations and their operation-history entries accurately.

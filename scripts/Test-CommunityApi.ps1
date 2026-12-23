@@ -456,6 +456,23 @@ $probe$;
     $nonLeadAssignment=Invoke-WebRequest ($base+"black-ops/operations/$operationId/members") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{accountIdentifier=$fixtureId;role='specialist';reason='Nonlead assignment probe'}|ConvertTo-Json -Compress)
     Assert-Status $nonLeadAssignment 403 'Assigned analyst cannot add members to an operation'
     Write-Output 'PASS BLACK OPS team assignment is lead-only, requires active specialist access and MFA, and scopes the operation to the assigned member'
+    $secondOperationBody=@{title='Cross-operation isolation fixture';objective='Verify identifiers remain bound to their operation';authorizedScope='Loopback test container only; no external targets';authorizationBasis='Disposable automated integration fixture';priority=1}|ConvertTo-Json -Compress
+    $secondOperationResponse=Invoke-WebRequest ($base+'black-ops/operations') -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body $secondOperationBody
+    Assert-Status $secondOperationResponse 201 'BLACK OPS lead can create a second isolation fixture operation'
+    $secondOperationId=[string]($secondOperationResponse.Content|ConvertFrom-Json).id
+    $secondMemberResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/members") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{accountIdentifier=$fixtureId;role='analyst';reason='Separate-operation isolation fixture'}|ConvertTo-Json -Compress)
+    Assert-Status $secondMemberResponse 201 'BLACK OPS lead can assign a specialist to the second isolation fixture operation'
+    $secondTaskResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/tasks") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Second-operation task';description='Must not be rebound through another operation URL';priority=1;assignedTo=$fixtureId}|ConvertTo-Json -Compress)
+    Assert-Status $secondTaskResponse 201 'BLACK OPS lead can create a task in the second isolation fixture operation'
+    $secondTaskId=[string]($secondTaskResponse.Content|ConvertFrom-Json).id
+    $crossOperationTask=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$secondTaskId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{status='in_progress';reason='Cross-operation task ID binding probe'}|ConvertTo-Json -Compress)
+    Assert-Status $crossOperationTask 403 'A task identifier from another operation cannot be rebound through an operation-member URL'
+    $secondMaterialResponse=Invoke-WebRequest ($base+"black-ops/operations/$secondOperationId/materials") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{title='Second-operation material';sourceLabel='Isolated fixture';sourceReference='fixture:second-operation';summary='Must remain bound to its creating operation.';confidence=3;classification='lead';sha256=('b'*64)}|ConvertTo-Json -Compress)
+    Assert-Status $secondMaterialResponse 201 'BLACK OPS lead can create material in the second isolation fixture operation'
+    $secondMaterialId=[string]($secondMaterialResponse.Content|ConvertFrom-Json).id
+    $crossOperationMaterial=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$secondMaterialId/comments") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
+    Assert-Status $crossOperationMaterial 404 'A material identifier from another operation cannot be rebound through an operation-member URL'
+    Write-Output 'PASS BLACK OPS cross-operation task and material identifiers remain bound to their owning operation'
     $historyBefore=@(Invoke-RestMethod ($base+"black-ops/operations/$operationId/history") -SkipCertificateCheck -Headers $otherHeaders)
     if(@($historyBefore|Where-Object{$_.action -eq 'operation_created'}).Count -ne 1){throw 'Operation creation was not recorded in its history.'}
     $blockedActivation=Invoke-WebRequest ($base+"black-ops/operations/$operationId/status") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='active';reason='Attempt without approval'}|ConvertTo-Json -Compress)
