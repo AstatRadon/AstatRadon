@@ -313,6 +313,7 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/dns';body='{"domain":"example.org","type":"A"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/threatfox';body='{"ioc":"198.51.100.10","confirmedExternalLookup":true}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/urlhaus';body='{"ioc":"https://example.org/sample","confirmedExternalLookup":true}'},
+        @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/ioc/virustotal';body='{"ioc":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","confirmedExternalLookup":true}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/messages'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/messages';body='{"body":"Authorization boundary probe message"}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/recon/rdap/domain';body='{"domain":"example.org"}'},
@@ -605,12 +606,18 @@ $probe$;
     Assert-Status $unconfirmedThreatFox 400 'BLACK OPS scoped ThreatFox requires explicit external-query confirmation'
     $unconfirmedUrlhaus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/urlhaus") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"https://example.org/sample"}'
     Assert-Status $unconfirmedUrlhaus 400 'BLACK OPS scoped URLhaus requires explicit external-query confirmation'
+    $unconfirmedVirusTotal=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/virustotal") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
+    Assert-Status $unconfirmedVirusTotal 400 'BLACK OPS VirusTotal hash lookup requires explicit external-query confirmation'
+    $invalidVirusTotal=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/virustotal") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"not-a-sha256","confirmedExternalLookup":true}'
+    Assert-Status $invalidVirusTotal 400 'BLACK OPS VirusTotal accepts SHA-256 only'
     $outOfScopeDns=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/dns") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org","type":"A"}'
     Assert-Status $outOfScopeDns 403 'BLACK OPS scoped DNS denies a valid public domain outside the active operation scope before making a provider request'
     $outOfScopeThreatFox=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/threatfox") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"198.51.100.10","confirmedExternalLookup":true}'
     Assert-Status $outOfScopeThreatFox 403 'BLACK OPS scoped IOC lookup denies an indicator outside the active operation scope before making a provider request'
     $outOfScopeUrlhaus=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/urlhaus") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"https://example.org/sample","confirmedExternalLookup":true}'
     Assert-Status $outOfScopeUrlhaus 403 'BLACK OPS scoped URLhaus denies an indicator outside the active operation scope before making a provider request'
+    $outOfScopeVirusTotal=Invoke-WebRequest ($base+"black-ops/operations/$operationId/ioc/virustotal") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"ioc":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","confirmedExternalLookup":true}'
+    Assert-Status $outOfScopeVirusTotal 403 'BLACK OPS scoped VirusTotal denies a SHA-256 outside the active operation scope before making a provider request'
     $legacyDnsQuery=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/dns?domain=example.org&type=A") -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders
     Assert-Status $legacyDnsQuery 405 'BLACK OPS scoped DNS does not accept identifier-bearing GET query strings'
     $outOfScopeRdap=Invoke-WebRequest ($base+"black-ops/operations/$operationId/recon/rdap/domain") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body '{"domain":"example.org"}'
@@ -1340,7 +1347,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 133){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 134){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

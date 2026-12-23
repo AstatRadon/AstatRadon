@@ -246,3 +246,8 @@ Added an operation-scoped template that creates four tasks in order: scope confi
 ## ASTAT BLACK OPS — экспорт локальной временной шкалы Digital Forensics · 2026-12-23
 
 В разделе Investigations добавлен экспорт введённых исследователем событий в JSON. В отчёте отдельно сохраняются введённая временная метка события и локальное время сохранения заметки, хронологическая сортировка и описание/ссылка на источник. Файл предупреждает, что время и источники не проверены независимо и экспорт не подписан. Release-сборка прошла без предупреждений и ошибок; Smoke и полный набор Website/site-tool regressions прошли. Portable x64: `AstatRadon-0.5.0-blackops-forensic-timeline-export-win-x64.zip`, 149,727,253 байта, SHA-256 `4CE44029BD1040DE0B574B11F64817AA9404EF867ACDDF1098A902DEB879E2B0`, 821 запись, manifest присутствует, PDB нет. Серверные данные не затрагивались.
+
+
+## ASTAT BLACK OPS — VirusTotal SHA-256 in IOC Hunter · 2026-12-23
+
+Added a scope-bound VirusTotal v3 hash lookup requiring active operation membership, UseTools, explicit external-query confirmation, and exact hash membership in scope. The API key remains server-side; only provider-reported file type, reputation and bounded analysis counts are displayed, with explicit caveats that results do not prove infection or attribution. No successful lookup with a real key was performed. Release build, ServerChecks, Desktop Smoke, all Website/site-tool checks and public disclosure checks pass. Portable x64 package: 149,728,104 bytes, SHA-256 F275D5738EDE62E91BDF042BB6C3D815DCFA2D45626D15B1845C54E7DCC806E3, 821 entries, manifest and Desktop executable present, no PDB.

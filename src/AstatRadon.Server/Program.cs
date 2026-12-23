@@ -32,6 +32,7 @@ builder.Services.AddHttpClient("CisaKev",client=>{client.Timeout=TimeSpan.FromSe
 builder.Services.AddHttpClient("FirstEpss",client=>{client.Timeout=TimeSpan.FromSeconds(10);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>PublicIntelHttpHandler.CreateHandler());
 builder.Services.AddHttpClient("CertTransparency",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>PublicIntelHttpHandler.CreateHandler());
 builder.Services.AddHttpClient("AbuseCh",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
+builder.Services.AddHttpClient("VirusTotal",client=>{client.Timeout=TimeSpan.FromSeconds(12);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);client.DefaultRequestHeaders.Accept.ParseAdd("application/json");}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
 builder.Services.AddHttpClient("IanaRdapBootstrap",client=>{client.Timeout=TimeSpan.FromSeconds(8);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
 builder.Services.AddHttpClient("RdapRegistry",client=>{client.Timeout=TimeSpan.FromSeconds(8);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);client.DefaultRequestHeaders.Accept.ParseAdd("application/rdap+json");client.DefaultRequestHeaders.Accept.ParseAdd("application/json");}).ConfigurePrimaryHttpMessageHandler(()=>PublicRdapHttpHandler.CreateHandler());
 builder.Services.AddHttpClient("PublicDns",client=>{client.Timeout=TimeSpan.FromSeconds(6);client.DefaultRequestHeaders.UserAgent.ParseAdd(publicIntelUserAgent);client.DefaultRequestHeaders.Accept.ParseAdd("application/dns-json");}).ConfigurePrimaryHttpMessageHandler(()=>new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
@@ -1043,7 +1044,8 @@ app.MapGet("/intel/providers", () => Results.Ok(new
     providers = new[]
     {
         new { id = "ThreatFox", state = string.IsNullOrWhiteSpace(cfg["ThreatFeeds:ThreatFoxAuthKey"]) ? "api_required" : "ready" },
-        new { id = "URLhaus", state = string.IsNullOrWhiteSpace(cfg["ThreatFeeds:UrlhausAuthKey"]) ? "api_required" : "ready" }
+        new { id = "URLhaus", state = string.IsNullOrWhiteSpace(cfg["ThreatFeeds:UrlhausAuthKey"]) ? "api_required" : "ready" },
+        new { id = "VirusTotal", state = string.IsNullOrWhiteSpace(cfg["ThreatFeeds:VirusTotalAuthKey"]) ? "api_required" : "ready" }
     }
 }));
 static async Task<JsonElement?> ReadIntelLookupBodyAsync(HttpContext context, CancellationToken ct)
@@ -3432,6 +3434,46 @@ app.MapPost("/black-ops/operations/{operationId:guid}/ioc/urlhaus",async(Guid op
         var tags=root.TryGetProperty("tags",out var tagNodes)&&tagNodes.ValueKind==JsonValueKind.Array?tagNodes.EnumerateArray().Where(x=>x.ValueKind==JsonValueKind.String).Take(20).Select(x=>x.GetString()).ToArray():Array.Empty<string?>();var candidateHash=root.TryGetProperty("payload",out var payload)&&payload.ValueKind==JsonValueKind.Object&&payload.TryGetProperty("response",out var hashNode)&&hashNode.ValueKind==JsonValueKind.String?hashNode.GetString():null;var payloadHash=candidateHash is not null&&Regex.IsMatch(candidateHash,"^[a-fA-F0-9]{64}$",RegexOptions.CultureInvariant)?candidateHash.ToLowerInvariant():null;
         var result=JsonSerializer.SerializeToElement(new{source="URLhaus",state="ready",query=ioc,updatedAt,queryStatus=Read("query_status"),url=Read("url"),urlStatus=Read("url_status"),host=Read("host"),dateAdded=Read("date_added"),threat=Read("threat"),tags,payloadHash});
         await using(var audit=db.CreateCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'scoped_ioc_lookup',$3)")){Add(audit,operationId,actor.Value,$"URLhaus · {ioc} · {Read("query_status")??"response"} · {updatedAt:O}");await audit.ExecuteNonQueryAsync(ct);}cache.Set(cacheKey,result,TimeSpan.FromMinutes(5));ctx.Response.Headers.CacheControl="no-store";return Results.Ok(result);
+    }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
+});
+
+app.MapPost("/black-ops/operations/{operationId:guid}/ioc/virustotal",async(Guid operationId,HttpContext ctx,BlackOperationsScopedIocRequest request,IntelResponseCache cache,IHttpClientFactory clients,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var hash=request.Ioc?.Trim()??"";
+    if(!Regex.IsMatch(hash,"^[a-fA-F0-9]{64}$",RegexOptions.CultureInvariant))return Results.BadRequest(new{error="invalid_virustotal_sha256"});
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await BlackOperationsPermissions.HasAsync(db,ctx,actor.Value,"UseTools",ct))return Results.StatusCode(403);
+    if(!request.ConfirmedExternalLookup)return Results.BadRequest(new{error="external_lookup_confirmation_required"});
+    string? authorizedScope=null;
+    await using(var allowed=db.CreateCommand("SELECT o.authorized_scope FROM astatradon.black_ops_operations o JOIN astatradon.black_ops_operation_members m ON m.operation=o.id AND m.account=$2 WHERE o.id=$1 AND o.status='active'")){Add(allowed,operationId,actor.Value);var value=await allowed.ExecuteScalarAsync(ct);if(value is string scope)authorizedScope=scope;}
+    if(authorizedScope is null||!authorizedScope.Split([',',';',(char)10,(char)13],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Contains(hash,StringComparer.OrdinalIgnoreCase))return Results.StatusCode(403);
+    ctx.Response.Headers.CacheControl="no-store";
+    var apiKey=cfg["ThreatFeeds:VirusTotalAuthKey"];
+    if(string.IsNullOrWhiteSpace(apiKey))return Results.Json(new{source="VirusTotal",state="api_required",message="VirusTotal API key is not configured on the server."},statusCode:503);
+    var normalized=hash.ToLowerInvariant();var observedAt=DateTimeOffset.UtcNow;
+    var cacheKey="black-ops-virustotal:"+operationId.ToString("N")+":"+normalized;
+    if(cache.TryGetValue<JsonElement>(cacheKey,out var cached)){
+        await using(var audit=db.CreateCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'scoped_ioc_lookup',$3)")){Add(audit,operationId,actor.Value,$"VirusTotal SHA-256 · {normalized} · cached result · {observedAt:O}");await audit.ExecuteNonQueryAsync(ct);}
+        ctx.Response.Headers.CacheControl="no-store";return Results.Ok(cached);
+    }
+    try{
+        using var outbound=new HttpRequestMessage(HttpMethod.Get,"https://www.virustotal.com/api/v3/files/"+normalized);
+        outbound.Headers.TryAddWithoutValidation("x-apikey",apiKey);
+        using var response=await clients.CreateClient("VirusTotal").SendAsync(outbound,HttpCompletionOption.ResponseHeadersRead,ct);
+        if(response.StatusCode==HttpStatusCode.NotFound)return Results.NotFound(new{source="VirusTotal",state="not_found",query=normalized});
+        if(!response.IsSuccessStatusCode)return Results.StatusCode(response.StatusCode==HttpStatusCode.TooManyRequests?429:503);
+        var body=await ReadBoundedResponseAsync(response.Content,1_000_000,ct);if(body is null)return Results.StatusCode(502);
+        using var json=JsonDocument.Parse(body,new JsonDocumentOptions{MaxDepth=20});var root=json.RootElement;
+        if(!root.TryGetProperty("data",out var data)||!data.TryGetProperty("attributes",out var attributes))return Results.StatusCode(502);
+        string? ReadString(string name)=>attributes.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?(value.GetString() is{Length:>256} text?text[..256]:value.GetString()):null;
+        int? ReadInt(string name)=>attributes.TryGetProperty(name,out var value)&&value.TryGetInt32(out var result)?result:null;
+        var stats=new Dictionary<string,int>(StringComparer.Ordinal);
+        if(attributes.TryGetProperty("last_analysis_stats",out var analysis)&&analysis.ValueKind==JsonValueKind.Object)
+            foreach(var name in new[]{"malicious","suspicious","undetected","harmless","timeout","failure"})
+                if(analysis.TryGetProperty(name,out var value)&&value.TryGetInt32(out var count)&&count>=0)stats[name]=count;
+        var result=JsonSerializer.SerializeToElement(new{source="VirusTotal",state="ready",query=normalized,observedAt,typeDescription=ReadString("type_description"),reputation=ReadInt("reputation"),lastAnalysisDateUnix=ReadInt("last_analysis_date"),analysisStats=stats,note="Provider-reported observations only; a positive detection is not by itself proof of malware or attribution."});
+        await using(var audit=db.CreateCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'scoped_ioc_lookup',$3)")){Add(audit,operationId,actor.Value,$"VirusTotal SHA-256 · {normalized} · response · {observedAt:O}");await audit.ExecuteNonQueryAsync(ct);}
+        cache.Set(cacheKey,result,TimeSpan.FromMinutes(5));ctx.Response.Headers.CacheControl="no-store";return Results.Ok(result);
     }catch(OperationCanceledException) when(!ct.IsCancellationRequested){return Results.StatusCode(504);}catch(HttpRequestException){return Results.StatusCode(503);}catch(JsonException){return Results.StatusCode(502);}catch(InvalidDataException){return Results.StatusCode(502);}
 });
 

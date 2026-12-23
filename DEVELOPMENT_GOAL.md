@@ -2060,3 +2060,8 @@ Implemented an unsigned local JSON export of server-reported custody events, pre
 ### Digital Forensics local timeline export · 2026-12-23
 
 Added a local JSON export for manually entered timeline items. Export keeps researcher-entered event timestamps separate from device-recorded note-save timestamps, includes source references, and disclaims independent verification and signature. Release build (0 warnings/errors), Smoke, all Website/site-tool regressions, and diff checks passed. Portable x64 archive: 149,727,253 bytes; SHA-256 4CE44029BD1040DE0B574B11F64817AA9404EF867ACDDF1098A902DEB879E2B0; 821 entries, manifest present, no PDB. Production unchanged.
+
+
+### IOC Hunter VirusTotal SHA-256 lookup · 2026-12-23
+
+Added a third provider for exact SHA-256 lookup, protected by active operation membership, UseTools, explicit consent, and exact scope match. The key stays server-side; no external success-path call was made with a real key. Provider-reported content is bounded and audited; results do not prove infection/attribution. Release build (0 warnings/errors), ServerChecks, Smoke, Website/site-tool regressions and API script syntax passed; route inventory 86/134. Portable archive: 149,728,104 bytes; SHA-256 F275D5738EDE62E91BDF042BB6C3D815DCFA2D45626D15B1845C54E7DCC806E3; 821 entries, manifest present, no PDB.

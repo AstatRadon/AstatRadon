@@ -5191,6 +5191,7 @@ try {
                         var scopedIocProvider = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Внешний источник", MinWidth = 160 };
                         scopedIocProvider.Items.Add(new ComboBoxItem { Content = "ThreatFox · IOC / malware", Tag = "ThreatFox" });
                         scopedIocProvider.Items.Add(new ComboBoxItem { Content = "URLhaus · URL / SHA-256", Tag = "URLhaus" });
+                        scopedIocProvider.Items.Add(new ComboBoxItem { Content = "VirusTotal · SHA-256", Tag = "VirusTotal" });
                         scopedIocProvider.SelectedIndex = 0;
                         var scopedIocInput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "IOC из точного scope операции", PlaceholderText = "IP, домен, URL или хеш", MaxLength = 2048, MinWidth = 280 };
                         var scopedIocConsent = new CheckBox { Content = "Я подтверждаю отправку IOC выбранному внешнему источнику для точного поиска", Foreground = Brush(UiTokens.TextSecondary), IsChecked = false };
@@ -5201,8 +5202,8 @@ try {
                             if (lastScopedIocResult is not JsonElement result || result.ValueKind != JsonValueKind.Object) { status.Text = "Сначала выполните поиск ThreatFox."; return; }
                             var ioc = scopedIocInput.Text.Trim();
                             var provider = scopedIocProvider.SelectedItem is ComboBoxItem providerItem ? providerItem.Tag as string ?? "ThreatFox" : "ThreatFox";
-                            var count = result.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.GetArrayLength() : result.TryGetProperty("queryStatus", out var queryStatus) && queryStatus.GetString() is "ok" or "online" ? 1 : 0;
-                            var when = result.TryGetProperty("updatedAt", out var observed) && observed.TryGetDateTimeOffset(out var observedAt) ? observedAt.ToString("O") : DateTimeOffset.UtcNow.ToString("O");
+                            var count = result.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.GetArrayLength() : result.TryGetProperty("queryStatus", out var queryStatus) && queryStatus.GetString() is "ok" or "online" || result.TryGetProperty("state", out var providerState) && providerState.GetString() == "ready" ? 1 : 0;
+                            var when = result.TryGetProperty("updatedAt", out var observed) && observed.TryGetDateTimeOffset(out var observedAt) ? observedAt.ToString("O") : result.TryGetProperty("observedAt", out var sourceObserved) && sourceObserved.TryGetDateTimeOffset(out var sourceObservedAt) ? sourceObservedAt.ToString("O") : DateTimeOffset.UtcNow.ToString("O");
                             var digest = System.Text.RegularExpressions.Regex.IsMatch(ioc, "^[a-fA-F0-9]{64}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant) ? ioc.ToLowerInvariant() : null;
                             try
                             {
@@ -5219,15 +5220,20 @@ try {
                         row.Children.Add(scopedIocProvider);
                         row.Children.Add(scopedIocInput);
                         row.Children.Add(scopedIocConsent);
-                        row.Children.Add(Button("Проверить IOC через ThreatFox в scope", async () =>
+                        row.Children.Add(Button("Проверить IOC через выбранный источник в scope", async () =>
                         {
                             var ioc = scopedIocInput.Text.Trim();
                             var provider = scopedIocProvider.SelectedItem is ComboBoxItem providerItem ? providerItem.Tag as string ?? "ThreatFox" : "ThreatFox";
-                            if (ioc.Length < 3 || (provider == "ThreatFox" && ioc.Length > 255) || (provider == "URLhaus" && ioc.Length > 2048)) { status.Text = provider == "ThreatFox" ? "Введите IOC длиной от 3 до 255 символов." : "Введите URL или SHA-256 длиной от 3 до 2048 символов."; return; }
-                            if (scopedIocConsent.IsChecked != true) { status.Text = "Подтвердите отправку IOC внешнему источнику ThreatFox."; return; }
+                            if (ioc.Length < 3 || (provider == "ThreatFox" && ioc.Length > 255) || (provider == "URLhaus" && ioc.Length > 2048) || (provider == "VirusTotal" && !System.Text.RegularExpressions.Regex.IsMatch(ioc, "^[a-fA-F0-9]{64}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant))) { status.Text = provider == "VirusTotal" ? "Для VirusTotal введите точный SHA-256 из разрешённой области." : provider == "ThreatFox" ? "Введите IOC длиной от 3 до 255 символов." : "Введите URL или SHA-256 длиной от 3 до 2048 символов."; return; }
+                            if (scopedIocConsent.IsChecked != true) { status.Text = $"Подтвердите отправку IOC внешнему источнику {provider}."; return; }
                             try
                             {
-                                var lookup = provider == "URLhaus" ? await account.LookupBlackOperationsUrlhausAsync(operation.Id, ioc) : await account.LookupBlackOperationsThreatFoxAsync(operation.Id, ioc);
+                                var lookup = provider switch
+                                {
+                                    "VirusTotal" => await account.LookupBlackOperationsVirusTotalAsync(operation.Id, ioc),
+                                    "URLhaus" => await account.LookupBlackOperationsUrlhausAsync(operation.Id, ioc),
+                                    _ => await account.LookupBlackOperationsThreatFoxAsync(operation.Id, ioc)
+                                };
                                 lastScopedIocResult = lookup;
                                 string IocField(string key, string fallback) => lookup.TryGetProperty(key, out var field) && field.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(field.GetString()) ? field.GetString()! : fallback;
                                 var rows = lookup.TryGetProperty("results", out var resultRows) && resultRows.ValueKind == JsonValueKind.Array ? resultRows.EnumerateArray().Take(30).ToArray() : Array.Empty<JsonElement>();
@@ -5239,14 +5245,20 @@ try {
                                     var confidence = item.TryGetProperty("confidence", out var confidenceNode) && confidenceNode.TryGetInt32(out var score) ? $" · confidence {score}%" : "";
                                     var firstSeen = item.TryGetProperty("firstSeen", out var firstNode) ? firstNode.GetString() : null;
                                     return $"• {type ?? "IOC"} · {malware ?? "malware label unavailable"}{confidence}{(string.IsNullOrWhiteSpace(firstSeen) ? "" : " · first seen " + firstSeen)}";
-                                }).ToArray() : new[]
+                                }).ToArray() : provider == "VirusTotal" ? new[]
+                                {
+                                    $"Type: {IocField("typeDescription", "not reported")} · provider reputation: {(lookup.TryGetProperty("reputation", out var reputation) && reputation.TryGetInt32(out var rep) ? rep.ToString(System.Globalization.CultureInfo.InvariantCulture) : "not reported")}",
+                                    lookup.TryGetProperty("analysisStats", out var stats) && stats.ValueKind == JsonValueKind.Object
+                                        ? "Last analysis counts: " + string.Join(", ", stats.EnumerateObject().Select(x => $"{x.Name}={x.Value}"))
+                                        : "Last analysis counts: not reported"
+                                } : new[]
                                 {
                                     $"• {IocField("threat", "Threat info unavailable")} · {IocField("urlStatus", "status unavailable")} · {IocField("host", "host unavailable")}",
                                     $"Added: {IocField("dateAdded", "not provided")} · payload SHA-256: {IocField("payloadHash", "not provided")}",
                                     $"Tags: {urlhausTags}"
                                 };
-                                var resultCount = provider == "ThreatFox" ? rows.Length : lookup.TryGetProperty("queryStatus", out var qStatus) && qStatus.GetString() is "ok" or "online" ? 1 : 0;
-                                var sourceTime = lookup.TryGetProperty("updatedAt", out var timeNode) && timeNode.TryGetDateTimeOffset(out var updated) ? updated.ToLocalTime().ToString("g") : "сейчас";
+                                var resultCount = provider == "ThreatFox" ? rows.Length : provider == "VirusTotal" ? lookup.TryGetProperty("state", out var vtState) && vtState.GetString() == "ready" ? 1 : 0 : lookup.TryGetProperty("queryStatus", out var qStatus) && qStatus.GetString() is "ok" or "online" ? 1 : 0;
+                                var sourceTime = lookup.TryGetProperty("updatedAt", out var timeNode) && timeNode.TryGetDateTimeOffset(out var updated) ? updated.ToLocalTime().ToString("g") : lookup.TryGetProperty("observedAt", out var observedNode) && observedNode.TryGetDateTimeOffset(out var observedAt) ? observedAt.ToLocalTime().ToString("g") : "сейчас";
                                 scopedIocOutput.Text = $"{provider} · {ioc} · совпадений: {resultCount} · {sourceTime}\n" + (resultCount == 0 ? "Источник не вернул совпадений. Это не доказывает отсутствие угрозы." : string.Join("\n", lines)) + "\nВнешние сведения не подтверждают attribution и требуют независимой проверки.";
                                 saveScopedIocButton.Visibility = Visibility.Visible;
                                 status.Text = $"Пассивный поиск {provider} выполнен и записан в аудит операции.";

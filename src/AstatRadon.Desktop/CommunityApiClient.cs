@@ -30,6 +30,7 @@ public sealed class CommunityApiClient(AccountClient account)
     public Task<JsonElement> LookupUrlhausAsync(string ioc, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/urlhaus", new { ioc }, ct);
     public Task<JsonElement> LookupBlackOperationsThreatFoxAsync(Guid operationId, string ioc, CancellationToken ct = default) => account.LookupBlackOperationsThreatFoxAsync(operationId, ioc, ct);
     public Task<JsonElement> LookupBlackOperationsUrlhausAsync(Guid operationId, string ioc, CancellationToken ct = default) => account.LookupBlackOperationsUrlhausAsync(operationId, ioc, ct);
+    public Task<JsonElement> LookupBlackOperationsVirusTotalAsync(Guid operationId, string sha256, CancellationToken ct = default) => account.LookupBlackOperationsVirusTotalAsync(operationId, sha256, ct);
     public Task<JsonElement> LookupRegistrationCountryAsync(string address, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/registration-country", new { address }, ct);
     public Task<JsonElement> LookupDnsAsync(string domain, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/dns", new { domain = domain.Trim(), types = "A,AAAA,CNAME,MX,NS,TXT" }, ct);
     public Task<JsonElement> LookupRipeIpAsync(string address, CancellationToken ct = default) => account.PostPublicAsync<JsonElement>("intel/ripe/ip", new { address = address.Trim() }, ct);

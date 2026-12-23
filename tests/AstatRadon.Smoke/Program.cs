@@ -977,6 +977,9 @@ Check(mainWindowSource.Contains("Я подтверждаю отправку IOC 
       mainWindowSource.Contains("LookupBlackOperationsThreatFoxAsync(operation.Id, ioc)", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Сохранить сводку как материал", StringComparison.Ordinal) &&
       mainWindowSource.Contains("URLhaus · URL / SHA-256", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("VirusTotal · SHA-256", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("LookupBlackOperationsVirusTotalAsync(operation.Id, ioc)", StringComparison.Ordinal) &&
+      communityApiClientSource.Contains("LookupBlackOperationsVirusTotalAsync", StringComparison.Ordinal) &&
       mainWindowSource.Contains("independently verified", StringComparison.Ordinal) &&
       communityApiClientSource.Contains("LookupBlackOperationsThreatFoxAsync", StringComparison.Ordinal) &&
       communityApiClientSource.Contains("LookupBlackOperationsUrlhausAsync", StringComparison.Ordinal),
