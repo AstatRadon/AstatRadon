@@ -4916,6 +4916,23 @@ try {
                         var from = link.TryGetProperty("fromEntity", out var fromValue) && fromValue.TryGetGuid(out var fromId) && labels.TryGetValue(fromId, out var fromLabel) ? fromLabel : "?";
                         var to = link.TryGetProperty("toEntity", out var toValue) && toValue.TryGetGuid(out var toId) && labels.TryGetValue(toId, out var toLabel) ? toLabel : "?";
                         row.Children.Add(new TextBlock { Text = $"Связь: {from} → {EntityText(link, "relation")} → {to} · {EntityText(link, "classification")}\n{EntityText(link, "explanation")}", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap });
+                        var reviewStatus = EntityText(link, "reviewStatus", "pending");
+                        row.Children.Add(new TextBlock { Text = reviewStatus switch { "accepted" => $"Независимая проверка связи принята · {EntityText(link, "reviewReason")}", "rejected" => $"Независимая проверка связи отклонена · {EntityText(link, "reviewReason")}", _ => "Связь ожидает независимой проверки; исходная метка автора не подтверждена" }, Foreground = Brush(reviewStatus == "accepted" ? UiTokens.Success : reviewStatus == "rejected" ? UiTokens.Warning : UiTokens.MutedText), TextWrapping = TextWrapping.Wrap });
+                        if (reviewStatus == "pending" && operation.Status != "closed")
+                        {
+                            var linkId = EntityId(link);
+                            row.Children.Add(Button("Проверить связь от имени другого участника", async () =>
+                            {
+                                var choice = await Prompt("Решение: accepted или rejected", "accepted");
+                                if (choice is null) return;
+                                var decision = choice.Trim().ToLowerInvariant();
+                                if (decision is not ("accepted" or "rejected")) { status.Text = "Решение должно быть accepted или rejected."; return; }
+                                var reason = await Prompt("Основание проверки (не менее 8 символов)");
+                                if (reason is null) return;
+                                try { await account.ReviewBlackOperationsEntityLinkAsync(operation.Id, linkId, decision, reason.Trim()); status.Text = "Результат независимой проверки связи записан."; await LoadOperations(); }
+                                catch (Exception ex) { status.Text = "Проверка связи отклонена сервером или не сохранена: " + Explain(ex); }
+                            }));
+                        }
                     }
                     if (operation.Status != "closed")
                     {

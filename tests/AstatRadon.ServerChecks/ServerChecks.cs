@@ -185,6 +185,10 @@ internal static class ServerChecks
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/matrix/entities\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/matrix/entities/{entityId:guid}/review\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/matrix/links\"",
+            "app.MapPost(\"/black-ops/operations/{operationId:guid}/matrix/links/{linkId:guid}/review\"",
+            "l.created_by<>$3",
+            "l.review_status='pending'",
+            "black_ops_matrix_link_review_state_check",
             "app.MapGet(\"/black-ops/operations/{operationId:guid}/surface\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/surface\"",
             "app.MapPost(\"/black-ops/operations/{operationId:guid}/recon/dns\"",
@@ -1259,9 +1263,11 @@ internal static class ServerChecks
         if (!desktopAchievementUi.Contains("reviewStatus == \"pending\"", StringComparison.Ordinal) ||
             !desktopAchievementUi.Contains("ReviewBlackOperationsEntityAsync", StringComparison.Ordinal) ||
             !desktopAchievementUi.Contains("ReviewMatrix", StringComparison.Ordinal) ||
-            !accountClientSource.Contains("matrix/entities/{entityId:D}/review", StringComparison.Ordinal))
-            throw new InvalidOperationException("Target Matrix Desktop must expose scoped independent entity review, its dedicated capability, and the matching API client route.");
-        Console.WriteLine("PASS Target Matrix Desktop displays pending/accepted/rejected entity review and calls the separate ReviewMatrix capability route");
+            !accountClientSource.Contains("matrix/entities/{entityId:D}/review", StringComparison.Ordinal) ||
+            !desktopAchievementUi.Contains("ReviewBlackOperationsEntityLinkAsync", StringComparison.Ordinal) ||
+            !accountClientSource.Contains("matrix/links/{linkId:D}/review", StringComparison.Ordinal))
+            throw new InvalidOperationException("Target Matrix Desktop must expose scoped independent entity and link review, its dedicated capability, and matching API client routes.");
+        Console.WriteLine("PASS Target Matrix Desktop displays pending/accepted/rejected entity and link review and calls the separate ReviewMatrix capability routes");
         var webProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "sites", "astatradon", "src", "profile", "profile.js"));
         var websiteProfileUi = File.ReadAllText(Path.Combine(repositoryRoot, "website", "profile", "profile.js"));
         foreach (var item in achievementCatalog.Values)
