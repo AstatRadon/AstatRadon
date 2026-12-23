@@ -797,6 +797,23 @@ $probe$;
         Assert-Status $templateTaskCancelled 200 'BLACK OPS lead can resolve a template task in the integration fixture'
     }
     Write-Output 'PASS BLACK OPS evidence intake template persists four tasks, a three-edge dependency chain, seven audit events and lead-only controls'
+    $vulnerabilityTemplateResponse=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"vulnerability_triage_v1"}'
+    Assert-Status $vulnerabilityTemplateResponse 201 'BLACK OPS lead can create the exact-CPE vulnerability triage template'
+    $vulnerabilityTemplateTasks=@(($vulnerabilityTemplateResponse.Content|ConvertFrom-Json).tasks)
+    if($vulnerabilityTemplateTasks.Count -ne 5 -or @($vulnerabilityTemplateTasks[0].dependsOn).Count -ne 0){throw 'Vulnerability triage template must return five tasks beginning with an unblocked task.'}
+    for($vulnerabilityIndex=1;$vulnerabilityIndex -lt $vulnerabilityTemplateTasks.Count;$vulnerabilityIndex++){
+        if(@($vulnerabilityTemplateTasks[$vulnerabilityIndex].dependsOn).Count -ne 1 -or $vulnerabilityTemplateTasks[$vulnerabilityIndex].dependsOn[0] -ne $vulnerabilityTemplateTasks[$vulnerabilityIndex-1].id){throw "Vulnerability triage dependency chain is invalid at step $($vulnerabilityIndex+1)."}
+    }
+    $vulnerabilityExpectedEdges=@(for($vulnerabilityIndex=1;$vulnerabilityIndex -lt $vulnerabilityTemplateTasks.Count;$vulnerabilityIndex++){"('$($vulnerabilityTemplateTasks[$vulnerabilityIndex].id)','$($vulnerabilityTemplateTasks[$vulnerabilityIndex-1].id)')"})
+    $vulnerabilityEdgeCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task,depends_on) IN ($($vulnerabilityExpectedEdges -join ','))")
+    $vulnerabilityAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template vulnerability_triage_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template vulnerability_triage_v1%'))")
+    if($vulnerabilityEdgeCount -ne 4 -or $vulnerabilityAuditCount -ne 9){throw "Vulnerability triage template expected four sequential edges and nine audit events; found $vulnerabilityEdgeCount edges and $vulnerabilityAuditCount events."}
+    if(@($vulnerabilityTemplateTasks|Where-Object{$_.description -match 'does not confirm|не подтверждает|не доказывает'}).Count -lt 1){throw 'Vulnerability triage must explicitly distinguish NVD applicability matches from confirmation of an affected installation.'}
+    foreach($vulnerabilityTask in $vulnerabilityTemplateTasks){
+        $vulnerabilityTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($vulnerabilityTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated vulnerability triage template integration fixture'}|ConvertTo-Json -Compress)
+        Assert-Status $vulnerabilityTaskCancelled 200 'BLACK OPS lead can resolve a vulnerability triage task in the integration fixture'
+    }
+    Write-Output 'PASS exact-CPE vulnerability triage template creates five bounded sequential tasks, four dependency edges, nine audit events, and a manual applicability review'
     $reportContent="# Operation report fixture`n`nRevision one; report versioning integration probe."
     $reportReason='Save first immutable operation report snapshot'
     $nonLeadReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)

@@ -3486,18 +3486,28 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
     if (db is null) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     var authorization = ctx.Request.Headers.Authorization.ToString();
     if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length != 50) return Results.Unauthorized();
-    if (!string.Equals(request.TemplateId, "evidence_intake_v1", StringComparison.Ordinal))
-        return Results.BadRequest(new { error = "invalid_black_ops_task_template" });
+    var steps = request.TemplateId switch
+    {
+        "evidence_intake_v1" => new (string Title, string Description, int Priority)[] {
+            ("Подтвердить основание и разрешённую область", "Сверить основание операции и точные scope-элементы до внешних запросов.", 1),
+            ("Зафиксировать происхождение материала", "Записать источник, время получения и контекст передачи без изменения оригинала.", 1),
+            ("Проверить копию и контрольную сумму", "Сверить размер и SHA-256 копии, записать результат и обнаруженные расхождения.", 2),
+            ("Провести независимую проверку и оформить вывод", "Отделить подтверждённые факты от гипотез и сохранить обоснование проверки.", 2)
+        },
+        "vulnerability_triage_v1" => new (string Title, string Description, int Priority)[] {
+            ("Подтвердить актив и точную область разрешения", "Сверить технологический актив и его scope-reference с точной записью в разрешённой области операции.", 1),
+            ("Зафиксировать точный CPE и источник версии", "Записать полный CPE 2.3, источник наблюдения и время; wildcard версии не использовать.", 1),
+            ("Проверить условия применимости CVE", "Сопоставить NVD applicability match с продуктом, версией и конфигурацией; совпадение CPE само по себе не подтверждает наличие уязвимости.", 1),
+            ("Сверить CVSS, CISA KEV и FIRST EPSS", "Зафиксировать источники и время проверки; CVSS — оценка серьёзности, KEV — известная эксплуатация, EPSS — вероятность наблюдения эксплуатации, ни один показатель не доказывает применимость.", 2),
+            ("Провести независимую оценку и назначить дальнейший шаг", "Ответственный аналитик документирует подтверждённые факты, гипотезы, ограничения и решение без запуска эксплойта.", 2)
+        },
+        _ => Array.Empty<(string Title, string Description, int Priority)>()
+    };
+    if (steps.Length == 0) return Results.BadRequest(new { error = "invalid_black_ops_task_template" });
     var accountId = await SignedInAccountId(db, ctx, ct);
     if (accountId is null) return Results.Unauthorized();
     if (!await BlackOperationsPermissions.HasAsync(db, ctx, accountId.Value, "ManageTasks", ct)) return Results.StatusCode(StatusCodes.Status403Forbidden);
 
-    var steps = new (string Title, string Description, int Priority)[] {
-        ("Подтвердить основание и разрешённую область", "Сверить основание операции и точные scope-элементы до внешних запросов.", 1),
-        ("Зафиксировать происхождение материала", "Записать источник, время получения и контекст передачи без изменения оригинала.", 1),
-        ("Проверить копию и контрольную сумму", "Сверить размер и SHA-256 копии, записать результат и обнаруженные расхождения.", 2),
-        ("Провести независимую проверку и оформить вывод", "Отделить подтверждённые факты от гипотез и сохранить обоснование проверки.", 2)
-    };
     var taskIds = steps.Select(_ => Guid.NewGuid()).ToArray();
     await using var connection = await db.OpenConnectionAsync(ct);
     await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -3516,7 +3526,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
             await insert.ExecuteNonQueryAsync(ct);
         }
         await using (var audit = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'task_created',$3)", connection, transaction)) {
-            Add(audit, operationId, accountId.Value, $"Template evidence_intake_v1 · task {taskIds[index]:D} · step {index + 1}/{steps.Length} · {step.Title}");
+            Add(audit, operationId, accountId.Value, $"Template {request.TemplateId} · task {taskIds[index]:D} · step {index + 1}/{steps.Length} · {step.Title}");
             await audit.ExecuteNonQueryAsync(ct);
         }
         if (index == 0) continue;
@@ -3525,7 +3535,7 @@ app.MapPost("/black-ops/operations/{operationId:guid}/task-templates", async (Gu
             await dependency.ExecuteNonQueryAsync(ct);
         }
         await using (var audit = new NpgsqlCommand("INSERT INTO astatradon.black_ops_operation_audit(operation,actor,action,detail) VALUES($1,$2,'task_dependency_added',$3)", connection, transaction)) {
-            Add(audit, operationId, accountId.Value, $"Template evidence_intake_v1 · task {taskIds[index]:D} depends on {taskIds[index - 1]:D}");
+            Add(audit, operationId, accountId.Value, $"Template {request.TemplateId} · task {taskIds[index]:D} depends on {taskIds[index - 1]:D}");
             await audit.ExecuteNonQueryAsync(ct);
         }
     }

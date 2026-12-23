@@ -1,3 +1,7 @@
+## ASTAT BLACK OPS — Vulnerability-triage workflow template · 2026-12-23
+
+Added the second reusable Operation Workflow sequence, `vulnerability_triage_v1`. A lead can create five server-side tasks in order: verify operation scope and asset; record exact CPE/version provenance; check CVE applicability conditions; record CVSS/CISA KEV/FIRST EPSS context with their limits; and conduct an independent review. The API creates tasks, prerequisite edges, and audit entries transactionally, and rejects unknown templates, non-leads, and closed operations. Desktop exposes the action. RU/EN BLACK OPS docs and public pages describe both templates and state that no vulnerability presence is automatically confirmed and no exploit is run. Local Release solution build succeeded with 0 warnings/errors; ServerChecks and Desktop Smoke passed; all 78 Website regressions passed; route inventory (86 Community / 127 Program), PowerShell parse, and diff checks passed. GitHub PostgreSQL integration is pending. Portable x64 archive $archive (149717342 bytes, SHA-256 $h, 821 entries, launcher and startup manifest present, no PDB). Website live publication remains blocked by the current Terms/Privacy legal approval gate; no gate was bypassed. Production remains unchanged.
+
 # Implementation status — English
 
 ## ASTAT BLACK OPS — Explicit task-list membership denial — 2026-12-23

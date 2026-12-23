@@ -305,13 +305,16 @@ internal static class ServerChecks
         var taskTemplateEnd = taskTemplateStart < 0 ? -1 : programSource.IndexOf("app.MapPost(\"/black-ops/operations/{operationId:guid}/tasks/{taskId:guid}/dependencies\"", taskTemplateStart, StringComparison.Ordinal);
         var taskTemplateRoute = taskTemplateEnd > taskTemplateStart ? programSource[taskTemplateStart..taskTemplateEnd] : "";
         if (!taskTemplateRoute.Contains("evidence_intake_v1", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("vulnerability_triage_v1", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("CPE 2.3", StringComparison.Ordinal) ||
+            !taskTemplateRoute.Contains("CISA KEV", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("\"ManageTasks\"", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("member_role='lead'", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("FOR UPDATE OF o", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("black_ops_operation_task_dependencies", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("'task_created'", StringComparison.Ordinal) ||
             !taskTemplateRoute.Contains("'task_dependency_added'", StringComparison.Ordinal))
-            throw new InvalidOperationException("BLACK OPS evidence intake template must be lead-only, serialized, transactional, and audit each task and prerequisite.");
+            throw new InvalidOperationException("BLACK OPS task templates must include evidence intake and exact-CPE vulnerability triage, remain lead-only and serialized, and audit each task and prerequisite.");
         Console.WriteLine("PASS BLACK OPS evidence intake template creates audited, serialized sequential tasks");
         Console.WriteLine("PASS BLACK OPS task sequencing rejects dependency cycles and blocks execution until prerequisites are done");
         var reportReadStart = programSource.IndexOf("app.MapGet(\"/black-ops/operations/{operationId:guid}/report-versions\"", StringComparison.Ordinal);
