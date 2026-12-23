@@ -115,7 +115,7 @@ public static class PcapMetadataAnalyzer
             "Локальная сводка заголовков. Содержимое пакетов не сохраняется и не показывается. PCAP-NG и неизвестные link type не поддерживаются; метаданные сами по себе не доказывают атрибуцию или событие.");
     }
 
-    private static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)
+    internal static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)
     {
         var offset = 0;
         ushort etherType;
@@ -176,7 +176,7 @@ public static class PcapMetadataAnalyzer
         return (label, [$"{source} ({label})", $"{destination} ({label})"]);
     }
 
-    private static string? LinkTypeName(uint type) => type switch
+    internal static string? LinkTypeName(uint type) => type switch
     {
         1 => "Ethernet",
         101 or 12 => "Raw IP",

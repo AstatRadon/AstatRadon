@@ -2928,7 +2928,7 @@ public sealed class MainWindow : Window
             ["Domain Analysis"] = [("Анализ DNS", "dns.lookup", "Установлено · системный DNS"), ("Поиск домена RDAP", "rdap.lookup", "Установлено · RDAP"), ("Поиск сертификатов", "cert.search", "Установлено · Certificate Transparency"), ("Проверка HTTPS/TLS", "source.verify", "Установлено · публичный хост")],
             ["IP and ASN Analysis"] = [("Маршруты публичного IP", "ripe.ip", "Установлено · RIPEstat"), ("Обзор ASN", "ripe.asn", "Установлено · RIPEstat")],
             ["Web Security"] = [("Анализ HTTP · разрешённый домен", "http.inspect", "Установлено · с разрешением"), ("Заголовки безопасности", "headers.inspect", "Установлено · ручной ввод"), ("Анализ TLS · разрешённый домен", "tls.inspect", "Установлено · с разрешением"), ("Анализ Cookie", "cookies.inspect", "Установлено · ручной ввод"), ("Анализ URL", "url.inspect", "Установлено"), ("Проверка конфигурации сайта", "web.audit", "Установлено · с разрешением")],
-            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · только classic PCAP"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
+            ["Digital Forensics"] = [("Анализ файла · локально", "file.inspect", "Установлено · локально"), ("Хеш файла · SHA-256", "file.hash", "Установлено"), ("Проверка сигнатуры файла", "file.signature", "Установлено"), ("Анализ EXIF · JPEG", "file.exif", "Установлено"), ("Анализ PCAP · локально", "pcap.analyze", "Частично · PCAP и PCAP-NG"), ("Анализ журналов", "logs.file", "Установлено · локально"), ("Проверка доказательств · хранилище", "evidence.verify", "Установлено · локально")],
             ["File Analysis"] = [("Метаданные файла", "file.inspect", "Установлено · локально"), ("SHA-256 файла", "file.hash", "Установлено · локально"), ("Сигнатура файла", "file.signature", "Установлено · локально"), ("EXIF JPEG", "file.exif", "Установлено · локально")],
             ["Log Analysis"] = [("Локальный анализ журнала", "logs.file", "Установлено · только локально")],
             ["Text Analysis"] = [("Анализ текста", "analyze", "Установлено · локально"), ("Проверка регулярного выражения", "regex.test", "Установлено · локально"), ("Кодировка UTF-8", "utf8", "Установлено · локально")],
@@ -2961,7 +2961,7 @@ public sealed class MainWindow : Window
             ["profile.lookup"] = "Проверяет только публичный профиль по точному имени пользователя AstatRadon.",
             ["source.verify"] = "Проверяет разрешённый публичный HTTPS-хост, TLS и выбранные заголовки; тело ответа не читается.",
             ["file.inspect"] = "Читает выбранный файл локально и показывает ограниченные метаданные; файл не загружается.",
-            ["pcap.analyze"] = "Локально анализирует заголовки classic PCAP в пределах 100 МиБ; payload не сохраняется и не показывается, PCAP-NG не поддерживается.",
+            ["pcap.analyze"] = "Локально анализирует заголовки classic PCAP и PCAP-NG в пределах 100 МиБ; payload не сохраняется и не показывается. Поддерживаются Ethernet, Raw IP и Linux cooked v1; перехват трафика не выполняется.",
             ["case.manager"] = "Открывает локальные дела и заметки в существующем хранилище приложения.",
             ["evidence.vault"] = "Сохраняет локальную копию материала, зашифрованную Windows DPAPI для текущей учётной записи, и SHA-256.",
             ["link.graph"] = "Строит локальный граф связей из объектов и ссылок материалов расследования.",
@@ -3225,7 +3225,7 @@ public sealed class MainWindow : Window
                 else if (entry.Item2 is "file.inspect" or "file.hash" or "file.signature" or "file.exif" or "pcap.analyze")
                 {
                     var picker = new FileOpenPicker();
-                    if (entry.Item2 == "pcap.analyze") { picker.FileTypeFilter.Add(".pcap"); picker.FileTypeFilter.Add(".cap"); }
+                    if (entry.Item2 == "pcap.analyze") { picker.FileTypeFilter.Add(".pcap"); picker.FileTypeFilter.Add(".pcapng"); picker.FileTypeFilter.Add(".cap"); }
                     else picker.FileTypeFilter.Add("*");
                     InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
                     var file = await picker.PickSingleFileAsync(); if (file is null) return;
@@ -3236,7 +3236,14 @@ public sealed class MainWindow : Window
                     if (entry.Item2 == "pcap.analyze")
                     {
                         await using var capture = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.SequentialScan);
-                        var report = await Task.Run(() => PcapMetadataAnalyzer.Analyze(capture, runToken), runToken);
+                        var captureMagic = new byte[4];
+                        var magicRead = capture.Read(captureMagic);
+                        capture.Position = 0;
+                        if (magicRead != captureMagic.Length) throw new InvalidDataException("Файл слишком короткий для заголовка PCAP.");
+                        var isPcapNg = captureMagic.AsSpan().SequenceEqual(new byte[] { 0x0A, 0x0D, 0x0D, 0x0A });
+                        var report = await Task.Run(() => isPcapNg
+                            ? PcapNgMetadataAnalyzer.Analyze(capture, runToken)
+                            : PcapMetadataAnalyzer.Analyze(capture, runToken), runToken);
                         var protocolLines = report.ProtocolCounts.Count == 0 ? "нет распознанных пакетов" : string.Join("\n", report.ProtocolCounts.Select(item => $"  {item.Key}: {item.Value:N0}"));
                         var endpointLines = report.TopEndpoints.Count == 0 ? "нет" : string.Join("\n", report.TopEndpoints.Select(item => $"  {item.Endpoint} · {item.Packets:N0}"));
                         output.Text = $"Файл: {file.Name}\nФормат: {report.Format}\nКанальный уровень: {report.LinkType}\nПакетов: {report.PacketCount:N0}\nОбрезанных записей: {report.TruncatedPacketCount:N0}\nНераспознанных заголовков: {report.UnclassifiedPacketCount:N0}\nПервый пакет UTC: {report.FirstPacketUtc?.ToString("O") ?? "нет"}\nПоследний пакет UTC: {report.LastPacketUtc?.ToString("O") ?? "нет"}\nПротоколы:\n{protocolLines}\nЧастые адреса/порты:\n{endpointLines}\n\n{report.Limitations}";

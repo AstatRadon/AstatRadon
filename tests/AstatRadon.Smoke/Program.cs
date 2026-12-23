@@ -56,6 +56,41 @@ static byte[] BuildClassicPcap(bool littleEndian, uint linkType, byte[] packet, 
     return data;
 }
 
+static byte[] BuildPcapNg(byte[] packet, bool corruptFinalLength = false, bool littleEndian = true, ushort linkType = 1)
+{
+    using var stream = new MemoryStream();
+    void U16(Span<byte> span, ushort value) { if (littleEndian) System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span, value); else System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(span, value); }
+    void U32(Span<byte> span, uint value) { if (littleEndian) System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span, value); else System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(span, value); }
+    void AddBlock(uint type, byte[] body, int padding = 0)
+    {
+        var length = 12 + body.Length + padding;
+        Span<byte> header = stackalloc byte[8]; U32(header, type); U32(header[4..], (uint)length); stream.Write(header);
+        stream.Write(body);
+        if (padding > 0) stream.Write(new byte[padding]);
+        Span<byte> trailer = stackalloc byte[4]; U32(trailer, corruptFinalLength && type == 6 ? (uint)(length + 4) : (uint)length); stream.Write(trailer);
+    }
+    var section = new byte[16];
+    if (littleEndian) { section[0] = 0x4D; section[1] = 0x3C; section[2] = 0x2B; section[3] = 0x1A; }
+    else { section[0] = 0x1A; section[1] = 0x2B; section[2] = 0x3C; section[3] = 0x4D; }
+    U16(section.AsSpan(4, 2), 1); U16(section.AsSpan(6, 2), 0);
+    AddBlock(0x0A0D0D0A, section);
+    var iface = new byte[8]; U16(iface.AsSpan(0, 2), linkType); U32(iface.AsSpan(4, 4), 65_535);
+    AddBlock(1, iface);
+    var paddedPacket = new byte[(packet.Length + 3) & ~3]; packet.CopyTo(paddedPacket, 0);
+    var enhanced = new byte[20 + paddedPacket.Length];
+    U32(enhanced.AsSpan(0, 4), 0); U32(enhanced.AsSpan(4, 4), (uint)(1_700_000_000_123_456UL >> 32));
+    U32(enhanced.AsSpan(8, 4), (uint)(1_700_000_000_123_456UL & uint.MaxValue)); U32(enhanced.AsSpan(12, 4), (uint)packet.Length);
+    U32(enhanced.AsSpan(16, 4), (uint)packet.Length); paddedPacket.CopyTo(enhanced, 20);
+    AddBlock(6, enhanced, 0);
+    if (corruptFinalLength)
+    {
+        var result = stream.ToArray();
+        U32(result.AsSpan(result.Length - 4), (uint)result.Length);
+        return result;
+    }
+    return stream.ToArray();
+}
+
 Check(TlsCertificatePolicy.IsTrusted(SslPolicyErrors.None) &&
       !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateNameMismatch) &&
       !TlsCertificatePolicy.IsTrusted(SslPolicyErrors.RemoteCertificateChainErrors) &&
@@ -263,6 +298,12 @@ new byte[] { 192, 0, 2, 9 }.CopyTo(rawTcpPacket, 16);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(rawTcpPacket.AsSpan(20, 2), 443);
 System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(rawTcpPacket.AsSpan(22, 2), 51_234);
 var bigEndianPcap = PcapMetadataAnalyzer.Analyze(new MemoryStream(BuildClassicPcap(false, 101, rawTcpPacket, (uint)rawTcpPacket.Length)));
+var pcapNgFixture = BuildPcapNg(ethernetUdpFrame);
+var pcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(pcapNgFixture));
+var bigEndianPcapNgReport = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(rawTcpPacket, littleEndian: false, linkType: 101)));
+var malformedPcapNgRejected = false;
+try { _ = PcapNgMetadataAnalyzer.Analyze(new MemoryStream(BuildPcapNg(ethernetUdpFrame, corruptFinalLength: true))); }
+catch (InvalidDataException) { malformedPcapNgRejected = true; }
 var invalidPcapRejected = false;
 try { _ = PcapMetadataAnalyzer.Analyze(new MemoryStream("\u000a\u000d\u000d\u000a"u8.ToArray())); }
 catch (InvalidDataException) { invalidPcapRejected = true; }
@@ -274,9 +315,14 @@ Check(pcapReport is { Format: "Classic PCAP 2.4", LinkType: "Ethernet", PacketCo
       pcapReport.FirstPacketUtc == DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).AddMilliseconds(123) &&
       bigEndianPcap is { LinkType: "Raw IP", PacketCount: 1 } && bigEndianPcap.ProtocolCounts.GetValueOrDefault("TCP") == 1 &&
       bigEndianPcap.TopEndpoints.Any(x => x.Endpoint == "203.0.113.7:443") && invalidPcapRejected && truncatedPcapRejected &&
+      pcapNgReport is { Format: "PCAP-NG 1.x", LinkType: "Ethernet", PacketCount: 1 } &&
+      pcapNgReport.ProtocolCounts.GetValueOrDefault("UDP") == 1 && pcapNgReport.TopEndpoints.Any(x => x.Endpoint == "192.0.2.10:5353") && malformedPcapNgRejected &&
+      bigEndianPcapNgReport is { Format: "PCAP-NG 1.x", LinkType: "Raw IP", PacketCount: 1 } &&
+      bigEndianPcapNgReport.ProtocolCounts.GetValueOrDefault("TCP") == 1 && bigEndianPcapNgReport.TopEndpoints.Any(x => x.Endpoint == "203.0.113.7:443") &&
       pcapMainWindowSource.Contains("PcapMetadataAnalyzer.Analyze(capture, runToken)", StringComparison.Ordinal) &&
+      pcapMainWindowSource.Contains("PcapNgMetadataAnalyzer.Analyze(capture, runToken)", StringComparison.Ordinal) &&
       pcapMainWindowSource.Contains("\"pcap.analyze\"", StringComparison.Ordinal),
-    "SPECTRE local classic-PCAP summary handles byte order, bounded UDP/TCP headers, truncation, and malformed captures without packet payloads");
+    "SPECTRE local PCAP/PCAP-NG summaries handle byte order, bounded UDP/TCP headers, truncation, and malformed captures without packet payloads");
 Check(!signatureProbe.Trusted && signatureProbe.StatusCode == unchecked((int)0x800B0003) &&
       signatureProbe.Summary.Contains("не распознала выбранный файл", StringComparison.Ordinal),
     "Windows Authenticode verification rejects unsupported local content without user interface or network certificate retrieval");
