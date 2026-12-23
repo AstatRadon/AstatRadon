@@ -286,6 +286,7 @@ $probe$;
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/approvals/00000000-0000-0000-0000-000000000002/decision';body='{"decision":"approved","reason":"Authorization boundary probe"}'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/custody'},
+        @{method='Get';route='black-ops/vault/key-usage'},
         @{method='Get';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/file'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/file';body='{"fileName":"evidence.txt","contentBase64":"Ynl0ZXM="}'},
         @{method='Post';route='black-ops/operations/00000000-0000-0000-0000-000000000001/materials/00000000-0000-0000-0000-000000000002/file/rekey';body='{"reason":"Authorized key rotation test"}'},
@@ -541,6 +542,10 @@ $probe$;
     $fileUpload=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file") -Method Post -SkipCertificateCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body $fileUploadBody
     $fileUploadResult=$fileUpload.Content|ConvertFrom-Json
     if([int]$fileUpload.StatusCode -ne 201 -or $fileUploadResult.encryptedAtRest -ne $true -or $fileUploadResult.sha256 -ne $evidenceHash -or $fileUploadResult.encryptionKeyId -ne 'key-b'){throw 'Black Vault file upload did not report encrypted storage, the active key ID, and the server-computed digest.'}
+    $keyUsage=Invoke-RestMethod ($base+'black-ops/vault/key-usage') -SkipCertificateCheck -Headers $otherHeaders
+    if($keyUsage.activeKeyId -ne 'key-b' -or @($keyUsage.keys|Where-Object{$_.keyId -eq 'key-b' -and $_.configured -eq $true -and $_.active -eq $true -and $_.fileCount -eq 1}).Count -ne 1 -or @($keyUsage.keys|Where-Object{$_.keyId -eq 'key-a' -and $_.configured -eq $true -and $_.active -eq $false -and $_.fileCount -eq 0}).Count -ne 1 -or ($keyUsage|ConvertTo-Json -Depth 5) -match 'base64|ciphertext|materialId'){throw 'Black Vault key usage did not expose safe counts and configured/active IDs without key material or evidence details.'}
+    $deniedKeyUsage=Invoke-WebRequest ($base+'black-ops/vault/key-usage') -SkipCertificateCheck -SkipHttpErrorCheck -Headers $headers
+    Assert-Status $deniedKeyUsage 403 'Black Vault key usage is restricted to BLACK OPS managers'
     $downloadedEvidence=Invoke-RestMethod ($base+"black-ops/operations/$operationId/materials/$materialId/file") -SkipCertificateCheck -Headers $outsiderHeaders
     if($downloadedEvidence.fileName -ne 'evidence fixture.txt' -or $downloadedEvidence.sha256 -ne $evidenceHash -or $downloadedEvidence.contentBase64 -ne [Convert]::ToBase64String($evidenceBytes)){throw 'Black Vault encrypted file round trip changed its name, bytes or digest.'}
     $nonLeadRekey=Invoke-WebRequest ($base+"black-ops/operations/$operationId/materials/$materialId/file/rekey") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{reason='Unauthorized nonlead key rotation probe'}|ConvertTo-Json -Compress)
@@ -1062,7 +1067,7 @@ $probe$;
         if($matchingProbeIndexes.Count -ne 1){throw "Program.cs route $($declaration.Method) $($declaration.Template) maps to $($matchingProbeIndexes.Count) classified route probes; expected exactly one."}
         $programProbes.RemoveAt($matchingProbeIndexes[0])
     }
-    if($programDeclarations.Count -ne 123){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
+    if($programDeclarations.Count -ne 124){throw "Program.cs endpoint inventory changed to $($programDeclarations.Count) method/path routes; review the explicit auth/public classification and update this inventory assertion."}
     if($programProbes.Count -ne 0){$unclassified=$programProbes|ForEach-Object{$_.Method+' '+$_.Path};throw "Route probes are not declared in Program.cs or CommunityEndpoints.cs: $($unclassified -join ', ')."}
     Write-Output "PASS all $($programDeclarations.Count) Program.cs method/path routes have exactly one explicit auth, private-account, admin, or public classification"
     $oversizedJson='{"padding":"'+('A' * (3 * 1024 * 1024))+'"}'

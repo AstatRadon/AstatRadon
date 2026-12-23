@@ -76,6 +76,7 @@ public sealed class BlackVaultKeyRing : IDisposable
 {
     private readonly Dictionary<string, byte[]> _keys;
     public string ActiveKeyId { get; }
+    public IReadOnlyList<string> KeyIds => _keys.Keys.Order(StringComparer.Ordinal).ToArray();
     public ReadOnlyMemory<byte> ActiveKey => _keys[ActiveKeyId];
 
     private BlackVaultKeyRing(string activeKeyId, Dictionary<string, byte[]> keys)

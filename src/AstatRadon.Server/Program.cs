@@ -3070,6 +3070,19 @@ app.MapGet("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}
     if(events.Count==0)return Results.NotFound();ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{materialId,verified=BlackVaultCustody.Verify(materialId,events),events=events.Select(item=>new{item.Sequence,item.Action,item.ActorId,item.Detail,item.OccurredAt,item.PreviousHash,item.EventHash})});
 });
 
+app.MapGet("/black-ops/vault/key-usage",async(HttpContext ctx,CancellationToken ct)=>{
+    if(db is null)return Results.StatusCode(503);
+    var actor=await SignedInAccountId(db,ctx,ct);if(actor is null)return Results.Unauthorized();
+    if(!await BlackOperationsPermissions.HasAsync(db,actor.Value,"ManageOperations",ct))return Results.StatusCode(403);
+    if(!BlackVaultKeyRing.TryLoad(cfg,out var loadedKeyRing)||loadedKeyRing is null)return Results.StatusCode(503);
+    using var keyRing=loadedKeyRing;
+    var counts=new Dictionary<string,int>(StringComparer.Ordinal);
+    await using(var query=db.CreateCommand("SELECT key_id,count(*)::int FROM astatradon.black_ops_material_files GROUP BY key_id"))
+    await using(var reader=await query.ExecuteReaderAsync(ct))while(await reader.ReadAsync(ct))counts[reader.GetString(0)]=reader.GetInt32(1);
+    var keyIds=keyRing.KeyIds.Concat(counts.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(keyId=>new{keyId,configured=keyRing.TryGetKey(keyId,out _),active=string.Equals(keyId,keyRing.ActiveKeyId,StringComparison.Ordinal),fileCount=counts.GetValueOrDefault(keyId)}).ToArray();
+    ctx.Response.Headers.CacheControl="no-store";return Results.Ok(new{activeKeyId=keyRing.ActiveKeyId,keys=keyIds});
+});
+
 app.MapPost("/black-ops/operations/{operationId:guid}/materials/{materialId:guid}/file",async(Guid operationId,Guid materialId,HttpContext ctx,BlackOperationsMaterialFileRequest request,CancellationToken ct)=>{
     if(db is null)return Results.StatusCode(503);
     if(!BlackVaultKeyRing.TryLoad(cfg,out var loadedKeyRing)||loadedKeyRing is null)return Results.StatusCode(503);

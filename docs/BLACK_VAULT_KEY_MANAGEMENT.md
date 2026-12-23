@@ -22,4 +22,6 @@ Adding a new key and changing `ActiveKeyId` moves new writes to the new key whil
 
 Do not remove an old key until every affected attachment has been re-encrypted and downloaded/verified from a verified backup exercise. The application does not yet offer a complete retirement checklist or enumerate old-key references. A missing key makes the affected attachment unavailable.
 
+An account with `ManageOperations` can call `GET /black-ops/vault/key-usage` for a no-store summary of configured/active key IDs and the number of file rows referencing each ID, including unconfigured IDs still found in storage. The response never includes key values, filenames, material IDs, or ciphertext. A zero count is an operational signal only; it does not replace backup verification or a deployment/configuration review.
+
 Production key provisioning, protected backup and restore, and a tested re-encryption/retirement procedure are not configured or completed. No key values belong in this document.
