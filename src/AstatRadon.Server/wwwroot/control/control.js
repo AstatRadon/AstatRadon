@@ -528,6 +528,9 @@ async function refreshUsers(){
   }catch(error){container.replaceChildren(element('div','empty',error.message));}
 }
 
+const auditSourceLabels = Object.freeze({ admin: 'Административные действия', role: 'Изменения ролей', professional_status_catalog: 'Каталог профессиональных статусов' });
+const displayAuditSource = (source) => auditSourceLabels[source] || source || 'Неизвестная категория';
+
 async function loadAudit() {
   const container = $('#audit-results'); container.replaceChildren(element('div', 'empty', 'Загрузка журнала…'));
   const params = new URLSearchParams({ page: String(auditPage) });
@@ -542,18 +545,18 @@ async function loadAudit() {
   container.replaceChildren();
   if (!records.length) { container.append(element('div', 'empty', 'Подходящих событий нет.')); return; }
   const table = element('table', 'data-table'), head = table.createTHead().insertRow();
-  ['ДАТА', 'ИНИЦИАТОР', 'ЦЕЛЬ', 'ДЕЙСТВИЕ', 'ПРИЧИНА', 'ИЗМЕНЕНИЕ', 'СВЕДЕНИЯ'].forEach((label) => head.append(element('th', '', label)));
+  ['ДАТА', 'ИНИЦИАТОР', 'ЦЕЛЬ', 'КАТЕГОРИЯ', 'ДЕЙСТВИЕ', 'ПРИЧИНА', 'ИЗМЕНЕНИЕ', 'СВЕДЕНИЯ'].forEach((label) => head.append(element('th', '', label)));
   const body = table.createTBody();
   records.forEach((item) => {
     const row = body.insertRow(); row.insertCell().textContent = new Date(item.createdAt).toLocaleString('ru-RU');
-    row.insertCell().textContent = item.actor; row.insertCell().textContent = item.target;
+    row.insertCell().textContent = item.actor; row.insertCell().textContent = item.target; row.insertCell().textContent = displayAuditSource(item.source);
     row.insertCell().textContent = item.action; row.insertCell().textContent = item.reason;
     row.insertCell().textContent = item.oldValue || item.newValue ? `${item.oldValue || '—'} → ${item.newValue || '—'}` : '—';
     const details = element('button', 'button secondary', 'Подробнее');
     details.setAttribute('aria-label', `Подробнее о событии: ${item.action} · ${item.target}`);
     details.addEventListener('click', () => window.astatControlDialogs.info('Сведения о событии аудита', [
       ['Результат', 'Успешно: событие записано после принятого сервером действия.'],
-      ['Дата и время', new Date(item.createdAt).toLocaleString('ru-RU')], ['Категория', item.source],
+      ['Дата и время', new Date(item.createdAt).toLocaleString('ru-RU')], ['Категория', displayAuditSource(item.source)],
       ['Инициатор', item.actor], ['Цель', item.target], ['Действие', item.action], ['Причина', item.reason],
       ['Предыдущее значение', item.oldValue], ['Новое значение', item.newValue],
     ]));

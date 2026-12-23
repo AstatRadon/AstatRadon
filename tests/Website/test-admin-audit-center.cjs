@@ -16,7 +16,8 @@ assert.match(html, /id="audit-action"/, 'audit view must provide an action filte
 assert.match(html, /id="audit-source"[\s\S]*professional_status_catalog/, 'audit view must provide a category filter for every audit source');
 assert.match(html, /id="audit-previous"[\s\S]*id="audit-next"/, 'audit view must provide paging');
 assert.match(html, /audit-export-csv[\s\S]*audit-export-json/, 'audit view must offer CSV and JSON exports');
-assert.match(script, /СВЕДЕНИЯ/, 'audit table should include a details action column');
+assert.match(script, /'КАТЕГОРИЯ'[\s\S]*'СВЕДЕНИЯ'/, 'audit table should display event category and details columns');
+assert.match(script, /displayAuditSource\(item\.source\)/, 'audit details and rows must display readable source categories');
 assert.ok(script.includes("setAttribute('aria-label', `Подробнее о событии:"), 'audit details action should have a descriptive accessible name');
 assert.ok(script.includes("window.astatControlDialogs.info('Сведения о событии аудита'"), 'audit rows must open an accessible full event details card');
 assert.match(script, /\['Результат', 'Успешно:[\s\S]*?\['Предыдущее значение'[\s\S]*?\['Новое значение'/, 'audit details should include operation result and before/after values');
