@@ -1077,3 +1077,11 @@ Module 15 moved from Planned to Partial. Desktop provides three synthetic ATT&CK
 ### BLACK OPS · сохранение итога tabletop в операцию · 2026-12-23
 
 Лид открытой операции может сохранить ручную сводку Red Team tabletop как обычную задачу операции. Передаются только число ручных отметок и статусы трёх синтетических шагов с ATT&CK ID; описание явно говорит, что реальные источники и телеметрия не проверялись. Используется существующая серверная проверка `ManageTasks`, членства/роли ведущего, открытого состояния операции и аудит; новая привилегия или обход API не добавлены. Release solution build прошёл без предупреждений и ошибок; Desktop Smoke, ServerChecks, все Website/site-tool regressions и BLACK OPS public-source regression прошли; `git diff --check` чистый. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-tabletop-operation-save-20261223-r1-win-x64.zip`: 149747665 bytes, SHA-256 `4024040022AD7D526EEAA2F40A7B56F3A2EBA1B4BAA8F067B8A64BDFBF54CBDA` (821 entries, one launcher and startup manifest, no PDB). Публичные описания GitHub и исходники сайта обновлены; production не развёртывался. Глобальная цель продолжается.
+
+## ASTAT BLACK OPS — фильтры ролей и профессиональных статусов · 2026-12-23
+
+Workspace теперь строит фильтры из серверных каталогов ролей и профессиональных статусов вместо устаревших локальных групп и единственного статуса Analyst. Backend валидирует `role:` и `status:` по текущим записям каталогов; неизвестные значения отклоняются. Старые групповые фильтры API сохранены для совместимости. Website и API-served Workspace script синхронизированы. Release build (0 warnings/errors), Desktop Smoke, ServerChecks, all 66 Website regressions, BLACK OPS public-source regression, and `git diff --check` passed. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-dynamic-role-status-filters-20261223-r1-win-x64.zip`: 149747655 bytes; SHA-256 `388C0F5DFE3CB35DA981E9298F58AF4C5E8F2439D357E1A13EF25E44B060520E`; 821 entries, one launcher, startup manifest present, no PDB.
+
+## BLACK OPS — Operation tabletop summary save · CI result
+
+GitHub Quality [#1405](https://github.com/AstatRadon/AstatRadon/actions/runs/51298248284) passed both Windows release/regression and PostgreSQL community authorization integration jobs for commit `730933fcfe00cdaeb6accafb80503ccb4685bffb`.

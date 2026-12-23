@@ -1501,6 +1501,14 @@ internal static class CommunityEndpoints
             _ => null
         };
         if (fixedFilter is not null) return fixedFilter;
+        if (filter.StartsWith("status:", StringComparison.Ordinal))
+        {
+            var statusKey = filter[7..];
+            if (!System.Text.RegularExpressions.Regex.IsMatch(statusKey, "^[A-Za-z][A-Za-z0-9_]{1,39}$")) return null;
+            await using var statusCommand = db.CreateCommand("SELECT EXISTS(SELECT 1 FROM astatradon.professional_statuses WHERE status_key=$1)");
+            statusCommand.Parameters.AddWithValue(statusKey);
+            return await statusCommand.ExecuteScalarAsync(ct) is true ? new([], [statusKey]) : null;
+        }
         if (!filter.StartsWith("role:", StringComparison.Ordinal)) return null;
         var roleKey = filter[5..];
         if (!System.Text.RegularExpressions.Regex.IsMatch(roleKey, "^[A-Za-z][A-Za-z0-9_]{1,39}$")) return null;

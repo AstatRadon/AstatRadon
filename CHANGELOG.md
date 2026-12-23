@@ -272,3 +272,11 @@ Added a scope-bound VirusTotal v3 hash lookup requiring active operation members
 ## ASTAT BLACK OPS — Scoped DNS observations in Attack Surface Analyzer · 2026-12-23
 
 Passive DNS responses for exact in-scope domains can now be explicitly saved to the operation inventory as low-confidence leads, retaining bounded answers, observation time, and source. Import remains a separate user action and does not authorize active testing.
+
+## ASTAT BLACK OPS — фильтры ролей и профессиональных статусов · 2026-12-23
+
+Workspace теперь строит фильтры из серверных каталогов ролей и профессиональных статусов вместо устаревших локальных групп и единственного статуса Analyst. Backend валидирует `role:` и `status:` по текущим записям каталогов; неизвестные значения отклоняются. Старые групповые фильтры API сохранены для совместимости. Website и API-served Workspace script синхронизированы. Release build (0 warnings/errors), Desktop Smoke, ServerChecks, all 66 Website regressions, BLACK OPS public-source regression, and `git diff --check` passed. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-dynamic-role-status-filters-20261223-r1-win-x64.zip`: 149747655 bytes; SHA-256 `388C0F5DFE3CB35DA981E9298F58AF4C5E8F2439D357E1A13EF25E44B060520E`; 821 entries, one launcher, startup manifest present, no PDB.
+
+## BLACK OPS — Operation tabletop summary save · CI result
+
+GitHub Quality [#1405](https://github.com/AstatRadon/AstatRadon/actions/runs/51298248284) passed both Windows release/regression and PostgreSQL community authorization integration jobs for commit `730933fcfe00cdaeb6accafb80503ccb4685bffb`.
