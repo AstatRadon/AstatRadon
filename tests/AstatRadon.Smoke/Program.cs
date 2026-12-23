@@ -1469,6 +1469,15 @@ try
     try { await YaraStaticScanner.ScanAsync(yaraEnginePath, yaraRule, yaraMatch, CancellationToken.None); throw new InvalidOperationException("YARA include was accepted."); }
     catch (InvalidDataException ex) when (ex.Message.Contains("include", StringComparison.OrdinalIgnoreCase)) { }
     Console.WriteLine("PASS YARA scanner rejects rule includes before starting the engine");
+    var sandboxProbeDirectory = Path.Combine(yaraSmokeRoot, "sandbox-probe");
+    Directory.CreateDirectory(sandboxProbeDirectory);
+    Check(!CerberusSandboxAvailability.IsAvailable(sandboxProbeDirectory),
+        "CERBERUS reports Windows Sandbox unavailable when its executable is missing");
+    await File.WriteAllBytesAsync(Path.Combine(sandboxProbeDirectory, CerberusSandboxAvailability.ExecutableName), [0x4D, 0x5A]);
+    Check(CerberusSandboxAvailability.IsAvailable(sandboxProbeDirectory) &&
+          mainWindowSource.Contains("На этом компьютере WindowsSandbox.exe не обнаружен", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("CerberusSandboxAvailability.IsAvailable", StringComparison.Ordinal),
+        "CERBERUS detects the local Sandbox executable and warns when this computer cannot open the profile");
     var cerberusProfilePath = Path.Combine(yaraSmokeRoot, "offline-lab.wsb");
     var cerberus = await CerberusSandboxProfileBuilder.PrepareAsync(
         yaraMatch, cerberusProfilePath, Path.Combine(yaraSmokeRoot, "cerberus-stage"), CancellationToken.None);

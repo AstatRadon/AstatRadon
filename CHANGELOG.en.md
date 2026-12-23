@@ -91,3 +91,7 @@ The server-version history now previews Markdown in a dedicated scrollable Deskt
 ## ASTAT BLACK OPS — ASTAT CERBERUS guest-only monitoring · 2026-12-23
 
 Added a bounded guest monitor to the Windows Sandbox profile for changes in up to 512 processes, up to 256 top-level files in each of four folders, and four Run/RunOnce keys, capped at five minutes or 10,000 events. Starting the staged copy requires the exact `RUN` input inside Sandbox. The report remains in the guest and is destroyed when Sandbox closes. Release build, Desktop Smoke, ServerChecks, Website regressions, PowerShell syntax parsing, and packaged launcher inspection passed. Portable x64 archive r2: 150,982,006 bytes, SHA-256 `EAA19146240C9CE6E62A48EB13C9B228B288B6354C35A8EB031F6C2DAB39A267`, 825 entries, one launcher, startup manifest present, no PDB files. A complete continuous monitor and VM snapshots are not available; production was unchanged.
+
+## ASTAT BLACK OPS — CERBERUS Sandbox availability disclosure · 2026-12-23
+
+Desktop checks for `WindowsSandbox.exe` and warns when the current computer cannot open the profile; a profile can still be prepared for another compatible computer. On the checked Windows 10 Pro 22H2 build 19045, the executable is absent and DISM does not recognize `Containers-DisposableClientVM`, so no local end-to-end Sandbox run is claimed. Release build completed with 0 warnings/errors; Desktop Smoke, ServerChecks, all 12 Website regression scripts, and `git diff --check` passed. Full continuous monitoring and VM snapshots remain open; production was unchanged.

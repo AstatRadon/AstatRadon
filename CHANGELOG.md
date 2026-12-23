@@ -374,3 +374,7 @@ Corrected the BLACK OPS public catalog to reflect on-demand Certificate Transpar
 ## ASTAT BLACK OPS — ASTAT CERBERUS guest-only monitoring · 2026-12-23
 
 Добавлен ограниченный гостевой наблюдатель в профиль Windows Sandbox: до 512 процессов, до 256 файлов верхнего уровня в каждой из четырёх папок и четыре ключа Run/RunOnce; до 5 минут или 10 000 событий. Запуск копии требует точного ввода `RUN` внутри Sandbox. Отчёт остаётся внутри гостя и удаляется при закрытии. Непрерывный полный монитор и VM snapshots отсутствуют. Release-сборка без предупреждений и ошибок, Smoke, ServerChecks, все Website-тесты и проверка синтаксиса наблюдателя прошли. Portable x64 r2: 150 982 006 байт, SHA-256 `EAA19146240C9CE6E62A48EB13C9B228B288B6354C35A8EB031F6C2DAB39A267`, 825 элементов, один launcher, manifest есть, PDB нет; `--inspect` прошёл. Production и опубликованный сайт не менялись.
+
+## ASTAT BLACK OPS — CERBERUS Sandbox availability disclosure · 2026-12-23
+
+Desktop checks for `WindowsSandbox.exe` and warns when the current computer cannot open the profile; a profile can still be prepared for another compatible computer. On the checked Windows 10 Pro 22H2 build 19045, the executable is absent and DISM does not recognize `Containers-DisposableClientVM`, so no local end-to-end Sandbox run is claimed. Release build completed with 0 warnings/errors; Desktop Smoke, ServerChecks, all 12 Website regression scripts, and `git diff --check` passed. Full continuous monitoring and VM snapshots remain open; production was unchanged.
