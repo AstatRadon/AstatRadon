@@ -367,6 +367,7 @@ Added a lead-only `nemesis_response_coordination_v1` server task template with f
 
 Corrected the BLACK OPS public catalog to reflect on-demand Certificate Transparency in ASTAT SHADOW and clarified that ‘Partial’ means only listed capabilities are present. README history now describes current BLACK OPS access and experimental modules accurately, including the limited HYDRA, CERBERUS, and NEMESIS implementations. No capability or deployment changed.
 
-## Проверка публикации BLACK OPS · 2026-12-23
 
-Публичная `/black-ops/` отвечает HTTP 200 и содержит заголовок и 25 карточек модулей, но её опубликованные описания не включают текущие инкременты ASTAT SHADOW DNS/CT. Только-читающий `scripts/Test-PublicSiteRelease.ps1` подтвердил доступность остальных проверенных маршрутов, готовность `/health` и `/api/health`, а также совпадение публичного каталога API и download manifest (149,011,451 байт; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). Preflight завершился с двумя ошибками: `/terms/` и `/privacy/` возвращают HTTP 404. Источники BLACK OPS и публичная документация GitHub уже содержат более новые статусы, однако общий site release gate не пройден; production-публикация остаётся не выполненной. Утверждать юридические тексты или обходить gate нельзя.
+## ASTAT BLACK OPS — просмотр серверных версий Operation Report · 2026-12-23
+
+В истории серверных версий добавлен просмотр Markdown прямо в отдельном прокручиваемом диалоге Desktop; текст можно выделять. Возможность использует уже проверенную сервером историю из последних 20 версий, не меняет неизменяемые снимки и не обходит проверку SHA-256. Экспорт сохранён отдельно.

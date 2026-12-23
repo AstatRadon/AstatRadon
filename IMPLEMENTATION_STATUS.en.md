@@ -148,3 +148,8 @@ A passive DNS observation for an exact in-scope domain can now be explicitly add
 ## BLACK OPS publication check · 2026-12-23
 
 The public `/black-ops/` page returns HTTP 200 with its title and all 25 module cards, but its published descriptions do not include the current ASTAT SHADOW DNS/CT increments. The read-only `scripts/Test-PublicSiteRelease.ps1` confirmed the other checked routes, ready `/health` and `/api/health`, and matching public API catalog/download manifest (149,011,451 bytes; SHA-256 `da09570a40f1729b1b0728dfe5a4a477e69c0bdbfb6c0875d88a188edfc0c669`). Preflight failed on two routes: `/terms/` and `/privacy/` return HTTP 404. BLACK OPS source and GitHub public documentation contain newer statuses, but the shared site release gate has not passed and production publication has not occurred. Do not approve legal text or bypass the gate.
+
+## ASTAT BLACK OPS — Operation Report version preview · 2026-12-23
+
+The server-version history now previews Markdown in a dedicated scrollable Desktop dialog with selectable text. It uses the existing server-verified latest-20 history, does not modify immutable snapshots, and retains SHA-256 verification. Export remains available separately.
+Verification: Release solution build completed with 0 warnings and errors; Smoke, ServerChecks, and all 66 Website checks passed. Portable x64 `artifacts/AstatRadon-0.5.0-blackops-report-preview-20261223-r2-win-x64.zip`: 150,978,954 bytes, SHA-256 `B3D05E2E4AF2113DF24CECBDD6D3D6695EAECA7B118D4C45CDEF384C5F6BDF8C`; 825 entries, exactly one launcher and Desktop EXE, `artifacts/startup/files.tsv`, no PDB files. Packaged launcher `--inspect` exited 0.

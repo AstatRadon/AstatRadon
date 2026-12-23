@@ -4982,6 +4982,12 @@ try {
                             var hash = version.GetProperty("sha256").GetString() ?? "—";
                             var createdAt = version.GetProperty("createdAt").GetDateTimeOffset().ToString("O");
                             versionsPanel.Children.Add(new TextBlock { Text = $"Версия {versionNumber} · {createdAt} · {version.GetProperty("createdBy").GetString()}\nSHA-256: {hash}\nПричина: {version.GetProperty("reason").GetString()}", TextWrapping = TextWrapping.Wrap, Foreground = Brush(UiTokens.Text) });
+                            versionsPanel.Children.Add(Button($"Просмотреть версию {versionNumber}", async () =>
+                            {
+                                var preview = new TextBlock { Text = content, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = Brush(UiTokens.Text) };
+                                var previewDialog = new ContentDialog { RequestedTheme = ElementTheme.Dark, Title = $"Отчёт · версия {versionNumber}", Content = new ScrollViewer { Content = preview, MaxHeight = 600 }, CloseButtonText = "Закрыть", XamlRoot = Content.XamlRoot };
+                                await previewDialog.ShowAsync();
+                            }));
                             versionsPanel.Children.Add(Button($"Экспортировать версию {versionNumber}", async () =>
                             {
                                 var picker = new FileSavePicker { SuggestedFileName = $"black-ops-operation-{operation.Id:N}-report-v{versionNumber}" };

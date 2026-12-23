@@ -109,8 +109,8 @@ assert.match(moduleCatalog, /синтетических событий[\s\S]*T15
 assert.match(read('BLACK_OPS.en.md'), /three synthetic events mapped to T1566, T1078, and T1059[\s\S]*real telemetry/i, 'English GitHub catalog must describe the offline Red Team tabletop');
 assert.match(ruPage, /сохранять серверные версии с порядковым номером, временем, причиной и SHA-256/i, 'Russian page must describe server-versioned reports and their integrity metadata');
 assert.match(enPage, /numbered server versions with time, reason, and SHA-256/i, 'English page must describe server-versioned reports and their integrity metadata');
-assert.match(ruPage, /участникам доступны последние 20 версий/i, 'Russian page must disclose the server report history limit');
-assert.match(enPage, /export the latest 20 as Markdown/i, 'English page must disclose the server report history limit');
+assert.match(ruPage, /участникам доступны просмотр и экспорт последних 20 версий/i, 'Russian page must disclose report preview, export, and the server history limit');
+assert.match(enPage, /members can preview and export the latest 20 versions/i, 'English page must disclose report preview, export, and the server history limit');
 assert.match(ruPage, /не подтверждает полноту или юридическую силу/i, 'Russian page must disclose the limits of report hashes');
 assert.match(enPage, /Hash checks do not prove completeness or legal validity/i, 'English page must disclose the limits of report hashes');
 assert.match(ruPage, /при чтении сервер повторно вычисляет хеш содержимого и прекращает выдачу всей истории при несовпадении/i, 'Russian page must describe fail-closed read-time integrity verification');

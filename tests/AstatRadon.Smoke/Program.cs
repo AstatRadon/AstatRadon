@@ -1896,6 +1896,8 @@ Check(mainWindowSource.Contains("(\"NavigationGroup.Workspace\", [\"Workspace\",
       mainWindowSource.Contains("Сохранить серверную версию", StringComparison.Ordinal) &&
       mainWindowSource.Contains("История серверных версий отчёта", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Показаны последние 20 серверных версий", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Просмотреть версию {versionNumber}", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Отчёт · версия {versionNumber}", StringComparison.Ordinal) &&
       mainWindowSource.Contains("не является сертифицированным хранением доказательств", StringComparison.Ordinal) &&
       mainWindowSource.Contains("## Материалы и источники", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Проверить цепочку хранения", StringComparison.Ordinal) &&
