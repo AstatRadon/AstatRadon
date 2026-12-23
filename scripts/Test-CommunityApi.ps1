@@ -893,6 +893,23 @@ $probe$;
         Assert-Status $responseTaskCancelled 200 'BLACK OPS lead can resolve a response planning task in the integration fixture'
     }
     Write-Output 'PASS incident response planning template creates four bounded tasks, three dependency edges and seven audit events without performing containment'
+    $forensicTemplate=Invoke-WebRequest ($base+"black-ops/operations/$operationId/task-templates") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body '{"templateId":"forensic_acquisition_v1"}'
+    Assert-Status $forensicTemplate 201 'BLACK OPS lead can create the forensic acquisition template'
+    $forensicTemplateTasks=@(($forensicTemplate.Content|ConvertFrom-Json).tasks)
+    if($forensicTemplateTasks.Count -ne 5 -or @($forensicTemplateTasks[0].dependsOn).Count -ne 0){throw 'Forensic acquisition template must return five tasks beginning with an unblocked task.'}
+    for($forensicIndex=1;$forensicIndex -lt $forensicTemplateTasks.Count;$forensicIndex++){
+        if(@($forensicTemplateTasks[$forensicIndex].dependsOn).Count -ne 1 -or $forensicTemplateTasks[$forensicIndex].dependsOn[0] -ne $forensicTemplateTasks[$forensicIndex-1].id){throw "Forensic acquisition dependency chain is invalid at step $($forensicIndex+1)."}
+    }
+    $forensicEdges=@(for($forensicIndex=1;$forensicIndex -lt $forensicTemplateTasks.Count;$forensicIndex++){"('$($forensicTemplateTasks[$forensicIndex].id)','$($forensicTemplateTasks[$forensicIndex-1].id)')"})
+    $forensicEdgeCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_task_dependencies WHERE operation='$operationId' AND (task,depends_on) IN ($($forensicEdges -join ','))")
+    $forensicAuditCount=[int](Read-Sql "SELECT count(*) FROM astatradon.black_ops_operation_audit WHERE operation='$operationId' AND ((action='task_created' AND detail LIKE 'Template forensic_acquisition_v1%') OR (action='task_dependency_added' AND detail LIKE 'Template forensic_acquisition_v1%'))")
+    if($forensicEdgeCount -ne 4 -or $forensicAuditCount -ne 9){throw "Forensic acquisition template expected four sequential edges and nine audit events; found $forensicEdgeCount edges and $forensicAuditCount events."}
+    if(@($forensicTemplateTasks|Where-Object{$_.description -match 'SHA-256|не подтверждает происхождение|does not establish provenance|не выполняет сбор с устройств|does not acquire device data'}).Count -lt 2){throw 'Forensic acquisition must record original/copy integrity, its provenance limitation, and no device acquisition.'}
+    foreach($forensicTask in $forensicTemplateTasks){
+        $forensicTaskCancelled=Invoke-WebRequest ($base+"black-ops/operations/$operationId/tasks/$($forensicTask.id)/status") -Method Post -SkipCertificateCheck -Headers $otherHeaders -ContentType 'application/json' -Body (@{status='cancelled';reason='Close isolated forensic acquisition template integration fixture'}|ConvertTo-Json -Compress)
+        Assert-Status $forensicTaskCancelled 200 'BLACK OPS lead can resolve a forensic acquisition task in the integration fixture'
+    }
+    Write-Output 'PASS forensic acquisition template creates five bounded tasks, four dependency edges and nine audit events with provenance limits'
     $reportContent="# Operation report fixture`n`nRevision one; report versioning integration probe."
     $reportReason='Save first immutable operation report snapshot'
     $nonLeadReport=Invoke-WebRequest ($base+"black-ops/operations/$operationId/report-versions") -Method Post -SkipCertificateCheck -SkipHttpErrorCheck -Headers $outsiderHeaders -ContentType 'application/json' -Body (@{content=$reportContent;reason=$reportReason}|ConvertTo-Json -Compress)

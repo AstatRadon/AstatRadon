@@ -49,7 +49,7 @@ In Attack Surface Analyzer, a selected name from a passive Certificate Transpare
 13. Digital Forensics — lawfully obtained digital artifacts.
 14. IOC Hunter — indicator matching against lawful sources.
 15. Red Team Simulator — lab-only MITRE ATT&CK scenarios.
-16. Operation Workflow — tasks, checks, and approvals.
+16. Operation Workflow — tasks, checks, and approvals. Five audited sequences are available: evidence intake, manual exact-version/CVE triage, passive DNS triage, response planning, and forensic acquisition. The forensic template records authority, initial state, original/copy SHA-256, transfers, and independent review; it does not acquire device data.
 17. ASTAT Tactical AI — reviewable hypotheses without autonomous system access.
 18. Tactical Communications — private rooms and material exchange.
 19. Black Vault — partial: the API and Desktop support one attachment up to 1.5 MiB per operation material; the server stores file and filename as AES-256-GCM ciphertext, verifies SHA-256, audits transfer, and includes attachment/download events in the verifiable custody chain. When a material declares a SHA-256 digest, the server accepts only an attachment with that same digest. The server supports an active key and retained keys for older files; an operation lead can re-encrypt one attachment under the active key with a reason, SHA-256 verification, and audit. Desktop shows each attachment key ID and file counts by configured key. No production key is configured; bulk re-encryption, old-key retirement, protected backup, and external anchoring remain open.
