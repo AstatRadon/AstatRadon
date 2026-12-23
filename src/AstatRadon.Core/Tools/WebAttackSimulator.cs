@@ -1,0 +1,83 @@
+namespace AstatRadon.Core.Tools;
+
+public enum WebAttackSimulatorScenario
+{
+    SqlInjection,
+    CrossSiteScripting,
+    ServerSideRequestForgery,
+    InsecureDirectObjectReference,
+    CrossSiteRequestForgery
+}
+
+public sealed record WebAttackSimulatorProbe(string Key, string Label);
+public sealed record WebAttackSimulatorResult(string Scenario, string SimulatedEffect, string DefensiveControl);
+
+/// <summary>
+/// Deterministic, in-memory teaching models. Inputs are fixed labels; no SQL, HTML,
+/// network request, browser script, cookie, or real account data is processed.
+/// </summary>
+public static class WebAttackSimulator
+{
+    public static IReadOnlyList<WebAttackSimulatorProbe> GetProbes(WebAttackSimulatorScenario scenario) => scenario switch
+    {
+        WebAttackSimulatorScenario.SqlInjection =>
+        [new("literal", "Обычная строка"), new("boundary", "Синтетический маркер границы запроса")],
+        WebAttackSimulatorScenario.CrossSiteScripting =>
+        [new("plain", "Обычный текст"), new("tag-marker", "Синтетический маркер разметки")],
+        WebAttackSimulatorScenario.ServerSideRequestForgery =>
+        [new("public", "Синтетический публичный адрес"), new("private", "Синтетический внутренний адрес")],
+        WebAttackSimulatorScenario.InsecureDirectObjectReference =>
+        [new("own", "Синтетическая собственная запись"), new("other", "Синтетическая запись другого пользователя")],
+        WebAttackSimulatorScenario.CrossSiteRequestForgery =>
+        [new("same-origin", "Синтетическая форма того же источника"), new("cross-site", "Синтетическая форма другого источника")],
+        _ => throw new ArgumentOutOfRangeException(nameof(scenario))
+    };
+
+    public static WebAttackSimulatorResult Run(WebAttackSimulatorScenario scenario, bool protectedMode, string? probeKey)
+    {
+        var probes = GetProbes(scenario);
+        if (probeKey is null || !probes.Any(probe => string.Equals(probe.Key, probeKey, StringComparison.Ordinal)))
+            throw new ArgumentException("Выберите один из встроенных синтетических вариантов.", nameof(probeKey));
+
+        var effect = scenario switch
+        {
+            WebAttackSimulatorScenario.SqlInjection => probeKey == "literal"
+                ? "Обычная строка вернула одну условную запись."
+                : protectedMode
+                    ? "Маркер обработан как данные; условная структура запроса не изменилась."
+                    : "В уязвимой модели условная логика изменилась и вернула дополнительные синтетические записи.",
+            WebAttackSimulatorScenario.CrossSiteScripting => probeKey == "plain"
+                ? "Обычный текст показан как текст."
+                : protectedMode
+                    ? "Маркер показан как закодированный текст; выполнения разметки не было."
+                    : "В уязвимой модели браузер мог бы интерпретировать маркер как разметку; здесь ничего не исполнялось.",
+            WebAttackSimulatorScenario.ServerSideRequestForgery => probeKey == "public"
+                ? "Синтетический публичный адрес прошёл условную проверку области; сетевой запрос не отправлялся."
+                : protectedMode
+                    ? "Синтетический внутренний адрес отклонён проверкой назначения; сетевой запрос не отправлялся."
+                    : "Уязвимая модель попыталась бы обратиться к внутреннему адресу; сетевой запрос не отправлялся.",
+            WebAttackSimulatorScenario.InsecureDirectObjectReference => probeKey == "own"
+                ? "Синтетическая собственная запись доступна."
+                : protectedMode
+                    ? "Доступ к чужой синтетической записи отклонён проверкой владельца."
+                    : "Уязвимая модель вернула бы чужую синтетическую запись.",
+            WebAttackSimulatorScenario.CrossSiteRequestForgery => probeKey == "same-origin"
+                ? "Синтетическое действие того же источника прошло проверку."
+                : protectedMode
+                    ? "Синтетическое межсайтовое действие отклонено проверкой CSRF-токена и контекста cookie."
+                    : "Уязвимая модель приняла бы синтетическое межсайтовое действие.",
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario))
+        };
+
+        var control = scenario switch
+        {
+            WebAttackSimulatorScenario.SqlInjection => "Используйте параметризованные запросы и минимальные права БД.",
+            WebAttackSimulatorScenario.CrossSiteScripting => "Кодируйте вывод для конкретного HTML-контекста и задайте CSP как дополнительный слой.",
+            WebAttackSimulatorScenario.ServerSideRequestForgery => "Применяйте строгий список разрешённых назначений и блокируйте внутренние диапазоны на сетевом уровне.",
+            WebAttackSimulatorScenario.InsecureDirectObjectReference => "Проверяйте авторизацию и владение объектом на сервере для каждого запроса.",
+            WebAttackSimulatorScenario.CrossSiteRequestForgery => "Проверяйте непредсказуемый CSRF-токен и настройте подходящий SameSite для cookie.",
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario))
+        };
+        return new WebAttackSimulatorResult(scenario.ToString(), effect, control);
+    }
+}

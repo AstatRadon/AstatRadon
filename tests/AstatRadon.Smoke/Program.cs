@@ -1134,6 +1134,27 @@ Check(trainingHashMatch && !trainingHashMismatch &&
       mainWindowSource.Contains("(\"Вариант B\", \"Training-only-Radon-42!\")", StringComparison.Ordinal) &&
       !mainWindowSource.Contains("Учебная фраза: Training-only-Radon-42!", StringComparison.Ordinal),
     "Credential hash lab verifies a selected fixed synthetic PBKDF2 candidate locally without accepting free-form credentials");
+var webSimulatorScenarios = Enum.GetValues<WebAttackSimulatorScenario>();
+var webSimulatorMatrixValid = webSimulatorScenarios.Length == 5 && webSimulatorScenarios.All(scenario =>
+{
+    var probes = WebAttackSimulator.GetProbes(scenario);
+    if (probes.Count != 2) return false;
+    var protectedOutcome = WebAttackSimulator.Run(scenario, true, probes[1].Key);
+    var vulnerableOutcome = WebAttackSimulator.Run(scenario, false, probes[1].Key);
+    return !string.IsNullOrWhiteSpace(protectedOutcome.SimulatedEffect) &&
+           !string.IsNullOrWhiteSpace(protectedOutcome.DefensiveControl) &&
+           !string.Equals(protectedOutcome.SimulatedEffect, vulnerableOutcome.SimulatedEffect, StringComparison.Ordinal);
+});
+var webSimulatorInvalidProbeRejected = false;
+try { WebAttackSimulator.Run(WebAttackSimulatorScenario.SqlInjection, false, "arbitrary-input"); }
+catch (ArgumentException) { webSimulatorInvalidProbeRejected = true; }
+var webSimulatorSource = await File.ReadAllTextAsync(Path.Combine(Directory.GetCurrentDirectory(), "src", "AstatRadon.Core", "Tools", "WebAttackSimulator.cs"));
+Check(webSimulatorMatrixValid && webSimulatorInvalidProbeRejected &&
+      webSimulatorSource.Contains("no SQL, HTML", StringComparison.Ordinal) &&
+      webSimulatorSource.Contains("network request", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("WebAttackSimulator.Run(scenario, protectedMode, probeKey)", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("Никакое реальное действие не выполнялось.", StringComparison.Ordinal),
+    "Web Attack Simulator provides five bounded in-memory vulnerability models with protected/vulnerable outcomes and no real execution");
 Check(mainWindowSource.Contains("Согласие с условиями использования", StringComparison.Ordinal) &&
       mainWindowSource.Contains("Согласие с политикой конфиденциальности", StringComparison.Ordinal) &&
       mainWindowSource.Contains("privacy.IsChecked == true", StringComparison.Ordinal) &&

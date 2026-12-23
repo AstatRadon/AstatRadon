@@ -4449,6 +4449,48 @@ try {
             trainingHashCandidateResult.Visibility = Visibility.Visible;
         }));
         body.Children.Add(trainingHashCandidateResult);
+        Card("Web Attack Simulator · изолированные учебные модели", "Пять детерминированных сценариев используют только встроенные синтетические варианты. Защищённый и уязвимый режимы показывают условные последствия и контрмеры. SQL, HTML, скрипты, сетевые запросы, cookie и реальные учётные записи не обрабатываются.");
+        var webSimulatorScenario = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Класс сценария", MinWidth = 280 };
+        foreach (var item in new[]
+        {
+            (WebAttackSimulatorScenario.SqlInjection, "SQL Injection"),
+            (WebAttackSimulatorScenario.CrossSiteScripting, "XSS"),
+            (WebAttackSimulatorScenario.ServerSideRequestForgery, "SSRF"),
+            (WebAttackSimulatorScenario.InsecureDirectObjectReference, "IDOR"),
+            (WebAttackSimulatorScenario.CrossSiteRequestForgery, "CSRF")
+        }) webSimulatorScenario.Items.Add(new ComboBoxItem { Content = item.Item2, Tag = item.Item1 });
+        var webSimulatorProbe = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Встроенный синтетический вариант", MinWidth = 320 };
+        var webSimulatorMode = new ComboBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), Header = "Модель обработки", MinWidth = 280 };
+        webSimulatorMode.Items.Add(new ComboBoxItem { Content = "Уязвимая модель (только симуляция)", Tag = false });
+        webSimulatorMode.Items.Add(new ComboBoxItem { Content = "Защищённая модель", Tag = true });
+        webSimulatorMode.SelectedIndex = 1;
+        webSimulatorScenario.SelectionChanged += (_, _) =>
+        {
+            webSimulatorProbe.Items.Clear();
+            if (webSimulatorScenario.SelectedItem is not ComboBoxItem { Tag: WebAttackSimulatorScenario scenario }) return;
+            foreach (var probe in WebAttackSimulator.GetProbes(scenario))
+                webSimulatorProbe.Items.Add(new ComboBoxItem { Content = probe.Label, Tag = probe.Key });
+            webSimulatorProbe.SelectedIndex = webSimulatorProbe.Items.Count > 0 ? 0 : -1;
+        };
+        webSimulatorScenario.SelectedIndex = 0;
+        body.Children.Add(webSimulatorScenario);
+        body.Children.Add(webSimulatorProbe);
+        body.Children.Add(webSimulatorMode);
+        var webSimulatorResult = new TextBlock { Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        body.Children.Add(Button("Запустить локальную симуляцию", () =>
+        {
+            if (webSimulatorScenario.SelectedItem is not ComboBoxItem { Tag: WebAttackSimulatorScenario scenario } ||
+                webSimulatorProbe.SelectedItem is not ComboBoxItem { Tag: string probeKey } ||
+                webSimulatorMode.SelectedItem is not ComboBoxItem { Tag: bool protectedMode })
+            {
+                status.Text = "Выберите сценарий, синтетический вариант и режим.";
+                return;
+            }
+            var result = WebAttackSimulator.Run(scenario, protectedMode, probeKey);
+            webSimulatorResult.Text = $"Симуляция: {result.SimulatedEffect}\nКонтрмера: {result.DefensiveControl}\nНикакое реальное действие не выполнялось.";
+            webSimulatorResult.Visibility = Visibility.Visible;
+        }));
+        body.Children.Add(webSimulatorResult);
         body.Children.Add(Button("Использование ключей Black Vault", async () =>
         {
             try

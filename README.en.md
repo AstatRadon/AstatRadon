@@ -45,7 +45,7 @@ In Attack Surface Analyzer, a selected name from a passive Certificate Transpare
 9. Reverse Engineering Lab — static file analysis.
 10. Malware Analysis — safe static analysis and signatures.
 11. Credential Security Lab — local checks for a user's own password, a manual policy self-assessment, storage-metadata review, and one bounded exercise against a fixed synthetic PBKDF2-SHA256 sample; real hashes are not accepted and results do not prove security.
-12. Web Attack Simulator — isolated educational scenarios only.
+12. Web Attack Simulator — local synthetic models for SQL Injection, XSS, SSRF, IDOR, and CSRF; no network or attack-code execution.
 13. Digital Forensics — lawfully obtained digital artifacts.
 14. IOC Hunter — indicator matching against lawful sources.
 15. Red Team Simulator — lab-only MITRE ATT&CK scenarios.

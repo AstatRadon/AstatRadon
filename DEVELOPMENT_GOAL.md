@@ -1755,7 +1755,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [ ] 09 Reverse Engineering Lab
 - [ ] 10 Malware Analysis (статический анализ сначала)
 - [ ] 11 Credential Security Lab (только собственные/учебные credentials) — частично: локальная проверка собственного пароля, самооценка, проверка метаданных и одно упражнение с фиксированным синтетическим PBKDF2 образцом; оценка реальных хешей/систем хранения, проверка утечек и энтропии открыты.
-- [ ] 12 Web Attack Simulator (изоляция)
+- [ ] 12 Web Attack Simulator (изоляция) — частично: локальные детерминированные модели SQL Injection, XSS, SSRF, IDOR и CSRF; полный интерактивный тренажёр открыт.
 - [ ] 13 Digital Forensics
 - [ ] 14 IOC Hunter
 - [ ] 15 Red Team Simulator (только контролируемая лаборатория)

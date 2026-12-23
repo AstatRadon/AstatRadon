@@ -4,6 +4,10 @@
 
 Added one local PBKDF2-SHA256 phrase-verification exercise using a fixed synthetic fixture. The input accepts no arbitrary hash and is cleared after use. Bilingual BLACK OPS and project descriptions now state the exercise's exact limits.
 
+## ASTAT BLACK OPS — Web Attack Simulator · 2026-12-23
+
+Added deterministic in-memory teaching models for SQL Injection, XSS, SSRF, IDOR, and CSRF. Each uses fixed synthetic probes and compares vulnerable and protected behavior without network requests or execution of SQL, HTML, or scripts. Bilingual project descriptions identify the module as partial.
+
 ## ASTAT BLACK OPS — CT observation to surface inventory · 2026-12-23
 
 Attack Surface Analyzer can now promote a selected name from a passive, exact-scope Certificate Transparency result into the operation's manual inventory. The entry retains the search scope, observation time, and crt.sh record link, and is labelled a low-confidence lead; it does not claim that a host is current, reachable, or owned by the operation. Existing server checks for operation membership, active status, exact scope, permission, and audit remain authoritative.
