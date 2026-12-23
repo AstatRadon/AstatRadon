@@ -133,7 +133,7 @@ public static class PcapMetadataAnalyzer
             applicationMetadata.OrderByDescending(x => x.Value).ThenBy(x => x.Key.Kind, StringComparer.Ordinal)
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
-            "Локальная сводка заголовков. Из пакета извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI при наличии в доступном префиксе; ограниченно обрабатываются IPv6 extension headers, без сборки TCP-потоков. Payload и другие HTTP-заголовки не сохраняются и не показываются. PCAP-NG и неизвестные link type не поддерживаются; метаданные не доказывают атрибуцию или событие.");
+            "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов, из доступного префикса извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI; IPv6 extension headers обрабатываются с ограничением, непервые фрагменты пропускаются. TCP-потоки не собираются. Payload и другие HTTP-заголовки не сохраняются и не показываются. PCAP-NG и неизвестные link type не поддерживаются; метаданные не доказывают атрибуцию или событие.");
     }
 
     internal static (string Protocol, string[] Endpoints)? ClassifyPacket(ReadOnlySpan<byte> frame, uint linkType)
@@ -169,6 +169,9 @@ public static class PcapMetadataAnalyzer
             if (frame.Length < offset + 20 || frame[offset] >> 4 != 4) return null;
             var headerLength = (frame[offset] & 0x0F) * 4;
             if (headerLength < 20 || frame.Length < offset + headerLength) return null;
+            var totalLength = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 2, 2));
+            if (totalLength < headerLength) return null;
+            frame = frame[..Math.Min(frame.Length, offset + totalLength)];
             if ((BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 6, 2)) & 0x1FFF) != 0)
                 return null; // Non-initial fragments do not contain the transport header.
             var source = new IPAddress(frame.Slice(offset + 12, 4)).ToString();
@@ -178,6 +181,9 @@ public static class PcapMetadataAnalyzer
         if (etherType == 0x86DD)
         {
             if (frame.Length < offset + 40 || frame[offset] >> 4 != 6) return null;
+            var payloadLength = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(offset + 4, 2));
+            if (payloadLength == 0) return null; // IPv6 jumbograms are outside this bounded parser.
+            frame = frame[..Math.Min(frame.Length, offset + 40 + payloadLength)];
             var source = new IPAddress(frame.Slice(offset + 8, 16)).ToString();
             var destination = new IPAddress(frame.Slice(offset + 24, 16)).ToString();
             var nextHeader = frame[offset + 6];

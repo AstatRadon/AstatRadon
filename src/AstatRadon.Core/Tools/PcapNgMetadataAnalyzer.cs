@@ -153,7 +153,7 @@ public static class PcapNgMetadataAnalyzer
             applicationMetadata.OrderByDescending(x => x.Value).ThenBy(x => x.Key.Kind, StringComparer.Ordinal)
                 .ThenBy(x => x.Key.Value, StringComparer.Ordinal).Take(20)
                 .Select(x => new PcapApplicationMetadata(x.Key.Kind, $"{x.Key.Value} · {x.Value:N0} пак.")).ToArray(),
-            "Локальная сводка заголовков. Из пакета извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI при наличии в доступном префиксе; ограниченно обрабатываются IPv6 extension headers, без сборки TCP-потоков. Payload и другие HTTP-заголовки не сохраняются и не показываются; чтение не является захватом трафика или доказательством атрибуции.");
+            "Локальная сводка заголовков. Проверяются заявленные границы IPv4/IPv6 пакетов, из доступного префикса извлекаются только DNS question, HTTP method/Host и TLS ClientHello SNI; IPv6 extension headers обрабатываются с ограничением, непервые фрагменты пропускаются. TCP-потоки не собираются. Payload и другие HTTP-заголовки не сохраняются и не показываются; чтение не является захватом трафика или доказательством атрибуции.");
     }
 
     private static void ProcessPacket(ReadOnlySpan<byte> prefix, uint capturedLength, uint originalLength, uint linkType,

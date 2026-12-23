@@ -21,6 +21,9 @@ public static class PcapApplicationHeaderAnalyzer
             if (frame.Length < networkOffset + 20) return null;
             var headerLength = (frame[networkOffset] & 15) * 4;
             if (headerLength < 20 || frame.Length < networkOffset + headerLength) return null;
+            var totalLength = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(networkOffset + 2, 2));
+            if (totalLength < headerLength) return null;
+            frame = frame[..Math.Min(frame.Length, networkOffset + totalLength)];
             if ((BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(networkOffset + 6, 2)) & 0x1FFF) != 0) return null;
             protocol = frame[networkOffset + 9];
             transportOffset = networkOffset + headerLength;
@@ -28,6 +31,9 @@ public static class PcapApplicationHeaderAnalyzer
         else
         {
             if (frame.Length < networkOffset + 40) return null;
+            var payloadLength = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(networkOffset + 4, 2));
+            if (payloadLength == 0) return null;
+            frame = frame[..Math.Min(frame.Length, networkOffset + 40 + payloadLength)];
             protocol = frame[networkOffset + 6];
             transportOffset = networkOffset + 40;
             if (!PcapMetadataAnalyzer.TrySkipIpv6Extensions(frame, ref transportOffset, ref protocol)) return null;
