@@ -6246,6 +6246,44 @@ try {
             catch (Exception ex) { status.Text = "Операция не создана: " + Explain(ex); }
         }));
         body.Children.Add(Button("Обновить список операций", async () => { try { await LoadOperations(); } catch (Exception ex) { status.Text = Explain(ex); } }));
+
+        Card("ASTAT Terminal · локальная лаборатория", "Выберите одну папку для ограниченной области. Доступны только help, pwd, ls, просмотр UTF-8 cat и SHA-256. Shell, запуск процессов, изменение файлов, сетевые команды и удалённые серверы не поддерживаются. В журнале текущего сеанса сохраняются команды и результат, но не содержимое файлов.");
+        RestrictedLabTerminal? terminal = null;
+        var terminalScope = new TextBlock { Text = "Папка лаборатории не выбрана.", Foreground = Brush(UiTokens.TextSecondary), TextWrapping = TextWrapping.Wrap };
+        var terminalCommand = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), PlaceholderText = "help · pwd · ls [путь] · cat файл · sha256 файл", MaxLength = 1024, MinWidth = 340 };
+        var terminalOutput = new TextBox { RequestedTheme = ElementTheme.Dark, Background = Brush(UiTokens.Canvas), Foreground = Brush(UiTokens.Text), BorderBrush = Brush(UiTokens.CardBorder), IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 120 };
+        var terminalHistory = new TextBlock { Foreground = Brush(UiTokens.MutedText), TextWrapping = TextWrapping.Wrap };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(terminalCommand, "Ограниченная команда локальной лаборатории");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(terminalOutput, "Вывод ASTAT Terminal");
+        body.Children.Add(terminalScope);
+        body.Children.Add(terminalCommand);
+        body.Children.Add(terminalOutput);
+        body.Children.Add(terminalHistory);
+        body.Children.Add(Button("Выбрать папку лаборатории…", async () =>
+        {
+            var picker = new FolderPicker();
+            picker.FileTypeFilter.Add("*");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder is null) return;
+            try
+            {
+                terminal = new RestrictedLabTerminal(folder.Path);
+                terminalScope.Text = $"Ограниченная область: {terminal.RootDirectory}";
+                terminalOutput.Text = "Введите help, чтобы увидеть безопасные команды.";
+                terminalHistory.Text = "Журнал текущего сеанса пуст.";
+            }
+            catch (Exception ex) { status.Text = "Папка не принята: " + ToolExecutionErrorDisplayText.Describe(ex); }
+        }));
+        body.Children.Add(Button("Выполнить локальную команду", () =>
+        {
+            if (terminal is null) { status.Text = "Сначала выберите папку лаборатории."; return; }
+            terminalOutput.Text = terminal.Execute(terminalCommand.Text);
+            terminalCommand.Text = string.Empty;
+            terminalHistory.Text = string.Join(Environment.NewLine, terminal.History.TakeLast(20).Select(item =>
+                $"{item.At.ToLocalTime():HH:mm:ss} · {item.Outcome} · {item.Command} · {item.OutputCharacters} знаков"));
+            status.Text = "Локальная команда обработана; журнал хранится только до закрытия страницы.";
+        }));
         try { await LoadOperations(); }
         catch (Exception ex) { Card("Операции недоступны", Explain(ex)); }
     }

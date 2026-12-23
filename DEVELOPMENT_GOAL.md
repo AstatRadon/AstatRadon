@@ -1785,7 +1785,7 @@ Desktop guest mode, Overview → Nexus sign-in gate, and local Arsenal were manu
 - [ ] 04 Attack Surface Analyzer (только owned/authorized scope) — частично: ручной инвентарь, ревизии и пассивные DNS/CT зацепки для точного scope; автоматическое сканирование и проверка активов открыты.
 - [ ] 05 Vulnerability Hunter (NVD/CVE/CVSS/CISA KEV/EPSS)
 - [ ] 06 Exploit Laboratory (изолированные учебные среды)
-- [ ] 07 ASTAT Terminal (ограниченная локальная/разрешённая область)
+- [ ] 07 ASTAT Terminal — частично: локальная read-only консоль доступна внутри BLACK OPS только пользователю с системным доступом BLACK OPS. Scope ограничен одной явно выбранной папкой; `help`, `pwd`, `ls`, bounded UTF-8 `cat` и SHA-256; shell, процессы, запись и сеть недоступны; путь не может проходить через ссылку или выходить из папки. Журнал до 100 команд живёт только в текущем сеансе. Удалённый терминал и серверная авторизация области выполнения открыты.
 - [ ] 08 Network Recon
 - [ ] 09 Reverse Engineering Lab
 - [ ] 10 Malware Analysis (статический анализ сначала)
@@ -2237,3 +2237,7 @@ Corrected the BLACK OPS public catalog to reflect on-demand Certificate Transpar
 ## ASTAT BLACK OPS — CERBERUS Sandbox availability disclosure · 2026-12-23
 
 Desktop checks for `WindowsSandbox.exe` and warns when the current computer cannot open the profile; a profile can still be prepared for another compatible computer. On the checked Windows 10 Pro 22H2 build 19045, the executable is absent and DISM does not recognize `Containers-DisposableClientVM`, so no local end-to-end Sandbox run is claimed. Release build completed with 0 warnings/errors; Desktop Smoke, ServerChecks, all 12 Website regression scripts, and `git diff --check` passed. Full continuous monitoring and VM snapshots remain open; production was unchanged.
+
+## ASTAT BLACK OPS — ASTAT Terminal: локальная read-only консоль · 2026-12-23
+
+В BLACK OPS добавлена локальная консоль для одной выбранной лабораторной папки. Набор фиксирован: `help`, `pwd`, `ls`, просмотр UTF-8-файла до 64 КиБ и SHA-256 файла до 100 МиБ. Shell, запуск процессов, изменение файлов, сеть и удалённые серверы не поддерживаются; выход из выбранной области и переходы по ссылкам отвергаются. Журнал в памяти текущей страницы хранит до 100 команд и размер вывода, но не содержимое. Release build без предупреждений и ошибок; Desktop Smoke проверил рабочие команды, хеш, отказ traversal и shell, границы журнала и подключение UI. Production и live-сайт не менялись.

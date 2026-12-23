@@ -1,0 +1,141 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace AstatRadon.Core.Tools;
+
+/// <summary>Read-only, non-shell commands scoped to one explicitly selected local lab folder.</summary>
+public sealed class RestrictedLabTerminal
+{
+    private const int MaxCommandLength = 1024;
+    private const int MaxTextBytes = 64 * 1024;
+    private const int MaxHashBytes = 100 * 1024 * 1024;
+    private const int MaxOutputLength = 8192;
+    private const int MaxEntries = 100;
+    private const int MaxHistory = 100;
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+    private readonly string _root;
+    private readonly object _gate = new();
+    private readonly List<RestrictedLabTerminalEntry> _history = [];
+
+    public RestrictedLabTerminal(string rootDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rootDirectory);
+        _root = Path.GetFullPath(rootDirectory);
+        if (!Directory.Exists(_root)) throw new DirectoryNotFoundException("Выбранная лабораторная папка не найдена.");
+        if ((File.GetAttributes(_root) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("Лабораторная папка не может быть ссылкой или точкой повторной обработки.");
+    }
+
+    public string RootDirectory => _root;
+
+    public IReadOnlyList<RestrictedLabTerminalEntry> History
+    {
+        get { lock (_gate) return _history.ToArray(); }
+    }
+
+    public string Execute(string command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var journalCommand = command.Length <= MaxCommandLength ? command : command[..MaxCommandLength];
+        string output;
+        var outcome = "rejected";
+        try
+        {
+            if (command.Length is 0 or > MaxCommandLength || command.Any(char.IsControl))
+                throw new ArgumentException("Команда пуста, слишком длинная или содержит управляющие символы.");
+            var separator = command.IndexOf(' ');
+            var verb = (separator < 0 ? command : command[..separator]).ToLowerInvariant();
+            var argument = separator < 0 ? string.Empty : command[(separator + 1)..].Trim();
+            output = verb switch
+            {
+                "help" when argument.Length == 0 => "Доступны только: help, pwd, ls [путь], cat <файл UTF-8>, sha256 <файл>. Shell, запись файлов, запуск процессов и сеть отключены.",
+                "pwd" when argument.Length == 0 => _root,
+                "ls" => ListDirectory(argument),
+                "cat" => ReadTextFile(argument),
+                "sha256" => HashFile(argument),
+                _ => throw new ArgumentException("Команда не входит в ограниченный локальный набор. Введите help.")
+            };
+            if (output.Length > MaxOutputLength) output = output[..MaxOutputLength] + "\n…вывод ограничен.";
+            outcome = "ok";
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            outcome = "rejected";
+            output = ex.Message;
+        }
+
+        lock (_gate)
+        {
+            _history.Add(new RestrictedLabTerminalEntry(DateTimeOffset.UtcNow, journalCommand, outcome, output.Length));
+            if (_history.Count > MaxHistory) _history.RemoveRange(0, _history.Count - MaxHistory);
+        }
+        return output;
+    }
+
+    private string ListDirectory(string relativePath)
+    {
+        var directory = Resolve(relativePath.Length == 0 ? "." : relativePath);
+        if (!Directory.Exists(directory)) throw new DirectoryNotFoundException("Папка в выбранной области не найдена.");
+        var entries = Directory.EnumerateFileSystemEntries(directory)
+            .Where(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
+            .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+            .Take(MaxEntries + 1)
+            .ToArray();
+        var lines = entries.Take(MaxEntries).Select(path =>
+            $"{(Directory.Exists(path) ? "DIR " : "FILE")}  {Path.GetFileName(path)}");
+        var result = string.Join(Environment.NewLine, lines);
+        return entries.Length > MaxEntries ? result + $"{Environment.NewLine}…список ограничен {MaxEntries} элементами." : result;
+    }
+
+    private string ReadTextFile(string relativePath)
+    {
+        var path = ResolveRequiredFile(relativePath);
+        var info = new FileInfo(path);
+        if (info.Length > MaxTextBytes) throw new InvalidDataException("Текстовый файл превышает лимит 64 КиБ.");
+        var bytes = File.ReadAllBytes(path);
+        if (bytes.Contains((byte)0)) throw new InvalidDataException("Двоичные файлы нельзя выводить как текст.");
+        return StrictUtf8.GetString(bytes);
+    }
+
+    private string HashFile(string relativePath)
+    {
+        var path = ResolveRequiredFile(relativePath);
+        var info = new FileInfo(path);
+        if (info.Length > MaxHashBytes) throw new InvalidDataException("Файл превышает лимит хеширования 100 МиБ.");
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, FileOptions.SequentialScan);
+        return $"SHA-256  {Convert.ToHexString(SHA256.HashData(stream))}  {Path.GetRelativePath(_root, path)}  {stream.Length:N0} байт";
+    }
+
+    private string ResolveRequiredFile(string relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath)) throw new ArgumentException("Укажите относительный путь к файлу.");
+        var path = Resolve(relativePath);
+        if (!File.Exists(path)) throw new FileNotFoundException("Файл в выбранной области не найден.");
+        return path;
+    }
+
+    private string Resolve(string relativePath)
+    {
+        if (Path.IsPathRooted(relativePath) || relativePath.Contains(':')) throw new ArgumentException("Допускаются только относительные пути внутри выбранной папки.");
+        var segments = relativePath.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Any(segment => segment is "." or ".."))
+        {
+            if (relativePath == ".") return _root;
+            throw new ArgumentException("Переходы по `.` и `..` запрещены.");
+        }
+
+        var current = _root;
+        foreach (var segment in segments)
+        {
+            current = Path.GetFullPath(Path.Combine(current, segment));
+            if (!current.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) && !string.Equals(current, _root, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Путь выходит за пределы выбранной лабораторной папки.");
+            if (File.Exists(current) || Directory.Exists(current))
+                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("Переход через ссылку или точку повторной обработки запрещён.");
+        }
+        return current;
+    }
+}
+
+public sealed record RestrictedLabTerminalEntry(DateTimeOffset At, string Command, string Outcome, int OutputCharacters);

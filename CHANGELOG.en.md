@@ -95,3 +95,7 @@ Added a bounded guest monitor to the Windows Sandbox profile for changes in up t
 ## ASTAT BLACK OPS — CERBERUS Sandbox availability disclosure · 2026-12-23
 
 Desktop checks for `WindowsSandbox.exe` and warns when the current computer cannot open the profile; a profile can still be prepared for another compatible computer. On the checked Windows 10 Pro 22H2 build 19045, the executable is absent and DISM does not recognize `Containers-DisposableClientVM`, so no local end-to-end Sandbox run is claimed. Release build completed with 0 warnings/errors; Desktop Smoke, ServerChecks, all 12 Website regression scripts, and `git diff --check` passed. Full continuous monitoring and VM snapshots remain open; production was unchanged.
+
+## ASTAT BLACK OPS — ASTAT Terminal local read-only console · 2026-12-23
+
+BLACK OPS now includes a local console scoped to one selected lab folder. Its fixed command set is `help`, `pwd`, `ls`, UTF-8 text viewing up to 64 KiB, and file SHA-256 up to 100 MiB. Shell, process execution, writes, network, and remote servers are unavailable; folder traversal and reparse points are rejected. The in-memory current-page journal stores up to 100 commands and output lengths, not file contents. Release build completed with 0 warnings/errors; Desktop Smoke verified the commands, hashing, traversal/shell rejection, journal bounds, and UI wiring. Production and live Website were unchanged.

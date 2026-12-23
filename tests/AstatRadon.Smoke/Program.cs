@@ -1452,6 +1452,33 @@ var yaraSmokeRoot = Path.Combine(Path.GetTempPath(), "astatradon-yara-smoke-" + 
 Directory.CreateDirectory(yaraSmokeRoot);
 try
 {
+    var terminalRoot = Path.Combine(yaraSmokeRoot, "restricted-terminal-lab");
+    Directory.CreateDirectory(terminalRoot);
+    await File.WriteAllTextAsync(Path.Combine(terminalRoot, "notes.txt"), "Synthetic lab note", new UTF8Encoding(false));
+    var terminal = new RestrictedLabTerminal(terminalRoot);
+    var terminalHelp = terminal.Execute("help");
+    var terminalList = terminal.Execute("ls");
+    var terminalText = terminal.Execute("cat notes.txt");
+    var terminalHash = terminal.Execute("sha256 notes.txt");
+    var terminalEscape = terminal.Execute("cat ../outside.txt");
+    var terminalShell = terminal.Execute("powershell.exe -Command whoami");
+    var terminalOversize = terminal.Execute(new string('x', 1025));
+    var terminalOversizeLogged = terminal.History.Last().Outcome == "rejected" && terminal.History.Last().Command.Length == 1024;
+    for (var index = 0; index < 106; index++) terminal.Execute("pwd");
+    Check(terminal.Execute("pwd") == Path.GetFullPath(terminalRoot) &&
+          terminalHelp.Contains("Shell", StringComparison.Ordinal) &&
+          terminalList.Contains("notes.txt", StringComparison.Ordinal) &&
+          terminalText == "Synthetic lab note" &&
+          terminalHash.Contains(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("Synthetic lab note"))), StringComparison.Ordinal) &&
+          terminalEscape.Contains("запрещены", StringComparison.Ordinal) &&
+          terminalShell.Contains("не входит", StringComparison.Ordinal) &&
+          terminalOversize.Contains("слишком длинная", StringComparison.Ordinal) && terminalOversizeLogged &&
+          terminal.History.Count == 100 && terminal.History.All(item => item.Outcome is "ok" or "rejected") &&
+          terminal.History.All(item => item.OutputCharacters <= 8192) &&
+          mainWindowSource.Contains("ASTAT Terminal · локальная лаборатория", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("new RestrictedLabTerminal(folder.Path)", StringComparison.Ordinal) &&
+          mainWindowSource.Contains("Shell, запуск процессов, изменение файлов, сетевые команды и удалённые серверы не поддерживаются", StringComparison.Ordinal),
+        "ASTAT Terminal stays within the selected lab folder, provides only bounded read/hash commands, rejects traversal and shell execution, and records a bounded local session journal");
     var yaraRule = Path.Combine(yaraSmokeRoot, "smoke.yar");
     var yaraMatch = Path.Combine(yaraSmokeRoot, "match.bin");
     var yaraNoMatch = Path.Combine(yaraSmokeRoot, "no-match.bin");
