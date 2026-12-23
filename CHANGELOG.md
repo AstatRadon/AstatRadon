@@ -2,7 +2,7 @@
 
 ## Administration Overhaul — Support/user-data permission separation · 2026-12-23
 
-Added PostgreSQL API integration checks confirming that the support-only role can handle support tickets but cannot read confidential user details (`ManageUsers`) or private user notes (`ManageAccounts`).
+Added PostgreSQL API integration checks confirming that the support-only role can handle support tickets but cannot read confidential user details (`ManageUsers`) or read/create private user notes (`ManageAccounts`).
 
 ## Administration Overhaul — Equal-priority role assignment regression · 2026-12-23
 

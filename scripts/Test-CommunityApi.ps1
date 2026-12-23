@@ -2150,7 +2150,12 @@ $probe$;
     Assert-Status $supportAgentUserDetail 403 'Support Agent cannot read confidential administrative user details without ManageUsers'
     $supportAgentUserNotes=Invoke-WebRequest ($base+"account/admin/users/$otherFixtureId/notes") -SkipCertificateCheck -Headers $headers -SkipHttpErrorCheck
     Assert-Status $supportAgentUserNotes 403 'Support Agent cannot read private administrative user notes without ManageAccounts'
-    Write-Output 'PASS support-only role cannot read confidential user detail or private administrative notes'
+    $notesBeforeSupportWrite=Read-Sql "SELECT count(*) FROM astatradon.admin_user_notes WHERE account='$otherFixtureId'"
+    $supportAgentNoteWrite=Invoke-WebRequest ($base+"account/admin/users/$otherFixtureId/notes") -Method Post -SkipCertificateCheck -Headers $headers -ContentType 'application/json' -Body (@{note='Unauthorized support-only account note'}|ConvertTo-Json -Compress) -SkipHttpErrorCheck
+    Assert-Status $supportAgentNoteWrite 403 'Support Agent cannot create private administrative user notes without ManageAccounts'
+    $notesAfterSupportWrite=Read-Sql "SELECT count(*) FROM astatradon.admin_user_notes WHERE account='$otherFixtureId'"
+    if($notesAfterSupportWrite -ne $notesBeforeSupportWrite){throw 'Denied Support Agent note creation changed private administrative notes.'}
+    Write-Output 'PASS support-only role cannot read confidential user details or read/write private administrative notes'
     $supportAgentTickets=Invoke-RestMethod ($base+'support/tickets') -SkipCertificateCheck -Headers $headers
     if(!(@($supportAgentTickets)|Where-Object {$_.id -eq $otherTicket.id})){throw 'Support Agent permission did not expose staff ticket data.'}
     Write-Output 'PASS Support Agent role receives support staff access without community moderation permissions'
